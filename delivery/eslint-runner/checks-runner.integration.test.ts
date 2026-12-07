@@ -174,18 +174,6 @@ afterAll(() => {
   scratch.removeTree({ path: SCRATCH });
 });
 
-const NOTHING_MEASURED = {
-  hits: [],
-  nativeExceptions: [],
-  measured: [],
-  inapplicable: [],
-  nestedConfigurations: [],
-  unprojectedFolders: [],
-  misnamedRuleIds: [],
-  projection: "current",
-  slices: [],
-};
-
 describe.each<EslintLineRow>([
   {
     line: "eslint-10",
@@ -514,6 +502,17 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   });
 
   it("measures nothing, and lints no untracked file, when it is given no file to check", async () => {
+    const nothingMeasured = {
+      hits: [],
+      nativeExceptions: [],
+      measured: [],
+      inapplicable: [],
+      nestedConfigurations: [],
+      unprojectedFolders: [],
+      misnamedRuleIds: [],
+      projection: "current",
+      slices: [],
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const bindings = createBindings(firstEdition.value);
@@ -528,10 +527,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       scratch.makeDirectory({ path: `${repo}/dist` }),
       fileText.write({ path: `${repo}/eslint.config.mjs`, text: TEAM_CONFIG }),
       fileText.write({ path: `${repo}/hone.eslint.mjs`, text: PROJECTION }),
-      fileText.write({
-        path: `${repo}/hone.eslint.d.mts`,
-        text: eslint.boundary.declarationText,
-      }),
+      fileText.write({ path: `${repo}/hone.eslint.d.mts`, text: eslint.boundary.declarationText }),
       fileText.write({ path: `${repo}/dist/x.d.ts`, text: ONE_CLASS }),
     ];
     const runner = createChecksRunner({
@@ -559,7 +555,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
 
     expect({ written, outcome }).toEqual({
       written: [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
-      outcome: { outcome: "ok", value: NOTHING_MEASURED },
+      outcome: { outcome: "ok", value: nothingMeasured },
     });
   });
 

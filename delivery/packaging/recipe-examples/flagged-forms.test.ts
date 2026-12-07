@@ -24,46 +24,64 @@ const BRANCH_BINDING = {
   checkSettings: {},
 } satisfies Omit<CheckBinding, "edition">;
 
-const OTHER_CHECK_BINDING = {
-  ...BRANCH_BINDING,
-  address: "rebinding#test-body",
-} satisfies Omit<CheckBinding, "edition">;
-
-const OTHER_ENGINE_BINDING = {
-  ...BRANCH_BINDING,
-  ruleSet: "hone",
-  engine: "eslint",
-  checkOptions: { kind: "none" },
-} satisfies Omit<LintCheckBinding, "edition">;
-
-const BLOCK_RUN = {
-  projection: "none",
-  slices: [],
-  nestedConfigurations: [],
-  unprojectedFolders: [],
-  misnamedRuleIds: [],
-  hits: [
-    {
-      check: "branch-in-a-test#test-body",
-      file: BLOCK,
-      anchor: { line: 2, column: 1 },
-      snippet: "if (a)",
-      remedy: { form: "branching-with-if", fix: "Write a test for each case." },
-    },
-    {
-      check: "branch-in-a-test#test-body",
-      file: BLOCK,
-      anchor: { line: 3, column: 1 },
-      snippet: "a",
-    },
-  ],
-  nativeExceptions: [],
-  measured: [],
-  inapplicable: [],
-} satisfies NamedChecksRunReport;
-
 describe("createFlaggedFormsPort", () => {
-  it("runs the check's newest walker edition over the block and names the form of each hit that has a remedy", async () => {
+  it("names the form of each hit that has a remedy", async () => {
+    const tenthEdition = createEdition("10");
+    assert(tenthEdition.outcome === "ok");
+    const blockRun = {
+      projection: "none",
+      slices: [],
+      nestedConfigurations: [],
+      unprojectedFolders: [],
+      misnamedRuleIds: [],
+      hits: [
+        {
+          check: "branch-in-a-test#test-body",
+          file: BLOCK,
+          anchor: { line: 2, column: 1 },
+          snippet: "if (a)",
+          remedy: { form: "branching-with-if", fix: "Write a test for each case." },
+        },
+        {
+          check: "branch-in-a-test#test-body",
+          file: BLOCK,
+          anchor: { line: 3, column: 1 },
+          snippet: "a",
+        },
+      ],
+      nativeExceptions: [],
+      measured: [],
+      inapplicable: [],
+    } satisfies NamedChecksRunReport;
+    const path = { join: () => "/repo/recipe-example.test.ts" };
+    const run = vi
+      .fn<NamedChecksRunner["run"]>()
+      .mockResolvedValue({ outcome: "ok", value: blockRun });
+
+    const named = await createFlaggedFormsPort({
+      createRunner: () => ({ run }),
+      path,
+      repoRoot: REPO,
+    }).read({
+      source: "if (a) {}\n",
+      check: "branch-in-a-test#test-body",
+      bindings: [{ ...BRANCH_BINDING, edition: tenthEdition.value }],
+    });
+
+    expect(named).toEqual({ outcome: "ok", value: ["branching-with-if"] });
+  });
+
+  it("runs only the check's newest walker edition", async () => {
+    const otherEngineBinding = {
+      ...BRANCH_BINDING,
+      ruleSet: "hone",
+      engine: "eslint",
+      checkOptions: { kind: "none" },
+    } satisfies Omit<LintCheckBinding, "edition">;
+    const otherCheckBinding = {
+      ...BRANCH_BINDING,
+      address: "rebinding#test-body",
+    } satisfies Omit<CheckBinding, "edition">;
     const ninthEdition = createEdition("9");
     assert(ninthEdition.outcome === "ok");
     const tenthEdition = createEdition("10");
@@ -73,27 +91,45 @@ describe("createFlaggedFormsPort", () => {
     const twelfthEdition = createEdition("12");
     assert(twelfthEdition.outcome === "ok");
     const newest: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
-    const bindings: readonly CheckBinding[] = [
-      newest,
-      { ...BRANCH_BINDING, edition: ninthEdition.value },
-      { ...OTHER_CHECK_BINDING, edition: eleventhEdition.value },
-      { ...OTHER_ENGINE_BINDING, edition: twelfthEdition.value },
-    ];
+    const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "broken" },
+    });
+    const path = { join: () => "/repo/recipe-example.test.ts" };
+
+    await createFlaggedFormsPort({ createRunner: () => ({ run }), path, repoRoot: REPO }).read({
+      source: "if (a) {}\n",
+      check: "branch-in-a-test#test-body",
+      bindings: [
+        newest,
+        { ...BRANCH_BINDING, edition: ninthEdition.value },
+        { ...otherCheckBinding, edition: eleventhEdition.value },
+        { ...otherEngineBinding, edition: twelfthEdition.value },
+      ],
+    });
+
+    expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ bindings: [newest] }));
+  });
+
+  it("runs the walker over the block written beside the repository root", async () => {
+    const tenthEdition = createEdition("10");
+    assert(tenthEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
+    const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "broken" },
+    });
     const path = {
       join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/recipe-example.test.ts"),
     };
-    const run = vi
-      .fn<NamedChecksRunner["run"]>()
-      .mockResolvedValue({ outcome: "ok", value: BLOCK_RUN });
     const createRunner = vi.fn<CreateBlockRunner>().mockReturnValue({ run });
 
-    const named = await createFlaggedFormsPort({ createRunner, path, repoRoot: REPO }).read({
+    await createFlaggedFormsPort({ createRunner, path, repoRoot: REPO }).read({
       source: "if (a) {}\n",
       check: "branch-in-a-test#test-body",
-      bindings,
+      bindings: [binding],
     });
 
-    expect(named).toEqual({ outcome: "ok", value: ["branching-with-if"] });
     expect(path.join).toHaveBeenCalledExactlyOnceWith({
       segments: ["/repo", "recipe-example.test.ts"],
     });
@@ -106,7 +142,7 @@ describe("createFlaggedFormsPort", () => {
       installRoot: "/repo",
       files: ["recipe-example.test.ts"],
       trackedPaths: ["recipe-example.test.ts"],
-      bindings: [newest],
+      bindings: [binding],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,

@@ -32,7 +32,6 @@ import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   answeredLine,
   checkLine,
@@ -926,12 +925,18 @@ describe("heldLine", () => {
 
 describe("the lines that name a check", () => {
   it("prints an edition by its check, engine, the edition that ran and the latest", () => {
-    const editions = everyOk({ entries: ["2", "3"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [edition, latest] = editions.value;
+    const edition = createEdition("2");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("3");
+    assert(latest.outcome === "ok");
 
     const line = editionLine({
-      reading: { check: CLOCK_CHECK, engine: { name: "walker" }, edition, latest },
+      reading: {
+        check: CLOCK_CHECK,
+        engine: { name: "walker" },
+        edition: edition.value,
+        latest: latest.value,
+      },
     });
 
     expect(line).toBe("date-used-directly#clock-sources walker edition 2 of 3");

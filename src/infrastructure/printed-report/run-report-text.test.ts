@@ -27,7 +27,6 @@ import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import {
   assessmentScopeOf,
@@ -533,7 +532,13 @@ const EVERY_SECTION = {
   symptoms: [DATE_USED_DIRECTLY],
 } satisfies Omit<RunReport, "editions">;
 
-const createEverySection = ([edition, latest]: readonly Edition[]): RunReport => ({
+const createEverySection = ({
+  edition,
+  latest,
+}: {
+  readonly edition: Edition;
+  readonly latest: Edition;
+}): RunReport => ({
   ...EVERY_SECTION,
   editions: [{ check: CLOCK_CHECK, engine: WALKER, edition, latest }],
 });
@@ -602,9 +607,11 @@ const rendered = (request: {
 
 describe("mapRunReportToFailingLines", () => {
   it("gives each failing section's heading and lines, in report order, and nothing of the rest", () => {
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const report = createEverySection(editions.value);
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("2");
+    assert(latest.outcome === "ok");
+    const report = createEverySection({ edition: edition.value, latest: latest.value });
 
     const lines = mapRunReportToFailingLines({
       report,
@@ -689,9 +696,11 @@ describe("renderRunReportText", () => {
   );
 
   it("prints every non-empty section in order, each headed by its count, then the verdict", () => {
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const everySection = createEverySection(editions.value);
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("2");
+    assert(latest.outcome === "ok");
+    const everySection = createEverySection({ edition: edition.value, latest: latest.value });
 
     const text = rendered({ report: everySection, output: "full" });
 
@@ -701,9 +710,11 @@ describe("renderRunReportText", () => {
   });
 
   it("leaves out the informational sections when it prints failures only, and keeps paid debt, whose next step a hook must see", () => {
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const everySection = createEverySection(editions.value);
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("2");
+    assert(latest.outcome === "ok");
+    const everySection = createEverySection({ edition: edition.value, latest: latest.value });
 
     const text = rendered({ report: everySection, output: "actionable" });
 
@@ -713,9 +724,11 @@ describe("renderRunReportText", () => {
   });
 
   it("prints each section's heading alone, naming the role of each that does not fail the run, when it prints counts", () => {
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const everySection = createEverySection(editions.value);
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("2");
+    assert(latest.outcome === "ok");
+    const everySection = createEverySection({ edition: edition.value, latest: latest.value });
 
     const text = rendered({ report: everySection, output: "counts" });
 
@@ -725,9 +738,11 @@ describe("renderRunReportText", () => {
   });
 
   it("prints the finding count and verdict in verdict-only output", () => {
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const everySection = createEverySection(editions.value);
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("2");
+    assert(latest.outcome === "ok");
+    const everySection = createEverySection({ edition: edition.value, latest: latest.value });
 
     const text = rendered({ report: everySection, output: "verdict-only" });
 
