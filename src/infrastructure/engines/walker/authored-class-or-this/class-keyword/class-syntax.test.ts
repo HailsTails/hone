@@ -107,6 +107,7 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
     });
 
     expect(measured).toEqual({

@@ -11,6 +11,7 @@ import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { ownedNameText } from "../rule-set/rule-set-identity.ts";
+import type { ConventionKey } from "./conventions.ts";
 import { everyOk } from "./every-ok.ts";
 import { type ListedAddress, listedAddressText, sameListedAddress } from "./listed-address.ts";
 import type { GivenCheckSettings, ListedCheck } from "./settings-file.ts";
@@ -67,7 +68,12 @@ export type CheckChoiceRefusal =
       readonly address: string;
       readonly listing: CheckSettingsListing;
     }
-  | { readonly kind: "check-settings-differ"; readonly address: string; readonly other: string };
+  | { readonly kind: "check-settings-differ"; readonly address: string; readonly other: string }
+  | {
+      readonly kind: "convention-undeclared";
+      readonly address: string;
+      readonly key: ConventionKey;
+    };
 
 type ResolvedCheck = {
   readonly check: Check;

@@ -233,6 +233,7 @@ const ESLINT_JUDGED_RUN = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: DEFAULT_TEST_FILES,
+  layers: [],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
 
 describe("createNamedVersionOneEnginePass", () => {
@@ -310,6 +311,7 @@ describe("createNamedVersionOneEnginePass", () => {
       answered: [],
       declaredConfigRoots: [],
       testFiles: DEFAULT_TEST_FILES,
+      layers: [],
     });
     expect(measureVersionOne).not.toHaveBeenCalled();
   });
@@ -365,6 +367,7 @@ describe("createNamedVersionOneEnginePass", () => {
       answered: [],
       declaredConfigRoots: [],
       testFiles: DEFAULT_TEST_FILES,
+      layers: [],
     });
   });
 
@@ -427,6 +430,7 @@ describe("createNamedVersionOneEnginePass", () => {
       answered: [],
       declaredConfigRoots: [],
       testFiles: DEFAULT_TEST_FILES,
+      layers: [],
     });
   });
 

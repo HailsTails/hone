@@ -106,6 +106,7 @@ describe("createCheckPieceSource", () => {
         editions: { declared: ["1"], default: "1", latest: "1" },
         exceptions: "allowed",
         forms: { for: "loop-keyword#loop-statement" },
+        conventions: [],
         pieceRoot: "/repo/tools/hone-rules/engines/walker/loop-keyword/loop-statement",
         settings: { module: "check.ts" },
       },

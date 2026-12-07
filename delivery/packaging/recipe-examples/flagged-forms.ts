@@ -74,6 +74,7 @@ const readFlaggedForms = async (
     declaredConfigRoots: [],
     declaredConfigLookup: undefined,
     testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    layers: [],
   });
   return report.outcome === "failed"
     ? { outcome: "failed", error: `the walker run failed: ${report.error.kind}` }
