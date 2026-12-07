@@ -3450,7 +3450,6 @@ describe("answerCountedFindings, a count just written", () => {
   it("finds a debt counted with every finding beside a carried authorised location neither over-counted nor increased, with nothing changed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-
     const built = everyOk({
       entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -3513,7 +3512,6 @@ describe("answerCountedFindings, a count just written", () => {
   it("observes for the comparison the same count it answers for a debt recorded below it, with nothing changed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-
     const built = everyOk({
       entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
       resolve: createRepoPath,
