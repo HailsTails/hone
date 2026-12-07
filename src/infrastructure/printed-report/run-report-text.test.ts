@@ -24,8 +24,9 @@ import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../domain/rule-set/edition-of.ts";
+import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import {
   assessmentScopeOf,
@@ -450,14 +451,11 @@ const EMPTY_REPORT: RunReport = {
   symptoms: [],
 };
 
-const EVERY_SECTION: RunReport = {
+const EVERY_SECTION = {
   judged: "touched-debt",
   excluded: [repoPathOf("dist")],
   "not-adopted": [CAST_CHECK],
   "not-run": [TEST_BODY_CHECK],
-  editions: [
-    { check: CLOCK_CHECK, engine: WALKER, edition: editionOf("1"), latest: editionOf("2") },
-  ],
   findings: [CLOCK_FINDING],
   answered: [{ finding: CAST_FINDING, by: [NOTED_LOCATION] }],
   held: [
@@ -532,7 +530,18 @@ const EVERY_SECTION: RunReport = {
     },
   ],
   symptoms: [DATE_USED_DIRECTLY],
-};
+} satisfies Omit<RunReport, "editions">;
+
+const createEverySection = ({
+  edition,
+  latest,
+}: {
+  readonly edition: Edition;
+  readonly latest: Edition;
+}): RunReport => ({
+  ...EVERY_SECTION,
+  editions: [{ check: CLOCK_CHECK, engine: WALKER, edition, latest }],
+});
 
 const NOTE = 'note: gives-a-value-its-type does not owe "written-out-answers"';
 
@@ -598,7 +607,11 @@ const rendered = (request: {
 
 describe("mapRunReportToFailingLines", () => {
   it("gives each failing section's heading and lines, in report order, and nothing of the rest", () => {
-    const report = EVERY_SECTION;
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("2");
+    assert(latest.outcome === "ok");
+    const report = createEverySection({ edition: edition.value, latest: latest.value });
 
     const lines = mapRunReportToFailingLines({
       report,
@@ -683,7 +696,13 @@ describe("renderRunReportText", () => {
   );
 
   it("prints every non-empty section in order, each headed by its count, then the verdict", () => {
-    const text = rendered({ report: EVERY_SECTION, output: "full" });
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("2");
+    assert(latest.outcome === "ok");
+    const everySection = createEverySection({ edition: edition.value, latest: latest.value });
+
+    const text = rendered({ report: everySection, output: "full" });
 
     expect(text).toBe(
       'excluded (1)\ndist\nnot-adopted (1)\nclaimed-type#cast-expressions\nnot-run (1)\nbranch-in-a-test#test-body adopted, engine not run: enforced by review\neditions (1)\ndate-used-directly#clock-sources walker edition 1 of 2\nfindings (1)\ndate-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 clock.now() symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator\nanswered (1)\nclaimed-type#cast-expressions eslint src/adapters/stripe-webhook.ts:4:9 body as Event answered by authorised-location note: gives-a-value-its-type does not owe "written-out-answers"\nheld (1)\nclaimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:8 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions held by authorised-location note: gives-a-value-its-type does not owe "written-out-answers"\navailable (1)\ndate-used-directly#clock-sources\nstale (1)\nclaimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; nothing it holds is found: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nunjudged (1)\nclaimed-type#cast-expressions file-not-measured: hone-records/authorised-locations/claimed-type.json records[0]\nforfeited (1)\nclaimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nunrecorded (1)\nclaimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts\nmisnamed (1)\nsrc/adapters/stripe-webhook.ts:3 version-1-id hone/no-class-authoring write hone/authored-class-or-this#class-keyword // eslint-disable-next-line hone/no-class-authoring\npaid (1)\nclaimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: gives-a-value-its-type does not owe "written-out-answers"; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove the paid debt\nrefused (1)\nhone-records/authorised-locations/claimed-type.json records[1] carried-changed-since-base\nunmeasured (1)\nforfeiture-unmeasured no-base-revision: no base was given, so debt cannot be checked for forfeiture; pass --target with the branch this change lands on, such as origin/main, or set target in hone.config.json, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere\nprojection-problems (1)\neslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes\nassessment (1)\nforfeiture elsewhere: 2 debt records not checked for forfeiture in this run\nsettings-notes (1)\nlayers is declared; no check reads it yet\nrecord-notes (1)\nhone-records/authorised-locations/claimed-type.json records[0] owes-not-owed: gives-a-value-its-type does not owe "written-out-answers"\ncarried (1)\nhone-records/authorised-locations/claimed-type.json records[2] established lacks case\nsymptoms (1)\ndate-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n',
@@ -691,7 +710,13 @@ describe("renderRunReportText", () => {
   });
 
   it("leaves out the informational sections when it prints failures only, and keeps paid debt, whose next step a hook must see", () => {
-    const text = rendered({ report: EVERY_SECTION, output: "actionable" });
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("2");
+    assert(latest.outcome === "ok");
+    const everySection = createEverySection({ edition: edition.value, latest: latest.value });
+
+    const text = rendered({ report: everySection, output: "actionable" });
 
     expect(text).toBe(
       'findings (1)\ndate-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 clock.now() symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator\nstale (1)\nclaimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; nothing it holds is found: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nforfeited (1)\nclaimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nunrecorded (1)\nclaimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts\nmisnamed (1)\nsrc/adapters/stripe-webhook.ts:3 version-1-id hone/no-class-authoring write hone/authored-class-or-this#class-keyword // eslint-disable-next-line hone/no-class-authoring\npaid (1)\nclaimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: gives-a-value-its-type does not owe "written-out-answers"; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove the paid debt\nrefused (1)\nhone-records/authorised-locations/claimed-type.json records[1] carried-changed-since-base\nunmeasured (1)\nforfeiture-unmeasured no-base-revision: no base was given, so debt cannot be checked for forfeiture; pass --target with the branch this change lands on, such as origin/main, or set target in hone.config.json, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere\nprojection-problems (1)\neslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes\nsymptoms (1)\ndate-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n',
@@ -699,7 +724,13 @@ describe("renderRunReportText", () => {
   });
 
   it("prints each section's heading alone, naming the role of each that does not fail the run, when it prints counts", () => {
-    const text = rendered({ report: EVERY_SECTION, output: "counts" });
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("2");
+    assert(latest.outcome === "ok");
+    const everySection = createEverySection({ edition: edition.value, latest: latest.value });
+
+    const text = rendered({ report: everySection, output: "counts" });
 
     expect(text).toBe(
       `excluded (1) informational\nnot-adopted (1) informational\nnot-run (1) informational\neditions (1) informational\nfindings (1)\nanswered (1) informational\nheld (1) informational\navailable (1) informational\nstale (1)\nunjudged (1) informational\nforfeited (1)\nunrecorded (1)\nmisnamed (1)\npaid (1) next-step\nrefused (1)\nunmeasured (1)\nprojection-problems (1)\nassessment (1) informational\nsettings-notes (1) informational\nrecord-notes (1) informational\ncarried (1) informational\nsymptoms (1) guidance\nfindings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n`,
@@ -707,7 +738,13 @@ describe("renderRunReportText", () => {
   });
 
   it("prints the finding count and verdict in verdict-only output", () => {
-    const text = rendered({ report: EVERY_SECTION, output: "verdict-only" });
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const latest = createEdition("2");
+    assert(latest.outcome === "ok");
+    const everySection = createEverySection({ edition: edition.value, latest: latest.value });
+
+    const text = rendered({ report: everySection, output: "verdict-only" });
 
     expect(text).toBe(
       "findings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n",

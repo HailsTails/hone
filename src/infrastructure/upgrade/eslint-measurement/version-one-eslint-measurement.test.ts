@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   NamedEngineRun,
@@ -8,12 +8,13 @@ import type { CheckedVersionOneProjection } from "../../../application/ports/upg
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { editionOf } from "../../../domain/rule-set/edition-of.ts";
-import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import { createEdition } from "../../../domain/rule-set/create-edition.ts";
+import type { Edition } from "../../../domain/rule-set/edition-types.ts";
+import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { RunNamedConfiguration } from "../../engines/protocol/checks/load-named-configuration-run.ts";
 import { createVersionOneEslintMeasurement } from "./version-one-eslint-measurement.ts";
 
-const ESLINT_BINDING: CheckBinding = {
+const ESLINT_BINDING = {
   address: "loop-keyword#loops",
   ruleSet: TOOL_RULE_SET,
   engine: "eslint",
@@ -21,11 +22,10 @@ const ESLINT_BINDING: CheckBinding = {
   pieceRoot: "/install/eslint/loop-keyword/loops",
   settings: {},
   checkSettings: {},
-  edition: editionOf("1"),
   checkOptions: { kind: "none" },
-};
+} satisfies Omit<LintCheckBinding, "edition">;
 
-const WALKER_BINDING: CheckBinding = {
+const WALKER_BINDING = {
   address: "held-value#named-check",
   ruleSet: TOOL_RULE_SET,
   engine: "walker",
@@ -33,10 +33,9 @@ const WALKER_BINDING: CheckBinding = {
   pieceRoot: "/install/held-value/named-check",
   settings: { module: "named-check.ts" },
   checkSettings: {},
-  edition: editionOf("1"),
-};
+} satisfies Omit<CheckBinding, "edition">;
 
-const RUN: NamedEngineRunRequest = {
+const createRun = (edition: Edition): NamedEngineRunRequest => ({
   repoRoot: absoluteRootOf("/repo"),
   installRoot: absoluteRootOf("/install"),
   files: [repoPathOf("src/a.ts")],
@@ -45,8 +44,11 @@ const RUN: NamedEngineRunRequest = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-  bindings: [ESLINT_BINDING, WALKER_BINDING],
-};
+  bindings: [
+    { ...ESLINT_BINDING, edition },
+    { ...WALKER_BINDING, edition },
+  ],
+});
 
 const PROJECTION: CheckedVersionOneProjection = {
   settingsFile: "disciplines.json",
@@ -73,6 +75,10 @@ const ESLINT_RUN: NamedEngineRun = {
 
 describe("createVersionOneEslintMeasurement", () => {
   it("runs ESLint's bindings under the version 1 projection's names and gives back the measurement", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const run = createRun(firstEdition.value);
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const runNamedConfiguration = vi.fn<RunNamedConfiguration>().mockResolvedValue({
       outcome: "ok",
       value: { report: ESLINT_RUN, unappliedSlices: [repoPathOf("packages/b")] },
@@ -81,7 +87,7 @@ describe("createVersionOneEslintMeasurement", () => {
       loadNamedConfigurationRun: async () => ({ outcome: "ok", value: runNamedConfiguration }),
     });
 
-    const measured = await measure({ run: RUN, projection: PROJECTION });
+    const measured = await measure({ run, projection: PROJECTION });
 
     expect({ measured, calls: runNamedConfiguration.mock.calls }).toStrictEqual({
       measured: {
@@ -91,7 +97,7 @@ describe("createVersionOneEslintMeasurement", () => {
       calls: [
         [
           {
-            run: { ...RUN, bindings: [ESLINT_BINDING] },
+            run: { ...run, bindings: [eslintBinding] },
             names: {
               settingsFile: "disciplines.json",
               configuration: "disciplines.eslint.mjs",
@@ -105,6 +111,9 @@ describe("createVersionOneEslintMeasurement", () => {
   });
 
   it("gives back the ESLint runner's load failure", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const run = createRun(firstEdition.value);
     const measure = createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: async () => ({
         outcome: "failed",
@@ -112,7 +121,7 @@ describe("createVersionOneEslintMeasurement", () => {
       }),
     });
 
-    const measured = await measure({ run: RUN, projection: PROJECTION });
+    const measured = await measure({ run, projection: PROJECTION });
 
     expect(measured).toStrictEqual({
       outcome: "failed",

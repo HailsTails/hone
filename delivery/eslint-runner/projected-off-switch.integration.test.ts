@@ -1,11 +1,11 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { assert, afterAll, describe, expect, it } from "vitest";
 
 import type { ExceptionRecord } from "../../src/domain/records/discipline-exceptions/exception-record.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../src/domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../src/domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../src/domain/rule-set/edition-of.ts";
 import type { RunnerClause } from "../../src/domain/runner/runner-module-types.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import {
@@ -114,18 +114,17 @@ const CLAUSE = {
 
 const CLASS_SYNTAX = { ruleSet: TOOL_RULE_SET, discipline: "CD-14", clause: "class-syntax" };
 
-const ESLINT_CLAUSE: RunnerClause = {
+const ESLINT_CLAUSE = {
   address: CLAUSE,
   anchor: { kind: "keyword", keyword: "class" },
   pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
   clauseSettings: {},
-  edition: editionOf("1"),
   settings: {
     pluginNamespace: "hone",
     pluginModule: "class-authoring.ts",
     rule: "no-class-authoring",
   },
-};
+} satisfies Omit<RunnerClause, "edition">;
 
 const SETTINGS = `{
   "version": 1,
@@ -177,6 +176,9 @@ describe.each(LINES)(
   "real $line config resolution of the projection's own off-switch, over a consumer repository",
   (line) => {
     it("reports no config-override on the file a record projects off", async () => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const eslintClause: RunnerClause = { ...ESLINT_CLAUSE, edition: firstEdition.value };
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-recorded`);
       expect([
         directoryTree.remove({ path: repo }),
@@ -194,7 +196,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
         trackedPaths: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [ROUTE_LOCATION],
       });
 
@@ -228,6 +230,9 @@ describe.each(LINES)(
     });
 
     it("reports the same off-switch as a config-override once no record holds the file", async () => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const eslintClause: RunnerClause = { ...ESLINT_CLAUSE, edition: firstEdition.value };
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-unrecorded`);
       expect([
         directoryTree.remove({ path: repo }),
@@ -245,7 +250,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
         trackedPaths: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
