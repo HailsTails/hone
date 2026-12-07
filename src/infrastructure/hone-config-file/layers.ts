@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { LAYER_ROLES, type Layer } from "../../domain/settings/conventions.ts";
+import { type DeclaredLayer, LAYER_ROLES, type Layer } from "../../domain/settings/conventions.ts";
 import { brandedRepoPathSchema, repoPathTextSchema } from "../hone-records-folder/repo-path.ts";
 
 const LAYER_NAME = /^[\w-]+$/;
@@ -83,13 +83,6 @@ export const layersWireSchema = z
     ),
   );
 
-export type LayerWireEntry = {
-  readonly name: string;
-  readonly role: Layer["role"];
-  readonly folders: readonly string[];
-  readonly reaches?: readonly string[];
-};
-
 const mapReachesToWireForm = (request: {
   readonly reaches: readonly string[];
   readonly earlier: readonly string[];
@@ -99,7 +92,7 @@ const mapReachesToWireForm = (request: {
     ? "implied"
     : "written";
 
-export const mapLayersToWire = (layers: readonly Layer[]): readonly LayerWireEntry[] =>
+export const mapLayersToWire = (layers: readonly Layer[]): readonly DeclaredLayer[] =>
   layers.map(({ name, role, folders, reaches }, index) => {
     const earlier = layers.slice(0, index).map((layer) => layer.name);
     return mapReachesToWireForm({ reaches, earlier }) === "implied"

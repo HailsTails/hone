@@ -22,7 +22,7 @@
   ],
   "breachUsuallySits": "in the import, or in a port declared on the wrong side",
   "seenBy": [
-    "app"
+    "graph"
   ],
   "reports": "seen",
   "recipes": [
