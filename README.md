@@ -94,7 +94,7 @@ import hone from "./hone.eslint.mjs";
 export default [{ files: ["**/*.{ts,tsx,mts,cts}"] }, ...hone];
 ```
 
-A package with no `eslint.config.*` of its own is linted by the nearest config above it, so its records stay in that config's slice. A file is governed by the deepest config root that contains it. When a folder holds its own `hone.config.json`, `check` and `project` continue. Hone skips projection slices in that folder and names it when it keeps the parent projection out of effect.
+A package with no `eslint.config.*` of its own is linted by the nearest config above it, so its records stay in that config's slice. A file is governed by the deepest config root that contains it. A folder that tracks its own `hone.config.json` has its own Hone: the root run checks none of its files, writes no slice there, judges a root record on a file there stale, and names the folder under `nested-repositories`.
 
 A config root keeps its slice even where a config above it ignores its folder: a lint run from that folder loads its own config and never reads the ignores above it, so `hone project` writes the same slices from the same inputs every time. A repository with only a root config gets exactly the projection it had before.
 
