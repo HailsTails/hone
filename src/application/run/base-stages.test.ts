@@ -68,6 +68,7 @@ describe("createReadsStage", () => {
         provenance: "in-history",
       },
     });
+
     const changes = reads.changes();
 
     expect({ changes, changedSince: changedSince.mock.calls }).toEqual({

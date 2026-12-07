@@ -396,11 +396,13 @@ const createRenameAnsweringInput = (): VersionTwoRecordInput => {
 describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => {
   it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing and writing the count it was missing", async () => {
     const input = createRenameAnsweringInput();
+
     const recorded = await runVersionTwoRecordDebt({
       ...input,
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
+
     expect({
       recorded,
       repointed: vi.mocked(input.recordsEditor.documentsWithRepointed).mock.calls,
