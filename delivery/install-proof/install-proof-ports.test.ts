@@ -129,11 +129,14 @@ describe("createScratchFilesPort removeTree", () => {
       },
     });
 
-    expect(
-      createScratchFilesPort({ surface: surfaceOver({}), tree: treeOver({ remove }) }).removeTree({
-        path: "/scratch/proof",
-      }),
-    ).toEqual({
+    const removal = createScratchFilesPort({
+      surface: surfaceOver({}),
+      tree: treeOver({ remove }),
+    }).removeTree({
+      path: "/scratch/proof",
+    });
+
+    expect(removal).toEqual({
       outcome: "failed",
       error: { kind: "effect-failed", detail: "EACCES: permission denied" },
     });
@@ -213,11 +216,14 @@ describe("createScratchFilesPort listTree", () => {
       error: { kind: "directory-tree-unreadable", path: SCRATCH_PROOF, detail: "ENOENT" },
     });
 
-    expect(
-      createScratchFilesPort({ surface: surfaceOver({}), tree: treeOver({ list }) }).listTree({
-        path: "/repo/tools/hone",
-      }),
-    ).toEqual({
+    const tree = createScratchFilesPort({
+      surface: surfaceOver({}),
+      tree: treeOver({ list }),
+    }).listTree({
+      path: "/repo/tools/hone",
+    });
+
+    expect(tree).toEqual({
       outcome: "failed",
       error: { kind: "effect-failed", detail: "ENOENT" },
     });
@@ -229,10 +235,10 @@ describe("createScratchFilesPort given a path that is not absolute", () => {
     const tree = treeOver({});
     const scratch = createScratchFilesPort({ surface: surfaceOver({}), tree });
 
-    expect({
-      removed: scratch.removeTree({ path: "relative/proof" }),
-      listed: scratch.listTree({ path: "relative/proof" }),
-    }).toEqual({
+    const removed = scratch.removeTree({ path: "relative/proof" });
+    const listed = scratch.listTree({ path: "relative/proof" });
+
+    expect({ removed, listed }).toEqual({
       removed: {
         outcome: "failed",
         error: { kind: "effect-failed", detail: "relative/proof is not an absolute path" },
@@ -287,19 +293,27 @@ describe("createDefaultScratchFilesPort lists and removes a tree through the dir
     createDefaultDirectoryPort({}).create({ path: absolutePathSchema.parse(`${SCRATCH}/folder`) });
     createDefaultFileTextPort({}).write({ path: `${SCRATCH}/folder/file.txt`, text: "text" });
 
-    expect(scratch.listTree({ path: SCRATCH })).toEqual({
-      outcome: "ok",
-      value: [
-        { path: "folder", name: "folder", entryKind: "folder" },
-        { path: "folder/file.txt", name: "file.txt", entryKind: "file" },
-      ],
+    const tree = scratch.listTree({ path: SCRATCH });
+    const removal = scratch.removeTree({ path: SCRATCH });
+    const kind = createDefaultEntryKindPort({}).kindOf({ path: SCRATCH });
+
+    expect({ tree, removal, kind }).toEqual({
+      tree: {
+        outcome: "ok",
+        value: [
+          { path: "folder", name: "folder", entryKind: "folder" },
+          { path: "folder/file.txt", name: "file.txt", entryKind: "file" },
+        ],
+      },
+      removal: { outcome: "ok", value: null },
+      kind: "absent",
     });
-    expect(scratch.removeTree({ path: SCRATCH })).toEqual({ outcome: "ok", value: null });
-    expect(createDefaultEntryKindPort({}).kindOf({ path: SCRATCH })).toBe("absent");
   });
 
   it("reports listing a tree that is not there as a failure", () => {
-    expect(createDefaultScratchFilesPort().listTree({ path: SCRATCH })).toMatchObject({
+    const tree = createDefaultScratchFilesPort().listTree({ path: SCRATCH });
+
+    expect(tree).toMatchObject({
       outcome: "failed",
     });
   });
