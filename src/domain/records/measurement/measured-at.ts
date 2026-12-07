@@ -49,7 +49,7 @@ export type MeasurementIndex = {
   readonly nestedRepositories: readonly RepoPath[];
 };
 
-const indexedRunOf = (request: { readonly run: RunMeasurement }): IndexedRun => ({
+const createIndexedRun = (request: { readonly run: RunMeasurement }): IndexedRun => ({
   mechanism: request.run.mechanism,
   selected: new Set(request.run.selected),
   generatedReaders: new Set(request.run.generatedReaders),
@@ -61,17 +61,17 @@ const indexedRunOf = (request: { readonly run: RunMeasurement }): IndexedRun => 
   ),
 });
 
-export const measurementIndexOf = (request: {
+export const createMeasurementIndex = (request: {
   readonly measurements: RunMeasurements;
 }): MeasurementIndex => ({
-  runs: request.measurements.runs.map((run) => indexedRunOf({ run })),
+  runs: request.measurements.runs.map((run) => createIndexedRun({ run })),
   tracked: new Set(request.measurements.tracked),
   excluded: request.measurements.excluded,
   generated: request.measurements.generated,
   nestedRepositories: request.measurements.nestedRepositories,
 });
 
-export const measurementOf = (request: {
+export const mapPlaceToMeasurement = (request: {
   readonly measurements: MeasurementIndex;
   readonly reached: ReachedPlace;
 }): Measurement => {
