@@ -13,13 +13,15 @@ export type SelectionRepository = {
   readonly read: () => Result<SelectionReading, LoadFailure>;
 };
 
-export type SelectionRepositoryOf = (request: {
+export type SelectionRepositoryRequest = {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly moduleExtension: ModuleExtension;
   readonly fileText: FileTextPort;
   readonly path: PathPort;
-}) => SelectionRepository;
+};
+
+export type SelectionRepositoryOf = (request: SelectionRepositoryRequest) => SelectionRepository;
 
 export type RunSettingsOf = (request: {
   readonly repoRoot: AbsolutePath;

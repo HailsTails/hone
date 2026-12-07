@@ -269,7 +269,11 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       check: {
         ...CHECK_PLATFORM,
         repoRoot,
-        selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
+        selectionRepository: createDiskSelectionRepository({
+          ...REPO_PLATFORM,
+          repoRoot,
+          selectionFile: repoPathOf("disciplines.json"),
+        }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
         },
@@ -320,7 +324,11 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       check: {
         ...CHECK_PLATFORM,
         repoRoot,
-        selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
+        selectionRepository: createDiskSelectionRepository({
+          ...REPO_PLATFORM,
+          repoRoot,
+          selectionFile: repoPathOf("disciplines.json"),
+        }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
         },
@@ -371,7 +379,11 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
       check: {
         ...CHECK_PLATFORM,
         repoRoot,
-        selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
+        selectionRepository: createDiskSelectionRepository({
+          ...REPO_PLATFORM,
+          repoRoot,
+          selectionFile: repoPathOf("disciplines.json"),
+        }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
         },

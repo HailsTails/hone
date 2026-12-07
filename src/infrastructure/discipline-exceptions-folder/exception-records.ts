@@ -21,7 +21,6 @@ import type {
 } from "../../domain/records/discipline-exceptions/exception-record.ts";
 import type { RecordedWhyChain } from "../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import { basePathOf } from "../../domain/repository/renamed-path.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
@@ -785,12 +784,11 @@ export const exceptionEntryParser: ExceptionEntryParser = {
   importSourcesOf,
 };
 
-const SINGLE_FILE_RECORDS = repoPathOf("discipline-exceptions.json");
-
-export const placedInSingleFile = (request: {
+export const mapEntriesToSingleFilePlaces = (request: {
   readonly entries: readonly StructuralExceptionEntry[];
+  readonly file: RepoPath;
 }): readonly PlacedEntry[] =>
   request.entries.map((entry, index) => ({
-    place: { layout: "single-file", file: SINGLE_FILE_RECORDS, index },
+    place: { layout: "single-file", file: request.file, index },
     entry,
   }));
