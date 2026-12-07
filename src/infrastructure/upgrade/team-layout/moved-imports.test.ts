@@ -1,6 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ImportSpecifierSite } from "../../../application/ports/syntax/import-specifier-sites.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
@@ -13,10 +12,6 @@ const FOLDER = "acme/mechanisms/eslint/ACME-1";
 const DRAFT = "acme/mechanisms/eslint/ACME-1/draft.ts";
 
 const DRAFT_MOVED_TO = "acme/engines/eslint/direct-console/draft-calls/draft.ts";
-
-const DATA_FILE = "acme/mechanisms/eslint/ACME-1/data.json";
-
-const DATA_FILE_MOVED_TO = "acme/engines/eslint/direct-console/console-calls/data.json";
 
 describe("createImportsRewrittenOf", () => {
   it.each([
@@ -190,7 +185,10 @@ describe("createImportsRewrittenOf", () => {
     },
     {
       name: "an import of a file outside the folder, recomputed from where the file moves",
-      move: [DRAFT, DRAFT_MOVED_TO],
+      move: [
+        "acme/mechanisms/eslint/ACME-1/helpers/names.ts",
+        "acme/engines/eslint/direct-console/console-calls/helpers/names.ts",
+      ],
       text: 'import { shared } from "../../../shared/shared.ts";\nimport { up } from "..";\n',
       sites: [
         { site: "literal", text: "../../../shared/shared.ts", start: 24, end: 49, line: 1 },
@@ -201,7 +199,10 @@ describe("createImportsRewrittenOf", () => {
     },
     {
       name: "a package import",
-      move: [DRAFT, DRAFT_MOVED_TO],
+      move: [
+        "acme/mechanisms/eslint/ACME-1/helpers/names.ts",
+        "acme/engines/eslint/direct-console/console-calls/helpers/names.ts",
+      ],
       text: 'import { z } from "zod";\n',
       sites: [{ site: "literal", text: "zod", start: 19, end: 22, line: 1 }],
       rewritten: 'import { z } from "zod";\n',
@@ -210,14 +211,26 @@ describe("createImportsRewrittenOf", () => {
     "rewrites each relative specifier for where its file moves: $name",
     ({ text, sites, rewritten, move }) => {
       const built = everyOk({
-        entries: [FOLDER, DRAFT, DRAFT_MOVED_TO, ...move] as const,
+        entries: [
+          FOLDER,
+          DRAFT,
+          DRAFT_MOVED_TO,
+          ...move,
+          "acme/mechanisms/eslint/ACME-1/forms/other.ts",
+          "acme/engines/eslint/direct-console/console-calls/forms/other.ts",
+          "acme/mechanisms/eslint/ACME-1/helpers/last.ts",
+          "acme/engines/eslint/direct-console/draft-calls/helpers/last.ts",
+        ] as const,
         resolve: createRepoPath,
       });
       assert(built.outcome === "ok");
-      const [folder, draft, draftMovedTo, from, to] = built.value;
+      const [folder, draft, draftMovedTo, from, to, otherFrom, otherTo, lastFrom, lastTo] =
+        built.value;
       const moved = new Map([
         [draft, draftMovedTo],
+        [otherFrom, otherTo],
         [from, to],
+        [lastFrom, lastTo],
       ]);
       const importsRewrittenOf = createImportsRewrittenOf({ path: PATH, readSites: () => sites });
 
@@ -290,7 +303,11 @@ describe("createImportsRewrittenOf", () => {
 
   it("leaves a file with no import specifiers as it is", () => {
     const built = everyOk({
-      entries: [FOLDER, DATA_FILE, DATA_FILE_MOVED_TO] as const,
+      entries: [
+        FOLDER,
+        "acme/mechanisms/eslint/ACME-1/data.json",
+        "acme/engines/eslint/direct-console/console-calls/data.json",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");

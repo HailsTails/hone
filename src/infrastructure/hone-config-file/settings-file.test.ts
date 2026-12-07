@@ -265,10 +265,11 @@ describe("settingsFileOf", () => {
   ] as const)("reads $name", ({ document, path, fileAt }) => {
     const built = createRepoPath(path);
     assert(built.outcome === "ok");
+    const expected = fileAt(built.value);
 
     const read = settingsFileOf({ document });
 
-    expect(read).toEqual({ outcome: "ok", value: fileAt(built.value) });
+    expect(read).toEqual({ outcome: "ok", value: expected });
   });
 
   it("refuses an empty target as malformed", () => {
@@ -556,14 +557,6 @@ const FULL_FILE_PATHS = [
   "src/adapters",
 ] as const;
 
-const createFullFilePaths = ([vendor, teamRules, web, domain, adapters]: readonly RepoPath[]) => ({
-  vendor,
-  teamRules,
-  web,
-  domain,
-  adapters,
-});
-
 const createFullSettings = (paths: {
   readonly vendor: RepoPath;
   readonly teamRules: RepoPath;
@@ -678,7 +671,8 @@ describe("settingsWireOf", () => {
   it("writes every field of a full settings file", () => {
     const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const fullFile = createFullSettings(createFullFilePaths(built.value));
+    const [vendor, teamRules, web, domain, adapters] = built.value;
+    const fullFile = createFullSettings({ vendor, teamRules, web, domain, adapters });
 
     const wire = settingsWireOf({ settings: fullFile });
 
@@ -721,7 +715,8 @@ describe("settingsWireOf", () => {
   it("is read back by settingsFileOf as the same full settings file", () => {
     const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const fullFile = createFullSettings(createFullFilePaths(built.value));
+    const [vendor, teamRules, web, domain, adapters] = built.value;
+    const fullFile = createFullSettings({ vendor, teamRules, web, domain, adapters });
 
     const read = settingsFileOf({ document: settingsWireOf({ settings: fullFile }) });
 

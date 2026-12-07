@@ -45,10 +45,6 @@ const RECORDS_FILE = "discipline-exceptions.json";
 
 const RECORDS_FOLDER = "discipline-exceptions";
 
-const CARVE_OUTS_FOLDER = "discipline-exceptions/file-carve-outs";
-
-const CARVE_OUTS_FILE = "discipline-exceptions/file-carve-outs/cd-15.json";
-
 const CARVE_OUT_ENTRY = {
   kind: "file-carve-out",
   clause: "CD-15#loops",
@@ -90,7 +86,7 @@ const createSplitOnDisk = (paths: {
   root: { kind: "folder", folder: paths.folder },
 });
 
-const requestOver = (held: {
+const createReadRequest = (held: {
   readonly entries: readonly PlacedEntry[];
   readonly recordsOnDisk: RecordsOnDisk;
 }): VersionOneReadRequest => ({
@@ -116,7 +112,7 @@ describe("versionOneReadOf", () => {
   it("reads the settings, the records as heads, and the files that hold them", () => {
     const singleFile = createRepoPath(RECORDS_FILE);
     assert(singleFile.outcome === "ok");
-    const request = requestOver({
+    const request = createReadRequest({
       entries: createSingleFileEntries(singleFile.value),
       recordsOnDisk: createSingleFileOnDisk(singleFile.value),
     });
@@ -134,12 +130,16 @@ describe("versionOneReadOf", () => {
 
   it("takes the files and folders on disk as the ones to remove, whatever the entries say", () => {
     const built = everyOk({
-      entries: [RECORDS_FOLDER, CARVE_OUTS_FOLDER, CARVE_OUTS_FILE] as const,
+      entries: [
+        RECORDS_FOLDER,
+        "discipline-exceptions/file-carve-outs",
+        "discipline-exceptions/file-carve-outs/cd-15.json",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
     const [folder, carveOutsFolder, carveOuts] = built.value;
-    const request = requestOver({
+    const request = createReadRequest({
       entries: createSplitEntries(carveOuts),
       recordsOnDisk: createSplitOnDisk({ folder, carveOutsFolder, carveOuts }),
     });
@@ -158,7 +158,7 @@ describe("versionOneReadOf", () => {
   it("removes a records file that lists no entries, since the files come from disk", () => {
     const singleFile = createRepoPath(RECORDS_FILE);
     assert(singleFile.outcome === "ok");
-    const request = requestOver({
+    const request = createReadRequest({
       entries: [],
       recordsOnDisk: createSingleFileOnDisk(singleFile.value),
     });
@@ -185,7 +185,7 @@ describe("versionOneReadOf", () => {
       place: { layout: "single-file", file: singleFile, index: 0 },
       entry: { kind: "file-carve-out", clause: "CD-15#unknown", file: "src/a.ts" },
     };
-    const request = requestOver({
+    const request = createReadRequest({
       entries: [invalid],
       recordsOnDisk: createNoRecordsOnDisk(folder),
     });
@@ -201,7 +201,7 @@ describe("versionOneReadOf", () => {
   it("fails with the load failure when the settings file cannot be read", () => {
     const folder = createRepoPath(RECORDS_FOLDER);
     assert(folder.outcome === "ok");
-    const request = requestOver({
+    const request = createReadRequest({
       entries: [],
       recordsOnDisk: createNoRecordsOnDisk(folder.value),
     });

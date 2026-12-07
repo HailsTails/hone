@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
+import { type ConventionsReading, DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import { conventionsOf, conventionsWireOf } from "./conventions.ts";
 
@@ -16,6 +16,13 @@ describe("conventionsOf", () => {
   });
 
   it("reads every declared key into typed values, in place of its default, and names each one declared", () => {
+    const folders = everyOk({
+      entries: ["src/domain", "src/application", "src/adapters", "web/adapters"] as const,
+      resolve: createRepoPath,
+    });
+    assert(folders.outcome === "ok");
+    const [domain, application, adapters, webAdapters] = folders.value;
+
     const read = conventionsOf({
       document: {
         generated: [
@@ -38,7 +45,7 @@ describe("conventionsOf", () => {
       },
     });
 
-    expect(read).toEqual({
+    expect(read).toEqual<{ readonly outcome: "ok"; readonly value: ConventionsReading }>({
       outcome: "ok",
       value: {
         conventions: {
@@ -49,17 +56,17 @@ describe("conventionsOf", () => {
             },
           ],
           layers: [
-            { name: "domain", role: "domain", folders: ["src/domain"], reaches: [] },
+            { name: "domain", role: "domain", folders: [domain], reaches: [] },
             {
               name: "application",
               role: "application",
-              folders: ["src/application"],
+              folders: [application],
               reaches: ["domain"],
             },
             {
               name: "adapters",
               role: "adapters",
-              folders: ["src/adapters", "web/adapters"],
+              folders: [adapters, webAdapters],
               reaches: ["domain"],
             },
           ],

@@ -44,18 +44,6 @@ const MEASURED_PATHS = [
   "packages/b",
 ] as const;
 
-const createMeasuredPaths = ([
-  source,
-  projectionFile,
-  packageProjection,
-  unappliedSlice,
-]: readonly RepoPath[]) => ({
-  source,
-  projectionFile,
-  packageProjection,
-  unappliedSlice,
-});
-
 const createRun = (request: {
   readonly edition: Edition;
   readonly source: RepoPath;
@@ -109,7 +97,8 @@ describe("createVersionOneEslintMeasurement", () => {
     assert(firstEdition.outcome === "ok");
     const built = everyOk({ entries: MEASURED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = createMeasuredPaths(built.value);
+    const [source, projectionFile, packageProjection, unappliedSlice] = built.value;
+    const paths = { source, projectionFile, packageProjection, unappliedSlice };
     const run = createRun({ edition: firstEdition.value, source: paths.source });
     const eslintRun = createEslintRun(paths);
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
@@ -149,7 +138,8 @@ describe("createVersionOneEslintMeasurement", () => {
     assert(firstEdition.outcome === "ok");
     const built = everyOk({ entries: MEASURED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = createMeasuredPaths(built.value);
+    const [source, projectionFile, packageProjection, unappliedSlice] = built.value;
+    const paths = { source, projectionFile, packageProjection, unappliedSlice };
     const run = createRun({ edition: firstEdition.value, source: paths.source });
     const measure = createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: async () => ({
