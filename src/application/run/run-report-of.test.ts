@@ -569,6 +569,76 @@ describe("namedRunReportOf, findings and records", () => {
     });
   });
 
+  it("lists a symptom once when findings of its check fall in several files", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
+    const secondHit: BoundCheckHit = { ...CAST_HIT, file: FILE_B };
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: selectsCast,
+      runs: [eslintRunOf({ hits: [CAST_HIT, secondHit], projection: "current" })],
+    });
+
+    expect(report).toMatchObject({ symptoms: [CLAIMED_TYPE] });
+  });
+
+  it("lists Hone's symptom and a team's same-named symptom apart when both checks find", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
+    const castSelection = createCastSelection(firstEdition.value);
+    const acme = { name: ruleSetNameOf("acme") };
+    const teamClaimedType: Symptom = { ...CLAIMED_TYPE, ruleSet: acme };
+    const teamCastCheck: Check = {
+      ...CAST_CHECK,
+      symptom: { ruleSet: acme, name: "claimed-type" },
+      clause: { ...CAST_EXPRESSIONS, ruleSet: acme },
+    };
+    const selection: RunReportRequest["selection"] = {
+      ...selectsCast,
+      selected: [
+        castSelection,
+        {
+          ...castSelection,
+          address: { ruleSet: acme, check: "claimed-type#cast-expressions" },
+          check: teamCastCheck,
+          binding: {
+            ...castSelection.binding,
+            ruleSet: acme,
+            engine: ESLINT,
+            checkOptions: { kind: "piece" },
+          },
+        },
+      ],
+    };
+    const teamHit: BoundCheckHit = { ...CAST_HIT, ruleSet: acme, file: FILE_B };
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection,
+      catalogue: {
+        ...REPORT_CATALOGUE,
+        symptoms: [CLAIMED_TYPE, teamClaimedType],
+        checks: [CAST_CHECK, teamCastCheck],
+      },
+      content: createCheckEngines({
+        catalogues: [
+          {
+            checks: [
+              { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+              { ...teamCastCheck, heldSymptom: teamClaimedType },
+            ],
+          },
+        ],
+      }),
+      runs: [eslintRunOf({ hits: [CAST_HIT, teamHit], projection: "current" })],
+    });
+
+    expect(report).toMatchObject({ symptoms: [CLAIMED_TYPE, teamClaimedType] });
+  });
+
   it("keeps the selected team owner when Hone declares the same local check", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

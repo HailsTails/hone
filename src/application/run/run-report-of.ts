@@ -28,7 +28,7 @@ import {
   mapTouchedSetToBaseJudgement,
   type TouchedSet,
 } from "../../domain/repository/touched-set.ts";
-import { sameOwnedName } from "../../domain/rule-set/rule-set-identity.ts";
+import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
 import {
@@ -53,7 +53,7 @@ type ReportInputs = {
   readonly available: readonly Check[];
 };
 
-const symptomsOf = (request: {
+const mapFindingsToSymptoms = (request: {
   readonly content: CheckEngines<HeldCheck>;
   readonly findings: readonly CheckFinding[];
 }): readonly Symptom[] => {
@@ -61,10 +61,8 @@ const symptomsOf = (request: {
     const site = findingSiteOf({ engines: request.content, finding });
     return site.sited === "check" ? [site.check.heldSymptom] : [];
   });
-  return held.filter(
-    (symptom, index) =>
-      held.findIndex((earlier) => sameOwnedName({ left: earlier, right: symptom }) === "same") ===
-      index,
+  return [...Map.groupBy(held, (symptom) => ownedNameText(symptom)).values()].map(
+    ([first]) => first,
   );
 };
 
@@ -163,7 +161,7 @@ const createRunReport = (
     "settings-notes": request.notes,
     "record-notes": records.notes,
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
-    symptoms: symptomsOf({ content, findings: answering.findings }),
+    symptoms: mapFindingsToSymptoms({ content, findings: answering.findings }),
   };
 };
 
