@@ -1,13 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { BoundCatalogueOf } from "../../ports/symptom-catalogue-repository.ts";
 import { mapToolCatalogueToEngineChecks } from "./tool-engine-checks.ts";
 
-const INSTALL = absoluteRootOf("/install");
+const INSTALL = "/install";
 
 const POSIX: Pick<PathPort, "join"> = {
   join: vi.fn<PathPort["join"]>().mockReturnValue("/install/rules"),
@@ -53,6 +53,8 @@ const CATALOGUE: SymptomCatalogue = {
 
 describe("mapToolCatalogueToEngineChecks", () => {
   it("gives the install's checks with the title of each symptom", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
     const boundCatalogueOf = vi
       .fn<BoundCatalogueOf>()
       .mockReturnValueOnce({ outcome: "ok", value: { held: "catalogue", catalogue: CATALOGUE } });
@@ -61,7 +63,7 @@ describe("mapToolCatalogueToEngineChecks", () => {
       boundCatalogueOf,
       fileText: FILE_TEXT,
       path: POSIX,
-      installRoot: INSTALL,
+      installRoot: install.value,
     });
 
     expect(checks).toEqual({
@@ -77,6 +79,8 @@ describe("mapToolCatalogueToEngineChecks", () => {
   });
 
   it("fails as a catalogue not read when the install holds no catalogue", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
     const boundCatalogueOf = vi
       .fn<BoundCatalogueOf>()
       .mockReturnValueOnce({ outcome: "ok", value: { held: "none" } });
@@ -85,7 +89,7 @@ describe("mapToolCatalogueToEngineChecks", () => {
       boundCatalogueOf,
       fileText: FILE_TEXT,
       path: POSIX,
-      installRoot: INSTALL,
+      installRoot: install.value,
     });
 
     expect(checks).toEqual({
@@ -102,6 +106,8 @@ describe("mapToolCatalogueToEngineChecks", () => {
   });
 
   it("fails naming the symptom a check names and the catalogue does not hold", () => {
+    const install = createAbsoluteRoot(INSTALL);
+    assert(install.outcome === "ok");
     const boundCatalogueOf = vi.fn<BoundCatalogueOf>().mockReturnValueOnce({
       outcome: "ok",
       value: { held: "catalogue", catalogue: { ...CATALOGUE, symptoms: [] } },
@@ -111,7 +117,7 @@ describe("mapToolCatalogueToEngineChecks", () => {
       boundCatalogueOf,
       fileText: FILE_TEXT,
       path: POSIX,
-      installRoot: INSTALL,
+      installRoot: install.value,
     });
 
     expect(checks).toEqual({
