@@ -1,12 +1,13 @@
-import { describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type { UnansweringRecord } from "../../../domain/records/answering/answering.ts";
 import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -85,6 +86,15 @@ const projectionWriting = (
   value: { write: [{ file, text }], remove: [] },
 });
 
+const NOTHING_DONE = {
+  removedCarried: [],
+  recordedDebt: [],
+  prunedDebt: [],
+  prunedRecords: [],
+  recountedDebt: [],
+  projected: [],
+};
+
 const STALE_PROJECTION_RUN = {
   kind: "run-failed",
   failure: {
@@ -104,6 +114,12 @@ const STALE_PROJECTION_RUN = {
 
 describe("runRecordCommands", () => {
   it("projects, removes carried records that answer nothing, projects, records debt, projects, prunes debt and projects, each over the files written so far", async () => {
+    const roots = everyOk({
+      entries: ["/repo/a.mjs", "/repo/b.mjs", "/repo/c.mjs", "/repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [aMjs, bMjs, cMjs, repoRoot] = roots.value;
     const settings = repoPathOf("hone.config.json");
     const firstProjected = repoPathOf("a.mjs");
     const secondProjected = repoPathOf("b.mjs");
@@ -118,9 +134,9 @@ describe("runRecordCommands", () => {
     });
     const apply = vi
       .fn<ProofEffects["apply"]>()
-      .mockReturnValueOnce(addedFile(absoluteRootOf("/repo/a.mjs"), "a"))
-      .mockReturnValueOnce(addedFile(absoluteRootOf("/repo/b.mjs"), "b"))
-      .mockReturnValueOnce(addedFile(absoluteRootOf("/repo/c.mjs"), "c"));
+      .mockReturnValueOnce(addedFile(aMjs, "a"))
+      .mockReturnValueOnce(addedFile(bMjs, "b"))
+      .mockReturnValueOnce(addedFile(cMjs, "c"));
     const kindOf = expectMissingFile(vi.fn<EntryKindPort["kindOf"]>());
     expectMissingFile(kindOf);
     expectMissingFile(kindOf);
@@ -133,7 +149,7 @@ describe("runRecordCommands", () => {
       queries: queryCreatedFiles({ join, parent: "/repo", kindOf }),
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       commands,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot,
       writes: [],
       written: [settings],
     });
@@ -156,8 +172,13 @@ describe("runRecordCommands", () => {
   });
 
   it("applies the files a record command writes, hands them to every later record command, and keeps what it did", async () => {
+    const roots = everyOk({
+      entries: ["/repo/hone-records/debt/loop-keyword.json", "/repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [debtPath, repoRoot] = roots.value;
     const debtFile = repoPathOf("hone-records/debt/loop-keyword.json");
-    const debtPath = absoluteRootOf("/repo/hone-records/debt/loop-keyword.json");
     const recorded = {
       address: "loop-keyword#loops",
       file: repoPathOf("src/c.ts"),
@@ -187,7 +208,7 @@ describe("runRecordCommands", () => {
       }),
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       commands,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot,
       writes: [],
       written: [settings],
     });
@@ -201,14 +222,7 @@ describe("runRecordCommands", () => {
         value: {
           writes: [{ kind: "file-created", path: debtPath }],
           written: [settings, debtFile],
-          commandsDone: {
-            removedCarried: [],
-            recordedDebt: [recorded],
-            prunedDebt: [],
-            prunedRecords: [],
-            recountedDebt: [],
-            projected: [],
-          },
+          commandsDone: { ...NOTHING_DONE, recordedDebt: [recorded] },
         },
       },
       prunedOver: [[{ written: [settings, debtFile] }]],
@@ -216,6 +230,8 @@ describe("runRecordCommands", () => {
   });
 
   it("keeps each stale record prune-debt removed that is not debt", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const symptom = { ruleSet: TOOL_RULE_SET, name: "loop-keyword" };
     const staleLocation: UnansweringRecord = {
       placed: {
@@ -258,7 +274,7 @@ describe("runRecordCommands", () => {
       queries: queryWith({}),
       effects: { apply: vi.fn<ProofEffects["apply"]>(), undo: vi.fn<ProofEffects["undo"]>() },
       commands,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       writes: [],
       written: [settings],
     });
@@ -268,19 +284,14 @@ describe("runRecordCommands", () => {
       value: {
         writes: [],
         written: [settings],
-        commandsDone: {
-          removedCarried: [],
-          recordedDebt: [],
-          prunedDebt: [],
-          prunedRecords: [staleLocation],
-          recountedDebt: [],
-          projected: [],
-        },
+        commandsDone: { ...NOTHING_DONE, prunedRecords: [staleLocation] },
       },
     });
   });
 
   it("keeps the counts both debt commands lowered, in command order", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const debtFile = repoPathOf("hone-records/debt/loop-keyword.json");
     const loopKeyword = { ruleSet: TOOL_RULE_SET, name: "loop-keyword" };
     const loweredByRecording: RecountedDebt = {
@@ -323,7 +334,7 @@ describe("runRecordCommands", () => {
       queries: queryWith({}),
       effects: { apply: vi.fn<ProofEffects["apply"]>(), undo: vi.fn<ProofEffects["undo"]>() },
       commands,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       writes: [],
       written: [settings],
     });
@@ -333,19 +344,18 @@ describe("runRecordCommands", () => {
       value: {
         writes: [],
         written: [settings],
-        commandsDone: {
-          removedCarried: [],
-          recordedDebt: [],
-          prunedDebt: [],
-          prunedRecords: [],
-          recountedDebt: [loweredByRecording, loweredByPruning],
-          projected: [],
-        },
+        commandsDone: { ...NOTHING_DONE, recountedDebt: [loweredByRecording, loweredByPruning] },
       },
     });
   });
 
   it("stops at a prune-debt that finds the projection stale, runs no later record command, and undoes what was written", async () => {
+    const roots = everyOk({
+      entries: ["/repo/hone.config.json", "/repo/hone-records", "/repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [configJson, records, repoRoot] = roots.value;
     const commands = commandsWith({
       pruneDebt: vi
         .fn<RecordCommands["pruneDebt"]>()
@@ -353,11 +363,11 @@ describe("runRecordCommands", () => {
     });
     const originalSettings = {
       kind: "file-created",
-      path: absoluteRootOf("/repo/hone.config.json"),
+      path: configJson,
     } as const;
     const recordsDirectory = {
       kind: "directory-created",
-      path: absoluteRootOf("/repo/hone-records"),
+      path: records,
     } as const;
     const unrestored = [
       { written: "file-created", path: originalSettings.path, detail: "EBUSY" },
@@ -368,7 +378,7 @@ describe("runRecordCommands", () => {
       queries: queryWith({}),
       effects: { apply: vi.fn<ProofEffects["apply"]>(), undo },
       commands,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot,
       writes: [recordsDirectory, originalSettings],
       written: [repoPathOf("hone.config.json")],
     });
@@ -398,6 +408,8 @@ describe("runRecordCommands", () => {
   });
 
   it("names a record command that throws as its failed run", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const nothing = { write: [], remove: [] };
     const commands: RecordCommands = {
       project: vi
@@ -425,7 +437,7 @@ describe("runRecordCommands", () => {
         undo: vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]),
       },
       commands,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       writes: [],
       written: [],
     });
@@ -449,8 +461,14 @@ describe("runRecordCommands", () => {
   });
 
   it("keeps a failed undo when a record command's change cannot be placed", async () => {
+    const roots = everyOk({
+      entries: ["/repo/hone.config.json", "/repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [configJson, repoRoot] = roots.value;
     const file = repoPathOf("hone.eslint.mjs");
-    const written = absoluteRootOf("/repo/hone.config.json");
+    const written = configJson;
     const unrestored = [
       { written: "file-created", path: written, detail: "EBUSY" },
     ] satisfies readonly Unrestored[];
@@ -466,7 +484,7 @@ describe("runRecordCommands", () => {
       queries: queryWith({ join: vi.fn<PathPort["join"]>().mockReturnValue(file) }),
       effects: { apply, undo },
       commands,
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot,
       writes: [{ kind: "file-created", path: written }],
       written: [repoPathOf("hone.config.json")],
     });
@@ -479,7 +497,16 @@ describe("runRecordCommands", () => {
   });
 
   it("undoes what was written, the record command's attempt included, when applying its files stops", async () => {
-    const debtPath = absoluteRootOf("/repo/hone-records/debt/loop-keyword.json");
+    const roots = everyOk({
+      entries: [
+        "/repo/hone-records/debt/loop-keyword.json",
+        "/repo",
+        "/repo/hone.config.json",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [debtPath, repoRoot, configJson] = roots.value;
     const commands = commandsWith({
       project: vi
         .fn<RecordCommands["project"]>()
@@ -508,8 +535,8 @@ describe("runRecordCommands", () => {
         undo,
       },
       commands,
-      repoRoot: absoluteRootOf("/repo"),
-      writes: [{ kind: "file-created", path: absoluteRootOf("/repo/hone.config.json") }],
+      repoRoot,
+      writes: [{ kind: "file-created", path: configJson }],
       written: [],
     });
 
@@ -528,7 +555,7 @@ describe("runRecordCommands", () => {
           {
             writes: [
               { kind: "file-replaced", path: debtPath, original: "old" },
-              { kind: "file-created", path: absoluteRootOf("/repo/hone.config.json") },
+              { kind: "file-created", path: configJson },
             ],
           },
         ],
