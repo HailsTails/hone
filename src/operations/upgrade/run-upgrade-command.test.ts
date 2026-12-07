@@ -218,6 +218,7 @@ const UNMATCHED_EXCLUDE_REACH = {
       value: {
         tree: { tracked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [repoPathOf("dist")],
+        nestedRepositories: [],
       },
     }),
     engines: () => Promise.resolve({ outcome: "ok", value: [] }),

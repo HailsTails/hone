@@ -2532,7 +2532,7 @@ const createTracked = (paths: {
   readonly idsAdapter: RepoPath;
 }): readonly RepoPath[] => [paths.fileA, paths.fileB, paths.idsAdapter];
 
-const staleAmong = (request: {
+const answerRecord = (request: {
   readonly record: PlacedRecord;
   readonly measurements: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
@@ -2592,7 +2592,7 @@ describe("answerFindings, what the runs measured", () => {
     };
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
@@ -2632,7 +2632,7 @@ describe("answerFindings, what the runs measured", () => {
       measured: [{ check: "authored-class-or-this#class-in-types", file: fileA }],
     };
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
@@ -2656,7 +2656,7 @@ describe("answerFindings, what the runs measured", () => {
     const [fileA, fileB, idsAdapter, debtFile] = built.value;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
@@ -2679,7 +2679,7 @@ describe("answerFindings, what the runs measured", () => {
     const [fileA, fileB, idsAdapter, debtFile] = built.value;
     const debtOnClassSyntaxInA = createDebtOnClassSyntaxInA({ fileA, debtFile });
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
@@ -2702,7 +2702,7 @@ describe("answerFindings, what the runs measured", () => {
     const [fileA, fileB, idsAdapter, debtFile] = built.value;
     const debtOnClassSyntaxInA = createDebtOnClassSyntaxInA({ fileA, debtFile });
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
@@ -2725,7 +2725,7 @@ describe("answerFindings, what the runs measured", () => {
     const [fileA, fileB, idsAdapter, debtFile] = built.value;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
@@ -2748,7 +2748,7 @@ describe("answerFindings, what the runs measured", () => {
     const [fileA, fileB, debtFile] = built.value;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: [fileB],
       excluded: [],
@@ -2771,7 +2771,7 @@ describe("answerFindings, what the runs measured", () => {
     const [fileA, fileB, debtFile] = built.value;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: [fileB],
       excluded: [fileA],
@@ -2794,7 +2794,7 @@ describe("answerFindings, what the runs measured", () => {
     const [fileA, fileB, debtFile, src] = built.value;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: [fileB],
       excluded: [src],
@@ -2815,7 +2815,7 @@ describe("answerFindings, what the runs measured", () => {
     });
     assert(built.outcome === "ok");
     const [webFile, fileB, debtFile, packagesWeb] = built.value;
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [packagesWeb],
       tracked: [fileB],
       excluded: [],
@@ -2873,7 +2873,7 @@ describe("answerFindings, what the runs measured", () => {
     const [fileA, debtFile] = built.value;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: [fileA],
       excluded: [],
@@ -2896,7 +2896,7 @@ describe("answerFindings, what the runs measured", () => {
     const [fileA, fileB, idsAdapter, deviationsFile] = built.value;
     const adapterDeviationInA = createAdapterDeviationInA({ fileA, deviationsFile });
 
-    const answering = staleAmong({
+    const answering = answerRecord({
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
@@ -3471,7 +3471,6 @@ describe("answerCountedFindings, a count just written", () => {
   it("finds a debt counted with every finding beside a carried authorised location neither over-counted nor increased, with nothing changed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-
     const built = everyOk({
       entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -3534,7 +3533,6 @@ describe("answerCountedFindings, a count just written", () => {
   it("observes for the comparison the same count it answers for a debt recorded below it, with nothing changed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-
     const built = everyOk({
       entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
       resolve: createRepoPath,
