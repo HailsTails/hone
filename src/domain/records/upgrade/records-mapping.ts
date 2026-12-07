@@ -10,7 +10,7 @@ import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts
 import { codePointOrder } from "../code-point-order.ts";
 import type { ExceptionRecord } from "../discipline-exceptions/exception-record.ts";
 import type { NamedFolderKind } from "../hone-records/named-folder-kind.ts";
-import { RECORDS_VERSION, namedRecordsFileOf } from "../hone-records/records-layout.ts";
+import { RECORDS_VERSION, createNamedRecordsFile } from "../hone-records/records-layout.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
 
 export type CarriedEntry = { readonly [key: string]: ReadonlyJsonValue };
@@ -46,6 +46,7 @@ export type RecordInput =
 export type AuthorisationContent = Pick<RuleContent<"correctUses">, "symptom">;
 
 export type RecordsMappingRequest = {
+  readonly recordsFolder: RepoPath;
   readonly inputs: readonly RecordInput[];
   readonly clauseChecks: ClauseChecks;
   readonly content: AuthorisationContent;
@@ -159,13 +160,15 @@ const lineOf = (request: {
   holding: request.record.carried === undefined ? "stated" : "carried",
 });
 
-const placedAt = (request: {
+const createPlacedRecord = (request: {
+  readonly recordsFolder: RepoPath;
   readonly origin: RecordOrigin;
   readonly kind: MappedFolderKind;
   readonly check: Check;
   readonly record: WrittenRecord;
 }): Result<PlacedRecord, UpgradeRefusal> => {
-  const file = namedRecordsFileOf({
+  const file = createNamedRecordsFile({
+    recordsFolder: request.recordsFolder,
     ruleSet: request.check.symptom.ruleSet,
     kind: request.kind,
     name: request.check.symptom.name,
@@ -226,7 +229,8 @@ const debtRecordOf = (request: {
 const checksCarriedBy = (request: { readonly answer: CarveOutAnswer }): readonly Check[] =>
   request.answer.credit === "nothing" ? [] : request.answer.checks;
 
-const carveOutOutcome = (request: {
+const mapCarveOutToOutcome = (request: {
+  readonly recordsFolder: RepoPath;
   readonly input: Extract<RecordInput, { readonly kind: "file-carve-out" }>;
 }): InputOutcome => {
   const { record, answer, entry } = request.input;
@@ -247,7 +251,8 @@ const carveOutOutcome = (request: {
   }
   return outcomeOfPlacements({
     placements: withoutRepeats({ checks: carried }).map((check) =>
-      placedAt({
+      createPlacedRecord({
+        recordsFolder: request.recordsFolder,
         origin: originOf({ recordKind: "file-carve-out", record }),
         kind: "debt",
         check,
@@ -292,7 +297,8 @@ const createLocationRecords = (request: {
   };
 };
 
-const authorisedLocationOutcome = (request: {
+const mapAuthorisedLocationToOutcome = (request: {
+  readonly recordsFolder: RepoPath;
   readonly input: Extract<RecordInput, { readonly kind: "authorised-location" }>;
   readonly clauseChecks: ClauseChecks;
   readonly content: AuthorisationContent;
@@ -323,7 +329,8 @@ const authorisedLocationOutcome = (request: {
       return written.outcome === "failed"
         ? [written]
         : written.value.map((each) =>
-            placedAt({
+            createPlacedRecord({
+              recordsFolder: request.recordsFolder,
               origin: originOf({ recordKind: "authorised-location", record }),
               kind: "authorised-locations",
               check,
@@ -353,7 +360,8 @@ const mapClauseWideCarveOutToOutcome = (request: {
   };
 };
 
-const outcomeOf = (request: {
+const mapInputToOutcome = (request: {
+  readonly recordsFolder: RepoPath;
   readonly input: RecordInput;
   readonly clauseChecks: ClauseChecks;
   readonly content: AuthorisationContent;
@@ -362,9 +370,10 @@ const outcomeOf = (request: {
   const { input } = request;
   switch (input.kind) {
     case "file-carve-out":
-      return carveOutOutcome({ input });
+      return mapCarveOutToOutcome({ recordsFolder: request.recordsFolder, input });
     case "authorised-location":
-      return authorisedLocationOutcome({
+      return mapAuthorisedLocationToOutcome({
+        recordsFolder: request.recordsFolder,
         input,
         clauseChecks: request.clauseChecks,
         content: request.content,
@@ -386,11 +395,12 @@ const documentsOf = (request: {
       records: request.placed.filter((placed) => placed.file === file).map(({ record }) => record),
     }));
 
-export const mappedRecords = (
+export const createMappedRecords = (
   request: RecordsMappingRequest,
 ): Result<MappedRecords, readonly UpgradeRefusal[]> => {
   const outcomes = request.inputs.map((input) =>
-    outcomeOf({
+    mapInputToOutcome({
+      recordsFolder: request.recordsFolder,
       input,
       clauseChecks: request.clauseChecks,
       content: request.content,

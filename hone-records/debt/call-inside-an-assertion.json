@@ -528,16 +528,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/record-resolution.test.ts",
-      "findings": 50
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/records-reading.test.ts",
-      "findings": 18
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-records-folder/records-wire.test.ts",
       "findings": 12
     },

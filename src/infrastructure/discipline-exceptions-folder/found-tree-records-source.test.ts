@@ -20,7 +20,11 @@ import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
-import { createFoundTreeRecordsSource } from "./found-tree-records-source.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
+import {
+  createFoundTreeRecordsSource,
+  createFoundTreeRecordsSourceFactory,
+} from "./found-tree-records-source.ts";
 
 const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
 
@@ -230,10 +234,15 @@ describe("createFoundTreeRecordsSource", () => {
   it("reads the records the working tree holds as they are", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const file = createRepoPath("hone-records/debt/loop-keyword.json");
-    assert(file.outcome === "ok");
-    const written = { ...WRITTEN_DOCUMENT, file: file.value };
+    const paths = everyOk({
+      entries: ["hone-records", "hone-records/debt/loop-keyword.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
+    const written = { ...WRITTEN_DOCUMENT, file };
     const source = createFoundTreeRecordsSource({
+      recordsFolder,
       source: createRecordsSource([written]),
       exceptions: createFoundTreeExceptions(),
       foundTree: {
@@ -251,6 +260,8 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const underlying = createRecordsSource([]);
@@ -261,6 +272,7 @@ describe("createFoundTreeRecordsSource", () => {
         .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
     };
     const source = createFoundTreeRecordsSource({
+      recordsFolder: recordsFolder.value,
       source: underlying,
       exceptions,
       foundTree,
@@ -286,7 +298,10 @@ describe("createFoundTreeRecordsSource", () => {
   it("fails at the base with the found tree's read failure", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const source = createFoundTreeRecordsSource({
+      recordsFolder: recordsFolder.value,
       source: createRecordsSource([]),
       exceptions: createFoundTreeExceptions(),
       foundTree: {
@@ -308,6 +323,8 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base a team's location and carve-out at the check its catalogue names for their clause", () => {
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const location: StructuralExceptionEntry = {
@@ -322,6 +339,7 @@ describe("createFoundTreeRecordsSource", () => {
       file: "src/b.ts",
     };
     const source = createFoundTreeRecordsSource({
+      recordsFolder: recordsFolder.value,
       source: createRecordsSource([]),
       exceptions: {
         readAt: vi
@@ -368,6 +386,8 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base a record for each package the found tree's disciplines.json confined", () => {
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const entry: StructuralExceptionEntry = {
@@ -377,6 +397,7 @@ describe("createFoundTreeRecordsSource", () => {
       reason: "wraps uuid",
     };
     const source = createFoundTreeRecordsSource({
+      recordsFolder: recordsFolder.value,
       source: createRecordsSource([]),
       exceptions: {
         readAt: vi
@@ -422,6 +443,47 @@ describe("createFoundTreeRecordsSource", () => {
               ],
             },
           },
+        ],
+        unmapped: [],
+      },
+    });
+  });
+});
+
+describe("createFoundTreeRecordsSourceFactory", () => {
+  it("holds at the base the records the found tree's entries become, under the records folder it is handed", () => {
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const createSourceFactory = createFoundTreeRecordsSourceFactory({
+      recordsFolder: recordsFolder.value,
+    });
+    const recordsSourceOf = createSourceFactory({
+      recordsSourceOf: () => createRecordsSource([]),
+      exceptionsOf: createFoundTreeExceptions,
+      foundTree: {
+        readText: vi
+          .fn<FoundTreeTextPort["readText"]>()
+          .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
+      },
+    });
+    const source = recordsSourceOf({
+      fileText: { exists: vi.fn(), read: vi.fn() },
+      directory: { list: vi.fn() },
+      git: { textInBase: vi.fn() },
+      gitTree: { pathsAt: vi.fn() },
+      repoRoot: repoRoot.value,
+      catalogue: SETTINGS_CATALOGUE,
+    });
+
+    const atBase = source.readAt();
+
+    expect(atBase).toEqual({
+      outcome: "ok",
+      value: {
+        documents: [
+          { ...AUTHORISED_DOCUMENT, file: "config/records/authorised-locations/loop-keyword.json" },
         ],
         unmapped: [],
       },
