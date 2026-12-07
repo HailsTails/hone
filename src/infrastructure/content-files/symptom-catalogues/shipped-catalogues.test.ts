@@ -1,12 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { shippedCataloguesOf } from "./shipped-catalogues.ts";
 
-const INSTALL_ROOT = absoluteRootOf("/install");
+const INSTALL_ROOT = "/install";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -33,6 +34,8 @@ const REBINDING_TEXT =
 
 describe("shippedCataloguesOf", () => {
   it("reads the install's catalogue as Hone's own, its symptom owned by Hone", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       read: vi
@@ -76,9 +79,15 @@ describe("shippedCataloguesOf", () => {
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "rebinding.md", kind: "file" }] }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    expect(
-      shippedCataloguesOf({ fileText, directory, path: PATH, installRoot: INSTALL_ROOT }),
-    ).toMatchObject({
+
+    const shippedCatalogues = shippedCataloguesOf({
+      fileText,
+      directory,
+      path: PATH,
+      installRoot: installRoot.value,
+    });
+
+    expect(shippedCatalogues).toMatchObject({
       outcome: "ok",
       value: [
         {
@@ -90,6 +99,8 @@ describe("shippedCataloguesOf", () => {
   });
 
   it("fails naming the catalogue's path when the install holds none", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "ok",
@@ -98,9 +109,15 @@ describe("shippedCataloguesOf", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("absent"),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    expect(
-      shippedCataloguesOf({ fileText, directory: UNLISTED, path: PATH, installRoot: INSTALL_ROOT }),
-    ).toEqual({
+
+    const shippedCatalogues = shippedCataloguesOf({
+      fileText,
+      directory: UNLISTED,
+      path: PATH,
+      installRoot: installRoot.value,
+    });
+
+    expect(shippedCatalogues).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unreadable",
@@ -111,6 +128,12 @@ describe("shippedCataloguesOf", () => {
   });
 
   it("fails with the load failure when the install's rule items cannot be listed", () => {
+    const roots = everyOk({
+      entries: [INSTALL_ROOT, "/install/rules"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, rules] = roots.value;
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "ok",
@@ -124,21 +147,29 @@ describe("shippedCataloguesOf", () => {
         outcome: "failed",
         error: {
           kind: "directory-unreadable",
-          path: absoluteRootOf("/install/rules"),
+          path: rules,
           detail: "EACCES",
         },
       }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    expect(
-      shippedCataloguesOf({ fileText, directory, path: PATH, installRoot: INSTALL_ROOT }),
-    ).toEqual({
+
+    const shippedCatalogues = shippedCataloguesOf({
+      fileText,
+      directory,
+      path: PATH,
+      installRoot: installRoot,
+    });
+
+    expect(shippedCatalogues).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: "/install/rules", detail: "EACCES" },
     });
   });
 
   it("fails with the load failure when the catalogue cannot be read", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
@@ -151,8 +182,17 @@ describe("shippedCataloguesOf", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    expect(
-      shippedCataloguesOf({ fileText, directory: UNLISTED, path: PATH, installRoot: INSTALL_ROOT }),
-    ).toMatchObject({ outcome: "failed", error: { kind: "file-unreadable" } });
+
+    const shippedCatalogues = shippedCataloguesOf({
+      fileText,
+      directory: UNLISTED,
+      path: PATH,
+      installRoot: installRoot.value,
+    });
+
+    expect(shippedCatalogues).toMatchObject({
+      outcome: "failed",
+      error: { kind: "file-unreadable" },
+    });
   });
 });

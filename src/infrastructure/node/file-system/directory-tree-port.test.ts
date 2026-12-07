@@ -4,7 +4,8 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { DirectoryRemovalPort } from "../../../application/ports/file-system/directory-removal-port.ts";
 import type { EntryKindPort } from "../../../application/ports/file-system/entry-kind-port.ts";
 import type { FileRemovalPort } from "../../../application/ports/file-system/file-removal-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../path-port.ts";
 import { createDefaultDirectoryTreePort, createDirectoryTreePort } from "./directory-tree-port.ts";
@@ -15,15 +16,15 @@ import {
 } from "./file-system-port.ts";
 import { createTemporaryDirectoryOutside } from "./temporary-directory-port.ts";
 
-const FOLDER = absoluteRootOf("/repo/scratch");
+const FOLDER = "/repo/scratch";
 
-const NESTED = absoluteRootOf("/repo/scratch/nested");
+const NESTED = "/repo/scratch/nested";
 
 const IS_DIRECTORY = { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory") };
 
 const OK_REMOVAL = { outcome: "ok", value: undefined } as const;
 
-const directoryOver = (list: DirectoryPort["list"]): DirectoryPort => ({
+const createDirectory = (list: DirectoryPort["list"]): DirectoryPort => ({
   list,
   create: vi.fn<DirectoryPort["create"]>(),
 });
@@ -40,8 +41,10 @@ const LEAF = { outcome: "ok", value: [{ name: "leaf.txt", kind: "file" }] } as c
 
 describe("createDirectoryTreePort", () => {
   it("lists every entry under the folder by slash-separated path in path order", () => {
+    const folder = createAbsoluteRoot(FOLDER);
+    assert(folder.outcome === "ok");
     const tree = createDirectoryTreePort({
-      directory: directoryOver(
+      directory: createDirectory(
         vi
           .fn<DirectoryPort["list"]>()
           .mockReturnValueOnce(TOP_AND_NESTED)
@@ -52,7 +55,7 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    const listed = tree.list({ path: FOLDER });
+    const listed = tree.list({ path: folder.value });
 
     expect(listed).toEqual({
       outcome: "ok",
@@ -65,11 +68,13 @@ describe("createDirectoryTreePort", () => {
   });
 
   it("reports a folder the directory port cannot read as unreadable with its detail", () => {
+    const folder = createAbsoluteRoot(FOLDER);
+    assert(folder.outcome === "ok");
     const tree = createDirectoryTreePort({
-      directory: directoryOver(
+      directory: createDirectory(
         vi.fn<DirectoryPort["list"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "directory-unreadable", path: FOLDER, detail: "ENOENT" },
+          error: { kind: "directory-unreadable", path: folder.value, detail: "ENOENT" },
         }),
       ),
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
@@ -77,19 +82,22 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    const listed = tree.list({ path: FOLDER });
+    const listed = tree.list({ path: folder.value });
 
     expect(listed).toEqual({
       outcome: "failed",
-      error: { kind: "directory-tree-unreadable", path: FOLDER, detail: "ENOENT" },
+      error: { kind: "directory-tree-unreadable", path: folder.value, detail: "ENOENT" },
     });
   });
 
   it("removes each entry in listing order, each folder emptied before it is removed", () => {
+    const roots = everyOk({ entries: [FOLDER, NESTED] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [folder, nested] = roots.value;
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(OK_REMOVAL);
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(OK_REMOVAL);
     const tree = createDirectoryTreePort({
-      directory: directoryOver(
+      directory: createDirectory(
         vi
           .fn<DirectoryPort["list"]>()
           .mockReturnValueOnce(TOP_AND_NESTED)
@@ -100,24 +108,26 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    const removed = tree.remove({ path: FOLDER });
+    const removed = tree.remove({ path: folder });
 
     expect(removed).toEqual(OK_REMOVAL);
     expect(remove.mock.calls).toEqual([
       [{ path: "/repo/scratch/top.txt" }],
       [{ path: "/repo/scratch/nested/leaf.txt" }],
     ]);
-    expect(removeEmpty.mock.calls).toEqual([[{ path: NESTED }], [{ path: FOLDER }]]);
+    expect(removeEmpty.mock.calls).toEqual([[{ path: nested }], [{ path: folder }]]);
   });
 
   it("reports a file it cannot remove as unremovable with its detail, removing no folder", () => {
+    const folder = createAbsoluteRoot(FOLDER);
+    assert(folder.outcome === "ok");
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "unremovable", path: "/repo/scratch/top.txt", detail: "EPERM" },
     });
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>();
     const tree = createDirectoryTreePort({
-      directory: directoryOver(
+      directory: createDirectory(
         vi
           .fn<DirectoryPort["list"]>()
           .mockReturnValue({ outcome: "ok", value: [{ name: "top.txt", kind: "file" }] }),
@@ -127,7 +137,7 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    const removed = tree.remove({ path: FOLDER });
+    const removed = tree.remove({ path: folder.value });
 
     expect(removed).toEqual({
       outcome: "failed",
@@ -137,12 +147,14 @@ describe("createDirectoryTreePort", () => {
   });
 
   it("reports a folder it cannot remove as unremovable with its detail", () => {
+    const folder = createAbsoluteRoot(FOLDER);
+    assert(folder.outcome === "ok");
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "directory-unremovable", path: FOLDER, detail: "ENOTEMPTY" },
+      error: { kind: "directory-unremovable", path: folder.value, detail: "ENOTEMPTY" },
     });
     const tree = createDirectoryTreePort({
-      directory: directoryOver(
+      directory: createDirectory(
         vi.fn<DirectoryPort["list"]>().mockReturnValue({ outcome: "ok", value: [] }),
       ),
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
@@ -150,27 +162,29 @@ describe("createDirectoryTreePort", () => {
       entryKind: IS_DIRECTORY,
     });
 
-    const removed = tree.remove({ path: FOLDER });
+    const removed = tree.remove({ path: folder.value });
 
     expect(removed).toEqual({
       outcome: "failed",
-      error: { kind: "directory-tree-unremovable", path: FOLDER, detail: "ENOTEMPTY" },
+      error: { kind: "directory-tree-unremovable", path: folder.value, detail: "ENOTEMPTY" },
     });
   });
 });
 
 describe("createDirectoryTreePort removing where nothing is at the path", () => {
   it("removes nothing, and succeeds", () => {
+    const folder = createAbsoluteRoot(FOLDER);
+    assert(folder.outcome === "ok");
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>();
     const tree = createDirectoryTreePort({
-      directory: directoryOver(vi.fn<DirectoryPort["list"]>()),
+      directory: createDirectory(vi.fn<DirectoryPort["list"]>()),
       fileRemoval: { remove },
       directoryRemoval: { removeEmpty },
       entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("absent") },
     });
 
-    const removed = tree.remove({ path: FOLDER });
+    const removed = tree.remove({ path: folder.value });
 
     expect(removed).toEqual(OK_REMOVAL);
     expect(remove).not.toHaveBeenCalled();
