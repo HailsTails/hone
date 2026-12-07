@@ -113,11 +113,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/absolute-root-of.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/repository/repo-path-of.test.ts",
       "findings": 4
     },

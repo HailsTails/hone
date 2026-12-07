@@ -1,5 +1,3 @@
-import type { AbsolutePath } from "./absolute-path-types.ts";
-
 type DriveLetter =
   | "a"
   | "b"
@@ -105,10 +103,3 @@ export type StaticAbsoluteRoot<Text extends string> =
       ? Text
       : StaticShareRoot<Text>
     : never;
-
-export const absoluteRootOf = <Text extends string>(
-  text: StaticAbsoluteRoot<Text>,
-): AbsolutePath => {
-  const plain: string = text;
-  return plain as AbsolutePath;
-};
