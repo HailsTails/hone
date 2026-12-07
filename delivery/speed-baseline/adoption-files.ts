@@ -12,7 +12,7 @@ const ESLINT_PROJECTIONS: Readonly<Record<ProjectionKind, readonly RepoPath[]>> 
 
 const mapFileNameToAnyFolderPathspec = (name: string): string => `:(glob)**/${name}`;
 
-export const FORMATTED_FILE_PATHSPECS: readonly string[] = [
+export const ADOPTION_FILE_PATHSPECS: readonly string[] = [
   RECORDS_FOLDER,
   ...[SETTINGS_FILE_NAME, OXLINT_PROJECTION, ...Object.values(ESLINT_PROJECTIONS).flat()].map(
     mapFileNameToAnyFolderPathspec,
