@@ -30,8 +30,9 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../domain/rule-set/edition-of.ts";
+import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import { type UpgradeInput, type UpgradePorts, upgradeOf } from "./run-upgrade-command.ts";
@@ -206,7 +207,7 @@ const UNPIECED_LAYOUT: VersionOneTeamLayout = {
   ],
 };
 
-const PIECED_LAYOUT: VersionOneTeamLayout = {
+const createPiecedLayout = (edition: Edition): VersionOneTeamLayout => ({
   ...UNPIECED_LAYOUT,
   clauses: [
     {
@@ -221,7 +222,7 @@ const PIECED_LAYOUT: VersionOneTeamLayout = {
           mechanism: "walker",
           settings: { module: "console.ts" },
           checkSettings: {},
-          editions: { declared: [editionOf("1")], default: editionOf("1"), latest: editionOf("1") },
+          editions: { declared: [edition], default: edition, latest: edition },
           folder: repoPathOf("acme/mechanisms/audit/ACME-1"),
           module: repoPathOf("console.ts"),
           files: [{ file: repoPathOf("console.ts"), text: "export const check = {};\n" }],
@@ -229,7 +230,7 @@ const PIECED_LAYOUT: VersionOneTeamLayout = {
       ],
     },
   ],
-};
+});
 
 const EMPTY_PROOF: ProofCarriedOver = {
   written: [],
@@ -345,12 +346,15 @@ describe("upgradeOf", () => {
   });
 
   it("stops on the load failure of the TypeScript that rewrites a team's moved imports, before the proof", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const piecedLayout = createPiecedLayout(firstEdition.value);
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
     const upgrade = await upgradeOf(
       inputWith({
         git: createListingGit({ tracked: TRACKED }),
-        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [PIECED_LAYOUT] }),
+        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [piecedLayout] }),
         importsRewriterOf: vi
           .fn<UpgradeInput["importsRewriterOf"]>()
           .mockResolvedValue({ outcome: "failed", error: SELECTION_ABSENT }),
