@@ -3,7 +3,7 @@
   "anchor": {
     "kind": "file"
   },
-  "conventions": ["layers"],
+  "conventions": ["generated", "layers"],
   "settings": {
     "module": "layer-directions.ts"
   }
