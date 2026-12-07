@@ -409,6 +409,7 @@ describe("readNamedSettings and the settings document", () => {
     const domainFolder = createRepoPath("src/domain");
     assert(domainFolder.outcome === "ok");
     const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
     const settingsRead = readNamedSettings({
       settingsFormat: formatGiving({
         outcome: "ok",
@@ -450,6 +451,7 @@ describe("readNamedSettings and the settings document", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
     const settingsRead = readNamedSettings({
       settingsFormat: SETTINGS_FORMAT,
       sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
