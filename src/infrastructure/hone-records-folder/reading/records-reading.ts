@@ -183,7 +183,9 @@ const baseMeasurementOf = (request: {
   return incomplete ? { measured: "partial", placements } : { measured: "yes", placements };
 };
 
-const notesOf = (request: { readonly placed: PlacedRecord }): readonly RecordNote[] => {
+const mapPlacedRecordToNotes = (request: {
+  readonly placed: PlacedRecord;
+}): readonly RecordNote[] => {
   const { place, record } = request.placed;
   return record.kind === "authorised-location"
     ? mapAuthorisedLocationToCatalogueNotes({ record }).map((note) => ({ place, note }))
@@ -203,7 +205,7 @@ const readingOf = (request: {
     refused: request.judged.flatMap((judged) =>
       judged.placed === "refused" ? [judged.refused] : [],
     ),
-    notes: records.flatMap((placed) => notesOf({ placed })),
+    notes: records.flatMap((placed) => mapPlacedRecordToNotes({ placed })),
     base: baseMeasurementOf(request),
   };
 };
