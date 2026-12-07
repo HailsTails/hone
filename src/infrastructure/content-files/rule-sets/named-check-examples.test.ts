@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createNamedCheckExamplesRepository } from "./named-check-examples.ts";
 
-const INSTALL_ROOT = absoluteRootOf("/install");
+const INSTALL_ROOT = "/install";
 
 const PIECE_PATH = "/install/src/infrastructure/engines/walker/rebinding/test-body/piece.json";
 
@@ -22,25 +23,19 @@ const OWNER_DECLARATION =
 
 describe("createNamedCheckExamplesRepository", () => {
   it("selects only the requested check's rows from its shared examples", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const sharedPiece =
+      '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
+    const sharedExamples =
+      '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"test.test.ts","source":"if (value) f();","expectedLines":[1]},{"check":"rebinding#test-body","name":"rebind","fileName":"test.test.ts","source":"let value = 0;","expectedLines":[1]}],"allow":[{"check":"rebinding#test-body","name":"constant","fileName":"test.test.ts","source":"const value = 0;","expectedLines":[]}]}';
     const fileText: FileTextPort = {
-      exists: vi
-        .fn<FileTextPort["exists"]>()
-        .mockReturnValueOnce("present")
-        .mockReturnValueOnce("present")
-        .mockReturnValueOnce("present"),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       read: vi
         .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value:
-            '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}',
-        })
+        .mockReturnValueOnce({ outcome: "ok", value: sharedPiece })
         .mockReturnValueOnce({ outcome: "ok", value: OWNER_DECLARATION })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value:
-            '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"test.test.ts","source":"if (value) f();","expectedLines":[1]},{"check":"rebinding#test-body","name":"rebind","fileName":"test.test.ts","source":"let value = 0;","expectedLines":[1]}],"allow":[{"check":"rebinding#test-body","name":"constant","fileName":"test.test.ts","source":"const value = 0;","expectedLines":[]}]}',
-        }),
+        .mockReturnValueOnce({ outcome: "ok", value: sharedExamples }),
       write: vi.fn<FileTextPort["write"]>(),
     };
     const path = {
@@ -53,14 +48,14 @@ describe("createNamedCheckExamplesRepository", () => {
     };
     const examples = createNamedCheckExamplesRepository({ fileText, path });
 
-    expect(
-      examples.read({
-        installRoot: INSTALL_ROOT,
-        ruleSetRoot: INSTALL_ROOT,
-        check: "rebinding#test-body",
-        engine: "walker",
-      }),
-    ).toMatchObject({
+    const read = examples.read({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      check: "rebinding#test-body",
+      engine: "walker",
+    });
+
+    expect(read).toMatchObject({
       outcome: "ok",
       value: {
         piece: { pieceRoot: SHARED_ROOT },
@@ -99,6 +94,8 @@ describe("createNamedCheckExamplesRepository", () => {
       detail: "example rebind names unknown check rebinding#mistyped",
     },
   ])("refuses $name", ({ document, detail }) => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi
         .fn<FileTextPort["exists"]>()
@@ -118,20 +115,26 @@ describe("createNamedCheckExamplesRepository", () => {
         .mockReturnValueOnce(SHARED_ROOT),
     };
     const examples = createNamedCheckExamplesRepository({ fileText, path });
-    expect(
-      examples.read({
-        installRoot: INSTALL_ROOT,
-        ruleSetRoot: INSTALL_ROOT,
-        check: "branch-in-a-test#test-body",
-        engine: "walker",
-      }),
-    ).toEqual({
+    const read = examples.read({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      check: "branch-in-a-test#test-body",
+      engine: "walker",
+    });
+
+    expect(read).toEqual({
       outcome: "failed",
       error: { kind: "file-malformed", path: EXAMPLES_PATH, detail },
     });
   });
 
   it("reads a team's check from the engines folder under its rule set root", () => {
+    const roots = everyOk({
+      entries: [INSTALL_ROOT, "/repo/acme"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, acme] = roots.value;
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       read: vi
@@ -159,8 +162,8 @@ describe("createNamedCheckExamplesRepository", () => {
     const examples = createNamedCheckExamplesRepository({ fileText, path });
 
     examples.read({
-      installRoot: INSTALL_ROOT,
-      ruleSetRoot: absoluteRootOf("/repo/acme"),
+      installRoot: installRoot,
+      ruleSetRoot: acme,
       check: "scratch-file#scratch-files",
       engine: "walker",
     });
@@ -171,6 +174,8 @@ describe("createNamedCheckExamplesRepository", () => {
   });
 
   it("refuses an invalid check address before accessing disk", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>(),
       read: vi.fn<FileTextPort["read"]>(),
@@ -181,14 +186,14 @@ describe("createNamedCheckExamplesRepository", () => {
       path: { join: vi.fn<PathPort["join"]>() },
     });
 
-    expect(
-      examples.read({
-        installRoot: INSTALL_ROOT,
-        ruleSetRoot: INSTALL_ROOT,
-        check: "../rebinding#test-body",
-        engine: "walker",
-      }),
-    ).toEqual({
+    const read = examples.read({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      check: "../rebinding#test-body",
+      engine: "walker",
+    });
+
+    expect(read).toEqual({
       outcome: "failed",
       error: { kind: "unknown-clause", address: "../rebinding#test-body" },
     });

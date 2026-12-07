@@ -18,11 +18,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/node/file-system/file-creation-port.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts",
       "findings": 8
     },
