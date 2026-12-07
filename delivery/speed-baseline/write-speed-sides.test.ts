@@ -439,7 +439,7 @@ describe("writeSpeedSides", () => {
     });
   });
 
-  it("packs nothing when the target's tree cannot be read, and hands back what the tree left", () => {
+  it("reads the target's tree without the adoption files, and packs nothing when it cannot be read, handing back the target's failure and what the tree left", () => {
     const roots = everyOk({
       entries: ["/work/index", "/work/large-repo", "/work/hone"] as const,
       resolve: createAbsoluteRoot,
@@ -448,22 +448,17 @@ describe("writeSpeedSides", () => {
     const [indexFile, targetRoot, honeRoot] = roots.value;
 
     const writeTarballs = vi.fn<WriteSpeedSidesStages["writeTarballs"]>();
+    const readTargetTree = vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
+      tree: {
+        outcome: "failed",
+        error: { kind: "target-index-directory-uncreatable", detail: "unavailable" },
+      },
+      leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
+    });
 
     const sides = writeSpeedSides({
       stages: {
-        readTargetTree: vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
-          tree: {
-            outcome: "failed",
-            error: {
-              side: "target",
-              failure: {
-                kind: "target-index-directory-uncreatable",
-                detail: "temporary root unavailable",
-              },
-            },
-          },
-          leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
-        }),
+        readTargetTree,
         writeTarballs,
         writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>(),
         writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>(),
@@ -476,20 +471,32 @@ describe("writeSpeedSides", () => {
       headRoot: honeRoot,
     });
 
-    expect({ sides, packed: writeTarballs.mock.calls }).toEqual({
+    expect({ sides, read: readTargetTree.mock.calls, packed: writeTarballs.mock.calls }).toEqual({
       sides: {
         written: {
           outcome: "failed",
           error: {
             side: "target",
-            failure: {
-              kind: "target-index-directory-uncreatable",
-              detail: "temporary root unavailable",
-            },
+            failure: { kind: "target-index-directory-uncreatable", detail: "unavailable" },
           },
         },
         leftovers: [{ kind: "directory-unremoved", directory: "/work/index", detail: "EPERM" }],
       },
+      read: [
+        [
+          {
+            repo: "/work/large-repo",
+            excluded: [
+              "hone-records",
+              ":(glob)**/hone.config.json",
+              ":(glob)**/hone.oxlint.json",
+              ":(glob)**/hone.eslint.mjs",
+              ":(glob)**/hone.eslint.d.mts",
+              ":(glob)**/hone.eslint.ts",
+            ],
+          },
+        ],
+      ],
       packed: [],
     });
   });

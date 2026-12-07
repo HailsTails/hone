@@ -8,7 +8,7 @@ import type { TargetTreePort } from "./target-tree-port.ts";
 import type { TemporaryFolderPort } from "./temporary-folder-port.ts";
 
 describe("readTargetTree", () => {
-  it("allocates a directory outside the target, reads its tree without the formatted files, and removes that directory", () => {
+  it("allocates a directory outside the target, reads its tree without the paths it is given, and removes that directory", () => {
     const roots = everyOk({
       entries: ["/tmp/hone-w12", "/work/large-repo"] as const,
       resolve: createAbsoluteRoot,
@@ -30,6 +30,7 @@ describe("readTargetTree", () => {
     const target = readTargetTree({
       ports: { temporaryFolders: { write }, trees: { read }, directories: { remove } },
       repo: targetRoot,
+      excluded: ["hone-records", ":(glob)**/hone.config.json"],
     });
 
     expect({
@@ -45,14 +46,7 @@ describe("readTargetTree", () => {
           {
             repo: "/work/large-repo",
             indexDirectory: "/tmp/hone-w12",
-            excluded: [
-              "hone-records",
-              ":(glob)**/hone.config.json",
-              ":(glob)**/hone.oxlint.json",
-              ":(glob)**/hone.eslint.mjs",
-              ":(glob)**/hone.eslint.d.mts",
-              ":(glob)**/hone.eslint.ts",
-            ],
+            excluded: ["hone-records", ":(glob)**/hone.config.json"],
           },
         ],
       ],
@@ -87,6 +81,7 @@ describe("readTargetTree", () => {
     const target = readTargetTree({
       ports: { temporaryFolders: { write }, trees: { read }, directories: { remove } },
       repo: targetRoot,
+      excluded: [],
     });
 
     expect({ target, removed: remove.mock.calls }).toEqual({
@@ -94,11 +89,8 @@ describe("readTargetTree", () => {
         tree: {
           outcome: "failed",
           error: {
-            side: "target",
-            failure: {
-              kind: "target-tree-unread",
-              command: { kind: "exited", status: 128, output: "fatal" },
-            },
+            kind: "target-tree-unread",
+            command: { kind: "exited", status: 128, output: "fatal" },
           },
         },
         leftovers: [{ kind: "directory-unremoved", directory: "/tmp/hone-w12", detail: "EPERM" }],
@@ -122,6 +114,7 @@ describe("readTargetTree", () => {
     const target = readTargetTree({
       ports: { temporaryFolders: { write }, trees: { read }, directories: { remove } },
       repo: targetRoot,
+      excluded: [],
     });
 
     expect({ target, read: read.mock.calls, removed: remove.mock.calls }).toEqual({
@@ -129,11 +122,8 @@ describe("readTargetTree", () => {
         tree: {
           outcome: "failed",
           error: {
-            side: "target",
-            failure: {
-              kind: "target-index-directory-uncreatable",
-              detail: "temporary root unavailable",
-            },
+            kind: "target-index-directory-uncreatable",
+            detail: "temporary root unavailable",
           },
         },
         leftovers: [],
