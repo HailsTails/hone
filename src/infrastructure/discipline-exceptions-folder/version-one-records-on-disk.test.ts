@@ -1,11 +1,13 @@
-import { describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type {
   DirectoryEntry,
   DirectoryPort,
 } from "../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import { recordsOnDiskOf } from "./version-one-records-on-disk.ts";
 
 const listing = (entries: readonly DirectoryEntry[]): ReturnType<DirectoryPort["list"]> => ({
@@ -25,12 +27,15 @@ const SINGLE_FILE_PATH = { path: "/repo/discipline-exceptions.json" };
 
 const RECORDS_FOLDER_PATH = { path: "/repo/discipline-exceptions" };
 
+const REPO_ROOT = "/repo";
+
 const read = (request: {
   readonly exists: Mock<FileTextPort["exists"]>;
   readonly list: Mock<DirectoryPort["list"]>;
+  readonly repoRoot: AbsolutePath;
 }) =>
   recordsOnDiskOf({
-    repoRoot: absoluteRootOf("/repo"),
+    repoRoot: request.repoRoot,
     fileText: { exists: request.exists },
     directory: { list: request.list },
   });
@@ -45,10 +50,15 @@ const recordsFolderPresent = () =>
 
 describe("recordsOnDiskOf", () => {
   it("holds nothing for a repository with no records file and no records folder", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const exists = nothingPresent();
     const list = vi.fn<DirectoryPort["list"]>();
+
+    const records = read({ exists, list, repoRoot: repoRoot.value });
+
     expect({
-      read: read({ exists, list }),
+      read: records,
       existsCalls: exists.mock.calls,
       listCalls: list.mock.calls,
     }).toEqual({
@@ -66,10 +76,15 @@ describe("recordsOnDiskOf", () => {
   });
 
   it("holds the single file at the repository root even when it lists no entries", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const exists = singleFilePresent();
     const list = vi.fn<DirectoryPort["list"]>();
+
+    const records = read({ exists, list, repoRoot: repoRoot.value });
+
     expect({
-      read: read({ exists, list }),
+      read: records,
       existsCalls: exists.mock.calls,
       listCalls: list.mock.calls,
     }).toEqual({
@@ -83,14 +98,19 @@ describe("recordsOnDiskOf", () => {
   });
 
   it("holds every json file under the records folder and every folder, an emptied kind folder and the records folder included, ignoring other files", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const exists = recordsFolderPresent();
     const list = vi
       .fn<DirectoryPort["list"]>()
       .mockReturnValueOnce(listing([KIND_FOLDER, EMPTIED_KIND_FOLDER, README]))
       .mockReturnValueOnce(listing([RECORDS_FILE]))
       .mockReturnValueOnce(listing([]));
+
+    const records = read({ exists, list, repoRoot: repoRoot.value });
+
     expect({
-      read: read({ exists, list }),
+      read: records,
       existsCalls: exists.mock.calls,
       listCalls: list.mock.calls,
     }).toEqual({
@@ -116,12 +136,20 @@ describe("recordsOnDiskOf", () => {
   });
 
   it("holds the records folder when every kind folder in it is empty and no file is", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const exists = recordsFolderPresent();
     const list = vi
       .fn<DirectoryPort["list"]>()
       .mockReturnValueOnce(listing([KIND_FOLDER]))
       .mockReturnValueOnce(listing([]));
-    expect({ read: read({ exists, list }), listCalls: list.mock.calls }).toEqual({
+
+    const records = read({ exists, list, repoRoot: repoRoot.value });
+
+    expect({
+      read: records,
+      listCalls: list.mock.calls,
+    }).toEqual({
       read: {
         outcome: "ok",
         value: {
@@ -135,16 +163,28 @@ describe("recordsOnDiskOf", () => {
   });
 
   it("fails as an unreadable file when the records folder cannot be listed", () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, "/repo/discipline-exceptions"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, exceptions] = roots.value;
     const exists = recordsFolderPresent();
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "failed",
       error: {
         kind: "directory-unreadable",
-        path: absoluteRootOf("/repo/discipline-exceptions"),
+        path: exceptions,
         detail: "EACCES",
       },
     });
-    expect({ read: read({ exists, list }), listCalls: list.mock.calls }).toEqual({
+
+    const records = read({ exists, list, repoRoot });
+
+    expect({
+      read: records,
+      listCalls: list.mock.calls,
+    }).toEqual({
       read: {
         outcome: "failed",
         error: { kind: "file-unreadable", path: "/repo/discipline-exceptions", detail: "EACCES" },
