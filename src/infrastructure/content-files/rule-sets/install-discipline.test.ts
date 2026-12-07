@@ -1,14 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { readInstallDiscipline } from "./install-discipline.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install" });
 
-const INSTALL_ROOT = absoluteRootOf("/install");
+const INSTALL_ROOT = "/install";
 
 const CLASS_DISCIPLINE_ID = disciplineIdOf("CD-14");
 
@@ -54,7 +54,7 @@ const CASES_TEXT = `{
 
 const MALFORMED_CASES_TEXT = '{ "flag": [], "allow": [] }';
 
-const fileTextOf = (request: {
+const createFileText = (request: {
   readonly exists: FileTextPort["exists"];
   readonly read: FileTextPort["read"];
 }): FileTextPort => ({
@@ -104,18 +104,21 @@ const CLASS_SYNTAX_DISCIPLINE = {
 
 describe("readInstallDiscipline", () => {
   it("holds nothing, probing no piece, when the names map names no clause of the discipline", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>();
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: NAMES_WITHOUT_CLASS_SYNTAX_TEXT });
-    expect(
-      readInstallDiscipline({
-        fileText: fileTextOf({ exists, read }),
-        path: PATH,
-        installRoot: INSTALL_ROOT,
-        discipline: CLASS_DISCIPLINE_ID,
-      }),
-    ).toEqual({
+
+    const installDiscipline = readInstallDiscipline({
+      fileText: createFileText({ exists, read }),
+      path: PATH,
+      installRoot: installRoot.value,
+      discipline: CLASS_DISCIPLINE_ID,
+    });
+
+    expect(installDiscipline).toEqual({
       outcome: "ok",
       value: { held: "absent" },
     });
@@ -123,6 +126,8 @@ describe("readInstallDiscipline", () => {
   });
 
   it("assembles a mechanical clause from the names map, its pieces, and their shared cases", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
@@ -140,9 +145,9 @@ describe("readInstallDiscipline", () => {
       .mockReturnValueOnce({ outcome: "ok", value: CASES_TEXT });
 
     const discipline = readInstallDiscipline({
-      fileText: fileTextOf({ exists, read }),
+      fileText: createFileText({ exists, read }),
       path: PATH,
-      installRoot: INSTALL_ROOT,
+      installRoot: installRoot.value,
       discipline: CLASS_DISCIPLINE_ID,
     });
 
@@ -159,6 +164,8 @@ describe("readInstallDiscipline", () => {
   });
 
   it("refuses a mechanical clause no piece runs as rule-set-invalid at the names map", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("absent")
@@ -166,14 +173,15 @@ describe("readInstallDiscipline", () => {
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT });
-    expect(
-      readInstallDiscipline({
-        fileText: fileTextOf({ exists, read }),
-        path: PATH,
-        installRoot: INSTALL_ROOT,
-        discipline: CLASS_DISCIPLINE_ID,
-      }),
-    ).toEqual({
+
+    const installDiscipline = readInstallDiscipline({
+      fileText: createFileText({ exists, read }),
+      path: PATH,
+      installRoot: installRoot.value,
+      discipline: CLASS_DISCIPLINE_ID,
+    });
+
+    expect(installDiscipline).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
@@ -184,6 +192,8 @@ describe("readInstallDiscipline", () => {
   });
 
   it("refuses a mechanical clause with no cases", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
@@ -194,9 +204,9 @@ describe("readInstallDiscipline", () => {
       .mockReturnValueOnce({ outcome: "ok", value: AUDIT_PIECE_TEXT });
 
     const discipline = readInstallDiscipline({
-      fileText: fileTextOf({ exists, read }),
+      fileText: createFileText({ exists, read }),
       path: PATH,
-      installRoot: INSTALL_ROOT,
+      installRoot: installRoot.value,
       discipline: CLASS_DISCIPLINE_ID,
     });
 
@@ -211,6 +221,8 @@ describe("readInstallDiscipline", () => {
   });
 
   it("refuses cases that are not a clause's cases as rule-set-invalid at the cases file", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
@@ -225,9 +237,9 @@ describe("readInstallDiscipline", () => {
       .mockReturnValueOnce({ outcome: "ok", value: MALFORMED_CASES_TEXT });
 
     const discipline = readInstallDiscipline({
-      fileText: fileTextOf({ exists, read }),
+      fileText: createFileText({ exists, read }),
       path: PATH,
-      installRoot: INSTALL_ROOT,
+      installRoot: installRoot.value,
       discipline: CLASS_DISCIPLINE_ID,
     });
 
@@ -243,19 +255,22 @@ describe("readInstallDiscipline", () => {
   });
 
   it("refuses a piece that is not a piece file as file-malformed at the piece", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present");
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: MALFORMED_PIECE_TEXT });
-    expect(
-      readInstallDiscipline({
-        fileText: fileTextOf({ exists, read }),
-        path: PATH,
-        installRoot: INSTALL_ROOT,
-        discipline: CLASS_DISCIPLINE_ID,
-      }),
-    ).toEqual({
+
+    const installDiscipline = readInstallDiscipline({
+      fileText: createFileText({ exists, read }),
+      path: PATH,
+      installRoot: installRoot.value,
+      discipline: CLASS_DISCIPLINE_ID,
+    });
+
+    expect(installDiscipline).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
@@ -266,19 +281,22 @@ describe("readInstallDiscipline", () => {
   });
 
   it("carries the names map's refusal", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>();
     const read = vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
       outcome: "failed",
       error: { kind: "unreadable", path: NAMES_PATH, detail: "EACCES" },
     });
-    expect(
-      readInstallDiscipline({
-        fileText: fileTextOf({ exists, read }),
-        path: PATH,
-        installRoot: INSTALL_ROOT,
-        discipline: CLASS_DISCIPLINE_ID,
-      }),
-    ).toEqual({
+
+    const installDiscipline = readInstallDiscipline({
+      fileText: createFileText({ exists, read }),
+      path: PATH,
+      installRoot: installRoot.value,
+      discipline: CLASS_DISCIPLINE_ID,
+    });
+
+    expect(installDiscipline).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: NAMES_PATH, detail: "EACCES" },
     });

@@ -1,22 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
 import { shownFailureOf, shownPathOf } from "./shown-path.ts";
 
 const WINDOWS = createPathPort({ flavour: "windows", workingDirectory: () => "C:\\work" });
 
-const REPO_ROOT = absoluteRootOf("C:\\work\\my repo");
+const REPO_ROOT = "C:\\work\\my repo";
 
-const STORE_ROOT = absoluteRootOf(
-  "C:\\work\\my repo\\node_modules\\.pnpm\\@hailstails+hone@1.0.0\\node_modules\\@hailstails\\hone",
-);
+const STORE_ROOT =
+  "C:\\work\\my repo\\node_modules\\.pnpm\\@hailstails+hone@1.0.0\\node_modules\\@hailstails\\hone";
 
 const LINKED = {
   kind: "linked",
-  installRoot: STORE_ROOT,
   linkRoot: "C:\\work\\my repo\\node_modules\\@hailstails\\hone",
 } as const;
 
@@ -33,7 +32,17 @@ describe("shownPathOf", () => {
     },
     { target: "D:\\hone\\package.json", shown: "D:/hone/package.json" },
   ])("shows $target as $shown", ({ target, shown }) => {
-    expect(shownPathOf({ path: WINDOWS, repoRoot: REPO_ROOT, link: UNLINKED, target })).toBe(shown);
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const shownPath = shownPathOf({
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+      target,
+    });
+
+    expect(shownPath).toBe(shown);
   });
 
   it.each([
@@ -51,30 +60,45 @@ describe("shownPathOf", () => {
   ])(
     "shows $target through the repository's link to the running package as $shown",
     ({ target, shown }) => {
-      expect(shownPathOf({ path: WINDOWS, repoRoot: REPO_ROOT, link: LINKED, target })).toBe(shown);
+      const roots = everyOk({
+        entries: [REPO_ROOT, STORE_ROOT] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
+      const link = { ...LINKED, installRoot };
+
+      const shownPath = shownPathOf({ path: WINDOWS, repoRoot, link, target });
+
+      expect(shownPath).toBe(shown);
     },
   );
 
   it("shows a path into the running package where pnpm put it when the repository has no link to it", () => {
-    expect(
-      shownPathOf({
-        path: WINDOWS,
-        repoRoot: REPO_ROOT,
-        link: UNLINKED,
-        target: `${STORE_ROOT}\\ADOPTING.md`,
-      }),
-    ).toBe("node_modules/.pnpm/@hailstails+hone@1.0.0/node_modules/@hailstails/hone/ADOPTING.md");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const shownPath = shownPathOf({
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+      target: `${STORE_ROOT}\\ADOPTING.md`,
+    });
+
+    expect(shownPath).toBe(
+      "node_modules/.pnpm/@hailstails+hone@1.0.0/node_modules/@hailstails/hone/ADOPTING.md",
+    );
   });
 
   it("shows a path with forward slashes when there is no repository folder yet", () => {
-    expect(
-      shownPathOf({
-        path: WINDOWS,
-        repoRoot: undefined,
-        link: UNLINKED,
-        target: "C:\\hone\\package.json",
-      }),
-    ).toBe("C:/hone/package.json");
+    const shownPath = shownPathOf({
+      path: WINDOWS,
+      repoRoot: undefined,
+      link: UNLINKED,
+      target: "C:\\hone\\package.json",
+    });
+
+    expect(shownPath).toBe("C:/hone/package.json");
   });
 });
 
@@ -107,30 +131,41 @@ describe("shownFailureOf", () => {
   ] as const)(
     "shows the paths of a $failure.kind failure as the report shows paths",
     ({ failure, shown }) => {
-      expect(
-        shownFailureOf({ failure, path: WINDOWS, repoRoot: REPO_ROOT, link: UNLINKED }),
-      ).toEqual(shown);
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+
+      const shownFailure = shownFailureOf({
+        failure,
+        path: WINDOWS,
+        repoRoot: repoRoot.value,
+        link: UNLINKED,
+      });
+
+      expect(shownFailure).toEqual(shown);
     },
   );
 
   it("shows the paths a runner failure names", () => {
-    expect(
-      shownFailureOf({
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const shownFailure = shownFailureOf({
+      failure: {
+        kind: "runner-failed",
+        mechanism: "eslint",
         failure: {
-          kind: "runner-failed",
-          mechanism: "eslint",
-          failure: {
-            kind: "toolchain-shadowed",
-            packageName: "eslint",
-            location: "C:\\work\\my repo\\node_modules\\@hailstails\\hone\\node_modules\\eslint",
-            installRoot: "C:\\work\\my repo\\node_modules\\@hailstails\\hone",
-          },
+          kind: "toolchain-shadowed",
+          packageName: "eslint",
+          location: "C:\\work\\my repo\\node_modules\\@hailstails\\hone\\node_modules\\eslint",
+          installRoot: "C:\\work\\my repo\\node_modules\\@hailstails\\hone",
         },
-        path: WINDOWS,
-        repoRoot: REPO_ROOT,
-        link: UNLINKED,
-      }),
-    ).toMatchObject({
+      },
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+    });
+
+    expect(shownFailure).toMatchObject({
       failure: {
         location: "node_modules/@hailstails/hone/node_modules/eslint",
         installRoot: "node_modules/@hailstails/hone",
@@ -139,35 +174,49 @@ describe("shownFailureOf", () => {
   });
 
   it("shows a piece folder inside the running package through the repository's link", () => {
-    expect(
-      shownFailureOf({
+    const roots = everyOk({
+      entries: [REPO_ROOT, STORE_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+
+    const shownFailure = shownFailureOf({
+      failure: {
+        kind: "runner-failed",
+        mechanism: "walker",
         failure: {
-          kind: "runner-failed",
-          mechanism: "walker",
-          failure: {
-            kind: "piece-invalid",
-            pieceRoot: `${STORE_ROOT}\\mechanisms\\audit\\CD-15`,
-            detail: "x",
-          },
+          kind: "piece-invalid",
+          pieceRoot: `${STORE_ROOT}\\mechanisms\\audit\\CD-15`,
+          detail: "x",
         },
-        path: WINDOWS,
-        repoRoot: REPO_ROOT,
-        link: LINKED,
-      }),
-    ).toMatchObject({
+      },
+      path: WINDOWS,
+      repoRoot,
+      link: { ...LINKED, installRoot },
+    });
+
+    expect(shownFailure).toMatchObject({
       failure: { pieceRoot: "node_modules/@hailstails/hone/mechanisms/audit/CD-15" },
     });
   });
 
   it("leaves a runner failure's repository path as it is", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const failure = {
       kind: "runner-failed",
       mechanism: "walker",
       failure: { kind: "file-unreadable", file: repoPathOf("src/a.ts"), detail: "EACCES" },
     } as const;
 
-    expect(shownFailureOf({ failure, path: WINDOWS, repoRoot: REPO_ROOT, link: UNLINKED })).toEqual(
+    const shownFailure = shownFailureOf({
       failure,
-    );
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+    });
+
+    expect(shownFailure).toEqual(failure);
   });
 });

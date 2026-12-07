@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryEntry } from "../../../application/ports/file-system/directory-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import {
   createDirectoryPort,
   type DirectorySurface,
@@ -9,7 +9,7 @@ import {
 import { createPathPort } from "../../node/path-port.ts";
 import { filesUnder } from "./item-listing.ts";
 
-const ROOT = absoluteRootOf("/content");
+const ROOT = "/content";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => ROOT });
 
@@ -22,6 +22,8 @@ const ROOT_ENTRIES: readonly DirectoryEntry[] = [
 
 describe("filesUnder", () => {
   it("gives every file under the root, from nested folders too, as a relative path in code point order", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const list = vi
       .fn<DirectorySurface["list"]>()
       .mockReturnValueOnce(ROOT_ENTRIES)
@@ -31,21 +33,32 @@ describe("filesUnder", () => {
     const directory = createDirectoryPort({
       directory: { list, create: vi.fn<DirectorySurface["create"]>() },
     });
-    expect(filesUnder({ directory, path: PATH, root: ROOT })).toEqual({
+    const files = filesUnder({ directory, path: PATH, root: root.value });
+
+    expect(files).toEqual({
       outcome: "ok",
       value: ["a-b/c.md", "a/b.md", "notes.txt", "principles/tests-are-ours.md"],
     });
   });
 
   it("gives nothing for a root that holds no files", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const list = vi.fn<DirectorySurface["list"]>().mockReturnValueOnce([]);
     const directory = createDirectoryPort({
       directory: { list, create: vi.fn<DirectorySurface["create"]>() },
     });
-    expect(filesUnder({ directory, path: PATH, root: ROOT })).toEqual({ outcome: "ok", value: [] });
+    const files = filesUnder({ directory, path: PATH, root: root.value });
+
+    expect(files).toEqual({
+      outcome: "ok",
+      value: [],
+    });
   });
 
   it("fails with the folder it could not list", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
     const list = vi
       .fn<DirectorySurface["list"]>()
       .mockReturnValueOnce([{ name: "gone", kind: "directory" }])
@@ -53,7 +66,9 @@ describe("filesUnder", () => {
     const directory = createDirectoryPort({
       directory: { list, create: vi.fn<DirectorySurface["create"]>() },
     });
-    expect(filesUnder({ directory, path: PATH, root: ROOT })).toEqual({
+    const files = filesUnder({ directory, path: PATH, root: root.value });
+
+    expect(files).toEqual({
       outcome: "failed",
       error: {
         kind: "directory-unreadable",

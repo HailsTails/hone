@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { projectCommandOf, createPruneCommand } from "./tool-invocations.ts";
 
@@ -13,10 +13,12 @@ const INSTALLED_ENTRY = "file:///work/shop/node_modules/@hailstails/hone/src/hon
 
 describe("projectCommandOf", () => {
   it("runs the installed entry file with node by its absolute path, with the repository root the check measured", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const command = projectCommandOf({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(command).toEqual({
@@ -26,10 +28,12 @@ describe("projectCommandOf", () => {
   });
 
   it("quotes a path holding a space", () => {
+    const myShop = createAbsoluteRoot("/work/my shop");
+    assert(myShop.outcome === "ok");
     const command = projectCommandOf({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
-      repoRoot: absoluteRootOf("/work/my shop"),
+      repoRoot: myShop.value,
     });
 
     expect(command).toEqual({
@@ -40,10 +44,12 @@ describe("projectCommandOf", () => {
   });
 
   it("writes Windows paths with forward slashes", () => {
+    const shop = createAbsoluteRoot("C:\\work\\shop");
+    assert(shop.outcome === "ok");
     const command = projectCommandOf({
       path: createPathPort({ flavour: "windows", workingDirectory: () => "D:\\elsewhere" }),
       moduleUrl: "file:///C:/work/shop/node_modules/@hailstails/hone/src/hone.js",
-      repoRoot: absoluteRootOf("C:\\work\\shop"),
+      repoRoot: shop.value,
     });
 
     expect(command).toEqual({
@@ -54,10 +60,12 @@ describe("projectCommandOf", () => {
   });
 
   it("fails as install-root-unresolvable when the module URL is not a file URL", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const command = projectCommandOf({
       path: POSIX_PATH,
       moduleUrl: "https://example.com/tool-command.js",
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
     });
 
     expect(command).toMatchObject({
@@ -69,10 +77,12 @@ describe("projectCommandOf", () => {
 
 describe("createPruneCommand", () => {
   it("passes no-new-findings on to the suggested prune command", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const command = createPruneCommand({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
       base: { kind: "commit", revision: "pinned" },
       forfeiture: "no-new-findings",
     });
@@ -85,10 +95,12 @@ describe("createPruneCommand", () => {
   });
 
   it("passes on the --base-revision and --forfeiture the check was given, quoting a revision that holds a space", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const command = createPruneCommand({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
       base: { kind: "commit", revision: "origin/main@{1 day ago}" },
       forfeiture: "this-run",
     });
@@ -101,10 +113,12 @@ describe("createPruneCommand", () => {
   });
 
   it("passes on the target the run measured from", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const command = createPruneCommand({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
       base: { kind: "target", target: "origin/main" },
       forfeiture: undefined,
     });
@@ -117,10 +131,12 @@ describe("createPruneCommand", () => {
   });
 
   it("passes on a remote's default branch the run measured from as its target", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const command = createPruneCommand({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
       base: { kind: "default-branch", remote: "upstream" },
       forfeiture: undefined,
     });
@@ -133,10 +149,12 @@ describe("createPruneCommand", () => {
   });
 
   it("fails as install-root-unresolvable when the module URL is not a file URL", () => {
+    const shop = createAbsoluteRoot("/work/shop");
+    assert(shop.outcome === "ok");
     const command = createPruneCommand({
       path: POSIX_PATH,
       moduleUrl: "https://example.com/tool-command.js",
-      repoRoot: absoluteRootOf("/work/shop"),
+      repoRoot: shop.value,
       base: { kind: "none" },
       forfeiture: undefined,
     });

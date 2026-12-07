@@ -1,14 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createCachedRuleSetFiles } from "./cached-rule-set-files.ts";
 import type { RuleSetFiles } from "./rule-set-files.ts";
 
 describe("createCachedRuleSetFiles", () => {
   it("reads a rule set's discipline once however often it is asked for", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const discipline = vi.fn<RuleSetFiles["discipline"]>().mockReturnValueOnce({
       outcome: "ok",
       value: { held: "absent" },
@@ -17,8 +20,8 @@ describe("createCachedRuleSetFiles", () => {
       ruleSetFiles: { discipline, piece: vi.fn(), checks: vi.fn(), runner: vi.fn() },
     });
     const request = {
-      ruleSetRoot: absoluteRootOf("/install"),
-      installRoot: absoluteRootOf("/install"),
+      ruleSetRoot: installRoot.value,
+      installRoot: installRoot.value,
       discipline: disciplineIdOf("CD-14"),
     };
 
@@ -32,6 +35,12 @@ describe("createCachedRuleSetFiles", () => {
   });
 
   it("reads a discipline id once under each rule set root that holds it", () => {
+    const roots = everyOk({
+      entries: ["/install", "/repo/team-rules"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, rules] = roots.value;
     const discipline = vi
       .fn<RuleSetFiles["discipline"]>()
       .mockReturnValueOnce({ outcome: "ok", value: { held: "absent" } })
@@ -45,13 +54,13 @@ describe("createCachedRuleSetFiles", () => {
 
     const reads = [
       files.discipline({
-        ruleSetRoot: absoluteRootOf("/install"),
-        installRoot: absoluteRootOf("/install"),
+        ruleSetRoot: installRoot,
+        installRoot: installRoot,
         discipline: disciplineIdOf("CD-14"),
       }),
       files.discipline({
-        ruleSetRoot: absoluteRootOf("/repo/team-rules"),
-        installRoot: absoluteRootOf("/install"),
+        ruleSetRoot: rules,
+        installRoot: installRoot,
         discipline: disciplineIdOf("CD-14"),
       }),
     ];
@@ -67,6 +76,8 @@ describe("createCachedRuleSetFiles", () => {
   });
 
   it("reads a discipline's piece once for each mechanism", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const piece = vi
       .fn<RuleSetFiles["piece"]>()
       .mockReturnValueOnce({ outcome: "ok", value: { held: "absent" } })
@@ -87,20 +98,20 @@ describe("createCachedRuleSetFiles", () => {
 
     const reads = [
       files.piece({
-        ruleSetRoot: absoluteRootOf("/install"),
-        installRoot: absoluteRootOf("/install"),
+        ruleSetRoot: installRoot.value,
+        installRoot: installRoot.value,
         discipline,
         mechanism: "walker",
       }),
       files.piece({
-        ruleSetRoot: absoluteRootOf("/install"),
-        installRoot: absoluteRootOf("/install"),
+        ruleSetRoot: installRoot.value,
+        installRoot: installRoot.value,
         discipline,
         mechanism: "walker",
       }),
       files.piece({
-        ruleSetRoot: absoluteRootOf("/install"),
-        installRoot: absoluteRootOf("/install"),
+        ruleSetRoot: installRoot.value,
+        installRoot: installRoot.value,
         discipline,
         mechanism: "eslint",
       }),
@@ -118,6 +129,8 @@ describe("createCachedRuleSetFiles", () => {
   });
 
   it("asks the rule set files for runners every time", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const runner = vi
       .fn<RuleSetFiles["runner"]>()
       .mockReturnValueOnce("present")
@@ -126,7 +139,7 @@ describe("createCachedRuleSetFiles", () => {
       ruleSetFiles: { discipline: vi.fn(), piece: vi.fn(), checks: vi.fn(), runner },
     });
     const request: Parameters<RuleSetFiles["runner"]>[0] = {
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       mechanism: "walker",
       moduleExtension: ".ts",
     };
@@ -137,6 +150,8 @@ describe("createCachedRuleSetFiles", () => {
   });
 
   it("asks the rule set files for checks every time", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const checks = vi
       .fn<RuleSetFiles["checks"]>()
       .mockReturnValueOnce({ outcome: "ok", value: [] })
@@ -148,7 +163,7 @@ describe("createCachedRuleSetFiles", () => {
       ruleSetFiles: { discipline: vi.fn(), piece: vi.fn(), checks, runner: vi.fn() },
     });
     const request: Parameters<RuleSetFiles["checks"]>[0] = {
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       clause: {
         ruleSet: "hone",
         discipline: disciplineIdOf("CD-14"),
