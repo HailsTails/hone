@@ -259,7 +259,7 @@ const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: str
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: {
-          tree: { tracked: TRACKED, excluded: [], declaredConfigRoots: [] },
+          tree: { tracked: TRACKED, unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
         },

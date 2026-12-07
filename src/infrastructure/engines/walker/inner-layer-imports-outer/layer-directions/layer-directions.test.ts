@@ -412,7 +412,7 @@ describe("layer-directions", () => {
       },
       syntaxApi: SYNTAX_API,
       layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
-      excludedFiles: [proof],
+      uncheckedFiles: [proof],
     });
     assert(prepared.outcome === "ok");
     const prepareFile = prepared.value.prepareFile({

@@ -508,7 +508,7 @@ describe("createConventionsByReaders", () => {
     ];
     const mapBindingsToConventions = createConventionsByReaders({
       layers,
-      excludedFiles: [proof],
+      uncheckedFiles: [proof],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
     });
 
@@ -516,7 +516,7 @@ describe("createConventionsByReaders", () => {
       bindings: [{ ...FIRST_CLAUSE, conventions: ["layers"], edition: firstEdition.value }],
     });
 
-    expect(pieceConventions).toEqual({ layers, excludedFiles: [proof] });
+    expect(pieceConventions).toEqual({ layers, uncheckedFiles: [proof] });
   });
 
   it("gives the declared generated files for bindings that read them", () => {
@@ -525,7 +525,7 @@ describe("createConventionsByReaders", () => {
     const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
     const mapBindingsToConventions = createConventionsByReaders({
       layers: [],
-      excludedFiles: [],
+      uncheckedFiles: [],
       generated,
     });
 
@@ -544,7 +544,7 @@ describe("createConventionsByReaders", () => {
     assert(firstEdition.outcome === "ok");
     const mapBindingsToConventions = createConventionsByReaders({
       layers: [],
-      excludedFiles: [],
+      uncheckedFiles: [],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
     });
 
