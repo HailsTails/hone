@@ -383,11 +383,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/clause-address.test.ts",
       "findings": 5
     },
@@ -408,11 +403,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/consumer-selection.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/disciplines-file/selection-file.test.ts",
       "findings": 31
     },
@@ -425,11 +415,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/disciplines-file/version-one-names.test.ts",
       "findings": 14
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/version-one-reading.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -693,11 +678,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/rule-set-root.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-records-folder/reading/record-resolution.test.ts",
       "findings": 50
     },
@@ -849,11 +829,6 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/content-files/jsonc-parse.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/upgrade/team-layout/imports-rewriter.test.ts",
       "findings": 1
     }
   ]

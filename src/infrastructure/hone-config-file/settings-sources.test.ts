@@ -6,7 +6,7 @@ import { checkNamesOf } from "../../domain/language-layer/check-address-text.ts"
 import type { CatalogueHolding } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
@@ -170,11 +170,10 @@ describe("createSettingsSources", () => {
       },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
     });
+    const teamFolder = createRepoPath("tools/hone-rules");
+    assert(teamFolder.outcome === "ok");
     const ruleSets: readonly DeclaredRuleSet[] = [
-      {
-        name: ruleSetNameOf("team"),
-        location: { location: "folder", path: repoPathOf("tools/hone-rules") },
-      },
+      { name: ruleSetNameOf("team"), location: { location: "folder", path: teamFolder.value } },
     ];
 
     const hone = sources.ruleSetRoot({ ruleSet: "hone", ruleSets });
