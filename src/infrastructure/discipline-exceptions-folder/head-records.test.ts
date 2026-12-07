@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { UNMEASURED_EXCEPTION_BASELINE } from "../../domain/records/discipline-exceptions/exception-baseline.ts";
 import type { PlacedEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
 import type { VersionOneWhyChain } from "../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import type { HeadRecord, HeadRecordsRefusal } from "../../domain/records/upgrade/head-records.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
@@ -54,7 +55,7 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   owner: "capture 01a0b421",
 };
 
-const RECORDS_FILE = repoPathOf("discipline-exceptions.json");
+const RECORDS_FILE = "discipline-exceptions.json";
 
 const AUDIT = "walker" as const;
 
@@ -72,21 +73,22 @@ const SELECTION: Selection = {
   editions: [],
 };
 
-const AT_0 = { layout: "single-file", file: RECORDS_FILE, index: 0 } as const;
+const AUTHORISED_ENTRY = {
+  kind: "authorised-location",
+  clause: "CD-15#loops",
+  file: "src/a.ts",
+  reason: "kept",
+} as const satisfies PlacedEntry["entry"];
 
-const AT_1 = { layout: "single-file", file: RECORDS_FILE, index: 1 } as const;
+const CARVE_OUT_ENTRY = {
+  kind: "file-carve-out",
+  clause: "CD-15#loops",
+  file: "src/b.ts",
+  reason: "legacy loop",
+} as const satisfies PlacedEntry["entry"];
 
-const AUTHORISED: PlacedEntry = {
-  place: AT_0,
-  entry: { kind: "authorised-location", clause: "CD-15#loops", file: "src/a.ts", reason: "kept" },
-};
-
-const CARVE_OUT: PlacedEntry = {
-  place: AT_1,
-  entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/b.ts", reason: "legacy loop" },
-};
-
-const AT_2 = { layout: "single-file", file: RECORDS_FILE, index: 2 } as const;
+const createPlace = (request: { readonly file: RepoPath; readonly index: number }) =>
+  ({ layout: "single-file", file: request.file, index: request.index }) as const;
 
 const headRecords = (request: {
   readonly entries: readonly PlacedEntry[];
@@ -100,7 +102,13 @@ const headRecords = (request: {
 
 describe("headRecordsOf", () => {
   it("pairs an authorised location with the entry as the file holds it", () => {
-    expect(headRecords({ entries: [AUTHORISED] })).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const records = headRecords({ entries: [{ place: at0, entry: AUTHORISED_ENTRY }] });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: [
         {
@@ -124,7 +132,13 @@ describe("headRecordsOf", () => {
   });
 
   it("pairs a file carve-out with the entry as the file holds it, leaving its answer to the oracle", () => {
-    expect(headRecords({ entries: [CARVE_OUT] })).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const records = headRecords({ entries: [{ place: at1, entry: CARVE_OUT_ENTRY }] });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: [
         {
@@ -148,7 +162,19 @@ describe("headRecordsOf", () => {
   });
 
   it("keeps the records in the order the file lists them", () => {
-    expect(headRecords({ entries: [CARVE_OUT, AUTHORISED] })).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
+    const records = headRecords({
+      entries: [
+        { place: at1, entry: CARVE_OUT_ENTRY },
+        { place: at0, entry: AUTHORISED_ENTRY },
+      ],
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: [
         {
@@ -188,27 +214,31 @@ describe("headRecordsOf", () => {
   });
 
   it("pairs a file carve-out that carries a provenance with the whole entry, provenance included", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
     const provenance = {
       kind: "inherited-debt",
       source: "the old repository",
       decision: "keep until rewritten",
     } as const;
-    expect(
-      headRecords({
-        entries: [
-          {
-            place: AT_1,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-15#loops",
-              file: "src/b.ts",
-              reason: "legacy loop",
-              provenance,
-            },
+
+    const records = headRecords({
+      entries: [
+        {
+          place: at1,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-15#loops",
+            file: "src/b.ts",
+            reason: "legacy loop",
+            provenance,
           },
-        ],
-      }),
-    ).toEqual({
+        },
+      ],
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: [
         {
@@ -234,21 +264,25 @@ describe("headRecordsOf", () => {
   });
 
   it("pairs a clause-wide carve-out with no entry, since version 2 holds none of it", () => {
-    expect(
-      headRecords({
-        entries: [
-          {
-            place: AT_0,
-            entry: {
-              kind: "clause-wide-carve-out",
-              clause: "CD-15#loops",
-              reason: "generated",
-              whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-            },
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const records = headRecords({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            kind: "clause-wide-carve-out",
+            clause: "CD-15#loops",
+            reason: "generated",
+            whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
           },
-        ],
-      }),
-    ).toEqual({
+        },
+      ],
+    });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: [
         {
@@ -266,22 +300,28 @@ describe("headRecordsOf", () => {
   });
 
   it("refuses every invalid record of the file, naming where each sits", () => {
-    expect(
-      headRecords({
-        entries: [
-          AUTHORISED,
-          { place: AT_1, entry: { ...AUTHORISED.entry, reason: "kept again" } },
-          { place: AT_2, entry: { ...AUTHORISED.entry, clause: "CD-16#unselected" } },
-        ],
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+    const at2 = createPlace({ file: recordsFile.value, index: 2 });
+
+    const records = headRecords({
+      entries: [
+        { place: at0, entry: AUTHORISED_ENTRY },
+        { place: at1, entry: { ...AUTHORISED_ENTRY, reason: "kept again" } },
+        { place: at2, entry: { ...AUTHORISED_ENTRY, clause: "CD-16#unselected" } },
+      ],
+    });
+
+    expect(records).toEqual({
       outcome: "failed",
       error: {
         kind: "invalid-records",
         invalid: [
-          { place: AT_1, problem: { kind: "duplicate", of: AT_0 } },
+          { place: at1, problem: { kind: "duplicate", of: at0 } },
           {
-            place: AT_2,
+            place: at2,
             problem: {
               kind: "clause-not-selected",
               clause: {
@@ -297,17 +337,21 @@ describe("headRecordsOf", () => {
   });
 
   it("refuses an entry whose clause the selection does not run", () => {
-    expect(
-      headRecords({
-        entries: [{ place: AT_0, entry: { ...AUTHORISED.entry, clause: "CD-16#unselected" } }],
-      }),
-    ).toEqual({
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const records = headRecords({
+      entries: [{ place: at0, entry: { ...AUTHORISED_ENTRY, clause: "CD-16#unselected" } }],
+    });
+
+    expect(records).toEqual({
       outcome: "failed",
       error: {
         kind: "invalid-records",
         invalid: [
           {
-            place: AT_0,
+            place: at0,
             problem: {
               kind: "clause-not-selected",
               clause: {
@@ -323,24 +367,28 @@ describe("headRecordsOf", () => {
   });
 
   it("refuses an entry that is not a JSON value rather than dropping its record, however many valid entries follow", () => {
-    expect(
-      headRecords({
-        entries: [
-          {
-            place: AT_0,
-            entry: {
-              kind: "file-carve-out",
-              clause: "CD-15#loops",
-              file: "src/b.ts",
-              reason: undefined,
-            },
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
+    const records = headRecords({
+      entries: [
+        {
+          place: at0,
+          entry: {
+            kind: "file-carve-out",
+            clause: "CD-15#loops",
+            file: "src/b.ts",
+            reason: undefined,
           },
-          AUTHORISED,
-        ],
-      }),
-    ).toEqual({
+        },
+        { place: at0, entry: AUTHORISED_ENTRY },
+      ],
+    });
+
+    expect(records).toEqual({
       outcome: "failed",
-      error: { kind: "entry-not-json", place: AT_0 },
+      error: { kind: "entry-not-json", place: at0 },
     });
   });
 });
