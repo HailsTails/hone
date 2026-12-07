@@ -434,7 +434,7 @@ const createStubStages = (request: Partial<RepositoryStages>): RepositoryStages 
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {
-      tree: { tracked: [FILE_A], declaredConfigRoots: [] },
+      tree: { tracked: [FILE_A], excluded: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
     },

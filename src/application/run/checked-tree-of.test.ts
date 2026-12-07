@@ -66,7 +66,7 @@ describe("checkedTreeOf", () => {
     expect(tree).toEqual({
       outcome: "ok",
       value: {
-        tree: { tracked: [A, WEB_X], declaredConfigRoots: [PACKAGES_WEB] },
+        tree: { tracked: [A, WEB_X], excluded: [DIST_B], declaredConfigRoots: [PACKAGES_WEB] },
         unmatchedExcludes: [],
         nestedRepositories: [],
       },
@@ -90,7 +90,7 @@ describe("checkedTreeOf", () => {
     expect(checkedTree).toEqual({
       outcome: "ok",
       value: {
-        tree: { tracked: [A], declaredConfigRoots: [] },
+        tree: { tracked: [A], excluded: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
         nestedRepositories: [],
       },
@@ -117,7 +117,7 @@ describe("checkedTreeOf", () => {
     expect(checkedTree).toEqual({
       outcome: "ok",
       value: {
-        tree: { tracked: [], declaredConfigRoots: [] },
+        tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
         nestedRepositories: [],
       },
@@ -143,7 +143,7 @@ describe("checkedTreeOf", () => {
     expect(tree).toEqual({
       outcome: "ok",
       value: {
-        tree: { tracked: [], declaredConfigRoots: [] },
+        tree: { tracked: [], excluded: [DIST_B], declaredConfigRoots: [] },
         unmatchedExcludes: [PACKAGES_WEB],
         nestedRepositories: [],
       },
@@ -187,7 +187,7 @@ describe("checkedTreeOf", () => {
     expect(tree).toEqual({
       outcome: "ok",
       value: {
-        tree: { tracked: [A], declaredConfigRoots: [] },
+        tree: { tracked: [A], excluded: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
         nestedRepositories: [PACKAGES_WEB],
       },
@@ -207,7 +207,7 @@ describe("checkedTreeOf", () => {
     expect(tree).toEqual({
       outcome: "ok",
       value: {
-        tree: { tracked: [A], declaredConfigRoots: [] },
+        tree: { tracked: [A], excluded: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
         nestedRepositories: [PACKAGES_WEB],
       },
@@ -217,9 +217,10 @@ describe("checkedTreeOf", () => {
   it("names no folder whose hone.config.json the settings exclude", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const distConfig = repoPathOf("dist/hone.config.json");
     const tree = createCheckedTree({
       repoRoot: repo.value,
-      tracked: [A, repoPathOf("dist/hone.config.json"), DIST_B],
+      tracked: [A, distConfig, DIST_B],
       excluded: [DIST],
       roots: [],
     });
@@ -227,7 +228,11 @@ describe("checkedTreeOf", () => {
     expect(tree).toEqual({
       outcome: "ok",
       value: {
-        tree: { tracked: [A], declaredConfigRoots: [] },
+        tree: {
+          tracked: [A],
+          excluded: [distConfig, DIST_B],
+          declaredConfigRoots: [],
+        },
         unmatchedExcludes: [],
         nestedRepositories: [],
       },

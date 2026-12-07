@@ -225,12 +225,44 @@ describe("conventionsOf", () => {
       refusal: "✖ a generated entry names files under a named folder\n  → at generated[0].files[0]",
     },
     {
-      name: "a generated entry with a wildcard Hone does not read",
+      name: "a generated entry using an opening bracket",
       document: {
-        generated: [{ files: ["src/api/*.{gen,g}.ts"], outsideParty: "@graphql-codegen/cli" }],
+        generated: [{ files: ["src/api/[ab.ts"], outsideParty: "@graphql-codegen/cli" }],
       },
       refusal:
         "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+    },
+    {
+      name: "a generated entry using a closing bracket",
+      document: { generated: [{ files: ["src/api/a].ts"], outsideParty: "@graphql-codegen/cli" }] },
+      refusal:
+        "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+    },
+    {
+      name: "a generated entry using an opening brace",
+      document: { generated: [{ files: ["src/api/{a.ts"], outsideParty: "@graphql-codegen/cli" }] },
+      refusal:
+        "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+    },
+    {
+      name: "a generated entry using a closing brace",
+      document: { generated: [{ files: ["src/api/a}.ts"], outsideParty: "@graphql-codegen/cli" }] },
+      refusal:
+        "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+    },
+    {
+      name: "a generated entry using a negation",
+      document: { generated: [{ files: ["src/api/!a.ts"], outsideParty: "@graphql-codegen/cli" }] },
+      refusal:
+        "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+    },
+    {
+      name: "a generated folder written with a trailing /",
+      document: {
+        generated: [{ files: ["src/generated/"], outsideParty: "@graphql-codegen/cli" }],
+      },
+      refusal:
+        "✖ a generated entry names a folder without a trailing /\n  → at generated[0].files[0]",
     },
     {
       name: "a generated entry that names every file",
