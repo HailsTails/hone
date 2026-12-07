@@ -1,21 +1,18 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
-import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../../../../domain/result.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { CheckHit } from "../../../../../domain/runner/check-observations.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
+import { mapVisitToCallOfACallSight } from "../../built-unit-called-in-place/call-of-a-call/call-of-a-call.ts";
+import { mapVisitToDebuggerSight } from "../../process-global-used-in-place/debugger-statement/debugger-statement.ts";
 import { observeWalkerFile } from "../observe-walker-file.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
-import { testFileEligibility } from "./source-scope.ts";
+import { typeScriptSourceEligibility } from "./source-scope.ts";
 import { syntaxNodeCheck } from "./syntax-node-check.ts";
 import { textsDisk } from "./walker-disk.ts";
-import type { WalkerPiece } from "./walker-piece.ts";
+import type { WalkerRepository } from "./walker-piece.ts";
 
-const TEST_FILE = repoPathOf("src/example.test.ts");
 const BINDING: CheckBinding = {
   address: "example-symptom#example-check",
   ruleSet: "hone",
@@ -27,12 +24,15 @@ const BINDING: CheckBinding = {
   settings: { module: "example-check.ts" },
 };
 
-const piece = syntaxNodeCheck({
-  eligibility: testFileEligibility,
-  found: ({ syntaxApi, node }) =>
-    syntaxApi.isIdentifier(node) && node.text === "sample"
-      ? { at: node, snippet: "sample" }
-      : undefined,
+const REPOSITORY = {
+  exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+  disk: textsDisk({ root: "/repo", texts: {} }),
+  testFiles: DEFAULT_TEST_FILES,
+} satisfies Omit<WalkerRepository, "files">;
+
+const PIECE = syntaxNodeCheck({
+  eligibility: typeScriptSourceEligibility,
+  found: mapVisitToDebuggerSight,
 });
 
 const loadedParse = await loadParsePort({
@@ -41,144 +41,165 @@ const loadedParse = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(loadedParse.outcome === "ok");
-const parse = loadedParse.value;
-
-const observeWalkerPiece = async (request: {
-  readonly piece: WalkerPiece;
-  readonly bindings: readonly CheckBinding[];
-  readonly file: RepoPath;
-  readonly source: string;
-}): Promise<Result<readonly CheckHit[], RunnerFailure>> => {
-  const { bindings } = request;
-  const prepared = request.piece.prepare({
-    bindings,
-    repository: {
-      files: [request.file],
-      exists: () => "present",
-      disk: textsDisk({ root: "/repo", texts: {} }),
-      testFiles: DEFAULT_TEST_FILES,
-    },
-    syntaxApi: parse.syntaxApi,
-  });
-  assert(prepared.outcome === "ok");
-  const observed = observeWalkerFile({
-    file: { file: request.file, readText: () => ({ outcome: "ok", value: request.source }) },
-    pieces: [{ modulePath: BINDING.pieceRoot, bindings, check: prepared.value }],
-    parse,
-    escapes: [],
-  });
-  return observed.outcome === "failed" ? observed : { outcome: "ok", value: observed.value.hits };
-};
 
 describe("syntaxNodeCheck", () => {
-  it("attaches the visited anchor and check to matching nodes in eligible files", async () => {
-    await expect(
-      observeWalkerPiece({
-        piece,
-        bindings: [BINDING],
-        file: TEST_FILE,
-        source: "const sample = 1;",
-      }),
-    ).resolves.toEqual({
+  it("attaches the visited anchor, the check and the sight's snippet to matching nodes in eligible files", () => {
+    const sourceFile = createRepoPath("src/example.ts");
+    assert(sourceFile.outcome === "ok");
+    assert(loadedParse.outcome === "ok");
+    const prepared = PIECE.prepare({
+      bindings: [BINDING],
+      repository: { ...REPOSITORY, files: [sourceFile.value] },
+      syntaxApi: loadedParse.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: sourceFile.value,
+        readText: () => ({ outcome: "ok", value: "const sample = 1;\n  debugger;" }),
+      },
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [BINDING], check: prepared.value }],
+      parse: loadedParse.value,
+      escapes: [],
+    });
+
+    expect(observed).toMatchObject({
       outcome: "ok",
-      value: [
-        {
-          file: TEST_FILE,
-          check: BINDING.address,
-          anchor: { line: 1, column: 6 },
-          snippet: "sample",
-        },
-      ],
+      value: {
+        hits: [
+          {
+            file: "src/example.ts",
+            check: BINDING.address,
+            anchor: { line: 2, column: 2 },
+            snippet: "debugger",
+          },
+        ],
+      },
     });
   });
 
-  it("skips files outside its scope", async () => {
-    await expect(
-      observeWalkerPiece({
-        piece,
-        bindings: [BINDING],
-        file: repoPathOf("src/example.ts"),
-        source: "const sample = 1;",
-      }),
-    ).resolves.toEqual({ outcome: "ok", value: [] });
+  it("flattens and caps a long multi-line snippet the sight gives, at the sight's anchor", () => {
+    const sourceFile = createRepoPath("src/example.ts");
+    assert(sourceFile.outcome === "ok");
+    assert(loadedParse.outcome === "ok");
+    const callOfACallPiece = syntaxNodeCheck({
+      eligibility: typeScriptSourceEligibility,
+      found: mapVisitToCallOfACallSight,
+    });
+    const prepared = callOfACallPiece.prepare({
+      bindings: [BINDING],
+      repository: { ...REPOSITORY, files: [sourceFile.value] },
+      syntaxApi: loadedParse.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const source =
+      'const handler = registry\n    .customerReconciliationEntriesWaitingForTheNextScheduledBillingCycle\n    .create({ kind: "review" })(input);';
+
+    const observed = observeWalkerFile({
+      file: { file: sourceFile.value, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [BINDING], check: prepared.value }],
+      parse: loadedParse.value,
+      escapes: [],
+    });
+
+    expect(observed).toMatchObject({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: "src/example.ts",
+            check: BINDING.address,
+            anchor: { line: 1, column: 16 },
+            snippet:
+              "registry .customerReconciliationEntriesWaitingForTheNextScheduledBillingCycle .c…",
+          },
+        ],
+      },
+    });
   });
 
-  it("flattens and caps a long multiline snippet at the original anchor", async () => {
-    const piece = syntaxNodeCheck({
-      eligibility: testFileEligibility,
-      found: ({ syntaxApi, node, sourceFile }) =>
-        syntaxApi.isVariableStatement(node)
-          ? { at: node, snippet: node.getText(sourceFile) }
-          : undefined,
+  it("skips files outside its scope", () => {
+    const declarationFile = createRepoPath("src/example.d.ts");
+    assert(declarationFile.outcome === "ok");
+    assert(loadedParse.outcome === "ok");
+    const prepared = PIECE.prepare({
+      bindings: [BINDING],
+      repository: { ...REPOSITORY, files: [declarationFile.value] },
+      syntaxApi: loadedParse.value.syntaxApi,
     });
-    await expect(
-      observeWalkerPiece({
-        piece,
-        bindings: [BINDING],
-        file: TEST_FILE,
-        source:
-          "  const answer = consume(\n    customerReconciliationEntriesWaitingForTheNextScheduledBillingCycleAndManualReview,\n    report,\n  );",
-      }),
-    ).resolves.toEqual({
-      outcome: "ok",
-      value: [
-        {
-          file: TEST_FILE,
-          check: BINDING.address,
-          anchor: { line: 1, column: 2 },
-          snippet:
-            "const answer = consume( customerReconciliationEntriesWaitingForTheNextScheduledB…",
-        },
-      ],
+    assert(prepared.outcome === "ok");
+
+    const preparedFile = prepared.value.prepareFile({
+      file: declarationFile.value,
+      readText: () => ({ outcome: "ok", value: "debugger;" }),
     });
+
+    expect(preparedFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
   });
 
-  it("reports a matching node once per check binding", async () => {
-    const other: CheckBinding = { ...BINDING, address: "example-symptom#other-check" };
-    await expect(
-      observeWalkerPiece({
-        piece,
-        bindings: [BINDING, other],
-        file: TEST_FILE,
-        source: "const sample = 1;",
-      }),
-    ).resolves.toEqual({
-      outcome: "ok",
-      value: [
+  it("reports a matching node once per check binding", () => {
+    const otherBinding: CheckBinding = { ...BINDING, address: "example-symptom#other-check" };
+    const sourceFile = createRepoPath("src/example.ts");
+    assert(sourceFile.outcome === "ok");
+    assert(loadedParse.outcome === "ok");
+    const prepared = PIECE.prepare({
+      bindings: [BINDING, otherBinding],
+      repository: { ...REPOSITORY, files: [sourceFile.value] },
+      syntaxApi: loadedParse.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: { file: sourceFile.value, readText: () => ({ outcome: "ok", value: "debugger;" }) },
+      pieces: [
         {
-          file: TEST_FILE,
-          check: BINDING.address,
-          anchor: { line: 1, column: 6 },
-          snippet: "sample",
-        },
-        {
-          file: TEST_FILE,
-          check: other.address,
-          anchor: { line: 1, column: 6 },
-          snippet: "sample",
+          modulePath: BINDING.pieceRoot,
+          bindings: [BINDING, otherBinding],
+          check: prepared.value,
         },
       ],
+      parse: loadedParse.value,
+      escapes: [],
+    });
+
+    expect(observed).toMatchObject({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: "src/example.ts",
+            check: BINDING.address,
+            anchor: { line: 1, column: 0 },
+            snippet: "debugger",
+          },
+          {
+            file: "src/example.ts",
+            check: otherBinding.address,
+            anchor: { line: 1, column: 0 },
+            snippet: "debugger",
+          },
+        ],
+      },
     });
   });
 
   it("skips an eligible file when no check binds to the piece", () => {
-    const prepared = piece.prepare({
+    const sourceFile = createRepoPath("src/example.ts");
+    assert(sourceFile.outcome === "ok");
+    assert(loadedParse.outcome === "ok");
+    const prepared = PIECE.prepare({
       bindings: [],
-      repository: {
-        files: [TEST_FILE],
-        exists: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-      },
-      syntaxApi: parse.syntaxApi,
+      repository: { ...REPOSITORY, files: [sourceFile.value] },
+      syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    expect(
-      prepared.value.prepareFile({
-        file: TEST_FILE,
-        readText: () => ({ outcome: "ok", value: "const sample = 1;" }),
-      }),
-    ).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+
+    const preparedFile = prepared.value.prepareFile({
+      file: sourceFile.value,
+      readText: () => ({ outcome: "ok", value: "debugger;" }),
+    });
+
+    expect(preparedFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
   });
 });

@@ -53,11 +53,6 @@
     },
     {
       "answers": "assertion-outside-a-test-body#assertion-site",
-      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-node-check.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "assertion-outside-a-test-body#assertion-site",
       "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.test.ts",
       "findings": 1
     },
