@@ -8,7 +8,7 @@ import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
-import { compareDebt, type DebtComparisonIssue } from "./debt-comparison.ts";
+import { compareDebt } from "./debt-comparison.ts";
 import { createFindingCounts } from "./finding-counts.ts";
 
 const ORDER = "src/order.ts";

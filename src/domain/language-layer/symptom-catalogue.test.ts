@@ -10,7 +10,6 @@ import {
   type ClauseAndRemedy,
   type Principle,
   type Recipe,
-  type RecordKind,
   type Rule,
   type Symptom,
   type SymptomCatalogue,
@@ -44,13 +43,6 @@ const CHECKS_A_VALUE: Case = {
 const MAKES_A_NEW_VALUE: Case = {
   name: "makes-a-new-value-from-what-it-has",
   title: "Makes a new value from what it has",
-  standing: "accepted",
-  owes: [{ kind: "principle", principle: NO_HIDDEN_EFFECTS }],
-};
-
-const SENDS_DATA_OUT: Case = {
-  name: "sends-data-out-of-the-program",
-  title: "Sends data out of the program",
   standing: "accepted",
   owes: [{ kind: "principle", principle: NO_HIDDEN_EFFECTS }],
 };
@@ -278,7 +270,9 @@ describe("symptomReadingOf", () => {
       reading: { reading: "not-in-catalogue" },
     },
   ])("$name", ({ finding, reading }) => {
-    expect(symptomReadingOf({ catalogue: CATALOGUE, finding })).toEqual(reading);
+    const symptomReading = symptomReadingOf({ catalogue: CATALOGUE, finding });
+
+    expect(symptomReading).toEqual(reading);
   });
 });
 
