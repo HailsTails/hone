@@ -453,48 +453,13 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-repository.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-selection.test.ts",
       "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-config-roots.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-nested-repositories.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-paths.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-slices.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
       "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/projection-slices.test.ts",
-      "findings": 20
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/eslint-repository.test.ts",
-      "findings": 23
     },
     {
       "answers": "call-inside-an-assertion#test-body",

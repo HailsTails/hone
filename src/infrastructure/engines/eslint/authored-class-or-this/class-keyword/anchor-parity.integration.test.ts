@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
@@ -20,25 +20,27 @@ import {
 } from "../../runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../../runner/toolchain/reused-rule-sources.ts";
 
-const keywordAfterNodeStartCases: readonly SourceCase[] = [
+const keywordAfterNodeStartCases = [
   {
     name: "decorator on the line before the class keyword",
-    fileName: repoPathOf("decorated.ts"),
+    fileName: "decorated.ts",
     source: "@sealed\nclass Alpha {}\n",
     expectedLines: [2],
   },
   {
     name: "decorated class expression",
-    fileName: repoPathOf("decorated-expression.ts"),
+    fileName: "decorated-expression.ts",
     source: "export const Gamma = @sealed\nclass {};\n",
     expectedLines: [2],
   },
-];
+] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
 describe("the class keyword check anchors at the class keyword's line in both the audit and the ESLint piece", () => {
   it.each(keywordAfterNodeStartCases)(
     "the audit flags the class keyword's line for the case $name",
-    async (anchorCase) => {
+    async ({ fileName, ...sourceCase }) => {
+      const path = createRepoPath(fileName);
+      assert(path.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const loadedParsePort = await loadParsePort({
@@ -76,7 +78,7 @@ describe("the class keyword check anchors at the class keyword's line in both th
             edition: firstEdition.value,
             settings: { module: "class-syntax.ts" },
           },
-          cases: [anchorCase],
+          cases: [{ ...sourceCase, fileName: path.value }],
         }),
       };
 
@@ -84,7 +86,7 @@ describe("the class keyword check anchors at the class keyword's line in both th
         typescriptVersion: expect.stringMatching(/^6\./),
         audit: {
           outcome: "ok",
-          value: [{ caseName: anchorCase.name, flaggedLines: anchorCase.expectedLines }],
+          value: [{ caseName: sourceCase.name, flaggedLines: sourceCase.expectedLines }],
         },
       });
     },
@@ -92,7 +94,9 @@ describe("the class keyword check anchors at the class keyword's line in both th
 
   it.each(keywordAfterNodeStartCases)(
     "the ESLint piece flags the class keyword's line for the case $name",
-    async (anchorCase) => {
+    async ({ fileName, ...sourceCase }) => {
+      const path = createRepoPath(fileName);
+      assert(path.outcome === "ok");
       const peers = defaultEslintToolchainPeers({
         installRoot: `${import.meta.dirname}/../../../../..`,
         installForm: "source",
@@ -112,7 +116,7 @@ describe("the class keyword check anchors at the class keyword's line in both th
           pluginNamespace: "hone",
           rule: "no-class-authoring",
           options: [],
-          cases: [anchorCase],
+          cases: [{ ...sourceCase, fileName: path.value }],
         }),
       };
 
@@ -120,7 +124,7 @@ describe("the class keyword check anchors at the class keyword's line in both th
         eslintVersion: expect.stringMatching(/^10\./),
         eslint: {
           outcome: "ok",
-          value: [{ caseName: anchorCase.name, flaggedLines: anchorCase.expectedLines }],
+          value: [{ caseName: sourceCase.name, flaggedLines: sourceCase.expectedLines }],
         },
       });
     },
