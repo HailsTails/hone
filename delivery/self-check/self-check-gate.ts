@@ -7,6 +7,7 @@ import {
   type CommandHandler,
   commandOf,
   type Subcommands,
+  createStartUpFailedCommand,
   toolCommandOf,
 } from "../../src/composition/composed-command.ts";
 import { INSTALLED_PORTS, toolSubcommandsOf } from "../../src/composition/run-tool-command.ts";
@@ -53,7 +54,10 @@ const selfCheckSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   }),
 });
 
-export const runSelfCheck: CommandHandler = toolCommandOf({
-  subcommands: selfCheckSubcommandsOf(INSTALLED_PORTS),
-  ports: INSTALLED_PORTS,
-});
+export const runSelfCheck: CommandHandler =
+  INSTALLED_PORTS.outcome === "ok"
+    ? toolCommandOf({
+        subcommands: selfCheckSubcommandsOf(INSTALLED_PORTS.value),
+        ports: INSTALLED_PORTS.value,
+      })
+    : createStartUpFailedCommand({ failure: INSTALLED_PORTS.error });

@@ -18,14 +18,15 @@ import {
   mapRecordToIdentityPlace,
   sameRecordIdentity,
 } from "../../../domain/records/hone-records/record-identity.ts";
-import { recordsFileStandingOf } from "../../../domain/records/hone-records/records-layout.ts";
+import { mapRecordsFileToStanding } from "../../../domain/records/hone-records/records-layout.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { recordsDocumentSchema } from "../records-wire.ts";
 import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
-import { type FiledUnder, type RecordLookups, recordOf } from "./record-resolution.ts";
+import { type FiledUnder, type RecordLookups, createRecord } from "./record-resolution.ts";
 
 type PlacedEntry = {
   readonly place: RecordPlace;
@@ -44,12 +45,13 @@ const ruleSetsReadOf = (request: {
     request.symptoms.flatMap(({ ruleSet }) => createRuleSetFacts({ ruleSet }).recordsSegments),
   );
 
-const entriesOf = (request: {
+const mapDocumentToEntries = (request: {
+  readonly recordsFolder: RepoPath;
   readonly document: RecordsDocument;
   readonly ruleSetsRead: ReadonlySet<RuleSetName>;
 }): Result<readonly PlacedEntry[], RecordsDocumentRefusal> => {
   const { file } = request.document;
-  const standing = recordsFileStandingOf({ file });
+  const standing = mapRecordsFileToStanding({ recordsFolder: request.recordsFolder, file });
   if (standing.standing === "not-a-records-file") {
     return { outcome: "failed", error: { kind: "not-a-records-file", file } };
   }
@@ -92,7 +94,7 @@ const judgedEntry = (request: {
   readonly base: RecordsAtBase;
 }): Judged => {
   const { place, filedUnder, entry } = request.placed;
-  const record = recordOf({
+  const record = createRecord({
     ...request.lookups,
     base: request.base,
     file: place.file,
@@ -163,14 +165,16 @@ const withoutDuplicates = (request: { readonly judged: readonly Judged[] }): rea
   );
 };
 
-const baseMeasurementOf = (request: {
+const createBaseMeasurement = (request: {
   readonly base: RecordsAtBase;
   readonly lookups: RecordLookups;
 }): BaseMeasurement => {
   const { base, lookups } = request;
   if (base.measured === "no") return { measured: "no", base: base.base };
   const ruleSetsRead = ruleSetsReadOf(lookups);
-  const listed = base.documents.map((document) => entriesOf({ document, ruleSetsRead }));
+  const listed = base.documents.map((document) =>
+    mapDocumentToEntries({ recordsFolder: lookups.recordsFolder, document, ruleSetsRead }),
+  );
   const judged = listed.flatMap((entries) =>
     entries.outcome === "ok"
       ? entries.value.map((placed) => judgedEntry({ placed, lookups, base }))
@@ -192,7 +196,7 @@ const mapPlacedRecordToNotes = (request: {
     : [];
 };
 
-const readingOf = (request: {
+const createRecordsReading = (request: {
   readonly judged: readonly Judged[];
   readonly base: RecordsAtBase;
   readonly lookups: RecordLookups;
@@ -206,7 +210,7 @@ const readingOf = (request: {
       judged.placed === "refused" ? [judged.refused] : [],
     ),
     notes: records.flatMap((placed) => mapPlacedRecordToNotes({ placed })),
-    base: baseMeasurementOf(request),
+    base: createBaseMeasurement(request),
   };
 };
 
@@ -218,7 +222,9 @@ export const readRecords = (
 ): Result<RecordsReading, readonly RecordsDocumentRefusal[]> => {
   const { documents, base, ...lookups } = request;
   const ruleSetsRead = ruleSetsReadOf(lookups);
-  const entries = documents.map((document) => entriesOf({ document, ruleSetsRead }));
+  const entries = documents.map((document) =>
+    mapDocumentToEntries({ recordsFolder: lookups.recordsFolder, document, ruleSetsRead }),
+  );
   const refusals = entries.flatMap((listed) => (listed.outcome === "failed" ? [listed.error] : []));
   if (refusals.length > 0) {
     return { outcome: "failed", error: refusals };
@@ -227,7 +233,7 @@ export const readRecords = (
   const judged = placed.map((entry) => judgedEntry({ placed: entry, lookups, base }));
   return {
     outcome: "ok",
-    value: readingOf({
+    value: createRecordsReading({
       judged: withoutDuplicates({ judged }),
       base,
       lookups,
@@ -235,9 +241,12 @@ export const readRecords = (
   };
 };
 
-export const recordsReader: RecordsReader = {
+export const createRecordsReader = (request: {
+  readonly recordsFolder: RepoPath;
+}): RecordsReader => ({
   recordsReadingOf: ({ documents, catalogue, base }) =>
     readRecords({
+      recordsFolder: request.recordsFolder,
       documents,
       base,
       symptoms: catalogue.symptoms,
@@ -246,4 +255,4 @@ export const recordsReader: RecordsReader = {
       cases: catalogue.cases,
       namedBans: catalogue.namedBans,
     }),
-};
+});

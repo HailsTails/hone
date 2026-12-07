@@ -1,12 +1,12 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitTreePort } from "../application/ports/git-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
@@ -131,12 +131,7 @@ describe("createRepositoryStages", () => {
     const stages: RepositoryStages = {
       catalogue: vi.fn<VersionTwoStages["catalogue"]>(),
       settings: vi.fn<VersionTwoStages["settings"]>(),
-      reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
-        records: vi.fn<BaseReads["records"]>(),
-        renamed: vi.fn<BaseReads["renamed"]>(),
-        changes: vi.fn<BaseReads["changes"]>(),
-        comparability: vi.fn<BaseReads["comparability"]>(),
-      }),
+      reads: vi.fn<VersionTwoStages["reads"]>(),
       records: vi.fn<VersionTwoStages["records"]>(),
       tree: vi.fn<VersionTwoStages["tree"]>(),
       engines: vi.fn<VersionTwoStages["engines"]>(),
@@ -157,6 +152,7 @@ describe("createRepositoryStages", () => {
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit,
         gitTree,
         directory: memory.directory,
@@ -198,6 +194,7 @@ describe("createRepositoryStages", () => {
       ports: {
         ...createCommandRequestWithSpies(),
         namedEngine: { load: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>() },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: memory.directory,
