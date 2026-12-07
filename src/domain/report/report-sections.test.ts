@@ -135,6 +135,7 @@ describe("RUN_SECTION_NAMES", () => {
 describe("runSectionRoleOf", () => {
   it.each<{ readonly section: RunSectionName; readonly role: RunSectionRole }>([
     { section: "findings", role: "failing" },
+    { section: "nested-repositories", role: "informational" },
     { section: "answered", role: "informational" },
     { section: "held", role: "informational" },
     { section: "available", role: "informational" },

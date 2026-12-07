@@ -1077,12 +1077,15 @@ describe("namedRunReportOf, findings and records", () => {
   });
 
   it("names a folder with its own hone.config.json and calls a record on a file there stale, for that folder's own check to judge", () => {
-    const debt = debtAt({ file: FILE_A, index: 0 });
-    const nested = repoPathOf("src");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast(firstEdition.value);
+    const debt = debtAt({ file: repoPathOf("packages/web/a.ts"), index: 0 });
+    const nested = repoPathOf("packages/web");
 
     const report = namedRunReportOf({
       ...REQUEST,
-      selection: SELECTS_CAST,
+      selection: selectsCast,
       nestedRepositories: [nested],
       tracked: [FILE_B],
       records: { ...NO_RECORDS, records: [debt] },
