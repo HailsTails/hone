@@ -76,6 +76,24 @@ describe("code lines", () => {
     ]);
   });
 
+  it("blanks rendered JSX text and keeps executable expressions in place", () => {
+    const source = "const view = <p>for (x of xs)\r\n  while (ready) {new Date()}</p>;\n";
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/view.tsx",
+      source,
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
+
+    const codeLines = createCodeLines({ sourceFile, syntaxApi: SYNTAX_API });
+
+    expect(codeLines).toEqual([
+      { source: "const view = <p>for (x of xs)", code: "const view = <p>             " },
+      { source: "  while (ready) {new Date()}</p>;", code: "                {new Date()}</p>;" },
+      { source: "", code: "" },
+    ]);
+  });
+
   it("keeps whitespace between tokens as written", () => {
     const source = "new\tDate();\n";
     const sourceFile = SYNTAX_API.createSourceFile(
