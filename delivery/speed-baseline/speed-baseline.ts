@@ -138,13 +138,14 @@ writeSpeedBaselineReport({
       measure: (request) =>
         runSpeedPairs({
           installs: request.installs,
+          trees: request.trees,
           pairCount: request.pairCount,
           runSample: (sample) =>
             runSpeedSample({
               ...sample,
               stages: sampleStages,
               repo: request.repo,
-              tree: request.trees[sample.side],
+              tree: sample.tree,
               baseRevision: request.baseRevision,
             }),
         }),

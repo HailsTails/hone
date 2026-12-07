@@ -110,18 +110,18 @@ const mapArgumentsToOptionValues = (request: {
 const mapArgumentsToGivenOptions = (request: {
   readonly arguments: readonly string[];
 }): unknown => {
-  const values = (option: SpeedOption): readonly (string | undefined)[] =>
+  const readOptionValues = (option: SpeedOption): readonly (string | undefined)[] =>
     mapArgumentsToOptionValues({ arguments: request.arguments, option });
   return {
-    repo: values(REPO_OPTION),
-    targetBaseRevision: values(BASE_REVISION_OPTION),
-    baselineRevision: values(BASELINE_REVISION_OPTION),
+    repo: readOptionValues(REPO_OPTION),
+    targetBaseRevision: readOptionValues(BASE_REVISION_OPTION),
+    baselineRevision: readOptionValues(BASELINE_REVISION_OPTION),
     calibrate: request.arguments.includes(CALIBRATE_FLAG),
     allowances: {
-      coldCpu: values(ALLOWANCE_OPTIONS.coldCpu),
-      coldWall: values(ALLOWANCE_OPTIONS.coldWall),
-      warmCpu: values(ALLOWANCE_OPTIONS.warmCpu),
-      warmWall: values(ALLOWANCE_OPTIONS.warmWall),
+      coldCpu: readOptionValues(ALLOWANCE_OPTIONS.coldCpu),
+      coldWall: readOptionValues(ALLOWANCE_OPTIONS.coldWall),
+      warmCpu: readOptionValues(ALLOWANCE_OPTIONS.warmCpu),
+      warmWall: readOptionValues(ALLOWANCE_OPTIONS.warmWall),
     },
     unexpected: request.arguments.filter(
       (argument, position) =>

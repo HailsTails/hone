@@ -186,6 +186,72 @@ describe("runSpeedBaseline", () => {
     ]);
   });
 
+  it("judges the measured pairs against the allowances read from the command line", () => {
+    const roots = everyOk({
+      entries: ["/i", "/i/hone.js", "/t"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, installedEntry, targetRoot] = roots.value;
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const times = {
+      cold: { cpuMicroseconds: 100, wallMilliseconds: 10 },
+      warm: { cpuMicroseconds: 50, wallMilliseconds: 5 },
+    };
+
+    const outcome = runSpeedBaseline({
+      ports: {
+        arguments: {
+          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
+            outcome: "ok",
+            value: {
+              repo: targetRoot,
+              targetBaseRevision: "HEAD",
+              baselineRevision: "v3.0.0",
+              measurement: {
+                mode: "compare",
+                allowancePercents: { coldCpu: 8, coldWall: 7, warmCpu: 6, warmWall: 6.5 },
+              },
+            },
+          }),
+        },
+      },
+      phases: {
+        prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
+          written: {
+            outcome: "ok",
+            value: {
+              installs: { baseline: install, head: install },
+              trees: { baseline: "4b825dc6", head: "5d1e0a2c" },
+              made: { installs: [], checkouts: [] },
+            },
+          },
+          leftovers: [],
+        }),
+        measure: vi.fn<SpeedBaselinePhases["measure"]>().mockReturnValue({
+          run: { kind: "measured", pairs: [{ baseline: times, head: times }] },
+          setUpMilliseconds: [1],
+          leftovers: [],
+        }),
+        cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>().mockReturnValue([]),
+      },
+      pairCount: 1,
+    });
+
+    expect(outcome).toMatchObject({
+      kind: "compared",
+      verdict: {
+        outcome: "pass",
+        measures: [
+          { measure: "coldCpu", allowancePercent: 8 },
+          { measure: "coldWall", allowancePercent: 7 },
+          { measure: "warmCpu", allowancePercent: 6 },
+          { measure: "warmWall", allowancePercent: 6.5 },
+        ],
+      },
+    });
+  });
+
   it("reports the preparation's, the pairs' and the clean-up's leftovers in that order", () => {
     const roots = everyOk({
       entries: ["/i", "/i/hone.js", "/t", "/i", "/s", "/b"] as const,
