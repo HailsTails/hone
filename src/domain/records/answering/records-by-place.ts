@@ -125,7 +125,7 @@ const byPathAndKey = (request: {
     ]),
   );
 
-export const recordsByPlaceOf = (request: {
+export const createRecordsByPlace = (request: {
   readonly records: readonly PlacedRecord[];
 }): RecordsByPlace => {
   const inFile = request.records.flatMap((placed, rank) => {
@@ -189,7 +189,7 @@ const rankedAt = (request: {
   return byKey === undefined ? [] : request.keys.flatMap((key) => byKey.get(key) ?? []);
 };
 
-export const recordsReachingSites = (request: {
+export const mapSitesToReachingRecords = (request: {
   readonly byPlace: RecordsByPlace;
   readonly sites: readonly ResolvedSite[];
 }): readonly PlacedRecord[] =>
