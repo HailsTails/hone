@@ -1,5 +1,6 @@
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
+import { ADOPTION_FILE_PATHSPECS } from "./adoption-files.ts";
 import type { TargetTree } from "./read-target-tree.ts";
 import type { SpeedBaselineMode } from "./speed-baseline-arguments-port.ts";
 import type { Leftover, PreparationRefusal } from "./speed-baseline-outcome.ts";
@@ -19,7 +20,10 @@ export type CleanUpPhase = (
 ) => readonly Leftover[];
 
 export type WriteSpeedSidesStages = {
-  readonly readTargetTree: (request: { readonly repo: AbsolutePath }) => TargetTree;
+  readonly readTargetTree: (request: {
+    readonly repo: AbsolutePath;
+    readonly excluded: readonly string[];
+  }) => TargetTree;
   readonly writeTarballs: (request: {
     readonly revision: string;
     readonly headRoot: AbsolutePath;
@@ -115,9 +119,12 @@ const writePackedSides = (
 
 export const writeSpeedSides = (request: WriteSpeedSidesRequest): SpeedSidesWrite => {
   const { stages, repo } = request;
-  const target = stages.readTargetTree({ repo });
+  const target = stages.readTargetTree({ repo, excluded: ADOPTION_FILE_PATHSPECS });
   if (target.tree.outcome === "failed") {
-    return { written: target.tree, leftovers: target.leftovers };
+    return {
+      written: { outcome: "failed", error: { side: "target", failure: target.tree.error } },
+      leftovers: target.leftovers,
+    };
   }
   const installed = writePackedSides({ ...request, tree: target.tree.value });
   return { ...installed, leftovers: [...target.leftovers, ...installed.leftovers] };
