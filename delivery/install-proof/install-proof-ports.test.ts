@@ -294,22 +294,20 @@ describe("createDefaultScratchFilesPort lists and removes a tree through the dir
     createDefaultFileTextPort({}).write({ path: `${SCRATCH}/folder/file.txt`, text: "text" });
 
     const tree = scratch.listTree({ path: SCRATCH });
-
-    expect(tree).toEqual({
-      outcome: "ok",
-      value: [
-        { path: "folder", name: "folder", entryKind: "folder" },
-        { path: "folder/file.txt", name: "file.txt", entryKind: "file" },
-      ],
-    });
-
     const removal = scratch.removeTree({ path: SCRATCH });
-
-    expect(removal).toEqual({ outcome: "ok", value: null });
-
     const kind = createDefaultEntryKindPort({}).kindOf({ path: SCRATCH });
 
-    expect(kind).toBe("absent");
+    expect({ tree, removal, kind }).toEqual({
+      tree: {
+        outcome: "ok",
+        value: [
+          { path: "folder", name: "folder", entryKind: "folder" },
+          { path: "folder/file.txt", name: "file.txt", entryKind: "file" },
+        ],
+      },
+      removal: { outcome: "ok", value: null },
+      kind: "absent",
+    });
   });
 
   it("reports listing a tree that is not there as a failure", () => {
