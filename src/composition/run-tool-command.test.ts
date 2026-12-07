@@ -29,7 +29,7 @@ const dispatchedOver = (request: {
   return command(request.command);
 };
 
-const subcommandRan = (request: {
+const runSubcommand = (request: {
   readonly installed: ToolPorts;
   readonly subcommand: Subcommand;
   readonly command: VersionOneCommandRequest;
@@ -38,7 +38,7 @@ const subcommandRan = (request: {
     request.command,
   );
 
-const subcommandRanOverDirectory = (request: {
+const runSubcommandInDirectory = (request: {
   readonly installed: ToolPorts;
   readonly subcommand: Subcommand;
   readonly command: VersionOneCommandRequest;
@@ -583,7 +583,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       assert(INSTALLED_PORTS.outcome === "ok");
       const processPort = processWith({ arguments: given });
 
-      await subcommandRan({
+      await runSubcommand({
         installed: INSTALLED_PORTS.value,
         subcommand: "authorise",
         command: {
@@ -680,7 +680,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
         create: vi.fn<DirectoryPort["create"]>(),
       };
 
-      await subcommandRanOverDirectory({
+      await runSubcommandInDirectory({
         installed: INSTALLED_PORTS.value,
         subcommand,
         command,
@@ -703,7 +703,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
     const write = vi.fn<FileTextPort["write"]>();
 
-    await subcommandRan({
+    await runSubcommand({
       installed: INSTALLED_PORTS.value,
       subcommand: "upgrade",
       command: commandOver({
@@ -748,7 +748,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
         },
       };
 
-      await subcommandRan({ installed: INSTALLED_PORTS.value, subcommand, command: request });
+      await runSubcommand({ installed: INSTALLED_PORTS.value, subcommand, command: request });
 
       const output = outputOf({ process: processPort });
 

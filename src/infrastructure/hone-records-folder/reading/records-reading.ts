@@ -26,7 +26,7 @@ import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { recordsDocumentSchema } from "../records-wire.ts";
 import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
-import { type FiledUnder, type RecordLookups, recordOf } from "./record-resolution.ts";
+import { type FiledUnder, type RecordLookups, createRecord } from "./record-resolution.ts";
 
 type PlacedEntry = {
   readonly place: RecordPlace;
@@ -94,7 +94,7 @@ const judgedEntry = (request: {
   readonly base: RecordsAtBase;
 }): Judged => {
   const { place, filedUnder, entry } = request.placed;
-  const record = recordOf({
+  const record = createRecord({
     ...request.lookups,
     base: request.base,
     file: place.file,
@@ -194,7 +194,7 @@ const notesOf = (request: { readonly placed: PlacedRecord }): readonly RecordNot
     : [];
 };
 
-const readingOf = (request: {
+const createRecordsReading = (request: {
   readonly judged: readonly Judged[];
   readonly base: RecordsAtBase;
   readonly lookups: RecordLookups;
@@ -231,7 +231,7 @@ export const readRecords = (
   const judged = placed.map((entry) => judgedEntry({ placed: entry, lookups, base }));
   return {
     outcome: "ok",
-    value: readingOf({
+    value: createRecordsReading({
       judged: withoutDuplicates({ judged }),
       base,
       lookups,

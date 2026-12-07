@@ -696,7 +696,7 @@ const createStages = ({
   ...request,
 });
 
-const ranWith = async (request: {
+const runRecordCommand = async (request: {
   readonly handler: typeof versionTwoRecordDebtCommandOf;
   readonly arguments: readonly string[];
   readonly stages: RepositoryStages;
@@ -707,6 +707,7 @@ const ranWith = async (request: {
   };
 }) => {
   const { held } = request;
+  const recordsFolder = repoPathOf("hone-records");
   const stagesOver = vi.fn<StagesOver>().mockReturnValue(request.stages);
   const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
     outcome: "failed",
@@ -724,11 +725,10 @@ const ranWith = async (request: {
     gitTree: gitTreeStub(),
     directory: held.directory,
     fileRemoval: held.fileRemoval,
-    recordsSourceOf: (request) =>
-      createRecordsFolder({ ...request, recordsFolder: repoPathOf("hone-records") }),
+    recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
     settingsSourcesOf: createSettingsSources,
     stagesOver,
-    recordsReader: createRecordsReader({ recordsFolder: repoPathOf("hone-records") }),
+    recordsReader: createRecordsReader({ recordsFolder }),
     recordsEditor,
   });
   await command(commandOver({ process, fileText: held.fileText }));
@@ -770,7 +770,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     assert(firstEdition.outcome === "ok");
     const stages = createStages({ edition: firstEdition.value });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -792,7 +792,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -819,7 +819,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     assert(firstEdition.outcome === "ok");
     const cart = repoPathOf("src/cart.ts");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStages({
@@ -879,7 +879,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       settings: createSettingsStage({ edition: firstEdition.value, forfeiture: "this-run" }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -919,7 +919,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       settings: createSettingsStage({ edition: firstEdition.value, forfeiture: "elsewhere" }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -955,7 +955,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: [...RECORD_ARGUMENTS, "--leave", "src/a.ts"],
       stages: createStages({ edition: firstEdition.value }),
@@ -976,7 +976,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -997,7 +997,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createNativeHoldingStages({
@@ -1039,7 +1039,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1063,7 +1063,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       nativeExceptions: [IGNORE, INLINE_RULE_CONFIG, SUPPRESSION_ENTRY, COMMAND_LINE_OPTION],
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1095,7 +1095,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       nativeExceptions: [CONFIG_OVERRIDE],
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1123,7 +1123,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       cause: { kind: "wrapped", command: "eslint", wrapper: "env" },
     };
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createNativeHoldingStages({
@@ -1150,7 +1150,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       nativeExceptions: [INLINE_DISABLE],
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: { ...stages, touched: createTouchedStage({ touched: FILE_A_CHANGED }) },
@@ -1176,7 +1176,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1193,7 +1193,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStages({
@@ -1249,7 +1249,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
         .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [CAST] })] }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages,
@@ -1276,7 +1276,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStages({ edition: firstEdition.value }),
@@ -1302,7 +1302,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo"],
       stages: createStages({ edition: firstEdition.value }),
@@ -1357,7 +1357,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createHeldDebtStages(firstEdition.value),
@@ -1397,7 +1397,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [CAST] })] }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -1424,7 +1424,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     readonly run: NamedEngineRun;
     readonly edition: Edition;
   }) => {
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStages({
@@ -1492,7 +1492,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStages({
@@ -1546,7 +1546,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStages({
@@ -1603,7 +1603,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     assert(firstEdition.outcome === "ok");
     const settings = createSettingsReading({ edition: firstEdition.value, forfeiture: "this-run" });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStages({
@@ -1669,7 +1669,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     assert(firstEdition.outcome === "ok");
     const stages = createStages({ edition: firstEdition.value });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -1707,19 +1707,19 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writeError: vi.fn<ProcessPort["writeError"]>(),
       exitWith: vi.fn<ProcessPort["exitWith"]>(),
     };
+    const recordsFolder = repoPathOf("hone-records");
     const command = versionTwoPruneDebtCommandOf({
       namedEngine: { load: vi.fn() },
       gitCommit: { readCommit, readMergeBase },
       gitTree: gitTreeStub(),
       directory: held.directory,
       fileRemoval: held.fileRemoval,
-      recordsSourceOf: (request) =>
-        createRecordsFolder({ ...request, recordsFolder: repoPathOf("hone-records") }),
+      recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
       settingsSourcesOf: createSettingsSources,
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStages({ edition: firstEdition.value })),
-      recordsReader: createRecordsReader({ recordsFolder: repoPathOf("hone-records") }),
+      recordsReader: createRecordsReader({ recordsFolder }),
       recordsEditor,
     });
 
@@ -1751,7 +1751,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -1780,7 +1780,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const stages = createStages({ edition: firstEdition.value });
     const landing = "1234567890abcdef1234567890abcdef12345678";
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo", "--forfeiture", "no-new-findings", "--base-revision", landing],
       stages,
@@ -1803,7 +1803,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     assert(firstEdition.outcome === "ok");
     const stages = createStages({ edition: firstEdition.value });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: [
         "--repo",
@@ -1840,7 +1840,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages,
@@ -1857,7 +1857,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo"],
       stages: createStages({ edition: firstEdition.value }),
@@ -1925,7 +1925,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     assert(firstEdition.outcome === "ok");
     const stages = createStages({ edition: firstEdition.value });
 
-    await ranWith({
+    await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages,
@@ -1943,7 +1943,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const acme = { name: ruleSetNameOf("acme") };
     const teamCast: Symptom = { ...CLAIMED_TYPE, ruleSet: acme, name: "team-cast" };
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: authoriseArgumentsFor({
         repo: "/repo",
@@ -1988,7 +1988,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -2012,7 +2012,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("prints the location already authorised, writing nothing, when the records hold it", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const first = await ranWith({
+    const first = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -2021,7 +2021,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstWrite = first.written[0];
     assert.isDefined(firstWrite);
 
-    const second = await ranWith({
+    const second = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -2041,7 +2041,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("with --repoint replaces the held location's evidence and prints it repointed", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const first = await ranWith({
+    const first = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -2050,7 +2050,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstWrite = first.written[0];
     assert.isDefined(firstWrite);
 
-    const repointed = await ranWith({
+    const repointed = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -2074,7 +2074,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   it("with --repoint refuses, writing nothing, when a field other than evidence differs", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const first = await ranWith({
+    const first = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -2083,7 +2083,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstWrite = first.written[0];
     assert.isDefined(firstWrite);
 
-    const refused = await ranWith({
+    const refused = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REASONED_AGAIN_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -2103,7 +2103,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -2121,7 +2121,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REFUSED_ARGUMENTS,
       stages: createStages({ edition: firstEdition.value }),
@@ -2145,7 +2145,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
     });
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
       stages,
@@ -2162,7 +2162,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const ran = await ranWith({
+    const ran = await runRecordCommand({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ["--repo"],
       stages: createStages({ edition: firstEdition.value }),

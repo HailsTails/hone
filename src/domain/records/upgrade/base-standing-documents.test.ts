@@ -29,8 +29,6 @@ const LOOP_KEYWORD: Symptom = {
   correctUses: [],
 };
 
-const PAGE_PATHS = ["config/records", "src/page.ts"] as const;
-
 describe("createBaseEntryStanding", () => {
   it("holds no record that needs a party at a base whose disciplines.json is unreadable, keeping the records that need none", () => {
     const paths = everyOk({
@@ -86,10 +84,10 @@ describe("createBaseEntryStanding", () => {
   });
 
   it("holds an authorised location on a team rule set's check as its record in the team's folder under the records folder it is handed", () => {
-    const paths = everyOk({ entries: PAGE_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [recordsFolder, pageFile] = paths.value;
-
+    const recordsFolder = createRepoPath("config/records");
+    const pageFile = createRepoPath("page.ts");
+    assert(recordsFolder.outcome === "ok");
+    assert(pageFile.outcome === "ok");
     const ui = { name: ruleSetNameOf("ui") };
     const clientScripts = {
       ruleSet: ui,
@@ -118,15 +116,15 @@ describe("createBaseEntryStanding", () => {
     const entry = {
       kind: "authorised-location",
       clause: "ui/UI-15#client-scripts",
-      file: "src/page.ts",
+      file: "page.ts",
     };
 
     const standing = createBaseEntryStanding({
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
       selection: { presence: "absent-from-base" },
       input: {
         kind: "authorised-location",
-        record: { clause: clientScripts, file: pageFile },
+        record: { clause: clientScripts, file: pageFile.value },
         entry,
         answer: { reach: "whole-clause" },
       },
@@ -142,7 +140,7 @@ describe("createBaseEntryStanding", () => {
         {
           file: "config/records/ui/authorised-locations/inline-script.json",
           version: 2,
-          records: [{ answers: "inline-script#script-tags", file: "src/page.ts", carried: entry }],
+          records: [{ answers: "inline-script#script-tags", file: "page.ts", carried: entry }],
         },
       ],
     });

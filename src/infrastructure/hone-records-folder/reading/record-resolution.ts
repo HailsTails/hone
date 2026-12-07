@@ -273,7 +273,7 @@ const createFiledSymptom = (
   });
 };
 
-const debtSymptomFiledAt = (
+const createDebtSymptom = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity; readonly recorded: RecordedReach },
 ): Resolution<DebtSymptom> => {
   const filed = createFiledSymptom({ ...request, kind: "debt" });
@@ -307,7 +307,7 @@ const debtOf = (request: Resolving & { readonly ruleSet: RuleSetIdentity }): Res
     return form;
   }
   const { answers: recorded, file, note, carried, findings } = form.value;
-  const symptom = debtSymptomFiledAt({ ...request, recorded });
+  const symptom = createDebtSymptom({ ...request, recorded });
   const holding = debtHoldingOf({ ...request, carried });
   if (symptom.outcome === "failed" || holding.outcome === "failed") {
     return { outcome: "failed", error: [...refusalsOf(symptom), ...refusalsOf(holding)] };
@@ -579,7 +579,7 @@ const dependencyRecordOf = (request: Resolving): Resolution<DependencyRecord> =>
       });
 };
 
-export const recordOf = (
+export const createRecord = (
   request: Resolving & { readonly filedUnder: FiledUnder },
 ): Resolution<HoneRecord> => {
   const { filedUnder } = request;

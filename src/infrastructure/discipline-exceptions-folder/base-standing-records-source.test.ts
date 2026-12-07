@@ -167,11 +167,6 @@ const LOOPS_DOCUMENT: RecordsDocument = {
   },
 };
 
-const HANDED_LOOPS_DOCUMENT: RecordsDocument = {
-  ...LOOPS_DOCUMENT,
-  file: repoPathOf("config/records/authorised-locations/loop-keyword.json"),
-};
-
 const NO_DOCUMENTS = { outcome: "ok", value: { documents: [], unmapped: [] } } as const;
 
 const sourceReadingBase = (request: {
@@ -780,22 +775,24 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
 
 describe("createVersionOneAwareRecordsSourceOf", () => {
   it("reads the base at the commit asked for, from the source it wraps, the version 1 repository of the same root and git, under the records folder it is handed, keeping the source's own read", () => {
-    const repoRoot2 = createAbsoluteRoot("/repo");
-    assert(repoRoot2.outcome === "ok");
+    const handedLoopsDocument: RecordsDocument = {
+      ...LOOPS_DOCUMENT,
+      file: repoPathOf("config/records/authorised-locations/loop-keyword.json"),
+    };
+    const root = createAbsoluteRoot("/repo");
+    assert(root.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
 
-    const repoRoot = repoRoot2.value;
+    const repoRoot = root.value;
     const baseReader: ExceptionBaseReader = {
       readAt: vi
         .fn<ExceptionBaseReader["readAt"]>()
         .mockReturnValue({ outcome: "ok", value: [LOOPS_ENTRY] }),
     };
-    const createExceptionBaseReader = vi
-      .fn<CreateExceptionBaseReader>()
-      .mockReturnValue(baseReader);
+    const createReader = vi.fn<CreateExceptionBaseReader>().mockReturnValue(baseReader);
     const wrapped = sourceReadingBase({ base: NO_DOCUMENTS });
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
@@ -803,7 +800,7 @@ describe("createVersionOneAwareRecordsSourceOf", () => {
     const createSource = createVersionOneAwareRecordsSourceOf({
       recordsFolder: recordsFolder.value,
       recordsSourceOf: () => wrapped,
-      createExceptionBaseReader,
+      createExceptionBaseReader: createReader,
     });
     const source = createSource({
       fileText: { exists: vi.fn(), read: vi.fn() },
@@ -820,13 +817,13 @@ describe("createVersionOneAwareRecordsSourceOf", () => {
       read,
       head: source.read,
       asked: {
-        baseReaderFor: createExceptionBaseReader.mock.calls,
+        baseReaderFor: createReader.mock.calls,
         source: vi.mocked(wrapped.readAt).mock.calls,
         baseReader: vi.mocked(baseReader.readAt).mock.calls,
         git: textInBase.mock.calls,
       },
     }).toEqual({
-      read: { outcome: "ok", value: { documents: [HANDED_LOOPS_DOCUMENT], unmapped: [] } },
+      read: { outcome: "ok", value: { documents: [handedLoopsDocument], unmapped: [] } },
       head: wrapped.read,
       asked: {
         baseReaderFor: [[{ repoRoot: repoRoot }]],

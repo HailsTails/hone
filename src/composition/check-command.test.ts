@@ -499,7 +499,7 @@ const commandWith = (request: {
 const stagesOverGiving = (request: { readonly stages: RepositoryStages }) =>
   vi.fn<StagesOver>().mockReturnValue(request.stages);
 
-const ranWith = async (request: {
+const runCheckCommand = async (request: {
   readonly arguments: readonly string[];
   readonly stagesOver: StagesOver;
   readonly moduleUrl: string;
@@ -843,7 +843,7 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("prints the report's verdict and exits 0 when the run is clean", async () => {
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages: stagesGiving({}) }),
@@ -860,7 +860,7 @@ describe("versionTwoCheckCommandOf", () => {
     assert(firstEdition.outcome === "ok");
     const failingStages = createFailingStages(firstEdition.value);
 
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages: failingStages }),
@@ -879,7 +879,7 @@ describe("versionTwoCheckCommandOf", () => {
         .fn<VersionTwoStages["engines"]>()
         .mockResolvedValue({ outcome: "ok", value: [SLICES_RUN] }),
     });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages }),
@@ -904,7 +904,7 @@ verdict: fail
   it("builds the stages over the repository and the install the command runs from, and asks them for the base revision given", async () => {
     const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
 
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--base-revision", "origin/main"],
       stagesOver,
@@ -919,7 +919,7 @@ verdict: fail
   });
 
   it("refuses a target git cannot read, naming it, and exits 2", async () => {
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--target", "origin/main"],
       stagesOver: stagesOverGiving({ stages: stagesGiving({}) }),
@@ -944,7 +944,7 @@ verdict: fail
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages }),
@@ -972,7 +972,7 @@ verdict: fail
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: upgrade }),
     });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: stagesOverGiving({ stages }),
@@ -992,7 +992,7 @@ verdict: fail
 
   it("prints the install-root-unresolvable line as it is, and exits 2, when the command was not started from a file", async () => {
     const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: "https://example.com/tool-command.js",
       arguments: ["--repo", "/repo"],
       stagesOver,
@@ -1007,7 +1007,7 @@ verdict: fail
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
     const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    const ran = await ranWith({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
+    const ran = await runCheckCommand({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
@@ -1018,7 +1018,7 @@ verdict: fail
 
   it("refuses --report-output failures-only, which version 2 calls actionable, building no stages", async () => {
     const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--report-output", "failures-only"],
       stagesOver,

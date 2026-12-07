@@ -27,7 +27,7 @@ import type {
   RecordRepointing,
   RecordsEdit,
 } from "../../domain/records/hone-records/records-edit.ts";
-import { namedRecordsFileOf } from "../../domain/records/hone-records/records-layout.ts";
+import { createNamedRecordsFileUnderRoot } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type {
@@ -148,7 +148,7 @@ const additionOf = (request: {
   readonly outcome: Extract<DebtOutcome, { readonly effect: "recorded" }>;
 }): Commanded<readonly RecordAddition[]> => {
   const { ruleSet } = request.outcome;
-  const file = namedRecordsFileOf({
+  const file = createNamedRecordsFileUnderRoot({
     ruleSet,
     kind: "debt",
     name: symptomNameOf({ address: request.outcome.address }),

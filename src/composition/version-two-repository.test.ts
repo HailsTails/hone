@@ -120,13 +120,6 @@ const commandRequestWithSpies = (): VersionOneCommandRequest => ({
   moduleUrl: MODULE_URL,
 });
 
-const UNREAD_BASE: BaseReads = {
-  records: vi.fn<BaseReads["records"]>(),
-  renamed: vi.fn<BaseReads["renamed"]>(),
-  changes: vi.fn<BaseReads["changes"]>(),
-  comparability: vi.fn<BaseReads["comparability"]>(),
-};
-
 describe("stagesOverRepository", () => {
   it("builds the stages over the command's ports and the located repository", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
@@ -135,7 +128,7 @@ describe("stagesOverRepository", () => {
     const stages: RepositoryStages = {
       catalogue: vi.fn<VersionTwoStages["catalogue"]>(),
       settings: vi.fn<VersionTwoStages["settings"]>(),
-      reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(UNREAD_BASE),
+      reads: vi.fn<VersionTwoStages["reads"]>(),
       records: vi.fn<VersionTwoStages["records"]>(),
       tree: vi.fn<VersionTwoStages["tree"]>(),
       engines: vi.fn<VersionTwoStages["engines"]>(),

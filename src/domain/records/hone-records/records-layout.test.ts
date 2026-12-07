@@ -7,7 +7,7 @@ import { everyOk } from "../../settings/every-ok.ts";
 import {
   createNamedRecordsFile,
   mapRecordsFileToStanding,
-  namedRecordsFileOf,
+  createNamedRecordsFileUnderRoot,
 } from "./records-layout.ts";
 
 const ACME = { name: ruleSetNameOf("acme") };
@@ -191,7 +191,7 @@ describe("createNamedRecordsFile", () => {
 
 describe("the records file a record belongs in", () => {
   it("names a kind folder's file after the symptom or recipe it holds", () => {
-    const namedRecordsFile = namedRecordsFileOf({
+    const namedRecordsFile = createNamedRecordsFileUnderRoot({
       ruleSet: TOOL_RULE_SET,
       kind: "authorised-locations",
       name: "claimed-type",
@@ -204,7 +204,7 @@ describe("the records file a record belongs in", () => {
   });
 
   it("names a team's kind folder's file inside its rule set's folder", () => {
-    const namedRecordsFile = namedRecordsFileOf({
+    const namedRecordsFile = createNamedRecordsFileUnderRoot({
       ruleSet: ACME,
       kind: "debt",
       name: "console-output",
@@ -219,7 +219,11 @@ describe("the records file a record belongs in", () => {
   it.each([{ name: "/x" }, { name: "../claimed-type" }, { name: "claimed-type\n" }, { name: "" }])(
     "names no file for a name written $name, without throwing",
     ({ name }) => {
-      const namedRecordsFile = namedRecordsFileOf({ ruleSet: TOOL_RULE_SET, kind: "debt", name });
+      const namedRecordsFile = createNamedRecordsFileUnderRoot({
+        ruleSet: TOOL_RULE_SET,
+        kind: "debt",
+        name,
+      });
 
       expect(namedRecordsFile).toEqual({
         outcome: "failed",
@@ -229,7 +233,11 @@ describe("the records file a record belongs in", () => {
   );
 
   it("carries a team's folder in the failure for a name it cannot hold", () => {
-    const namedRecordsFile = namedRecordsFileOf({ ruleSet: ACME, kind: "debt", name: "../x" });
+    const namedRecordsFile = createNamedRecordsFileUnderRoot({
+      ruleSet: ACME,
+      kind: "debt",
+      name: "../x",
+    });
 
     expect(namedRecordsFile).toEqual({
       outcome: "failed",

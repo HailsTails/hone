@@ -532,7 +532,7 @@ const runProof = async (
   return afterProjecting({ ...request, plan: plan.value });
 };
 
-const afterReading = async (
+const createProofCarriedOver = async (
   request: UpgradeProofRequest & { readonly projectionsReading: VersionOneProjectionsReading },
 ): Promise<Result<ProofCarriedOver, ProofRefusal>> => {
   const reading = request.projectionsReading;
@@ -570,7 +570,7 @@ export const upgradeProof = async (
   }
   const projectionsReading = await request.versionOneProjectionsOf();
   const proven = withRemovedByVersionOne({
-    result: await afterReading({ ...request, projectionsReading }),
+    result: await createProofCarriedOver({ ...request, projectionsReading }),
     removed: projectionsReading.removed,
   });
   return proven.outcome === "ok"

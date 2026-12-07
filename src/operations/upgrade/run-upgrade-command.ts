@@ -467,7 +467,7 @@ const teamLayoutPlanFor = async (
     : plan;
 };
 
-export const upgradeOf = async (
+export const runUpgrade = async (
   request: UpgradeInput,
 ): Promise<Result<UpgradeCarriedOver, UpgradeStop>> => {
   const prepared = preparedOf(request);

@@ -190,18 +190,19 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     });
     assert(holding.outcome === "ok", "the shipped symptom catalogue reads");
     assert(holding.value.held === "catalogue", "the shipped symptom catalogue is present");
+    const recordsFolder = repoPathOf("hone-records");
     const source = createRecordsFolder({
       fileText,
       directory,
       git: createDefaultGitPort(),
       gitTree: createDefaultGitTreePort(),
       repoRoot: repo,
-      recordsFolder: repoPathOf("hone-records"),
+      recordsFolder,
     });
     const head = createDefaultGitCommitPort().readCommit({ repoRoot: repo, revision: "HEAD" });
     assert(head.outcome === "ok", "git reads HEAD as a commit");
     const records = readHoneRecords({
-      recordsReader: createRecordsReader({ recordsFolder: repoPathOf("hone-records") }),
+      recordsReader: createRecordsReader({ recordsFolder }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
       catalogue: holding.value.catalogue,

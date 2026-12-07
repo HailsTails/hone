@@ -51,7 +51,7 @@ import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
 import {
   type UpgradeInput,
   type UpgradePorts,
-  upgradeOf,
+  runUpgrade,
 } from "../operations/upgrade/run-upgrade-command.ts";
 import { checkCommandsOf, createReportPages } from "./check-command.ts";
 import {
@@ -249,7 +249,7 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     if (files.outcome === "failed") {
       return loadFailed({ failure: files.error });
     }
-    const upgraded = await upgradeOf(
+    const upgraded = await runUpgrade(
       createUpgradeInput({ ...placed, pointers: pointers.value, ...files.value }),
     );
     if (upgraded.outcome === "ok") {

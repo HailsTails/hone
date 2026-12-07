@@ -22,7 +22,7 @@ import { everyOk } from "../domain/settings/every-ok.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 
-const nodePorts = (): NodePorts & { readonly recordsFolder: RepoPath } => ({
+const createNodePorts = (): NodePorts & { readonly recordsFolder: RepoPath } => ({
   path: {
     join: vi.fn<PathPort["join"]>(),
     joinRepository: vi.fn<PathPort["joinRepository"]>(),
@@ -72,15 +72,9 @@ const EMPTY_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const ZOD_RECORD = {
-  dependency: "zod",
-  nativeWay: "hand-written parsing at each adapter",
-  whyNotEnough: "Each adapter would repeat its own checks.",
-};
-
 describe("createToolPorts", () => {
   it("hands the node ports it is given on as the tool's own", () => {
-    const node = nodePorts();
+    const node = createNodePorts();
     const ports = createToolPorts(node);
     expect([
       ports.path,
@@ -108,11 +102,16 @@ describe("createToolPorts", () => {
   });
 
   it("reads and judges the working records under the records folder it is handed", () => {
+    const zodRecord = {
+      dependency: "zod",
+      nativeWay: "hand-written parsing at each adapter",
+      whyNotEnough: "Each adapter would repeat its own checks.",
+    };
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
-    const node = nodePorts();
+    const node = createNodePorts();
     vi.mocked(node.fileText.exists).mockReturnValue("present");
     vi.mocked(node.directory.list).mockReturnValue({
       outcome: "ok",
@@ -144,7 +143,7 @@ describe("createToolPorts", () => {
         records: [
           {
             place: { file: "config/records/dependency-records.json", index: 0 },
-            record: { kind: "dependency-record", ...ZOD_RECORD },
+            record: { kind: "dependency-record", ...zodRecord },
           },
         ],
         refused: [],
@@ -157,7 +156,7 @@ describe("createToolPorts", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const node = nodePorts();
+    const node = createNodePorts();
     vi.mocked(node.gitTree.pathsAt).mockReturnValue({
       outcome: "ok",
       value: [repoPathOf("discipline-exceptions.json")],
@@ -206,7 +205,7 @@ describe("createToolPorts", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const node = nodePorts();
+    const node = createNodePorts();
     vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
     vi.mocked(node.measurementExecution.run).mockReturnValue({
       outcome: "failed",

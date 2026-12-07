@@ -135,7 +135,7 @@ export const createNamedRecordsFile = (request: {
       };
 };
 
-export const namedRecordsFileOf = (request: {
+export const createNamedRecordsFileUnderRoot = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly kind: NamedFolderKind;
   readonly name: string;
