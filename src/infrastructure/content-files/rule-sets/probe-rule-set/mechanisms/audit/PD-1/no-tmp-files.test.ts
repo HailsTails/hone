@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { editionOf } from "../../../../../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../../../domain/runner/check-binding.ts";
 import { textsDisk } from "../../../../../../engines/walker/runner/pieces/walker-disk.ts";
 import {
@@ -20,16 +20,15 @@ const loadedParsePort = await loadParsePort({
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
 const ADDRESS = "temporary-file#no-tmp-files";
-const CLAUSE: CheckBinding = {
+const CLAUSE = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/probe/mechanisms/audit/PD-1",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: { module: "no-tmp-files.ts" },
-};
+} satisfies Omit<CheckBinding, "edition">;
 
 describe("probe PD-1 no-tmp-files path check", () => {
   it("loads the typescript line from the development install", () => {
@@ -42,10 +41,13 @@ describe("probe PD-1 no-tmp-files path check", () => {
   });
 
   it("flags a file whose name ends .tmp.ts at line 1", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const file = repoPathSchema.parse("src/scratch.tmp.ts");
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [clause],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),
@@ -72,10 +74,13 @@ describe("probe PD-1 no-tmp-files path check", () => {
   });
 
   it("passes an ordinary TypeScript file", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const file = repoPathSchema.parse("src/kept.ts");
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
-      bindings: [CLAUSE],
+      bindings: [clause],
       repository: {
         files: [file],
         exists: vi.fn().mockReturnValue("present"),

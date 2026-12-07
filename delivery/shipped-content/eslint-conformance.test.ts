@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../src/domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../src/domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../src/domain/rule-set/edition-of.ts";
 import type { SourceCase } from "../../src/domain/rule-set/rule-set-types.ts";
 import type { RunnerClause } from "../../src/domain/runner/runner-module-types.ts";
 import {
@@ -47,7 +47,8 @@ describe.each([
   ({ modules }) => {
     it.each<{
       readonly name: string;
-      readonly clause: RunnerClause;
+      readonly clause: Omit<RunnerClause, "edition">;
+      readonly edition: "1" | "2";
       readonly cases: readonly SourceCase[];
     }>([
       {
@@ -67,8 +68,8 @@ describe.each([
             authoredCheck: "authored-class-or-this#class-keyword",
           },
           clauseSettings: {},
-          edition: editionOf("1"),
         },
+        edition: "1",
         cases: [
           {
             name: "class declaration",
@@ -101,8 +102,8 @@ describe.each([
             authoredCheck: "authored-class-or-this#static-members-only",
           },
           clauseSettings: {},
-          edition: editionOf("1"),
         },
+        edition: "1",
         cases: [
           {
             name: "class with only static members",
@@ -135,8 +136,8 @@ describe.each([
             authoredCheck: "rebinding#parameter-reassignment",
           },
           clauseSettings: {},
-          edition: editionOf("1"),
         },
+        edition: "1",
         cases: [
           {
             name: "assigning to a parameter",
@@ -171,8 +172,8 @@ describe.each([
             authoredCheck: "test-switched-off#skipped-tests",
           },
           clauseSettings: {},
-          edition: editionOf("1"),
         },
+        edition: "1",
         cases: [
           {
             name: "ordinary and conditional skips",
@@ -200,8 +201,8 @@ describe.each([
             authoredCheck: "test-switched-off#skipped-tests",
           },
           clauseSettings: {},
-          edition: editionOf("2"),
         },
+        edition: "2",
         cases: [
           {
             name: "ordinary and conditional skips",
@@ -214,7 +215,9 @@ describe.each([
       },
     ])(
       "$name has no conformance failure over its flag and allow cases",
-      async ({ clause, cases }) => {
+      async ({ clause, edition, cases }) => {
+        const createdEdition = createEdition(edition);
+        assert(createdEdition.outcome === "ok");
         const runner = runnerModuleSchema.parse(
           toolchainBoundEmbeddedRunner({
             toolchain: loadEslintToolchain({
@@ -239,7 +242,11 @@ describe.each([
           }),
         );
 
-        const conformance = await checkConformance({ clause, cases, runner });
+        const conformance = await checkConformance({
+          clause: { ...clause, edition: createdEdition.value },
+          cases,
+          runner,
+        });
 
         expect(conformance).toEqual({ outcome: "ok", value: [] });
       },
