@@ -14,6 +14,7 @@ import type { EngineCheck, NamedEngineRun } from "../../ports/engine/engine-run.
 import type { PathPort } from "../../ports/host/path-port.ts";
 import {
   mapEnginesRequestToRunRequest,
+  type NamedEnginesRequest,
   type RunLoadedEngine,
   runLoadedEngine,
   runNamedEngines,
@@ -65,6 +66,20 @@ const EMPTY_RUN: NamedEngineRun = {
   nativeExceptions: [],
   measured: [],
 };
+
+const TYPESCRIPT_RUN_INPUTS = {
+  moduleExtension: ".ts",
+  path: { join: vi.fn<PathPort["join"]>() },
+  modules: { load: vi.fn() },
+  checks: [CHECK],
+  answered: [],
+} satisfies Partial<NamedEnginesRequest>;
+
+const DETECTED_MJS_SETTINGS = {
+  eslintConfigLookup: { lookup: "detected" },
+  eslintProjectionKind: "mjs",
+  conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+} as const;
 
 describe("mapEnginesRequestToRunRequest", () => {
   it("judges the TypeScript among the tracked files, leaving the config lookup to the engine when none is declared", () => {
@@ -262,12 +277,8 @@ describe("runNamedEngines", () => {
       },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: { load },
-      checks: [CHECK],
-      answered: [],
       tree: { unchecked: [], tracked: [TYPESCRIPT, MANIFEST], declaredConfigRoots: [] },
     });
 
@@ -323,12 +334,8 @@ describe("runNamedEngines", () => {
       },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: { load },
-      checks: [CHECK],
-      answered: [],
       tree: { unchecked: [], tracked: [TYPESCRIPT, written, removed], declaredConfigRoots: [] },
     });
 
@@ -372,12 +379,8 @@ describe("runNamedEngines", () => {
       },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: { load },
-      checks: [CHECK],
-      answered: [],
       tree: { tracked: [TYPESCRIPT], unchecked: [], declaredConfigRoots: [] },
     });
 
@@ -431,12 +434,8 @@ describe("runNamedEngines", () => {
       },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: { load },
-      checks: [CHECK],
-      answered: [],
       tree: { tracked: [TYPESCRIPT], unchecked: [], declaredConfigRoots: [] },
     });
 
@@ -471,22 +470,13 @@ describe("runProjectedEngines", () => {
     });
 
     const measured = await runProjectedEngines({
-      settings: {
-        selection: { selected: [{ binding: eslintBinding }] },
-        eslintConfigLookup: { lookup: "detected" },
-        eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
-      },
+      settings: { ...DETECTED_MJS_SETTINGS, selection: { selected: [{ binding: eslintBinding }] } },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: {
         load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({ outcome: "ok", value: loaded }),
       },
-      checks: [CHECK],
-      answered: [],
       tree: { unchecked: [], tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
       runEngine,
     });
@@ -523,35 +513,36 @@ describe("runProjectedEngines", () => {
     });
 
     await runProjectedEngines({
-      settings: {
-        selection: { selected: [{ binding: eslintBinding }] },
-        eslintConfigLookup: { lookup: "detected" },
-        eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
-      },
+      settings: { ...DETECTED_MJS_SETTINGS, selection: { selected: [{ binding: eslintBinding }] } },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: {
         load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({ outcome: "ok", value: loaded }),
       },
-      checks: [CHECK],
-      answered: [],
       tree: { unchecked: [], tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
       runEngine,
     });
 
-    expect(runEngine.mock.calls).toMatchObject([
-      [
-        {
-          mechanism: "eslint",
-          engine: loaded,
-          run: { files: [TYPESCRIPT], trackedPaths: [TYPESCRIPT] },
-        },
-      ],
-    ]);
+    expect(runEngine).toHaveBeenCalledExactlyOnceWith({
+      mechanism: "eslint",
+      engine: loaded,
+      run: {
+        repoRoot: repo,
+        installRoot: install,
+        files: [TYPESCRIPT],
+        trackedPaths: [TYPESCRIPT],
+        uncheckedPaths: [],
+        checks: [CHECK],
+        bindings: [eslintBinding],
+        answered: [],
+        declaredConfigRoots: [],
+        declaredConfigLookup: undefined,
+        testFiles: TEST_SUFFIX_FILES,
+        layers: [],
+        generated: [],
+      },
+    });
   });
 });
 
