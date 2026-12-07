@@ -89,7 +89,7 @@ const CURRENT_ESLINT_RUN: NamedEngineRun = {
 
 const PROJECT_COMMAND = "hone project --repo /repo";
 
-const stagesHolding = (request: {
+const createHoldingStages = (request: {
   readonly records: readonly PlacedRecord[];
   readonly run: NamedEngineRun;
 }): VersionTwoStages => ({
@@ -137,7 +137,7 @@ const stagesHolding = (request: {
 
 describe("createRecordCommands", () => {
   it("projects over the found tree of the files written, giving the projected files to write and remove", async () => {
-    const stages = stagesHolding({ records: [], run: CURRENT_ESLINT_RUN });
+    const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.projections).mockResolvedValue({
       outcome: "ok",
       value: [
@@ -210,7 +210,7 @@ describe("createRecordCommands", () => {
     });
     const commands = createRecordCommands({
       reach: () => ({
-        stages: stagesHolding({ records: [carried], run: CURRENT_ESLINT_RUN }),
+        stages: createHoldingStages({ records: [carried], run: CURRENT_ESLINT_RUN }),
         recordsSourceFor: () => ({ read, readAt: vi.fn<RecordsSource["readAt"]>() }),
       }),
       repoRoot: absoluteRootOf("/repo"),
@@ -246,7 +246,7 @@ describe("createRecordCommands", () => {
   });
 
   it("asks for no base when removing carried records, reading from the base left unmeasured", async () => {
-    const stages = stagesHolding({ records: [], run: CURRENT_ESLINT_RUN });
+    const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     const commands = createRecordCommands({
       reach: () => ({
         stages,
@@ -282,7 +282,7 @@ describe("createRecordCommands", () => {
 
   it("refuses to remove carried records when the found tree's settings hold debt to its count, which needs a landing revision the upgrade has none of", async () => {
     const stages: VersionTwoStages = {
-      ...stagesHolding({ records: [], run: CURRENT_ESLINT_RUN }),
+      ...createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN }),
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
         value: {
@@ -334,7 +334,7 @@ describe("createRecordCommands", () => {
     const read = vi.fn<RecordsSource["read"]>();
     const commands = createRecordCommands({
       reach: () => ({
-        stages: stagesHolding({
+        stages: createHoldingStages({
           records: [],
           run: {
             ...CURRENT_ESLINT_RUN,
@@ -397,7 +397,7 @@ describe("createRecordCommands", () => {
     const documents = [{ file: recordsFile, document: { version: 2, records: [{}] } }];
     const commands = createRecordCommands({
       reach: () => ({
-        stages: stagesHolding({ records: [debt], run: CURRENT_ESLINT_RUN }),
+        stages: createHoldingStages({ records: [debt], run: CURRENT_ESLINT_RUN }),
         recordsSourceFor: () => ({
           read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
           readAt: vi.fn<RecordsSource["readAt"]>(),
@@ -441,7 +441,7 @@ describe("createRecordCommands", () => {
   });
 
   it("gives the settings edit prune-debt makes for an exclude entry matching no tracked file as a file to write, without writing it", async () => {
-    const stages = stagesHolding({ records: [], run: CURRENT_ESLINT_RUN });
+    const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.tree).mockReturnValue({
       outcome: "ok",
       value: {
@@ -502,7 +502,7 @@ describe("createRecordCommands", () => {
   it("refuses to record debt over a stale projection, naming the project command", async () => {
     const commands = createRecordCommands({
       reach: () => ({
-        stages: stagesHolding({
+        stages: createHoldingStages({
           records: [],
           run: {
             ...CURRENT_ESLINT_RUN,

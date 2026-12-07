@@ -243,7 +243,7 @@ const projectionFilesFor = (request: UpgradeInput): ProjectionFilesOf =>
     namedEngine: request.ports.namedEngine,
   });
 
-const versionTwoRunFor = async (request: {
+const runFoundTreeVersionTwo = async (request: {
   readonly reach: RecordCommandsRequest["reach"];
   readonly proofWritten: ProofWritten;
 }): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
@@ -373,7 +373,7 @@ const proofRequestOf = (
     }),
     runs: request.proofRunsOf({
       versionOne: before.report,
-      versionTwo: (proofWritten) => versionTwoRunFor({ reach, proofWritten }),
+      versionTwo: (proofWritten) => runFoundTreeVersionTwo({ reach, proofWritten }),
       pointers: request.pointers,
     }),
     recordCommands: createUpgradeRecordCommands({ ...request, reach }),

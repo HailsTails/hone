@@ -377,7 +377,7 @@ const writeParentFolder = (
     : made;
 };
 
-const groupWritten = (
+const writeGroup = (
   request: GroupWriting & { readonly group: RuleFileGroup },
 ): Result<void, LoadFailure> => {
   const path = mapFileToAbsolutePath({ ...request, file: request.group.file });
@@ -413,7 +413,7 @@ const writeGroups = (
       if (sofar.outcome === "failed") {
         return sofar;
       }
-      const written = groupWritten({ ...request, group });
+      const written = writeGroup({ ...request, group });
       return written.outcome === "failed"
         ? written
         : { outcome: "ok", value: [...sofar.value, group.file] };
