@@ -467,7 +467,7 @@ const processWith = (request: { readonly arguments: readonly string[] }): Proces
 
 const ENTRY_URL = "file:///install/src/hone.ts";
 
-const commandWith = (request: {
+const createCommandRequest = (request: {
   readonly process: ProcessPort;
   readonly moduleUrl: string;
 }): CommandRequest & { readonly exceptionRepositoryOf: ExceptionRepositoryOf } => ({
@@ -518,7 +518,7 @@ const runCheckCommand = async (request: {
       settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
       stagesOver: request.stagesOver,
     },
-    command: commandWith({ process: processPort, moduleUrl: request.moduleUrl }),
+    command: createCommandRequest({ process: processPort, moduleUrl: request.moduleUrl }),
   });
   return {
     writes: vi.mocked(processPort.writeOut).mock.calls,
@@ -591,7 +591,7 @@ const SETTINGS_ABSENT: RunLoadFailure = {
 describe("versionTwoCheckCommandOf", () => {
   it("prints a deletion-only pass without building the check stages", async () => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
-    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const resolveScope = vi.fn<GitPrePushPort["resolveScope"]>().mockReturnValue({
       outcome: "ok",
       value: { kind: "deletions-only" },
@@ -636,7 +636,7 @@ describe("versionTwoCheckCommandOf", () => {
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(mergeBaseCommit.outcome === "ok");
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
-    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
       read: async () => "Git's ref updates",
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
@@ -690,7 +690,7 @@ describe("versionTwoCheckCommandOf", () => {
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(mergeBaseCommit.outcome === "ok");
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
-    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
       read: async () => "Git's ref updates",
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
@@ -748,7 +748,7 @@ verdict: fail
     const process = processWith({
       arguments: ["--repo", "/repo", "--base-revision", "1234567890abcdef1234567890abcdef12345678"],
     });
-    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
       read: async () => "Git's ref updates",
       git: { resolveScope: vi.fn() },
@@ -795,7 +795,7 @@ verdict: fail
 
   it("asks for the remote's default branch to be set when the push target cannot be read", async () => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
-    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
       read: async () => "Git's ref updates",
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
@@ -842,7 +842,7 @@ verdict: fail
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
-    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
       read: async () => "Git's ref updates",
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
@@ -892,6 +892,7 @@ verdict: fail
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages: createStubStages({}) }),
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: "verdict: pass\n" }]],
@@ -905,6 +906,7 @@ verdict: fail
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages: FAILING_STAGES }),
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: FAILING_REPORT }]],
@@ -983,11 +985,13 @@ verdict: fail
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
+
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages }),
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [
@@ -1011,11 +1015,13 @@ verdict: fail
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: upgrade }),
     });
+
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages }),
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [
@@ -1031,11 +1037,13 @@ verdict: fail
 
   it("prints the install-root-unresolvable line as it is, and exits 2, when the command was not started from a file", async () => {
     const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+
     const ran = await runCheckCommand({
       moduleUrl: "https://example.com/tool-command.js",
       arguments: ["--repo", "/repo"],
       stagesOver,
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: INSTALL_ROOT_LINE }]],
@@ -1046,7 +1054,9 @@ verdict: fail
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
     const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+
     const ran = await runCheckCommand({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
@@ -1057,11 +1067,13 @@ verdict: fail
 
   it("refuses --report-output failures-only, which version 2 calls actionable, building no stages", async () => {
     const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--report-output", "failures-only"],
       stagesOver,
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [

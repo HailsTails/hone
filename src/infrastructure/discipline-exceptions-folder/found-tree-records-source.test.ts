@@ -242,6 +242,7 @@ describe("createFoundTreeRecordsSource", () => {
       repoRoot: absoluteRootOf("/repo"),
       catalogue: SETTINGS_CATALOGUE,
     });
+
     const records = source.read();
 
     expect(records).toEqual({ outcome: "ok", value: [WRITTEN_DOCUMENT] });

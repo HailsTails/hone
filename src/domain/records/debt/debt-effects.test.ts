@@ -263,6 +263,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
   it("reports a nested configuration when a file eligible for debt lies beyond the projection", () => {
     const folder = repoPathOf("src/orders");
     const unprojected = { folder, selectionFolder: repoPathOf("src"), mechanism: WALKER.name };
+
     const outcomes = debtOutcomesOf({
       ...REQUEST,
       sites: [
@@ -304,6 +305,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
 
   it("does not take Hone's debt on a symptom of the same name for a team's site", () => {
     const acme = { name: ruleSetNameOf("acme") };
+
     const outcomes = debtOutcomesOf({
       ...REQUEST,
       sites: [
@@ -326,6 +328,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
   it("reports nested configuration when a touched file is beyond the projection", () => {
     const folder = repoPathOf("src");
     const unprojected = { folder, selectionFolder: folder, mechanism: WALKER.name };
+
     const outcomes = debtOutcomesOf({
       ...REQUEST,
       sites: [
@@ -356,6 +359,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
       ...HELD_CLOCK_DEBT,
       place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
     };
+
     const outcomes = debtOutcomesOf({ ...REQUEST, records: [HELD_CLOCK_DEBT, heldAgain] });
 
     expect(outcomes).toEqual([

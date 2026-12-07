@@ -126,6 +126,7 @@ const createStubStages = (request: Partial<VersionTwoStages>): VersionTwoStages 
 describe("createVersionTwoProjection", () => {
   it("gives the files the projection stage wrote, over the checks, settings, records and tree that were read", async () => {
     const stages = createStubStages({});
+
     const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({ outcome: "ok", value: [WRITTEN] });
@@ -159,7 +160,9 @@ describe("createVersionTwoProjection", () => {
 
   it("runs no engine and measures nothing", async () => {
     const stages = createStubStages({});
+
     await createVersionTwoProjection({ stages });
+
     expect({
       engines: vi.mocked(stages.engines).mock.calls,
       renamed: vi.mocked(stages.renamed).mock.calls,
@@ -173,6 +176,7 @@ describe("createVersionTwoProjection", () => {
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
     });
+
     const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({
@@ -188,6 +192,7 @@ describe("createVersionTwoProjection", () => {
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
+
     const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({
@@ -210,6 +215,7 @@ describe("createVersionTwoProjection", () => {
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: refused }),
     });
+
     const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({
@@ -229,6 +235,7 @@ describe("createVersionTwoProjection", () => {
         .fn<VersionTwoStages["tree"]>()
         .mockReturnValue({ outcome: "failed", error: untracked }),
     });
+
     const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({
@@ -252,6 +259,7 @@ describe("createVersionTwoProjection", () => {
         .fn<VersionTwoStages["projections"]>()
         .mockResolvedValue({ outcome: "failed", error: failure }),
     });
+
     const projection = await createVersionTwoProjection({ stages });
 
     expect(projection).toEqual({

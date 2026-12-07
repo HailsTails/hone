@@ -562,6 +562,7 @@ describe("createVersionTwoStages", () => {
         moduleExtension: ".ts",
       },
     });
+
     const settings = stages.settings({ catalogue: REPORT_CATALOGUE });
 
     expect(settings).toEqual({
@@ -638,6 +639,7 @@ describe("createVersionTwoStages", () => {
         error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
       }),
     });
+
     const tree = createStagesOverGit({ git: failing }).tree({ settings: SETTINGS });
 
     expect(tree).toEqual({

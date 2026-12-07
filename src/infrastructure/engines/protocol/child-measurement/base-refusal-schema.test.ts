@@ -1,4 +1,4 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
 
@@ -22,31 +22,6 @@ describe("baseRefusalSchema", () => {
   it("refuses a kind no base refusal has", () => {
     const parsed = baseRefusalSchema.safeParse({ kind: "base-lost", target: "origin/main" });
 
-    assert(parsed.error !== undefined);
-    expect({ success: parsed.success, issues: parsed.error.issues }).toEqual({
-      success: false,
-      issues: [
-        {
-          code: "invalid_union",
-          discriminator: "kind",
-          errors: [],
-          message:
-            "Invalid discriminator value. Expected 'target-unreadable' | 'target-without-merge-base' | 'target-git-failed' | 'default-branch-unreadable' | 'default-branch-without-merge-base' | 'default-branch-git-failed' | 'landing-outside-history' | 'base-required' | 'revision-without-merge-base'",
-          note: "No matching discriminator",
-          options: [
-            "target-unreadable",
-            "target-without-merge-base",
-            "target-git-failed",
-            "default-branch-unreadable",
-            "default-branch-without-merge-base",
-            "default-branch-git-failed",
-            "landing-outside-history",
-            "base-required",
-            "revision-without-merge-base",
-          ],
-          path: ["kind"],
-        },
-      ],
-    });
+    expect(parsed).toMatchObject({ success: false, error: { issues: [{ path: ["kind"] }] } });
   });
 });

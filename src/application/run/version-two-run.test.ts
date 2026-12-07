@@ -485,6 +485,7 @@ describe("runVersionTwo", () => {
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
     expect(run).toMatchObject({
       outcome: "ok",
       value: {
@@ -516,6 +517,7 @@ describe("runVersionTwo", () => {
         measuring: "when-debt-held",
       },
     });
+
     expect(run).toMatchObject({ outcome: "ok", value: { output: "counts" } });
     expect(touched.mock.calls).toEqual([
       [
@@ -547,6 +549,7 @@ describe("runVersionTwo", () => {
         measuring: "always",
       },
     });
+
     expect(run).toMatchObject({ outcome: "ok", value: { touched: measured } });
     expect(touched.mock.calls).toEqual([
       [
@@ -677,6 +680,7 @@ describe("runVersionTwo", () => {
     assert(inputs.outcome === "ok", "inputs are available");
 
     await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
     expect({
       settings: vi.mocked(stages.settings).mock.calls,
       base: vi.mocked(stages.base).mock.calls,

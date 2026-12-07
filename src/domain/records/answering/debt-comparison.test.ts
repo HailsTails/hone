@@ -523,10 +523,12 @@ it("refuses whole-check suppression even when the file check was inapplicable", 
 it("refuses measured changes without proof of the pinned landing", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");
+
   const compared = compareWithoutAllowances({
     ...MEASURED_INPUT,
     touched: { measured: "yes", paths: new Set([ORDER]) },
   });
+
   expect(compared.issues).toEqual([{ kind: "base-unavailable" }]);
 });
 

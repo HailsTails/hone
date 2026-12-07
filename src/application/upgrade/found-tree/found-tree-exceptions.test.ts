@@ -22,7 +22,7 @@ const PLACED: PlacedEntry = {
 const loadFailureDetail: LoadFailureDetail = () =>
   "file-unreadable discipline-exceptions.json EACCES";
 
-const repositoryReading = (request: {
+const createReadingRepository = (request: {
   readonly read: ReturnType<ExceptionRepository["read"]>;
 }): ExceptionRepository => ({
   read: vi.fn<ExceptionRepository["read"]>().mockReturnValue(request.read),
@@ -33,7 +33,7 @@ const repositoryReading = (request: {
 
 describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade found", () => {
   it("gives the entries of the working tree as the entries at the base", () => {
-    const repository = repositoryReading({ read: { outcome: "ok", value: [PLACED] } });
+    const repository = createReadingRepository({ read: { outcome: "ok", value: [PLACED] } });
 
     const atBase = foundTreeExceptionsOf({ repository, loadFailureDetail }).readAt();
 
@@ -46,7 +46,8 @@ describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade f
       path: "discipline-exceptions.json",
       detail: "EACCES",
     };
-    const repository = repositoryReading({ read: { outcome: "failed", error: failure } });
+    const repository = createReadingRepository({ read: { outcome: "failed", error: failure } });
+
     const exceptions = foundTreeExceptionsOf({ repository, loadFailureDetail }).readAt();
 
     expect(exceptions).toEqual({
@@ -60,7 +61,8 @@ describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade f
   });
 
   it("reads the working tree's own entries as they are", () => {
-    const repository = repositoryReading({ read: { outcome: "ok", value: [PLACED] } });
+    const repository = createReadingRepository({ read: { outcome: "ok", value: [PLACED] } });
+
     const exceptions = foundTreeExceptionsOf({ repository, loadFailureDetail }).read();
 
     expect(exceptions).toEqual({

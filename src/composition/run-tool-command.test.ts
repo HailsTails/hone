@@ -47,7 +47,7 @@ const subcommandRanOverDirectory = (request: {
 
 const ENTRY_URL = "file:///install/src/hone.ts";
 
-const commandOver = (request: {
+const createCommandRequest = (request: {
   readonly process: ProcessPort;
   readonly fileText: FileTextPort;
 }): VersionOneCommandRequest => ({
@@ -582,7 +582,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       await subcommandRan({
         subcommand: "authorise",
         command: {
-          ...commandOver({
+          ...createCommandRequest({
             process: processPort,
             fileText: {
               ...UNUSED_FILE_TEXT,
@@ -639,7 +639,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
     "prints the config-absent line and exits 2, given $subcommand",
     async ({ subcommand, given }) => {
       const processPort = processWith({ arguments: given });
-      const command = commandOver({
+      const command = createCommandRequest({
         process: processPort,
         fileText: {
           ...UNUSED_FILE_TEXT,
@@ -693,7 +693,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
 
     await subcommandRan({
       subcommand: "upgrade",
-      command: commandOver({
+      command: createCommandRequest({
         process: processPort,
         fileText: {
           exists: vi
