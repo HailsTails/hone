@@ -1,13 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../src/application/ports/file-system/directory-port.ts";
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import type { createTemporaryDirectoryOutside } from "../../src/infrastructure/node/file-system/temporary-directory-port.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createTemporaryFolderPort } from "./temporary-folder-adapter.ts";
 
 describe("createTemporaryFolderPort write", () => {
   it("makes the sample's temporary folder inside its copy", () => {
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
     const create = vi
       .fn<DirectoryPort["create"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -17,7 +19,7 @@ describe("createTemporaryFolderPort write", () => {
       allocateOutside: vi.fn<typeof createTemporaryDirectoryOutside>(),
     });
 
-    const folder = temporaryFolders.write({ place: "sample", copy: absoluteRootOf("/work/copy") });
+    const folder = temporaryFolders.write({ place: "sample", copy: copy.value });
 
     expect({ folder, created: create.mock.calls }).toEqual({
       folder: { outcome: "ok", value: "/work/copy/.hone-speed-temporary" },
@@ -26,6 +28,8 @@ describe("createTemporaryFolderPort write", () => {
   });
 
   it("allocates a target index folder outside the repository and keeps the host failure", () => {
+    const repoRoot = createAbsoluteRoot("/work/repo");
+    assert(repoRoot.outcome === "ok");
     const allocateOutside = vi.fn<typeof createTemporaryDirectoryOutside>().mockReturnValue({
       outcome: "failed",
       error: { detail: "system temporary path is unavailable" },
@@ -39,7 +43,7 @@ describe("createTemporaryFolderPort write", () => {
 
     const folder = temporaryFolders.write({
       place: "target-index",
-      outside: absoluteRootOf("/work/repo"),
+      outside: repoRoot.value,
     });
 
     expect({ folder, requested: allocateOutside.mock.calls, created: create.mock.calls }).toEqual({
