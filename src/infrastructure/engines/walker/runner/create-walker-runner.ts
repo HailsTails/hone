@@ -13,7 +13,6 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
-import type { Layer } from "../../../../domain/settings/conventions.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
 import type {
@@ -27,6 +26,8 @@ import { walkerPieceSettingsSchema } from "./pieces/walker-check-schema.ts";
 import { CASE_ROOT, portsDisk, textsDisk } from "./pieces/walker-disk.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import {
+  createLayersByConventions,
+  type LayersFor,
   type PreparedWalkerPiece,
   prepareWalkerPieces,
   type SelectedWalkerBinding,
@@ -124,14 +125,14 @@ const preparePieces = (request: {
   readonly ports: WalkerPorts;
   readonly bindings: readonly CheckBinding[];
   readonly repository: WalkerRepository;
-  readonly layers: readonly Layer[];
+  readonly layersFor: LayersFor;
 }): Promise<Outcome<PreparedPieces>> => {
   const settled = settledBindings({ bindings: request.bindings, path: request.ports.path });
   if (settled.outcome === "failed") return Promise.resolve(settled);
   return prepareWalkerPieces({
     selected: settled.value.selected,
     repository: request.repository,
-    layers: request.layers,
+    layersFor: request.layersFor,
     syntaxApi: request.ports.parse.syntaxApi,
     modules: request.ports.modules,
   }).then((pieces) =>
@@ -270,7 +271,7 @@ const runOverRepository = (request: {
     ports: request.ports,
     bindings: request.run.bindings,
     repository,
-    layers: request.run.layers,
+    layersFor: createLayersByConventions({ layers: request.run.layers }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
     return walkedReport({
@@ -307,7 +308,8 @@ const createCaseVerdict = (request: {
     ports: request.ports,
     bindings: [request.binding],
     repository,
-    layers: [],
+    layersFor: () =>
+      request.sourceCase.layers === undefined ? {} : { layers: request.sourceCase.layers },
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
     const report = walkedReport({
