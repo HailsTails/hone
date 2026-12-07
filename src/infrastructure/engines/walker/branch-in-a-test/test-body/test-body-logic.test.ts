@@ -2,10 +2,11 @@ import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
@@ -15,6 +16,7 @@ import type {
   PreparedFileCheck,
   PreparedWalkerCheck,
   WalkerFile,
+  WalkerRepository,
 } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
@@ -25,7 +27,8 @@ import {
 import { check } from "./test-body-logic.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const FILE = repoPathOf("src/logic.test.ts");
+const FILE = "src/logic.test.ts";
+const PACKAGE_PATHS = [FILE, "package.json", "packages/paths/package.json"] as const;
 const ADDRESS: CheckAddressText = "test-body-forms#all";
 const CLAUSE = {
   address: ADDRESS,
@@ -76,6 +79,12 @@ const PATHS_ALIAS_DISK = textsDisk({
     "node_modules/vendor/paths.ts": "",
   },
 });
+
+const REPOSITORY = {
+  exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+  disk: EMPTY_DISK,
+  testFiles: TEST_FILES,
+} satisfies Omit<WalkerRepository, "files">;
 
 describe("the TypeScript line", () => {
   it("loads TypeScript 6 from the development install", async () => {
@@ -158,6 +167,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       form: "a-try-block",
     },
   ])("emits $form for $name", async ({ source, snippet, form }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -170,17 +181,12 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -194,6 +200,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -222,6 +229,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       form: "a-method-that-mutates",
     },
   ])("emits $form for $name", async ({ source, snippet, form }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -234,17 +243,12 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -258,6 +262,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -272,6 +277,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("emits observations in encounter order", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "if(x)f();\ntry{}catch(e){}\n";
@@ -285,17 +292,12 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -314,6 +316,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
 
     enter({ node: statements.getChildAt(0, tree) });
     enter({ node: statements.getChildAt(1, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -334,6 +337,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("emits one finding for a multi-binding let statement", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "let a,b;\n";
@@ -347,17 +352,12 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -380,6 +380,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({ node: letStatement.declarationList });
     enter({ node: firstBinding });
     enter({ node: secondBinding });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -393,6 +394,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("reports nothing at the end of the run", async () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -404,12 +407,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [file.value] },
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -420,6 +418,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("retains a picking call inside a nested callback without a callback gate", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "it('',()=>s.filter(f));\r\n";
@@ -433,17 +433,12 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -465,6 +460,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({ node: testCall });
     enter({ node: callback });
     enter({ node: callback.body });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -479,6 +475,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("keeps exactly eighty source characters whole without collapsing whitespace", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -491,19 +489,14 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source =
       "r.map(f);\nabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr";
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -519,6 +512,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({
       node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree),
     });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -533,6 +527,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("preserves the declaration-list gaps without duplicating double-with-a-body, module-or-global-patched or throw-or-catch-in-a-test", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -545,18 +541,13 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "const a=1;\nvar b=2;\nfor(let i=0;i<1;i++){}\n";
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -577,6 +568,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({ node: statements.getChildAt(1, tree) });
     enter({ node: forStatement });
     enter({ node: forStatement.initializer });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -584,6 +576,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("preserves the computed and alias gaps without duplicating double-with-a-body, module-or-global-patched or throw-or-catch-in-a-test", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -596,19 +590,14 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source =
       "r['map'](f);\nmap(f);\nr.custom();\nvi.fn(()=>1);\nm.mockImplementation(()=>1);\nvi.mock('module');\nthrow failure;\n";
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -629,6 +618,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     enter({ node: statements.getChildAt(4, tree).getChildAt(0, tree) });
     enter({ node: statements.getChildAt(5, tree).getChildAt(0, tree) });
     enter({ node: statements.getChildAt(6, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -636,6 +626,8 @@ describe("CD-27 existing whole-test-file logic observations", () => {
   });
 
   it("preserves the conditional-type gap without duplicating double-with-a-body, module-or-global-patched or throw-or-catch-in-a-test", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -648,18 +640,13 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "type Flag = X extends Y ? A : B;\n";
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -676,6 +663,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(syntaxApi.isTypeAliasDeclaration(typeDeclaration));
 
     enter({ node: typeDeclaration.type });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -717,6 +705,8 @@ describe("CD-27 second-edition logic observations", () => {
   it.each(SECOND_EDITION_EXPRESSIONS)(
     "flags $name under the second edition with the $form fix",
     async ({ source, form }) => {
+      const filePath = createRepoPath(FILE);
+      assert(filePath.outcome === "ok");
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const loaded = await loadParsePort({
@@ -729,17 +719,12 @@ describe("CD-27 second-edition logic observations", () => {
       const { syntaxApi } = loaded.value;
       const prepared = check.prepare({
         bindings: [{ ...CLAUSE, edition: secondEdition.value }],
-        repository: {
-          files: [FILE],
-          exists: vi.fn().mockReturnValue("present"),
-          disk: EMPTY_DISK,
-          testFiles: TEST_FILES,
-        },
+        repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi,
       });
       assert(prepared.outcome === "ok");
       const selection = prepared.value.prepareFile({
-        file: FILE,
+        file: filePath.value,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       });
       assert(selection.outcome === "ok");
@@ -754,6 +739,7 @@ describe("CD-27 second-edition logic observations", () => {
       const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
       enter({ node: expression });
+
       const findings = observers.finish();
 
       expect(findings).toEqual([
@@ -771,6 +757,8 @@ describe("CD-27 second-edition logic observations", () => {
   it.each(SECOND_EDITION_EXPRESSIONS)(
     "keeps $name unflagged under the first edition",
     async ({ source }) => {
+      const filePath = createRepoPath(FILE);
+      assert(filePath.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const loaded = await loadParsePort({
@@ -783,17 +771,12 @@ describe("CD-27 second-edition logic observations", () => {
       const { syntaxApi } = loaded.value;
       const prepared = check.prepare({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-        repository: {
-          files: [FILE],
-          exists: vi.fn().mockReturnValue("present"),
-          disk: EMPTY_DISK,
-          testFiles: TEST_FILES,
-        },
+        repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi,
       });
       assert(prepared.outcome === "ok");
       const selection = prepared.value.prepareFile({
-        file: FILE,
+        file: filePath.value,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       });
       assert(selection.outcome === "ok");
@@ -808,6 +791,7 @@ describe("CD-27 second-edition logic observations", () => {
       const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
       enter({ node: expression });
+
       const findings = observers.finish();
 
       expect(findings).toEqual([]);
@@ -815,6 +799,8 @@ describe("CD-27 second-edition logic observations", () => {
   );
 
   it("flags a switch statement under the second edition", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -827,18 +813,13 @@ describe("CD-27 second-edition logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "switch (x) {}";
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -852,6 +833,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -865,6 +847,8 @@ describe("CD-27 second-edition logic observations", () => {
   });
 
   it("keeps a switch statement unflagged under the first edition", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -877,18 +861,13 @@ describe("CD-27 second-edition logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "switch (x) {}";
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -902,12 +881,15 @@ describe("CD-27 second-edition logic observations", () => {
     assert.isDefined(enter);
 
     enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
   });
 
   it("keeps flagging first-edition logic under the second edition", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -920,18 +902,13 @@ describe("CD-27 second-edition logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "r.map(f);";
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -946,6 +923,7 @@ describe("CD-27 second-edition logic observations", () => {
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
     enter({ node: expression });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -959,6 +937,8 @@ describe("CD-27 second-edition logic observations", () => {
   });
 
   it("attributes a second-edition hit only to the bindings running the second edition", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -979,18 +959,13 @@ describe("CD-27 second-edition logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }, teamSecondEditionClause],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "a ?? b;";
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -1005,6 +980,7 @@ describe("CD-27 second-edition logic observations", () => {
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
     enter({ node: expression });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([
@@ -1029,6 +1005,8 @@ describe("CD-27 second-edition logic observations", () => {
     { name: "arithmetic", source: "a + b;" },
     { name: "a comparison", source: "a === b;" },
   ])("keeps $name unflagged under the second edition", async ({ source }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -1041,17 +1019,12 @@ describe("CD-27 second-edition logic observations", () => {
     const { syntaxApi } = loaded.value;
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
-      repository: {
-        files: [FILE],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-      },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -1066,6 +1039,7 @@ describe("CD-27 second-edition logic observations", () => {
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
     enter({ node: expression });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
@@ -1074,6 +1048,9 @@ describe("CD-27 second-edition logic observations", () => {
 
 describe("own API imported through a package of the repository", () => {
   it("names no form for a port imported from a package the repository holds", async () => {
+    const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+    assert(paths.outcome === "ok");
+    const [filePath, packageManifest, pathsPackageManifest] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -1088,7 +1065,7 @@ describe("own API imported through a package of the repository", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [repoPathOf("package.json"), repoPathOf("packages/paths/package.json"), FILE],
+        files: [packageManifest, pathsPackageManifest, filePath],
         exists: vi.fn().mockReturnValue("present"),
         disk: textsDisk({
           root: "/repo",
@@ -1103,7 +1080,7 @@ describe("own API imported through a package of the repository", () => {
     });
     assert(prepared.outcome === "ok");
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -1121,12 +1098,19 @@ describe("own API imported through a package of the repository", () => {
     anchorAt.mockReturnValue({ line: 2, column: 0 });
 
     enter({ node: call.expression });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
   });
 
   it("names no form for a port imported through a subpath import", async () => {
+    const paths = everyOk({
+      entries: ["package.json", FILE] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [packageManifest, filePath] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -1141,7 +1125,7 @@ describe("own API imported through a package of the repository", () => {
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [repoPathOf("package.json"), FILE],
+        files: [packageManifest, filePath],
         exists: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: { "package.json": '{ "name": "app" }' } }),
         testFiles: TEST_FILES,
@@ -1150,7 +1134,7 @@ describe("own API imported through a package of the repository", () => {
     });
     assert(prepared.outcome === "ok");
     const selection = prepared.value.prepareFile({
-      file: FILE,
+      file: filePath,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
@@ -1168,12 +1152,19 @@ describe("own API imported through a package of the repository", () => {
     anchorAt.mockReturnValue({ line: 2, column: 0 });
 
     enter({ node: call.expression });
+
     const findings = observers.finish();
 
     expect(findings).toEqual([]);
   });
 
   it("allows a receiver imported through a tsconfig paths alias into the repository and flags one into node_modules", async () => {
+    const tracked = everyOk({
+      entries: ["tsconfig.json", "src/paths.ts", FILE] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(tracked.outcome === "ok");
+    const [tsconfigPath, srcPaths, filePath] = tracked.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -1192,7 +1183,7 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
     const prepared = check.prepare({
       bindings: [clause],
       repository: {
-        files: [repoPathOf("tsconfig.json"), repoPathOf("src/paths.ts"), FILE],
+        files: [tsconfigPath, srcPaths, filePath],
         exists: vi.fn().mockReturnValue("present"),
         disk: PATHS_ALIAS_DISK,
         testFiles: TEST_FILES,
@@ -1209,7 +1200,7 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
 
     const observed = observeWalkerFile({
       file: {
-        file: FILE,
+        file: filePath,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
       pieces: [{ modulePath: clause.pieceRoot, bindings: [clause], check: prepared.value }],
@@ -1237,6 +1228,9 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
   });
 
   it("flags the package receiver while allowing its name on a test-local port and parameter", async () => {
+    const tracked = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+    assert(tracked.outcome === "ok");
+    const [filePath, packageManifest, pathsPackageManifest] = tracked.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -1262,7 +1256,7 @@ it("package receiver", () => {
     const prepared = check.prepare({
       bindings: [clause],
       repository: {
-        files: [repoPathOf("package.json"), repoPathOf("packages/paths/package.json"), FILE],
+        files: [packageManifest, pathsPackageManifest, filePath],
         exists: vi.fn().mockReturnValue("present"),
         disk: textsDisk({
           root: "/repo",
@@ -1276,9 +1270,10 @@ it("package receiver", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: {
-        file: FILE,
+        file: filePath,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
       pieces: [{ modulePath: clause.pieceRoot, bindings: [clause], check: prepared.value }],
@@ -1455,6 +1450,8 @@ describe("an expected value built from a template", () => {
   it.each(FLAGGED_EXPECTED_TEMPLATES)(
     "flags $name under the third edition",
     async ({ source, line, column, snippet }) => {
+      const filePath = createRepoPath(FILE);
+      assert(filePath.outcome === "ok");
       const thirdEdition = createEdition("3");
       assert(thirdEdition.outcome === "ok");
       const loaded = await loadParsePort({
@@ -1472,14 +1469,14 @@ describe("an expected value built from a template", () => {
       };
       const prepared = check.prepare({
         bindings: [binding],
-        repository: { files: [FILE], exists: vi.fn(), disk: EMPTY_DISK, testFiles: TEST_FILES },
+        repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi: loaded.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
       const observed = observeWalkerFile({
         file: {
-          file: FILE,
+          file: filePath.value,
           readText: vi
             .fn<WalkerFile["readText"]>()
             .mockReturnValue({ outcome: "ok", value: source }),
@@ -1516,6 +1513,8 @@ describe("an expected value built from a template", () => {
   );
 
   it.each(ALLOWED_TEMPLATES)("allows $name under the third edition", async ({ source }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -1533,14 +1532,14 @@ describe("an expected value built from a template", () => {
     };
     const prepared = check.prepare({
       bindings: [binding],
-      repository: { files: [FILE], exists: vi.fn(), disk: EMPTY_DISK, testFiles: TEST_FILES },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
     const observed = observeWalkerFile({
       file: {
-        file: FILE,
+        file: filePath.value,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
       pieces: [
@@ -1561,6 +1560,8 @@ describe("an expected value built from a template", () => {
   });
 
   it("leaves a template in an expected value unflagged under the second edition", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -1578,14 +1579,14 @@ describe("an expected value built from a template", () => {
     };
     const prepared = check.prepare({
       bindings: [binding],
-      repository: { files: [FILE], exists: vi.fn(), disk: EMPTY_DISK, testFiles: TEST_FILES },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
     const observed = observeWalkerFile({
       file: {
-        file: FILE,
+        file: filePath.value,
         readText: vi
           .fn<WalkerFile["readText"]>()
           .mockReturnValue({ outcome: "ok", value: "expect(line).toBe(`${MARKER} 1`);" }),
@@ -1608,6 +1609,8 @@ describe("an expected value built from a template", () => {
   });
 
   it("reads a written-out expected value on the TypeScript 4.8.4 floor, which has no satisfies", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     const loaded = await loadParsePort({
@@ -1626,14 +1629,14 @@ describe("an expected value built from a template", () => {
     };
     const prepared = check.prepare({
       bindings: [binding],
-      repository: { files: [FILE], exists: vi.fn(), disk: EMPTY_DISK, testFiles: TEST_FILES },
+      repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
     const observed = observeWalkerFile({
       file: {
-        file: FILE,
+        file: filePath.value,
         readText: vi
           .fn<WalkerFile["readText"]>()
           .mockReturnValue({ outcome: "ok", value: 'expect(line).toBe("row 1");' }),

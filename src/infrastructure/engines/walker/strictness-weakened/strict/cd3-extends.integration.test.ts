@@ -2,12 +2,13 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createDefaultEntryKindPort } from "../../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
@@ -45,12 +46,12 @@ const createFixtureRunner = (
       }),
   });
 
-const INHERITS = repoPathOf("packages/inherits/tsconfig.json");
-const LOOSENED = repoPathOf("packages/loosened/tsconfig.json");
-const UNSET = repoPathOf("packages/unset/tsconfig.json");
-const BROKEN = repoPathOf("packages/broken/tsconfig.json");
-const LAYERED = repoPathOf("packages/layered/tsconfig.json");
-const SOLUTION = repoPathOf("tsconfig.json");
+const INHERITS = "packages/inherits/tsconfig.json";
+const LOOSENED = "packages/loosened/tsconfig.json";
+const UNSET = "packages/unset/tsconfig.json";
+const BROKEN = "packages/broken/tsconfig.json";
+const LAYERED = "packages/layered/tsconfig.json";
+const SOLUTION = "tsconfig.json";
 
 const STRICT: CheckAddressText = "strictness-weakened#strict";
 const UNCHECKED: CheckAddressText = "strictness-weakened#no-unchecked-indexed-access";
@@ -296,6 +297,12 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
   ] as const)(
     "judges each tsconfig.json by the options it resolves to on the $line line",
     async ({ line, version, peers, hits }) => {
+      const paths = everyOk({
+        entries: [INHERITS, LOOSENED, UNSET, BROKEN, LAYERED, SOLUTION] as const,
+        resolve: (text) => createRepoPath(text),
+      });
+      assert(paths.outcome === "ok");
+      const [inherits, loosened, unset, broken, layered, solution] = paths.value;
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const parsing = loadParsePort({ peers });
@@ -309,11 +316,12 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
       assert(repository.outcome === "ok", "the fixture root resolves");
 
       const installRoot = install.value;
+
       const report = await createFixtureRunner(parsing).run({
         repoRoot: repository.value,
         installRoot,
-        files: [INHERITS, LOOSENED, UNSET, BROKEN, LAYERED, SOLUTION],
-        trackedPaths: [INHERITS, LOOSENED, UNSET, BROKEN, LAYERED, SOLUTION],
+        files: [inherits, loosened, unset, broken, layered, solution],
+        trackedPaths: [inherits, loosened, unset, broken, layered, solution],
         bindings: createCheckBindings({ installRoot, edition: secondEdition.value }),
         answered: [],
         declaredConfigRoots: [],

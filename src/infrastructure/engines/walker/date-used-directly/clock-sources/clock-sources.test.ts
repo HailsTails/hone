@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -15,7 +15,7 @@ import { check } from "./clock-sources.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
-const FILE = repoPathOf("src/clock-source.ts");
+const FILE = "src/clock-source.ts";
 const ADDRESS: CheckAddressText = "date-used-directly#clock-sources";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const CLAUSE = {
@@ -51,6 +51,8 @@ type MembershipRow = {
 
 describe("CD-17 clock observations on code text", () => {
   it("returns all line findings in order with one hit per line and full uncollapsed snippets", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -66,11 +68,11 @@ describe("CD-17 clock observations on code text", () => {
       },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -97,6 +99,8 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("reports construction without parentheses and does not read comment or string contents as code", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -106,11 +110,11 @@ describe("CD-17 clock observations on code text", () => {
       { source: "/* Date.now() */", code: "                " },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -126,6 +130,8 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("does not report a clock read written inside a plain string literal", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -133,11 +139,11 @@ describe("CD-17 clock observations on code text", () => {
       { source: "const quoted = 'new Date()';", code: "const quoted = '          ';" },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -147,6 +153,8 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("does not report a clock read written inside template literal text", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -157,11 +165,11 @@ describe("CD-17 clock observations on code text", () => {
       },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -171,6 +179,8 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("still reports a clock read inside a template substitution", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -180,11 +190,11 @@ describe("CD-17 clock observations on code text", () => {
       },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -200,6 +210,8 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("keeps exact-spelling gaps and accepts an injected clock", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -210,11 +222,11 @@ describe("CD-17 clock observations on code text", () => {
       { source: "clock.now();", code: "clock.now();" },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -224,6 +236,8 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 2 reports each line that reads or waits on the current time", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
@@ -245,9 +259,9 @@ describe("CD-17 clock observations on code text", () => {
       { source: "const stampedAt = new Date();", code: "const stampedAt = new Date();" },
       { source: "const bare = new Date;", code: "const bare = new Date;" },
     ];
-    const prepared = prepareCheck({ file: FILE, binding: editionTwoClause });
+    const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -281,6 +295,8 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 2 leaves a Date built from a value, a parsed date and a timer on a receiver", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
@@ -296,9 +312,9 @@ describe("CD-17 clock observations on code text", () => {
       },
       { source: "socket.setTimeout(1000);", code: "socket.setTimeout(1000);" },
     ];
-    const prepared = prepareCheck({ file: FILE, binding: editionTwoClause });
+    const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -308,6 +324,8 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 2 leaves a timer name written straight before a colon, as a member or a key", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
@@ -325,9 +343,9 @@ describe("CD-17 clock observations on code text", () => {
         code: "  setImmediate: (run) => queue.push(run),",
       },
     ];
-    const prepared = prepareCheck({ file: FILE, binding: editionTwoClause });
+    const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -337,6 +355,8 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 2 still reports a timer name used as a reference, a shorthand key, an import or a ternary branch", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
@@ -356,9 +376,9 @@ describe("CD-17 clock observations on code text", () => {
         code: "const other = ready ? skip : setTimeout;",
       },
     ];
-    const prepared = prepareCheck({ file: FILE, binding: editionTwoClause });
+    const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -390,6 +410,8 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("at edition 1 still reports a Date built from a value and leaves the other clock reads", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -404,11 +426,11 @@ describe("CD-17 clock observations on code text", () => {
       { source: "setTimeout(done, 10);", code: "setTimeout(done, 10);" },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -424,16 +446,18 @@ describe("CD-17 clock observations on code text", () => {
   });
 
   it("never reads the file text itself for an eligible file", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const selected = prepared.value.prepareFile({ file: FILE, readText });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
 
     expect(selected).toEqual({
       outcome: "ok",

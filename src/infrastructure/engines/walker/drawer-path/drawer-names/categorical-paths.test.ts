@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -45,12 +45,13 @@ describe("CD-7 existing categorical path checks", () => {
   it("completes both filename and first-folder findings in order without reading content", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const file = repoPathOf("src/common/helpers/types.ts");
+    const file = createRepoPath("src/common/helpers/types.ts");
+    assert(file.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.prepare({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
-        files: [file],
+        files: [file.value],
         exists: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
@@ -64,10 +65,10 @@ describe("CD-7 existing categorical path checks", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file, detail: "unexpected read" },
+      error: { kind: "file-unreadable", file: file.value, detail: "unexpected read" },
     });
 
-    const observation = prepared.value.prepareFile({ file, readText });
+    const observation = prepared.value.prepareFile({ file: file.value, readText });
 
     expect(observation).toEqual({
       outcome: "ok",
