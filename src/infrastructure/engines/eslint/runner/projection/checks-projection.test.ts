@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import {
   checksProjectionText,
   mapChecksProjectionOutputsToTypedFile,
@@ -48,11 +49,18 @@ const NON_NULL_ASSERTIONS: ProjectedCheck = {
 
 describe("mapChecksProjectionOutputsToTypedFile", () => {
   it("gives the declaration as the typed file of the mjs kind", () => {
+    const paths = everyOk({
+      entries: ["hone.eslint.mjs", "hone.eslint.d.mts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [configuration, declaration] = paths.value;
+
     const typedFile = mapChecksProjectionOutputsToTypedFile({
       outputs: {
         kind: "mjs",
-        configuration: repoPathOf("hone.eslint.mjs"),
-        declaration: repoPathOf("hone.eslint.d.mts"),
+        configuration,
+        declaration,
       },
     });
 
@@ -60,8 +68,11 @@ describe("mapChecksProjectionOutputsToTypedFile", () => {
   });
 
   it("gives the configuration as the typed file of the ts kind", () => {
+    const honeEslint = createRepoPath("hone.eslint.ts");
+    assert(honeEslint.outcome === "ok");
+
     const typedFile = mapChecksProjectionOutputsToTypedFile({
-      outputs: { kind: "ts", configuration: repoPathOf("hone.eslint.ts") },
+      outputs: { kind: "ts", configuration: honeEslint.value },
     });
 
     expect(typedFile).toBe("hone.eslint.ts");
@@ -70,6 +81,13 @@ describe("mapChecksProjectionOutputsToTypedFile", () => {
 
 describe("checksProjectionText", () => {
   it("imports a team's plugin and switches off its named check only on the team's answered files", () => {
+    const paths = everyOk({
+      entries: ["src/a.ts", "src/b.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [srcA, srcB] = paths.value;
+
     const projection = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
@@ -87,16 +105,17 @@ describe("checksProjectionText", () => {
           ruleSet: TEAM,
           symptom: "test-switched-off",
           check: "skipped-tests",
-          file: repoPathOf("src/a.ts"),
+          file: srcA,
         },
         {
           ruleSet: "hone",
           symptom: "test-switched-off",
           check: "skipped-tests",
-          file: repoPathOf("src/b.ts"),
+          file: srcB,
         },
       ],
     });
+
     expect(projection).toBe(
       'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0 from "./tools/plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "team": plugin0 }, rules: { "hone/test-switched-off#skipped-tests": "error", "team/no-skips": "error" } },\n{ name: "hone/answered/team/test-switched-off#skipped-tests", files: ["src/a.ts"], rules: { "team/no-skips": "off" } },\n{ name: "hone/answered/test-switched-off#skipped-tests", files: ["src/b.ts"], rules: { "hone/test-switched-off#skipped-tests": "off" } }];\n',
     );
@@ -155,16 +174,23 @@ describe("checksProjectionText", () => {
   });
 
   it("switches off, on each answered file, every rule of the symptoms its records answer, one block per set of symptoms", () => {
+    const paths = everyOk({
+      entries: ["src/b.test.ts", "src/c.ts", "src/a.test.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [bTest, srcC, aTest] = paths.value;
+
     const text = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
       namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
       checks: [SKIPPED_TESTS, FOCUSED_TESTS, NON_NULL_ASSERTIONS],
       answered: [
-        { ruleSet: "hone", symptom: "test-switched-off", file: repoPathOf("src/b.test.ts") },
-        { ruleSet: "hone", symptom: "claimed-type", file: repoPathOf("src/c.ts") },
-        { ruleSet: "hone", symptom: "test-switched-off", file: repoPathOf("src/c.ts") },
-        { ruleSet: "hone", symptom: "test-switched-off", file: repoPathOf("src/a.test.ts") },
+        { ruleSet: "hone", symptom: "test-switched-off", file: bTest },
+        { ruleSet: "hone", symptom: "claimed-type", file: srcC },
+        { ruleSet: "hone", symptom: "test-switched-off", file: srcC },
+        { ruleSet: "hone", symptom: "test-switched-off", file: aTest },
       ],
     });
 
@@ -178,6 +204,13 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   });
 
   it("switches off, on a file whose record names one check of its symptom, only that check's rule", () => {
+    const paths = everyOk({
+      entries: ["src/a.test.ts", "src/b.test.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [aTest, bTest] = paths.value;
+
     const text = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
@@ -188,9 +221,9 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
           ruleSet: "hone",
           symptom: "test-switched-off",
           check: "skipped-tests",
-          file: repoPathOf("src/a.test.ts"),
+          file: aTest,
         },
-        { ruleSet: "hone", symptom: "test-switched-off", file: repoPathOf("src/b.test.ts") },
+        { ruleSet: "hone", symptom: "test-switched-off", file: bTest },
       ],
     });
 
@@ -204,6 +237,9 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   });
 
   it("writes no block for a record whose check does not run on ESLint", () => {
+    const aTest = createRepoPath("src/a.test.ts");
+    assert(aTest.outcome === "ok");
+
     const text = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
@@ -214,7 +250,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
           ruleSet: "hone",
           symptom: "test-switched-off",
           check: "test-body",
-          file: repoPathOf("src/a.test.ts"),
+          file: aTest.value,
         },
       ],
     });
@@ -225,14 +261,15 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   });
 
   it("escapes glob characters in an answered file's path", () => {
+    const idPage = createRepoPath("app/[id]/page.ts");
+    assert(idPage.outcome === "ok");
+
     const text = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
       namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
       checks: [NON_NULL_ASSERTIONS],
-      answered: [
-        { ruleSet: "hone", symptom: "claimed-type", file: repoPathOf("app/[id]/page.ts") },
-      ],
+      answered: [{ ruleSet: "hone", symptom: "claimed-type", file: idPage.value }],
     });
 
     expect(text).toContain(
@@ -241,12 +278,15 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   });
 
   it("writes no block for a record whose symptom has no check on ESLint", () => {
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+
     const text = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
       namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
       checks: [SKIPPED_TESTS],
-      answered: [{ ruleSet: "hone", symptom: "loop-keyword", file: repoPathOf("src/a.ts") }],
+      answered: [{ ruleSet: "hone", symptom: "loop-keyword", file: srcA.value }],
     });
 
     expect(text).toBe(
@@ -255,6 +295,9 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   });
 
   it("writes the ts kind as a typed list that leaves its own file out, with a team's plugin and an answered file", () => {
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
+
     const projection = checksProjectionText({
       kind: "ts",
       pluginImport: PACKAGE_IMPORT,
@@ -272,7 +315,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
           ruleSet: "hone",
           symptom: "test-switched-off",
           check: "skipped-tests",
-          file: repoPathOf("src/b.ts"),
+          file: srcB.value,
         },
       ],
     });

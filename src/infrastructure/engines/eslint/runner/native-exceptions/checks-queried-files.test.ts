@@ -1,12 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { answeredByPlaceOf } from "../../../../../domain/records/answering/records-by-place.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import type { GoverningIgnores } from "../config-roots/governing-config.ts";
@@ -31,9 +32,9 @@ const EXPLICIT_ANY: SelectedNamedCheck = {
   options: [],
 };
 
-const A = repoPathOf("src/a.ts");
+const A = "src/a.ts";
 
-const B = repoPathOf("src/b.ts");
+const B = "src/b.ts";
 
 const ENFORCED: RuleState = { state: "configured", severity: 2, options: [] };
 
@@ -49,9 +50,10 @@ const checkedWith = (request: {
   states: [{ ruleId: EXPLICIT_ANY.ruleId, state: request.state }],
 });
 
-const ANSWERED_B: readonly AnsweredFile[] = [
-  { ruleSet: "hone", symptom: "untyped-value", file: B },
-];
+const UNTYPED_VALUE_ANSWER = {
+  ruleSet: "hone",
+  symptom: "untyped-value",
+} satisfies Omit<AnsweredFile, "file">;
 
 const ignoredOutcome = (request: {
   readonly state: IgnoredState;
@@ -62,7 +64,7 @@ const ignoredOutcome = (request: {
 
 const REPO = absoluteRootOf("/repo");
 
-const BROKEN_FIXTURE_FILE = repoPathOf("fixtures/bad/b.ts");
+const BROKEN_FIXTURE_FILE = "fixtures/bad/b.ts";
 
 const BROKEN_CONFIG: ConfigFileSearch = {
   kind: "found",
@@ -89,6 +91,9 @@ const NOTHING_IGNORED = locationOver({
 
 describe("queriedFiles", () => {
   it("splits the files into ignored ones and checked ones with the state of each selected rule", async () => {
+    const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [a, b] = paths.value;
     const query: QueryInstance = {
       ignoredState: vi
         .fn<QueryInstance["ignoredState"]>()
@@ -99,20 +104,23 @@ describe("queriedFiles", () => {
         .mockResolvedValueOnce({ outcome: "ok", value: ENFORCED }),
       configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
     };
-    expect(
-      await queriedFiles({
-        query,
-        files: [A, B],
-        ruleIds: [EXPLICIT_ANY.ruleId],
-        location: NOTHING_IGNORED,
-      }),
-    ).toEqual({
+
+    const queried = await queriedFiles({
+      query,
+      files: [a, b],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: NOTHING_IGNORED,
+    });
+
+    expect(queried).toEqual({
       outcome: "ok",
-      value: { ignored: [A], checked: [checkedWith({ file: B, state: ENFORCED })] },
+      value: { ignored: [a], checked: [checkedWith({ file: b, state: ENFORCED })] },
     });
   });
 
   it("fails when the query fails", async () => {
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
     const query: QueryInstance = {
       ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce({
         outcome: "failed",
@@ -121,14 +129,15 @@ describe("queriedFiles", () => {
       ruleState: vi.fn<QueryInstance["ruleState"]>(),
       configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue({ kind: "unknown" }),
     };
-    expect(
-      await queriedFiles({
-        query,
-        files: [A],
-        ruleIds: [EXPLICIT_ANY.ruleId],
-        location: NOTHING_IGNORED,
-      }),
-    ).toEqual({
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: NOTHING_IGNORED,
+    });
+
+    expect(queried).toEqual({
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
@@ -138,6 +147,8 @@ describe("queriedFiles", () => {
   });
 
   it("reports a file whose broken config sits in a folder the governing config ignores as ignored, the way version 1 does", async () => {
+    const brokenFixtureFile = createRepoPath(BROKEN_FIXTURE_FILE);
+    assert(brokenFixtureFile.outcome === "ok");
     const query: QueryInstance = {
       ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
       ruleState: vi.fn<QueryInstance["ruleState"]>(),
@@ -149,33 +160,37 @@ describe("queriedFiles", () => {
     const location = locationOver({
       governingIgnoreOf: vi.fn<GoverningIgnores>().mockResolvedValue("ignored"),
     });
-    expect(
-      await queriedFiles({
-        query,
-        files: [BROKEN_FIXTURE_FILE],
-        ruleIds: [EXPLICIT_ANY.ruleId],
-        location,
-      }),
-    ).toEqual({
+
+    const queried = await queriedFiles({
+      query,
+      files: [brokenFixtureFile.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location,
+    });
+
+    expect(queried).toEqual({
       outcome: "ok",
-      value: { ignored: [BROKEN_FIXTURE_FILE], checked: [] },
+      value: { ignored: [brokenFixtureFile.value], checked: [] },
     });
   });
 
   it("fails naming the broken config and how to repair it when the governing config does not ignore its folder", async () => {
+    const brokenFixtureFile = createRepoPath(BROKEN_FIXTURE_FILE);
+    assert(brokenFixtureFile.outcome === "ok");
     const query: QueryInstance = {
       ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
       ruleState: vi.fn<QueryInstance["ruleState"]>(),
       configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue(BROKEN_CONFIG),
     };
-    expect(
-      await queriedFiles({
-        query,
-        files: [BROKEN_FIXTURE_FILE],
-        ruleIds: [EXPLICIT_ANY.ruleId],
-        location: NOTHING_IGNORED,
-      }),
-    ).toEqual({
+
+    const queried = await queriedFiles({
+      query,
+      files: [brokenFixtureFile.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: NOTHING_IGNORED,
+    });
+
+    expect(queried).toEqual({
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
@@ -186,6 +201,8 @@ describe("queriedFiles", () => {
   });
 
   it("names the configured projection file to spread when no ESLint config applies to a file", async () => {
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
     const query: QueryInstance = {
       ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
       ruleState: vi.fn<QueryInstance["ruleState"]>(),
@@ -194,7 +211,7 @@ describe("queriedFiles", () => {
 
     const queried = await queriedFiles({
       query,
-      files: [A],
+      files: [aPath.value],
       ruleIds: [EXPLICIT_ANY.ruleId],
       location: {
         ...NOTHING_IGNORED,
@@ -215,100 +232,141 @@ describe("queriedFiles", () => {
 
 describe("namedQueryExceptionsOf", () => {
   it("reports an ignored file as an ignore and a weakened rule as a config override, each naming the check", () => {
-    expect(
-      namedQueryExceptionsOf({
-        selected: [EXPLICIT_ANY],
-        answeredByPlace: answeredByPlaceOf({ answered: [] }),
-        queried: { ignored: [A], checked: [checkedWith({ file: B, state: OFF })] },
-      }),
-    ).toEqual([
-      { kind: "ignore", file: A, check: "untyped-value#explicit-any" },
-      { kind: "config-override", file: B, check: "untyped-value#explicit-any" },
+    const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [a, b] = paths.value;
+
+    const namedQueryExceptions = namedQueryExceptionsOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      queried: { ignored: [a], checked: [checkedWith({ file: b, state: OFF })] },
+    });
+
+    expect(namedQueryExceptions).toEqual([
+      { kind: "ignore", file: a, check: "untyped-value#explicit-any" },
+      { kind: "config-override", file: b, check: "untyped-value#explicit-any" },
     ]);
   });
 
   it("does not report as an override the off state of a file the records answer", () => {
-    expect(
-      namedQueryExceptionsOf({
-        selected: [EXPLICIT_ANY],
-        answeredByPlace: answeredByPlaceOf({ answered: ANSWERED_B }),
-        queried: { ignored: [], checked: [checkedWith({ file: B, state: OFF })] },
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+
+    const namedQueryExceptions = namedQueryExceptionsOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({
+        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
-    ).toEqual([]);
+      queried: { ignored: [], checked: [checkedWith({ file: b.value, state: OFF })] },
+    });
+
+    expect(namedQueryExceptions).toEqual([]);
   });
 
   it("reports the off state of a file only the answers at other files name", () => {
-    expect(
-      namedQueryExceptionsOf({
-        selected: [EXPLICIT_ANY],
-        answeredByPlace: answeredByPlaceOf({ answered: ANSWERED_B }),
-        queried: {
-          ignored: [],
-          checked: [checkedWith({ file: A, state: OFF }), checkedWith({ file: B, state: OFF })],
-        },
-      }),
-    ).toEqual([{ kind: "config-override", file: A, check: "untyped-value#explicit-any" }]);
+    const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [a, b] = paths.value;
+
+    const namedQueryExceptions = namedQueryExceptionsOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({ answered: [{ ...UNTYPED_VALUE_ANSWER, file: b }] }),
+      queried: {
+        ignored: [],
+        checked: [checkedWith({ file: a, state: OFF }), checkedWith({ file: b, state: OFF })],
+      },
+    });
+
+    expect(namedQueryExceptions).toEqual([
+      { kind: "config-override", file: a, check: "untyped-value#explicit-any" },
+    ]);
   });
 
   it("reports the off state of a team's rule at a file only Hone's records answer under the same symptom name", () => {
-    expect(
-      namedQueryExceptionsOf({
-        selected: [{ ...EXPLICIT_ANY, ruleSet: { name: ruleSetNameOf("team") } }],
-        answeredByPlace: answeredByPlaceOf({ answered: ANSWERED_B }),
-        queried: { ignored: [], checked: [checkedWith({ file: B, state: OFF })] },
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+
+    const namedQueryExceptions = namedQueryExceptionsOf({
+      selected: [{ ...EXPLICIT_ANY, ruleSet: { name: ruleSetNameOf("team") } }],
+      answeredByPlace: answeredByPlaceOf({
+        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
-    ).toEqual([{ kind: "config-override", file: B, check: "untyped-value#explicit-any" }]);
+      queried: { ignored: [], checked: [checkedWith({ file: b.value, state: OFF })] },
+    });
+
+    expect(namedQueryExceptions).toEqual([
+      { kind: "config-override", file: b.value, check: "untyped-value#explicit-any" },
+    ]);
   });
 
   it("reports nothing for a rule enforced at severity 2", () => {
-    expect(
-      namedQueryExceptionsOf({
-        selected: [EXPLICIT_ANY],
-        answeredByPlace: answeredByPlaceOf({ answered: [] }),
-        queried: { ignored: [], checked: [checkedWith({ file: A, state: ENFORCED })] },
-      }),
-    ).toEqual([]);
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+
+    const namedQueryExceptions = namedQueryExceptionsOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ENFORCED })] },
+    });
+
+    expect(namedQueryExceptions).toEqual([]);
   });
 });
 
 describe("projectionEffectOf", () => {
   it("is in effect when every selected rule is configured on a checked file and answered files are off", () => {
-    expect(
-      projectionEffectOf({
-        selected: [EXPLICIT_ANY],
-        answeredByPlace: answeredByPlaceOf({ answered: ANSWERED_B }),
-        queried: { ignored: [], checked: [checkedWith({ file: B, state: OFF })] },
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+
+    const projectionEffect = projectionEffectOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({
+        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
-    ).toBe("in-effect");
+      queried: { ignored: [], checked: [checkedWith({ file: b.value, state: OFF })] },
+    });
+
+    expect(projectionEffect).toBe("in-effect");
   });
 
   it("is in effect when no file is checked, so nothing says the rule is not enabled", () => {
-    expect(
-      projectionEffectOf({
-        selected: [EXPLICIT_ANY],
-        answeredByPlace: answeredByPlaceOf({ answered: [] }),
-        queried: { ignored: [A], checked: [] },
-      }),
-    ).toBe("in-effect");
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+
+    const projectionEffect = projectionEffectOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      queried: { ignored: [a.value], checked: [] },
+    });
+
+    expect(projectionEffect).toBe("in-effect");
   });
 
   it("is not in effect when a selected rule is absent from every checked file", () => {
-    expect(
-      projectionEffectOf({
-        selected: [EXPLICIT_ANY],
-        answeredByPlace: answeredByPlaceOf({ answered: [] }),
-        queried: { ignored: [], checked: [checkedWith({ file: A, state: ABSENT })] },
-      }),
-    ).toBe("not-in-effect");
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+
+    const projectionEffect = projectionEffectOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ABSENT })] },
+    });
+
+    expect(projectionEffect).toBe("not-in-effect");
   });
 
   it("is not in effect when an answered file is not turned off", () => {
-    expect(
-      projectionEffectOf({
-        selected: [EXPLICIT_ANY],
-        answeredByPlace: answeredByPlaceOf({ answered: ANSWERED_B }),
-        queried: { ignored: [], checked: [checkedWith({ file: B, state: ENFORCED })] },
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+
+    const projectionEffect = projectionEffectOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({
+        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
-    ).toBe("not-in-effect");
+      queried: { ignored: [], checked: [checkedWith({ file: b.value, state: ENFORCED })] },
+    });
+
+    expect(projectionEffect).toBe("not-in-effect");
   });
 });
