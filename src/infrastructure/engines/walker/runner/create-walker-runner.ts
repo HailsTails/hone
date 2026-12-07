@@ -120,7 +120,7 @@ type PreparedPieces = {
   readonly escapes: readonly DirectiveEscape[];
 };
 
-const preparedPieces = (request: {
+const preparePieces = (request: {
   readonly ports: WalkerPorts;
   readonly bindings: readonly CheckBinding[];
   readonly repository: WalkerRepository;
@@ -266,7 +266,7 @@ const runOverRepository = (request: {
     }),
     testFiles: request.run.testFiles,
   };
-  return preparedPieces({
+  return preparePieces({
     ports: request.ports,
     bindings: request.run.bindings,
     repository,
@@ -289,7 +289,7 @@ const caseFile = (request: { readonly sourceCase: SourceCase }): WalkerFile => (
   readText: () => ({ outcome: "ok", value: request.sourceCase.source }),
 });
 
-const caseVerdict = (request: {
+const createCaseVerdict = (request: {
   readonly ports: WalkerPorts;
   readonly binding: CheckBinding;
   readonly sourceCase: SourceCase;
@@ -303,7 +303,7 @@ const caseVerdict = (request: {
     }),
     testFiles: DEFAULT_TEST_FILES,
   };
-  return preparedPieces({
+  return preparePieces({
     ports: request.ports,
     bindings: [request.binding],
     repository,
@@ -339,7 +339,7 @@ const conformCases = (request: {
       pending.then((collected) =>
         collected.outcome === "failed"
           ? collected
-          : caseVerdict({ ports: request.ports, binding: request.binding, sourceCase }).then(
+          : createCaseVerdict({ ports: request.ports, binding: request.binding, sourceCase }).then(
               (next) => gatheredOutcomes({ outcomes: [collected, next] }),
             ),
       ),

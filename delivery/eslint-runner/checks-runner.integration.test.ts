@@ -516,7 +516,6 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const bindings = createBindings(firstEdition.value);
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-declaration-only`);
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
@@ -546,7 +545,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       files: [],
       trackedPaths: [],
       checks: CHECKS,
-      bindings,
+      bindings: createBindings(firstEdition.value),
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,

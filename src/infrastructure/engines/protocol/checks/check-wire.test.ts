@@ -14,53 +14,68 @@ const TEAM_BINDING = {
 
 describe("named runner messages", () => {
   it("holds an edition and effective settings on the named binding", () => {
-    expect(
-      checkBindingSchema.safeParse({
-        address: "rebinding#test-body",
-        ruleSet: "hone",
-        engine: "walker",
-        anchor: { kind: "file" },
-        pieceRoot: "/install/piece",
-        settings: { module: "test-body-logic.ts" },
-        checkSettings: { limit: 3 },
-        edition: "2",
-      }),
-    ).toMatchObject({
+    const binding = {
+      address: "rebinding#test-body",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/piece",
+      settings: { module: "test-body-logic.ts" },
+      checkSettings: { limit: 3 },
+      edition: "2",
+    };
+
+    const parsed = checkBindingSchema.safeParse(binding);
+
+    expect(parsed).toMatchObject({
       success: true,
       data: { address: "rebinding#test-body", edition: "2", checkSettings: { limit: 3 } },
     });
   });
 
   it("reads a named binding owned by a team's rule set", () => {
-    expect(
-      checkBindingSchema.safeParse({ ...TEAM_BINDING, ruleSet: { name: "acme" } }),
-    ).toMatchObject({
-      success: true,
-      data: { ruleSet: { name: "acme" } },
-    });
+    const binding = { ...TEAM_BINDING, ruleSet: { name: "acme" } };
+
+    const parsed = checkBindingSchema.safeParse(binding);
+
+    expect(parsed).toMatchObject({ success: true, data: { ruleSet: { name: "acme" } } });
   });
 
   it.each<unknown>([undefined, "acme"])("refuses a named binding owned by %j", (ruleSet) => {
-    expect(checkBindingSchema.safeParse({ ...TEAM_BINDING, ruleSet }).success).toBe(false);
+    const binding = { ...TEAM_BINDING, ruleSet };
+
+    const parsed = checkBindingSchema.safeParse(binding);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("holds the conventions a binding's check reads", () => {
+    const binding = { ...TEAM_BINDING, ruleSet: "hone", conventions: ["layers"] };
+
+    const parsed = checkBindingSchema.safeParse(binding);
+
+    expect(parsed).toMatchObject({ success: true, data: { conventions: ["layers"] } });
+  });
+
+  it("refuses a binding that reads a convention Hone does not declare", () => {
+    const binding = { ...TEAM_BINDING, ruleSet: "hone", conventions: ["contexts"] };
+
+    const parsed = checkBindingSchema.safeParse(binding);
+
+    expect(parsed.success).toBe(false);
   });
 
   it("holds a finding by check and file", () => {
-    expect(
-      checkHitSchema.safeParse({
-        check: "rebinding#test-body",
-        file: "src/a.test.ts",
-        anchor: { line: 1, column: 0 },
-        snippet: "let value = 1",
-      }),
-    ).toMatchObject({
-      success: true,
-      data: {
-        check: "rebinding#test-body",
-        file: "src/a.test.ts",
-        anchor: { line: 1, column: 0 },
-        snippet: "let value = 1",
-      },
-    });
+    const finding = {
+      check: "rebinding#test-body",
+      file: "src/a.test.ts",
+      anchor: { line: 1, column: 0 },
+      snippet: "let value = 1",
+    };
+
+    const parsed = checkHitSchema.safeParse(finding);
+
+    expect(parsed).toEqual({ success: true, data: finding });
   });
 
   it("holds the specifics a finding reports", () => {
@@ -76,28 +91,36 @@ describe("named runner messages", () => {
 
     expect(parsed).toEqual({ success: true, data: finding });
   });
+
   it("refuses a legacy clause address on a named finding", () => {
-    expect(
-      checkHitSchema.safeParse({
-        check: "rebinding#test-body",
-        file: "src/a.test.ts",
-        anchor: { line: 1, column: 0 },
-        snippet: "let value = 1",
-        clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
-      }),
-    ).toMatchObject({ success: false });
+    const finding = {
+      check: "rebinding#test-body",
+      file: "src/a.test.ts",
+      anchor: { line: 1, column: 0 },
+      snippet: "let value = 1",
+      clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
+    };
+
+    const parsed = checkHitSchema.safeParse(finding);
+
+    expect(parsed.success).toBe(false);
   });
 
   it("holds an inline exception by named check", () => {
-    expect(
-      checkNativeExceptionSchema.safeParse({
-        kind: "inline-disable",
-        check: "rebinding#test-body",
-        file: "src/a.test.ts",
-        line: 1,
-        text: "disabled",
-        reach: "one-check",
-      }),
-    ).toMatchObject({ success: true, data: { check: "rebinding#test-body", reach: "one-check" } });
+    const exception = {
+      kind: "inline-disable",
+      check: "rebinding#test-body",
+      file: "src/a.test.ts",
+      line: 1,
+      text: "disabled",
+      reach: "one-check",
+    };
+
+    const parsed = checkNativeExceptionSchema.safeParse(exception);
+
+    expect(parsed).toMatchObject({
+      success: true,
+      data: { check: "rebinding#test-body", reach: "one-check" },
+    });
   });
 });
