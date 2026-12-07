@@ -1,11 +1,18 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { mapPairsRunToSpeedBaselineOutcome } from "./speed-baseline-outcome.ts";
 import type { createSpeedVerdict } from "./speed-verdict.ts";
 
 describe("mapPairsRunToSpeedBaselineOutcome", () => {
   it("gives the verdict on the measured pairs, with the median set-up time and the leftovers, when comparing", () => {
+    const roots = everyOk({
+      entries: ["/work/large-repo", "/work/index"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, index] = roots.value;
     const createVerdict = vi
       .fn<typeof createSpeedVerdict>()
       .mockReturnValue({ outcome: "pass", measures: [] });
@@ -23,12 +30,10 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
     const outcome = mapPairsRunToSpeedBaselineOutcome({
       run: { kind: "measured", pairs: [pair] },
       mode: "compare",
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
       setUpMilliseconds: [12_000, 16_000, 13_000],
-      leftovers: [
-        { kind: "directory-unremoved", directory: absoluteRootOf("/work/index"), detail: "EPERM" },
-      ],
+      leftovers: [{ kind: "directory-unremoved", directory: index, detail: "EPERM" }],
       createVerdict,
     });
 
@@ -51,6 +56,8 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
   });
 
   it("gives each measure's spread, with no verdict, when calibrating", () => {
+    const repoRoot = createAbsoluteRoot("/work/large-repo");
+    assert(repoRoot.outcome === "ok");
     const createVerdict = vi.fn<typeof createSpeedVerdict>();
 
     const outcome = mapPairsRunToSpeedBaselineOutcome({
@@ -70,7 +77,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         ],
       },
       mode: "calibrate",
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot.value,
       allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
       setUpMilliseconds: [12_000],
       leftovers: [],
@@ -94,6 +101,9 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
   });
 
   it("keeps each side's check result when a check failed", () => {
+    const repoRoot = createAbsoluteRoot("/work/large-repo");
+    assert(repoRoot.outcome === "ok");
+
     const outcome = mapPairsRunToSpeedBaselineOutcome({
       run: {
         kind: "check-failed",
@@ -109,7 +119,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         },
       },
       mode: "compare",
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot.value,
       allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
       setUpMilliseconds: [],
       leftovers: [],
