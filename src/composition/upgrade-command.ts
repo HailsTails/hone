@@ -63,7 +63,10 @@ import {
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
-  Pick<ToolPorts, keyof UpgradePorts | "foundTreeRecordsSourceOf" | "childMeasuredStagesOver">;
+  Pick<
+    ToolPorts,
+    keyof UpgradePorts | "createFoundTreeRecordsSourceFactory" | "childMeasuredStagesOver"
+  >;
 
 type Placed = {
   readonly ports: UpgradeCommandPorts;
@@ -79,7 +82,7 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
     written,
     removed,
     recordsSourceOf: ports.recordsSourceOf,
-    foundTreeRecordsSourceOf: ports.foundTreeRecordsSourceOf,
+    createFoundTreeRecordsSourceFactory: ports.createFoundTreeRecordsSourceFactory,
     loadFailureDetail: ports.loadFailureDetail,
     command: ports,
   });

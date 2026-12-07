@@ -9,7 +9,7 @@ import type {
   CommandRunFailure,
   WrittenFiles,
 } from "../../application/ports/upgrade/record-commands.ts";
-import { versionTwoProjectionOver } from "../../application/projection/version-two-projection.ts";
+import { createVersionTwoProjection } from "../../application/projection/version-two-projection.ts";
 import { createPlannedAssessment } from "../../application/run/planned-assessment.ts";
 import type { TouchedMeasuring } from "../../application/run/touched-set/touched-scope.ts";
 import {
@@ -124,7 +124,7 @@ const createRecordInput = (
 const runProject = async (
   request: RecordCommandsRequest & { readonly proofWritten: WrittenFiles },
 ): Promise<Result<RecordCommandChanges, CommandRunFailure>> => {
-  const projected = await versionTwoProjectionOver({
+  const projected = await createVersionTwoProjection({
     stages: request.reach(request.proofWritten).stages,
   });
   return projected.outcome === "failed"

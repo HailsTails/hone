@@ -104,7 +104,7 @@ export const createBaseStandingDocuments = (request: {
   };
 };
 
-export const versionOneAwareRecordsSourceOf =
+export const createVersionOneAwareRecordsSource =
   (request: {
     readonly recordsSourceOf: RecordsSourceOf;
     readonly createExceptionBaseReader: CreateExceptionBaseReader;

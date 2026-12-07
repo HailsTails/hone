@@ -4,7 +4,7 @@ import type { Result } from "../../domain/result.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import { type VersionTwoStages, createVersionTwoInputs } from "../run/version-two-run.ts";
 
-export const versionTwoProjectionOver = async (request: {
+export const createVersionTwoProjection = async (request: {
   readonly stages: Omit<VersionTwoStages, "renamed" | "touched" | "engines">;
 }): Promise<Result<readonly ProjectionEntry[], RunLoadFailure>> => {
   const inputs = createVersionTwoInputs({ stages: request.stages, requested: NO_BASE_REQUESTED });

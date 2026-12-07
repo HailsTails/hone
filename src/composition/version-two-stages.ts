@@ -89,7 +89,7 @@ const settingsStage = (
     : read;
 };
 
-const recordsStage = (
+const readRecordsStage = (
   request: StagesRequest & {
     readonly catalogue: SymptomCatalogue;
     readonly recordsAtBase: BaseReads["records"];
@@ -171,7 +171,7 @@ export const createVersionTwoStages = (request: StagesRequest): RepositoryStages
     }),
   settings: (stage) => settingsStage({ ...request, ...stage }),
   reads: createReadsStage({ git: request.ports.git, repoRoot: request.locations.repoRoot }),
-  records: (stage) => recordsStage({ ...request, ...stage }),
+  records: (stage) => readRecordsStage({ ...request, ...stage }),
   tree: (stage) => treeStage({ ...request, ...stage }),
   engines: async (stage) =>
     runtimeOutcome({

@@ -1,10 +1,10 @@
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
-import { versionOneAwareRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
+import { createVersionOneAwareRecordsSource } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
 import { createExceptionBaseReader } from "../infrastructure/discipline-exceptions-folder/exception-base-reader.ts";
 import { exceptionRepositoryOf } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
-import { foundTreeRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
+import { createFoundTreeRecordsSourceFactory } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
 import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -57,7 +57,7 @@ export const installedPortsOver = (node: NodePorts): ToolPorts => {
       createEngines: (locations) =>
         createChildEnginesStage({ ...locations, execution: measurementExecution }),
     }),
-    recordsSourceOf: versionOneAwareRecordsSourceOf({
+    recordsSourceOf: createVersionOneAwareRecordsSource({
       recordsSourceOf: createRecordsFolder,
       createExceptionBaseReader: createExceptionBaseReader({
         git: node.git,
@@ -66,7 +66,7 @@ export const installedPortsOver = (node: NodePorts): ToolPorts => {
     }),
     recordsReader,
     recordsEditor,
-    foundTreeRecordsSourceOf,
+    createFoundTreeRecordsSourceFactory,
     loadFailureDetail,
     boundCatalogueOf: createBoundCatalogueOf({ directory: node.directory }),
     settingsFormat: SETTINGS_FILE_FORMAT,

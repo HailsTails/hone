@@ -253,7 +253,7 @@ describe("createFoundTreeRunReach", () => {
       written: [WRITTEN],
       removed: [TRACKED],
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
-      foundTreeRecordsSourceOf: vi.fn<FoundTreeRecordsSourceOf>(),
+      createFoundTreeRecordsSourceFactory: vi.fn<FoundTreeRecordsSourceOf>(),
       loadFailureDetail,
       command: {
         git: git(),
@@ -275,14 +275,14 @@ describe("createFoundTreeRunReach", () => {
     };
     const underlyingExceptions = exceptions();
     const recordsSourceOf = vi.fn<RecordsSourceOf>().mockReturnValue(underlyingSource);
-    const foundTreeRecordsSourceOf = vi
+    const createFoundTreeRecordsSourceFactory = vi
       .fn<FoundTreeRecordsSourceOf>()
       .mockReturnValue(() => FOUND_RECORDS_SOURCE);
     const reach = createFoundTreeRunReach({
       written: [WRITTEN],
       removed: [],
       recordsSourceOf,
-      foundTreeRecordsSourceOf,
+      createFoundTreeRecordsSourceFactory,
       loadFailureDetail,
       command: {
         git: git(),
@@ -303,7 +303,7 @@ describe("createFoundTreeRunReach", () => {
       })
       .readAt();
 
-    const [[handed]] = foundTreeRecordsSourceOf.mock.calls;
+    const [[handed]] = createFoundTreeRecordsSourceFactory.mock.calls;
     const entriesAtBase = handed.exceptionsOf({ repoRoot: REPO_ROOT }).readAt();
 
     expect({
@@ -322,14 +322,14 @@ describe("createFoundTreeRunReach", () => {
       read: vi.fn<VersionOneCheckInput["fileText"]["read"]>(),
       exists: vi.fn<VersionOneCheckInput["fileText"]["exists"]>().mockReturnValue("absent"),
     };
-    const foundTreeRecordsSourceOf = vi
+    const createFoundTreeRecordsSourceFactory = vi
       .fn<FoundTreeRecordsSourceOf>()
       .mockReturnValue(() => FOUND_RECORDS_SOURCE);
     createFoundTreeRunReach({
       written: [WRITTEN],
       removed: [],
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
-      foundTreeRecordsSourceOf,
+      createFoundTreeRecordsSourceFactory,
       loadFailureDetail,
       command: {
         git: git(),
@@ -341,7 +341,7 @@ describe("createFoundTreeRunReach", () => {
         exceptionRepositoryOf: () => exceptions(),
       },
     });
-    const [[handed]] = foundTreeRecordsSourceOf.mock.calls;
+    const [[handed]] = createFoundTreeRecordsSourceFactory.mock.calls;
 
     const text = handed.foundTree.readText({
       repoRoot: REPO_ROOT,

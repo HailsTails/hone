@@ -41,7 +41,7 @@ export const createFoundTreeCheckReach = (request: {
 export const createFoundTreeRunReach = (
   request: FoundTreeChanges & {
     readonly recordsSourceOf: RecordsSourceOf;
-    readonly foundTreeRecordsSourceOf: FoundTreeRecordsSourceOf;
+    readonly createFoundTreeRecordsSourceFactory: FoundTreeRecordsSourceOf;
     readonly loadFailureDetail: LoadFailureDetail;
     readonly command: Pick<VersionOneCommandRequest, "git" | "path" | "exceptionRepositoryOf"> & {
       readonly fileText: Pick<FileTextPort, "read" | "exists">;
@@ -56,7 +56,7 @@ export const createFoundTreeRunReach = (
     written: request.written,
     removed: request.removed,
   }),
-  recordsSourceOf: request.foundTreeRecordsSourceOf({
+  recordsSourceOf: request.createFoundTreeRecordsSourceFactory({
     recordsSourceOf: request.recordsSourceOf,
     exceptionsOf: (located) =>
       foundTreeExceptionsOf({
