@@ -14,6 +14,7 @@ import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
+import type { Layer } from "../../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { createWalkerRunner } from "./create-walker-runner.ts";
@@ -526,6 +527,49 @@ describe("createWalkerRunner run", () => {
           },
         }),
       }),
+    );
+  });
+
+  it("hands the run's declared layers to a piece whose check reads them, and none to one that does not", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const paths = everyOk({ entries: [ALPHA, "src/domain"] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [alpha, domainFolder] = paths.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const layers: readonly Layer[] = [
+      { name: "domain", role: "domain", folders: [domainFolder], reaches: [] },
+    ];
+    const reading = {
+      ...clauseFor({ address: FIRST, module: "reading.ts", edition: firstEdition.value }),
+      conventions: ["layers"],
+    } satisfies CheckBinding;
+    const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
+    const prepare = skippingPrepare();
+
+    const report = await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { prepare } }),
+    }).run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha],
+      trackedPaths: [alpha],
+      layers,
+      bindings: [reading, other],
+    });
+
+    expect(report.outcome).toBe("ok");
+    expect(prepare).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ bindings: [reading], layers }),
+    );
+    expect(prepare).toHaveBeenNthCalledWith(
+      2,
+      expect.not.objectContaining({ layers: expect.anything() }),
     );
   });
 
