@@ -24,7 +24,6 @@ import type {
   DeepReadonlyKeepingTuples,
   Equal,
 } from "../engines/protocol/runner-module/type-equality.ts";
-import { assessmentSchema, DEFAULT_ASSESSMENT } from "../hone-config-file/assessment.ts";
 import { checkEditionsSchema } from "../hone-config-file/check-editions.ts";
 import { fileExceptionWhyChainsSchema } from "../hone-config-file/file-exception-why-chains.ts";
 import { versionOneEngineIdSchema, ruleSetNameSchema } from "../hone-config-file/identifiers.ts";
@@ -34,6 +33,7 @@ import {
   repoPathSchema,
   repoPathTextSchema,
 } from "../hone-records-folder/repo-path.ts";
+import { assessmentSchema, DEFAULT_ASSESSMENT } from "./assessment.ts";
 import { clauseSettingsSchema } from "./clause-settings.ts";
 
 const RULE_SET_SUFFIX_SEPARATOR = "-";

@@ -259,6 +259,8 @@ With pnpm:
 pnpm run --silent hone:check --target "origin/${{ github.base_ref }}"
 ```
 
+On a `push` event `github.base_ref` is empty. A workflow that also runs on pushes to the default branch gives those runs the commit the push replaced instead: `--base-revision "${{ github.event.before }}"`. When that commit is all zeros, on a push that creates the branch, or was rewritten by a force push, give `--target "origin/${{ github.event.repository.default_branch }}"` instead.
+
 The pre-push hook's branch point serves the same way. Before switching it on, land `findings` counts on your debt records in a change run under `this-run` or `elsewhere`: `hone record-debt` writes them on new records, `hone prune-debt --forfeiture this-run --target origin/main`, run on a branch that changes nothing else, writes them on every record it can count, and a record without one fails as `base-count-missing`.
 
 A change that adds a check or upgrades Hone baselines it by running `hone record-debt` in the same change and committing the counts it writes on untouched files. A count edited by hand fails as `head-record-changed`. The known limits: a change to `hone.config.json` is refused as `settings-changed`, so it runs under `this-run` or `elsewhere`; growth a change causes only in files it does not touch, through a check that reads across files, is not charged and shows as a debt record diff; and a finding fixed in one touched file pays for one added in another, since each check's total across the touched files is what is held.
