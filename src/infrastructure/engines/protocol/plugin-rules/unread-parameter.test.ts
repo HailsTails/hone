@@ -132,6 +132,7 @@ describe("the unread-parameter rule", () => {
         toolchain: loaded.value,
         reusedRuleSources: createReusedRuleSourcesPort(PEERS),
       });
+
       const findings = await eslint.lintSourceCases({
         cwd: ROOT,
         plugin: loadedPlugin,

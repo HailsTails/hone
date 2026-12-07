@@ -97,6 +97,7 @@ describe("implicit-any-let rule through the ESLint runner's lintSourceCases", ()
         toolchain: loadedToolchain.value,
         reusedRuleSources: createReusedRuleSourcesPort(PEERS),
       });
+
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,

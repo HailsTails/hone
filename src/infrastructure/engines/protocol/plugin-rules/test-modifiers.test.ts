@@ -139,6 +139,7 @@ describe("focused-tests rule through the ESLint runner's lintSourceCases", () =>
         toolchain: loadedToolchain.value,
         reusedRuleSources: createReusedRuleSourcesPort(PEERS),
       });
+
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,
@@ -167,6 +168,7 @@ describe("skipped-tests rule through the ESLint runner's lintSourceCases", () =>
         toolchain: loadedToolchain.value,
         reusedRuleSources: createReusedRuleSourcesPort(PEERS),
       });
+
       const findings = await eslint.lintSourceCases({
         cwd: PIECE_ROOT,
         plugin: loadedPlugin,
@@ -203,6 +205,7 @@ describe("the skipped-tests conditional and todo option", () => {
       toolchain: loadedToolchain.value,
       reusedRuleSources: createReusedRuleSourcesPort(PEERS),
     });
+
     const findings = await eslint.lintSourceCases({
       cwd: PIECE_ROOT,
       plugin: loadedPlugin,
