@@ -467,7 +467,7 @@ const createStubStages = ({
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {
-      tree: { tracked: [FILE_A], excluded: [], declaredConfigRoots: [] },
+      tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
     },
@@ -508,7 +508,7 @@ describe("runVersionTwo", () => {
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: {
-          tree: { tracked: [FILE_A], excluded: [], declaredConfigRoots: [] },
+          tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [nested],
           unmatchedExcludes: [],
         },
@@ -734,7 +734,7 @@ describe("runVersionTwo", () => {
     expect(stages.engines).toHaveBeenCalledExactlyOnceWith({
       settings,
       records: onDisk,
-      tree: { tracked: [FILE_A], excluded: [], declaredConfigRoots: [] },
+      tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
       checks: STAGE_CHECKS,
     });
   });
@@ -781,7 +781,7 @@ describe("runVersionTwo", () => {
           {
             settings,
             records: RECORDS,
-            tree: { tracked: [FILE_A], excluded: [], declaredConfigRoots: [] },
+            tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
             checks: STAGE_CHECKS,
           },
         ],
@@ -900,7 +900,7 @@ describe("runVersionTwo", () => {
       tree: () => ({
         outcome: "ok",
         value: {
-          tree: { tracked: [FILE_A], excluded: [], declaredConfigRoots: [] },
+          tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
         },
@@ -1196,7 +1196,7 @@ describe("measureEngines", () => {
         },
         reads: BASE_READS,
         records: RECORDS,
-        tree: { tracked: [FILE_A], excluded: [], declaredConfigRoots: [] },
+        tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
         nestedRepositories: [],
         checks: STAGE_CHECKS,
