@@ -142,6 +142,7 @@ const producedOf = (request: {
     runs: [],
     moved: [],
     changed: new Set(),
+    base: { measured: "no", base: { state: "not-given" } },
   },
 });
 
@@ -280,7 +281,9 @@ const processWith = (request: { readonly arguments: readonly string[] }): Proces
   exitWith: vi.fn<ProcessPort["exitWith"]>(),
 });
 
-const requestOver = (request: { readonly process: ProcessPort }): VersionOneCommandRequest => ({
+const createVersionOneRequest = (request: {
+  readonly process: ProcessPort;
+}): VersionOneCommandRequest => ({
   process: request.process,
   path: {
     join: vi.fn<PathPort["join"]>(),
@@ -300,7 +303,6 @@ const requestOver = (request: { readonly process: ProcessPort }): VersionOneComm
   git: {
     trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
     changedSince: vi.fn<GitPort["changedSince"]>(),
-    contentInBase: vi.fn<GitPort["contentInBase"]>(),
     textInBase: vi.fn<GitPort["textInBase"]>(),
     renamedSince: vi.fn<GitPort["renamedSince"]>(),
   },
@@ -318,7 +320,7 @@ const requestOver = (request: { readonly process: ProcessPort }): VersionOneComm
 describe("runSelfCheck", () => {
   it("takes the hone subcommands, so a missing one exits 2 with the arguments-invalid line and reads nothing", async () => {
     const processPort = processWith({ arguments: ["--repo", "."] });
-    const request = requestOver({ process: processPort });
+    const request = createVersionOneRequest({ process: processPort });
 
     await runSelfCheck(request);
 

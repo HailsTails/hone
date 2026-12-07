@@ -1,6 +1,7 @@
 import type { NamedEnginePort } from "../application/ports/engine/engine-port.ts";
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleExtension } from "../application/ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
@@ -8,6 +9,8 @@ import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import { readHoneRecords } from "../application/records/read-hone-records.ts";
+import { type BaseReads, createBaseReads } from "../application/run/base/base-reads.ts";
+import { createResolvedBase } from "../application/run/base/resolved-base.ts";
 import { checkedTreeOf } from "../application/run/checked-tree-of.ts";
 import {
   type NamedEnginesRequest,
@@ -19,8 +22,7 @@ import {
   type NamedSettingsReading,
 } from "../application/run/settings/read-settings.ts";
 import { toolCatalogueOf } from "../application/run/tool-catalogue.ts";
-import { renamedSinceBaseOf } from "../application/run/touched-set/renamed-since-base.ts";
-import { touchedSetOf } from "../application/run/touched-set/touched-set-of.ts";
+import { createTouchedSet } from "../application/run/touched-set/touched-set-of.ts";
 import type { EngineStageRequest, VersionTwoStages } from "../application/run/version-two-run.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../domain/records/answering/answered-files.ts";
@@ -29,7 +31,10 @@ import type { RunFailureSource } from "../domain/report/run-failure.ts";
 import { createRunFailure } from "../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
+import type { BaseRequest } from "../domain/repository/base-request.ts";
+import type { BranchPointRefusal } from "../domain/repository/branch-point-refusal.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
+import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -42,6 +47,7 @@ export type VersionTwoPorts = {
   readonly modules: ModuleLoaderPort;
   readonly namedEngine: NamedEnginePort;
   readonly git: GitPort;
+  readonly gitCommit: GitCommitPort;
   readonly gitTree: GitTreePort;
   readonly directory: DirectoryPort;
   readonly recordsSourceOf: RecordsSourceOf;
@@ -52,12 +58,18 @@ export type VersionTwoLocations = {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly moduleExtension: ModuleExtension;
-  readonly baseRevision: string | undefined;
 };
 
 type StagesRequest = { readonly ports: VersionTwoPorts; readonly locations: VersionTwoLocations };
 
-export type StagesOver = (request: StagesRequest) => VersionTwoStages;
+export type RepositoryStages = Omit<VersionTwoStages, "base">;
+
+export type StagesOver = (request: StagesRequest) => RepositoryStages;
+
+export const createBaseStage =
+  (resolving: { readonly git: GitCommitPort; readonly repoRoot: AbsolutePath }) =>
+  (stage: { readonly request: BaseRequest }): Result<ResolvedBase, BranchPointRefusal> =>
+    createResolvedBase({ baseRequest: stage.request, ...resolving });
 
 const settingsStage = (
   request: StagesRequest & { readonly catalogue: SymptomCatalogue },
@@ -85,22 +97,26 @@ const settingsStage = (
     : read;
 };
 
-const recordsStage = (
-  request: StagesRequest & { readonly catalogue: SymptomCatalogue },
+const readRecordsStage = (
+  request: StagesRequest & {
+    readonly catalogue: SymptomCatalogue;
+    readonly recordsAtBase: BaseReads["records"];
+  },
 ): Result<RecordsReading, RunLoadFailure> => {
   const { fileText, directory, git, gitTree, recordsSourceOf } = request.ports;
+  const source = recordsSourceOf({
+    fileText,
+    directory,
+    git,
+    gitTree,
+    repoRoot: request.locations.repoRoot,
+    catalogue: request.catalogue,
+  });
   const read = readHoneRecords({
-    source: recordsSourceOf({
-      fileText,
-      directory,
-      git,
-      gitTree,
-      repoRoot: request.locations.repoRoot,
-      catalogue: request.catalogue,
-    }),
+    source,
+    readAtBase: () => request.recordsAtBase({ source }),
     recordsReader,
     catalogue: request.catalogue,
-    baseRevision: request.locations.baseRevision,
   });
   return read.outcome === "failed"
     ? {
@@ -153,7 +169,7 @@ const runtimeOutcome = <Value>(request: {
         error: createRunFailure({ source: request.outcome.error }),
       };
 
-export const versionTwoStagesOver = (request: StagesRequest): VersionTwoStages => ({
+export const createVersionTwoStages = (request: StagesRequest): RepositoryStages => ({
   catalogue: () =>
     toolCatalogueOf({
       fileText: request.ports.fileText,
@@ -162,7 +178,13 @@ export const versionTwoStagesOver = (request: StagesRequest): VersionTwoStages =
       boundCatalogueOf: createBoundCatalogueOf({ directory: request.ports.directory }),
     }),
   settings: (stage) => settingsStage({ ...request, ...stage }),
-  records: (stage) => recordsStage({ ...request, ...stage }),
+  reads: (stage) =>
+    createBaseReads({
+      base: stage.base,
+      repoRoot: request.locations.repoRoot,
+      git: request.ports.git,
+    }),
+  records: (stage) => readRecordsStage({ ...request, ...stage }),
   tree: (stage) => treeStage({ ...request, ...stage }),
   engines: async (stage) =>
     runtimeOutcome({
@@ -172,19 +194,12 @@ export const versionTwoStagesOver = (request: StagesRequest): VersionTwoStages =
     runtimeOutcome({
       outcome: await projectNamedEngines(mapEngineStageToEnginesRequest({ ...request, stage })),
     }),
-  renamed: () =>
-    renamedSinceBaseOf({
-      repoRoot: request.locations.repoRoot,
-      baseRevision: request.locations.baseRevision,
-      git: request.ports.git,
-    }),
+  renamed: (stage) => stage.renamedSinceBase(),
   touched: (stage) =>
-    touchedSetOf({
+    createTouchedSet({
       scope: stage.scope,
       records: stage.records.records,
-      repoRoot: request.locations.repoRoot,
-      baseRevision: request.locations.baseRevision,
-      git: request.ports.git,
+      changes: stage.changes,
       renamed: stage.renamed,
     }),
 });
@@ -196,12 +211,11 @@ export const createChildMeasuredStagesOver =
     ) => VersionTwoStages["engines"];
   }): StagesOver =>
   (request) => ({
-    ...versionTwoStagesOver(request),
+    ...createVersionTwoStages(request),
     engines: options.createEngines({
       path: request.ports.path,
       installRoot: request.locations.installRoot,
       repoRoot: request.locations.repoRoot,
       moduleExtension: request.locations.moduleExtension,
-      baseRevision: request.locations.baseRevision,
     }),
   });

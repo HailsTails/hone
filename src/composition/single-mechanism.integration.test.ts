@@ -6,6 +6,7 @@ import type { EntryKindPort } from "../application/ports/file-system/entry-kind-
 import type { FileCreationPort } from "../application/ports/file-system/file-creation-port.ts";
 import type { FileRemovalPort } from "../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoad } from "../application/ports/host/module-loader-port.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
@@ -37,9 +38,9 @@ import type { PackageLocationPort } from "../infrastructure/node/modules/package
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { versionTwoCheckOf } from "../operations/check/version-two-check-command.ts";
-import { installedPortsOver } from "./installed-ports.ts";
+import { createToolPorts } from "./installed-ports.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
-import { versionTwoStagesOver } from "./version-two-stages.ts";
+import { createBaseStage, createVersionTwoStages } from "./version-two-stages.ts";
 
 const ABSENT_ENTRY_KIND: EntryKindPort = { kindOf: () => "absent" };
 
@@ -125,7 +126,6 @@ const git: GitPort = {
     value: TRACKED,
   }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
-  contentInBase: vi.fn<GitPort["contentInBase"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),
 };
@@ -214,13 +214,17 @@ const createFixtureRunnerLoader = (eslint: ModuleLoad): RunnerModuleOf => {
   return async ({ mechanism }) => replies[mechanism];
 };
 
-const fixturePorts = installedPortsOver({
+const fixturePorts = createToolPorts({
   path,
   fileText: disk,
   modules: createDefaultModuleLoaderPort({}),
   git,
   gitTree: {
     pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] }),
+  },
+  gitCommit: {
+    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
   },
   directory: createDefaultDirectoryPort({}),
   fileCreation: { createNew: vi.fn<FileCreationPort["createNew"]>() },
@@ -230,8 +234,8 @@ const fixturePorts = installedPortsOver({
   measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
 });
 
-const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: string }) => {
-  const stages = versionTwoStagesOver({
+const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: string }) => {
+  const stages = createVersionTwoStages({
     ports: {
       ...fixturePorts,
       ...runnerEnginesOver({ runnerModuleOf: createFixtureRunnerLoader(request.eslint) }),
@@ -241,18 +245,19 @@ const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: stri
       repoRoot: REPO_ROOT,
       installRoot: INSTALL_ROOT,
       moduleExtension: ".ts",
-      baseRevision: undefined,
     },
   });
   return versionTwoCheckOf({
     stages: {
       ...stages,
+      base: createBaseStage({ git: fixturePorts.gitCommit, repoRoot: REPO_ROOT }),
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: { tree: { tracked: TRACKED, declaredConfigRoots: [] }, unmatchedExcludes: [] },
       }),
     },
-    arguments: { baseRevision: undefined, reportOutput: undefined, forfeiture: undefined },
+    base: { kind: "none" },
+    arguments: { reportOutput: undefined, forfeiture: undefined },
   });
 };
 
@@ -266,7 +271,7 @@ const WHOLE_WALKER_ONLY_REPORT = {
 
 describe("adopting named checks with an ESLint check adopted but not run, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer resolvable, listing the check as not run", async () => {
-    const checked = await checkOf({
+    const checked = await runCheck({
       eslint: ESLINT_WITHOUT_PEERS,
       settings: NOT_RUNNING_NAMING_CONVENTION,
     });
@@ -284,7 +289,7 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   });
 
   it("never loads the ESLint mechanism's module", async () => {
-    const checked = await checkOf({
+    const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_RUNNING_NAMING_CONVENTION,
     });
@@ -303,7 +308,7 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
 
 describe("adopting named checks with an ESLint check not adopted, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer, listing the check as not adopted", async () => {
-    const checked = await checkOf({
+    const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_ADOPTING_NAMING_CONVENTION,
     });
@@ -323,7 +328,7 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
 
 describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
-    const checked = await checkOf({
+    const checked = await runCheck({
       eslint: ESLINT_WITHOUT_PEERS,
       settings: RUNNING_NAMING_CONVENTION,
     });
@@ -345,7 +350,7 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   });
 
   it("lists an omitted sibling check as available without loading ESLint", async () => {
-    const checked = await checkOf({
+    const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: WALKER_ONLY,
     });

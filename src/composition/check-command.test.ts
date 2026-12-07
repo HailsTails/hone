@@ -1,15 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CommandRequest } from "../application/ports/command-request.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitPrePushPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
+import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import {
@@ -36,6 +38,7 @@ import type { RecordsReading } from "../domain/records/hone-records/hone-record.
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { RunReport } from "../domain/report/run-report.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
@@ -51,7 +54,7 @@ import {
 } from "./check-command.ts";
 import { commandOf } from "./composed-command.ts";
 import type { VersionTwoRepositoryPorts } from "./version-two-repository.ts";
-import type { StagesOver } from "./version-two-stages.ts";
+import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
 
 const ranVersionTwoCheck = (request: {
   readonly ports: Omit<VersionTwoRepositoryPorts, keyof CommandRequest>;
@@ -410,13 +413,18 @@ const SLICES_RUN: NamedEngineRun = {
   ],
 };
 
-const stagesGiving = (request: Partial<VersionTwoStages>): VersionTwoStages => ({
+const createStubStages = (request: Partial<RepositoryStages>): RepositoryStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
+  reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+    records: vi.fn<BaseReads["records"]>(),
+    renamed: vi.fn<BaseReads["renamed"]>(),
+    changes: vi.fn<BaseReads["changes"]>(),
+  }),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
@@ -458,7 +466,7 @@ const processWith = (request: { readonly arguments: readonly string[] }): Proces
 
 const ENTRY_URL = "file:///install/src/hone.ts";
 
-const commandWith = (request: {
+const createCommandRequest = (request: {
   readonly process: ProcessPort;
   readonly moduleUrl: string;
 }): CommandRequest & { readonly exceptionRepositoryOf: ExceptionRepositoryOf } => ({
@@ -476,7 +484,6 @@ const commandWith = (request: {
   git: {
     trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
     changedSince: vi.fn<GitPort["changedSince"]>(),
-    contentInBase: vi.fn<GitPort["contentInBase"]>(),
     textInBase: vi.fn<GitPort["textInBase"]>(),
     renamedSince: vi.fn<GitPort["renamedSince"]>(),
   },
@@ -484,18 +491,23 @@ const commandWith = (request: {
   moduleUrl: request.moduleUrl,
 });
 
-const stagesOverGiving = (request: { readonly stages: VersionTwoStages }) =>
+const createStagesOverReturning = (request: { readonly stages: RepositoryStages }) =>
   vi.fn<StagesOver>().mockReturnValue(request.stages);
 
-const ranWith = async (request: {
+const runCheckCommand = async (request: {
   readonly arguments: readonly string[];
   readonly stagesOver: StagesOver;
   readonly moduleUrl: string;
 }) => {
   const processPort = processWith({ arguments: request.arguments });
+  const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+    outcome: "failed",
+    error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+  });
   await ranVersionTwoCheck({
     ports: {
       namedEngine: { load: vi.fn() },
+      gitCommit: { readCommit, readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>() },
       gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
       directory: {
         list: vi.fn<DirectoryPort["list"]>(),
@@ -505,15 +517,34 @@ const ranWith = async (request: {
       settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
       stagesOver: request.stagesOver,
     },
-    command: commandWith({ process: processPort, moduleUrl: request.moduleUrl }),
+    command: createCommandRequest({ process: processPort, moduleUrl: request.moduleUrl }),
   });
   return {
     writes: vi.mocked(processPort.writeOut).mock.calls,
     exits: vi.mocked(processPort.exitWith).mock.calls,
+    readCommit: readCommit.mock.calls,
   };
 };
 
-const FAILING_STAGES = stagesGiving({
+const DEBT_ON_FILE_A: RecordsReading = {
+  records: [
+    {
+      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: { reaches: "whole-symptom" },
+        file: FILE_A,
+        holding: { held: "stated" },
+      },
+    },
+  ],
+  refused: [],
+  notes: [],
+  base: { measured: "yes", placements: [] },
+};
+
+const FAILING_STAGES = createStubStages({
   settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
     outcome: "ok",
     value: {
@@ -559,7 +590,7 @@ const SETTINGS_ABSENT: RunLoadFailure = {
 describe("versionTwoCheckCommandOf", () => {
   it("prints a deletion-only pass without building the check stages", async () => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
-    const command = commandWith({ process, moduleUrl: ENTRY_URL });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const resolveScope = vi.fn<GitPrePushPort["resolveScope"]>().mockReturnValue({
       outcome: "ok",
       value: { kind: "deletions-only" },
@@ -574,6 +605,10 @@ describe("versionTwoCheckCommandOf", () => {
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
+        gitCommit: {
+          readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+        },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
@@ -594,36 +629,299 @@ describe("versionTwoCheckCommandOf", () => {
     expect(process.exitWith).toHaveBeenCalledWith({ code: 0 });
   });
 
+  it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the pre-push base", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(mergeBaseCommit.outcome === "ok");
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: async () => "Git's ref updates",
+      git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
+    });
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
+      outcome: "ok",
+      value: mergeBaseCommit.value,
+    });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: () => createStubStages({}),
+      },
+    });
+
+    await invoked(command);
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+      readCommit: readCommit.mock.calls,
+      readMergeBase: readMergeBase.mock.calls,
+    }).toEqual({
+      writes: [
+        [{ text: "pre-push base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e\nverdict: pass\n" }],
+      ],
+      exits: [[{ code: 0 }]],
+      readCommit: [[{ repoRoot: "/repo", revision: "refs/remotes/upstream/HEAD" }]],
+      readMergeBase: [[{ repoRoot: "/repo", commit: "1234567890abcdef1234567890abcdef12345678" }]],
+    });
+  });
+
+  it("hands a push the prune command naming the branch point it was measured from", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(mergeBaseCommit.outcome === "ok");
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: async () => "Git's ref updates",
+      git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
+    });
+    const readCommit: GitCommitPort["readCommit"] = () => ({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const readMergeBase: GitCommitPort["readMergeBase"] = () => ({
+      outcome: "ok",
+      value: mergeBaseCommit.value,
+    });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: () =>
+          createStubStages({
+            records: () => ({ outcome: "ok", value: DEBT_ON_FILE_A }),
+            touched: () => ({ measured: "yes", paths: new Set([FILE_A]) }),
+          }),
+      },
+    });
+
+    await invoked(command);
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    }).toEqual({
+      writes: [
+        [
+          {
+            text: `pre-push base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e
+forfeited (1)
+claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --base-revision ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e to remove it
+verdict: fail
+`,
+          },
+        ],
+      ],
+      exits: [[{ code: 1 }]],
+    });
+  });
+
+  it("hands a check given --base-revision the prune command naming that revision", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const process = processWith({
+      arguments: ["--repo", "/repo", "--base-revision", "1234567890abcdef1234567890abcdef12345678"],
+    });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: async () => "Git's ref updates",
+      git: { resolveScope: vi.fn() },
+    });
+    const readCommit: GitCommitPort["readCommit"] = () => ({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const readMergeBase: GitCommitPort["readMergeBase"] = () => ({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: () =>
+          createStubStages({
+            records: () => ({ outcome: "ok", value: DEBT_ON_FILE_A }),
+            touched: () => ({ measured: "yes", paths: new Set([FILE_A]) }),
+          }),
+      },
+    });
+
+    await invoked(command);
+
+    expect(vi.mocked(process.writeOut).mock.calls).toEqual([
+      [
+        {
+          text: `forfeited (1)
+claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --base-revision 1234567890abcdef1234567890abcdef12345678 to remove it
+verdict: fail
+`,
+        },
+      ],
+    ]);
+  });
+
+  it("asks for the remote's default branch to be set when the push target cannot be read", async () => {
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: async () => "Git's ref updates",
+      git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
+    });
+    const readCommit: GitCommitPort["readCommit"] = () => ({
+      outcome: "failed",
+      error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+    });
+    const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>();
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: () => createStubStages({}),
+      },
+    });
+
+    await invoked(command);
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+      readMergeBase: readMergeBase.mock.calls,
+    }).toEqual({
+      writes: [
+        [
+          {
+            text: "load failure: default-branch-unreadable refs/remotes/upstream/HEAD is not a commit in this clone; fetch upstream and run git remote set-head upstream --auto, then push again\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+      readMergeBase: [],
+    });
+  });
+
+  it("asks for the full history when the push target shares no merge base with HEAD", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
+    const check = createVersionTwoCheck({
+      read: async () => "Git's ref updates",
+      git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
+    });
+    const readCommit: GitCommitPort["readCommit"] = () => ({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const readMergeBase: GitCommitPort["readMergeBase"] = () => ({
+      outcome: "failed",
+      error: { kind: "no-merge-base" },
+    });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: () => createStubStages({}),
+      },
+    });
+
+    await invoked(command);
+
+    expect({
+      writes: vi.mocked(process.writeOut).mock.calls,
+      exits: vi.mocked(process.exitWith).mock.calls,
+    }).toEqual({
+      writes: [
+        [
+          {
+            text: "load failure: default-branch-without-merge-base refs/remotes/upstream/HEAD shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow upstream, then push again\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+    });
+  });
+
   it("prints the report's verdict and exits 0 when the run is clean", async () => {
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: stagesOverGiving({ stages: stagesGiving({}) }),
+      stagesOver: createStagesOverReturning({ stages: createStubStages({}) }),
     });
-    expect(ran).toEqual({ writes: [[{ text: "verdict: pass\n" }]], exits: [[{ code: 0 }]] });
+
+    expect(ran).toEqual({
+      readCommit: [],
+      writes: [[{ text: "verdict: pass\n" }]],
+      exits: [[{ code: 0 }]],
+    });
   });
 
   it("prints the findings and the verdict, and exits 1, when the run fails", async () => {
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: stagesOverGiving({ stages: FAILING_STAGES }),
+      stagesOver: createStagesOverReturning({ stages: FAILING_STAGES }),
     });
-    expect(ran).toEqual({ writes: [[{ text: FAILING_REPORT }]], exits: [[{ code: 1 }]] });
+
+    expect(ran).toEqual({
+      readCommit: [],
+      writes: [[{ text: FAILING_REPORT }]],
+      exits: [[{ code: 1 }]],
+    });
   });
 
   it("prints a line for each package file the engine found missing or out of date, and fails, though the root projection is current", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       engines: vi
         .fn<VersionTwoStages["engines"]>()
         .mockResolvedValue({ outcome: "ok", value: [SLICES_RUN] }),
     });
-    const ran = await ranWith({
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: stagesOverGiving({ stages }),
+      stagesOver: createStagesOverReturning({ stages }),
     });
     expect(ran).toEqual({
+      readCommit: [],
       writes: [
         [
           {
@@ -639,37 +937,38 @@ verdict: fail
     });
   });
 
-  it("builds the stages over the repository, the install the command runs from and the base revision given", async () => {
-    const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    await ranWith({
+  it("builds the stages over the repository and the install the command runs from, and asks them for the base revision given", async () => {
+    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--base-revision", "origin/main"],
       stagesOver,
     });
+
     expect(stagesOver).toHaveBeenCalledWith(
       expect.objectContaining({
-        locations: {
-          repoRoot: "/repo",
-          installRoot: "/install",
-          moduleExtension: ".ts",
-          baseRevision: "origin/main",
-        },
+        locations: { repoRoot: "/repo", installRoot: "/install", moduleExtension: ".ts" },
       }),
     );
+    expect(ran.readCommit).toEqual([[{ repoRoot: "/repo", revision: "origin/main" }]]);
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       settings: vi
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     });
-    const ran = await ranWith({
+
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: stagesOverGiving({ stages }),
+      stagesOver: createStagesOverReturning({ stages }),
     });
+
     expect(ran).toEqual({
+      readCommit: [],
       writes: [
         [
           {
@@ -686,17 +985,20 @@ verdict: fail
       context: "shared",
       failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
     };
-    const stages = stagesGiving({
+    const stages = createStubStages({
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: upgrade }),
     });
-    const ran = await ranWith({
+
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: stagesOverGiving({ stages }),
+      stagesOver: createStagesOverReturning({ stages }),
     });
+
     expect(ran).toEqual({
+      readCommit: [],
       writes: [
         [
           {
@@ -709,31 +1011,46 @@ verdict: fail
   });
 
   it("prints the install-root-unresolvable line as it is, and exits 2, when the command was not started from a file", async () => {
-    const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    const ran = await ranWith({
+    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+
+    const ran = await runCheckCommand({
       moduleUrl: "https://example.com/tool-command.js",
       arguments: ["--repo", "/repo"],
       stagesOver,
     });
-    expect(ran).toEqual({ writes: [[{ text: INSTALL_ROOT_LINE }]], exits: [[{ code: 2 }]] });
+
+    expect(ran).toEqual({
+      readCommit: [],
+      writes: [[{ text: INSTALL_ROOT_LINE }]],
+      exits: [[{ code: 2 }]],
+    });
     expect(stagesOver).not.toHaveBeenCalled();
   });
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
-    const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    const ran = await ranWith({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
-    expect(ran).toEqual({ writes: [[{ text: ARGUMENTS_INVALID_LINE }]], exits: [[{ code: 2 }]] });
+    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+
+    const ran = await runCheckCommand({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
+
+    expect(ran).toEqual({
+      readCommit: [],
+      writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
+      exits: [[{ code: 2 }]],
+    });
     expect(stagesOver).not.toHaveBeenCalled();
   });
 
   it("refuses --report-output failures-only, which version 2 calls actionable, building no stages", async () => {
-    const stagesOver = stagesOverGiving({ stages: stagesGiving({}) });
-    const ran = await ranWith({
+    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+
+    const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--report-output", "failures-only"],
       stagesOver,
     });
+
     expect(ran).toEqual({
+      readCommit: [],
       writes: [
         [
           {
@@ -822,6 +1139,7 @@ describe("versionTwoReportRequestOf", () => {
           runs: [],
           moved: [],
           changed: new Set(),
+          base: { measured: "no", base: { state: "not-given" } },
         },
       },
     });

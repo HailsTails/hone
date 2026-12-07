@@ -4,8 +4,13 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { GitPort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
+import type { RecordsReader } from "../application/ports/records/records-reader.ts";
+import type { CreateFoundTreeRecordsSource } from "../application/ports/records/records-source-of.ts";
+import type { FoundTreeRecordsSource } from "../application/ports/records/records-source.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
+import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
+import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -23,6 +28,7 @@ const SELECTION = '{ "version": 1, "ruleSets": {}, "clauses": { "CD-15#loops": "
 
 const PORTS = {
   gitTree: { pathsAt: vi.fn() },
+  gitCommit: { readCommit: vi.fn(), readMergeBase: vi.fn() },
   directory: { list: vi.fn(), create: vi.fn() },
   recordsSourceOf: vi.fn(),
   stagesOver: vi.fn(),
@@ -31,7 +37,7 @@ const PORTS = {
   fileRemoval: { remove: vi.fn() },
   directoryRemoval: { removeEmpty: vi.fn() },
   entryKind: { kindOf: vi.fn() },
-  foundTreeRecordsSourceOf: vi.fn(),
+  createFoundTreeRecordsSourceFactory: vi.fn(),
   loadFailureDetail: vi.fn(),
   recordsReader: { recordsReadingOf: vi.fn() },
   recordsEditor: {
@@ -60,6 +66,13 @@ const CATALOGUE: SymptomCatalogue = {
   clauses: [],
   namedBans: [],
   checks: [],
+};
+
+const NOTHING_READ: RecordsReading = {
+  records: [],
+  refused: [],
+  notes: [],
+  base: { measured: "yes", placements: [] },
 };
 
 const GIT_FAILED = {
@@ -96,17 +109,16 @@ const commandWith = (request: {
   moduleUrl: "file:///install/src/hone.ts",
 });
 
-const gitListing = (listed: ReturnType<GitPort["trackedPaths"]>): GitPort => ({
+const createGitListing = (listed: ReturnType<GitPort["trackedPaths"]>): GitPort => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue(listed),
   changedSince: vi.fn<GitPort["changedSince"]>(),
-  contentInBase: vi.fn<GitPort["contentInBase"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),
 });
 
 describe("the upgrade command", () => {
   it("exits 2 with an arguments-invalid line, reading nothing, when --repo is not given", async () => {
-    const command = commandWith({ arguments: [], git: gitListing(GIT_FAILED) });
+    const command = commandWith({ arguments: [], git: createGitListing(GIT_FAILED) });
     const upgrade = commandOf({ tool: UPGRADE, ports: { ...command, ...PORTS } });
     await upgrade(command);
     expect(vi.mocked(command.process.writeOut).mock.calls).toEqual([
@@ -120,9 +132,14 @@ describe("the upgrade command", () => {
   });
 
   it("exits 2 with a git-failed line when the tracked files cannot be listed", async () => {
-    const command = commandWith({ arguments: ["--repo", "/repo"], git: gitListing(GIT_FAILED) });
+    const command = commandWith({
+      arguments: ["--repo", "/repo"],
+      git: createGitListing(GIT_FAILED),
+    });
     const upgrade = commandOf({ tool: UPGRADE, ports: { ...command, ...PORTS } });
+
     await upgrade(command);
+
     expect(vi.mocked(command.process.writeOut).mock.calls).toEqual([
       [{ text: "load failure: git-failed git ls-files: not a git repository\n" }],
     ]);
@@ -134,7 +151,7 @@ describe("the upgrade command on a version 2 repository", () => {
   it("says the repository is already on version 2, writing nothing, when layers are not in the object form", async () => {
     const write = vi.fn<FileTextPort["write"]>();
     const command = {
-      ...commandWith({ arguments: ["--repo", "/repo"], git: gitListing(GIT_FAILED) }),
+      ...commandWith({ arguments: ["--repo", "/repo"], git: createGitListing(GIT_FAILED) }),
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "ok",
@@ -167,7 +184,7 @@ describe("the upgrade command on a version 2 repository", () => {
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
     const command = {
-      ...commandWith({ arguments: ["--repo", "/repo"], git: gitListing(GIT_FAILED) }),
+      ...commandWith({ arguments: ["--repo", "/repo"], git: createGitListing(GIT_FAILED) }),
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "ok",
@@ -211,7 +228,7 @@ describe("the upgrade command on a version 2 repository", () => {
 
   it("exits 2 naming the file when the object form holds a layer it never had", async () => {
     const command = {
-      ...commandWith({ arguments: ["--repo", "/repo"], git: gitListing(GIT_FAILED) }),
+      ...commandWith({ arguments: ["--repo", "/repo"], git: createGitListing(GIT_FAILED) }),
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "ok",
@@ -247,7 +264,7 @@ describe("the upgrade command on a version 2 repository", () => {
 
 describe("createUpgradeReportPointers", () => {
   it("gives the upgrade proof a page formatter relative to the adopter repository", () => {
-    const command = commandWith({ arguments: [], git: gitListing(GIT_FAILED) });
+    const command = commandWith({ arguments: [], git: createGitListing(GIT_FAILED) });
     const located = { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") };
 
     const pointers = createUpgradeReportPointers({
@@ -266,7 +283,7 @@ describe("createFoundTreeReach", () => {
   it("measures in a child process, over git that counts the files the upgrade wrote as tracked and not those it removes", () => {
     const command = commandWith({
       arguments: [],
-      git: gitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
+      git: createGitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
     });
     const childMeasuredStagesOver = vi.fn<UpgradeCommandPorts["childMeasuredStagesOver"]>();
 
@@ -287,38 +304,64 @@ describe("createFoundTreeReach", () => {
     });
   });
 
-  it("reads records through the found tree's records source, over git that reads the base from the tree the upgrade found", () => {
+  it("reads records through the found tree's records source, with the found tree's entries as the base and nothing renamed", () => {
+    const foundTreeNothing: FoundTreeRecordsSource = {
+      read: () => ({ outcome: "ok", value: [] }),
+      readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
+    };
     const command = commandWith({
       arguments: [],
-      git: gitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
+      git: createGitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
     });
-    const foundSource = vi.fn<UpgradeCommandPorts["recordsSourceOf"]>();
-    const foundTreeRecordsSourceOf = vi
-      .fn<UpgradeCommandPorts["foundTreeRecordsSourceOf"]>()
+    const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue(foundTreeNothing);
+    const createFoundTreeRecordsSourceFactory = vi
+      .fn<UpgradeCommandPorts["createFoundTreeRecordsSourceFactory"]>()
       .mockReturnValue(foundSource);
+    const recordsReadingOf = vi
+      .fn<RecordsReader["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "ok", value: NOTHING_READ });
     const reach = createFoundTreeReach({
-      ports: { ...command, ...PORTS, foundTreeRecordsSourceOf },
+      ports: {
+        ...command,
+        ...PORTS,
+        createFoundTreeRecordsSourceFactory,
+        recordsReader: { recordsReadingOf },
+      },
       command,
       located: { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") },
       written: [repoPathOf("hone-records/debt/loop-keyword.json")],
       removed: [],
     });
 
-    reach.recordsSourceFor({ catalogue: CATALOGUE });
+    const records = reach.stages.records({
+      catalogue: CATALOGUE,
+      recordsAtBase: vi.fn<BaseReads["records"]>(),
+    });
+    const renamed = reach.stages.renamed({ renamedSinceBase: vi.fn<BaseReads["renamed"]>() });
 
     const [[handed]] = foundSource.mock.calls;
     expect({
+      records,
+      renamed,
       repoRoot: handed.repoRoot,
       catalogue: handed.catalogue,
-      textInBase: handed.git.textInBase({
-        repoRoot: absoluteRootOf("/repo"),
-        baseRevision: "the tree the upgrade found",
-        file: repoPathOf("hone-records/debt/loop-keyword.json"),
-      }),
+      judgedAgainst: recordsReadingOf.mock.calls,
+      askedGitForRenames: vi.mocked(command.git.renamedSince).mock.calls,
     }).toEqual({
+      records: { outcome: "ok", value: NOTHING_READ },
+      renamed: { measured: "yes", renamed: new Map() },
       repoRoot: absoluteRootOf("/repo"),
       catalogue: CATALOGUE,
-      textInBase: { outcome: "ok", value: { presence: "absent-from-base" } },
+      judgedAgainst: [
+        [
+          {
+            documents: [],
+            catalogue: CATALOGUE,
+            base: { measured: "yes", documents: [], unmapped: [] },
+          },
+        ],
+      ],
+      askedGitForRenames: [],
     });
   });
 });

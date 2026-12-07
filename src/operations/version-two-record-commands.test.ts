@@ -7,6 +7,7 @@ import type { RecordsReader } from "../application/ports/records/records-reader.
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
 import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
+import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import type {
@@ -20,7 +21,9 @@ import type { DecidedDebtEffect } from "../domain/records/debt/debt-effects.ts";
 import type { PlacedRecord, RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { editionOf } from "../domain/rule-set/edition-of.ts";
 import { ruleSetNameOf } from "../domain/rule-set/rule-set-name-of.ts";
@@ -53,12 +56,20 @@ const SETTINGS_ABSENT: RunLoadFailure = {
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
-const inputFailingCatalogue = (): VersionTwoRecordInput => ({
+const createCatalogueFailingInput = (): VersionTwoRecordInput => ({
   stages: {
     catalogue: vi
       .fn<VersionTwoStages["catalogue"]>()
       .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
     settings: vi.fn<VersionTwoStages["settings"]>(),
+    base: vi
+      .fn<VersionTwoStages["base"]>()
+      .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
+    reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+      records: vi.fn<BaseReads["records"]>(),
+      renamed: vi.fn<BaseReads["renamed"]>(),
+      changes: vi.fn<BaseReads["changes"]>(),
+    }),
     records: vi.fn<VersionTwoStages["records"]>(),
     tree: vi.fn<VersionTwoStages["tree"]>(),
     engines: vi.fn<VersionTwoStages["engines"]>(),
@@ -69,7 +80,7 @@ const inputFailingCatalogue = (): VersionTwoRecordInput => ({
     touched: vi.fn<VersionTwoStages["touched"]>(),
   },
   repoRoot: absoluteRootOf("/repo"),
-  baseRevision: undefined,
+  base: { kind: "none" },
   recordsSourceFor: vi.fn<RecordsSourceFor>(),
   recordsStoreOf: vi.fn<RecordsStoreOf>(),
   recordsReader: { recordsReadingOf: vi.fn() },
@@ -85,15 +96,15 @@ const inputFailingCatalogue = (): VersionTwoRecordInput => ({
 
 describe("versionTwoRecordDebtOf", () => {
   it("gives the run's load failure and opens no records store", async () => {
-    const input = inputFailingCatalogue();
+    const input = createCatalogueFailingInput();
 
-    expect(
-      await versionTwoRecordDebtOf({
-        ...input,
-        leave: [],
-        projectCommand: PROJECT_COMMAND,
-      }),
-    ).toEqual({
+    const recorded = await versionTwoRecordDebtOf({
+      ...input,
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    expect(recorded).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
@@ -159,8 +170,8 @@ const PROJECTION_SETTINGS: NamedSettingsReading = {
   notes: [],
 };
 
-const inputWithOutOfDateProjection = (): VersionTwoRecordInput => ({
-  ...inputFailingCatalogue(),
+const createOutOfDateProjectionInput = (): VersionTwoRecordInput => ({
+  ...createCatalogueFailingInput(),
   stages: {
     catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
       outcome: "ok",
@@ -169,6 +180,14 @@ const inputWithOutOfDateProjection = (): VersionTwoRecordInput => ({
     settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
       outcome: "ok",
       value: PROJECTION_SETTINGS,
+    }),
+    base: vi
+      .fn<VersionTwoStages["base"]>()
+      .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
+    reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+      records: vi.fn<BaseReads["records"]>(),
+      renamed: vi.fn<BaseReads["renamed"]>(),
+      changes: vi.fn<BaseReads["changes"]>(),
     }),
     records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
       outcome: "ok",
@@ -311,8 +330,8 @@ const RENAME_RECORDS: RecordsReading = {
   base: { measured: "yes", placements: [DEBT_ON_BASKET] },
 };
 
-const inputAnsweringAcrossARename = (): VersionTwoRecordInput => {
-  const input = inputWithOutOfDateProjection();
+const createRenameAnsweringInput = (): VersionTwoRecordInput => {
+  const input = createOutOfDateProjectionInput();
   return {
     ...input,
     stages: {
@@ -350,7 +369,6 @@ const inputAnsweringAcrossARename = (): VersionTwoRecordInput => {
     },
     recordsSourceFor: vi.fn<RecordsSourceFor>().mockReturnValue({
       read: vi.fn().mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS }),
-      readAt: vi.fn(),
     }),
     recordsStoreOf: vi
       .fn<RecordsStoreOf>()
@@ -376,7 +394,7 @@ const inputAnsweringAcrossARename = (): VersionTwoRecordInput => {
 
 describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
   it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing and writing the count it was missing", async () => {
-    const input = inputAnsweringAcrossARename();
+    const input = createRenameAnsweringInput();
     const recorded = await versionTwoRecordDebtOf({
       ...input,
       leave: [],
@@ -420,7 +438,7 @@ describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
 
 describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () => {
   it("lowers the over-counted debt with no new finding to record, recording nothing", async () => {
-    const input = inputAnsweringAcrossARename();
+    const input = createRenameAnsweringInput();
     const counted: PlacedRecord = {
       place: DEBT_ON_BASKET.place,
       record: {
@@ -481,7 +499,7 @@ describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () 
 
 describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () => {
   it("recounts the debt against the run's touched set, removing nothing", async () => {
-    const input = inputAnsweringAcrossARename();
+    const input = createRenameAnsweringInput();
     const records: RecordsReading = {
       records: [COUNTED_DEBT],
       refused: [],
@@ -534,17 +552,123 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
   });
 });
 
+describe("versionTwoRecordDebtOf, against a given base", () => {
+  it("resolves the base it is given, follows renames from it and measures the touched set from it", async () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
+    const input = createRenameAnsweringInput();
+    const landing: ResolvedBase = {
+      measured: "yes",
+      changesSince: changesSinceCommit.value,
+      recordsAt: recordsAtCommit.value,
+      provenance: "in-history",
+    };
+    const reads: BaseReads = {
+      records: vi.fn<BaseReads["records"]>(),
+      renamed: vi.fn<BaseReads["renamed"]>(),
+      changes: vi.fn<BaseReads["changes"]>(),
+    };
+    const stages: VersionTwoStages = {
+      ...input.stages,
+      base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({ outcome: "ok", value: landing }),
+      reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(reads),
+      touched: vi
+        .fn<VersionTwoStages["touched"]>()
+        .mockReturnValue({ measured: "yes", paths: new Set() }),
+    };
+
+    await versionTwoRecordDebtOf({
+      ...input,
+      stages,
+      base: { kind: "commit", revision: "origin/main" },
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    const [[measured]] = vi.mocked(stages.touched).mock.calls;
+    expect({
+      base: vi.mocked(stages.base).mock.calls,
+      reads: vi.mocked(stages.reads).mock.calls,
+      renamed: vi.mocked(stages.renamed).mock.calls,
+      changes: measured.changes,
+    }).toEqual({
+      base: [[{ request: { kind: "commit", revision: "origin/main" } }]],
+      reads: [[{ base: landing }]],
+      renamed: [[{ renamedSinceBase: reads.renamed }]],
+      changes: reads.changes,
+    });
+  });
+});
+
+describe("versionTwoPruneDebtOf, against a given base", () => {
+  it("resolves the base it is given and measures the touched set from it", async () => {
+    const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(changesSinceCommit.outcome === "ok");
+    const recordsAtCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(recordsAtCommit.outcome === "ok");
+
+    const input = createRenameAnsweringInput();
+    const landing: ResolvedBase = {
+      measured: "yes",
+      changesSince: changesSinceCommit.value,
+      recordsAt: recordsAtCommit.value,
+      provenance: "in-history",
+    };
+    const reads: BaseReads = {
+      records: vi.fn<BaseReads["records"]>(),
+      renamed: vi.fn<BaseReads["renamed"]>(),
+      changes: vi.fn<BaseReads["changes"]>(),
+    };
+    const stages: VersionTwoStages = {
+      ...input.stages,
+      reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(reads),
+      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
+        outcome: "ok",
+        value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
+      }),
+      base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({ outcome: "ok", value: landing }),
+      touched: vi
+        .fn<VersionTwoStages["touched"]>()
+        .mockReturnValue({ measured: "yes", paths: new Set() }),
+    };
+
+    await versionTwoPruneDebtOf({
+      ...input,
+      stages,
+      base: { kind: "commit", revision: "origin/main" },
+      forfeiture: undefined,
+      projectCommand: PROJECT_COMMAND,
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+    });
+
+    const [[measured]] = vi.mocked(stages.touched).mock.calls;
+    expect({
+      base: vi.mocked(stages.base).mock.calls,
+      reads: vi.mocked(stages.reads).mock.calls,
+      changes: measured.changes,
+    }).toEqual({
+      base: [[{ request: { kind: "commit", revision: "origin/main" } }]],
+      reads: [[{ base: landing }]],
+      changes: reads.changes,
+    });
+  });
+});
+
 describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and opens no records store", async () => {
-    const input = inputWithOutOfDateProjection();
+    const input = createOutOfDateProjectionInput();
 
-    expect(
-      await versionTwoRecordDebtOf({
-        ...input,
-        leave: [],
-        projectCommand: PROJECT_COMMAND,
-      }),
-    ).toEqual({
+    const recorded = await versionTwoRecordDebtOf({
+      ...input,
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    expect(recorded).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -566,20 +690,20 @@ describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
 
 describe("versionTwoPruneDebtOf", () => {
   it("gives the run's load failure and opens no records store", async () => {
-    const input = inputFailingCatalogue();
+    const input = createCatalogueFailingInput();
 
-    expect(
-      await versionTwoPruneDebtOf({
-        ...input,
-        forfeiture: undefined,
-        projectCommand: PROJECT_COMMAND,
-        settingsText: {
-          read: vi.fn<SettingsText["read"]>(),
-          write: vi.fn<SettingsText["write"]>(),
-        },
-        excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
-      }),
-    ).toEqual({
+    const pruned = await versionTwoPruneDebtOf({
+      ...input,
+      forfeiture: undefined,
+      projectCommand: PROJECT_COMMAND,
+      settingsText: {
+        read: vi.fn<SettingsText["read"]>(),
+        write: vi.fn<SettingsText["write"]>(),
+      },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+    });
+
+    expect(pruned).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
@@ -589,7 +713,7 @@ describe("versionTwoPruneDebtOf", () => {
 
 describe("versionTwoPruneDebtOf, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and writes no records", async () => {
-    const input = inputWithOutOfDateProjection();
+    const input = createOutOfDateProjectionInput();
 
     const pruned = await versionTwoPruneDebtOf({
       ...input,
@@ -628,7 +752,7 @@ describe("versionTwoPruneDebtOf, an out-of-date projection", () => {
 
 describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () => {
   it("removes the entry from the settings file and gives it back beside the pruned debt", async () => {
-    const input = inputWithOutOfDateProjection();
+    const input = createOutOfDateProjectionInput();
     const settingsText: SettingsText = {
       read: vi
         .fn<SettingsText["read"]>()
@@ -670,7 +794,7 @@ describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () 
 
 describe("versionTwoPruneDebtOf, no-new-findings without a landing commit", () => {
   it("refuses with landing-revision-required and runs no engine", async () => {
-    const input = inputWithOutOfDateProjection();
+    const input = createOutOfDateProjectionInput();
 
     const pruned = await versionTwoPruneDebtOf({
       ...input,
@@ -690,7 +814,7 @@ describe("versionTwoPruneDebtOf, no-new-findings without a landing commit", () =
 
 describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
   it("refuses a base revision that is not a full commit SHA and runs no engine", async () => {
-    const input = inputWithOutOfDateProjection();
+    const input = createOutOfDateProjectionInput();
     const settings = vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -702,7 +826,7 @@ describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
     const recorded = await versionTwoRecordDebtOf({
       ...input,
       stages: { ...input.stages, settings },
-      baseRevision: "origin/main",
+      base: { kind: "commit", revision: "origin/main" },
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
@@ -717,15 +841,15 @@ describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
 
 describe("versionTwoAuthoriseOf", () => {
   it("gives the catalogue's load failure and reads no records", () => {
-    const input = inputFailingCatalogue();
+    const input = createCatalogueFailingInput();
 
-    expect(
-      versionTwoAuthoriseOf({
-        ...input,
-        intent: "add",
-        authorising: AUTHORISING,
-      }),
-    ).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
+    const authorised = versionTwoAuthoriseOf({
+      ...input,
+      intent: "add",
+      authorising: AUTHORISING,
+    });
+
+    expect(authorised).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
     expect(input.recordsSourceFor).not.toHaveBeenCalled();
   });
 
@@ -741,7 +865,7 @@ describe("versionTwoAuthoriseOf", () => {
       recipes: [],
       correctUses: [],
     };
-    const base = inputWithOutOfDateProjection();
+    const base = createOutOfDateProjectionInput();
     const settings = base.stages.settings({ catalogue: CATALOGUE });
     assert(settings.outcome === "ok");
     const recordsSourceFor = vi.fn<RecordsSourceFor>().mockReturnValue({
@@ -749,7 +873,6 @@ describe("versionTwoAuthoriseOf", () => {
         outcome: "failed",
         error: { kind: "not-a-records-file", file: repoPathOf("hone-records/x") },
       }),
-      readAt: vi.fn(),
     });
     versionTwoAuthoriseOf({
       ...base,
@@ -786,7 +909,9 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
   it.each(SPLIT_LANDINGS)(
     "judges the new file's site against a landing total of $landing across the changed files",
     async ({ landing, effect }) => {
-      const input = inputAnsweringAcrossARename();
+      const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+      assert(landingRevisionCommit.outcome === "ok");
+      const input = createRenameAnsweringInput();
       const counted: PlacedRecord = {
         place: DEBT_ON_BASKET.place,
         record: {
@@ -799,9 +924,8 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
         },
       };
       const records: RecordsReading = {
+        ...RENAME_RECORDS,
         records: [counted],
-        refused: [],
-        notes: [],
         base: { measured: "yes", placements: [counted] },
       };
       const settings: NamedSettingsReading = {
@@ -825,7 +949,7 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
           touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
             measured: "pinned-ancestor",
             paths: new Set([BASKET, MOVED_BASKET]),
-            landingRevision: "1234567890abcdef1234567890abcdef12345678",
+            landingRevision: landingRevisionCommit.value,
           }),
         },
         recordsReader: {
@@ -833,7 +957,7 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
             .fn<RecordsReader["recordsReadingOf"]>()
             .mockReturnValue({ outcome: "ok", value: records }),
         },
-        baseRevision: "1234567890abcdef1234567890abcdef12345678",
+        base: { kind: "commit", revision: "1234567890abcdef1234567890abcdef12345678" },
         leave: [],
         projectCommand: PROJECT_COMMAND,
       });

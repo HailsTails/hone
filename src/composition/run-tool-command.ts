@@ -1,5 +1,9 @@
 import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
-import { createDefaultGitPort, createDefaultGitTreePort } from "../infrastructure/git/git-port.ts";
+import {
+  createDefaultGitCommitPort,
+  createDefaultGitPort,
+  createDefaultGitTreePort,
+} from "../infrastructure/git/git-port.ts";
 import { createDefaultDirectoryRemovalPort } from "../infrastructure/node/file-system/directory-removal-port.ts";
 import { createDefaultFileCreationPort } from "../infrastructure/node/file-system/file-creation-port.ts";
 import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system/file-removal-port.ts";
@@ -25,7 +29,7 @@ import {
   type Subcommands,
   toolCommandOf,
 } from "./composed-command.ts";
-import { installedPortsOver } from "./installed-ports.ts";
+import { createToolPorts } from "./installed-ports.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 import { UPGRADE, VERSION_TWO_UPGRADE } from "./upgrade-command.ts";
 import {
@@ -34,12 +38,13 @@ import {
   namedSettingsCommandOf,
 } from "./version-chosen-command.ts";
 
-export const INSTALLED_PORTS: ToolPorts = installedPortsOver({
+export const INSTALLED_PORTS: ToolPorts = createToolPorts({
   path: createDefaultPathPort({}),
   fileText: createDefaultFileTextPort({}),
   modules: createDefaultModuleLoaderPort({}),
   git: createDefaultGitPort(),
   gitTree: createDefaultGitTreePort(),
+  gitCommit: createDefaultGitCommitPort(),
   directory: createDefaultDirectoryPort({}),
   fileCreation: createDefaultFileCreationPort({}),
   fileRemoval: createDefaultFileRemovalPort({}),

@@ -5,6 +5,7 @@ import type { RecordsEditor } from "../../application/ports/records/records-edit
 import type { RecordsSource } from "../../application/ports/records/records-source.ts";
 import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
+import type { BaseReads } from "../../application/run/base/base-reads.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type {
@@ -88,7 +89,7 @@ const CURRENT_ESLINT_RUN: NamedEngineRun = {
 
 const PROJECT_COMMAND = "hone project --repo /repo";
 
-const stagesHolding = (request: {
+const createHoldingStages = (request: {
   readonly records: readonly PlacedRecord[];
   readonly run: NamedEngineRun;
 }): VersionTwoStages => ({
@@ -98,6 +99,14 @@ const stagesHolding = (request: {
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
+  base: vi
+    .fn<VersionTwoStages["base"]>()
+    .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
+  reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+    records: vi.fn<BaseReads["records"]>(),
+    renamed: vi.fn<BaseReads["renamed"]>(),
+    changes: vi.fn<BaseReads["changes"]>(),
+  }),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
     outcome: "ok",
     value: {
@@ -128,7 +137,7 @@ const stagesHolding = (request: {
 
 describe("createRecordCommands", () => {
   it("projects over the found tree of the files written, giving the projected files to write and remove", async () => {
-    const stages = stagesHolding({ records: [], run: CURRENT_ESLINT_RUN });
+    const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.projections).mockResolvedValue({
       outcome: "ok",
       value: [
@@ -201,7 +210,7 @@ describe("createRecordCommands", () => {
     });
     const commands = createRecordCommands({
       reach: () => ({
-        stages: stagesHolding({ records: [carried], run: CURRENT_ESLINT_RUN }),
+        stages: createHoldingStages({ records: [carried], run: CURRENT_ESLINT_RUN }),
         recordsSourceFor: () => ({ read, readAt: vi.fn<RecordsSource["readAt"]>() }),
       }),
       repoRoot: absoluteRootOf("/repo"),
@@ -236,11 +245,96 @@ describe("createRecordCommands", () => {
     });
   });
 
+  it("asks for no base when removing carried records, reading from the base left unmeasured", async () => {
+    const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
+    const commands = createRecordCommands({
+      reach: () => ({
+        stages,
+        recordsSourceFor: () => ({
+          read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+        }),
+      }),
+      repoRoot: absoluteRootOf("/repo"),
+      recordsReader: { recordsReadingOf: vi.fn() },
+      recordsEditor: {
+        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
+        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
+        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        documentsWithRecounted: vi.fn<RecordsEditor["documentsWithRecounted"]>(),
+        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
+      },
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    await commands.removeCarried({ written: [] });
+
+    expect({
+      base: vi.mocked(stages.base).mock.calls,
+      reads: vi.mocked(stages.reads).mock.calls,
+    }).toEqual({
+      base: [[{ request: { kind: "none" } }]],
+      reads: [[{ base: { measured: "no", base: { state: "not-given" } } }]],
+    });
+  });
+
+  it("refuses to remove carried records when the found tree's settings hold debt to its count, which needs a landing revision the upgrade has none of", async () => {
+    const stages: VersionTwoStages = {
+      ...createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN }),
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...SETTINGS,
+          runSettings: {
+            reportOutput: "actionable",
+            assessment: { forfeiture: "no-new-findings" },
+          },
+        },
+      }),
+    };
+    const commands = createRecordCommands({
+      reach: () => ({
+        stages,
+        recordsSourceFor: () => ({
+          read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+        }),
+      }),
+      repoRoot: absoluteRootOf("/repo"),
+      recordsReader: { recordsReadingOf: vi.fn() },
+      recordsEditor: {
+        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
+        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
+        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        documentsWithRecounted: vi.fn<RecordsEditor["documentsWithRecounted"]>(),
+        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
+      },
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    const removed = await commands.removeCarried({ written: [] });
+
+    expect({ removed, engines: vi.mocked(stages.engines).mock.calls }).toEqual({
+      removed: {
+        outcome: "failed",
+        error: {
+          kind: "run-failed",
+          failure: { context: "shared", failure: { kind: "landing-revision-required" } },
+        },
+      },
+      engines: [],
+    });
+  });
+
   it("refuses to judge carried records when the run leaves something unmeasured, reading no records", async () => {
     const read = vi.fn<RecordsSource["read"]>();
     const commands = createRecordCommands({
       reach: () => ({
-        stages: stagesHolding({
+        stages: createHoldingStages({
           records: [],
           run: {
             ...CURRENT_ESLINT_RUN,
@@ -303,7 +397,7 @@ describe("createRecordCommands", () => {
     const documents = [{ file: recordsFile, document: { version: 2, records: [{}] } }];
     const commands = createRecordCommands({
       reach: () => ({
-        stages: stagesHolding({ records: [debt], run: CURRENT_ESLINT_RUN }),
+        stages: createHoldingStages({ records: [debt], run: CURRENT_ESLINT_RUN }),
         recordsSourceFor: () => ({
           read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
           readAt: vi.fn<RecordsSource["readAt"]>(),
@@ -347,7 +441,7 @@ describe("createRecordCommands", () => {
   });
 
   it("gives the settings edit prune-debt makes for an exclude entry matching no tracked file as a file to write, without writing it", async () => {
-    const stages = stagesHolding({ records: [], run: CURRENT_ESLINT_RUN });
+    const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.tree).mockReturnValue({
       outcome: "ok",
       value: {
@@ -408,7 +502,7 @@ describe("createRecordCommands", () => {
   it("refuses to record debt over a stale projection, naming the project command", async () => {
     const commands = createRecordCommands({
       reach: () => ({
-        stages: stagesHolding({
+        stages: createHoldingStages({
           records: [],
           run: {
             ...CURRENT_ESLINT_RUN,

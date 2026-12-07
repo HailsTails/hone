@@ -42,7 +42,7 @@ describe("an engines stage measured in a child process", () => {
     commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
     const { path } = INSTALLED_PORTS;
     const execution = createDefaultMeasurementExecutionPort();
-    const located = { installRoot, repoRoot: repo, baseRevision: undefined, path };
+    const located = { installRoot, repoRoot: repo, path };
     const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
 
     const tree = {
@@ -101,7 +101,7 @@ describe("an engines stage measured in a child process", () => {
     commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
     const { path } = INSTALLED_PORTS;
     const execution = createDefaultMeasurementExecutionPort();
-    const located = { installRoot, repoRoot: repo, baseRevision: undefined, path };
+    const located = { installRoot, repoRoot: repo, path };
     const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
 
     const measured = await engines({

@@ -6,6 +6,7 @@ import type {
 import type { FileCarveOutEntry } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import type { Commit } from "../../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -18,9 +19,6 @@ export type RecordsSplit =
 
 export type ExceptionRepository = {
   readonly read: () => Result<readonly PlacedEntry[], LoadFailure>;
-  readonly readAt: (request: {
-    readonly revision: string;
-  }) => Result<readonly StructuralExceptionEntry[], GitFailure>;
   readonly add: (request: {
     readonly entries: readonly FileCarveOutEntry[];
   }) => Result<void, LoadFailure>;
@@ -37,3 +35,13 @@ export type FoundTreeExceptions = {
 export type ExceptionRepositoryOf = (request: {
   readonly repoRoot: AbsolutePath;
 }) => ExceptionRepository;
+
+export type ExceptionBaseReader = {
+  readonly readAt: (request: {
+    readonly commit: Commit;
+  }) => Result<readonly StructuralExceptionEntry[], GitFailure>;
+};
+
+export type CreateExceptionBaseReader = (request: {
+  readonly repoRoot: AbsolutePath;
+}) => ExceptionBaseReader;

@@ -1,0 +1,77 @@
+import { assert, describe, expect, it, vi } from "vitest";
+
+import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../../../domain/repository/commit.ts";
+import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { GitPort } from "../../ports/git-port.ts";
+import { readDiffSinceCommit } from "./read-diff-since-commit.ts";
+
+describe("readDiffSinceCommit", () => {
+  it("measures the de-duplicated paths changed since the base commit", () => {
+    const sinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(sinceCommit.outcome === "ok");
+
+    const touched = readDiffSinceCommit({
+      repoRoot: absoluteRootOf("/repo"),
+      since: sinceCommit.value,
+      git: {
+        changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({
+          outcome: "ok",
+          value: [repoPathOf("a.ts"), repoPathOf("src/b.md"), repoPathOf("a.ts")],
+        }),
+      },
+    });
+
+    expect(touched).toEqual({
+      measured: "yes",
+      paths: new Set([repoPathOf("a.ts"), repoPathOf("src/b.md")]),
+    });
+  });
+
+  it("asks git for the changes since the base commit under the given root", () => {
+    const sinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(sinceCommit.outcome === "ok");
+    const changedSince = vi
+      .fn<GitPort["changedSince"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
+
+    readDiffSinceCommit({
+      repoRoot: absoluteRootOf("/repo"),
+      since: sinceCommit.value,
+      git: { changedSince },
+    });
+
+    expect(changedSince.mock.calls).toEqual([
+      [{ repoRoot: "/repo", since: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }],
+    ]);
+  });
+
+  it("is unmeasured with the commit git failed on, carrying git's own message, when git fails", () => {
+    const sinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(sinceCommit.outcome === "ok");
+
+    const touched = readDiffSinceCommit({
+      repoRoot: absoluteRootOf("/repo"),
+      since: sinceCommit.value,
+      git: {
+        changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({
+          outcome: "failed",
+          error: {
+            kind: "git-failed",
+            command: "git diff --name-only -z HEAD",
+            detail: "fatal: bad revision",
+          },
+        }),
+      },
+    });
+
+    expect(touched).toEqual({
+      measured: "no",
+      base: {
+        state: "git-failed",
+        revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+        gitMessage: "fatal: bad revision",
+      },
+    });
+  });
+});

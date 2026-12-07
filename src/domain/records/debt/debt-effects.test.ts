@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type {
   Case,
@@ -12,6 +12,7 @@ import type {
   Symptom,
   AuthorisedLocationKind,
 } from "../../language-layer/symptom-catalogue.ts";
+import { createCommit } from "../../repository/commit.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
@@ -244,15 +245,11 @@ const REQUEST: DebtEffectsRequest = {
   totals: [],
 };
 
-const PINNED_TOUCHED: DebtEffectsRequest["touched"] = {
-  measured: "pinned-ancestor",
-  paths: new Set([TOUCHED_FILE, NEW_FILE]),
-  landingRevision: "1234567890abcdef1234567890abcdef12345678",
-};
-
 describe("what record-debt does with each symptom and file the check finds", () => {
   it("records debt on a file this change left alone", () => {
-    expect(debtOutcomesOf(REQUEST)).toEqual([
+    const outcomes = debtOutcomesOf(REQUEST);
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -266,21 +263,22 @@ describe("what record-debt does with each symptom and file the check finds", () 
   it("reports a nested configuration when a file eligible for debt lies beyond the projection", () => {
     const folder = repoPathOf("src/orders");
     const unprojected = { folder, selectionFolder: repoPathOf("src"), mechanism: WALKER.name };
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: CLOCK_ADDRESS,
-            file: ORDER_FILE,
-            origin: "finding",
-            findings: 2,
-            unprojected,
-          },
-        ],
-      }),
-    ).toEqual([
+
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: ORDER_FILE,
+          origin: "finding",
+          findings: 2,
+          unprojected,
+        },
+      ],
+    });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -292,7 +290,9 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("writes nothing for debt already held on the same symptom, check and file, and says where it sits", () => {
-    expect(debtOutcomesOf({ ...REQUEST, records: [HELD_CLOCK_DEBT] })).toEqual([
+    const outcomes = debtOutcomesOf({ ...REQUEST, records: [HELD_CLOCK_DEBT] });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -305,21 +305,22 @@ describe("what record-debt does with each symptom and file the check finds", () 
 
   it("does not take Hone's debt on a symptom of the same name for a team's site", () => {
     const acme = { name: ruleSetNameOf("acme") };
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: acme,
-            address: CLOCK_ADDRESS,
-            file: ORDER_FILE,
-            origin: "finding",
-            findings: 2,
-          },
-        ],
-        records: [HELD_CLOCK_DEBT],
-      }),
-    ).toEqual([
+
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: acme,
+          address: CLOCK_ADDRESS,
+          file: ORDER_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+      ],
+      records: [HELD_CLOCK_DEBT],
+    });
+
+    expect(outcomes).toEqual([
       { ruleSet: acme, address: CLOCK_ADDRESS, file: ORDER_FILE, effect: "recorded", findings: 2 },
     ]);
   });
@@ -327,21 +328,22 @@ describe("what record-debt does with each symptom and file the check finds", () 
   it("reports nested configuration when a touched file is beyond the projection", () => {
     const folder = repoPathOf("src");
     const unprojected = { folder, selectionFolder: folder, mechanism: WALKER.name };
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: CLOCK_ADDRESS,
-            file: TOUCHED_FILE,
-            origin: "finding",
-            findings: 2,
-            unprojected,
-          },
-        ],
-      }),
-    ).toEqual([
+
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: TOUCHED_FILE,
+          origin: "finding",
+          findings: 2,
+          unprojected,
+        },
+      ],
+    });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -357,7 +359,10 @@ describe("what record-debt does with each symptom and file the check finds", () 
       ...HELD_CLOCK_DEBT,
       place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
     };
-    expect(debtOutcomesOf({ ...REQUEST, records: [HELD_CLOCK_DEBT, heldAgain] })).toEqual([
+
+    const outcomes = debtOutcomesOf({ ...REQUEST, records: [HELD_CLOCK_DEBT, heldAgain] });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -369,28 +374,28 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("holds a whole-symptom debt to its symptom and a one-check debt to its check", () => {
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "claimed-type",
-            file: ORDER_FILE,
-            origin: "finding",
-            findings: 2,
-          },
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "claimed-type#cast-expressions",
-            file: ORDER_FILE,
-            origin: "finding",
-            findings: 2,
-          },
-        ],
-        records: [HELD_WHOLE_SYMPTOM_DEBT],
-      }),
-    ).toEqual([
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: "claimed-type",
+          file: ORDER_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: "claimed-type#cast-expressions",
+          file: ORDER_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+      ],
+      records: [HELD_WHOLE_SYMPTOM_DEBT],
+    });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: "claimed-type",
@@ -409,21 +414,21 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("does not take another file's debt, or another check's, for this one", () => {
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "claimed-type#cast-expressions",
-            file: LEFT_FILE,
-            origin: "finding",
-            findings: 2,
-          },
-        ],
-        records: [HELD_CAST_DEBT],
-      }),
-    ).toEqual([
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: "claimed-type#cast-expressions",
+          file: LEFT_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+      ],
+      records: [HELD_CAST_DEBT],
+    });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: "claimed-type#cast-expressions",
@@ -435,21 +440,21 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("leaves a file under a --leave path, naming the path", () => {
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: CLOCK_ADDRESS,
-            file: LEFT_FILE,
-            origin: "finding",
-            findings: 2,
-          },
-        ],
-        leave: [LEFT_FOLDER],
-      }),
-    ).toEqual([
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: LEFT_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+      ],
+      leave: [LEFT_FOLDER],
+    });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -461,21 +466,21 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("leaves a file that is exactly a --leave path", () => {
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: CLOCK_ADDRESS,
-            file: ORDER_FILE,
-            origin: "finding",
-            findings: 2,
-          },
-        ],
-        leave: [ORDER_FILE],
-      }),
-    ).toEqual([
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: ORDER_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+      ],
+      leave: [ORDER_FILE],
+    });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -487,20 +492,20 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("does not record debt on a file this change changed, since the run would forfeit it", () => {
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: CLOCK_ADDRESS,
-            file: TOUCHED_FILE,
-            origin: "finding",
-            findings: 2,
-          },
-        ],
-      }),
-    ).toEqual([
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: TOUCHED_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+      ],
+    });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -512,6 +517,8 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("refuses every new site of a check under no-new-findings when its total across the changed files would rise above landing", () => {
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
     const request: DebtEffectsRequest = {
       ...REQUEST,
       sites: [
@@ -530,7 +537,11 @@ describe("what record-debt does with each symptom and file the check finds", () 
           findings: 1,
         },
       ],
-      touched: PINNED_TOUCHED,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([TOUCHED_FILE, NEW_FILE]),
+        landingRevision: landingRevisionCommit.value,
+      },
       totals: [{ check: CLOCK_ADDRESS, landing: 2, observed: 3, files: [TOUCHED_FILE, NEW_FILE] }],
     };
 
@@ -555,6 +566,8 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("writes the sites of a split under no-new-findings when the check's total across the changed files stays at landing", () => {
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
     const request: DebtEffectsRequest = {
       ...REQUEST,
       sites: [
@@ -573,7 +586,11 @@ describe("what record-debt does with each symptom and file the check finds", () 
           findings: 1,
         },
       ],
-      touched: PINNED_TOUCHED,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([TOUCHED_FILE, NEW_FILE]),
+        landingRevision: landingRevisionCommit.value,
+      },
       totals: [{ check: CLOCK_ADDRESS, landing: 3, observed: 3, files: [TOUCHED_FILE, NEW_FILE] }],
     };
 
@@ -598,6 +615,8 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("refuses a changed file's site under no-new-findings when the check's landing total is unknown or the site holds a whole symptom", () => {
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
     const request: DebtEffectsRequest = {
       ...REQUEST,
       sites: [
@@ -616,7 +635,11 @@ describe("what record-debt does with each symptom and file the check finds", () 
           findings: 1,
         },
       ],
-      touched: PINNED_TOUCHED,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([TOUCHED_FILE, NEW_FILE]),
+        landingRevision: landingRevisionCommit.value,
+      },
       totals: [{ check: CLOCK_ADDRESS, landing: undefined, observed: 1, files: [TOUCHED_FILE] }],
     };
 
@@ -641,7 +664,16 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("records a new check's site on a file the change left alone under no-new-findings", () => {
-    const request: DebtEffectsRequest = { ...REQUEST, touched: PINNED_TOUCHED };
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
+    const request: DebtEffectsRequest = {
+      ...REQUEST,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([TOUCHED_FILE, NEW_FILE]),
+        landingRevision: landingRevisionCommit.value,
+      },
+    };
 
     const outcomes = debtOutcomesOf(request);
 
@@ -657,20 +689,20 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("does not record debt on a file this change created, since the run would forfeit it", () => {
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: CLOCK_ADDRESS,
-            file: NEW_FILE,
-            origin: "finding",
-            findings: 2,
-          },
-        ],
-      }),
-    ).toEqual([
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: NEW_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+      ],
+    });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -682,20 +714,20 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("says a touched file's debt came from a native exception when no finding stands there", () => {
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: CLOCK_ADDRESS,
-            file: TOUCHED_FILE,
-            origin: "native-exception",
-            findings: 0,
-          },
-        ],
-      }),
-    ).toEqual([
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: TOUCHED_FILE,
+          origin: "native-exception",
+          findings: 0,
+        },
+      ],
+    });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -707,21 +739,21 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("records debt on a file this change changed when another run assesses forfeiture", () => {
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        sites: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: CLOCK_ADDRESS,
-            file: TOUCHED_FILE,
-            origin: "finding",
-            findings: 2,
-          },
-        ],
-        touched: { measured: "elsewhere" },
-      }),
-    ).toEqual([
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: CLOCK_ADDRESS,
+          file: TOUCHED_FILE,
+          origin: "finding",
+          findings: 2,
+        },
+      ],
+      touched: { measured: "elsewhere" },
+    });
+
+    expect(outcomes).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: CLOCK_ADDRESS,
@@ -733,15 +765,15 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("gives a finding no debt can be written for its own line, ordered by file with the rest", () => {
-    expect(
-      debtOutcomesOf({
-        ...REQUEST,
-        unrecordable: [
-          { address: "CD-99#nowhere", file: LEFT_FILE, because: { kind: "no-check" } },
-          { address: "CD-98#nowhere", file: ORDER_FILE, because: { kind: "no-check" } },
-        ],
-      }),
-    ).toEqual([
+    const outcomes = debtOutcomesOf({
+      ...REQUEST,
+      unrecordable: [
+        { address: "CD-99#nowhere", file: LEFT_FILE, because: { kind: "no-check" } },
+        { address: "CD-98#nowhere", file: ORDER_FILE, because: { kind: "no-check" } },
+      ],
+    });
+
+    expect(outcomes).toEqual([
       {
         address: "CD-99#nowhere",
         file: LEFT_FILE,

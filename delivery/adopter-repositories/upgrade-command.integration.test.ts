@@ -13,7 +13,7 @@ import { createDiskSelectionRepository } from "../../src/composition/selection-r
 import type { Subcommand } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import { shownPathOfRepository } from "../../src/infrastructure/command-line/installation/shown-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { createDefaultExceptionRepositoryOf } from "../../src/infrastructure/discipline-exceptions-folder/exception-layout.ts";
+import { createDefaultExceptionRepository } from "../../src/infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { eslintRunnerModuleOver } from "../../src/infrastructure/engines/eslint/runner/eslint-runner-module.ts";
 import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
@@ -200,7 +200,7 @@ const runCommandIn = async (request: {
     fileText,
     modules: createDefaultModuleLoaderPort({}),
     git: createDefaultGitPort(),
-    exceptionRepositoryOf: createDefaultExceptionRepositoryOf(),
+    exceptionRepositoryOf: createDefaultExceptionRepository(),
     exceptionEntryParser,
     selectionRepositoryOf: createDiskSelectionRepository,
     shownPathOfRepository,

@@ -16,7 +16,6 @@ describe("createDefaultMeasurementExecutionPort", () => {
       installRoot,
       repoRoot: absolutePathSchema.parse("/absent-repository"),
       moduleExtension: ".ts",
-      baseRevision: undefined,
     });
 
     const runs = await engines({ tree: { tracked: [], declaredConfigRoots: [] } });

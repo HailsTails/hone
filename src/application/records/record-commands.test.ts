@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   AttributedCheckException,
@@ -31,6 +31,7 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordsEdit } from "../../domain/records/hone-records/records-edit.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -1046,12 +1047,14 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes a changed file's debt under no-new-findings only while its check's total across the changed files stays at landing", () => {
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
     const { apply, store } = storeOf();
     const recordsEditor = editorAdding({ added: [WEBHOOK_DEBT_DOCUMENT] });
     const pinned: TouchedSet = {
       measured: "pinned-ancestor",
       paths: new Set([TOUCHED_FILE, NEW_FILE]),
-      landingRevision: "1234567890abcdef1234567890abcdef12345678",
+      landingRevision: landingRevisionCommit.value,
     };
     const run: RecordDebtRequest = {
       ...request,
@@ -1349,6 +1352,89 @@ describe("hone record-debt over a run's unanswered findings", () => {
       error: { kind: "git-failed", detail: "bad revision" },
     });
     expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("fails naming the revision that shares no history with HEAD", () => {
+    const { apply, store } = storeOf();
+
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor: editorAdding({ added: [] }),
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: {
+        ...request,
+        touched: { measured: "no", base: { state: "without-merge-base", revision: "origin/main" } },
+      },
+    });
+
+    expect({ recorded, stored: apply.mock.calls }).toEqual({
+      recorded: {
+        outcome: "failed",
+        error: { kind: "revision-without-merge-base", revision: "origin/main" },
+      },
+      stored: [],
+    });
+  });
+
+  it("fails asking for a base when the run was given none", () => {
+    const { apply, store } = storeOf();
+
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor: editorAdding({ added: [] }),
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: { ...request, touched: { measured: "no", base: { state: "not-given" } } },
+    });
+
+    expect({ recorded, stored: apply.mock.calls }).toEqual({
+      recorded: { outcome: "failed", error: { kind: "base-required" } },
+      stored: [],
+    });
+  });
+
+  it("fails naming the landing commit when it is outside HEAD's history", () => {
+    const landingCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingCommit.outcome === "ok");
+    const { apply, store } = storeOf();
+
+    const recorded = recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor: editorAdding({ added: [] }),
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: {
+        ...request,
+        touched: {
+          measured: "no",
+          base: { state: "landing-outside-history", revision: landingCommit.value },
+        },
+      },
+    });
+
+    expect({ recorded, stored: apply.mock.calls }).toEqual({
+      recorded: {
+        outcome: "failed",
+        error: {
+          kind: "landing-outside-history",
+          revision: "1234567890abcdef1234567890abcdef12345678",
+        },
+      },
+      stored: [],
+    });
   });
 
   it("fails, without writing, when hone-records holds a file it cannot read as records", () => {

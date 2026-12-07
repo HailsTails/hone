@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { createCheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type {
@@ -28,6 +28,7 @@ import type {
   SymptomReach,
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -1256,17 +1257,24 @@ describe("namedRunReportOf, the selection and the settings", () => {
 });
 
 it("reports unavailable landing records in the no-new-findings assessment", () => {
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+
   const request: RunReportRequest = {
     ...REQUEST,
     answer: answerCountedFindings,
-    touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "pinned" },
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: landingCommit.value,
+    },
     records: { ...REQUEST.records, base: { measured: "no", base: { state: "not-given" } } },
   };
 
   const report = namedRunReportOf(request);
 
   expect(report).toMatchObject({
-    debtComparison: { revision: "pinned", issues: [{ kind: "base-unavailable" }] },
+    debtComparison: { revision: landingCommit.value, issues: [{ kind: "base-unavailable" }] },
   });
 });
 
@@ -1290,10 +1298,9 @@ const CAST_LOCATION_IN_A: PlacedRecord = {
   },
 };
 
-const COUNTED_CAST_IN_A: RunReportRequest = {
+const COUNTED_CAST_IN_A: Omit<RunReportRequest, "touched"> = {
   ...REQUEST,
   answer: answerCountedFindings,
-  touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "pinned" },
   changed: new Set([FILE_A]),
   tracked: [FILE_A],
   selection: SELECTS_CAST,
@@ -1301,8 +1308,16 @@ const COUNTED_CAST_IN_A: RunReportRequest = {
 };
 
 it("totals a changed file's finding held only by the proposal against a landing total of zero", () => {
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+
   const request: RunReportRequest = {
     ...COUNTED_CAST_IN_A,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([FILE_A]),
+      landingRevision: landingCommit.value,
+    },
     records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
   };
 
@@ -1321,8 +1336,16 @@ it("totals a changed file's finding held only by the proposal against a landing 
 });
 
 it("leaves out of the totals a finding answered by a landing location", () => {
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+
   const request: RunReportRequest = {
     ...COUNTED_CAST_IN_A,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([FILE_A]),
+      landingRevision: landingCommit.value,
+    },
     records: {
       ...NO_RECORDS,
       records: [CAST_LOCATION_IN_A],
@@ -1340,6 +1363,9 @@ it("leaves out of the totals a finding answered by a landing location", () => {
 });
 
 it("refuses unmeasured files in the engine's verified scope and stale projection", () => {
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+
   const config = repoPathOf("tsconfig.json");
   const output = repoPathOf("hone.eslint.d.mts");
   const run: NamedEngineRun = {
@@ -1355,7 +1381,11 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
   const request: RunReportRequest = {
     ...REQUEST,
     answer: answerCountedFindings,
-    touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "pinned" },
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: landingCommit.value,
+    },
     changed: new Set([FILE_A, FILE_B, config, output]),
     tracked: [FILE_A, FILE_B, config, output],
     selection: SELECTS_CAST,
@@ -1374,10 +1404,17 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
 });
 
 it("refuses a counted report when a child run did not report candidate scope", () => {
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+
   const report = namedRunReportOf({
     ...REQUEST,
     answer: answerCountedFindings,
-    touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "pinned" },
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: landingCommit.value,
+    },
     tracked: [FILE_A],
     selection: SELECTS_CAST,
     runs: [

@@ -2,17 +2,23 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitTreePort } from "../application/ports/git-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
+import type { BaseReads } from "../application/run/base/base-reads.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { repoRootOf, repositoryLocatedOf, stagesOverRepository } from "./version-two-repository.ts";
-import type { StagesOver } from "./version-two-stages.ts";
+import {
+  repoRootOf,
+  repositoryLocatedOf,
+  createRepositoryStages,
+} from "./version-two-repository.ts";
+import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
 
 const memory: { readonly fileText: FileTextPort; readonly directory: DirectoryPort } = {
   fileText: {
@@ -50,14 +56,18 @@ const UNRESOLVABLE_PATH: PathPort = {
 
 describe("repoRootOf", () => {
   it("resolves --repo against the working directory", () => {
-    expect(repoRootOf({ path: PATH, repo: "shop" })).toEqual({
+    const root = repoRootOf({ path: PATH, repo: "shop" });
+
+    expect(root).toEqual({
       outcome: "ok",
       value: "/work/shop",
     });
   });
 
   it("is an arguments-invalid failure naming --repo when it resolves to no absolute path", () => {
-    expect(repoRootOf({ path: UNRESOLVABLE_PATH, repo: "shop" })).toEqual({
+    const root = repoRootOf({ path: UNRESOLVABLE_PATH, repo: "shop" });
+
+    expect(root).toEqual({
       outcome: "failed",
       error: { kind: "arguments-invalid", detail: "--repo shop resolves to no absolute path" },
     });
@@ -66,31 +76,32 @@ describe("repoRootOf", () => {
 
 describe("repositoryLocatedOf", () => {
   it("gives the repository root and the install the command runs from", () => {
-    expect(repositoryLocatedOf({ path: PATH, moduleUrl: MODULE_URL, repo: "/repo" })).toEqual({
+    const located = repositoryLocatedOf({ path: PATH, moduleUrl: MODULE_URL, repo: "/repo" });
+
+    expect(located).toEqual({
       outcome: "ok",
       value: { repoRoot: "/repo", installRoot: "/install" },
     });
   });
 
   it("fails as the install-root failure when the command was not started from a file", () => {
-    expect(
-      repositoryLocatedOf({
-        path: PATH,
-        moduleUrl: "https://example.com/tool-command.js",
-        repo: "/repo",
-      }),
-    ).toMatchObject({
+    const located = repositoryLocatedOf({
+      path: PATH,
+      moduleUrl: "https://example.com/tool-command.js",
+      repo: "/repo",
+    });
+
+    expect(located).toMatchObject({
       outcome: "failed",
       error: { kind: "install-root-unresolvable" },
     });
   });
 });
 
-const commandRequestWithSpies = (): VersionOneCommandRequest => ({
+const createCommandRequestWithSpies = (): VersionOneCommandRequest => ({
   git: {
     trackedPaths: vi.fn<VersionOneCommandRequest["git"]["trackedPaths"]>(),
     changedSince: vi.fn<VersionOneCommandRequest["git"]["changedSince"]>(),
-    contentInBase: vi.fn<VersionOneCommandRequest["git"]["contentInBase"]>(),
     textInBase: vi.fn<VersionOneCommandRequest["git"]["textInBase"]>(),
     renamedSince: vi.fn<VersionOneCommandRequest["git"]["renamedSince"]>(),
   },
@@ -111,28 +122,37 @@ const commandRequestWithSpies = (): VersionOneCommandRequest => ({
   moduleUrl: MODULE_URL,
 });
 
-describe("stagesOverRepository", () => {
-  it("builds the stages over the command's ports, the located repository and the base revision given", () => {
-    const stages: VersionTwoStages = {
+describe("createRepositoryStages", () => {
+  it("builds the stages over the command's ports and the located repository", () => {
+    const stages: RepositoryStages = {
       catalogue: vi.fn<VersionTwoStages["catalogue"]>(),
       settings: vi.fn<VersionTwoStages["settings"]>(),
+      reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+        records: vi.fn<BaseReads["records"]>(),
+        renamed: vi.fn<BaseReads["renamed"]>(),
+        changes: vi.fn<BaseReads["changes"]>(),
+      }),
       records: vi.fn<VersionTwoStages["records"]>(),
       tree: vi.fn<VersionTwoStages["tree"]>(),
       engines: vi.fn<VersionTwoStages["engines"]>(),
       projections: vi.fn<VersionTwoStages["projections"]>(),
-      renamed: vi
-        .fn<VersionTwoStages["renamed"]>()
-        .mockReturnValue({ measured: "yes", renamed: new Map() }),
+      renamed: vi.fn<VersionTwoStages["renamed"]>(),
       touched: vi.fn<VersionTwoStages["touched"]>(),
     };
     const stagesOver = vi.fn<StagesOver>().mockReturnValue(stages);
-    const command = commandRequestWithSpies();
-    const gitTree: GitTreePort = { pathsAt: () => ({ outcome: "ok", value: [] }) };
+    const command = createCommandRequestWithSpies();
+    const gitTree: GitTreePort = { pathsAt: vi.fn<GitTreePort["pathsAt"]>() };
     const recordsSourceOf = vi.fn<RecordsSourceOf>();
-    const built = stagesOverRepository({
+    const gitCommit: GitCommitPort = {
+      readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+      readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+    };
+
+    const built = createRepositoryStages({
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
+        gitCommit,
         gitTree,
         directory: memory.directory,
         recordsSourceOf,
@@ -141,23 +161,57 @@ describe("stagesOverRepository", () => {
       },
       moduleUrl: MODULE_URL,
       located: { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") },
-      baseRevision: "origin/main",
     });
-    expect(built).toBe(stages);
-    expect(stagesOver).toHaveBeenCalledWith({
-      ports: expect.objectContaining({
-        gitTree,
+
+    expect({ built, over: stagesOver.mock.calls }).toEqual({
+      built: { ...stages, base: expect.any(Function) },
+      over: [
+        [
+          {
+            ports: expect.objectContaining({
+              gitCommit,
+              gitTree,
+              recordsSourceOf,
+              git: command.git,
+            }),
+            locations: { repoRoot: "/repo", installRoot: "/install", moduleExtension: ".ts" },
+          },
+        ],
+      ],
+    });
+  });
+
+  it("resolves the base through the commit port, under the located repository", () => {
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+    });
+    const built = createRepositoryStages({
+      ports: {
+        ...createCommandRequestWithSpies(),
+        namedEngine: { load: vi.fn() },
+        gitCommit: { readCommit, readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>() },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: memory.directory,
-        recordsSourceOf,
-        fileText: memory.fileText,
-        git: command.git,
-      }),
-      locations: {
-        repoRoot: "/repo",
-        installRoot: "/install",
-        moduleExtension: ".ts",
-        baseRevision: "origin/main",
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: vi.fn<StagesOver>(),
       },
+      moduleUrl: MODULE_URL,
+      located: { repoRoot: absoluteRootOf("/repo"), installRoot: absoluteRootOf("/install") },
+    });
+
+    const base = built.base({ request: { kind: "commit", revision: "origin/main" } });
+
+    expect({ base, readCommit: readCommit.mock.calls }).toEqual({
+      base: {
+        outcome: "ok",
+        value: {
+          measured: "no",
+          base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+        },
+      },
+      readCommit: [[{ repoRoot: "/repo", revision: "origin/main" }]],
     });
   });
 });

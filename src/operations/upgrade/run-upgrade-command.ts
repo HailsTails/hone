@@ -40,11 +40,7 @@ import type {
   VersionOneTeamLayoutsOf,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
-import {
-  versionTwoInputsOf,
-  type VersionTwoRun,
-  versionTwoRunOver,
-} from "../../application/run/version-two-run.ts";
+import type { VersionTwoRun } from "../../application/run/version-two-run.ts";
 import {
   type PlannedProjectionPorts,
   plannedProjectionOf,
@@ -88,6 +84,7 @@ import {
   createRecordCommands,
   type FoundTreeReach,
   type RecordCommandsRequest,
+  runOverFoundTree,
 } from "./record-commands.ts";
 
 export type UpgradePorts = PlannedProjectionPorts & {
@@ -144,7 +141,7 @@ const stoppedByLoad = (request: { readonly failure: LoadFailure }): Result<never
   error: { stopped: "load-failed", failure: request.failure },
 });
 
-const checkRequestOf = (request: UpgradeInput): Result<VersionOneCheckInput, LoadFailure> => {
+const createCheckRequest = (request: UpgradeInput): Result<VersionOneCheckInput, LoadFailure> => {
   const { command } = request;
   const { repoRoot, installRoot } = request.located;
   const { fileText, path } = command;
@@ -159,7 +156,6 @@ const checkRequestOf = (request: UpgradeInput): Result<VersionOneCheckInput, Loa
       repoRoot,
       installRoot,
       moduleExtension,
-      baseRevision: undefined,
       assessment: configured.value.assessment,
       fileText,
       modules: command.modules,
@@ -180,7 +176,7 @@ const checkRequestOf = (request: UpgradeInput): Result<VersionOneCheckInput, Loa
 
 const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
   const { command, located } = request;
-  const check = checkRequestOf(request);
+  const check = createCheckRequest(request);
   if (check.outcome === "failed") {
     return stoppedByLoad({ failure: check.error });
   }
@@ -247,21 +243,12 @@ const projectionFilesFor = (request: UpgradeInput): ProjectionFilesOf =>
     namedEngine: request.ports.namedEngine,
   });
 
-const versionTwoRunFor = async (request: {
+const runFoundTreeVersionTwo = async (request: {
   readonly reach: RecordCommandsRequest["reach"];
   readonly proofWritten: ProofWritten;
 }): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
   const { stages } = request.reach(request.proofWritten);
-  const inputs = versionTwoInputsOf({ stages });
-  if (inputs.outcome === "failed") return inputs;
-  return versionTwoRunOver({
-    stages,
-    inputs: inputs.value,
-    plan: {
-      ...inputs.value.settings.runSettings,
-      measuring: "when-debt-held",
-    },
-  });
+  return runOverFoundTree({ stages, measuring: "when-debt-held" });
 };
 
 const createReachOverLayout =
@@ -386,7 +373,7 @@ const proofRequestOf = (
     }),
     runs: request.proofRunsOf({
       versionOne: before.report,
-      versionTwo: (proofWritten) => versionTwoRunFor({ reach, proofWritten }),
+      versionTwo: (proofWritten) => runFoundTreeVersionTwo({ reach, proofWritten }),
       pointers: request.pointers,
     }),
     recordCommands: createUpgradeRecordCommands({ ...request, reach }),

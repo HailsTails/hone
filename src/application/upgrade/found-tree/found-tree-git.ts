@@ -1,9 +1,11 @@
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
-import type { BaseFileText, GitContentQuery, GitPort } from "../../ports/git-port.ts";
+import type { GitPort } from "../../ports/git-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
+import type { FoundTreeFileText, FoundTreeTextPort } from "../../ports/upgrade/found-tree-text.ts";
 
 export type FoundTreeChanges = {
   readonly written: readonly RepoPath[];
@@ -15,19 +17,18 @@ type TreeReach = {
   readonly path: PathPort;
 };
 
-const locationOf = (request: TreeReach & { readonly query: GitContentQuery }): string =>
-  request.path.join({ segments: [request.query.repoRoot, request.query.file] });
+type TextQuery = { readonly repoRoot: AbsolutePath; readonly file: RepoPath };
 
-const textInTreeOf = (
-  request: TreeReach & { readonly query: GitContentQuery },
-): Result<BaseFileText, GitFailure> => {
-  const path = locationOf(request);
+const readTextInTree = (
+  request: TreeReach & { readonly query: TextQuery },
+): Result<FoundTreeFileText, GitFailure> => {
+  const path = request.path.join({ segments: [request.query.repoRoot, request.query.file] });
   if (request.fileText.exists({ path }) === "absent") {
-    return { outcome: "ok", value: { presence: "absent-from-base" } };
+    return { outcome: "ok", value: { presence: "absent-from-tree" } };
   }
   const read = request.fileText.read({ path });
   return read.outcome === "ok"
-    ? { outcome: "ok", value: { presence: "present-in-base", text: read.value } }
+    ? { outcome: "ok", value: { presence: "present-in-tree", text: read.value } }
     : {
         outcome: "failed",
         error: {
@@ -50,23 +51,17 @@ const mapTrackedToUpgraded = (
   return { outcome: "ok", value: [...new Set([...kept, ...request.written])] };
 };
 
-export const foundTreeGitOf = (
-  request: { readonly git: GitPort } & FoundTreeChanges & TreeReach,
-): GitPort => ({
+export const createFoundTreeGit = (
+  request: { readonly git: Pick<GitPort, "trackedPaths"> } & FoundTreeChanges,
+): Pick<GitPort, "trackedPaths"> => ({
   trackedPaths: (query) =>
     mapTrackedToUpgraded({
       tracked: request.git.trackedPaths(query),
       written: request.written,
       removed: request.removed,
     }),
-  changedSince: () => ({ outcome: "ok", value: [] }),
-  contentInBase: (query) => ({
-    outcome: "ok",
-    value:
-      request.fileText.exists({ path: locationOf({ ...request, query }) }) === "present"
-        ? "present-in-base"
-        : "absent-from-base",
-  }),
-  textInBase: (query) => textInTreeOf({ ...request, query }),
-  renamedSince: () => ({ outcome: "ok", value: new Map() }),
+});
+
+export const createFoundTreeText = (request: TreeReach): FoundTreeTextPort => ({
+  readText: (query) => readTextInTree({ ...request, query }),
 });

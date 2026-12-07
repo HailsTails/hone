@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { LoadedEngine, NamedEnginePort } from "../application/ports/engine/engine-port.ts";
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
@@ -25,7 +26,9 @@ import type {
 } from "../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading, SymptomReach } from "../domain/records/hone-records/hone-record.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
@@ -35,11 +38,12 @@ import { createSettingsSources } from "../infrastructure/hone-config-file/settin
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
+  createBaseStage,
   createChildMeasuredStagesOver,
   mapEngineStageToEnginesRequest,
   type VersionTwoLocations,
   type VersionTwoPorts,
-  versionTwoStagesOver,
+  createVersionTwoStages,
 } from "./version-two-stages.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -338,44 +342,39 @@ const NOTHING_PRESENT: Pick<FileTextPort, "exists" | "read"> = {
   }),
 };
 
-const gitListing = (request: { readonly tracked: GitPort["trackedPaths"] }): GitPort => ({
+const createGitListing = (request: { readonly tracked: GitPort["trackedPaths"] }): GitPort => ({
   trackedPaths: request.tracked,
   changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({ outcome: "ok", value: [] }),
-  contentInBase: vi.fn<GitPort["contentInBase"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi
     .fn<GitPort["renamedSince"]>()
     .mockReturnValue({ outcome: "ok", value: new Map() }),
 });
 
-const portsOver = (request: { readonly git: GitPort }): VersionTwoPorts => ({
+const createVersionTwoPorts = (request: { readonly git: GitPort }): VersionTwoPorts => ({
   fileText: { ...NOTHING_PRESENT, write: vi.fn<FileTextPort["write"]>() },
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
   namedEngine: { load: vi.fn() },
   modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
   git: request.git,
+  gitCommit: {
+    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+  },
   gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
   directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
   recordsSourceOf: createRecordsFolder,
   settingsSourcesOf: createSettingsSources,
 });
 
-const GIT_LISTING_NOTHING = gitListing({
+const GIT_LISTING_NOTHING = createGitListing({
   tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: [] }),
 });
 
-const stagesOver = (request: {
-  readonly git: GitPort;
-  readonly baseRevision: string | undefined;
-}) =>
-  versionTwoStagesOver({
-    ports: portsOver(request),
-    locations: {
-      repoRoot: REPO,
-      installRoot: INSTALL,
-      moduleExtension: ".ts",
-      baseRevision: request.baseRevision,
-    },
+const createStagesOverGit = (request: { readonly git: GitPort }) =>
+  createVersionTwoStages({
+    ports: createVersionTwoPorts(request),
+    locations: { repoRoot: REPO, installRoot: INSTALL, moduleExtension: ".ts" },
   });
 
 const SETTINGS: NamedSettingsReading = {
@@ -452,7 +451,7 @@ describe("mapEngineStageToEnginesRequest", () => {
   });
 });
 
-describe("versionTwoStagesOver", () => {
+describe("createVersionTwoStages", () => {
   it("names Walker when its check fails over the tracked TypeScript file", async () => {
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
@@ -466,13 +465,12 @@ describe("versionTwoStagesOver", () => {
       outcome: "ok",
       value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
-    const stages = versionTwoStagesOver({
-      ports: { ...portsOver({ git: GIT_LISTING_NOTHING }), namedEngine: { load } },
+    const stages = createVersionTwoStages({
+      ports: { ...createVersionTwoPorts({ git: GIT_LISTING_NOTHING }), namedEngine: { load } },
       locations: {
         repoRoot: REPO,
         installRoot: INSTALL,
         moduleExtension: ".ts",
-        baseRevision: undefined,
       },
     });
 
@@ -520,7 +518,9 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("fails as a catalogue not read, absent, when the install holds nothing", () => {
-    expect(stagesOver({ git: GIT_LISTING_NOTHING, baseRevision: undefined }).catalogue()).toEqual({
+    const catalogue = createStagesOverGit({ git: GIT_LISTING_NOTHING }).catalogue();
+
+    expect(catalogue).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -534,18 +534,18 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("fails as config absent when the repository holds no hone.config.json", () => {
-    expect(
-      stagesOver({ git: GIT_LISTING_NOTHING, baseRevision: undefined }).settings({
-        catalogue: REPORT_CATALOGUE,
-      }),
-    ).toEqual({
+    const settings = createStagesOverGit({ git: GIT_LISTING_NOTHING }).settings({
+      catalogue: REPORT_CATALOGUE,
+    });
+
+    expect(settings).toEqual({
       outcome: "failed",
       error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
   });
 
   it("reads the settings through the settings sources it is handed, over the repository and install", () => {
-    const ports = portsOver({ git: GIT_LISTING_NOTHING });
+    const ports = createVersionTwoPorts({ git: GIT_LISTING_NOTHING });
     const settingsSourcesOf = vi.fn<SettingsSourcesOf>().mockReturnValue({
       settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
         outcome: "failed",
@@ -554,16 +554,18 @@ describe("versionTwoStagesOver", () => {
       ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
       catalogue: vi.fn<SettingsSources["catalogue"]>(),
     });
-    const stages = versionTwoStagesOver({
+    const stages = createVersionTwoStages({
       ports: { ...ports, settingsSourcesOf },
       locations: {
         repoRoot: REPO,
         installRoot: INSTALL,
         moduleExtension: ".ts",
-        baseRevision: undefined,
       },
     });
-    expect(stages.settings({ catalogue: REPORT_CATALOGUE })).toEqual({
+
+    const settings = stages.settings({ catalogue: REPORT_CATALOGUE });
+
+    expect(settings).toEqual({
       outcome: "failed",
       error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
@@ -579,11 +581,12 @@ describe("versionTwoStagesOver", () => {
   });
 
   it("reads no records, and says no base revision was given, when the repository holds no hone-records folder and none was passed", () => {
-    expect(
-      stagesOver({ git: GIT_LISTING_NOTHING, baseRevision: undefined }).records({
-        catalogue: REPORT_CATALOGUE,
-      }),
-    ).toEqual({
+    const stages = createStagesOverGit({ git: GIT_LISTING_NOTHING });
+    const reads = stages.reads({ base: { measured: "no", base: { state: "not-given" } } });
+
+    const records = stages.records({ catalogue: REPORT_CATALOGUE, recordsAtBase: reads.records });
+
+    expect(records).toEqual({
       outcome: "ok",
       value: {
         records: [],
@@ -594,16 +597,51 @@ describe("versionTwoStagesOver", () => {
     });
   });
 
+  it("reads the records at the commit the base names for its records", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const base: ResolvedBase = {
+      measured: "yes",
+      changesSince: baseCommit.value,
+      recordsAt: baseCommit.value,
+      provenance: "branch-point",
+    };
+    const ports = createVersionTwoPorts({ git: GIT_LISTING_NOTHING });
+    const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] });
+    const stages = createVersionTwoStages({
+      ports: { ...ports, gitTree: { pathsAt } },
+      locations: { repoRoot: REPO, installRoot: INSTALL, moduleExtension: ".ts" },
+    });
+
+    const reads = stages.reads({ base });
+
+    const records = stages.records({ catalogue: REPORT_CATALOGUE, recordsAtBase: reads.records });
+
+    expect({ records, pathsAt: pathsAt.mock.calls }).toEqual({
+      records: {
+        outcome: "ok",
+        value: {
+          records: [],
+          refused: [],
+          notes: [],
+          base: { measured: "yes", placements: [] },
+        },
+      },
+      pathsAt: [[{ repoRoot: REPO, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
+    });
+  });
+
   it("fails as a git failure when git cannot list the tracked files", () => {
-    const failing = gitListing({
+    const failing = createGitListing({
       tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
         outcome: "failed",
         error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
       }),
     });
-    expect(
-      stagesOver({ git: failing, baseRevision: undefined }).tree({ settings: SETTINGS }),
-    ).toEqual({
+
+    const tree = createStagesOverGit({ git: failing }).tree({ settings: SETTINGS });
+
+    expect(tree).toEqual({
       outcome: "failed",
       error: {
         context: "shared",
@@ -612,8 +650,16 @@ describe("versionTwoStagesOver", () => {
     });
   });
 
-  it("asks git once for the renames since the base revision", () => {
-    const git = gitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+  it("asks git once for the renames since the commit the base measures changes from", () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const base: ResolvedBase = {
+      measured: "yes",
+      changesSince: baseCommit.value,
+      recordsAt: baseCommit.value,
+      provenance: "branch-point",
+    };
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
     vi.mocked(git.renamedSince).mockReturnValue({
       outcome: "ok",
       value: new Map([
@@ -623,7 +669,12 @@ describe("versionTwoStagesOver", () => {
         ],
       ]),
     });
-    expect(stagesOver({ git, baseRevision: "origin/main" }).renamed()).toEqual({
+    const stages = createStagesOverGit({ git });
+    const reads = stages.reads({ base });
+
+    const renamed = stages.renamed({ renamedSinceBase: reads.renamed });
+
+    expect(renamed).toEqual({
       measured: "yes",
       renamed: new Map([
         [
@@ -634,30 +685,50 @@ describe("versionTwoStagesOver", () => {
     });
     expect(git.renamedSince).toHaveBeenCalledExactlyOnceWith({
       repoRoot: REPO,
-      baseRevision: "origin/main",
+      since: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
     });
   });
 
   it("touches nothing when no record is debt, without asking git", () => {
-    const git = gitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const base: ResolvedBase = {
+      measured: "yes",
+      changesSince: baseCommit.value,
+      recordsAt: baseCommit.value,
+      provenance: "branch-point",
+    };
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
     const records: RecordsReading = {
       records: [],
       refused: [],
       notes: [],
       base: { measured: "yes", placements: [] },
     };
-    expect(
-      stagesOver({ git, baseRevision: "origin/main" }).touched({
-        scope: { baseScope: "merge-base", measuring: "when-debt-held" },
-        records,
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({ measured: "yes", paths: new Set() });
+    const stages = createStagesOverGit({ git });
+    const reads = stages.reads({ base });
+
+    const touched = stages.touched({
+      scope: { forfeiture: "this-run", measuring: "when-debt-held" },
+      records,
+      renamed: { measured: "yes", renamed: new Map() },
+      changes: reads.changes,
+    });
+
+    expect(touched).toEqual({ measured: "yes", paths: new Set() });
     expect(vi.mocked(git.changedSince).mock.calls).toEqual([]);
   });
 
   it("measures the files changed since the base revision when a record is debt", () => {
-    const git = gitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const base: ResolvedBase = {
+      measured: "yes",
+      changesSince: baseCommit.value,
+      recordsAt: baseCommit.value,
+      provenance: "branch-point",
+    };
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
     vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
     const records: RecordsReading = {
       records: [
@@ -676,15 +747,91 @@ describe("versionTwoStagesOver", () => {
       notes: [],
       base: { measured: "yes", placements: [] },
     };
-    expect(
-      stagesOver({ git, baseRevision: "origin/main" }).touched({
-        scope: { baseScope: "merge-base", measuring: "when-debt-held" },
-        records,
-        renamed: { measured: "yes", renamed: new Map() },
-      }),
-    ).toEqual({
+    const stages = createStagesOverGit({ git });
+    const reads = stages.reads({ base });
+
+    const touched = stages.touched({
+      scope: { forfeiture: "this-run", measuring: "when-debt-held" },
+      records,
+      renamed: { measured: "yes", renamed: new Map() },
+      changes: reads.changes,
+    });
+
+    expect(touched).toEqual({
       measured: "yes",
       paths: new Set([repoPathOf("src/a.ts")]),
+    });
+  });
+});
+
+describe("createBaseStage", () => {
+  it("resolves a given commit through the commit port, under the repository root", () => {
+    const resolvedCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(resolvedCommit.outcome === "ok");
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "ok",
+      value: resolvedCommit.value,
+    });
+    const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
+      outcome: "ok",
+      value: resolvedCommit.value,
+    });
+    const baseStage = createBaseStage({ git: { readCommit, readMergeBase }, repoRoot: REPO });
+
+    const base = baseStage({ request: { kind: "commit", revision: "origin/main" } });
+
+    expect({
+      base,
+      readCommit: readCommit.mock.calls,
+      readMergeBase: readMergeBase.mock.calls,
+    }).toEqual({
+      base: {
+        outcome: "ok",
+        value: {
+          measured: "yes",
+          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          provenance: "in-history",
+        },
+      },
+      readCommit: [[{ repoRoot: REPO, revision: "origin/main" }]],
+      readMergeBase: [[{ repoRoot: REPO, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
+    });
+  });
+
+  it("resolves a remote's default branch through the commit port to its branch point with HEAD", () => {
+    const targetCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(targetCommit.outcome === "ok");
+    const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(mergeBaseCommit.outcome === "ok");
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "ok",
+      value: targetCommit.value,
+    });
+    const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
+      outcome: "ok",
+      value: mergeBaseCommit.value,
+    });
+    const baseStage = createBaseStage({ git: { readCommit, readMergeBase }, repoRoot: REPO });
+
+    const base = baseStage({ request: { kind: "default-branch", remote: "origin" } });
+
+    expect({
+      base,
+      readCommit: readCommit.mock.calls,
+      readMergeBase: readMergeBase.mock.calls,
+    }).toEqual({
+      base: {
+        outcome: "ok",
+        value: {
+          measured: "yes",
+          changesSince: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          recordsAt: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          provenance: "branch-point",
+        },
+      },
+      readCommit: [[{ repoRoot: REPO, revision: "refs/remotes/origin/HEAD" }]],
+      readMergeBase: [[{ repoRoot: REPO, commit: "1234567890abcdef1234567890abcdef12345678" }]],
     });
   });
 });
@@ -702,7 +849,7 @@ describe("createChildMeasuredStagesOver", () => {
         ) => VersionTwoStages["engines"]
       >()
       .mockReturnValue(engines);
-    const ports = portsOver({ git: GIT_LISTING_NOTHING });
+    const ports = createVersionTwoPorts({ git: GIT_LISTING_NOTHING });
     const childMeasuredStagesOver = createChildMeasuredStagesOver({ createEngines });
     const stages = childMeasuredStagesOver({
       ports,
@@ -710,7 +857,6 @@ describe("createChildMeasuredStagesOver", () => {
         repoRoot: REPO,
         installRoot: INSTALL,
         moduleExtension: ".ts",
-        baseRevision: "origin/main",
       },
     });
 
@@ -730,7 +876,6 @@ describe("createChildMeasuredStagesOver", () => {
       installRoot: INSTALL,
       repoRoot: REPO,
       moduleExtension: ".ts",
-      baseRevision: "origin/main",
     });
   });
 });

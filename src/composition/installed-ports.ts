@@ -1,9 +1,10 @@
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
-import { versionOneAwareRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
+import { createVersionOneAwareRecordsSource } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
+import { createExceptionBaseReader } from "../infrastructure/discipline-exceptions-folder/exception-base-reader.ts";
 import { exceptionRepositoryOf } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
-import { foundTreeRecordsSourceOf } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
+import { createFoundTreeRecordsSourceFactory } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
 import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -19,7 +20,7 @@ import { loadFailureDetail } from "../infrastructure/printed-report/load-failure
 import { runnerEnginesOver } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
 import type { ToolPorts } from "./tool-ports.ts";
-import { createChildMeasuredStagesOver, versionTwoStagesOver } from "./version-two-stages.ts";
+import { createChildMeasuredStagesOver, createVersionTwoStages } from "./version-two-stages.ts";
 
 export type NodePorts = Pick<
   ToolPorts,
@@ -28,6 +29,7 @@ export type NodePorts = Pick<
   | "modules"
   | "git"
   | "gitTree"
+  | "gitCommit"
   | "directory"
   | "fileCreation"
   | "fileRemoval"
@@ -35,15 +37,13 @@ export type NodePorts = Pick<
   | "entryKind"
 > & { readonly measurementExecution: ExecutionPort<"passed-through", "opened"> };
 
-export const installedPortsOver = (node: NodePorts): ToolPorts => {
+export const createToolPorts = (node: NodePorts): ToolPorts => {
   const { measurementExecution, ...host } = node;
   const exceptionRepositories = exceptionRepositoryOf({
     fileText: node.fileText,
     path: node.path,
     directory: node.directory,
     fileRemoval: node.fileRemoval,
-    git: node.git,
-    gitTree: node.gitTree,
   });
   return {
     ...host,
@@ -52,18 +52,21 @@ export const installedPortsOver = (node: NodePorts): ToolPorts => {
     exceptionEntryParser,
     selectionRepositoryOf: createDiskSelectionRepository,
     shownPathOfRepository,
-    stagesOver: versionTwoStagesOver,
+    stagesOver: createVersionTwoStages,
     childMeasuredStagesOver: createChildMeasuredStagesOver({
       createEngines: (locations) =>
         createChildEnginesStage({ ...locations, execution: measurementExecution }),
     }),
-    recordsSourceOf: versionOneAwareRecordsSourceOf({
+    recordsSourceOf: createVersionOneAwareRecordsSource({
       recordsSourceOf: createRecordsFolder,
-      exceptionRepositoryOf: exceptionRepositories,
+      createExceptionBaseReader: createExceptionBaseReader({
+        git: node.git,
+        gitTree: node.gitTree,
+      }),
     }),
     recordsReader,
     recordsEditor,
-    foundTreeRecordsSourceOf,
+    createFoundTreeRecordsSourceFactory,
     loadFailureDetail,
     boundCatalogueOf: createBoundCatalogueOf({ directory: node.directory }),
     settingsFormat: SETTINGS_FILE_FORMAT,

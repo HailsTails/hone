@@ -1,12 +1,12 @@
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
-import { type VersionTwoStages, versionTwoInputsOf } from "../run/version-two-run.ts";
+import { type VersionTwoStages, createVersionTwoInputs } from "../run/version-two-run.ts";
 
-export const versionTwoProjectionOver = async (request: {
-  readonly stages: VersionTwoStages;
+export const createVersionTwoProjection = async (request: {
+  readonly stages: Omit<VersionTwoStages, "renamed" | "touched" | "engines">;
 }): Promise<Result<readonly ProjectionEntry[], RunLoadFailure>> => {
-  const inputs = versionTwoInputsOf(request);
+  const inputs = createVersionTwoInputs({ stages: request.stages, request: { kind: "none" } });
   if (inputs.outcome === "failed") {
     return inputs;
   }

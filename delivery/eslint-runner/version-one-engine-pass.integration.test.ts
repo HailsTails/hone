@@ -181,7 +181,6 @@ const CHECK_PLATFORM: Omit<
   fileText,
   path,
   modules,
-  baseRevision: undefined,
   assessment: DEFAULT_ASSESSMENT,
   exceptionEntryParser,
 };
@@ -269,14 +268,12 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
         selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
-          readAt: vi.fn<ExceptionRepository["readAt"]>(),
         },
         git: {
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
             .mockReturnValue({ outcome: "ok", value: CARVED_TRACKED }),
           changedSince: vi.fn<GitPort["changedSince"]>(),
-          contentInBase: vi.fn<GitPort["contentInBase"]>(),
           textInBase: vi.fn<GitPort["textInBase"]>(),
           renamedSince: vi.fn<GitPort["renamedSince"]>(),
         },
@@ -291,7 +288,9 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
       await before.prepareProjections([CARVE_OUT]),
     ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED]);
-    await expect(before.enginePass.findingsFor({ records: [CARVE_OUT] })).resolves.toEqual({
+    const findings = await before.enginePass.findingsFor({ records: [CARVE_OUT] });
+
+    expect(findings).toEqual({
       outcome: "ok",
       value: {
         findings: [CLASS_FINDING],
@@ -317,14 +316,12 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
         selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
-          readAt: vi.fn<ExceptionRepository["readAt"]>(),
         },
         git: {
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
             .mockReturnValue({ outcome: "ok", value: CARVED_TRACKED }),
           changedSince: vi.fn<GitPort["changedSince"]>(),
-          contentInBase: vi.fn<GitPort["contentInBase"]>(),
           textInBase: vi.fn<GitPort["textInBase"]>(),
           renamedSince: vi.fn<GitPort["renamedSince"]>(),
         },
@@ -340,7 +337,9 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       await before.prepareProjections([CARVE_OUT]),
     ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED]);
     const oracle = createAnsweringOracle({ enginePass: before.enginePass, catalogues: CATALOGUES });
-    await expect(oracle.answer({ records: [CARVE_OUT] })).resolves.toEqual({
+    const answer = await oracle.answer({ records: [CARVE_OUT] });
+
+    expect(answer).toEqual({
       outcome: "ok",
       value: [
         {
@@ -365,14 +364,12 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
         selectionRepository: createDiskSelectionRepository({ ...REPO_PLATFORM, repoRoot }),
         exceptionRepository: {
           read: vi.fn<ExceptionRepository["read"]>(),
-          readAt: vi.fn<ExceptionRepository["readAt"]>(),
         },
         git: {
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
             .mockReturnValue({ outcome: "ok", value: UNPROJECTED_TRACKED }),
           changedSince: vi.fn<GitPort["changedSince"]>(),
-          contentInBase: vi.fn<GitPort["contentInBase"]>(),
           textInBase: vi.fn<GitPort["textInBase"]>(),
           renamedSince: vi.fn<GitPort["renamedSince"]>(),
         },
@@ -387,7 +384,9 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
       fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
       await before.prepareProjections([CARVE_OUT]),
     ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED]);
-    await expect(before.enginePass.findingsFor({ records: [CARVE_OUT] })).resolves.toEqual({
+    const findings = await before.enginePass.findingsFor({ records: [CARVE_OUT] });
+
+    expect(findings).toEqual({
       outcome: "failed",
       error: {
         kind: "projection-not-current",

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { DirectoryRemovalPort } from "../application/ports/file-system/directory-removal-port.ts";
@@ -6,16 +6,19 @@ import type { EntryKindPort } from "../application/ports/file-system/entry-kind-
 import type { FileCreationPort } from "../application/ports/file-system/file-creation-port.ts";
 import type { FileRemovalPort } from "../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { EngineStageRequest } from "../application/run/version-two-run.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../domain/repository/commit.ts";
+import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
-import { installedPortsOver, type NodePorts } from "./installed-ports.ts";
+import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 
-const nodePorts = (): NodePorts => ({
+const createNodePorts = (): NodePorts => ({
   path: {
     join: vi.fn<PathPort["join"]>(),
     joinRepository: vi.fn<PathPort["joinRepository"]>(),
@@ -34,12 +37,15 @@ const nodePorts = (): NodePorts => ({
   git: {
     trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
     changedSince: vi.fn<GitPort["changedSince"]>(),
-    contentInBase: vi.fn<GitPort["contentInBase"]>(),
     textInBase: vi.fn<GitPort["textInBase"]>(),
     renamedSince: vi.fn<GitPort["renamedSince"]>(),
   },
   gitTree: {
     pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] }),
+  },
+  gitCommit: {
+    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
   },
   directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
   fileCreation: { createNew: vi.fn<FileCreationPort["createNew"]>() },
@@ -49,18 +55,29 @@ const nodePorts = (): NodePorts => ({
   measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
 });
 
-describe("installedPortsOver", () => {
+describe("createToolPorts", () => {
   it("hands the node ports it is given on as the tool's own", () => {
-    const node = nodePorts();
-    const ports = installedPortsOver(node);
+    const node = createNodePorts();
+
+    const ports = createToolPorts(node);
+
     expect([
       ports.path,
       ports.fileText,
       ports.modules,
       ports.git,
       ports.gitTree,
+      ports.gitCommit,
       ports.directory,
-    ]).toEqual([node.path, node.fileText, node.modules, node.git, node.gitTree, node.directory]);
+    ]).toEqual([
+      node.path,
+      node.fileText,
+      node.modules,
+      node.git,
+      node.gitTree,
+      node.gitCommit,
+      node.directory,
+    ]);
     expect([
       ports.fileCreation,
       ports.fileRemoval,
@@ -69,20 +86,70 @@ describe("installedPortsOver", () => {
     ]).toEqual([node.fileCreation, node.fileRemoval, node.directoryRemoval, node.entryKind]);
   });
 
-  it("reads a repository's exceptions at a base revision through the node git tree it was given", () => {
-    const node = nodePorts();
-    const repoRoot = absoluteRootOf("/repo");
-    const read = installedPortsOver(node)
-      .exceptionRepositoryOf({ repoRoot })
-      .readAt({ revision: "origin/main" });
-    expect({ read, asked: vi.mocked(node.gitTree.pathsAt).mock.calls }).toEqual({
-      read: { outcome: "ok", value: [] },
-      asked: [[{ repoRoot: "/repo", revision: "origin/main" }]],
+  it("reads a repository's version 1 exceptions at a base commit through the node git and git tree it was given", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+
+    const node = createNodePorts();
+    vi.mocked(node.gitTree.pathsAt).mockReturnValue({
+      outcome: "ok",
+      value: [repoPathOf("discipline-exceptions.json")],
+    });
+    vi.mocked(node.git.textInBase).mockReturnValue({
+      outcome: "ok",
+      value: { presence: "absent-from-base" },
+    });
+    const folderPathsAt = vi
+      .fn<GitTreePort["pathsAt"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
+    const folderTextInBase = vi
+      .fn<GitPort["textInBase"]>()
+      .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
+    const source = createToolPorts(node).recordsSourceOf({
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>(),
+        read: vi.fn<FileTextPort["read"]>(),
+      },
+      directory: { list: vi.fn<DirectoryPort["list"]>() },
+      git: { textInBase: folderTextInBase },
+      gitTree: { pathsAt: folderPathsAt },
+      repoRoot: absoluteRootOf("/repo"),
+      catalogue: {
+        principles: [],
+        rules: [],
+        cases: [],
+        recipes: [],
+        recordKinds: [],
+        symptoms: [],
+        clauses: [],
+        checks: [],
+        namedBans: [],
+      },
+    });
+
+    const read = source.readAt({ commit: commit.value });
+
+    expect({
+      read,
+      nodeTree: vi.mocked(node.gitTree.pathsAt).mock.calls,
+      nodeText: vi.mocked(node.git.textInBase).mock.calls,
+    }).toEqual({
+      read: { outcome: "ok", value: { documents: [], unmapped: [] } },
+      nodeTree: [[{ repoRoot: "/repo", commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
+      nodeText: [
+        [
+          {
+            repoRoot: "/repo",
+            commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+            file: "discipline-exceptions.json",
+          },
+        ],
+      ],
     });
   });
 
-  it("measures upgrade's engines from the installed measurement entry, over the node path it was given", async () => {
-    const node = nodePorts();
+  it("measures upgrade's engines from the installed measurement entry, over the node path it was given, passing no records commit", async () => {
+    const node = createNodePorts();
     vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
     vi.mocked(node.measurementExecution.run).mockReturnValue({
       outcome: "failed",
@@ -95,14 +162,13 @@ describe("installedPortsOver", () => {
         signal: undefined,
       },
     });
-    const ports = installedPortsOver(node);
+    const ports = createToolPorts(node);
     const stages = ports.childMeasuredStagesOver({
       ports,
       locations: {
         repoRoot: absoluteRootOf("/repo"),
         installRoot: absoluteRootOf("/install"),
         moduleExtension: ".js",
-        baseRevision: "origin/main",
       },
     });
     const stage: EngineStageRequest = {
@@ -133,7 +199,7 @@ describe("installedPortsOver", () => {
       segments: ["/install", "src", "measure-engines.process.js"],
     });
     expect(node.measurementExecution.run).toHaveBeenCalledExactlyOnceWith({
-      arguments: ["/install/src/measure-engines.process.js", "/install", "/repo", "origin/main"],
+      arguments: ["/install/src/measure-engines.process.js", "/install", "/repo"],
       input: '{"tracked":[],"declaredConfigRoots":[]}',
     });
   });

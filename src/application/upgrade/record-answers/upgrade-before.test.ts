@@ -177,7 +177,6 @@ const inputsWith = (
     repoRoot: REPO,
     installRoot: INSTALL,
     moduleExtension: ".ts",
-    baseRevision: undefined,
     assessment: SELECTION.assessment,
     fileText: { exists: vi.fn(), read: vi.fn() },
     modules: { load: vi.fn() },
@@ -193,11 +192,10 @@ const inputsWith = (
     git: {
       trackedPaths: vi.fn(),
       changedSince: vi.fn(),
-      contentInBase: vi.fn(),
       textInBase: vi.fn(),
       renamedSince: vi.fn(),
     },
-    exceptionRepository: { read: vi.fn(), readAt: vi.fn() },
+    exceptionRepository: { read: vi.fn() },
     exceptionEntryParser: {
       parseExceptionEntries: vi.fn(),
       importedEntriesIn: vi.fn(),
@@ -400,6 +398,55 @@ describe("createUpgradeBefore", () => {
     expect(mapped).toEqual({
       outcome: "failed",
       error: { kind: "runner-failed", mechanism: "eslint", failure },
+    });
+  });
+
+  it("measures the exception baseline from the tree the upgrade found, asking git for no base", async () => {
+    const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: ESLINT_SELECTION,
+    });
+    const input = inputsWith(read);
+    const parseExceptionEntries = vi.fn().mockReturnValue({ records: [], invalid: [] });
+    const before = createUpgradeBefore({
+      ...input,
+      check: {
+        ...input.check,
+        git: {
+          ...input.check.git,
+          trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+        },
+        exceptionRepository: { read: vi.fn().mockReturnValue({ outcome: "ok", value: [] }) },
+        exceptionEntryParser: {
+          parseExceptionEntries,
+          importedEntriesIn: vi.fn().mockReturnValue("absent"),
+          importSourcesOf: vi.fn(),
+        },
+      },
+      sources: SOURCES,
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: PIECE }),
+      projection: {
+        inspect: vi
+          .fn<typeof input.projection.inspect>()
+          .mockResolvedValue({ outcome: "ok", value: INSPECTED }),
+        prepare: vi.fn(),
+        mapImportsToVersionTwo: vi.fn(),
+      },
+    });
+
+    await before.report();
+
+    const [[parsed]] = parseExceptionEntries.mock.calls;
+    expect({
+      baseline: parsed.baseline,
+      askedGit: [
+        vi.mocked(input.check.git.changedSince).mock.calls,
+        vi.mocked(input.check.git.textInBase).mock.calls,
+        vi.mocked(input.check.git.renamedSince).mock.calls,
+      ],
+    }).toEqual({
+      baseline: { measured: "no", base: { state: "not-given" } },
+      askedGit: [[], [], []],
     });
   });
 });

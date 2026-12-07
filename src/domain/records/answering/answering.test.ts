@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { CheckFinding, NamedGovernedRun } from "../../finding/governance.ts";
 import { createCheckEngines, type HeldCheck } from "../../language-layer/rule-content.ts";
@@ -13,6 +13,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
+import { createCommit } from "../../repository/commit.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
@@ -2189,6 +2190,9 @@ it("retains touched debt and totals each check across the changed files when a f
 });
 
 it("holds a head debt count to what it answers when an outside-party location held only at head answers one of its three findings, with the check's total held at landing", () => {
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+
   const debt: Debt = {
     kind: "debt",
     symptom: OUTSIDE_IMPORT,
@@ -2210,7 +2214,11 @@ it("holds a head debt count to what it answers when an outside-party location he
       { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "node:fs" } },
       { ...UUID_IMPORT_IN_IDS, specifics: { "outside-party": "node:path" } },
     ],
-    touched: { measured: "pinned-ancestor", paths: new Set([IDS_ADAPTER]), landingRevision: "abc" },
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([IDS_ADAPTER]),
+      landingRevision: landingCommit.value,
+    },
     runs: [],
     measurements: { runs: [], tracked: TRACKED, excluded: [] },
     readComparison: () => ({
@@ -2227,7 +2235,7 @@ it("holds a head debt count to what it answers when an outside-party location he
 
   expect(answering).toMatchObject({
     checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [IDS_ADAPTER] }],
-    debtComparison: { revision: "abc", issues: [] },
+    debtComparison: { revision: landingCommit.value, issues: [] },
   });
 });
 
@@ -2543,6 +2551,9 @@ describe("answerFindings, debt counts", () => {
 
 describe("answerCountedFindings, a count just written", () => {
   it("finds a debt counted with every finding beside a carried authorised location neither over-counted nor increased, with nothing changed", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -2560,7 +2571,11 @@ describe("answerCountedFindings, a count just written", () => {
       content: MIXED_CHECK_ENGINES,
       records: [CARRIED_CLASS_IN_A, counted],
       findings: [NO_CLASS_IN_A, secondClass],
-      touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "abc" },
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landingCommit.value,
+      },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
       readComparison: () => ({
@@ -2591,11 +2606,14 @@ describe("answerCountedFindings, a count just written", () => {
         { finding: secondClass, by: [CARRIED_CLASS_IN_A, counted] },
       ],
       debtCounts: [{ place: counted.place, debt, answered: 2 }],
-      debtComparison: { revision: "abc", issues: [] },
+      debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
 
   it("observes for the comparison the same count it answers for a debt recorded below it, with nothing changed", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -2613,7 +2631,11 @@ describe("answerCountedFindings, a count just written", () => {
       content: MIXED_CHECK_ENGINES,
       records: [counted],
       findings: [NO_CLASS_IN_A, secondClass],
-      touched: { measured: "pinned-ancestor", paths: new Set([FILE_A]), landingRevision: "abc" },
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landingCommit.value,
+      },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
       readComparison: () => ({
@@ -2639,7 +2661,7 @@ describe("answerCountedFindings, a count just written", () => {
       debtCounts: [{ place: counted.place, debt, answered: 2 }],
       checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [FILE_A] }],
       debtComparison: {
-        revision: "abc",
+        revision: landingCommit.value,
         issues: [
           { kind: "increased", check: pair.check, files: [FILE_A], ceiling: 1, observed: 2 },
         ],
@@ -2648,6 +2670,9 @@ describe("answerCountedFindings, a count just written", () => {
   });
 
   it("holds a head debt count to the count it answers at head, which a location added at head pays, not to the landing-filtered count", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
@@ -2666,7 +2691,11 @@ describe("answerCountedFindings, a count just written", () => {
       content: MIXED_CHECK_ENGINES,
       records: [counted, LOCATED_CLASS_IN_A],
       findings: [NO_CLASS_IN_A, secondClass],
-      touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: "abc" },
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set(),
+        landingRevision: landingCommit.value,
+      },
       runs: [],
       measurements: { runs: [walkerMeasured({ file: FILE_A })], tracked: TRACKED, excluded: [] },
       readComparison: () => ({
@@ -2690,7 +2719,7 @@ describe("answerCountedFindings, a count just written", () => {
       ],
       paid: [{ debt: counted, answeredBy: [LOCATED_CLASS_IN_A] }],
       checkTotals: [],
-      debtComparison: { revision: "abc", issues: [] },
+      debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
 });

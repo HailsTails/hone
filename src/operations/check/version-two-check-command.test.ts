@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
+import type { BaseReads } from "../../application/run/base/base-reads.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
+import type { BaseRequest } from "../../domain/repository/base-request.ts";
+import type { Commit } from "../../domain/repository/commit-types.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
 import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { versionTwoCheckOf } from "./version-two-check-command.ts";
@@ -11,11 +15,17 @@ const SETTINGS_ABSENT: RunLoadFailure = {
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
-const stagesFailingCatalogue = (): VersionTwoStages => ({
+const createCatalogueFailingStages = (): VersionTwoStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
   settings: vi.fn<VersionTwoStages["settings"]>(),
+  base: vi.fn<VersionTwoStages["base"]>(),
+  reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+    records: vi.fn<BaseReads["records"]>(),
+    renamed: vi.fn<BaseReads["renamed"]>(),
+    changes: vi.fn<BaseReads["changes"]>(),
+  }),
   records: vi.fn<VersionTwoStages["records"]>(),
   tree: vi.fn<VersionTwoStages["tree"]>(),
   engines: vi.fn<VersionTwoStages["engines"]>(),
@@ -28,14 +38,15 @@ const stagesFailingCatalogue = (): VersionTwoStages => ({
 
 describe("versionTwoCheckOf", () => {
   it("gives the stages' load failure and runs no engine", async () => {
-    const stages = stagesFailingCatalogue();
+    const stages = createCatalogueFailingStages();
 
-    expect(
-      await versionTwoCheckOf({
-        stages,
-        arguments: { baseRevision: undefined, forfeiture: undefined, reportOutput: undefined },
-      }),
-    ).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
+    const check = await versionTwoCheckOf({
+      stages,
+      base: { kind: "none" },
+      arguments: { forfeiture: undefined, reportOutput: undefined },
+    });
+
+    expect(check).toEqual({ outcome: "failed", error: SETTINGS_ABSENT });
     expect(stages.engines).not.toHaveBeenCalled();
   });
 });
@@ -43,8 +54,18 @@ describe("versionTwoCheckOf", () => {
 const createEmptyLedgerStages = (request: {
   readonly touched: VersionTwoStages["touched"];
   readonly configured: ForfeitureAssessment;
+  readonly landingCommit: Commit;
 }): VersionTwoStages => ({
-  ...stagesFailingCatalogue(),
+  ...createCatalogueFailingStages(),
+  base: () => ({
+    outcome: "ok",
+    value: {
+      measured: "yes",
+      changesSince: request.landingCommit,
+      recordsAt: request.landingCommit,
+      provenance: "in-history",
+    },
+  }),
   catalogue: () => ({
     outcome: "ok",
     value: {
@@ -96,89 +117,159 @@ const createEmptyLedgerStages = (request: {
 });
 
 it("measures change for an explicitly requested comparison even when no debt is held", async () => {
+  const landingCommit = createCommit("1234567890123456789012345678901234567890");
+  assert(landingCommit.outcome === "ok");
   const touched = vi
     .fn<VersionTwoStages["touched"]>()
     .mockReturnValue({ measured: "yes", paths: new Set() });
-  const stages = createEmptyLedgerStages({ touched, configured: "elsewhere" });
+  const stages = createEmptyLedgerStages({
+    touched,
+    configured: "elsewhere",
+    landingCommit: landingCommit.value,
+  });
 
   const run = await versionTwoCheckOf({
     stages,
-    arguments: {
-      baseRevision: "1234567890123456789012345678901234567890",
-      forfeiture: "no-new-findings",
-      reportOutput: "counts",
-    },
+    base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    arguments: { forfeiture: "no-new-findings", reportOutput: "counts" },
   });
 
   expect(run).toMatchObject({ outcome: "ok", value: { output: "counts" } });
   expect(stages.settings).toHaveBeenCalledTimes(1);
   expect(touched).toHaveBeenCalledWith(
     expect.objectContaining({
-      scope: { baseScope: "pinned-ancestor" },
+      scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
     }),
   );
+  expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
+    base: {
+      measured: "yes",
+      changesSince: landingCommit.value,
+      recordsAt: landingCommit.value,
+      provenance: "in-history",
+    },
+  });
 });
 
 it.each<{
   readonly name: string;
   readonly configured: ForfeitureAssessment;
   readonly forfeiture: ForfeitureAssessment | undefined;
-  readonly baseRevision: string | undefined;
+  readonly base: BaseRequest;
 }>([
   {
     name: "configured, with no base revision",
     configured: "no-new-findings",
     forfeiture: undefined,
-    baseRevision: undefined,
+    base: { kind: "none" },
   },
   {
     name: "configured, with a branch name",
     configured: "no-new-findings",
     forfeiture: undefined,
-    baseRevision: "origin/main",
+    base: { kind: "commit", revision: "origin/main" },
   },
   {
     name: "requested, with an abbreviated SHA",
     configured: "this-run",
     forfeiture: "no-new-findings",
-    baseRevision: "1234567",
+    base: { kind: "commit", revision: "1234567" },
   },
-])(
-  "refuses no-new-findings $name, measuring nothing",
-  async ({ configured, forfeiture, baseRevision }) => {
-    const touched = vi.fn<VersionTwoStages["touched"]>();
-    const stages = createEmptyLedgerStages({ touched, configured });
-
-    const run = await versionTwoCheckOf({
-      stages,
-      arguments: { baseRevision, forfeiture, reportOutput: undefined },
-    });
-
-    expect(run).toEqual({
-      outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
-    });
-    expect(touched).not.toHaveBeenCalled();
-  },
-);
-
-it("runs no-new-findings from the config file against a full landing SHA", async () => {
-  const touched = vi
-    .fn<VersionTwoStages["touched"]>()
-    .mockReturnValue({ measured: "yes", paths: new Set() });
-  const stages = createEmptyLedgerStages({ touched, configured: "no-new-findings" });
+])("refuses no-new-findings $name, measuring nothing", async ({ configured, forfeiture, base }) => {
+  const landingCommit = createCommit("1234567890123456789012345678901234567890");
+  assert(landingCommit.outcome === "ok");
+  const touched = vi.fn<VersionTwoStages["touched"]>();
+  const stages = createEmptyLedgerStages({
+    touched,
+    configured,
+    landingCommit: landingCommit.value,
+  });
 
   const run = await versionTwoCheckOf({
     stages,
-    arguments: {
-      baseRevision: "1234567890123456789012345678901234567890",
-      forfeiture: undefined,
-      reportOutput: undefined,
-    },
+    base,
+    arguments: { forfeiture, reportOutput: undefined },
+  });
+
+  expect(run).toEqual({
+    outcome: "failed",
+    error: { context: "shared", failure: { kind: "landing-revision-required" } },
+  });
+  expect(touched).not.toHaveBeenCalled();
+});
+
+it("runs no-new-findings from the config file against a full landing SHA", async () => {
+  const landingCommit = createCommit("1234567890123456789012345678901234567890");
+  assert(landingCommit.outcome === "ok");
+  const touched = vi
+    .fn<VersionTwoStages["touched"]>()
+    .mockReturnValue({ measured: "yes", paths: new Set() });
+  const stages = createEmptyLedgerStages({
+    touched,
+    configured: "no-new-findings",
+    landingCommit: landingCommit.value,
+  });
+
+  const run = await versionTwoCheckOf({
+    stages,
+    base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    arguments: { forfeiture: undefined, reportOutput: undefined },
   });
 
   expect(run).toMatchObject({ outcome: "ok" });
   expect(touched).toHaveBeenCalledWith(
-    expect.objectContaining({ scope: { baseScope: "pinned-ancestor" } }),
+    expect.objectContaining({
+      scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
+    }),
   );
+  expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
+    base: {
+      measured: "yes",
+      changesSince: landingCommit.value,
+      recordsAt: landingCommit.value,
+      provenance: "in-history",
+    },
+  });
+});
+
+it("plans the landing of no-new-findings outside HEAD's history when the landing commit is outside it", async () => {
+  const landingCommit = createCommit("1234567890123456789012345678901234567890");
+  assert(landingCommit.outcome === "ok");
+  const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+  assert(changesSinceCommit.outcome === "ok");
+
+  const touched = vi
+    .fn<VersionTwoStages["touched"]>()
+    .mockReturnValue({ measured: "yes", paths: new Set() });
+  const stages: VersionTwoStages = {
+    ...createEmptyLedgerStages({
+      touched,
+      configured: "no-new-findings",
+      landingCommit: landingCommit.value,
+    }),
+    base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        measured: "yes",
+        changesSince: changesSinceCommit.value,
+        recordsAt: landingCommit.value,
+        provenance: "outside-history",
+      },
+    }),
+  };
+
+  await versionTwoCheckOf({
+    stages,
+    base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+    arguments: { forfeiture: undefined, reportOutput: undefined },
+  });
+
+  const [[measured]] = touched.mock.calls;
+  expect({ base: vi.mocked(stages.base).mock.calls, scope: measured.scope }).toEqual({
+    base: [[{ request: { kind: "commit", revision: "1234567890123456789012345678901234567890" } }]],
+    scope: {
+      forfeiture: "no-new-findings",
+      landing: { kind: "outside-history", revision: "1234567890123456789012345678901234567890" },
+    },
+  });
 });

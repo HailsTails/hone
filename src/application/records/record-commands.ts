@@ -30,6 +30,11 @@ import type {
 import { namedRecordsFileOf } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
+import type {
+  BaseRequired,
+  LandingOutsideHistory,
+  RevisionWithoutMergeBase,
+} from "../../domain/repository/base-refusal.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
@@ -46,6 +51,9 @@ import { createRecordsEdit, type RecordsEditStep } from "./records-edit-steps.ts
 export type RecordCommandFailure =
   | HoneRecordsFailure
   | RecordsUnwritable
+  | LandingOutsideHistory
+  | BaseRequired
+  | RevisionWithoutMergeBase
   | { readonly kind: "git-failed"; readonly detail: string };
 
 export type RecordDebtPorts = {
@@ -106,16 +114,25 @@ const documentsOf = (request: {
     : read;
 };
 
-const unmeasuredFailure = (request: {
+const mapUnmeasuredBaseToFailure = (request: {
   readonly base: BaseRevisionAvailability;
-}): Commanded<never> => ({
-  outcome: "failed",
-  error: {
-    kind: "git-failed",
-    detail:
-      request.base.state === "git-failed" ? request.base.gitMessage : "no base revision was given",
-  },
-});
+}): RecordCommandFailure => {
+  const { base } = request;
+  switch (base.state) {
+    case "not-given":
+      return { kind: "base-required" };
+    case "git-failed":
+      return { kind: "git-failed", detail: base.gitMessage };
+    case "landing-outside-history":
+      return { kind: "landing-outside-history", revision: base.revision };
+    case "without-merge-base":
+      return { kind: "revision-without-merge-base", revision: base.revision };
+  }
+};
+
+const mapUnmeasuredBaseToCommanded = (request: {
+  readonly base: BaseRevisionAvailability;
+}): Commanded<never> => ({ outcome: "failed", error: mapUnmeasuredBaseToFailure(request) });
 
 const heldDebtOf = (request: {
   readonly ports: RecordDebtPorts;
@@ -278,7 +295,7 @@ const outcomesOf = (request: {
   }
   const { touched } = request.run;
   if (touched.measured === "no") {
-    return unmeasuredFailure({ base: touched.base });
+    return mapUnmeasuredBaseToCommanded({ base: touched.base });
   }
   const { engines } = request.ports;
   const { report, runs } = request.run;

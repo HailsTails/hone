@@ -47,7 +47,7 @@ const subcommandRanOverDirectory = (request: {
 
 const ENTRY_URL = "file:///install/src/hone.ts";
 
-const commandOver = (request: {
+const createCommandRequest = (request: {
   readonly process: ProcessPort;
   readonly fileText: FileTextPort;
 }): VersionOneCommandRequest => ({
@@ -58,7 +58,6 @@ const commandOver = (request: {
   git: {
     trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
     changedSince: vi.fn<GitPort["changedSince"]>(),
-    contentInBase: vi.fn<GitPort["contentInBase"]>(),
     textInBase: vi.fn<GitPort["textInBase"]>(),
     renamedSince: vi.fn<GitPort["renamedSince"]>(),
   },
@@ -145,7 +144,6 @@ const UNUSED_MODULES: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>
 const UNUSED_GIT: GitPort = {
   trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
   changedSince: vi.fn<GitPort["changedSince"]>(),
-  contentInBase: vi.fn<GitPort["contentInBase"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),
 };
@@ -584,7 +582,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       await subcommandRan({
         subcommand: "authorise",
         command: {
-          ...commandOver({
+          ...createCommandRequest({
             process: processPort,
             fileText: {
               ...UNUSED_FILE_TEXT,
@@ -641,7 +639,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
     "prints the config-absent line and exits 2, given $subcommand",
     async ({ subcommand, given }) => {
       const processPort = processWith({ arguments: given });
-      const command = commandOver({
+      const command = createCommandRequest({
         process: processPort,
         fileText: {
           ...UNUSED_FILE_TEXT,
@@ -695,7 +693,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
 
     await subcommandRan({
       subcommand: "upgrade",
-      command: commandOver({
+      command: createCommandRequest({
         process: processPort,
         fileText: {
           exists: vi

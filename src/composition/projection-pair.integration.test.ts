@@ -1,5 +1,6 @@
 import { afterAll, assert, describe, expect, it, vi } from "vitest";
 
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
@@ -25,7 +26,7 @@ import { createDefaultFileTextPort } from "../infrastructure/node/file-system/fi
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
-import { type VersionTwoLocations, versionTwoStagesOver } from "./version-two-stages.ts";
+import { type VersionTwoLocations, createVersionTwoStages } from "./version-two-stages.ts";
 
 const path = createDefaultPathPort({});
 
@@ -67,7 +68,6 @@ const VERSION_TWO_LOCATIONS: VersionTwoLocations = {
   repoRoot: AFTER_ROOT,
   installRoot: INSTALL_ROOT,
   moduleExtension: ".ts",
-  baseRevision: undefined,
 };
 
 const VERSION_TWO_HOST = {
@@ -76,6 +76,23 @@ const VERSION_TWO_HOST = {
   directory,
   namedEngine: runnerEnginesOver({ runnerModuleOf: runnerModuleAt }).namedEngine,
   settingsSourcesOf: createSettingsSources,
+};
+
+const VERSION_TWO_PORTS = {
+  ...VERSION_TWO_HOST,
+  modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+  git: {
+    trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
+    changedSince: vi.fn<GitPort["changedSince"]>(),
+    textInBase: vi.fn<GitPort["textInBase"]>(),
+    renamedSince: vi.fn<GitPort["renamedSince"]>(),
+  },
+  gitCommit: {
+    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+  },
+  gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+  recordsSourceOf: vi.fn<RecordsSourceOf>(),
 };
 
 const PLUGIN_IMPORT = import.meta.resolve("../eslint-plugin.ts");
@@ -560,20 +577,8 @@ describe.each(ESLINT_LINES)(
           directoryTree.remove({ path: scratch }),
           directory.create({ path: scratch }),
         ]).toEqual([DONE, DONE]);
-        const stages = versionTwoStagesOver({
-          ports: {
-            ...VERSION_TWO_HOST,
-            modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-            git: {
-              trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-              changedSince: vi.fn<GitPort["changedSince"]>(),
-              contentInBase: vi.fn<GitPort["contentInBase"]>(),
-              textInBase: vi.fn<GitPort["textInBase"]>(),
-              renamedSince: vi.fn<GitPort["renamedSince"]>(),
-            },
-            gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-            recordsSourceOf: vi.fn<RecordsSourceOf>(),
-          },
+        const stages = createVersionTwoStages({
+          ports: VERSION_TWO_PORTS,
           locations: VERSION_TWO_LOCATIONS,
         });
         const catalogue = stages.catalogue();

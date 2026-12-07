@@ -57,13 +57,14 @@ import {
   versionTwoPruneDebtOf,
   versionTwoRecordDebtOf,
 } from "../operations/version-two-record-commands.ts";
+import { mapBaseRevisionToBaseRequest } from "./base-request.ts";
 import { loadFailed, loadResultOf, runFailed, type ToolCommand } from "./composed-command.ts";
 import { withShownPaths } from "./shown-command-paths.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 import {
   repoRootOf as resolvedRepoRootOf,
   repositoryLocatedOf,
-  stagesOverRepository,
+  createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
 
@@ -97,14 +98,9 @@ const recordInputOf = (request: {
   const { ports, located } = request;
   const { fileText, path, git } = ports;
   return {
-    stages: stagesOverRepository({
-      ports,
-      moduleUrl: request.command.moduleUrl,
-      located,
-      baseRevision: request.baseRevision,
-    }),
+    stages: createRepositoryStages({ ports, moduleUrl: request.command.moduleUrl, located }),
     repoRoot: located.repoRoot,
-    baseRevision: request.baseRevision,
+    base: mapBaseRevisionToBaseRequest(request),
     recordsSourceFor: ({ catalogue }) =>
       ports.recordsSourceOf({
         fileText,
@@ -229,11 +225,10 @@ export const VERSION_TWO_PROJECT: ToolCommand<
       return loadFailed({ failure: located.error });
     }
     const projected = await versionTwoProjectedOf({
-      stages: stagesOverRepository({
+      stages: createRepositoryStages({
         ports,
         moduleUrl: command.moduleUrl,
         located: located.value,
-        baseRevision: undefined,
       }),
       fileRemoval: ports.fileRemoval,
       fileText: ports.fileText,

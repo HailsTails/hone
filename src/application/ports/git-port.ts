@@ -1,10 +1,9 @@
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-
-export type BaseContentMembership = "present-in-base" | "absent-from-base";
 
 export type BaseFileText =
   | { readonly presence: "absent-from-base" }
@@ -12,14 +11,13 @@ export type BaseFileText =
 
 export type GitContentQuery = {
   readonly repoRoot: AbsolutePath;
-  readonly baseRevision: string;
+  readonly commit: Commit;
   readonly file: RepoPath;
 };
 
 export type GitChangeQuery = {
   readonly repoRoot: AbsolutePath;
-  readonly baseRevision: string;
-  readonly baseScope: "merge-base" | "pinned-ancestor";
+  readonly since: Commit;
 };
 
 export type GitPort = {
@@ -27,12 +25,8 @@ export type GitPort = {
     readonly repoRoot: AbsolutePath;
   }) => Result<readonly RepoPath[], GitFailure>;
   readonly changedSince: (request: GitChangeQuery) => Result<readonly RepoPath[], GitFailure>;
-  readonly contentInBase: (request: GitContentQuery) => Result<BaseContentMembership, GitFailure>;
   readonly textInBase: (request: GitContentQuery) => Result<BaseFileText, GitFailure>;
-  readonly renamedSince: (request: {
-    readonly repoRoot: AbsolutePath;
-    readonly baseRevision: string;
-  }) => Result<RenamedPaths, GitFailure>;
+  readonly renamedSince: (request: GitChangeQuery) => Result<RenamedPaths, GitFailure>;
 };
 
 export type GitHistoryPort = {
@@ -49,12 +43,12 @@ export type GitHistoryPort = {
 export type GitTreePort = {
   readonly pathsAt: (request: {
     readonly repoRoot: AbsolutePath;
-    readonly revision: string;
+    readonly commit: Commit;
   }) => Result<readonly RepoPath[], GitFailure>;
 };
 
 export type PrePushScope =
-  | { readonly kind: "check"; readonly baseRevision: string }
+  | { readonly kind: "check" }
   | { readonly kind: "deletions-only" }
   | { readonly kind: "no-updates" };
 

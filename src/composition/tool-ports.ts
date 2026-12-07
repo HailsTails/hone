@@ -4,6 +4,7 @@ import type { DirectoryRemovalPort } from "../application/ports/file-system/dire
 import type { EntryKindPort } from "../application/ports/file-system/entry-kind-port.ts";
 import type { FileCreationPort } from "../application/ports/file-system/file-creation-port.ts";
 import type { FileRemovalPort } from "../application/ports/file-system/file-removal-port.ts";
+import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitTreePort } from "../application/ports/git-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
@@ -32,12 +33,13 @@ export type VersionOneToolPorts = Omit<VersionOneCommandPorts, "moduleUrl">;
 
 export type ToolPorts = VersionOneToolPorts & {
   readonly gitTree: GitTreePort;
+  readonly gitCommit: GitCommitPort;
   readonly namedEngine: NamedEnginePort;
   readonly directory: DirectoryPort;
   readonly stagesOver: StagesOver;
   readonly childMeasuredStagesOver: StagesOver;
   readonly recordsSourceOf: RecordsSourceOf;
-  readonly foundTreeRecordsSourceOf: FoundTreeRecordsSourceOf;
+  readonly createFoundTreeRecordsSourceFactory: FoundTreeRecordsSourceOf;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
   readonly fileCreation: FileCreationPort;

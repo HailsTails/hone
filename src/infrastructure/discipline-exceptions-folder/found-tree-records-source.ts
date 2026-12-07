@@ -1,37 +1,58 @@
-import type { GitPort } from "../../application/ports/git-port.ts";
+import type { BaseFileText } from "../../application/ports/git-port.ts";
 import type { FoundTreeExceptions } from "../../application/ports/records/exception-repository.ts";
 import type { FoundTreeRecordsSourceOf } from "../../application/ports/records/records-source-of.ts";
-import type { RecordsSource } from "../../application/ports/records/records-source.ts";
+import type {
+  FoundTreeRecordsSource,
+  RecordsSource,
+} from "../../application/ports/records/records-source.ts";
+import type {
+  FoundTreeFileText,
+  FoundTreeTextPort,
+} from "../../application/ports/upgrade/found-tree-text.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { baseStandingRecordsSource } from "./base-standing-records-source.ts";
-import { versionOneEntriesOf } from "./version-one-entries.ts";
+import type { GitFailure } from "../../domain/repository/git-failure.ts";
+import type { Result } from "../../domain/result.ts";
+import { createBaseStandingDocuments } from "./base-standing-records-source.ts";
+import { createVersionOneEntries } from "./version-one-entries.ts";
 
-export const foundTreeRecordsSourceOver = (request: {
-  readonly source: RecordsSource;
+const mapFoundTreeTextToBaseText = (
+  read: Result<FoundTreeFileText, GitFailure>,
+): Result<BaseFileText, GitFailure> => {
+  if (read.outcome === "failed") return read;
+  return read.value.presence === "present-in-tree"
+    ? { outcome: "ok", value: { presence: "present-in-base", text: read.value.text } }
+    : { outcome: "ok", value: { presence: "absent-from-base" } };
+};
+
+export const createFoundTreeRecordsSource = (request: {
+  readonly source: Pick<RecordsSource, "read">;
   readonly exceptions: FoundTreeExceptions;
-  readonly git: Pick<GitPort, "textInBase">;
+  readonly foundTree: FoundTreeTextPort;
   readonly repoRoot: AbsolutePath;
   readonly catalogue: SymptomCatalogue;
-}): RecordsSource =>
-  baseStandingRecordsSource({
-    source: {
-      read: request.source.read,
-      readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
-    },
-    entries: versionOneEntriesOf({
-      repository: request.exceptions,
-      git: request.git,
-      repoRoot: request.repoRoot,
+}): FoundTreeRecordsSource => ({
+  read: request.source.read,
+  readAt: () =>
+    createBaseStandingDocuments({
+      base: { outcome: "ok", value: { documents: [], unmapped: [] } },
+      entries: createVersionOneEntries({
+        readEntries: request.exceptions.readAt,
+        readText: ({ file }) =>
+          mapFoundTreeTextToBaseText(
+            request.foundTree.readText({ repoRoot: request.repoRoot, file }),
+          ),
+      }),
+      catalogue: request.catalogue,
     }),
-    catalogue: request.catalogue,
-  });
+});
 
-export const foundTreeRecordsSourceOf: FoundTreeRecordsSourceOf = (request) => (folder) =>
-  foundTreeRecordsSourceOver({
-    source: request.recordsSourceOf(folder),
-    exceptions: request.exceptionsOf({ repoRoot: folder.repoRoot }),
-    git: folder.git,
-    repoRoot: folder.repoRoot,
-    catalogue: folder.catalogue,
-  });
+export const createFoundTreeRecordsSourceFactory: FoundTreeRecordsSourceOf =
+  (request) => (folder) =>
+    createFoundTreeRecordsSource({
+      source: request.recordsSourceOf(folder),
+      exceptions: request.exceptionsOf({ repoRoot: folder.repoRoot }),
+      foundTree: request.foundTree,
+      repoRoot: folder.repoRoot,
+      catalogue: folder.catalogue,
+    });

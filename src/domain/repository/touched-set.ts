@@ -1,4 +1,5 @@
 import type { BaseRevisionAvailability } from "./base-revision-availability.ts";
+import type { Commit } from "./commit-types.ts";
 import type { RenamedPaths } from "./renamed-path.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 
@@ -7,7 +8,7 @@ export type TouchedSet =
   | {
       readonly measured: "pinned-ancestor";
       readonly paths: ReadonlySet<RepoPath>;
-      readonly landingRevision: string;
+      readonly landingRevision: Commit;
     }
   | { readonly measured: "no"; readonly base: BaseRevisionAvailability }
   | { readonly measured: "elsewhere" };

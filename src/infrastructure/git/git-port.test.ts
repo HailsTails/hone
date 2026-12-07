@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import type { GitChangeQuery } from "../../application/ports/git-port.ts";
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import {
   createEnvironmentOutsideRepository,
   createEnvironmentWithoutGitVariables,
+  createGitCommitPort,
   createGitExecutionPolicy,
   createGitHistoryPort,
   createGitPort,
@@ -51,18 +52,18 @@ const gitOver = (spawn: GitSpawn) =>
 describe("the pre-push Git boundary", () => {
   const head = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
   const remoteHead = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-  const baseRevision = "cccccccccccccccccccccccccccccccccccccccc";
   const absent = "0000000000000000000000000000000000000000";
   const update = `refs/heads/topic ${head} refs/heads/topic ${absent}\n`;
 
-  it("resolves the default branch merge base for multiple updates of the same detached HEAD", () => {
+  it("asks for the remote default branch as the base for multiple updates of the same detached HEAD", () => {
     const spawn = vi
       .fn<GitSpawn>()
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+      .mockReturnValueOnce({
+        ...EXITED_EMPTY,
+        stdout: `${head}\n`,
+      })
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "H src/checked.ts\0" })
-      .mockReturnValueOnce(EXITED_EMPTY)
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${remoteHead}\n` })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${baseRevision}\n` });
+      .mockReturnValueOnce(EXITED_EMPTY);
     const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
 
     const resolved = git.resolveScope({
@@ -71,12 +72,45 @@ describe("the pre-push Git boundary", () => {
       updates: `${update}HEAD ${head} refs/heads/another ${remoteHead}\n`,
     });
 
-    expect(resolved).toEqual({ outcome: "ok", value: { kind: "check", baseRevision } });
-    expect(spawn).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        arguments: ["-C", "/repo", "merge-base", "--end-of-options", head, remoteHead],
-      }),
-    );
+    expect({ resolved, asked: spawn.mock.calls }).toEqual({
+      resolved: {
+        outcome: "ok",
+        value: { kind: "check" },
+      },
+      asked: [
+        [
+          {
+            file: "git",
+            arguments: [
+              "-C",
+              "/repo",
+              "rev-parse",
+              "--verify",
+              "--end-of-options",
+              "HEAD^{commit}",
+            ],
+            maxBuffer: 256 * 1024 * 1024,
+            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+          },
+        ],
+        [
+          {
+            file: "git",
+            arguments: ["-C", "/repo", "ls-files", "-v", "-z"],
+            maxBuffer: 256 * 1024 * 1024,
+            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+          },
+        ],
+        [
+          {
+            file: "git",
+            arguments: ["-C", "/repo", "diff", "--name-only", "-z", "--end-of-options", head, "--"],
+            maxBuffer: 256 * 1024 * 1024,
+            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+          },
+        ],
+      ],
+    });
   });
 
   it("passes ref deletions without looking up HEAD or the remote default branch", () => {
@@ -125,39 +159,146 @@ describe("the pre-push Git boundary", () => {
       expect.objectContaining({ arguments: ["-C", "/repo", "ls-files", "-v", "-z"] }),
     );
   });
+});
 
-  it("gives the remote command when its default tracking ref is absent", () => {
-    const spawn = vi
-      .fn<GitSpawn>()
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
-      .mockReturnValueOnce(EXITED_EMPTY)
-      .mockReturnValueOnce(EXITED_EMPTY)
-      .mockReturnValueOnce(EXITED_NOT_A_REPOSITORY);
-    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+describe("createGitCommitPort", () => {
+  const commit = "cccccccccccccccccccccccccccccccccccccccc";
 
-    const resolved = git.resolveScope({ repoRoot: REPO_ROOT, remote: "origin", updates: update });
+  it("reads the commit a revision names with option-safe arguments", () => {
+    const spawn = vi.fn<GitSpawn>().mockReturnValue({
+      ...EXITED_EMPTY,
+      stdout: `${commit}\n`,
+    });
+    const git = createGitCommitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
 
-    expect(resolved).toEqual({
-      outcome: "failed",
-      error: { detail: expect.stringContaining("git remote set-head origin --auto") },
+    const read = git.readCommit({ repoRoot: REPO_ROOT, revision: "origin/main" });
+
+    expect({ read, asked: spawn.mock.calls }).toEqual({
+      read: { outcome: "ok", value: commit },
+      asked: [
+        [
+          {
+            file: "git",
+            arguments: [
+              "-C",
+              "/repo",
+              "rev-parse",
+              "--verify",
+              "--end-of-options",
+              "origin/main^{commit}",
+            ],
+            maxBuffer: 256 * 1024 * 1024,
+            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+          },
+        ],
+      ],
     });
   });
 
-  it("gives the history command when the two commits have no available merge base", () => {
-    const spawn = vi
-      .fn<GitSpawn>()
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
-      .mockReturnValueOnce(EXITED_EMPTY)
-      .mockReturnValueOnce(EXITED_EMPTY)
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${remoteHead}\n` })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, status: 1 });
-    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+  it("reads the merge base of a commit with HEAD with option-safe arguments", () => {
+    const baseCommit = createCommit(commit);
+    assert(baseCommit.outcome === "ok");
 
-    const resolved = git.resolveScope({ repoRoot: REPO_ROOT, remote: "origin", updates: update });
+    const mergeBase = "dddddddddddddddddddddddddddddddddddddddd";
+    const spawn = vi.fn<GitSpawn>().mockReturnValue({
+      ...EXITED_EMPTY,
+      stdout: `${mergeBase}\n`,
+    });
+    const git = createGitCommitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
 
-    expect(resolved).toEqual({
+    const read = git.readMergeBase({ repoRoot: REPO_ROOT, commit: baseCommit.value });
+
+    expect({ read, asked: spawn.mock.calls }).toEqual({
+      read: { outcome: "ok", value: mergeBase },
+      asked: [
+        [
+          {
+            file: "git",
+            arguments: ["-C", "/repo", "merge-base", "--end-of-options", commit, "HEAD"],
+            maxBuffer: 256 * 1024 * 1024,
+            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+          },
+        ],
+      ],
+    });
+  });
+
+  it("finds no merge base when git exits 1 saying nothing", () => {
+    const baseCommit = createCommit(commit);
+    assert(baseCommit.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValue({
+      outcome: "exited",
+      status: 1,
+      stdout: "",
+      stderr: "",
+    });
+    const git = createGitCommitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const read = git.readMergeBase({ repoRoot: REPO_ROOT, commit: baseCommit.value });
+
+    expect(read).toEqual({ outcome: "failed", error: { kind: "no-merge-base" } });
+  });
+
+  it("returns git-failed carrying stderr when git merge-base exits 1 with something to say", () => {
+    const baseCommit = createCommit(commit);
+    assert(baseCommit.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValue({
+      outcome: "exited",
+      status: 1,
+      stdout: "",
+      stderr: "fatal: Not a valid commit name",
+    });
+    const git = createGitCommitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const read = git.readMergeBase({ repoRoot: REPO_ROOT, commit: baseCommit.value });
+
+    expect(read).toEqual({
       outcome: "failed",
-      error: { detail: expect.stringContaining("git fetch --unshallow origin") },
+      error: {
+        kind: "git-failed",
+        command:
+          "git -C /repo merge-base --end-of-options cccccccccccccccccccccccccccccccccccccccc HEAD",
+        detail: "fatal: Not a valid commit name",
+      },
+    });
+  });
+
+  it("returns git-failed carrying stderr when git cannot read the revision", () => {
+    const spawn = vi.fn<GitSpawn>().mockReturnValue({
+      ...EXITED_NOT_A_REPOSITORY,
+      stderr: "fatal: Needed a single revision",
+    });
+    const git = createGitCommitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const read = git.readCommit({ repoRoot: REPO_ROOT, revision: "nowhere" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "git-failed",
+        command: "git -C /repo rev-parse --verify --end-of-options nowhere^{commit}",
+        detail: "fatal: Needed a single revision",
+      },
+    });
+  });
+
+  it("refuses output that is not one complete lowercase commit name", () => {
+    const baseCommit = createCommit(commit);
+    assert(baseCommit.outcome === "ok");
+
+    const spawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_EMPTY);
+    const git = createGitCommitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const read = git.readMergeBase({ repoRoot: REPO_ROOT, commit: baseCommit.value });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "git-failed",
+        command:
+          "git -C /repo merge-base --end-of-options cccccccccccccccccccccccccccccccccccccccc HEAD",
+        detail: "git did not return one complete lowercase commit name",
+      },
     });
   });
 });
@@ -248,135 +389,61 @@ describe("createGitPort trackedPaths", () => {
   });
 });
 
-const LANDING = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const PROPOSAL = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-const FORK_POINT = "cccccccccccccccccccccccccccccccccccccccc";
-const LANDING_QUERY: GitChangeQuery = {
-  repoRoot: REPO_ROOT,
-  baseRevision: LANDING,
-  baseScope: "pinned-ancestor",
-};
-
-describe("createGitPort changedSince from a pinned ancestor", () => {
-  it("diffs the exact landing commit and resolved HEAD, keeping worktree and untracked paths", () => {
-    const spawn = vi
-      .fn<GitSpawn>()
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: PROPOSAL })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: LANDING })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "hone.config.json\0" })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "src/cart.ts\0" })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "notes.md\0" });
-
-    const changed = gitOver(spawn).changedSince(LANDING_QUERY);
-
-    expect(changed).toEqual({
-      outcome: "ok",
-      value: ["hone.config.json", "src/cart.ts", "notes.md"],
-    });
-    expect(spawn).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        arguments: ["-C", "/repo", "merge-base", "--end-of-options", LANDING, PROPOSAL],
-      }),
-    );
-    expect(spawn).toHaveBeenNthCalledWith(
-      3,
-      expect.objectContaining({
-        arguments: [
-          "-C",
-          "/repo",
-          "diff",
-          "--name-only",
-          "-z",
-          "--end-of-options",
-          `${LANDING}..${PROPOSAL}`,
-        ],
-      }),
-    );
-    expect(spawn).toHaveBeenNthCalledWith(
-      4,
-      expect.objectContaining({
-        arguments: ["-C", "/repo", "diff", "--name-only", "-z", PROPOSAL],
-      }),
-    );
-  });
-
-  it("refuses to measure from a fork point before a divergent pinned landing commit", () => {
-    const spawn = vi
-      .fn<GitSpawn>()
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: PROPOSAL })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: FORK_POINT });
-
-    const changed = gitOver(spawn).changedSince(LANDING_QUERY);
-
-    expect(changed).toMatchObject({ outcome: "failed", error: { kind: "git-failed" } });
-    expect(spawn).toHaveBeenCalledTimes(2);
-  });
-
-  it("refuses to measure paths when Git cannot resolve the pinned landing commit", () => {
-    const spawn = vi
-      .fn<GitSpawn>()
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: PROPOSAL })
-      .mockReturnValueOnce({
-        outcome: "exited",
-        status: 128,
-        stdout: "",
-        stderr: "fatal: invalid object",
-      });
-
-    const changed = gitOver(spawn).changedSince(LANDING_QUERY);
-
-    expect(changed).toMatchObject({
-      outcome: "failed",
-      error: { kind: "git-failed", detail: "fatal: invalid object" },
-    });
-    expect(spawn).toHaveBeenCalledTimes(2);
-  });
-
-  it("requires Git to provide one complete HEAD object name", () => {
-    const spawn = vi.fn<GitSpawn>().mockReturnValueOnce(EXITED_EMPTY);
-
-    const changed = gitOver(spawn).changedSince(LANDING_QUERY);
-
-    expect(changed).toMatchObject({ outcome: "failed", error: { kind: "git-failed" } });
-    expect(spawn).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe("createGitPort changedSince", () => {
-  it("diffs the base range with --end-of-options before it", () => {
+  it("diffs the commits since the base with --end-of-options before the range", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const spawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_EMPTY);
 
-    gitOver(spawn).changedSince({
-      baseScope: "merge-base",
+    const changed = gitOver(spawn).changedSince({
       repoRoot: REPO_ROOT,
-      baseRevision: "base",
+      since: sinceCommit.value,
     });
 
-    expect(spawn).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        arguments: ["-C", "/repo", "diff", "--name-only", "-z", "--end-of-options", "base...HEAD"],
-      }),
-    );
-  });
-
-  it("diffs the worktree against HEAD second", () => {
-    const spawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_EMPTY);
-
-    gitOver(spawn).changedSince({
-      baseScope: "merge-base",
-      repoRoot: REPO_ROOT,
-      baseRevision: "base",
+    expect({ changed, asked: spawn.mock.calls }).toEqual({
+      changed: { outcome: "ok", value: [] },
+      asked: [
+        [
+          {
+            file: "git",
+            arguments: [
+              "-C",
+              "/repo",
+              "diff",
+              "--name-only",
+              "-z",
+              "--end-of-options",
+              "cccccccccccccccccccccccccccccccccccccccc..HEAD",
+            ],
+            maxBuffer: 256 * 1024 * 1024,
+            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+          },
+        ],
+        [
+          {
+            file: "git",
+            arguments: ["-C", "/repo", "diff", "--name-only", "-z", "HEAD"],
+            maxBuffer: 256 * 1024 * 1024,
+            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+          },
+        ],
+        [
+          {
+            file: "git",
+            arguments: ["-C", "/repo", "ls-files", "--others", "--exclude-standard", "-z"],
+            maxBuffer: 256 * 1024 * 1024,
+            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+          },
+        ],
+      ],
     });
-
-    expect(spawn).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ arguments: ["-C", "/repo", "diff", "--name-only", "-z", "HEAD"] }),
-    );
   });
 
   it("unites committed, uncommitted and untracked paths in first-encounter order", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const spawn = vi
       .fn<GitSpawn>()
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "z.ts\0shared.ts\0" })
@@ -384,9 +451,8 @@ describe("createGitPort changedSince", () => {
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "a.ts\0z.ts\0untracked.ts\0" });
 
     const changedListing = gitOver(spawn).changedSince({
-      baseScope: "merge-base",
       repoRoot: REPO_ROOT,
-      baseRevision: "base",
+      since: sinceCommit.value,
     });
 
     expect(changedListing).toEqual({
@@ -403,6 +469,9 @@ describe("createGitPort changedSince", () => {
   });
 
   it("lists a path in both diffs once", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const spawn = vi
       .fn<GitSpawn>()
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "a.ts\0c.ts\0" })
@@ -410,24 +479,25 @@ describe("createGitPort changedSince", () => {
       .mockReturnValueOnce(EXITED_EMPTY);
 
     const changedListing = gitOver(spawn).changedSince({
-      baseScope: "merge-base",
       repoRoot: REPO_ROOT,
-      baseRevision: "base",
+      since: sinceCommit.value,
     });
 
     expect(changedListing).toHaveProperty("value.length", 3);
   });
 
   it("returns git-failed when the committed diff fails", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const changedListing = gitOver(
       vi
         .fn<GitSpawn>()
         .mockReturnValueOnce(EXITED_NOT_A_REPOSITORY)
         .mockReturnValueOnce(EXITED_EMPTY),
     ).changedSince({
-      baseScope: "merge-base",
       repoRoot: REPO_ROOT,
-      baseRevision: "no-such-revision",
+      since: sinceCommit.value,
     });
 
     expect(changedListing).toMatchObject({
@@ -437,6 +507,9 @@ describe("createGitPort changedSince", () => {
   });
 
   it("fails without returning a successful prefix when the untracked operation cannot complete", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const spawn = vi
       .fn<GitSpawn>()
       .mockReturnValueOnce(EXITED_WITH_LISTING)
@@ -444,9 +517,8 @@ describe("createGitPort changedSince", () => {
       .mockReturnValueOnce(ERRORED_ON_BUFFER);
 
     const changedListing = gitOver(spawn).changedSince({
-      baseScope: "merge-base",
       repoRoot: REPO_ROOT,
-      baseRevision: "base",
+      since: sinceCommit.value,
     });
 
     expect(changedListing).toEqual({
@@ -461,6 +533,9 @@ describe("createGitPort changedSince", () => {
   });
 
   it("refuses an invalid later untracked path without publishing any successful prefix", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const spawn = vi
       .fn<GitSpawn>()
       .mockReturnValueOnce(EXITED_WITH_LISTING)
@@ -468,9 +543,8 @@ describe("createGitPort changedSince", () => {
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "new.ts\0../outside.ts\0" });
 
     const changedListing = gitOver(spawn).changedSince({
-      baseScope: "merge-base",
       repoRoot: REPO_ROOT,
-      baseRevision: "base",
+      since: sinceCommit.value,
     });
 
     expect(changedListing).toEqual({
@@ -484,194 +558,13 @@ describe("createGitPort changedSince", () => {
   });
 });
 
-const CANDIDATE_HASH = "0123456789abcdef0123456789abcdef01234567";
-const OTHER_HASH = "abcdef0123456789abcdef0123456789abcdef01";
-const SHA256_HASH = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-const OTHER_SHA256_HASH = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 const CONTENT_FILE = repoPathOf("src/example.ts");
 
-describe("createGitPort contentInBase", () => {
-  it("finds exact candidate content in the selected tree using option-safe arguments and Git policy", () => {
-    const spawn = vi
-      .fn<GitSpawn>()
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${CANDIDATE_HASH}\r\n` })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${OTHER_HASH}\0${CANDIDATE_HASH}\0` });
-
-    const membership = gitOver(spawn).contentInBase({
-      repoRoot: REPO_ROOT,
-      baseRevision: "-selected-base",
-      file: repoPathOf("-candidate.ts"),
-    });
-
-    expect(membership).toEqual({ outcome: "ok", value: "present-in-base" });
-    expect(spawn.mock.calls).toEqual([
-      [
-        {
-          file: "git",
-          arguments: ["-C", "/repo", "hash-object", "--", "-candidate.ts"],
-          maxBuffer: 268435456,
-          environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-        },
-      ],
-      [
-        {
-          file: "git",
-          arguments: [
-            "-C",
-            "/repo",
-            "ls-tree",
-            "-r",
-            "-z",
-            "--format=%(objectname)",
-            "--end-of-options",
-            "-selected-base",
-          ],
-          maxBuffer: 268435456,
-          environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-        },
-      ],
-    ]);
-  });
-
-  it.each([
-    {
-      name: "unmatched content despite other tree objects",
-      hashOutput: `${SHA256_HASH}\n`,
-      treeOutput: `${OTHER_SHA256_HASH}\0`,
-    },
-    { name: "a successfully read empty base tree", hashOutput: CANDIDATE_HASH, treeOutput: "" },
-  ])("returns absent for $name", ({ hashOutput, treeOutput }) => {
-    const spawn = vi
-      .fn<GitSpawn>()
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: hashOutput })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: treeOutput });
-
-    const membership = gitOver(spawn).contentInBase({
-      repoRoot: REPO_ROOT,
-      baseRevision: "base",
-      file: CONTENT_FILE,
-    });
-
-    expect(membership).toEqual({ outcome: "ok", value: "absent-from-base" });
-    expect(spawn).toHaveBeenCalledTimes(2);
-    expect(spawn).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        arguments: [
-          "-C",
-          "/repo",
-          "ls-tree",
-          "-r",
-          "-z",
-          "--format=%(objectname)",
-          "--end-of-options",
-          "base",
-        ],
-      }),
-    );
-  });
-
-  it.each([
-    { name: "empty", stdout: "" },
-    { name: "malformed", stdout: "not-an-object\n" },
-    { name: "multiple", stdout: `${CANDIDATE_HASH}\n${CANDIDATE_HASH}\n` },
-  ])("refuses $name candidate hash output before querying the tree", ({ stdout }) => {
-    const spawn = vi.fn<GitSpawn>().mockReturnValueOnce({ ...EXITED_EMPTY, stdout });
-
-    const membership = gitOver(spawn).contentInBase({
-      repoRoot: REPO_ROOT,
-      baseRevision: "base",
-      file: CONTENT_FILE,
-    });
-
-    expect(membership).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: "git -C /repo hash-object -- src/example.ts",
-        detail: expect.stringMatching(/\S/),
-      },
-    });
-    expect(spawn).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    {
-      name: "malformed later entry despite a matching prefix",
-      stdout: `${CANDIDATE_HASH}\0not-an-object\0`,
-    },
-    { name: "unterminated tree entry", stdout: CANDIDATE_HASH },
-  ])("refuses $name rather than returning content membership", ({ stdout }) => {
-    const spawn = vi
-      .fn<GitSpawn>()
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${CANDIDATE_HASH}\n` })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout });
-
-    const membership = gitOver(spawn).contentInBase({
-      repoRoot: REPO_ROOT,
-      baseRevision: "base",
-      file: CONTENT_FILE,
-    });
-
-    expect(membership).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: "git -C /repo ls-tree -r -z --format=%(objectname) --end-of-options base",
-        detail: expect.stringMatching(/\S/),
-      },
-    });
-  });
-
-  it("preserves candidate process failure without attempting a selected-tree query", () => {
-    const spawn = vi.fn<GitSpawn>().mockReturnValueOnce(ERRORED_ON_BUFFER);
-
-    const membership = gitOver(spawn).contentInBase({
-      repoRoot: REPO_ROOT,
-      baseRevision: "base",
-      file: CONTENT_FILE,
-    });
-
-    expect(membership).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: "git -C /repo hash-object -- src/example.ts",
-        detail: "spawnSync git ENOBUFS",
-      },
-    });
-    expect(spawn).toHaveBeenCalledTimes(1);
-  });
-
-  it("preserves an invalid selected base as GitFailure rather than absent membership", () => {
-    const spawn = vi
-      .fn<GitSpawn>()
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${CANDIDATE_HASH}\n` })
-      .mockReturnValueOnce({
-        ...EXITED_NOT_A_REPOSITORY,
-        stderr: "fatal: not a valid object name missing-base",
-      });
-
-    const membership = gitOver(spawn).contentInBase({
-      repoRoot: REPO_ROOT,
-      baseRevision: "missing-base",
-      file: CONTENT_FILE,
-    });
-
-    expect(membership).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "git-failed",
-        command: "git -C /repo ls-tree -r -z --format=%(objectname) --end-of-options missing-base",
-        detail: "fatal: not a valid object name missing-base",
-      },
-    });
-    expect(spawn).toHaveBeenCalledTimes(2);
-  });
-});
-
 describe("createGitPort textInBase", () => {
-  it("reads the file's text at the selected revision using option-safe arguments", () => {
+  it("reads the file's text at the selected commit using option-safe arguments", () => {
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(commit.outcome === "ok");
+
     const spawn = vi
       .fn<GitSpawn>()
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "src/example.ts\0" })
@@ -679,7 +572,7 @@ describe("createGitPort textInBase", () => {
 
     const reading = gitOver(spawn).textInBase({
       repoRoot: REPO_ROOT,
-      baseRevision: "-selected-base",
+      commit: commit.value,
       file: CONTENT_FILE,
     });
 
@@ -698,7 +591,7 @@ describe("createGitPort textInBase", () => {
             "-z",
             "--name-only",
             "--end-of-options",
-            "-selected-base",
+            "cccccccccccccccccccccccccccccccccccccccc",
             "src/example.ts",
           ],
           maxBuffer: 268435456,
@@ -714,7 +607,7 @@ describe("createGitPort textInBase", () => {
             "cat-file",
             "blob",
             "--end-of-options",
-            "-selected-base:src/example.ts",
+            `cccccccccccccccccccccccccccccccccccccccc:src/example.ts`,
           ],
           maxBuffer: 268435456,
           environment: { PATH: "/usr/bin", HOME: "/home/someone" },
@@ -724,11 +617,14 @@ describe("createGitPort textInBase", () => {
   });
 
   it("is absent without reading a blob when the selected tree does not list the file", () => {
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(commit.outcome === "ok");
+
     const spawn = vi.fn<GitSpawn>().mockReturnValueOnce(EXITED_EMPTY);
 
     const reading = gitOver(spawn).textInBase({
       repoRoot: REPO_ROOT,
-      baseRevision: "base",
+      commit: commit.value,
       file: CONTENT_FILE,
     });
 
@@ -737,6 +633,9 @@ describe("createGitPort textInBase", () => {
   });
 
   it("preserves an invalid selected base as GitFailure rather than absent text", () => {
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(commit.outcome === "ok");
+
     const spawn = vi.fn<GitSpawn>().mockReturnValueOnce({
       ...EXITED_NOT_A_REPOSITORY,
       stderr: "fatal: not a valid object name missing-base",
@@ -744,7 +643,7 @@ describe("createGitPort textInBase", () => {
 
     const reading = gitOver(spawn).textInBase({
       repoRoot: REPO_ROOT,
-      baseRevision: "missing-base",
+      commit: commit.value,
       file: CONTENT_FILE,
     });
 
@@ -752,7 +651,7 @@ describe("createGitPort textInBase", () => {
       outcome: "failed",
       error: {
         kind: "git-failed",
-        command: "git -C /repo ls-tree -z --name-only --end-of-options missing-base src/example.ts",
+        command: `git -C /repo ls-tree -z --name-only --end-of-options cccccccccccccccccccccccccccccccccccccccc src/example.ts`,
         detail: "fatal: not a valid object name missing-base",
       },
     });
@@ -760,12 +659,15 @@ describe("createGitPort textInBase", () => {
 });
 
 describe("createGitPort renamedSince", () => {
-  it("diffs the merge base with the worktree, as changedSince does, with rename detection and option-safe arguments", () => {
+  it("diffs the base commit with the worktree, as changedSince does, with rename detection and option-safe arguments", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const spawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_EMPTY);
 
     const renames = gitOver(spawn).renamedSince({
       repoRoot: REPO_ROOT,
-      baseRevision: "-selected-base",
+      since: sinceCommit.value,
     });
 
     expect({ renames, calls: spawn.mock.calls }).toEqual({
@@ -781,9 +683,8 @@ describe("createGitPort renamedSince", () => {
               "--name-status",
               "-M",
               "-z",
-              "--merge-base",
               "--end-of-options",
-              "-selected-base",
+              "cccccccccccccccccccccccccccccccccccccccc",
             ],
             maxBuffer: 268435456,
             environment: { PATH: "/usr/bin", HOME: "/home/someone" },
@@ -794,13 +695,19 @@ describe("createGitPort renamedSince", () => {
   });
 
   it("maps each renamed path to its path at the base, unchanged only at a 100 score, passing over every other change", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const renames = gitOver(
       vi.fn<GitSpawn>().mockReturnValue({
         ...EXITED_EMPTY,
         stdout:
           "M\0src/kept.ts\0R100\0src/old.ts\0src/moved/old.ts\0A\0src/added.ts\0D\0src/gone.ts\0R087\0lib/a.ts\0lib/b.ts\0",
       }),
-    ).renamedSince({ repoRoot: REPO_ROOT, baseRevision: "base" });
+    ).renamedSince({
+      repoRoot: REPO_ROOT,
+      since: sinceCommit.value,
+    });
 
     expect(renames).toEqual({
       outcome: "ok",
@@ -812,50 +719,68 @@ describe("createGitPort renamedSince", () => {
   });
 
   it("refuses a rename naming a path that is not a repo path", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const renames = gitOver(
       vi
         .fn<GitSpawn>()
         .mockReturnValue({ ...EXITED_EMPTY, stdout: "R100\0src/old.ts\0../outside.ts\0" }),
-    ).renamedSince({ repoRoot: REPO_ROOT, baseRevision: "base" });
+    ).renamedSince({
+      repoRoot: REPO_ROOT,
+      since: sinceCommit.value,
+    });
 
     expect(renames).toEqual({
       outcome: "failed",
       error: {
         kind: "git-failed",
-        command: "git -C /repo diff --name-status -M -z --merge-base --end-of-options base",
+        command: `git -C /repo diff --name-status -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
         detail: "git listed a path that is not a repo path: ../outside.ts",
       },
     });
   });
 
   it("refuses a rename missing its new path rather than mapping part of it", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const renames = gitOver(
       vi.fn<GitSpawn>().mockReturnValue({ ...EXITED_EMPTY, stdout: "R100\0src/old.ts\0" }),
-    ).renamedSince({ repoRoot: REPO_ROOT, baseRevision: "base" });
+    ).renamedSince({
+      repoRoot: REPO_ROOT,
+      since: sinceCommit.value,
+    });
 
     expect(renames).toEqual({
       outcome: "failed",
       error: {
         kind: "git-failed",
-        command: "git -C /repo diff --name-status -M -z --merge-base --end-of-options base",
+        command: `git -C /repo diff --name-status -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
         detail: "git diff did not return a complete NUL-separated name-status listing",
       },
     });
   });
 
   it("preserves an invalid selected base as GitFailure rather than no renames", () => {
+    const sinceCommit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(sinceCommit.outcome === "ok");
+
     const renames = gitOver(
       vi.fn<GitSpawn>().mockReturnValue({
         ...EXITED_NOT_A_REPOSITORY,
         stderr: "fatal: bad revision 'missing-base'",
       }),
-    ).renamedSince({ repoRoot: REPO_ROOT, baseRevision: "missing-base" });
+    ).renamedSince({
+      repoRoot: REPO_ROOT,
+      since: sinceCommit.value,
+    });
 
     expect(renames).toEqual({
       outcome: "failed",
       error: {
         kind: "git-failed",
-        command: "git -C /repo diff --name-status -M -z --merge-base --end-of-options missing-base",
+        command: `git -C /repo diff --name-status -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
         detail: "fatal: bad revision 'missing-base'",
       },
     });
@@ -863,12 +788,15 @@ describe("createGitPort renamedSince", () => {
 });
 
 describe("createGitTreePort pathsAt", () => {
-  it("lists every path at the revision with option-safe arguments", () => {
+  it("lists every path at the commit with option-safe arguments", () => {
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(commit.outcome === "ok");
+
     const spawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_WITH_LISTING);
 
     const listing = createGitTreePort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT }).pathsAt({
       repoRoot: REPO_ROOT,
-      revision: "origin/main",
+      commit: commit.value,
     });
 
     expect({ listing, calls: spawn.mock.calls }).toEqual({
@@ -884,7 +812,7 @@ describe("createGitTreePort pathsAt", () => {
               "-z",
               "--name-only",
               "--end-of-options",
-              "origin/main",
+              "cccccccccccccccccccccccccccccccccccccccc",
             ],
           }),
         ],
@@ -893,11 +821,14 @@ describe("createGitTreePort pathsAt", () => {
   });
 
   it("hands git the ambient environment without the repository location", () => {
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(commit.outcome === "ok");
+
     const treeSpawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_EMPTY);
 
     createGitTreePort({ spawn: treeSpawn, ambientEnvironment: AMBIENT_ENVIRONMENT }).pathsAt({
       repoRoot: REPO_ROOT,
-      revision: "HEAD",
+      commit: commit.value,
     });
 
     expect(treeSpawn).toHaveBeenCalledWith(
@@ -908,19 +839,25 @@ describe("createGitTreePort pathsAt", () => {
   });
 
   it("returns git-failed carrying stderr when git cannot read the revision", () => {
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    assert(commit.outcome === "ok");
+
     const listing = createGitTreePort({
       spawn: vi.fn<GitSpawn>().mockReturnValue({
         ...EXITED_NOT_A_REPOSITORY,
         stderr: "fatal: Not a valid object name nope",
       }),
       ambientEnvironment: {},
-    }).pathsAt({ repoRoot: REPO_ROOT, revision: "nope" });
+    }).pathsAt({
+      repoRoot: REPO_ROOT,
+      commit: commit.value,
+    });
 
     expect(listing).toEqual({
       outcome: "failed",
       error: {
         kind: "git-failed",
-        command: "git -C /repo ls-tree -r -z --name-only --end-of-options nope",
+        command: `git -C /repo ls-tree -r -z --name-only --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
         detail: "fatal: Not a valid object name nope",
       },
     });

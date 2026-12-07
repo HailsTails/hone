@@ -45,12 +45,11 @@ const SETTINGS_READ: ReturnType<RunSettingsOf> = {
   value: { reportOutput: "full", assessment: { forfeiture: "this-run" } },
 };
 
-const gitListing = (request: {
+const createListingGit = (request: {
   readonly tracked: ReturnType<GitPort["trackedPaths"]>;
 }): GitPort => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue(request.tracked),
   changedSince: vi.fn(),
-  contentInBase: vi.fn(),
   textInBase: vi.fn(),
   renamedSince: vi.fn(),
 });
@@ -249,7 +248,7 @@ const EMPTY_PROOF: ProofCarriedOver = {
 
 describe("upgradeOf", () => {
   it("stops on the run settings' load failure and lists no tracked files", async () => {
-    const git = gitListing({ tracked: TRACKED });
+    const git = createListingGit({ tracked: TRACKED });
 
     const upgrade = await upgradeOf(
       inputWith({
@@ -268,7 +267,7 @@ describe("upgradeOf", () => {
   });
 
   it("stops on a git failure when the tracked files cannot be listed", async () => {
-    const git = gitListing({
+    const git = createListingGit({
       tracked: {
         outcome: "failed",
         error: { kind: "git-failed", command: "git ls-files", detail: "not a git repository" },
@@ -291,7 +290,7 @@ describe("upgradeOf", () => {
 
     const upgrade = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         catalogues: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
         recordsOnDiskOf,
       }),
@@ -315,7 +314,7 @@ describe("upgradeOf", () => {
     });
 
     const upgrade = await upgradeOf(
-      inputWith({ git: gitListing({ tracked: TRACKED }), recordsOnDiskOf, versionOneReadOf }),
+      inputWith({ git: createListingGit({ tracked: TRACKED }), recordsOnDiskOf, versionOneReadOf }),
     );
 
     expect(upgrade).toEqual({
@@ -332,7 +331,7 @@ describe("upgradeOf", () => {
 
     const upgrade = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         versionOneTeamLayoutsOf: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
         proofOf,
       }),
@@ -350,7 +349,7 @@ describe("upgradeOf", () => {
 
     const upgrade = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [PIECED_LAYOUT] }),
         importsRewriterOf: vi
           .fn<UpgradeInput["importsRewriterOf"]>()
@@ -372,7 +371,7 @@ describe("upgradeOf", () => {
 
     const upgrade = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         versionOneTeamLayoutsOf: () => ({
           outcome: "ok",
           value: [UNPIECED_LAYOUT],
@@ -409,7 +408,7 @@ describe("upgradeOf", () => {
 
   describe("reading mentions once the proof is decided", () => {
     it("reads every tracked file, the version 1 exclude included, and returns what they mention when the proof is ok", async () => {
-      const git = gitListing({
+      const git = createListingGit({
         tracked: {
           outcome: "ok",
           value: [repoPathOf("package.json"), repoPathOf("vendor/x.md")],
@@ -452,7 +451,7 @@ describe("upgradeOf", () => {
     });
 
     it("reads no tracked file when the proof is refused", async () => {
-      const git = gitListing({
+      const git = createListingGit({
         tracked: { outcome: "ok", value: [repoPathOf("package.json")] },
       });
       const read = vi.fn<FileTextPort["read"]>();
@@ -508,7 +507,7 @@ describe("upgradeOf", () => {
     } as const;
 
     it("applies each kind of effect through the ports the upgrade was given", async () => {
-      const git = gitListing({ tracked: TRACKED });
+      const git = createListingGit({ tracked: TRACKED });
       const command = commandOver({ git });
       const write = vi.fn<FileTextPort["write"]>().mockReturnValue(OK);
       const create = vi.fn<DirectoryPort["create"]>().mockReturnValue(OK);
@@ -561,7 +560,7 @@ describe("upgradeOf", () => {
     });
 
     it("undoes each kind of write through the ports the upgrade was given", async () => {
-      const git = gitListing({ tracked: TRACKED });
+      const git = createListingGit({ tracked: TRACKED });
       const command = commandOver({ git });
       const write = vi.fn<FileTextPort["write"]>().mockReturnValue(OK);
       const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(OK);
@@ -596,7 +595,7 @@ describe("upgradeOf", () => {
   });
 
   it("records what version 1's own project writes through the ports the upgrade was given, for the proof to put back", async () => {
-    const git = gitListing({ tracked: TRACKED });
+    const git = createListingGit({ tracked: TRACKED });
     const command = commandOver({ git });
     const projection = absoluteRootOf("/repo/disciplines.eslint.mjs");
     const write = vi
@@ -650,7 +649,7 @@ describe("upgradeOf", () => {
   });
 
   it("hands the proof a mapping of version 1 projection imports that names version 1's load failure", async () => {
-    const git = gitListing({ tracked: TRACKED });
+    const git = createListingGit({ tracked: TRACKED });
     const command = commandOver({ git });
     const mapImportsToVersionTwo = vi.fn();
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
@@ -696,7 +695,7 @@ describe("upgradeOf", () => {
     expect(mapImportsToVersionTwo).not.toHaveBeenCalled();
   });
 
-  it("passes the team layout and proof writes to the version 2 run", async () => {
+  it("fails the version 2 run with the found tree's own load failure", async () => {
     const proofRunsOf = vi.fn<ProofRunsOf>();
     const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
       stages: {
@@ -705,6 +704,8 @@ describe("upgradeOf", () => {
           error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
         }),
         settings: vi.fn(),
+        base: vi.fn(),
+        reads: vi.fn(),
         records: vi.fn(),
         tree: vi.fn(),
         engines: vi.fn(),
@@ -720,7 +721,7 @@ describe("upgradeOf", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = inputWith({
-      git: gitListing({ tracked: TRACKED }),
+      git: createListingGit({ tracked: TRACKED }),
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: {
         ...PORTS,
@@ -733,31 +734,49 @@ describe("upgradeOf", () => {
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
       foundTreeReach,
     });
-    const written = [repoPathOf("hone.eslint.d.mts")];
     await upgradeOf(input);
     const [[sources]] = proofRunsOf.mock.calls;
 
-    const run = await sources.versionTwo({ written });
+    const run = await sources.versionTwo({ written: [repoPathOf("hone.eslint.d.mts")] });
 
     expect(run).toEqual({
       outcome: "failed",
       error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
-    expect(sources.pointers).toEqual(input.pointers);
-    expect(foundTreeReach).toHaveBeenCalledExactlyOnceWith({
-      written: [
-        "acme/rules/principles/repository-ready.md",
-        "acme/rules/version-one-names.json",
-        ...written,
-      ],
-      removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
-    });
   });
 
-  it("passes the team layout and proof writes to the record commands' projection", async () => {
-    const proofOf = vi
-      .fn<UpgradeInput["proofOf"]>()
-      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+  it("hands the version 2 run the upgrade's own report pointers", async () => {
+    const proofRunsOf = vi.fn<ProofRunsOf>();
+    const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>();
+    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
+    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    const join = vi.fn<PathPort["join"]>();
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
+    const input = inputWith({
+      git: createListingGit({ tracked: TRACKED }),
+      path: { join, directoryOf: () => "/repo/acme/rules" },
+      ports: {
+        ...PORTS,
+        entryKind: { kindOf },
+        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
+      },
+      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      proofRunsOf,
+      proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
+      foundTreeReach,
+    });
+
+    await upgradeOf(input);
+
+    const [[sources]] = proofRunsOf.mock.calls;
+
+    expect(sources.pointers).toEqual(input.pointers);
+  });
+
+  it("reaches the found tree for the version 2 run with the team layout's and the proof's writes", async () => {
+    const proofRunsOf = vi.fn<ProofRunsOf>();
     const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
       stages: {
         catalogue: () => ({
@@ -765,6 +784,8 @@ describe("upgradeOf", () => {
           error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
         }),
         settings: vi.fn(),
+        base: vi.fn(),
+        reads: vi.fn(),
         records: vi.fn(),
         tree: vi.fn(),
         engines: vi.fn(),
@@ -780,7 +801,67 @@ describe("upgradeOf", () => {
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = inputWith({
-      git: gitListing({ tracked: TRACKED }),
+      git: createListingGit({ tracked: TRACKED }),
+      path: { join, directoryOf: () => "/repo/acme/rules" },
+      ports: {
+        ...PORTS,
+        entryKind: { kindOf },
+        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
+      },
+      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      proofRunsOf,
+      proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
+      foundTreeReach,
+    });
+    await upgradeOf(input);
+    const [[sources]] = proofRunsOf.mock.calls;
+
+    await sources.versionTwo({ written: [repoPathOf("hone.eslint.d.mts")] });
+
+    expect(foundTreeReach.mock.calls).toEqual([
+      [
+        {
+          written: [
+            "acme/rules/principles/repository-ready.md",
+            "acme/rules/version-one-names.json",
+            "hone.eslint.d.mts",
+          ],
+          removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
+        },
+      ],
+    ]);
+  });
+
+  it("fails the record commands' projection with the found tree's own load failure", async () => {
+    const proofOf = vi
+      .fn<UpgradeInput["proofOf"]>()
+      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+    const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
+      stages: {
+        catalogue: () => ({
+          outcome: "failed",
+          error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        }),
+        settings: vi.fn(),
+        base: vi.fn(),
+        reads: vi.fn(),
+        records: vi.fn(),
+        tree: vi.fn(),
+        engines: vi.fn(),
+        projections: vi.fn(),
+        renamed: vi.fn(),
+        touched: vi.fn(),
+      },
+      recordsSourceFor: vi.fn(),
+    });
+    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
+    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    const join = vi.fn<PathPort["join"]>();
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
+    const input = inputWith({
+      git: createListingGit({ tracked: TRACKED }),
       path: { join, directoryOf: () => "/repo/acme/rules" },
       ports: {
         ...PORTS,
@@ -792,11 +873,12 @@ describe("upgradeOf", () => {
       proofOf,
       foundTreeReach,
     });
-    const written = [repoPathOf("hone.eslint.d.mts")];
     await upgradeOf(input);
     const [[proof]] = proofOf.mock.calls;
 
-    const projected = await proof.recordCommands.project({ written });
+    const projected = await proof.recordCommands.project({
+      written: [repoPathOf("hone.eslint.d.mts")],
+    });
 
     expect(projected).toEqual({
       outcome: "failed",
@@ -805,14 +887,65 @@ describe("upgradeOf", () => {
         failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
       },
     });
-    expect(foundTreeReach).toHaveBeenCalledExactlyOnceWith({
-      written: [
-        "acme/rules/principles/repository-ready.md",
-        "acme/rules/version-one-names.json",
-        ...written,
-      ],
-      removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
+  });
+
+  it("reaches the found tree for the record commands' projection with the team layout's and the proof's writes", async () => {
+    const proofOf = vi
+      .fn<UpgradeInput["proofOf"]>()
+      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+    const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>().mockReturnValue({
+      stages: {
+        catalogue: () => ({
+          outcome: "failed",
+          error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        }),
+        settings: vi.fn(),
+        base: vi.fn(),
+        reads: vi.fn(),
+        records: vi.fn(),
+        tree: vi.fn(),
+        engines: vi.fn(),
+        projections: vi.fn(),
+        renamed: vi.fn(),
+        touched: vi.fn(),
+      },
+      recordsSourceFor: vi.fn(),
     });
+    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
+    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    const join = vi.fn<PathPort["join"]>();
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
+    const input = inputWith({
+      git: createListingGit({ tracked: TRACKED }),
+      path: { join, directoryOf: () => "/repo/acme/rules" },
+      ports: {
+        ...PORTS,
+        entryKind: { kindOf },
+        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
+      },
+      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      proofOf,
+      foundTreeReach,
+    });
+    await upgradeOf(input);
+    const [[proof]] = proofOf.mock.calls;
+
+    await proof.recordCommands.project({ written: [repoPathOf("hone.eslint.d.mts")] });
+
+    expect(foundTreeReach.mock.calls).toEqual([
+      [
+        {
+          written: [
+            "acme/rules/principles/repository-ready.md",
+            "acme/rules/version-one-names.json",
+            "hone.eslint.d.mts",
+          ],
+          removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
+        },
+      ],
+    ]);
   });
 });
 
@@ -926,7 +1059,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
 
       const upgraded = await upgradeOf(
         inputWith({
-          git: gitListing({ tracked: TRACKED }),
+          git: createListingGit({ tracked: TRACKED }),
           catalogues: () => ({ outcome: "ok", value: [catalogue] }),
           versionOneTeamLayoutsOf,
         }),
@@ -988,7 +1121,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
 
     const upgraded = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         catalogues: () => ({ outcome: "ok", value: [HONE_CHECK_CATALOGUE] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
@@ -1036,7 +1169,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
 
     const upgraded = await upgradeOf(
       inputWith({
-        git: gitListing({ tracked: TRACKED }),
+        git: createListingGit({ tracked: TRACKED }),
         catalogues: () => ({ outcome: "ok", value: [TEAM_CHECK_CATALOGUE] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
