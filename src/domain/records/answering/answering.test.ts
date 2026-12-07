@@ -6,7 +6,6 @@ import type {
   Check,
   Engine,
   Recipe,
-  RecordKind,
   Symptom,
   SymptomAddress,
   SymptomCatalogue,
