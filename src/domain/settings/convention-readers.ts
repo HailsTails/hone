@@ -8,7 +8,7 @@ export type ConventionReader = {
   readonly conventions: readonly ConventionKey[];
 };
 
-export const createSettingsNotes = (request: {
+export const mapConventionReadersToSettingsNotes = (request: {
   readonly declared: readonly ConventionKey[];
   readonly readers: readonly ConventionReader[];
 }): Result<readonly SettingsNote[], CheckChoiceRefusal> => {
