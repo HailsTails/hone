@@ -38,13 +38,13 @@ describe("readOxlintToolchain", () => {
           {
             packageName: "@typescript-eslint/parser",
             peer: "optional",
-            supported: "^8.73.0",
+            supported: "^8.58.0",
             found: "not installed",
           },
           {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
-            supported: "^8.73.0",
+            supported: "^8.58.0",
             found: "not installed",
           },
         ],
@@ -86,7 +86,7 @@ describe("readOxlintToolchain", () => {
             {
               packageName: "@typescript-eslint/eslint-plugin",
               peer: "optional",
-              supported: "^8.73.0",
+              supported: "^8.58.0",
               found: "not installed",
             },
           ],

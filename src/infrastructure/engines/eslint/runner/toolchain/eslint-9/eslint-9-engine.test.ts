@@ -14,4 +14,16 @@ describe("eslint9ToolchainModules", () => {
     );
     expect(reused.rules["no-param-reassign"]).not.toBe(defaultRules.rules["no-param-reassign"]);
   });
+
+  it("gives the typescript-eslint parser at the oldest release Hone supports", async () => {
+    const parser = await eslint9ToolchainModules.typescriptParser();
+
+    expect(parser.version).toBe("8.58.0");
+  });
+
+  it("gives the typescript-eslint plugin at the oldest release Hone supports", async () => {
+    const plugin = await eslint9ToolchainModules.typescriptEslintPlugin();
+
+    expect(plugin.default.meta.version).toBe("8.58.0");
+  });
 });

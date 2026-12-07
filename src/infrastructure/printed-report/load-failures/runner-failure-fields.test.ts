@@ -65,13 +65,13 @@ describe("mapRunnerFailureToFields", () => {
         {
           packageName: "@typescript-eslint/parser",
           peer: "optional",
-          supported: "^8.73.0",
+          supported: "^8.58.0",
           found: "not installed",
         },
         {
           packageName: "@typescript-eslint/eslint-plugin",
           peer: "optional",
-          supported: "^8.73.0",
+          supported: "^8.58.0",
           found: "7.18.0",
         },
       ],
@@ -81,7 +81,7 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      "@typescript-eslint/parser found not installed, supported ^8.73.0; @typescript-eslint/eslint-plugin found 7.18.0, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root",
+      "@typescript-eslint/parser found not installed, supported ^8.58.0; @typescript-eslint/eslint-plugin found 7.18.0, supported ^8.58.0: add a supported version of each to the devDependencies of the repository root",
     ]);
   });
 
@@ -107,11 +107,19 @@ describe("mapRunnerFailureToFields", () => {
   });
 
   it.each([
-    { state: "out of range", found: "7.0.0" },
-    { state: "unloadable", found: "unloadable: Cannot find module './lib/typescript.js'" },
+    {
+      state: "out of range",
+      found: "7.0.0",
+      line: "typescript found 7.0.0, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
+    },
+    {
+      state: "unloadable",
+      found: "unloadable: Cannot find module './lib/typescript.js'",
+      line: "typescript found unloadable: Cannot find module './lib/typescript.js', supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
+    },
   ])(
     "gives a required peer that is installed but $state the plain repair, not an incomplete install",
-    ({ found }) => {
+    ({ found, line }) => {
       const failure: RunnerFailure = {
         kind: "toolchain-unavailable",
         peers: [
@@ -121,10 +129,7 @@ describe("mapRunnerFailureToFields", () => {
 
       const fields = mapRunnerFailureToFields({ failure });
 
-      expect(fields).toStrictEqual([
-        "toolchain-unavailable",
-        `typescript found ${found}, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root`,
-      ]);
+      expect(fields).toStrictEqual(["toolchain-unavailable", line]);
     },
   );
 
