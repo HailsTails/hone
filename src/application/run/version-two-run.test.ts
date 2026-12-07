@@ -466,7 +466,11 @@ const createStubStages = ({
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
-    value: { tree: { tracked: [FILE_A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+    value: {
+      tree: { tracked: [FILE_A], declaredConfigRoots: [] },
+      nestedRepositories: [],
+      unmatchedExcludes: [],
+    },
   }),
   engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({ outcome: "ok", value: [RUN] }),
   projections: vi.fn<VersionTwoStages["projections"]>(),
@@ -492,6 +496,35 @@ const PLAN_COMPARING_COUNTS: VersionTwoPlan = {
 };
 
 describe("runVersionTwo", () => {
+  it("names in the report each folder the tree found with its own hone.config.json", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const nested = repoPathOf("packages/web");
+    const stages = createStubStages({
+      baseCommit: baseCommit.value,
+      edition: firstEdition.value,
+      tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [FILE_A], declaredConfigRoots: [] },
+          nestedRepositories: [nested],
+          unmatchedExcludes: [],
+        },
+      }),
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    expect(run).toMatchObject({
+      outcome: "ok",
+      value: { report: { "nested-repositories": [nested] } },
+    });
+  });
+
   it("reports the findings the engines raised, with the catalogue and the planned output", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
@@ -866,7 +899,11 @@ describe("runVersionTwo", () => {
       records: () => ({ outcome: "ok", value: RECORDS }),
       tree: () => ({
         outcome: "ok",
-        value: { tree: { tracked: [FILE_A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+        value: {
+          tree: { tracked: [FILE_A], declaredConfigRoots: [] },
+          nestedRepositories: [],
+          unmatchedExcludes: [],
+        },
       }),
       engines: () => Promise.resolve({ outcome: "ok", value: [RUN] }),
       projections: vi.fn<VersionTwoStages["projections"]>(),
@@ -1161,6 +1198,7 @@ describe("measureEngines", () => {
         records: RECORDS,
         tree: { tracked: [FILE_A], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        nestedRepositories: [],
         checks: STAGE_CHECKS,
         content: {
           symptom: expect.any(Function),

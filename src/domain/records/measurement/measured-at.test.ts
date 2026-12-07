@@ -51,7 +51,12 @@ const createMeasurementIndex = (request: {
   readonly tracked: readonly RepoPath[];
 }): MeasurementIndex =>
   measurementIndexOf({
-    measurements: { runs: request.runs, tracked: request.tracked, excluded: [] },
+    measurements: {
+      runs: request.runs,
+      tracked: request.tracked,
+      nestedRepositories: [],
+      excluded: [],
+    },
   });
 
 const createEslintRun = (
@@ -151,6 +156,7 @@ describe("measurementOf", () => {
     const measurements: RunMeasurements = {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [fileB.value],
+      nestedRepositories: [],
       excluded: [],
     };
 
@@ -171,6 +177,7 @@ describe("measurementOf", () => {
     const measurements: RunMeasurements = {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [fileB.value],
+      nestedRepositories: [],
       excluded: [fileA.value],
     };
 
@@ -191,6 +198,7 @@ describe("measurementOf", () => {
     const measurements: RunMeasurements = {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [fileA.value],
+      nestedRepositories: [],
       excluded: [srcFolder.value],
     };
 
@@ -200,6 +208,27 @@ describe("measurementOf", () => {
     });
 
     expect(measurement).toBe("excluded");
+  });
+
+  it("says nested-repository for a file in a folder with its own hone.config.json", () => {
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const srcFolder = createRepoPath("src");
+    assert(srcFolder.outcome === "ok");
+
+    const measurements: RunMeasurements = {
+      runs: [createEslintRun({ selected: [CAST], measured: [] })],
+      tracked: [],
+      nestedRepositories: [srcFolder.value],
+      excluded: [],
+    };
+
+    const measurement = measurementOf({
+      measurements: measurementIndexOf({ measurements }),
+      reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("nested-repository");
   });
 
   it("says gone for a file when only files under a folder of its name are tracked", () => {
@@ -215,6 +244,7 @@ describe("measurementOf", () => {
         measurements: {
           runs: [createEslintRun({ selected: [CAST], measured: [{ check: CAST, file: beneath }] })],
           tracked: [beneath],
+          nestedRepositories: [],
           excluded: [],
         },
       }),

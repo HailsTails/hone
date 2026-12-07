@@ -110,6 +110,7 @@ export type StaleEntry =
 
 export type RunReportSections = {
   readonly excluded: readonly RepoPath[];
+  readonly "nested-repositories": readonly RepoPath[];
   readonly "not-adopted": readonly Check[];
   readonly "not-run": readonly Check[];
   readonly editions: readonly CheckEdition[];

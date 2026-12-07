@@ -34,7 +34,7 @@ import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
 import {
   engineProblemsOf,
   engineUnmeasuredOf,
-  runMeasurementsOf,
+  createRunMeasurements,
   type SelectedEngineCheck,
 } from "./engines/engine-states.ts";
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
@@ -50,6 +50,7 @@ type ReportInputs = {
   readonly renamed: RenamedPaths;
   readonly tracked: readonly RepoPath[];
   readonly unmatchedExcludes: readonly RepoPath[];
+  readonly nestedRepositories: readonly RepoPath[];
   readonly available: readonly Check[];
 };
 
@@ -132,6 +133,7 @@ const createRunReport = (
   return {
     ...request.status,
     excluded: request.excluded,
+    "nested-repositories": request.nestedRepositories,
     findings: answering.findings,
     answered: answering.answered,
     held: answering.held,
@@ -242,7 +244,7 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
   const findings = runs.flatMap(({ hits, mechanism }) =>
     hits.map((hit): CheckFinding => ({ ...hit, mechanism })),
   );
-  const measurements = runMeasurementsOf({ ...request, selected });
+  const measurements = createRunMeasurements({ ...request, selected });
   const unmeasured = [
     ...unmeasuredCarriedRecords({
       records: records.records,

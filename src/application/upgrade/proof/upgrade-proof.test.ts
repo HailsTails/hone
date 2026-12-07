@@ -218,6 +218,7 @@ const ORPHAN = repoPathOf("old/disciplines.eslint.mjs");
 
 const EMPTY_AFTER: RunReport = {
   judged: "touched-debt",
+  "nested-repositories": [],
   excluded: [],
   "not-adopted": [],
   "not-run": [],

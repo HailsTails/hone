@@ -4,11 +4,18 @@ import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RequestedBase } from "../../domain/repository/base-request.ts";
+import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { runVersionTwoCheck } from "./version-two-check-command.ts";
+
+const EMPTY_TREE: CheckedTreeReading = {
+  tree: { tracked: [], declaredConfigRoots: [] },
+  nestedRepositories: [],
+  unmatchedExcludes: [],
+};
 
 const SETTINGS_ABSENT: RunLoadFailure = {
   context: "shared",
@@ -109,10 +116,7 @@ const createEmptyLedgerStages = (request: {
       base: { measured: "yes", placements: [] },
     },
   }),
-  tree: () => ({
-    outcome: "ok",
-    value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
-  }),
+  tree: () => ({ outcome: "ok", value: EMPTY_TREE }),
   engines: async () => ({ outcome: "ok", value: [] }),
   touched: request.touched,
 });

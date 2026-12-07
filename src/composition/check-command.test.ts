@@ -433,7 +433,11 @@ const createStubStages = (request: Partial<RepositoryStages>): RepositoryStages 
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
-    value: { tree: { tracked: [FILE_A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+    value: {
+      tree: { tracked: [FILE_A], declaredConfigRoots: [] },
+      nestedRepositories: [],
+      unmatchedExcludes: [],
+    },
   }),
   engines: vi
     .fn<VersionTwoStages["engines"]>()
@@ -1107,6 +1111,7 @@ verdict: fail
 
 const EMPTY_RUN_REPORT: RunReport = {
   judged: "touched-debt",
+  "nested-repositories": [],
   excluded: [],
   "not-adopted": [],
   "not-run": [],

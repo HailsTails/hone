@@ -23,6 +23,7 @@ import {
   unrecordedLines,
 } from "./findings/finding-lines.ts";
 import { misnamedLine } from "./misnamed-lines.ts";
+import { mapNestedRepositoryToLine } from "./nested-repository-lines.ts";
 import {
   forfeitedLine,
   lackingBindingLine,
@@ -57,6 +58,8 @@ type SectionLines = (request: RunReportRequest) => readonly string[];
 
 const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   excluded: (request) => request.report.excluded,
+  "nested-repositories": (request) =>
+    request.report["nested-repositories"].map((folder) => mapNestedRepositoryToLine({ folder })),
   "not-adopted": (request) => request.report["not-adopted"].map((check) => checkLine({ check })),
   "not-run": (request) => request.report["not-run"].map((check) => notRunLine({ check })),
   editions: (request) => request.report.editions.map((reading) => editionLine({ reading })),

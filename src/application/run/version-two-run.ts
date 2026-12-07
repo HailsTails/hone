@@ -210,6 +210,7 @@ export const createVersionTwoInputs = (request: {
 type MeasuredEngines = Inputs & {
   readonly tree: CheckedTree;
   readonly unmatchedExcludes: readonly RepoPath[];
+  readonly nestedRepositories: readonly RepoPath[];
   readonly runs: readonly NamedEngineRun[];
 };
 
@@ -235,6 +236,7 @@ export const measureEngines = async (request: {
           ...stageInputs,
           tree: tree.value.tree,
           unmatchedExcludes: tree.value.unmatchedExcludes,
+          nestedRepositories: tree.value.nestedRepositories,
           catalogue,
           content,
           request: baseRequest,
@@ -291,8 +293,18 @@ export const runVersionTwo = async (request: {
   if (measured.outcome === "failed") {
     return measured;
   }
-  const { catalogue, settings, base, reads, records, content, tree, unmatchedExcludes, runs } =
-    measured.value;
+  const {
+    catalogue,
+    settings,
+    base,
+    reads,
+    records,
+    content,
+    tree,
+    unmatchedExcludes,
+    nestedRepositories,
+    runs,
+  } = measured.value;
   const { scope, answer } = selectForfeiture(request.plan);
   const { moved, followed, touched, changed, renamed } = createRecordsAfterRenames({
     stages: request.stages,
@@ -313,6 +325,7 @@ export const runVersionTwo = async (request: {
     runs,
     tracked: tree.tracked,
     unmatchedExcludes,
+    nestedRepositories,
     available: settings.available,
     answer,
   });

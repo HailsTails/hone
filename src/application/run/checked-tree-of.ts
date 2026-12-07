@@ -4,6 +4,7 @@ import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts
 import { createUnmatchedExcludes, exclusionOf } from "../../domain/repository/exclusion.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
+import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -37,7 +38,7 @@ const trackedFolderOf = (request: {
     ? "tracked"
     : "untracked";
 
-export const checkedTreeOf = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
+export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
   const listed = request.git.trackedPaths({ repoRoot: request.repoRoot });
   if (listed.outcome === "failed") {
     return {
@@ -45,23 +46,32 @@ export const checkedTreeOf = (request: TreeRequest): Result<CheckedTreeReading, 
       error: { kind: "git-failed", detail: `${listed.error.command}: ${listed.error.detail}` },
     };
   }
-  const tracked = listed.value
+  const included = listed.value.filter(
+    (trackedPath) => exclusionOf({ path: trackedPath, excluded: request.excluded }) === "checked",
+  );
+  const nestedRepositories = createNestedRepositories({ tracked: included });
+  const tracked = included
     .filter(
-      (trackedPath) => exclusionOf({ path: trackedPath, excluded: request.excluded }) === "checked",
+      (trackedPath) =>
+        exclusionOf({ path: trackedPath, excluded: nestedRepositories }) === "checked",
     )
     .filter((trackedPath) => presenceOf({ ...request, trackedPath }) === "present");
-  const untracked = request.eslintConfigRoots.find(
+  const declaredConfigRoots = request.eslintConfigRoots.filter(
+    (folder) => exclusionOf({ path: folder, excluded: nestedRepositories }) === "checked",
+  );
+  const untracked = declaredConfigRoots.find(
     (folder) => trackedFolderOf({ folder, tracked }) === "untracked",
   );
   return untracked === undefined
     ? {
         outcome: "ok",
         value: {
-          tree: { tracked, declaredConfigRoots: request.eslintConfigRoots },
+          tree: { tracked, declaredConfigRoots },
           unmatchedExcludes: createUnmatchedExcludes({
             excluded: request.excluded,
             tracked: listed.value,
           }),
+          nestedRepositories,
         },
       }
     : { outcome: "failed", error: { kind: "config-root-untracked", root: untracked } };

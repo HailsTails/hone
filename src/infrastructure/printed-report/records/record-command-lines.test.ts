@@ -7,6 +7,7 @@ import type {
 import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
+import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type {
   Debt,
   StatedDebt,
@@ -254,28 +255,32 @@ describe("the lines hone record-debt prints", () => {
   });
 
   it.each(OUTCOME_LINES)("prints %j as one line", (outcome, line) => {
-    expect(debtOutcomeLine({ outcome })).toBe(line);
+    const outcomeLine = debtOutcomeLine({ outcome });
+
+    expect(outcomeLine).toBe(line);
   });
 });
 
 describe("the line hone record-debt prints for a record it repointed", () => {
   it("names the record's place and the path git moved its file to", () => {
-    expect(
-      movedRecordLine({
-        moved: {
-          place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 1 },
-          file: repoPathOf("src/cart/cart.ts"),
-        },
-      }),
-    ).toBe("hone-records/debt/claimed-type.json records[1] repointed to src/cart/cart.ts");
+    const recordLine = movedRecordLine({
+      moved: {
+        place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 1 },
+        file: repoPathOf("src/cart/cart.ts"),
+      },
+    });
+
+    expect(recordLine).toBe(
+      "hone-records/debt/claimed-type.json records[1] repointed to src/cart/cart.ts",
+    );
   });
 });
 
 describe("the line hone record-debt prints after the debt it recorded", () => {
   it("names the command that puts the recorded debt into effect", () => {
-    expect(projectNextLine({ projectCommand: "node hone.ts project --repo ." })).toBe(
-      "run node hone.ts project --repo . to put the recorded debt into effect",
-    );
+    const nextLine = projectNextLine({ projectCommand: "node hone.ts project --repo ." });
+
+    expect(nextLine).toBe("run node hone.ts project --repo . to put the recorded debt into effect");
   });
 });
 
@@ -294,22 +299,32 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
 });
 
 describe("the lines hone prune-debt prints", () => {
-  it("prints each debt it removed with the reason the report listed it for", () => {
-    expect(prunedDebtLine({ pruned: { place: PLACE, debt: DEBT, reason: "paid" } })).toBe(
-      "date-used-directly removed src/orders/charge-order.ts: paid",
-    );
-    expect(
-      prunedDebtLine({ pruned: { place: PLACE, debt: DEBT, reason: "credited-nothing" } }),
-    ).toBe("date-used-directly removed src/orders/charge-order.ts: stale");
-    expect(prunedDebtLine({ pruned: { place: PLACE, debt: DEBT, reason: "file-gone" } })).toBe(
-      "date-used-directly removed src/orders/charge-order.ts: stale, its file is no longer in the repository",
-    );
-    expect(prunedDebtLine({ pruned: { place: PLACE, debt: DEBT, reason: "file-excluded" } })).toBe(
-      "date-used-directly removed src/orders/charge-order.ts: stale, its file is excluded by the settings",
-    );
-    expect(prunedDebtLine({ pruned: { place: PLACE, debt: DEBT, reason: "forfeited" } })).toBe(
-      "date-used-directly removed src/orders/charge-order.ts: forfeited",
-    );
+  it.each<{ readonly reason: PrunableDebt["reason"]; readonly line: string }>([
+    { reason: "paid", line: "date-used-directly removed src/orders/charge-order.ts: paid" },
+    {
+      reason: "credited-nothing",
+      line: "date-used-directly removed src/orders/charge-order.ts: stale",
+    },
+    {
+      reason: "file-gone",
+      line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is no longer in the repository",
+    },
+    {
+      reason: "file-excluded",
+      line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is excluded by the settings",
+    },
+    {
+      reason: "file-in-nested-repository",
+      line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is in a folder with its own hone.config.json",
+    },
+    {
+      reason: "forfeited",
+      line: "date-used-directly removed src/orders/charge-order.ts: forfeited",
+    },
+  ])("prints a debt it removed as $reason with that reason", ({ reason, line }) => {
+    const debtLine = prunedDebtLine({ pruned: { place: PLACE, debt: DEBT, reason } });
+
+    expect(debtLine).toBe(line);
   });
 
   it("names a team's pruned debt after its rule set", () => {
@@ -317,9 +332,10 @@ describe("the lines hone prune-debt prints", () => {
       ...DEBT,
       symptom: { ...DEBT.symptom, ruleSet: { name: ruleSetNameOf("acme") } },
     };
-    expect(prunedDebtLine({ pruned: { place: PLACE, debt: teamDebt, reason: "paid" } })).toBe(
-      "acme/date-used-directly removed src/orders/charge-order.ts: paid",
-    );
+
+    const debtLine = prunedDebtLine({ pruned: { place: PLACE, debt: teamDebt, reason: "paid" } });
+
+    expect(debtLine).toBe("acme/date-used-directly removed src/orders/charge-order.ts: paid");
   });
 
   it("prints a stale authorised location it removed as an authorised location, with the reason", () => {
