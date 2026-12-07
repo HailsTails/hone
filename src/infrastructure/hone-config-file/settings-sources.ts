@@ -15,7 +15,7 @@ import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
 import { readBoundCatalogue } from "../content-files/symptom-catalogues/bound-catalogue.ts";
-import { checkPieceOf, readNamedPiece } from "../engines/named-piece.ts";
+import { mapNamedPieceToCheckPiece, readNamedPiece } from "../engines/named-piece.ts";
 import { runnerModuleSegmentsOf } from "../node/modules/install-layout.ts";
 import { ruleSetRootOf } from "./rule-set-root.ts";
 
@@ -98,5 +98,5 @@ export const createCheckPieceSource =
       mechanism: request.mechanism,
     });
     if (piece.outcome === "failed") return piece;
-    return { outcome: "ok", value: checkPieceOf(piece.value) };
+    return { outcome: "ok", value: mapNamedPieceToCheckPiece(piece.value) };
   };

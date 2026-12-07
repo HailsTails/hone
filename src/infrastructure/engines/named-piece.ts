@@ -264,7 +264,7 @@ export const readNamedPiece = (
   };
 };
 
-export const checkPieceOf = (piece: NamedPiece): CheckPiece => ({
+export const mapNamedPieceToCheckPiece = (piece: NamedPiece): CheckPiece => ({
   anchor: piece.anchor,
   exceptions: piece.exceptions,
   pieceRoot: piece.pieceRoot,
