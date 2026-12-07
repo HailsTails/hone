@@ -1,11 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import type { runOxlintProcess } from "./oxlint-diagnostics.ts";
 import { createDisableInspection } from "./oxlint-directives.ts";
 
 describe("createSourcesWithoutDisables", () => {
   it("blanks a disable marker in a copy while retaining source positions", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const source = Buffer.from("// oxlint-disable\nconst value = 1;");
     const run = vi.fn<typeof runOxlintProcess>().mockReturnValue([
       {
@@ -18,12 +20,14 @@ describe("createSourcesWithoutDisables", () => {
 
     const changed = inspection.createSourcesWithoutDisables({
       cli: "/oxlint",
-      folder: absoluteRootOf("/repo"),
+      folder: repoRoot.value,
       files: ["sources/0/value.ts"],
       config: "/config/disable-inspection.json",
       targets: ["sources/0/value.ts"],
       sources: new Map([["sources/0/value.ts", source]]),
     });
+
+    const sourceText = source.toString();
 
     expect(changed).toEqual(
       new Map([["sources/0/value.ts", Buffer.from("//               \nconst value = 1;")]]),
@@ -36,6 +40,6 @@ describe("createSourcesWithoutDisables", () => {
         purpose: "directive-discovery",
       }),
     );
-    expect(source.toString()).toBe("// oxlint-disable\nconst value = 1;");
+    expect(sourceText).toBe("// oxlint-disable\nconst value = 1;");
   });
 });

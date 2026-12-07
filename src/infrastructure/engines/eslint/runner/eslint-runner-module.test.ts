@@ -4,16 +4,21 @@ import type { NamedEslintRunRequest } from "../../../../application/ports/engine
 import type { FileRemovalPort } from "../../../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { ruleSetNameOf } from "../../../../domain/rule-set/rule-set-name-of.ts";
 import type { RunnerFailure, UnavailablePeer } from "../../../../domain/runner/runner-failure.ts";
+import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
 import { versionOneProjectionOver } from "./embedded-runner/create-eslint-runner.ts";
 import { eslintRunnerModuleOver } from "./eslint-runner-module.ts";
 import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
+
+const INSTALL_ROOT = "/install";
+
+const REPO_ROOT = "/repo";
 
 const PLATFORM = {
   fileText: {
@@ -55,6 +60,9 @@ describe("eslintRunnerModuleOver", () => {
   });
 
   it("gives the toolchain's load failure from a run under named configuration files", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
     assert(disciplinesEslint.outcome === "ok");
     const runnerModule = eslintRunnerModuleOver({
@@ -65,8 +73,8 @@ describe("eslintRunnerModuleOver", () => {
 
     const measured = await runnerModule.namedConfigurationRun({
       run: {
-        repoRoot: absoluteRootOf("/repo"),
-        installRoot: absoluteRootOf("/install"),
+        repoRoot,
+        installRoot,
         files: [],
         trackedPaths: [],
         answered: [],
@@ -114,17 +122,21 @@ describe("eslintRunnerModuleOver", () => {
     };
 
     const RUN = {
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/install"),
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       projectionKind: "mjs",
       bindings: [],
-    } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths">;
+    } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
 
     it("names the typescript-eslint plugin too when a selected check's piece reuses it", async () => {
+      const roots = everyOk({
+        entries: [REPO_ROOT, INSTALL_ROOT] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
@@ -140,6 +152,8 @@ describe("eslintRunnerModuleOver", () => {
       });
       const reusingRun: NamedEslintRunRequest = {
         ...RUN,
+        repoRoot,
+        installRoot,
         files: [aFile.value],
         trackedPaths: [aFile.value],
         bindings: [
@@ -172,6 +186,12 @@ describe("eslintRunnerModuleOver", () => {
     });
 
     it("names the typescript-eslint plugin too when a projection's check reuses it", async () => {
+      const roots = everyOk({
+        entries: [REPO_ROOT, INSTALL_ROOT] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
@@ -187,6 +207,8 @@ describe("eslintRunnerModuleOver", () => {
       });
       const reusingRun: NamedEslintRunRequest = {
         ...RUN,
+        repoRoot,
+        installRoot,
         files: [aFile.value],
         trackedPaths: [aFile.value],
         bindings: [
@@ -216,6 +238,12 @@ describe("eslintRunnerModuleOver", () => {
     });
 
     it("names only eslint and its parser when no check's piece reuses typescript-eslint", async () => {
+      const roots = everyOk({
+        entries: [REPO_ROOT, INSTALL_ROOT] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
       const aFile = createRepoPath("src/a.ts");
       assert(aFile.outcome === "ok");
       const readPeers = vi
@@ -229,6 +257,8 @@ describe("eslintRunnerModuleOver", () => {
 
       const measured = await runnerModule.namedChecksRunner.run({
         ...RUN,
+        repoRoot,
+        installRoot,
         files: [aFile.value],
         trackedPaths: [aFile.value],
       });
