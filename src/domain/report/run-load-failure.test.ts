@@ -190,6 +190,22 @@ describe("createRunLoadFailure, a check choice the settings refuse", () => {
         },
       },
     },
+    {
+      name: "a check reading a convention the settings do not declare",
+      source: {
+        kind: "convention-undeclared",
+        address: "inner-layer-imports-outer#layer-order",
+        key: "layers",
+      },
+      failure: {
+        context: "settings",
+        failure: {
+          kind: "convention-undeclared",
+          address: "inner-layer-imports-outer#layer-order",
+          key: "layers",
+        },
+      },
+    },
   ])("tags $name as the settings'", ({ source, failure }) => {
     const tagged = createRunLoadFailure({ source });
 

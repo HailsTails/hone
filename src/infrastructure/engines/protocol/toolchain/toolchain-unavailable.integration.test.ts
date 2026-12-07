@@ -202,6 +202,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
     });
 
     expect({ ran, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
@@ -258,6 +259,7 @@ describe("a run whose adopter's install is missing the required peer typescript"
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
     });
     assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
 

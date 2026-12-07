@@ -97,6 +97,19 @@ describe("mapCheckChoiceRefusalToFields", () => {
         "these checks are one rule today, so they take one set of settings; give them the same settings",
       ],
     },
+    {
+      failure: {
+        kind: "convention-undeclared",
+        address: "inner-layer-imports-outer#layer-order",
+        key: "layers",
+      },
+      fields: [
+        "convention-undeclared",
+        "inner-layer-imports-outer#layer-order",
+        "layers:",
+        "the check reads layers, which hone.config.json does not declare; declare layers, or list the check as not-adopted",
+      ],
+    },
   ])("words $failure.kind", ({ failure, fields }) => {
     const worded = mapCheckChoiceRefusalToFields({ failure });
 

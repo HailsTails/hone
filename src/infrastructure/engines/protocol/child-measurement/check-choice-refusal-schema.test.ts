@@ -22,6 +22,11 @@ describe("checkChoiceRefusalSchema", () => {
       address: "claimed-type#cast-expressions",
       listing: "not-adopted",
     },
+    {
+      kind: "convention-undeclared",
+      address: "inner-layer-imports-outer#layer-order",
+      key: "layers",
+    },
   ])("reads $kind back as it was written", (refusal) => {
     const parsed = checkChoiceRefusalSchema.safeParse(refusal);
 
