@@ -12,7 +12,7 @@ import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-rec
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunMeasurements } from "../../domain/records/measurement/measured-at.ts";
 import {
-  carriedJudgementOf,
+  createCarriedJudgement,
   unmeasuredCarriedRecords,
 } from "../../domain/records/measurement/records-unmeasured.ts";
 import type {
@@ -83,7 +83,7 @@ const createForfeitureAssessment = (request: ReportInputs): readonly RunAssessme
 const carriedStandingLeftElsewhereOf = (
   request: ReportInputs,
 ): readonly AssessmentLeftElsewhere[] => {
-  const judgement = carriedJudgementOf({
+  const judgement = createCarriedJudgement({
     records: request.records.records,
     base: request.records.base,
     touched: request.touched,
@@ -120,7 +120,7 @@ const assessmentOf = (
 
 type ReportStatus = Pick<RunReport, "not-adopted" | "not-run" | "editions" | "projection-problems">;
 
-const reportAfterAnswering = (
+const createRunReport = (
   request: ReportInputs & {
     readonly answering: Answering;
     readonly status: ReportStatus;
@@ -265,7 +265,7 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
         measurements,
       }),
   });
-  return reportAfterAnswering({
+  return createRunReport({
     ...request,
     answering,
     status,

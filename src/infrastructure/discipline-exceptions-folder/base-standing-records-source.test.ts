@@ -482,48 +482,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 });
 
-describe("createBaseStandingDocuments beside the records the base already holds", () => {
-  it("leaves a file the base already holds as a version 2 document as the base holds it", () => {
-    const held: RecordsDocument = {
-      file: LOOP_KEYWORD_AUTHORISED,
-      document: { version: 2, records: [] },
-    };
-    const records = readAtBaseHolding({
-      entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
-      base: { outcome: "ok", value: { documents: [held], unmapped: [] } },
-    });
-
-    expect(records).toEqual({ outcome: "ok", value: { documents: [held], unmapped: [] } });
-  });
-
-  it("keeps the documents and unmapped entries the base already holds beside the written ones", () => {
-    const held: RecordsDocument = {
-      file: REBINDING_AUTHORISED,
-      document: { version: 2, records: [] },
-    };
-    const records = readAtBaseHolding({
-      entries: {
-        outcome: "ok",
-        value: [
-          { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
-          {
-            entry: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
-            carried: { ...LOOPS_ENTRY, clause: "CD-99#unknown" },
-          },
-        ],
-      },
-      base: { outcome: "ok", value: { documents: [held], unmapped: [TEST_BODY_ENTRY] } },
-    });
-
-    expect(records).toEqual({
-      outcome: "ok",
-      value: {
-        documents: [held, LOOPS_DOCUMENT],
-        unmapped: [TEST_BODY_ENTRY, { ...LOOPS_ENTRY, clause: "CD-99#unknown" }],
-      },
-    });
-  });
-
+describe("createBaseStandingDocuments reading the base", () => {
   it("fails as the source did when it cannot read the base, and reads no entries", () => {
     const records = readAtBaseHolding({
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
@@ -719,19 +678,6 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
     });
 
     expect(standing).toEqual(CHANGED);
-  });
-
-  it("leaves a debt file the base already holds as a version 2 document as the base holds it", () => {
-    const held: RecordsDocument = { file: DEBT_FILE, document: { version: 2, records: [] } };
-    const records = readAtBaseHolding({
-      entries: {
-        outcome: "ok",
-        value: [{ entry: { ...CARVE_OUT, kind: "file-carve-out" }, carried: CARVE_OUT }],
-      },
-      base: { outcome: "ok", value: { documents: [held], unmapped: [] } },
-    });
-
-    expect(records).toEqual({ outcome: "ok", value: { documents: [held], unmapped: [] } });
   });
 });
 

@@ -406,21 +406,22 @@ describe("mapStandingsToUnmappedEntries", () => {
 });
 
 describe("createBaseStandingRecords", () => {
+  const loops = {
+    ruleSet: TOOL_RULE_SET,
+    discipline: disciplineIdOf("CD-15"),
+    clause: clauseIdOf("loops"),
+  };
+  const loopKeywordLoops: Check = {
+    name: "loops",
+    symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    page: "loop-keyword/loops.md",
+    clause: loops,
+    engines: [{ name: "walker" }],
+    forms: [],
+    findingSpecifics: [],
+  };
+
   it("adds the documents of the entries held at base after the base's own", () => {
-    const loops = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-15"),
-      clause: clauseIdOf("loops"),
-    };
-    const loopKeywordLoops: Check = {
-      name: "loops",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-      page: "loop-keyword/loops.md",
-      clause: loops,
-      engines: [{ name: "walker" }],
-      forms: [],
-      findingSpecifics: [],
-    };
     const loopKeyword: Symptom = {
       ruleSet: TOOL_RULE_SET,
       name: "loop-keyword",
@@ -468,20 +469,6 @@ describe("createBaseStandingRecords", () => {
   });
 
   it("leaves a debt file the base already holds as the base holds it", () => {
-    const loops = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-15"),
-      clause: clauseIdOf("loops"),
-    };
-    const loopKeywordLoops: Check = {
-      name: "loops",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-      page: "loop-keyword/loops.md",
-      clause: loops,
-      engines: [{ name: "walker" }],
-      forms: [],
-      findingSpecifics: [],
-    };
     const held = { file: repoPathOf("hone-records/debt/loop-keyword.json"), document: "held" };
 
     const records = createBaseStandingRecords({

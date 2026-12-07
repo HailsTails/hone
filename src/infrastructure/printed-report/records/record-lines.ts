@@ -79,7 +79,7 @@ const catalogueNoteWords = (request: { readonly note: CatalogueNote }): string =
 const carriedText = (request: { readonly holding: { readonly held: HeldAs } }): string =>
   request.holding.held === "carried" ? " carried" : "";
 
-const heldText = (request: { readonly record: HoneRecord }): string => {
+const mapRecordToHeldText = (request: { readonly record: HoneRecord }): string => {
   const { record } = request;
   switch (record.kind) {
     case "debt":
@@ -152,10 +152,10 @@ const referenceOf = (request: { readonly record: HoneRecord }): string => {
 };
 
 export const recordSubjectText = (request: { readonly record: HoneRecord }): string =>
-  `${subjectOf(request)}${heldText(request)}`;
+  `${subjectOf(request)}${mapRecordToHeldText(request)}`;
 
 export const recordReferenceText = (request: { readonly record: HoneRecord }): string =>
-  `${referenceOf(request)}${heldText(request)}`;
+  `${referenceOf(request)}${mapRecordToHeldText(request)}`;
 
 export const referencesText = (request: {
   readonly lead: string;

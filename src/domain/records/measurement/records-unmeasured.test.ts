@@ -5,7 +5,7 @@ import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
 import {
-  carriedJudgementOf,
+  createCarriedJudgement,
   unmeasuredCarriedRecords,
   unmeasuredDebtForfeiture,
 } from "./records-unmeasured.ts";
@@ -78,10 +78,12 @@ describe("unmeasured records", () => {
       touched: { measured: "no", base: { state: "not-given" } },
     };
 
-    expect(unmeasuredDebtForfeiture(request)).toEqual([
-      { kind: "forfeiture-unmeasured", base: { state: "not-given" } },
-    ]);
-    expect(unmeasuredCarriedRecords(request)).toEqual([]);
+    const forfeiture = unmeasuredDebtForfeiture(request);
+
+    const carried = unmeasuredCarriedRecords(request);
+
+    expect(forfeiture).toEqual([{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }]);
+    expect(carried).toEqual([]);
   });
 
   it("lists import unmeasured when the base was not measured and a carried record exists, which still answers", () => {
@@ -94,8 +96,12 @@ describe("unmeasured records", () => {
       touched: { measured: "yes", paths: new Set() },
     };
 
-    expect(unmeasuredDebtForfeiture(request)).toEqual([]);
-    expect(unmeasuredCarriedRecords(request)).toEqual([
+    const forfeiture = unmeasuredDebtForfeiture(request);
+
+    const carried = unmeasuredCarriedRecords(request);
+
+    expect(forfeiture).toEqual([]);
+    expect(carried).toEqual([
       {
         kind: "import-unmeasured",
         base: { state: "git-failed", revision: "main", gitMessage: "fatal: not a tree object" },
@@ -110,12 +116,12 @@ describe("unmeasured records", () => {
       touched: { measured: "no", base: { state: "not-given" } },
     };
 
-    expect(unmeasuredDebtForfeiture(request)).toEqual([
-      { kind: "forfeiture-unmeasured", base: { state: "not-given" } },
-    ]);
-    expect(unmeasuredCarriedRecords(request)).toEqual([
-      { kind: "import-unmeasured", base: { state: "not-given" } },
-    ]);
+    const forfeiture = unmeasuredDebtForfeiture(request);
+
+    const carried = unmeasuredCarriedRecords(request);
+
+    expect(forfeiture).toEqual([{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }]);
+    expect(carried).toEqual([{ kind: "import-unmeasured", base: { state: "not-given" } }]);
   });
 
   it("lists nothing when nothing needs the base, though neither was measured", () => {
@@ -125,8 +131,12 @@ describe("unmeasured records", () => {
       touched: { measured: "no", base: { state: "not-given" } },
     };
 
-    expect(unmeasuredDebtForfeiture(request)).toEqual([]);
-    expect(unmeasuredCarriedRecords(request)).toEqual([]);
+    const forfeiture = unmeasuredDebtForfeiture(request);
+
+    const carried = unmeasuredCarriedRecords(request);
+
+    expect(forfeiture).toEqual([]);
+    expect(carried).toEqual([]);
   });
 
   it("lists nothing when forfeiture is measured elsewhere and the base was measured", () => {
@@ -136,8 +146,12 @@ describe("unmeasured records", () => {
       touched: { measured: "elsewhere" },
     };
 
-    expect(unmeasuredDebtForfeiture(request)).toEqual([]);
-    expect(unmeasuredCarriedRecords(request)).toEqual([]);
+    const forfeiture = unmeasuredDebtForfeiture(request);
+
+    const carried = unmeasuredCarriedRecords(request);
+
+    expect(forfeiture).toEqual([]);
+    expect(carried).toEqual([]);
   });
 
   it("lists nothing for a carried record when forfeiture is left to another run, though the base was not measured", () => {
@@ -147,8 +161,12 @@ describe("unmeasured records", () => {
       touched: { measured: "elsewhere" },
     };
 
-    expect(unmeasuredDebtForfeiture(request)).toEqual([]);
-    expect(unmeasuredCarriedRecords(request)).toEqual([]);
+    const forfeiture = unmeasuredDebtForfeiture(request);
+
+    const carried = unmeasuredCarriedRecords(request);
+
+    expect(forfeiture).toEqual([]);
+    expect(carried).toEqual([]);
   });
 
   it("still lists import unmeasured when forfeiture is left to another run and the base was given but cannot be read", () => {
@@ -163,14 +181,16 @@ describe("unmeasured records", () => {
       touched: { measured: "elsewhere" },
     };
 
-    expect(unmeasuredDebtForfeiture(request)).toEqual([]);
-    expect(unmeasuredCarriedRecords(request)).toEqual([
-      { kind: "import-unmeasured", base: gitFailed },
-    ]);
+    const forfeiture = unmeasuredDebtForfeiture(request);
+
+    const carried = unmeasuredCarriedRecords(request);
+
+    expect(forfeiture).toEqual([]);
+    expect(carried).toEqual([{ kind: "import-unmeasured", base: gitFailed }]);
   });
 });
 
-describe("carriedJudgementOf", () => {
+describe("createCarriedJudgement", () => {
   const NOT_GIVEN = { measured: "no", base: { state: "not-given" } } as const;
 
   const ELSEWHERE = { measured: "elsewhere" } as const;
@@ -178,30 +198,42 @@ describe("carriedJudgementOf", () => {
   const THIS_RUN: TouchedSet = { measured: "yes", paths: new Set() };
 
   it("says nothing-carried when no record is carried, whatever the base", () => {
-    expect(
-      carriedJudgementOf({ records: [STATED_DEBT], base: NOT_GIVEN, touched: THIS_RUN }),
-    ).toEqual({ judgement: "nothing-carried" });
+    const judgement = createCarriedJudgement({
+      records: [STATED_DEBT],
+      base: NOT_GIVEN,
+      touched: THIS_RUN,
+    });
+
+    expect(judgement).toEqual({ judgement: "nothing-carried" });
   });
 
   it("says judged when the base was measured, whatever forfeiture does", () => {
-    expect(
-      carriedJudgementOf({
-        records: [CARRIED_LOCATION],
-        base: { measured: "yes", placements: [] },
-        touched: ELSEWHERE,
-      }),
-    ).toEqual({ judgement: "judged" });
+    const judgement = createCarriedJudgement({
+      records: [CARRIED_LOCATION],
+      base: { measured: "yes", placements: [] },
+      touched: ELSEWHERE,
+    });
+
+    expect(judgement).toEqual({ judgement: "judged" });
   });
 
   it("says unmeasured, naming the base, when carried records exist and no base was given while forfeiture is assessed in this run", () => {
-    expect(
-      carriedJudgementOf({ records: [CARRIED_LOCATION], base: NOT_GIVEN, touched: THIS_RUN }),
-    ).toEqual({ judgement: "unmeasured", base: { state: "not-given" } });
+    const judgement = createCarriedJudgement({
+      records: [CARRIED_LOCATION],
+      base: NOT_GIVEN,
+      touched: THIS_RUN,
+    });
+
+    expect(judgement).toEqual({ judgement: "unmeasured", base: { state: "not-given" } });
   });
 
   it("says left-elsewhere, counting the carried records, only when no base was given and forfeiture is left to another run", () => {
-    expect(
-      carriedJudgementOf({ records: [CARRIED_LOCATION], base: NOT_GIVEN, touched: ELSEWHERE }),
-    ).toEqual({ judgement: "left-elsewhere", carried: 1 });
+    const judgement = createCarriedJudgement({
+      records: [CARRIED_LOCATION],
+      base: NOT_GIVEN,
+      touched: ELSEWHERE,
+    });
+
+    expect(judgement).toEqual({ judgement: "left-elsewhere", carried: 1 });
   });
 });
