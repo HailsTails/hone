@@ -21,8 +21,8 @@ import {
   answeredAt,
   answeredByPlaceOf,
   placedInRecordOrder,
-  recordsByPlaceOf,
-  recordsReachingSites,
+  createRecordsByPlace,
+  mapSitesToReachingRecords,
 } from "./records-by-place.ts";
 
 const STUB_WITH_VIFN: Recipe = {
@@ -31,14 +31,6 @@ const STUB_WITH_VIFN: Recipe = {
   title: "Stub with vi.fn",
   standing: "accepted",
   reason: { text: "A stub states its answer.", standing: "accepted" },
-};
-
-const DEPENDENCY_RECORD: Recipe = {
-  ruleSet: TOOL_RULE_SET,
-  name: "dependency-record",
-  title: "Dependency record",
-  standing: "accepted",
-  reason: { text: "A record names the native way weighed.", standing: "accepted" },
 };
 
 const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
@@ -223,7 +215,7 @@ const createPlacedRecords = (request: {
   };
 };
 
-describe("recordsReachingSites", () => {
+describe("mapSitesToReachingRecords", () => {
   it("gives the records at the site's file that reach its symptom or its check, in record order", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
@@ -239,9 +231,9 @@ describe("recordsReachingSites", () => {
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
-    const byPlace = recordsByPlaceOf({ records: placed.records });
+    const byPlace = createRecordsByPlace({ records: placed.records });
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace: byPlace,
       sites: [createCastSite({ file: adapter.value })],
     });
@@ -264,9 +256,9 @@ describe("recordsReachingSites", () => {
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
-    const byPlace = recordsByPlaceOf({ records: placed.records });
+    const byPlace = createRecordsByPlace({ records: placed.records });
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace: byPlace,
       sites: [
         createSite({
@@ -296,9 +288,9 @@ describe("recordsReachingSites", () => {
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
-    const byPlace = recordsByPlaceOf({ records: placed.records });
+    const byPlace = createRecordsByPlace({ records: placed.records });
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace: byPlace,
       sites: [
         createSite({
@@ -313,25 +305,39 @@ describe("recordsReachingSites", () => {
     expect(reaching).toEqual([placed.domainDeviation]);
   });
 
-  it("gives a dependency record for a site at any file that reports its dependency and whose symptom lists the dependency record", () => {
+  it("gives a dependency record for a site that reports its dependency and whose symptom lists the dependency record", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const manifest = createRepoPath("packages/orders/package.json");
     assert(manifest.outcome === "ok");
-    const dependency = placedOf({
+    const dependency = createPlacedRecord({
       recordsFile: recordsFile.value,
       index: 0,
       record: ZOD_DEPENDENCY,
     });
-    const byPlace = recordsByPlaceOf({ records: [dependency] });
-    const site = siteAt({
+    const byPlace = createRecordsByPlace({ records: [dependency] });
+    const symptom: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "dependency-without-a-record" };
+    const site = createSite({
       file: manifest.value,
-      symptom: OUTSIDE_IMPORT,
-      check: IMPORT_CHECK,
-      recipes: [DEPENDENCY_RECORD],
+      symptom,
+      check: {
+        ...IMPORT_CHECK,
+        name: "direct-dependencies",
+        symptom,
+        page: "dependency-without-a-record/direct-dependencies.md",
+      },
+      recipes: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          name: "dependency-record",
+          title: "Dependency record",
+          standing: "accepted",
+          reason: { text: "A record names the native way weighed.", standing: "accepted" },
+        },
+      ],
     });
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace,
       sites: [
         { ...site, specifics: { "outside-party": "zod" } },
@@ -358,10 +364,10 @@ describe("recordsReachingSites", () => {
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
-    const byPlace = recordsByPlaceOf({ records: placed.records });
+    const byPlace = createRecordsByPlace({ records: placed.records });
     const castSite = createCastSite({ file: adapter.value });
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace: byPlace,
       sites: [
         createCastSite({ file: otherAdapter.value }),
@@ -402,9 +408,9 @@ describe("recordsReachingSites", () => {
         },
       },
     });
-    const byPlace = recordsByPlaceOf({ records: [retiredCheckLocation] });
+    const byPlace = createRecordsByPlace({ records: [retiredCheckLocation] });
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace,
       sites: [createCastSite({ file: domain.value })],
     });
@@ -429,9 +435,9 @@ describe("recordsReachingSites", () => {
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
-    const byPlace = recordsByPlaceOf({ records: placed.records });
+    const byPlace = createRecordsByPlace({ records: placed.records });
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace: byPlace,
       sites: [createCastSite({ file: readmeFile.value })],
     });
@@ -440,7 +446,7 @@ describe("recordsReachingSites", () => {
   });
 });
 
-describe("recordsReachingSites, a team's symptom sharing a name with one of Hone's", () => {
+describe("mapSitesToReachingRecords, a team's symptom sharing a name with one of Hone's", () => {
   const TEAM_CLAIMED_TYPE: SymptomAddress = {
     ruleSet: { name: ruleSetNameOf("acme") },
     name: "claimed-type",
@@ -477,9 +483,9 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       index: 1,
       record: { ...TEAM_CAST_DEBT, file: adapter.value },
     });
-    const teamByPlace = recordsByPlaceOf({ records: [teamDebt, teamCastDebt] });
+    const teamByPlace = createRecordsByPlace({ records: [teamDebt, teamCastDebt] });
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace: teamByPlace,
       sites: [
         createSite({
@@ -509,9 +515,9 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       index: 1,
       record: { ...TEAM_CAST_DEBT, file: adapter.value },
     });
-    const teamByPlace = recordsByPlaceOf({ records: [teamDebt, teamCastDebt] });
+    const teamByPlace = createRecordsByPlace({ records: [teamDebt, teamCastDebt] });
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace: teamByPlace,
       sites: [createCastSite({ file: adapter.value })],
     });
@@ -534,9 +540,9 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
-    const byPlace = recordsByPlaceOf({ records: placed.records });
+    const byPlace = createRecordsByPlace({ records: placed.records });
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace: byPlace,
       sites: [
         createSite({
@@ -566,7 +572,7 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
-    const byPlace = recordsByPlaceOf({ records: placed.records });
+    const byPlace = createRecordsByPlace({ records: placed.records });
 
     const sites = [
       createSite({
@@ -588,7 +594,7 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       }),
     ];
 
-    const reaching = recordsReachingSites({ byPlace: byPlace, sites });
+    const reaching = mapSitesToReachingRecords({ byPlace: byPlace, sites });
 
     expect(reaching).toEqual([]);
   });
@@ -608,14 +614,14 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
-    const byPlace = recordsByPlaceOf({ records: placed.records });
+    const byPlace = createRecordsByPlace({ records: placed.records });
 
     const teamImport: SymptomAddress = {
       ruleSet: { name: ruleSetNameOf("acme") },
       name: "outside-import-past-a-boundary",
     };
 
-    const reaching = recordsReachingSites({
+    const reaching = mapSitesToReachingRecords({
       byPlace: byPlace,
       sites: [
         createSite({
@@ -649,7 +655,7 @@ describe("placedInRecordOrder", () => {
     });
 
     const ordered = placedInRecordOrder({
-      byPlace: recordsByPlaceOf({
+      byPlace: createRecordsByPlace({
         records: [placed.domainDebt, placed.dependency, placed.otherAdapterDebt],
       }),
       records: [placed.otherAdapterDebt, placed.adapterDebt, placed.dependency, placed.domainDebt],
