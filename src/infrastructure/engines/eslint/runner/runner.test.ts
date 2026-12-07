@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
 import * as runnerModule from "./runner.ts";
@@ -26,8 +26,11 @@ describe("runner", () => {
   });
 
   it("refuses a check whose settings name a plugin module outside the piece folder before loading anything", async () => {
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+
     const conformed = await namedChecksRunner.conform({
       binding: {
         address: "first-symptom#first-check",
@@ -43,7 +46,7 @@ describe("runner", () => {
       cases: [
         {
           name: "one line",
-          fileName: repoPathOf("src/a.ts"),
+          fileName: srcA.value,
           source: "const a = 1;\n",
           expectedLines: [],
         },
