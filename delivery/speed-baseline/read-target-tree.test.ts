@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { DirectoryRemovalPort } from "./directory-removal-port.ts";
 import { readTargetTree } from "./read-target-tree.ts";
 import type { TargetTreePort } from "./target-tree-port.ts";
@@ -8,9 +9,15 @@ import type { TemporaryFolderPort } from "./temporary-folder-port.ts";
 
 describe("readTargetTree", () => {
   it("allocates a directory outside the target, reads its tree, and removes that directory", () => {
+    const roots = everyOk({
+      entries: ["/tmp/hone-w12", "/work/large-repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [temporaryFolder, repoRoot] = roots.value;
     const write = vi.fn<TemporaryFolderPort["write"]>().mockReturnValue({
       outcome: "ok",
-      value: absoluteRootOf("/tmp/hone-w12"),
+      value: temporaryFolder,
     });
     const read = vi
       .fn<TargetTreePort["read"]>()
@@ -25,7 +32,7 @@ describe("readTargetTree", () => {
         trees: { read },
         directories: { remove },
       },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
     });
 
     expect({
@@ -42,9 +49,15 @@ describe("readTargetTree", () => {
   });
 
   it("reports the directory when a tree read and its directory cleanup both fail", () => {
+    const roots = everyOk({
+      entries: ["/tmp/hone-w12", "/work/large-repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [temporaryFolder, repoRoot] = roots.value;
     const write = vi.fn<TemporaryFolderPort["write"]>().mockReturnValue({
       outcome: "ok",
-      value: absoluteRootOf("/tmp/hone-w12"),
+      value: temporaryFolder,
     });
     const read = vi.fn<TargetTreePort["read"]>().mockReturnValue({
       outcome: "failed",
@@ -57,7 +70,7 @@ describe("readTargetTree", () => {
       outcome: "failed",
       error: {
         kind: "directory-unremoved",
-        directory: absoluteRootOf("/tmp/hone-w12"),
+        directory: temporaryFolder,
         detail: "EPERM",
       },
     });
@@ -68,7 +81,7 @@ describe("readTargetTree", () => {
         trees: { read },
         directories: { remove },
       },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
     });
 
     expect({ target, removed: remove.mock.calls }).toEqual({
@@ -90,6 +103,8 @@ describe("readTargetTree", () => {
   });
 
   it("reads no tree and removes nothing when allocation fails", () => {
+    const repoRoot = createAbsoluteRoot("/work/large-repo");
+    assert(repoRoot.outcome === "ok");
     const write = vi.fn<TemporaryFolderPort["write"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "target-index-directory-uncreatable", detail: "temporary root unavailable" },
@@ -103,7 +118,7 @@ describe("readTargetTree", () => {
         trees: { read },
         directories: { remove },
       },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot.value,
     });
 
     expect({ target, read: read.mock.calls, removed: remove.mock.calls }).toEqual({
