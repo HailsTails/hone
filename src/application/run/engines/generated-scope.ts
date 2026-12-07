@@ -30,23 +30,24 @@ export const mapRunToGeneratedScope = (request: {
     ),
     generated: request.requested.generated,
   };
-  const generatedMeasured = run.measured.filter(
-    (pair) => mapPairToGeneratedScope({ ...reading, ...pair }) === "generated",
+  const measured = Map.groupBy(run.measured, (pair) =>
+    mapPairToGeneratedScope({ ...reading, ...pair }),
   );
   return {
     ...run,
     hits: run.hits.filter((hit) => mapPairToGeneratedScope({ ...reading, ...hit }) === "authored"),
     nativeExceptions: run.nativeExceptions.filter(
       (exception) =>
-        !("file" in exception) ||
+        exception.kind === "command-line-option" ||
         mapPairToGeneratedScope({ ...reading, ...exception }) === "authored",
     ),
-    measured: run.measured.filter(
-      (pair) => mapPairToGeneratedScope({ ...reading, ...pair }) === "authored",
-    ),
+    measured: measured.get("authored") ?? [],
     coverage:
       run.coverage.kind === "scoped"
-        ? { ...run.coverage, inapplicable: [...run.coverage.inapplicable, ...generatedMeasured] }
+        ? {
+            ...run.coverage,
+            inapplicable: [...run.coverage.inapplicable, ...(measured.get("generated") ?? [])],
+          }
         : run.coverage,
   };
 };
