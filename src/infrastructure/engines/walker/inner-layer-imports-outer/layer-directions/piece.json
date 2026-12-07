@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "conventions": ["layers"],
+  "settings": {
+    "module": "layer-directions.ts"
+  }
+}

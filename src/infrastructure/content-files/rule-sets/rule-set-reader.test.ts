@@ -4,6 +4,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -378,6 +379,45 @@ describe("readDisciplineFile", () => {
           {
             ...READ_CLASS_SYNTAX,
             cases: { flag: [{ ...FLAG_CASE, edition: "2" }], allow: [ALLOW_CASE] },
+          },
+        ],
+      },
+    });
+  });
+
+  it("reads a case that declares the layers it runs under, each reaching every earlier layer", () => {
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const applicationFolder = createRepoPath("src/application");
+    assert(applicationFolder.outcome === "ok");
+    const discipline = readDiscipline(
+      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1],"layers":[{"name":"domain","role":"domain","folders":["src/domain"]},{"name":"application","role":"application","folders":["src/application"]}]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+    );
+
+    expect(discipline).toEqual({
+      outcome: "ok",
+      value: {
+        ...READ_DISCIPLINE,
+        clauses: [
+          {
+            ...READ_CLASS_SYNTAX,
+            cases: {
+              flag: [
+                {
+                  ...FLAG_CASE,
+                  layers: [
+                    { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
+                    {
+                      name: "application",
+                      role: "application",
+                      folders: [applicationFolder.value],
+                      reaches: ["domain"],
+                    },
+                  ],
+                },
+              ],
+              allow: [ALLOW_CASE],
+            },
           },
         ],
       },
