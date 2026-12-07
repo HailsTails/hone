@@ -19,6 +19,7 @@ import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { commandOf } from "./composed-command.ts";
 import {
   createFoundTreeReach,
+  createUpgradeFiles,
   createUpgradeReportPointers,
   UPGRADE,
   type UpgradeCommandPorts,
@@ -254,6 +255,20 @@ describe("the upgrade command on a version 2 repository", () => {
         ],
       ],
       exits: [[{ code: 2 }]],
+    });
+  });
+});
+
+describe("createUpgradeFiles", () => {
+  it("names hone.config.json as the settings file and disciplines.eslint.mjs as version 1's projection", () => {
+    const files = createUpgradeFiles();
+
+    expect(files).toEqual({
+      outcome: "ok",
+      value: {
+        settingsFile: "hone.config.json",
+        versionOneProjectionFile: "disciplines.eslint.mjs",
+      },
     });
   });
 });

@@ -16,7 +16,12 @@ import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogu
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
-import type { SettingsFileFault } from "../domain/settings/settings-file.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
+import {
+  SETTINGS_FILE_NAME,
+  type SettingsFileFault,
+  VERSION_ONE_PROJECTION_FILE_NAME,
+} from "../domain/settings/settings-file.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
 import { itemTextFrom } from "../infrastructure/content-files/item-folders/item-text.ts";
@@ -60,6 +65,7 @@ import {
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
+import { createWrittenRepoPath, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
@@ -145,10 +151,15 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
   });
 };
 
+type UpgradeFiles = Pick<UpgradeInput, "settingsFile" | "versionOneProjectionFile">;
+
 const upgradeInputOf = (
-  request: Placed & { readonly pointers: CheckReportPointers },
+  request: Placed &
+    UpgradeFiles & {
+      readonly pointers: CheckReportPointers;
+    },
 ): UpgradeInput => {
-  const { ports, command, located } = request;
+  const { ports, command, located, settingsFile } = request;
   const { fileText, path } = ports;
   const moduleExtension = moduleExtensionOf({ moduleUrl: command.moduleUrl });
   return {
@@ -196,10 +207,24 @@ const upgradeInputOf = (
     proofRunsOf,
     proofOf: upgradeProof,
     foundTreeReach: (changes) => createFoundTreeReach({ ...request, ...changes }),
-    settingsText: createSettingsText({ fileText, path, repoRoot: located.repoRoot }),
+    settingsText: createSettingsText({ fileText, path, repoRoot: located.repoRoot, settingsFile }),
     excludeEntriesEditor,
     pointers: request.pointers,
+    settingsFile,
+    versionOneProjectionFile: request.versionOneProjectionFile,
   };
+};
+
+export const createUpgradeFiles = (): Result<UpgradeFiles, WrittenRepoPathRefused> => {
+  const files = everyOk({
+    entries: [SETTINGS_FILE_NAME, VERSION_ONE_PROJECTION_FILE_NAME] as const,
+    resolve: createWrittenRepoPath,
+  });
+  if (files.outcome === "failed") {
+    return files;
+  }
+  const [settingsFile, versionOneProjectionFile] = files.value;
+  return { outcome: "ok", value: { settingsFile, versionOneProjectionFile } };
 };
 
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {
@@ -218,7 +243,13 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     if (pointers.outcome === "failed") {
       return loadFailed({ failure: pointers.error });
     }
-    const upgraded = await upgradeOf(upgradeInputOf({ ...placed, pointers: pointers.value }));
+    const files = createUpgradeFiles();
+    if (files.outcome === "failed") {
+      return loadFailed({ failure: files.error });
+    }
+    const upgraded = await upgradeOf(
+      upgradeInputOf({ ...placed, pointers: pointers.value, ...files.value }),
+    );
     if (upgraded.outcome === "ok") {
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };
     }

@@ -576,6 +576,7 @@ const createVersionOneRepository = (
   | "repoRoot"
   | "trackedPaths"
   | "settingsFormat"
+  | "settingsFile"
   | "ruleSetLayout"
   | "recordCommands"
   | "mapVersionOneImports"
@@ -592,6 +593,7 @@ const createVersionOneRepository = (
   trackedPaths: [],
   mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),
   settingsFormat: SETTINGS_FORMAT,
+  settingsFile: repoPathOf("hone.config.json"),
   ruleSetLayout: { removed: [], folders: [] },
   recordCommands: {
     project: vi

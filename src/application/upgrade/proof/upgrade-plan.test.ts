@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   Check,
@@ -14,6 +14,7 @@ import type { ExceptionRecord } from "../../../domain/records/discipline-excepti
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -256,6 +257,7 @@ const requestOver = (overrides: Partial<UpgradePlanRequest>): UpgradePlanRequest
   catalogues: CATALOGUES,
   projectionFilesOf: projecting(PROJECTION_PLAN),
   settingsFormat: settingsFormatWriting(),
+  settingsFile: repoPathOf("hone.config.json"),
   ...overrides,
 });
 
@@ -390,10 +392,17 @@ describe("upgradePlanOf", () => {
     });
   });
 
-  it("plans the settings, the debt records and the projection for a repository that carries over, naming the projection it planned", async () => {
+  it("plans the settings at the settings file it is handed, the debt records and the projection for a repository that carries over, naming the projection it planned", async () => {
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const settingsFormat = settingsFormatWriting();
+
+    const planned = await upgradePlanOf(
+      requestOver({ settingsFormat, settingsFile: settingsFile.value }),
+    );
+
     expect({
-      planned: await upgradePlanOf(requestOver({ settingsFormat })),
+      planned,
       written: vi.mocked(settingsFormat.textOf).mock.calls,
     }).toEqual({
       planned: {
@@ -401,7 +410,7 @@ describe("upgradePlanOf", () => {
         value: {
           inputs: [CARVE_OUT_INPUT],
           lines: [DEBT_LINE],
-          files: [PLANNED_SETTINGS, PLANNED_DEBT],
+          files: [{ file: "config/hone.config.json", text: SETTINGS_TEXT }, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
         },
