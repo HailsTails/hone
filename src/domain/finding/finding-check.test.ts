@@ -8,7 +8,6 @@ import type {
   Pointed,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Symptom,
   SymptomCatalogue,
@@ -28,8 +27,6 @@ const ESLINT = "eslint" as const;
 const WALKER: Engine = { name: "walker" };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
-
-const CHECKS_PAGE = "node_modules/@hailstails/hone/rules/CD-27/CHECKS.md";
 
 const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
 

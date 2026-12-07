@@ -5,7 +5,6 @@ import type {
   Pointed,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Check,
   Symptom,
