@@ -76,6 +76,7 @@ export type StaleReason =
   | "credited-nothing"
   | "file-gone"
   | "file-excluded"
+  | "file-generated"
   | "file-in-nested-repository";
 
 export type UnansweringRecord = { readonly placed: PlacedRecord; readonly reason: StaleReason };
@@ -332,6 +333,9 @@ const createStaleJudgement = (request: {
   }
   if (measurements.includes("excluded")) {
     return { judgement: "stale", reason: "file-excluded" };
+  }
+  if (measurements.includes("generated")) {
+    return { judgement: "stale", reason: "file-generated" };
   }
   if (measurements.includes("nested-repository")) {
     return { judgement: "stale", reason: "file-in-nested-repository" };

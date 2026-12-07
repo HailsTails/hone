@@ -9,8 +9,8 @@ import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import { mapRunToGeneratedScope } from "./generated-scope.ts";
 
 const EMPTY_RUN: NamedEngineRun = {
-  mechanism: "eslint",
-  coverableKinds: ["inline-disable"],
+  mechanism: "walker",
+  coverableKinds: [],
   projection: "none",
   coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
   comparedOutputs: [],
@@ -51,6 +51,7 @@ describe("mapRunToGeneratedScope", () => {
     const other: CheckBinding = {
       ...NAMING_BINDING,
       address: "untyped-value#explicit-any",
+      pieceRoot: "/install/untyped-value/explicit-any",
       edition: firstEdition.value,
     };
     const anchor = { line: 1, column: 0 };

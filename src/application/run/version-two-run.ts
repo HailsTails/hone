@@ -317,6 +317,7 @@ export const runVersionTwo = async (request: {
     content,
     selection: settings.selection,
     excluded: settings.selection.excluded,
+    generated: settings.conventions.generated,
     notes: settings.notes,
     records: followed,
     touched,
