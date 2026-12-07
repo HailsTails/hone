@@ -13,9 +13,10 @@ import { typescriptFilesOf } from "../../../domain/repository/checked-tree.ts";
 import { excludeProjectionOutputs } from "../../../domain/repository/projection-outputs.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import type { GeneratedFiles } from "../../../domain/settings/conventions.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 
-export type SelectedEngineCheck = Pick<CheckBinding, "address" | "engine">;
+export type SelectedEngineCheck = Pick<CheckBinding, "address" | "engine" | "conventions">;
 
 export type EngineMeasurement =
   | "measured-something"
@@ -39,24 +40,30 @@ export const engineMeasurementOf = (request: {
 const runMeasurementOf = (request: {
   readonly run: NamedEngineRun;
   readonly selected: readonly SelectedEngineCheck[];
-}): RunMeasurement => ({
-  mechanism: request.run.mechanism,
-  selected: request.selected
-    .filter(({ engine }) => engine === request.run.mechanism)
-    .map(({ address }) => address),
-  measured: request.run.measured,
-});
+}): RunMeasurement => {
+  const running = request.selected.filter(({ engine }) => engine === request.run.mechanism);
+  return {
+    mechanism: request.run.mechanism,
+    selected: running.map(({ address }) => address),
+    generatedReaders: running
+      .filter(({ conventions }) => conventions?.includes("generated") === true)
+      .map(({ address }) => address),
+    measured: request.run.measured,
+  };
+};
 
 export const runMeasurementsOf = (request: {
   readonly runs: readonly NamedEngineRun[];
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
+  readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 }): RunMeasurements => ({
   runs: request.runs.map((run) => runMeasurementOf({ run, selected: request.selected })),
   tracked: request.tracked,
   excluded: request.excluded,
+  generated: request.generated,
   nestedRepositories: request.nestedRepositories,
 });
 
