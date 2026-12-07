@@ -455,7 +455,7 @@ describe("createOxlintRunner", () => {
         {
           packageName: "@typescript-eslint/eslint-plugin",
           peer: "optional",
-          supported: "^8.73.0",
+          supported: "^8.58.0",
           found: "not installed",
         },
       ],
@@ -509,7 +509,7 @@ describe("createOxlintRunner", () => {
         {
           packageName: "@typescript-eslint/eslint-plugin",
           peer: "optional",
-          supported: "^8.73.0",
+          supported: "^8.58.0",
           found: "not installed",
         },
       ],
