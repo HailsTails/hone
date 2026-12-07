@@ -29,6 +29,7 @@ const RUN = {
   testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  excludedPaths: [],
   bindings: [],
 } satisfies Omit<NamedEngineRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
 
