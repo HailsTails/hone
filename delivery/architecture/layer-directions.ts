@@ -1,4 +1,9 @@
-import { EVERY_FORM, type ImportAllowance, VITEST_IMPORT } from "./import-allowances.ts";
+import {
+  EVERY_FORM,
+  type ImportAllowance,
+  RELATIVE_IMPORT_OF_ANY_FORM,
+  VITEST_IMPORT,
+} from "./import-allowances.ts";
 import type { ImportBoundary } from "./import-confinement.ts";
 
 type LayerName =
@@ -30,16 +35,6 @@ const LAYER_FILES: Readonly<Record<LayerName, RegExp>> = {
   entry: /^src\/[^/]+$/,
 };
 
-const LAYER_REACHES: Readonly<Record<LayerName, readonly LayerName[]>> = {
-  domain: ["domain"],
-  ports: ["domain", "ports"],
-  application: ["domain", "ports", "application"],
-  infrastructure: ["domain", "ports", "infrastructure"],
-  operations: ["domain", "ports", "application", "operations"],
-  composition: ["domain", "ports", "application", "infrastructure", "operations", "composition"],
-  entry: ["domain", "ports", "application", "infrastructure", "operations", "composition", "entry"],
-};
-
 const PACKAGE_REACHING: ReadonlySet<LayerName> = new Set([
   "infrastructure",
   "composition",
@@ -57,10 +52,7 @@ const TEST_FILE = /\.test\.ts$/;
 const FILE_OUTSIDE_TESTS = /^(?!.*\.test\.ts$)/;
 
 const createLayerAllowances = (name: LayerName): readonly ImportAllowance[] => [
-  ...LAYER_REACHES[name].map((reached): ImportAllowance => ({
-    kind: "relative-reach",
-    reach: LAYER_FILES[reached],
-  })),
+  RELATIVE_IMPORT_OF_ANY_FORM,
   ...(PACKAGE_REACHING.has(name) ? [PACKAGE_IMPORT] : []),
 ];
 

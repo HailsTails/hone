@@ -64,6 +64,7 @@ const createRun = (request: {
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  generated: [],
   bindings: [
     { ...ESLINT_BINDING, edition: request.edition },
     { ...WALKER_BINDING, edition: request.edition },

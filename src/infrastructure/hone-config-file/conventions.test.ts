@@ -225,6 +225,14 @@ describe("conventionsOf", () => {
       refusal: "✖ a generated entry names files under a named folder\n  → at generated[0].files[0]",
     },
     {
+      name: "a generated entry with a wildcard Hone does not read",
+      document: {
+        generated: [{ files: ["src/api/*.{gen,g}.ts"], outsideParty: "@graphql-codegen/cli" }],
+      },
+      refusal:
+        "✖ a generated entry uses only *, ** and ? as wildcards\n  → at generated[0].files[0]",
+    },
+    {
       name: "a generated entry that names every file",
       document: { generated: [{ files: ["*"], outsideParty: "@graphql-codegen/cli" }] },
       refusal: "✖ a generated entry names files under a named folder\n  → at generated[0].files[0]",

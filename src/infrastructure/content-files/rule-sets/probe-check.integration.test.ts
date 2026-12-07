@@ -153,6 +153,7 @@ const createRunRequest = (request: {
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  generated: [],
 });
 
 describe("a run selecting the probe rule set's PD-1 beside CD-23 through the audit", () => {
