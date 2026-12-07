@@ -105,7 +105,7 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
   it("returns each case's flagged lines for the requested rule", async () => {
     const paths = everyOk({
       entries: ["cases/class.ts", "cases/no-class.ts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [casesClass, noClass] = paths.value;

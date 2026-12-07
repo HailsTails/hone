@@ -37,6 +37,7 @@ describe("trackedNamedExceptionsOf", () => {
   it("reports a suppression entry for the check's rule, naming the check, and none for another plugin's rule", async () => {
     const suppressionsPath = createRepoPath(SUPPRESSIONS);
     assert(suppressionsPath.outcome === "ok");
+
     const tracked = await trackedOver({ trackedPaths: [suppressionsPath.value] });
 
     expect(tracked).toEqual({
@@ -55,6 +56,7 @@ describe("trackedNamedExceptionsOf", () => {
   it("reports a package.json script option that weakens the whole run as a command-line-option naming the check", async () => {
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
+
     const outcome = await trackedNamedExceptionsOf({
       packageScriptsAt: vi.fn<PackageScriptsReader>().mockReturnValue({
         outcome: "ok",
@@ -86,6 +88,7 @@ describe("trackedNamedExceptionsOf", () => {
   it("reports nothing when no suppressions file or package.json is tracked", async () => {
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
+
     const tracked = await trackedOver({ trackedPaths: [srcA.value] });
 
     expect(tracked).toEqual({

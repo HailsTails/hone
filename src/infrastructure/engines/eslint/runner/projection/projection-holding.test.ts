@@ -96,6 +96,7 @@ describe("projectionHolding", () => {
   it("is projected-off for the file an authorised location names, on its clause", () => {
     const factory = createRepoPath(FACTORY);
     assert(factory.outcome === "ok");
+
     const holding = projectionHolding({
       records: [{ ...FACTORY_LOCATION, file: factory.value }],
       clause: CLASS_SYNTAX,
@@ -108,6 +109,7 @@ describe("projectionHolding", () => {
   it("is projected-off for the file a file carve-out names, on its clause", () => {
     const factory = createRepoPath(FACTORY);
     assert(factory.outcome === "ok");
+
     const holding = projectionHolding({
       records: [{ ...FACTORY_CARVE_OUT, file: factory.value }],
       clause: CLASS_SYNTAX,
@@ -120,6 +122,7 @@ describe("projectionHolding", () => {
   it("is projected-off for any file under a clause-wide carve-out on its clause", () => {
     const otherFile = createRepoPath(OTHER_FILE);
     assert(otherFile.outcome === "ok");
+
     const holding = projectionHolding({
       records: [CLAUSE_WIDE],
       clause: CLASS_SYNTAX,
@@ -132,10 +135,11 @@ describe("projectionHolding", () => {
   it("is not-held for a file no record names", () => {
     const paths = everyOk({
       entries: [FACTORY, OTHER_FILE] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [factory, otherFile] = paths.value;
+
     const holding = projectionHolding({
       records: [{ ...FACTORY_LOCATION, file: factory }],
       clause: CLASS_SYNTAX,
@@ -148,6 +152,7 @@ describe("projectionHolding", () => {
   it("is not-held for a file whose record names another clause", () => {
     const factory = createRepoPath(FACTORY);
     assert(factory.outcome === "ok");
+
     const holding = projectionHolding({
       records: [{ ...FACTORY_LOCATION, file: factory.value }],
       clause: FOR_OF,
@@ -160,6 +165,7 @@ describe("projectionHolding", () => {
   it("is not-held under a clause-wide carve-out on another clause", () => {
     const factory = createRepoPath(FACTORY);
     assert(factory.outcome === "ok");
+
     const holding = projectionHolding({
       records: [CLAUSE_WIDE],
       clause: FOR_OF,
@@ -172,6 +178,7 @@ describe("projectionHolding", () => {
   it("is not-held when there are no records", () => {
     const factory = createRepoPath(FACTORY);
     assert(factory.outcome === "ok");
+
     const holding = projectionHolding({
       records: [],
       clause: CLASS_SYNTAX,

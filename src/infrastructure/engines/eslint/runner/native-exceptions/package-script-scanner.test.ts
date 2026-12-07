@@ -66,6 +66,7 @@ describe("the ordinary script forms", () => {
   ])("reports the option in $script", ({ script, command }) => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: script },
@@ -84,6 +85,7 @@ describe("the ordinary script forms", () => {
   ])("refuses $script when its text names ESLint", ({ script, form }) => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: script },
@@ -99,6 +101,7 @@ describe("the ordinary script forms", () => {
   it("reports a nested ESLint command when an outer sibling makes the script unreadable", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: `sh -c 'eslint --ignore-pattern harmless.ts .'; echo "$(printf ok)"` },
@@ -117,6 +120,7 @@ describe("the ordinary script forms", () => {
   it("keeps a readable ESLint command beside an unsupported nested script", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: "sh -c 'echo $(printf eslint)'; eslint --ignore-pattern harmless.ts ." },
@@ -462,6 +466,7 @@ describe("scanPackageJson, whether the script's own folder settles an option's e
   ])("marks the option in $script as $settlement.kind", ({ script, settlement }) => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: script },
@@ -479,6 +484,7 @@ describe("scanPackageJson", () => {
   it("reports malformed JSON as tool-failed", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scanPackageJson({
       path: rootPackageJson.value,
       text: `{ "scripts": `,
@@ -494,6 +500,7 @@ describe("scanPackageJson", () => {
   it("finds nothing in a package.json with no scripts", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scanPackageJson({
       path: rootPackageJson.value,
       text: '{"name":"app"}',
@@ -513,6 +520,7 @@ describe("scanPackageJson", () => {
   ])("passes over $script, whose quotes do not pair and which names no ESLint", ({ script }) => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { say: script },
@@ -534,6 +542,7 @@ describe("scanPackageJson", () => {
     ({ script, command }) => {
       const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
       assert(rootPackageJson.outcome === "ok");
+
       const scanned = scannedPackageScripts({
         path: rootPackageJson.value,
         scripts: { "lint:strict": script },
@@ -575,6 +584,7 @@ describe("scanPackageJson", () => {
   it("still reads the other scripts of a package.json holding an unreadable one", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { say: "echo don't stop", lint: "eslint --suppress-all src" },
@@ -594,6 +604,7 @@ describe("scanPackageJson", () => {
   it("reports a dormant --rule turning a selected rule off as a command-line-option at the declaring package.json", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: "eslint --rule 'hone/no-class-authoring: off' src" },
@@ -629,6 +640,7 @@ describe("scanPackageJson", () => {
   it("does not report a --rule for a rule id that merely extends a selected one", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: "eslint --rule 'hone/no-class-authoring-x: off' src" },
@@ -644,6 +656,7 @@ describe("scanPackageJson", () => {
   it("reports an every-clause option once per selected clause", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: "eslint -c alt.config.mjs src" },
@@ -686,6 +699,7 @@ describe("scanPackageJson", () => {
   it("ignores an option outside a recognised ESLint invocation", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { format: "prettier --config .prettierrc --ignore-pattern dist ." },
@@ -701,6 +715,7 @@ describe("scanPackageJson", () => {
   it("reads --suppressions-location in space and = forms from a root package.json", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: {
@@ -726,6 +741,7 @@ describe("scanPackageJson", () => {
   it("resolves a nested script's --suppressions-location ../x against the declaring package.json's directory", () => {
     const nestedPackageJson = createRepoPath(NESTED_PACKAGE_JSON);
     assert(nestedPackageJson.outcome === "ok");
+
     const scanned = scannedPackageScripts({
       path: nestedPackageJson.value,
       scripts: { lint: "eslint --suppressions-location ../x/suppressions.json src" },
@@ -747,6 +763,7 @@ describe("scannedScriptsFor", () => {
   it("credits a script option to the named check whose rule it disables", () => {
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
+
     const scannedScriptsForOutcome = scannedScriptsFor({
       path: rootPackageJson.value,
       scripts: { lint: "eslint --rule 'hone/no-class-authoring: off'" },

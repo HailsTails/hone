@@ -51,15 +51,16 @@ describe("mapChecksProjectionOutputsToTypedFile", () => {
   it("gives the declaration as the typed file of the mjs kind", () => {
     const paths = everyOk({
       entries: ["hone.eslint.mjs", "hone.eslint.d.mts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [honeEslint, honeEslintD] = paths.value;
+    const [configuration, declaration] = paths.value;
+
     const typedFile = mapChecksProjectionOutputsToTypedFile({
       outputs: {
         kind: "mjs",
-        configuration: honeEslint,
-        declaration: honeEslintD,
+        configuration,
+        declaration,
       },
     });
 
@@ -69,6 +70,7 @@ describe("mapChecksProjectionOutputsToTypedFile", () => {
   it("gives the configuration as the typed file of the ts kind", () => {
     const honeEslint = createRepoPath("hone.eslint.ts");
     assert(honeEslint.outcome === "ok");
+
     const typedFile = mapChecksProjectionOutputsToTypedFile({
       outputs: { kind: "ts", configuration: honeEslint.value },
     });
@@ -81,10 +83,11 @@ describe("checksProjectionText", () => {
   it("imports a team's plugin and switches off its named check only on the team's answered files", () => {
     const paths = everyOk({
       entries: ["src/a.ts", "src/b.ts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [srcA, srcB] = paths.value;
+
     const projection = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
@@ -112,6 +115,7 @@ describe("checksProjectionText", () => {
         },
       ],
     });
+
     expect(projection).toBe(
       'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0 from "./tools/plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "team": plugin0 }, rules: { "hone/test-switched-off#skipped-tests": "error", "team/no-skips": "error" } },\n{ name: "hone/answered/team/test-switched-off#skipped-tests", files: ["src/a.ts"], rules: { "team/no-skips": "off" } },\n{ name: "hone/answered/test-switched-off#skipped-tests", files: ["src/b.ts"], rules: { "hone/test-switched-off#skipped-tests": "off" } }];\n',
     );
@@ -172,10 +176,11 @@ describe("checksProjectionText", () => {
   it("switches off, on each answered file, every rule of the symptoms its records answer, one block per set of symptoms", () => {
     const paths = everyOk({
       entries: ["src/b.test.ts", "src/c.ts", "src/a.test.ts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [bTest, srcC, aTest] = paths.value;
+
     const text = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
@@ -201,10 +206,11 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   it("switches off, on a file whose record names one check of its symptom, only that check's rule", () => {
     const paths = everyOk({
       entries: ["src/a.test.ts", "src/b.test.ts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [aTest, bTest] = paths.value;
+
     const text = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
@@ -233,6 +239,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   it("writes no block for a record whose check does not run on ESLint", () => {
     const aTest = createRepoPath("src/a.test.ts");
     assert(aTest.outcome === "ok");
+
     const text = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
@@ -256,6 +263,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   it("escapes glob characters in an answered file's path", () => {
     const idPage = createRepoPath("app/[id]/page.ts");
     assert(idPage.outcome === "ok");
+
     const text = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
@@ -272,6 +280,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   it("writes no block for a record whose symptom has no check on ESLint", () => {
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
+
     const text = checksProjectionText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
@@ -288,6 +297,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   it("writes the ts kind as a typed list that leaves its own file out, with a team's plugin and an answered file", () => {
     const srcB = createRepoPath("src/b.ts");
     assert(srcB.outcome === "ok");
+
     const projection = checksProjectionText({
       kind: "ts",
       pluginImport: PACKAGE_IMPORT,

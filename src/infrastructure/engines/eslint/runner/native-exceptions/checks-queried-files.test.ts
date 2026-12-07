@@ -91,7 +91,7 @@ const NOTHING_IGNORED = locationOver({
 
 describe("queriedFiles", () => {
   it("splits the files into ignored ones and checked ones with the state of each selected rule", async () => {
-    const paths = everyOk({ entries: [A, B] as const, resolve: (text) => createRepoPath(text) });
+    const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [a, b] = paths.value;
     const query: QueryInstance = {
@@ -104,6 +104,7 @@ describe("queriedFiles", () => {
         .mockResolvedValueOnce({ outcome: "ok", value: ENFORCED }),
       configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
     };
+
     const queried = await queriedFiles({
       query,
       files: [a, b],
@@ -128,6 +129,7 @@ describe("queriedFiles", () => {
       ruleState: vi.fn<QueryInstance["ruleState"]>(),
       configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue({ kind: "unknown" }),
     };
+
     const queried = await queriedFiles({
       query,
       files: [aPath.value],
@@ -158,6 +160,7 @@ describe("queriedFiles", () => {
     const location = locationOver({
       governingIgnoreOf: vi.fn<GoverningIgnores>().mockResolvedValue("ignored"),
     });
+
     const queried = await queriedFiles({
       query,
       files: [brokenFixtureFile.value],
@@ -179,6 +182,7 @@ describe("queriedFiles", () => {
       ruleState: vi.fn<QueryInstance["ruleState"]>(),
       configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue(BROKEN_CONFIG),
     };
+
     const queried = await queriedFiles({
       query,
       files: [brokenFixtureFile.value],
@@ -228,9 +232,10 @@ describe("queriedFiles", () => {
 
 describe("namedQueryExceptionsOf", () => {
   it("reports an ignored file as an ignore and a weakened rule as a config override, each naming the check", () => {
-    const paths = everyOk({ entries: [A, B] as const, resolve: (text) => createRepoPath(text) });
+    const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [a, b] = paths.value;
+
     const namedQueryExceptions = namedQueryExceptionsOf({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
@@ -246,6 +251,7 @@ describe("namedQueryExceptionsOf", () => {
   it("does not report as an override the off state of a file the records answer", () => {
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
+
     const namedQueryExceptions = namedQueryExceptionsOf({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({
@@ -258,9 +264,10 @@ describe("namedQueryExceptionsOf", () => {
   });
 
   it("reports the off state of a file only the answers at other files name", () => {
-    const paths = everyOk({ entries: [A, B] as const, resolve: (text) => createRepoPath(text) });
+    const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [a, b] = paths.value;
+
     const namedQueryExceptions = namedQueryExceptionsOf({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({ answered: [{ ...UNTYPED_VALUE_ANSWER, file: b }] }),
@@ -278,6 +285,7 @@ describe("namedQueryExceptionsOf", () => {
   it("reports the off state of a team's rule at a file only Hone's records answer under the same symptom name", () => {
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
+
     const namedQueryExceptions = namedQueryExceptionsOf({
       selected: [{ ...EXPLICIT_ANY, ruleSet: { name: ruleSetNameOf("team") } }],
       answeredByPlace: answeredByPlaceOf({
@@ -294,6 +302,7 @@ describe("namedQueryExceptionsOf", () => {
   it("reports nothing for a rule enforced at severity 2", () => {
     const a = createRepoPath(A);
     assert(a.outcome === "ok");
+
     const namedQueryExceptions = namedQueryExceptionsOf({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
@@ -308,6 +317,7 @@ describe("projectionEffectOf", () => {
   it("is in effect when every selected rule is configured on a checked file and answered files are off", () => {
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
+
     const projectionEffect = projectionEffectOf({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({
@@ -322,6 +332,7 @@ describe("projectionEffectOf", () => {
   it("is in effect when no file is checked, so nothing says the rule is not enabled", () => {
     const a = createRepoPath(A);
     assert(a.outcome === "ok");
+
     const projectionEffect = projectionEffectOf({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
@@ -334,6 +345,7 @@ describe("projectionEffectOf", () => {
   it("is not in effect when a selected rule is absent from every checked file", () => {
     const a = createRepoPath(A);
     assert(a.outcome === "ok");
+
     const projectionEffect = projectionEffectOf({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
@@ -346,6 +358,7 @@ describe("projectionEffectOf", () => {
   it("is not in effect when an answered file is not turned off", () => {
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
+
     const projectionEffect = projectionEffectOf({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({

@@ -27,7 +27,7 @@ const createJudgedPaths = ([
   toolsPackage,
 ]: readonly RepoPath[]) => ({ rootPackage, nestedPackage, rootFile, nestedFile, toolsPackage });
 
-const optionAt = (request: {
+const createScriptOption = (request: {
   readonly location: RepoPath;
   readonly effect: OptionEffect;
 }): ScriptOption => ({
@@ -37,15 +37,15 @@ const optionAt = (request: {
   exceptions: [],
 });
 
-const foundAt = (path: string): ConfigFileSearch => ({ kind: "found", path });
+const createFoundSearch = (path: string): ConfigFileSearch => ({ kind: "found", path });
 
 const NO_CONFIG: ConfigFileSearch = { kind: "none" };
 
-const queryFinding = (search: ConfigFileSearch): Pick<QueryInstance, "configFileOf"> => ({
+const createQuery = (search: ConfigFileSearch): Pick<QueryInstance, "configFileOf"> => ({
   configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue(search),
 });
 
-const queryFindingInTurn = (request: {
+const createSequencedQuery = (request: {
   readonly first: ConfigFileSearch;
   readonly second: ConfigFileSearch;
 }): Pick<QueryInstance, "configFileOf"> => ({
@@ -55,7 +55,7 @@ const queryFindingInTurn = (request: {
     .mockResolvedValueOnce(request.second),
 });
 
-const judgeOver = (request: {
+const createJudge = (request: {
   readonly query: Pick<QueryInstance, "configFileOf">;
   readonly ignoredByPatterns: EslintPort["ignoredByPatterns"];
   readonly checked: readonly RepoPath[];
@@ -74,14 +74,14 @@ describe("scriptOptionJudge, an option that always weakens the run", () => {
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
     const ignoredByPatterns = vi.fn<EslintPort["ignoredByPatterns"]>();
-    const judge = judgeOver({
+    const judge = createJudge({
       ignoredByPatterns,
-      query: queryFinding(NO_CONFIG),
+      query: createQuery(NO_CONFIG),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({ location: paths.rootPackage, effect: { kind: "weakens" } }),
+      option: createScriptOption({ location: paths.rootPackage, effect: { kind: "weakens" } }),
     });
 
     expect(judged).toEqual({ outcome: "ok", value: { kind: "weakens" } });
@@ -99,9 +99,9 @@ describe("scriptOptionJudge, what is not positively settled", () => {
       const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
       const paths = createJudgedPaths(built.value);
-      const query = queryFinding(foundAt("/repo/eslint.config.mjs"));
+      const query = createQuery(createFoundSearch("/repo/eslint.config.mjs"));
       const ignoredByPatterns = vi.fn<EslintPort["ignoredByPatterns"]>();
-      const judge = judgeOver({
+      const judge = createJudge({
         query,
         ignoredByPatterns,
         checked: [paths.rootFile, paths.nestedFile],
@@ -109,7 +109,7 @@ describe("scriptOptionJudge, what is not positively settled", () => {
 
       const judged = await judge({
         option: {
-          ...optionAt({ location: paths.rootPackage, effect }),
+          ...createScriptOption({ location: paths.rootPackage, effect }),
           settlement: { kind: "unresolved" },
         },
       });
@@ -137,9 +137,9 @@ describe("scriptOptionJudge, what is not positively settled", () => {
       const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
       const paths = createJudgedPaths(built.value);
-      const query = queryFinding(foundAt("/repo/eslint.config.mjs"));
+      const query = createQuery(createFoundSearch("/repo/eslint.config.mjs"));
       const ignoredByPatterns = vi.fn<EslintPort["ignoredByPatterns"]>();
-      const judge = judgeOver({
+      const judge = createJudge({
         query,
         ignoredByPatterns,
         checked: [paths.rootFile, paths.nestedFile],
@@ -147,7 +147,7 @@ describe("scriptOptionJudge, what is not positively settled", () => {
 
       const judged = await judge({
         option: {
-          ...optionAt({ location: paths.rootPackage, effect }),
+          ...createScriptOption({ location: paths.rootPackage, effect }),
           settlement: { kind: "not-plain", reason },
         },
       });
@@ -164,15 +164,15 @@ describe("scriptOptionJudge, what is not positively settled", () => {
     const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
-    const judge = judgeOver({
-      query: queryFinding(NO_CONFIG),
+    const judge = createJudge({
+      query: createQuery(NO_CONFIG),
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
       option: {
-        ...optionAt({ location: paths.rootPackage, effect: { kind: "weakens" } }),
+        ...createScriptOption({ location: paths.rootPackage, effect: { kind: "weakens" } }),
         settlement: { kind: "not-plain", reason: { kind: "wrapped", wrapper: "env" } },
       },
     });
@@ -187,14 +187,14 @@ describe("scriptOptionJudge, what is not positively settled", () => {
     const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
-    const judge = judgeOver({
-      query: queryFinding(foundAt("/repo/tools/eslint.config.mjs")),
+    const judge = createJudge({
+      query: createQuery(createFoundSearch("/repo/tools/eslint.config.mjs")),
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({ location: paths.toolsPackage, effect }),
+      option: createScriptOption({ location: paths.toolsPackage, effect }),
     });
 
     expect(judged).toEqual({ outcome: "ok", value: { kind: "weakens" } });
@@ -206,15 +206,15 @@ describe("scriptOptionJudge, a config option", () => {
     const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
-    const query = queryFinding(foundAt("/repo/packages/a/eslint.config.mjs"));
-    const judge = judgeOver({
+    const query = createQuery(createFoundSearch("/repo/packages/a/eslint.config.mjs"));
+    const judge = createJudge({
       query,
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({
+      option: createScriptOption({
         location: paths.nestedPackage,
         effect: { kind: "names-config", config: "eslint.config.mjs" },
       }),
@@ -228,15 +228,15 @@ describe("scriptOptionJudge, a config option", () => {
     const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
-    const query = queryFinding(foundAt("/repo/eslint.config.mjs"));
-    const judge = judgeOver({
+    const query = createQuery(createFoundSearch("/repo/eslint.config.mjs"));
+    const judge = createJudge({
       query,
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({
+      option: createScriptOption({
         location: paths.nestedPackage,
         effect: { kind: "names-config", config: "../../eslint.config.mjs" },
       }),
@@ -249,18 +249,18 @@ describe("scriptOptionJudge, a config option", () => {
     const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
-    const query = queryFindingInTurn({
-      first: foundAt("/repo/eslint.config.mjs"),
-      second: foundAt("/repo/packages/a/eslint.config.mjs"),
+    const query = createSequencedQuery({
+      first: createFoundSearch("/repo/eslint.config.mjs"),
+      second: createFoundSearch("/repo/packages/a/eslint.config.mjs"),
     });
-    const judge = judgeOver({
+    const judge = createJudge({
       query,
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({
+      option: createScriptOption({
         location: paths.rootPackage,
         effect: { kind: "names-config", config: "eslint.config.mjs" },
       }),
@@ -273,15 +273,15 @@ describe("scriptOptionJudge, a config option", () => {
     const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
-    const query = queryFinding(foundAt("/repo/eslint.config.mjs"));
-    const judge = judgeOver({
+    const query = createQuery(createFoundSearch("/repo/eslint.config.mjs"));
+    const judge = createJudge({
       query,
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({
+      option: createScriptOption({
         location: paths.rootPackage,
         effect: { kind: "names-config", config: "alt.config.mjs" },
       }),
@@ -294,14 +294,14 @@ describe("scriptOptionJudge, a config option", () => {
     const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
-    const judge = judgeOver({
-      query: queryFinding(NO_CONFIG),
+    const judge = createJudge({
+      query: createQuery(NO_CONFIG),
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({
+      option: createScriptOption({
         location: paths.rootPackage,
         effect: { kind: "names-config", config: "eslint.config.mjs" },
       }),
@@ -314,14 +314,14 @@ describe("scriptOptionJudge, a config option", () => {
     const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
-    const judge = judgeOver({
-      query: queryFinding(NO_CONFIG),
+    const judge = createJudge({
+      query: createQuery(NO_CONFIG),
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({
+      option: createScriptOption({
         location: paths.rootPackage,
         effect: { kind: "names-config", config: "../shared/eslint.config.mjs" },
       }),
@@ -339,14 +339,14 @@ describe("scriptOptionJudge, an ignore pattern", () => {
     const ignoredByPatterns = vi
       .fn<EslintPort["ignoredByPatterns"]>()
       .mockResolvedValue({ outcome: "ok", value: ["checked"] });
-    const judge = judgeOver({
+    const judge = createJudge({
       ignoredByPatterns,
-      query: queryFinding(NO_CONFIG),
+      query: createQuery(NO_CONFIG),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({
+      option: createScriptOption({
         location: paths.nestedPackage,
         effect: { kind: "ignores-pattern", pattern: "dist/**" },
       }),
@@ -365,14 +365,14 @@ describe("scriptOptionJudge, an ignore pattern", () => {
     const ignoredByPatterns = vi
       .fn<EslintPort["ignoredByPatterns"]>()
       .mockResolvedValue({ outcome: "ok", value: ["checked", "ignored"] });
-    const judge = judgeOver({
+    const judge = createJudge({
       ignoredByPatterns,
-      query: queryFinding(NO_CONFIG),
+      query: createQuery(NO_CONFIG),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({
+      option: createScriptOption({
         location: paths.rootPackage,
         effect: { kind: "ignores-pattern", pattern: "packages/**" },
       }),
@@ -389,14 +389,14 @@ describe("scriptOptionJudge, an ignore pattern", () => {
       outcome: "failed",
       error: { kind: "tool-failed", detail: "Invalid pattern" },
     });
-    const judge = judgeOver({
+    const judge = createJudge({
       ignoredByPatterns,
-      query: queryFinding(NO_CONFIG),
+      query: createQuery(NO_CONFIG),
       checked: [paths.rootFile, paths.nestedFile],
     });
 
     const judged = await judge({
-      option: optionAt({
+      option: createScriptOption({
         location: paths.rootPackage,
         effect: { kind: "ignores-pattern", pattern: "[" },
       }),

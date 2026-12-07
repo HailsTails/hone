@@ -208,7 +208,7 @@ describe("createQueryInstance", () => {
   it("builds ESLint once for every query of one instance", async () => {
     const paths = everyOk({
       entries: [FILE_A, FILE_B] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [fileA, fileB] = paths.value;
@@ -224,6 +224,7 @@ describe("createQueryInstance", () => {
   it("answers ignored for a path ESLint ignores", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const ignoredState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -239,6 +240,7 @@ describe("createQueryInstance", () => {
   it("answers checked for a path ESLint does not ignore", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const ignoredState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -333,6 +335,7 @@ describe("createQueryInstance", () => {
   it("reads an undefined resolved configuration as file-ignored", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const ruleState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     })
@@ -345,6 +348,7 @@ describe("createQueryInstance", () => {
   it("reports a resolved configuration the schema refuses as runner-invalid-output", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const ruleState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -365,6 +369,7 @@ describe("createQueryInstance", () => {
   it("reports ESLint refusing to redefine a plugin while answering a rule state as plugin-conflict", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const ruleState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -390,6 +395,7 @@ describe("createQueryInstance", () => {
   it("reports any other rejection while answering a rule state as team-config-unloadable", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const ruleState = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -413,6 +419,7 @@ describe("createQueryInstance", () => {
     const findConfigFile = vi
       .fn<EslintSurface["findConfigFile"]>()
       .mockResolvedValue("/repo/fixtures/broken/eslint.config.mjs");
+
     const configFile = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({ ...idleSurface, findConfigFile }),
     })
@@ -428,6 +435,7 @@ describe("createQueryInstance", () => {
   it("says no config applies when ESLint finds none for the file", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const configFile = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue(idleSurface),
     })
@@ -440,6 +448,7 @@ describe("createQueryInstance", () => {
   it("says the config is unknown when ESLint cannot search for one", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const configFile = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -457,6 +466,7 @@ describe("createQueryInstance", () => {
   it("reports ESLint failing to build as tool-failed", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const ignoredState = await portWith({ createEslint: throwsOnBuild })
       .createQueryInstance({ repoRoot })
       .ignoredState({ file: fileA.value });
@@ -499,7 +509,7 @@ describe("createGovernanceInstance", () => {
   it("lints the requested files and returns ESLint's results", async () => {
     const paths = everyOk({
       entries: [FILE_A, FILE_B] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [fileA, fileB] = paths.value;
@@ -539,6 +549,7 @@ describe("createGovernanceInstance", () => {
   it("reports a rejecting lint as tool-failed", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const linted = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -565,7 +576,7 @@ describe("lintSourceCases", () => {
   it("lints each case's source as text under its file name", async () => {
     const paths = everyOk({
       entries: ["cases/class.ts", "cases/no-class.ts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [casesClass, noClass] = paths.value;
@@ -621,6 +632,7 @@ describe("lintSourceCases", () => {
   it("reports an inline-config-unreadable message as tool-failed", async () => {
     const casesClass = createRepoPath("cases/class.ts");
     assert(casesClass.outcome === "ok");
+
     const verdicts = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,
@@ -660,6 +672,7 @@ describe("lintSourceCases", () => {
   it("reports a case holding a fatal message as runner-invalid-output naming that case", async () => {
     const casesClass = createRepoPath("cases/class.ts");
     assert(casesClass.outcome === "ok");
+
     const verdicts = await portWith({
       createEslint: vi.fn<CreateEslint>().mockReturnValue({
         ...idleSurface,

@@ -50,6 +50,7 @@ describe("messageReadingOf", () => {
   it("reads a selected rule's message as a rule hit at its line and column", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const messageReading = messageReadingOf({
       file: filePath.value,
       messages: [
@@ -72,6 +73,7 @@ describe("messageReadingOf", () => {
   it("reads nothing from a rule no clause selects", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const messageReading = messageReadingOf({
       file: filePath.value,
       messages: [{ ruleId: "no-unused-vars", line: 1, column: 1, message: "unused" }],
@@ -87,6 +89,7 @@ describe("messageReadingOf", () => {
   it("reads a rule that two clauses select as a hit for the first of them", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const messageReading = messageReadingOf({
       file: filePath.value,
       messages: [
@@ -109,6 +112,7 @@ describe("messageReadingOf", () => {
   it("reads an inline disable naming a rule as a native exception on that rule's clause", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const messageReading = messageReadingOf({
       file: filePath.value,
       messages: [
@@ -144,6 +148,7 @@ describe("messageReadingOf", () => {
   it("reads an inline disable naming no rule as a native exception on every selected clause", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const messageReading = messageReadingOf({
       file: filePath.value,
       messages: [
@@ -187,6 +192,7 @@ describe("messageReadingOf", () => {
   it("reads an inline rule configuration as a native exception on the configured rule's clause", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const messageReading = messageReadingOf({
       file: filePath.value,
       messages: [
@@ -221,6 +227,7 @@ describe("messageReadingOf", () => {
   it("fails as tool-failed on an inline-config message it cannot read, naming the file", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const messageReading = messageReadingOf({
       file: filePath.value,
       messages: [
@@ -247,6 +254,7 @@ describe("messageReadingOf", () => {
   it("gathers rule hits and native exceptions across a file's messages in message order", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const messageReading = messageReadingOf({
       file: filePath.value,
       messages: [
@@ -306,6 +314,7 @@ describe("hitsCutFrom", () => {
   it("anchors each rule hit at its line and zero-based column, with the snippet cut from its line", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const hits = hitsCutFrom({
       file: filePath.value,
       ruleHits: [
@@ -334,6 +343,7 @@ describe("hitsCutFrom", () => {
   it("cuts the empty snippet for a hit on a line past the end of the source", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const hits = hitsCutFrom({
       file: filePath.value,
       ruleHits: [{ clause: classSyntax, line: 3, column: 1 }],
@@ -350,6 +360,7 @@ describe("namedMessageReadingOf", () => {
   it("keeps each selected rule’s named identity and leaves an unrelated rule out", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const namedMessageReading = namedMessageReadingOf({
       file: filePath.value,
       messages: [
@@ -373,6 +384,7 @@ describe("namedHitsCutFrom", () => {
   it("attaches the source line and zero-based column to the named hit", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const hits = namedHitsCutFrom({
       file: filePath.value,
       ruleHits: [{ check: "authored-class-or-this#class-keyword", line: 2, column: 3 }],

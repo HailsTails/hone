@@ -9,6 +9,7 @@ describe("projectionStateAt", () => {
   it("gives the state read for the file", () => {
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
+
     const state = projectionStateAt({
       states: new Map([[slice.value, { presence: "present", text: "export default [];\n" }]]),
       file: slice.value,
@@ -23,6 +24,7 @@ describe("projectionStateAt", () => {
   it("fails as tool-failed, naming the file, when its state was not read", () => {
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
+
     const state = projectionStateAt({ states: new Map(), file: slice.value });
 
     expect(state).toEqual({

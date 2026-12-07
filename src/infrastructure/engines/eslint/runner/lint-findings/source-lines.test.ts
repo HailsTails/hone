@@ -18,6 +18,7 @@ describe("sourceLinesFor", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const readLines = readerAnswering({ outcome: "ok", value: ["first;"] });
+
     const lines = sourceLinesFor({ file: filePath.value, ruleHits: [], readLines });
 
     expect(lines).toEqual({
@@ -31,6 +32,7 @@ describe("sourceLinesFor", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const readLines = readerAnswering({ outcome: "ok", value: ["first;", "second;", "third;"] });
+
     const lines = sourceLinesFor({
       file: filePath.value,
       ruleHits: [{ line: 1 }, { line: 2 }, { line: 3 }],
@@ -51,6 +53,7 @@ describe("sourceLinesFor", () => {
       outcome: "failed",
       error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
     });
+
     const lines = sourceLinesFor({
       file: filePath.value,
       ruleHits: [{ line: 1 }],
@@ -78,6 +81,7 @@ describe("linesReaderOf", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
     const readLines = linesReaderOf({ fileText, path, repoRoot: absoluteRootOf("/repo") });
+
     const lines = readLines({ file: filePath.value });
 
     expect(lines).toEqual({

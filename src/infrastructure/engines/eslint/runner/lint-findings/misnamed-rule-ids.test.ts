@@ -26,7 +26,7 @@ const commentOn = (request: {
   message: request.message,
 });
 
-const misnamedIn = (request: {
+const runMisnamedRuleIds = (request: {
   readonly file: RepoPath;
   readonly messages: readonly LintedMessage[];
 }) =>
@@ -41,7 +41,8 @@ describe("misnamedRuleIdsIn", () => {
   it("names a version 1 id as a version 1 id, with its file, line and comment and the version 2 id of its check", () => {
     const kept = createRepoPath(FILE);
     assert(kept.outcome === "ok");
-    const misnamed = misnamedIn({
+
+    const misnamed = runMisnamedRuleIds({
       file: kept.value,
       messages: [
         commentOn({ line: 4, message: "// eslint-disable-next-line hone/no-explicit-any" }),
@@ -63,7 +64,8 @@ describe("misnamedRuleIdsIn", () => {
   it("names a version 1 id whose check version 2 does not run on ESLint as naming no check", () => {
     const kept = createRepoPath(FILE);
     assert(kept.outcome === "ok");
-    const misnamed = misnamedIn({
+
+    const misnamed = runMisnamedRuleIds({
       file: kept.value,
       messages: [
         commentOn({ line: 3, message: "// eslint-disable-next-line hone/no-implicit-any" }),
@@ -84,7 +86,8 @@ describe("misnamedRuleIdsIn", () => {
   it("names an id of the tool's namespace that no version 1 piece and no check holds as naming no check", () => {
     const kept = createRepoPath(FILE);
     assert(kept.outcome === "ok");
-    const misnamed = misnamedIn({
+
+    const misnamed = runMisnamedRuleIds({
       file: kept.value,
       messages: [
         commentOn({ line: 2, message: "/* eslint-disable hone/untyped-value#no-such */" }),
@@ -105,7 +108,8 @@ describe("misnamedRuleIdsIn", () => {
   it("names the id of a check written with a slash between its symptom and its name as naming no check", () => {
     const kept = createRepoPath(FILE);
     assert(kept.outcome === "ok");
-    const misnamed = misnamedIn({
+
+    const misnamed = runMisnamedRuleIds({
       file: kept.value,
       messages: [
         commentOn({
@@ -129,7 +133,8 @@ describe("misnamedRuleIdsIn", () => {
   it("leaves out a check's own id and an id outside the tool's namespace, naming only the misnamed id of a list", () => {
     const kept = createRepoPath(FILE);
     assert(kept.outcome === "ok");
-    const misnamed = misnamedIn({
+
+    const misnamed = runMisnamedRuleIds({
       file: kept.value,
       messages: [
         commentOn({
@@ -153,7 +158,8 @@ describe("misnamedRuleIdsIn", () => {
   it("reads only the messages of the misnamed-disable rule", () => {
     const kept = createRepoPath(FILE);
     assert(kept.outcome === "ok");
-    const misnamed = misnamedIn({
+
+    const misnamed = runMisnamedRuleIds({
       file: kept.value,
       messages: [
         {

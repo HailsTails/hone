@@ -51,6 +51,7 @@ describe("enabledEverywhere", () => {
   it("is in effect when every rule is configured in some checked file", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const enabled = enabledEverywhere({
       ruleIds: ["hone/a"],
       checked: [
@@ -65,6 +66,7 @@ describe("enabledEverywhere", () => {
   it("is not in effect when a rule is configured in no checked file", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const enabled = enabledEverywhere({
       ruleIds: ["hone/a"],
       checked: [{ ...absentIn, file: file.value }],
@@ -78,6 +80,7 @@ describe("allOffIn", () => {
   it("is in effect when every rule is off in the file", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const allOff = allOffIn({
       checked: { ...offIn, file: file.value },
       ruleIds: ["hone/a"],
@@ -89,6 +92,7 @@ describe("allOffIn", () => {
   it("is not in effect when a rule is enforced in the file", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const allOff = allOffIn({
       checked: { ...enforcedIn, file: file.value },
       ruleIds: ["hone/a"],
@@ -100,6 +104,7 @@ describe("allOffIn", () => {
   it("is in effect when no rule is asked about", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const allOff = allOffIn({ checked: { ...enforcedIn, file: file.value }, ruleIds: [] });
 
     expect(allOff).toBe("in-effect");
@@ -110,6 +115,7 @@ describe("ignoreExceptionsOf", () => {
   it("gives an ignore exception for each target, naming its check when it has one", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
+
     const ignoreExceptions = ignoreExceptionsOf({
       targets: [NAMED, UNNAMED],
       file: filePath.value,
@@ -126,6 +132,7 @@ describe("overrideExceptionsOf", () => {
   it("gives a config override for a target the file weakens and nothing holds", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const overrideExceptions = overrideExceptionsOf({
       targets: [NAMED],
       checked: { ...offIn, file: file.value },
@@ -145,6 +152,7 @@ describe("overrideExceptionsOf", () => {
   it("gives a config override for a rule that is only a warning", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const overrideExceptions = overrideExceptionsOf({
       targets: [UNNAMED],
       checked: { ...warnedIn, file: file.value },
@@ -159,6 +167,7 @@ describe("overrideExceptionsOf", () => {
   it("gives none for a target the file enforces", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const overrideExceptions = overrideExceptionsOf({
       targets: [NAMED],
       checked: { ...enforcedIn, file: file.value },
@@ -171,6 +180,7 @@ describe("overrideExceptionsOf", () => {
   it("gives none for a weakened target something holds", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const overrideExceptions = overrideExceptionsOf({
       targets: [NAMED],
       checked: { ...offIn, file: file.value },

@@ -45,6 +45,7 @@ describe("suppressionEntriesOf", () => {
   it("reports one suppression-entry per file and selected rule id present, at the suppressions file's location", () => {
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
+
     const suppressionEntries = suppressionEntriesOf({
       location: defaultLocation.value,
       keysRelativeTo: "repo-root",
@@ -80,6 +81,7 @@ describe("suppressionEntriesOf", () => {
   it("reports nothing for entries naming only rules that are not selected", () => {
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
+
     const suppressionEntries = suppressionEntriesOf({
       location: defaultLocation.value,
       keysRelativeTo: "repo-root",
@@ -93,6 +95,7 @@ describe("suppressionEntriesOf", () => {
   it("reports a dormant entry for a selected rule, whose file holds no finding", () => {
     const scriptLocation = createRepoPath(SCRIPT_LOCATION);
     assert(scriptLocation.outcome === "ok");
+
     const suppressionEntries = suppressionEntriesOf({
       location: scriptLocation.value,
       keysRelativeTo: "repo-root",
@@ -116,6 +119,7 @@ describe("suppressionEntriesOf", () => {
   it("does not match a rule id that only extends a selected one", () => {
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
+
     const suppressionEntries = suppressionEntriesOf({
       location: defaultLocation.value,
       keysRelativeTo: "repo-root",
@@ -129,6 +133,7 @@ describe("suppressionEntriesOf", () => {
   it("reports malformed JSON as tool-failed", () => {
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
+
     const suppressionEntries = suppressionEntriesOf({
       location: defaultLocation.value,
       keysRelativeTo: "repo-root",
@@ -144,10 +149,11 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
   it("reads a nested eslint-suppressions.json's keys relative to its own directory, giving repo-relative files", () => {
     const paths = everyOk({
       entries: [NESTED_LOCATION, PACKAGE_DIRECTORY] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [nestedLocation, packageDirectory] = paths.value;
+
     const suppressionEntries = suppressionEntriesOf({
       location: nestedLocation,
       keysRelativeTo: packageDirectory,
@@ -171,10 +177,11 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
   it("reads a script-named file's keys relative to the declaring package.json's directory, not the file's own", () => {
     const paths = everyOk({
       entries: [SCRIPT_LOCATION, PACKAGE_DIRECTORY] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [scriptLocation, packageDirectory] = paths.value;
+
     const suppressionEntries = suppressionEntriesOf({
       location: scriptLocation,
       keysRelativeTo: packageDirectory,
@@ -200,7 +207,7 @@ describe("scriptSuppressionEntries", () => {
   it("reads a script-named file declared in a nested package.json with keys relative to that package's directory", () => {
     const paths = everyOk({
       entries: [SCRIPT_LOCATION, PACKAGE_DIRECTORY] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [scriptLocation, packageDirectory] = paths.value;
@@ -327,10 +334,11 @@ describe("suppressionEntriesFor", () => {
   it("keeps the check address and resolves package-relative suppressions", () => {
     const paths = everyOk({
       entries: [NESTED_LOCATION, PACKAGE_DIRECTORY] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [nestedLocation, packageDirectory] = paths.value;
+
     const suppressionEntriesForOutcome = suppressionEntriesFor({
       location: nestedLocation,
       keysRelativeTo: packageDirectory,

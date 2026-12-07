@@ -277,10 +277,11 @@ describe("projectionText", () => {
   it("generates the whole projection: piece blocks, then one block per set of clauses its files are excepted from, by that set's text, then clause-wide blocks by clause text", () => {
     const paths = everyOk({
       entries: ["src/b.ts", "src/a.ts", "route/[id].ts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [b, a, id] = paths.value;
+
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece, probePiece],
@@ -299,10 +300,11 @@ describe("projectionText", () => {
   it("generates the same text whatever order the pieces and records arrive in", () => {
     const paths = everyOk({
       entries: ["src/b.ts", "src/a.ts", "route/[id].ts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [b, a, id] = paths.value;
+
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [probePiece, cd14Piece],
@@ -379,6 +381,7 @@ export default [
   it("emits a file carve-out block whether or not the carve-out is forfeited, since the projection takes no touched set", () => {
     const a = createRepoPath("src/a.ts");
     assert(a.outcome === "ok");
+
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
@@ -391,6 +394,7 @@ export default [
   it("emits the off block of a record whichever mechanism it carries", () => {
     const b = createRepoPath("src/b.ts");
     assert(b.outcome === "ok");
+
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
@@ -403,10 +407,11 @@ export default [
   it("orders the files of a block by code unit, so src/B.ts precedes src/a.ts", () => {
     const paths = everyOk({
       entries: ["src/a.ts", "src/B.ts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [srcA, b] = paths.value;
+
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],
@@ -441,10 +446,11 @@ export default [
   it("gives a file excepted from several clauses one block turning all their rules off, apart from files excepted from fewer", () => {
     const paths = everyOk({
       entries: ["src/b.ts", "src/a.ts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [b, a] = paths.value;
+
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece, probePiece],
@@ -461,10 +467,11 @@ export default [
   it("groups the same files whatever order their records arrive in", () => {
     const paths = everyOk({
       entries: ["src/b.ts", "src/a.ts"] as const,
-      resolve: (text) => createRepoPath(text),
+      resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [b, a] = paths.value;
+
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [probePiece, cd14Piece],
@@ -481,6 +488,7 @@ export default [
   it("lists a file once when both an authorised location and a carve-out except it from the same clause", () => {
     const b = createRepoPath("src/b.ts");
     assert(b.outcome === "ok");
+
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14Piece],

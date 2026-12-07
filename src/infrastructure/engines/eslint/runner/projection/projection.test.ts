@@ -407,17 +407,16 @@ describe("writeProjection", () => {
       write,
     };
 
-    expect({
-      result: writeProjection({
-        fileText,
-        path: posixPath,
-        repoRoot,
-        file: projectionPath.value,
-        text: "export default [\n];\n",
-      }),
-      writes: write.mock.calls,
-    }).toEqual({
-      result: { outcome: "ok", value: { path: "disciplines.eslint.mjs", effect: "unchanged" } },
+    const written = writeProjection({
+      fileText,
+      path: posixPath,
+      repoRoot,
+      file: projectionPath.value,
+      text: "export default [\n];\n",
+    });
+
+    expect({ written, writes: write.mock.calls }).toEqual({
+      written: { outcome: "ok", value: { path: "disciplines.eslint.mjs", effect: "unchanged" } },
       writes: [],
     });
   });

@@ -145,6 +145,7 @@ describe("measuredOn", () => {
   it("measures each distinct clause once on the file", () => {
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
+
     const measured = measuredOn({
       file: srcA.value,
       linted: { filePath: "/repo/src/a.ts", messages: [] },
@@ -157,6 +158,7 @@ describe("measuredOn", () => {
   it("measures nothing when a message names no rule", () => {
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
+
     const measured = measuredOn({
       file: srcA.value,
       linted: {
