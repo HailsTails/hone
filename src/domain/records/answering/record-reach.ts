@@ -9,7 +9,8 @@ import {
   type SymptomCatalogue,
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
+import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { type OwnedName, sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../runner/checks-run-report.ts";
 import type {
   AuthorisedBinding,
@@ -37,6 +38,27 @@ export const createResolvedSite = (request: {
 }): ResolvedSite => ({ ...request.site, recipes: request.site.check.heldSymptom.recipes });
 
 export type Holding = "holds" | "does-not-hold";
+
+const DEPENDENCY_RECORD_RECIPE: OwnedName = { ruleSet: TOOL_RULE_SET, name: "dependency-record" };
+
+export const mapRecipesToDependencyAnswering = (request: {
+  readonly recipes: readonly OwnedName[];
+}): Holding =>
+  request.recipes.some(
+    (recipe) => sameOwnedName({ left: recipe, right: DEPENDENCY_RECORD_RECIPE }) === "same",
+  )
+    ? "holds"
+    : "does-not-hold";
+
+export const mapSiteToDependency = (request: {
+  readonly site: ResolvedSite;
+}): string | undefined => {
+  const reported = request.site.specifics["outside-party"];
+  return reported === undefined ||
+    mapRecipesToDependencyAnswering({ recipes: request.site.recipes }) === "does-not-hold"
+    ? undefined
+    : dependencyOf({ specifier: reported });
+};
 
 const everyHolds = (request: { readonly holdings: readonly Holding[] }): Holding =>
   request.holdings.every((holding) => holding === "holds") ? "holds" : "does-not-hold";
@@ -274,8 +296,12 @@ const sitedAt = (request: {
           recipeAmong({ record, recipes: site.recipes }),
         ],
       });
-    case "dependency-record":
-      return "does-not-hold";
+    case "dependency-record": {
+      const dependency = mapSiteToDependency({ site });
+      return dependency === undefined
+        ? "does-not-hold"
+        : sameName({ left: dependency, right: record.dependency });
+    }
   }
 };
 

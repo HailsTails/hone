@@ -8,6 +8,7 @@ import type { CheckEngines, HeldCheck } from "../../language-layer/rule-content.
 import { SPECIFICS, type Specific } from "../../language-layer/specifics.ts";
 import type { Check, SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
+import { PACKAGE_MANIFEST } from "../../repository/package-manifest.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
@@ -46,6 +47,7 @@ import { createFindingCounts, type FindingCounts } from "./finding-counts.ts";
 import {
   createResolvedSite,
   holdsAt,
+  mapRecipesToDependencyAnswering,
   mapSiteToLackingSpecifics,
   placesReachedBy,
   type Site,
@@ -346,6 +348,29 @@ const createStaleJudgement = (request: {
   };
 };
 
+const createDependencyJudgement = (request: {
+  readonly checks: readonly HeldCheck<"recipes">[];
+  readonly measurements: MeasurementIndex;
+}): StaleJudgement | undefined => {
+  const manifests = [...request.measurements.tracked].filter((file) => PACKAGE_MANIFEST.test(file));
+  const measured = request.checks
+    .filter(
+      (check) =>
+        mapRecipesToDependencyAnswering({ recipes: check.heldSymptom.recipes }) === "holds",
+    )
+    .flatMap((check) =>
+      manifests.map((file) =>
+        mapPlaceToMeasurement({ measurements: request.measurements, reached: { check, file } }),
+      ),
+    );
+  if (measured.every((measurement) => measurement === "not-run")) {
+    return undefined;
+  }
+  return measured.includes("not-measured")
+    ? { judgement: "unjudged", cause: "file-not-measured" }
+    : { judgement: "stale", reason: "credited-nothing" };
+};
+
 type Staleness = {
   readonly stale: readonly UnansweringRecord[];
   readonly lacking: readonly LackingBinding[];
@@ -380,24 +405,24 @@ const createStaleness = (
   },
 ): Staleness => {
   const judged = request.inForce
-    .filter(
-      (placed) =>
-        placed.record.kind !== "dependency-record" &&
-        !request.credited.has(placed) &&
-        !request.paidDebt.has(placed),
-    )
-    .map((placed): PlacedJudgement => {
+    .filter((placed) => !request.credited.has(placed) && !request.paidDebt.has(placed))
+    .flatMap((placed): readonly PlacedJudgement[] => {
       const lacking = request.lacking.get(placed);
-      return lacking === undefined
-        ? {
-            placed,
-            judged: createStaleJudgement({
+      if (lacking !== undefined) {
+        return [{ placed, judged: { judgement: "lacking", lacking } }];
+      }
+      const judged =
+        placed.record.kind === "dependency-record"
+          ? createDependencyJudgement({
+              checks: request.content.checks,
+              measurements: request.measurements,
+            })
+          : createStaleJudgement({
               record: placed.record,
               checks: request.content.checks,
               measurements: request.measurements,
-            }),
-          }
-        : { placed, judged: { judgement: "lacking", lacking } };
+            });
+      return judged === undefined ? [] : [{ placed, judged }];
     });
   return {
     stale: judged.flatMap(mapJudgementToStale),
