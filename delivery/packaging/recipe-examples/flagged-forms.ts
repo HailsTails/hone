@@ -69,6 +69,7 @@ const readFlaggedForms = async (
     installRoot: repoRoot,
     files: [BLOCK_FILE],
     trackedPaths: [BLOCK_FILE],
+    excludedPaths: [],
     bindings: listNewestBindings(request),
     answered: [],
     declaredConfigRoots: [],

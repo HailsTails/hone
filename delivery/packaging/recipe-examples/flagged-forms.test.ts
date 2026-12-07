@@ -142,6 +142,7 @@ describe("createFlaggedFormsPort", () => {
       installRoot: "/repo",
       files: ["recipe-example.test.ts"],
       trackedPaths: ["recipe-example.test.ts"],
+      excludedPaths: [],
       bindings: [binding],
       answered: [],
       declaredConfigRoots: [],

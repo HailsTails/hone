@@ -54,7 +54,7 @@ const INPUT = {
   moduleExtension: ".ts",
   path: { join: vi.fn() },
   modules: { load: vi.fn() },
-  tree: { tracked: [], declaredConfigRoots: [] },
+  tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
   settingsPath: "hone.config.json",
   sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
   readPiece: vi.fn(),
@@ -223,6 +223,7 @@ const WALKER_JUDGED_LOOP = {
 const EMPTY_TREE_RUN = {
   files: [],
   trackedPaths: [],
+  excludedPaths: [],
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
@@ -344,7 +345,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...INPUT,
       repoRoot,
       installRoot,
-      tree: { tracked: [source, declaration], declaredConfigRoots: [] },
+      tree: { excluded: [], tracked: [source, declaration], declaredConfigRoots: [] },
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
       sources: {
         ...INPUT.sources,
@@ -363,6 +364,7 @@ describe("createNamedVersionOneEnginePass", () => {
       installRoot,
       files: [source],
       trackedPaths: [source],
+      excludedPaths: [],
       bindings: [loopBinding],
       checks: [WALKER_JUDGED_LOOP],
       answered: [],

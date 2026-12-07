@@ -26,6 +26,9 @@ const generatedGlobsSchema = z
       })
       .refine((glob) => !GLOB_OUTSIDE_STARS.test(glob), {
         error: "a generated entry uses only *, ** and ? as wildcards",
+      })
+      .refine((glob) => !glob.endsWith("/"), {
+        error: "a generated entry names a folder without a trailing /",
       }),
   )
   .min(1);
