@@ -1,13 +1,17 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import type { ExecutionPort } from "../../../node/process/execution-port.ts";
 import { createChildEnginesStage } from "./child-measurement.ts";
 
 describe("createChildEnginesStage", () => {
   it("runs the measurement entry over the roots and decodes the reply pipe", async () => {
+    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
     const declarations = createRepoPath("hone.eslint.d.mts");
@@ -28,8 +32,8 @@ describe("createChildEnginesStage", () => {
     const engines = createChildEnginesStage({
       execution,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-      installRoot: absoluteRootOf("/install"),
-      repoRoot: absoluteRootOf("/repo"),
+      installRoot,
+      repoRoot,
       moduleExtension: ".js",
     });
 
@@ -51,6 +55,9 @@ describe("createChildEnginesStage", () => {
   });
 
   it("fails as an unexpected error when the child does not finish", async () => {
+    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const execution: ExecutionPort<"passed-through", "opened"> = {
       run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>().mockReturnValue({
         outcome: "failed",
@@ -67,8 +74,8 @@ describe("createChildEnginesStage", () => {
     const engines = createChildEnginesStage({
       execution,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-      installRoot: absoluteRootOf("/install"),
-      repoRoot: absoluteRootOf("/repo"),
+      installRoot,
+      repoRoot,
       moduleExtension: ".ts",
     });
 

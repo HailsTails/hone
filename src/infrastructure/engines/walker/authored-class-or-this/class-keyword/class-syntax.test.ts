@@ -3,10 +3,11 @@ import { assert, describe, expect, it } from "vitest";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createWalkerRunner } from "../../runner/create-walker-runner.ts";
@@ -82,6 +83,9 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
   });
 
   it("anchors a class on line 3 at its class keyword, as the fake-port runner test does", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
     const srcAlpha = createRepoPath("src/alpha.ts");
     assert(srcAlpha.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -94,8 +98,8 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
     );
 
     const measured = await createFixtureRunner(loaded.value).run({
-      repoRoot: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/install"),
+      repoRoot,
+      installRoot,
       files: [srcAlpha.value],
       trackedPaths: [srcAlpha.value],
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],

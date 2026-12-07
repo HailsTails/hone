@@ -1,17 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
-import { absoluteRootOf } from "../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { mapRootResolutionToToolchainLoad, type ToolchainLoad } from "./toolchain-load.ts";
 
 describe("mapRootResolutionToToolchainLoad", () => {
   it("loads the toolchain from the install root it was handed", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const load = vi
       .fn<(installRoot: AbsolutePath) => ToolchainLoad<string>>()
       .mockResolvedValue({ outcome: "ok", value: "toolchain" });
 
     const toolchain = await mapRootResolutionToToolchainLoad({
-      installRoot: { outcome: "ok", value: absoluteRootOf("/install") },
+      installRoot: { outcome: "ok", value: installRoot.value },
       load,
     });
 
