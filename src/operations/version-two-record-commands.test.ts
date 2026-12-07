@@ -33,8 +33,8 @@ import {
   type RecordsSourceFor,
   type VersionTwoRecordInput,
   versionTwoAuthoriseOf,
-  versionTwoPruneDebtOf,
-  versionTwoRecordDebtOf,
+  runVersionTwoPruneDebt,
+  runVersionTwoRecordDebt,
 } from "./version-two-record-commands.ts";
 
 const AUTHORISING: AuthoriseRequest = {
@@ -94,11 +94,11 @@ const inputFailingCatalogue = (): VersionTwoRecordInput => ({
   },
 });
 
-describe("versionTwoRecordDebtOf", () => {
+describe("runVersionTwoRecordDebt", () => {
   it("gives the run's load failure and opens no records store", async () => {
     const input = inputFailingCatalogue();
 
-    const recorded = await versionTwoRecordDebtOf({
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       leave: [],
       projectCommand: PROJECT_COMMAND,
@@ -393,10 +393,10 @@ const inputAnsweringAcrossARename = (): VersionTwoRecordInput => {
   };
 };
 
-describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
+describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => {
   it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing and writing the count it was missing", async () => {
     const input = inputAnsweringAcrossARename();
-    const recorded = await versionTwoRecordDebtOf({
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       leave: [],
       projectCommand: PROJECT_COMMAND,
@@ -438,7 +438,7 @@ describe("versionTwoRecordDebtOf, debt the run answers across a rename", () => {
   });
 });
 
-describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () => {
+describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", () => {
   it("lowers the over-counted debt with no new finding to record, recording nothing", async () => {
     const input = inputAnsweringAcrossARename();
     const counted: PlacedRecord = {
@@ -462,7 +462,7 @@ describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () 
       .fn<RecordsEditor["documentsWithRecounted"]>()
       .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS });
 
-    const recorded = await versionTwoRecordDebtOf({
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       stages: {
         ...input.stages,
@@ -500,7 +500,7 @@ describe("versionTwoRecordDebtOf, debt the run answers fewer findings with", () 
   });
 });
 
-describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () => {
+describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () => {
   it("recounts the debt against the run's touched set, removing nothing", async () => {
     const input = inputAnsweringAcrossARename();
     const records: RecordsReading = {
@@ -516,7 +516,7 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
       .fn<RecordsEditor["documentsWithRecounted"]>()
       .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS });
 
-    const pruned = await versionTwoPruneDebtOf({
+    const pruned = await runVersionTwoPruneDebt({
       ...input,
       stages: {
         ...input.stages,
@@ -556,7 +556,7 @@ describe("versionTwoPruneDebtOf, debt the run answers fewer findings with", () =
   });
 });
 
-describe("versionTwoRecordDebtOf, against a given base", () => {
+describe("runVersionTwoRecordDebt, against a given base", () => {
   it("resolves the base it is given, follows renames from it and measures the touched set from it", async () => {
     const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(changesSinceCommit.outcome === "ok");
@@ -584,7 +584,7 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
         .mockReturnValue({ measured: "yes", paths: new Set() }),
     };
 
-    await versionTwoRecordDebtOf({
+    await runVersionTwoRecordDebt({
       ...input,
       stages,
       requested: { kind: "given", base: { kind: "commit", revision: "origin/main" } },
@@ -609,7 +609,7 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
   it("refuses to record with no base option and no target key, running no engine", async () => {
     const input = inputAnsweringAcrossARename();
 
-    const recorded = await versionTwoRecordDebtOf({
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       requested: { kind: "configured", fallback: { kind: "none" } },
       leave: [],
@@ -629,7 +629,7 @@ describe("versionTwoRecordDebtOf, against a given base", () => {
   });
 });
 
-describe("versionTwoPruneDebtOf, against a given base", () => {
+describe("runVersionTwoPruneDebt, against a given base", () => {
   it("resolves the base it is given and measures the touched set from it", async () => {
     const changesSinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(changesSinceCommit.outcome === "ok");
@@ -661,7 +661,7 @@ describe("versionTwoPruneDebtOf, against a given base", () => {
         .mockReturnValue({ measured: "yes", paths: new Set() }),
     };
 
-    await versionTwoPruneDebtOf({
+    await runVersionTwoPruneDebt({
       ...input,
       stages,
       requested: { kind: "given", base: { kind: "commit", revision: "origin/main" } },
@@ -684,11 +684,11 @@ describe("versionTwoPruneDebtOf, against a given base", () => {
   });
 });
 
-describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
+describe("runVersionTwoRecordDebt, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and opens no records store", async () => {
     const input = inputWithOutOfDateProjection();
 
-    const recorded = await versionTwoRecordDebtOf({
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       leave: [],
       projectCommand: PROJECT_COMMAND,
@@ -714,11 +714,11 @@ describe("versionTwoRecordDebtOf, an out-of-date projection", () => {
   });
 });
 
-describe("versionTwoPruneDebtOf", () => {
+describe("runVersionTwoPruneDebt", () => {
   it("gives the run's load failure and opens no records store", async () => {
     const input = inputFailingCatalogue();
 
-    const pruned = await versionTwoPruneDebtOf({
+    const pruned = await runVersionTwoPruneDebt({
       ...input,
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
@@ -737,11 +737,11 @@ describe("versionTwoPruneDebtOf", () => {
   });
 });
 
-describe("versionTwoPruneDebtOf, an out-of-date projection", () => {
+describe("runVersionTwoPruneDebt, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and writes no records", async () => {
     const input = inputWithOutOfDateProjection();
 
-    const pruned = await versionTwoPruneDebtOf({
+    const pruned = await runVersionTwoPruneDebt({
       ...input,
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
@@ -776,7 +776,7 @@ describe("versionTwoPruneDebtOf, an out-of-date projection", () => {
   });
 });
 
-describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () => {
+describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", () => {
   it("removes the entry from the settings file and gives it back beside the pruned debt", async () => {
     const input = inputWithOutOfDateProjection();
     const settingsText: SettingsText = {
@@ -786,7 +786,7 @@ describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () 
       write: vi.fn<SettingsText["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
     };
 
-    const pruned = await versionTwoPruneDebtOf({
+    const pruned = await runVersionTwoPruneDebt({
       ...input,
       stages: {
         ...input.stages,
@@ -823,11 +823,11 @@ describe("versionTwoPruneDebtOf, an exclude entry matching no tracked file", () 
   });
 });
 
-describe("versionTwoPruneDebtOf, no-new-findings without a landing commit", () => {
+describe("runVersionTwoPruneDebt, no-new-findings without a landing commit", () => {
   it("refuses with landing-revision-required and runs no engine", async () => {
     const input = inputWithOutOfDateProjection();
 
-    const pruned = await versionTwoPruneDebtOf({
+    const pruned = await runVersionTwoPruneDebt({
       ...input,
       forfeiture: "no-new-findings",
       projectCommand: PROJECT_COMMAND,
@@ -843,7 +843,7 @@ describe("versionTwoPruneDebtOf, no-new-findings without a landing commit", () =
   });
 });
 
-describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
+describe("runVersionTwoRecordDebt, no-new-findings in the config file", () => {
   it("refuses a base revision that is not a full commit SHA and runs no engine", async () => {
     const input = inputWithOutOfDateProjection();
     const settings = vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
@@ -854,7 +854,7 @@ describe("versionTwoRecordDebtOf, no-new-findings in the config file", () => {
       },
     });
 
-    const recorded = await versionTwoRecordDebtOf({
+    const recorded = await runVersionTwoRecordDebt({
       ...input,
       stages: { ...input.stages, settings },
       requested: { kind: "given", base: { kind: "commit", revision: "origin/main" } },
@@ -936,7 +936,7 @@ const SPLIT_LANDINGS: readonly { readonly landing: number; readonly effect: Deci
     { landing: 0, effect: { effect: "touched", of: "finding" } },
   ];
 
-describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
+describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
   it.each(SPLIT_LANDINGS)(
     "judges the new file's site against a landing total of $landing across the changed files",
     async ({ landing, effect }) => {
@@ -964,7 +964,7 @@ describe("versionTwoRecordDebtOf, a split under no-new-findings", () => {
         runSettings: { reportOutput: "actionable", assessment: { forfeiture: "no-new-findings" } },
       };
 
-      const recorded = await versionTwoRecordDebtOf({
+      const recorded = await runVersionTwoRecordDebt({
         ...input,
         stages: {
           ...input.stages,

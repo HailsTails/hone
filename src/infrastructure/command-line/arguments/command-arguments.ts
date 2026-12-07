@@ -260,7 +260,7 @@ export type ParsedCheckArguments<Output extends string> =
       readonly baseRevision: undefined;
     });
 
-const checkArgumentsOf = <Output extends string>(request: {
+const mapWordsToCheckArguments = <Output extends string>(request: {
   readonly values: OptionValues;
   readonly reportOutputs: readonly Output[];
 }): Result<ParsedCheckArguments<Output>, LoadFailure> => {
@@ -328,10 +328,10 @@ export const parseCheckArguments = <Output extends string>(request: {
   const values = givenOptionValues({ subcommand: "check", arguments: request.arguments });
   return values.outcome === "failed"
     ? values
-    : checkArgumentsOf({ values: values.value, reportOutputs: request.reportOutputs });
+    : mapWordsToCheckArguments({ values: values.value, reportOutputs: request.reportOutputs });
 };
 
-const pruneDebtArgumentsOf = (request: {
+const mapWordsToPruneDebtArguments = (request: {
   readonly values: OptionValues;
 }): Result<PruneDebtArguments, LoadFailure> => {
   const repo = requiredValue({
@@ -360,7 +360,9 @@ export const parsePruneDebtArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<PruneDebtArguments, LoadFailure> => {
   const values = givenOptionValues({ subcommand: "prune-debt", arguments: request.arguments });
-  return values.outcome === "failed" ? values : pruneDebtArgumentsOf({ values: values.value });
+  return values.outcome === "failed"
+    ? values
+    : mapWordsToPruneDebtArguments({ values: values.value });
 };
 
 export const parseProjectArguments = (request: {
@@ -447,7 +449,7 @@ const leavePaths = (request: {
   };
 };
 
-const recordDebtArgumentsOf = (request: {
+const mapWordsToRecordDebtArguments = (request: {
   readonly values: OptionValues;
 }): Result<RecordDebtArguments, LoadFailure> => {
   const repo = requiredValue({
@@ -472,7 +474,9 @@ export const parseRecordDebtArguments = (request: {
   readonly arguments: readonly string[];
 }): Result<RecordDebtArguments, LoadFailure> => {
   const values = givenOptionValues({ subcommand: "record-debt", arguments: request.arguments });
-  return values.outcome === "failed" ? values : recordDebtArgumentsOf({ values: values.value });
+  return values.outcome === "failed"
+    ? values
+    : mapWordsToRecordDebtArguments({ values: values.value });
 };
 
 const asksForHelp = (request: {

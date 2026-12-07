@@ -50,7 +50,7 @@ import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   createVersionTwoCheck,
   VERSION_TWO_CHECK,
-  versionTwoReportRequestOf,
+  mapCheckRunToReportRequest,
 } from "./check-command.ts";
 import { commandOf } from "./composed-command.ts";
 import type { VersionTwoRepositoryPorts } from "./version-two-repository.ts";
@@ -1105,7 +1105,7 @@ const EMPTY_RUN_REPORT: RunReport = {
   symptoms: [],
 };
 
-describe("versionTwoReportRequestOf", () => {
+describe("mapCheckRunToReportRequest", () => {
   it("hands the printed report the run's report, catalogue and output, the check's commands and the symptom page shown from the repository", () => {
     const content = {
       ...createRuleContent({
@@ -1125,7 +1125,7 @@ describe("versionTwoReportRequestOf", () => {
       ...createCheckEngines<HeldCheck>({ catalogues: [] }),
     };
 
-    const { showPage, ...report } = versionTwoReportRequestOf({
+    const { showPage, ...report } = mapCheckRunToReportRequest({
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {

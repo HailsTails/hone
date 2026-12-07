@@ -38,7 +38,7 @@ import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/mo
 import type { PackageLocationPort } from "../infrastructure/node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
-import { versionTwoCheckOf } from "../operations/check/version-two-check-command.ts";
+import { runVersionTwoCheck } from "../operations/check/version-two-check-command.ts";
 import { installedPortsOver } from "./installed-ports.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
 import { createVersionTwoStages } from "./version-two-stages.ts";
@@ -248,7 +248,7 @@ const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: stri
       moduleExtension: ".ts",
     },
   });
-  return versionTwoCheckOf({
+  return runVersionTwoCheck({
     stages: {
       ...stages,
       base: createBaseStage({ git: fixturePorts.gitCommit, repoRoot: REPO_ROOT }),

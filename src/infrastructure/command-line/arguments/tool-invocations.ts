@@ -87,7 +87,7 @@ export const projectCommandOf = (request: InvocationRequest): Result<string, Loa
 export const upgradeInvocationOf = (request: InvocationRequest): Result<string, LoadFailure> =>
   toolInvocationOf({ ...request, subcommand: "upgrade", options: [] });
 
-export const pruneCommandOf = (
+export const createPruneCommand = (
   request: InvocationRequest & {
     readonly base: BaseRequest;
     readonly forfeiture: ForfeitureAssessment | undefined;

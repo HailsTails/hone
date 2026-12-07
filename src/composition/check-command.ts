@@ -18,7 +18,7 @@ import {
 } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import {
   projectCommandOf,
-  pruneCommandOf,
+  createPruneCommand,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createDefaultGitPrePushPort } from "../infrastructure/git/git-port.ts";
@@ -27,7 +27,7 @@ import {
   type RunReportTextRequest,
   renderRunReportText,
 } from "../infrastructure/printed-report/run-report-text.ts";
-import { versionTwoCheckOf } from "../operations/check/version-two-check-command.ts";
+import { runVersionTwoCheck } from "../operations/check/version-two-check-command.ts";
 import { createRequestedBase } from "./base-request.ts";
 import {
   type CommandFailure,
@@ -52,7 +52,7 @@ export type VersionTwoCheckRun = {
   readonly run: VersionTwoRun;
 };
 
-export const checkCommandsOf = (request: {
+export const createCheckCommands = (request: {
   readonly path: PathPort;
   readonly moduleUrl: string;
   readonly repoRoot: AbsolutePath;
@@ -63,7 +63,7 @@ export const checkCommandsOf = (request: {
   if (projectCommand.outcome === "failed") {
     return projectCommand;
   }
-  const pruneCommand = pruneCommandOf({
+  const pruneCommand = createPruneCommand({
     path,
     moduleUrl,
     repoRoot,
@@ -89,7 +89,7 @@ export const createReportPages = (request: {
   };
 };
 
-export const versionTwoReportRequestOf = (request: {
+export const mapCheckRunToReportRequest = (request: {
   readonly ports: Pick<ToolPorts, "path" | "fileText">;
   readonly produced: VersionTwoCheckRun;
 }): RunReportTextRequest => {
@@ -125,7 +125,7 @@ const createCommands = (
   },
 ): Result<CheckCommands, CommandFailure> => {
   const { command, ports, parsed, located } = request;
-  const commands = checkCommandsOf({
+  const commands = createCheckCommands({
     path: ports.path,
     moduleUrl: command.moduleUrl,
     repoRoot: located.repoRoot,
@@ -136,11 +136,11 @@ const createCommands = (
 
 type LocatedCheck = CheckRequest & { readonly located: RepositoryLocated };
 
-const runGivenBaseCheck = async (
+const runLocatedCheck = async (
   request: LocatedCheck & { readonly fallback: BaseRequest },
 ): Promise<Result<VersionTwoCheckRun, CommandFailure>> => {
   const { command, ports, parsed, located } = request;
-  const run = await versionTwoCheckOf({
+  const run = await runVersionTwoCheck({
     stages: createRepositoryStages({ ports, moduleUrl: command.moduleUrl, located }),
     requested: createRequestedBase({ options: parsed, fallback: request.fallback }),
     arguments: parsed,
@@ -178,16 +178,16 @@ export const VERSION_TWO_CHECK: ToolCommand<
     const located = locateCheck(request);
     return located.outcome === "failed"
       ? Promise.resolve(loadFailed({ failure: located.error }))
-      : runGivenBaseCheck({ ...request, located: located.value, fallback: { kind: "none" } });
+      : runLocatedCheck({ ...request, located: located.value, fallback: { kind: "none" } });
   },
   print: ({ ports, produced }) => ({
     code: runVerdictOf({ report: produced.run.report }) === "pass" ? 0 : 1,
-    text: renderRunReportText(versionTwoReportRequestOf({ ports, produced })),
+    text: renderRunReportText(mapCheckRunToReportRequest({ ports, produced })),
   }),
 };
 
 type CheckCommandRun =
-  | { readonly kind: "given-base"; readonly checked: VersionTwoCheckRun }
+  | { readonly kind: "checked"; readonly checked: VersionTwoCheckRun }
   | Exclude<PrePushScope, { readonly kind: "check" }>;
 
 type PrePushCheckPorts = {
@@ -198,10 +198,10 @@ type PrePushCheckPorts = {
 const runCheck = async (
   request: LocatedCheck & { readonly fallback: BaseRequest },
 ): Promise<Result<CheckCommandRun, CommandFailure>> => {
-  const checked = await runGivenBaseCheck(request);
+  const checked = await runLocatedCheck(request);
   return checked.outcome === "failed"
     ? checked
-    : { outcome: "ok", value: { kind: "given-base", checked: checked.value } };
+    : { outcome: "ok", value: { kind: "checked", checked: checked.value } };
 };
 
 export const createVersionTwoCheck = (
@@ -246,7 +246,7 @@ export const createVersionTwoCheck = (
           code: 0,
           text: "pre-push: only ref deletions, no commits to check\nverdict: pass\n",
         };
-      case "given-base":
+      case "checked":
         return VERSION_TWO_CHECK.print({ ...request, produced: produced.checked });
     }
   },

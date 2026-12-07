@@ -8,7 +8,7 @@ import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
-import { versionTwoCheckOf } from "./version-two-check-command.ts";
+import { runVersionTwoCheck } from "./version-two-check-command.ts";
 
 const SETTINGS_ABSENT: RunLoadFailure = {
   context: "shared",
@@ -36,11 +36,11 @@ const stagesFailingCatalogue = (): VersionTwoStages => ({
   touched: vi.fn<VersionTwoStages["touched"]>(),
 });
 
-describe("versionTwoCheckOf", () => {
+describe("runVersionTwoCheck", () => {
   it("gives the stages' load failure and runs no engine", async () => {
     const stages = stagesFailingCatalogue();
 
-    const check = await versionTwoCheckOf({
+    const check = await runVersionTwoCheck({
       stages,
       requested: { kind: "given", base: { kind: "none" } },
       arguments: { forfeiture: undefined, reportOutput: undefined },
@@ -129,7 +129,7 @@ it("measures change for an explicitly requested comparison even when no debt is 
     landingCommit: landingCommit.value,
   });
 
-  const run = await versionTwoCheckOf({
+  const run = await runVersionTwoCheck({
     stages,
     requested: {
       kind: "given",
@@ -191,7 +191,7 @@ it.each<{
       landingCommit: landingCommit.value,
     });
 
-    const run = await versionTwoCheckOf({
+    const run = await runVersionTwoCheck({
       stages,
       requested,
       arguments: { forfeiture, reportOutput: undefined },
@@ -217,7 +217,7 @@ it("runs no-new-findings from the config file against a full landing SHA", async
     landingCommit: landingCommit.value,
   });
 
-  const run = await versionTwoCheckOf({
+  const run = await runVersionTwoCheck({
     stages,
     requested: {
       kind: "given",
@@ -286,7 +286,7 @@ it("plans no-new-findings against the target key's branch point when no option n
     }),
   };
 
-  const run = await versionTwoCheckOf({
+  const run = await runVersionTwoCheck({
     stages,
     requested: { kind: "configured", fallback: { kind: "none" } },
     arguments: { forfeiture: undefined, reportOutput: undefined },
@@ -331,7 +331,7 @@ it("plans the landing of no-new-findings outside HEAD's history when the landing
     }),
   };
 
-  await versionTwoCheckOf({
+  await runVersionTwoCheck({
     stages,
     requested: {
       kind: "given",

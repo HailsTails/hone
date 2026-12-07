@@ -47,7 +47,7 @@ import {
   type UpgradePorts,
   upgradeOf,
 } from "../operations/upgrade/run-upgrade-command.ts";
-import { checkCommandsOf, createReportPages } from "./check-command.ts";
+import { createCheckCommands, createReportPages } from "./check-command.ts";
 import {
   type CommandFailure,
   loadFailed,
@@ -116,7 +116,7 @@ export const createUpgradeReportPointers = (
   request: Placed,
 ): Result<CheckReportPointers, LoadFailure> => {
   const { ports, command, located } = request;
-  const commands = checkCommandsOf({
+  const commands = createCheckCommands({
     path: ports.path,
     moduleUrl: command.moduleUrl,
     repoRoot: located.repoRoot,

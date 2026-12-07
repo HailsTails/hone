@@ -29,8 +29,8 @@ import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import {
   type RecordsSourceFor,
   type VersionTwoRecordInput,
-  versionTwoPruneDebtOf,
-  versionTwoRecordDebtOf,
+  runVersionTwoPruneDebt,
+  runVersionTwoRecordDebt,
 } from "../version-two-record-commands.ts";
 
 export type FoundTreeReach = {
@@ -205,7 +205,7 @@ const runRecordDebt = async (
   request: RecordCommandsRequest & { readonly proofWritten: WrittenFiles },
 ): ReturnType<RecordCommands["recordDebt"]> => {
   const capturing = createCapturingStore();
-  const recorded = await versionTwoRecordDebtOf({
+  const recorded = await runVersionTwoRecordDebt({
     ...createRecordInput({ ...request, store: capturing.store }),
     leave: [],
     projectCommand: request.projectCommand,
@@ -226,7 +226,7 @@ const runPruneDebt = async (
 ): ReturnType<RecordCommands["pruneDebt"]> => {
   const capturing = createCapturingStore();
   const settings = createCapturingSettingsText(request.settingsText);
-  const pruned = await versionTwoPruneDebtOf({
+  const pruned = await runVersionTwoPruneDebt({
     ...createRecordInput({ ...request, store: capturing.store }),
     forfeiture: undefined,
     projectCommand: request.projectCommand,

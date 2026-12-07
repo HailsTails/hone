@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { projectCommandOf, pruneCommandOf } from "./tool-invocations.ts";
+import { projectCommandOf, createPruneCommand } from "./tool-invocations.ts";
 
 const POSIX_PATH = createPathPort({
   flavour: "posix",
@@ -67,9 +67,9 @@ describe("projectCommandOf", () => {
   });
 });
 
-describe("pruneCommandOf", () => {
+describe("createPruneCommand", () => {
   it("passes no-new-findings on to the suggested prune command", () => {
-    const command = pruneCommandOf({
+    const command = createPruneCommand({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
       repoRoot: absoluteRootOf("/work/shop"),
@@ -85,7 +85,7 @@ describe("pruneCommandOf", () => {
   });
 
   it("passes on the --base-revision and --forfeiture the check was given, quoting a revision that holds a space", () => {
-    const command = pruneCommandOf({
+    const command = createPruneCommand({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
       repoRoot: absoluteRootOf("/work/shop"),
@@ -101,7 +101,7 @@ describe("pruneCommandOf", () => {
   });
 
   it("passes on the target the run measured from", () => {
-    const command = pruneCommandOf({
+    const command = createPruneCommand({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
       repoRoot: absoluteRootOf("/work/shop"),
@@ -117,7 +117,7 @@ describe("pruneCommandOf", () => {
   });
 
   it("passes on a remote's default branch the run measured from as its target", () => {
-    const command = pruneCommandOf({
+    const command = createPruneCommand({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
       repoRoot: absoluteRootOf("/work/shop"),
@@ -133,7 +133,7 @@ describe("pruneCommandOf", () => {
   });
 
   it("fails as install-root-unresolvable when the module URL is not a file URL", () => {
-    const command = pruneCommandOf({
+    const command = createPruneCommand({
       path: POSIX_PATH,
       moduleUrl: "https://example.com/tool-command.js",
       repoRoot: absoluteRootOf("/work/shop"),

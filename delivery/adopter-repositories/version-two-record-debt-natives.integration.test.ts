@@ -5,7 +5,7 @@ import type { Result } from "../../src/domain/result.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import {
   projectCommandOf,
-  pruneCommandOf,
+  createPruneCommand,
 } from "../../src/infrastructure/command-line/arguments/tool-invocations.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
@@ -158,7 +158,7 @@ const PATH = createDefaultPathPort({});
 const ENTRY_URL = new URL("../../src/hone.ts", import.meta.url).href;
 
 const pruneCommandIn = (request: { readonly repo: AbsolutePath }) =>
-  pruneCommandOf({
+  createPruneCommand({
     path: PATH,
     moduleUrl: ENTRY_URL,
     repoRoot: request.repo,

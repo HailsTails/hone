@@ -21,7 +21,7 @@ export type VersionTwoCheckInput = {
   readonly arguments: Pick<CheckArguments<VersionTwoReportOutput>, "forfeiture" | "reportOutput">;
 };
 
-export const versionTwoCheckOf = async (
+export const runVersionTwoCheck = async (
   request: VersionTwoCheckInput,
 ): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
   const inputs = createVersionTwoInputs(request);

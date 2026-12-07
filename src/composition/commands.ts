@@ -57,8 +57,8 @@ import {
   type PrunedDebtRun,
   type VersionTwoRecordInput,
   versionTwoAuthoriseOf,
-  versionTwoPruneDebtOf,
-  versionTwoRecordDebtOf,
+  runVersionTwoPruneDebt,
+  runVersionTwoRecordDebt,
 } from "../operations/version-two-record-commands.ts";
 import { createRequestedBase } from "./base-request.ts";
 import { loadFailed, loadResultOf, runFailed, type ToolCommand } from "./composed-command.ts";
@@ -93,7 +93,7 @@ const linesOutcome = (request: { readonly lines: readonly string[] }): CommandOu
   text: request.lines.map((line) => `${line}\n`).join(""),
 });
 
-const recordInputOf = (request: {
+const createRecordInput = (request: {
   readonly ports: VersionTwoRecordPorts;
   readonly command: ToolInvocation;
   readonly located: RepositoryLocated;
@@ -270,8 +270,8 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
     if (projectCommand.outcome === "failed") {
       return loadFailed({ failure: projectCommand.error });
     }
-    const recorded = await versionTwoRecordDebtOf({
-      ...recordInputOf({
+    const recorded = await runVersionTwoRecordDebt({
+      ...createRecordInput({
         ports,
         command,
         located: located.value,
@@ -337,8 +337,8 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     if (projectCommand.outcome === "failed") {
       return loadFailed({ failure: projectCommand.error });
     }
-    const pruned = await versionTwoPruneDebtOf({
-      ...recordInputOf({
+    const pruned = await runVersionTwoPruneDebt({
+      ...createRecordInput({
         ports,
         command,
         located: located.value,
@@ -381,7 +381,7 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTw
       return Promise.resolve(loadFailed({ failure: located.error }));
     }
     const authorised = versionTwoAuthoriseOf({
-      ...recordInputOf({
+      ...createRecordInput({
         ports,
         command,
         located: located.value,

@@ -777,6 +777,53 @@ describe("versionTwoRecordDebtCommandOf", () => {
     );
   });
 
+  it("heads what it prints with the branch point of the target it is given", async () => {
+    const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(givenCommit.outcome === "ok");
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const held = nothingHeld();
+    const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
+      outcome: "ok",
+      value: givenCommit.value,
+    });
+    const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>().mockReturnValue({
+      outcome: "ok",
+      value: baseCommit.value,
+    });
+    const process = {
+      arguments: ["--repo", "/repo", "--target", "origin/main"],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const command = versionTwoRecordDebtCommandOf({
+      namedEngine: { load: vi.fn() },
+      gitCommit: { readCommit, readMergeBase },
+      gitTree: gitTreeStub(),
+      directory: held.directory,
+      fileRemoval: held.fileRemoval,
+      recordsSourceOf: createRecordsFolder,
+      settingsSourcesOf: createSettingsSources,
+      stagesOver: vi.fn<StagesOver>().mockReturnValue(createStubStages({})),
+      recordsReader,
+      recordsEditor,
+    });
+
+    await command(commandOver({ process, fileText: held.fileText }));
+
+    expect({ writes: process.writeOut.mock.calls, exits: process.exitWith.mock.calls }).toEqual({
+      writes: [
+        [
+          {
+            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nclaimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 0 }]],
+    });
+  });
+
   it("writes the debt the run found with its count of findings and prints it recorded, exit 0", async () => {
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,

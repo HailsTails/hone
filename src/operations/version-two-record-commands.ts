@@ -113,7 +113,7 @@ const runOverCurrentProjection = async (
       };
 };
 
-export const versionTwoRecordDebtOf = async (
+export const runVersionTwoRecordDebt = async (
   request: VersionTwoRecordInput &
     ProjectCommand & {
       readonly leave: readonly RepoPath[];
@@ -167,7 +167,7 @@ export const versionTwoRecordDebtOf = async (
     : { outcome: "ok", value: { ...recorded.value, moved, base: run.value.base } };
 };
 
-export const versionTwoPruneDebtOf = async (
+export const runVersionTwoPruneDebt = async (
   request: VersionTwoRecordInput &
     ProjectCommand & {
       readonly forfeiture: ForfeitureAssessment | undefined;
