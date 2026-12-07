@@ -91,7 +91,7 @@ describe("mapBaseRefusalToFields", () => {
   });
 
   it("names a revision outside the branch's history and gives it to --target", () => {
-    const failure = { kind: "base-revision-outside-history", revision: "origin/main" } as const;
+    const failure: BaseRefusal = { kind: "base-revision-outside-history", revision: "origin/main" };
 
     const mapped = mapBaseRefusalToFields({ failure });
 
