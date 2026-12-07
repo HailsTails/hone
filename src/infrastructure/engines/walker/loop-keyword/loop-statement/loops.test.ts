@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -15,7 +15,7 @@ import { check } from "./loops.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
-const FILE = repoPathOf("src/items.ts");
+const FILE = "src/items.ts";
 const ADDRESS: CheckAddressText = "loop-keyword#loop-statement";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const CLAUSE = {
@@ -51,6 +51,8 @@ type EligibilityRow = {
 
 describe("CD-15 loop observations on code text and counted-for redirect", () => {
   it("compacts and caps a long finding snippet", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -61,11 +63,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -82,6 +84,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("reports all ordered findings under selected CD15 without reading the file text", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -101,12 +105,12 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       { source: "do consume(); while (ready);", code: "do consume(); while (ready);" },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
-    const selected = prepared.value.prepareFile({ file: FILE, readText });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -143,6 +147,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("retains every matching kind on one line and one finding for repeated instances of the same kind", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -156,11 +162,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -191,6 +197,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("does not read literal or comment contents as code and ignores unsupported header gaps without cross-rule findings", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -224,11 +232,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -238,6 +246,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("does not report a loop written inside a plain string literal", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -251,11 +261,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -265,6 +275,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("does not report a loop written inside template literal text", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -278,11 +290,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -292,6 +304,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("collapses whole-line whitespace and truncates only above eighty characters", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -307,11 +321,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -333,6 +347,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("returns no findings for an observed clean transformation", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const codeLines: readonly CodeLine[] = [
@@ -342,11 +358,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: FILE, readText: vi.fn() });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
@@ -356,16 +372,18 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
   });
 
   it("never reads the file text itself for an eligible file", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = prepareCheck({
-      file: FILE,
+      file: filePath.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const selected = prepared.value.prepareFile({ file: FILE, readText });
+    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
 
     expect(selected).toEqual({
       outcome: "ok",
