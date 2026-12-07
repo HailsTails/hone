@@ -23,4 +23,42 @@ describe("bindCheck", () => {
       checkOptions: { kind: "parameter-count", maximumSlots: 2, voidReceiver: "count" },
     });
   });
+
+  it("carries the conventions a piece reads", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+
+    const binding = bindCheck({
+      address: "inner-layer-imports-outer#layer-order",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/layer-order",
+      settings: {},
+      conventions: ["layers"],
+      checkSettings: {},
+      edition: edition.value,
+    });
+
+    expect(binding).toMatchObject({ conventions: ["layers"] });
+  });
+
+  it("leaves conventions out of the binding of a piece that reads none", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+
+    const binding = bindCheck({
+      address: "loop-keyword#loops",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/loops",
+      settings: {},
+      conventions: [],
+      checkSettings: {},
+      edition: edition.value,
+    });
+
+    expect(binding).not.toHaveProperty("conventions");
+  });
 });

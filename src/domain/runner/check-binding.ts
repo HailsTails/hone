@@ -4,6 +4,7 @@ import { type CheckOptionBinding, resolveCheckOptions } from "../rule-set/check-
 import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
+import type { ConventionKey } from "../settings/conventions.ts";
 import type { ReadonlyJsonValue } from "../settings/json-values/json-value.ts";
 
 export type CheckSettingValues = Readonly<Record<string, ReadonlyJsonValue>>;
@@ -14,6 +15,7 @@ type CheckBindingFields = {
   readonly pieceRoot: string;
   readonly settings: unknown;
   readonly forms?: Readonly<Record<string, CheckAddressText>>;
+  readonly conventions?: readonly ConventionKey[];
   readonly checkSettings: CheckSettingValues;
   readonly edition: Edition;
 };
@@ -33,7 +35,9 @@ export const bindCheck = (
     readonly engine: EngineId;
   },
 ): CheckBinding => {
-  const { engine, ...fields } = request;
+  const { engine, conventions, ...rest } = request;
+  const fields =
+    conventions === undefined || conventions.length === 0 ? rest : { ...rest, conventions };
   return engine === "walker"
     ? { ...fields, engine }
     : { ...fields, ...resolveCheckOptions(request), engine };

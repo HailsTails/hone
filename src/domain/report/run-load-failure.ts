@@ -136,6 +136,7 @@ export const createRunLoadFailure = (request: {
     case "checks-run-together":
     case "check-settings-refused":
     case "check-settings-differ":
+    case "convention-undeclared":
       return { context: "settings", failure: source };
     case "records-folder":
     case "records-documents":

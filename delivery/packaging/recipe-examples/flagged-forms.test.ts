@@ -147,6 +147,7 @@ describe("createFlaggedFormsPort", () => {
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
     });
   });
 
