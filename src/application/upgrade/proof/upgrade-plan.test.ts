@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   Check,
@@ -14,6 +14,7 @@ import type { ExceptionRecord } from "../../../domain/records/discipline-excepti
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -250,12 +251,13 @@ const PROJECTION_PLAN: PlannedProjection = {
 const projecting = (planned: PlannedProjection) =>
   vi.fn<ProjectionFilesOf>().mockResolvedValue({ outcome: "ok", value: planned });
 
-const requestOver = (overrides: Partial<UpgradePlanRequest>): UpgradePlanRequest => ({
+const createPlanRequest = (overrides: Partial<UpgradePlanRequest>): UpgradePlanRequest => ({
   reading: READING,
   answered: [FINDINGS_ON_LOOPS],
   catalogues: CATALOGUES,
   projectionFilesOf: projecting(PROJECTION_PLAN),
   settingsFormat: settingsFormatWriting(),
+  settingsFile: repoPathOf("hone.config.json"),
   ...overrides,
 });
 
@@ -343,7 +345,7 @@ describe("upgradePlanOf", () => {
     const settingsFormat = settingsFormatWriting();
 
     const planned = await upgradePlanOf(
-      requestOver({
+      createPlanRequest({
         settingsFormat,
         reading: {
           selection: { ...SELECTION, clauseSettings: [[LOOPS_CLAUSE, { edition: "1" }]] },
@@ -390,10 +392,17 @@ describe("upgradePlanOf", () => {
     });
   });
 
-  it("plans the settings, the debt records and the projection for a repository that carries over, naming the projection it planned", async () => {
+  it("plans the settings at the settings file it is handed, the debt records and the projection for a repository that carries over, naming the projection it planned", async () => {
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const settingsFormat = settingsFormatWriting();
+
+    const planned = await upgradePlanOf(
+      createPlanRequest({ settingsFormat, settingsFile: settingsFile.value }),
+    );
+
     expect({
-      planned: await upgradePlanOf(requestOver({ settingsFormat })),
+      planned,
       written: vi.mocked(settingsFormat.textOf).mock.calls,
     }).toEqual({
       planned: {
@@ -401,7 +410,7 @@ describe("upgradePlanOf", () => {
         value: {
           inputs: [CARVE_OUT_INPUT],
           lines: [DEBT_LINE],
-          files: [PLANNED_SETTINGS, PLANNED_DEBT],
+          files: [{ file: "config/hone.config.json", text: SETTINGS_TEXT }, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
         },
@@ -413,7 +422,7 @@ describe("upgradePlanOf", () => {
   it("plans only the checks version 1 selected, leaving out the checks of an unselected discipline that share a symptom with a selected one", async () => {
     const settingsFormat = settingsFormatWriting();
     const planned = await upgradePlanOf(
-      requestOver({
+      createPlanRequest({
         settingsFormat,
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE }],
       }),
@@ -451,7 +460,7 @@ describe("upgradePlanOf", () => {
     const projectionFilesOf = projecting(PROJECTION_PLAN);
     const settingsFormat = settingsFormatWriting();
     const planned = await upgradePlanOf(
-      requestOver({
+      createPlanRequest({
         projectionFilesOf,
         settingsFormat,
         reading: {
@@ -482,7 +491,7 @@ describe("upgradePlanOf", () => {
 
   it("asks for the projection files over the settings and the record documents it planned", async () => {
     const projectionFilesOf = projecting(PROJECTION_PLAN);
-    await upgradePlanOf(requestOver({ projectionFilesOf }));
+    await upgradePlanOf(createPlanRequest({ projectionFilesOf }));
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: LOOPS_SETTINGS,
       documents: [
@@ -503,7 +512,7 @@ describe("upgradePlanOf", () => {
     };
     const projectionFilesOf = projecting({ entries: [], projections: [] });
     await upgradePlanOf(
-      requestOver({
+      createPlanRequest({
         projectionFilesOf,
         catalogues: IMPORT_CATALOGUES,
         reading: {
@@ -537,7 +546,7 @@ describe("upgradePlanOf", () => {
   });
 
   it("refuses to plan when the packages CD-19 confines are not package names", async () => {
-    const request = requestOver({
+    const request = createPlanRequest({
       projectionFilesOf: projecting({ entries: [], projections: [] }),
       catalogues: IMPORT_CATALOGUES,
       reading: {
@@ -566,7 +575,7 @@ describe("upgradePlanOf", () => {
 
   it("plans no projection file when the engines project none", async () => {
     const plan = upgradePlanOf(
-      requestOver({ projectionFilesOf: projecting({ entries: [], projections: [] }) }),
+      createPlanRequest({ projectionFilesOf: projecting({ entries: [], projections: [] }) }),
     );
 
     await expect(plan).resolves.toEqual({
@@ -593,7 +602,7 @@ describe("upgradePlanOf", () => {
       },
     });
 
-    const plan = upgradePlanOf(requestOver({ projectionFilesOf: failed }));
+    const plan = upgradePlanOf(createPlanRequest({ projectionFilesOf: failed }));
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -608,7 +617,7 @@ describe("upgradePlanOf", () => {
   });
 
   it("refuses a file carve-out the oracle gave no answer for", async () => {
-    const plan = upgradePlanOf(requestOver({ answered: [] }));
+    const plan = upgradePlanOf(createPlanRequest({ answered: [] }));
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -636,7 +645,7 @@ describe("upgradePlanOf", () => {
     };
 
     const plan = upgradePlanOf(
-      requestOver({ reading: { ...READING, heads: [head] }, answered: [] }),
+      createPlanRequest({ reading: { ...READING, heads: [head] }, answered: [] }),
     );
 
     await expect(plan).resolves.toEqual({
@@ -671,7 +680,7 @@ describe("upgradePlanOf", () => {
     ];
 
     const planned = await upgradePlanOf(
-      requestOver({
+      createPlanRequest({
         catalogues: symptomUnheldCatalogues,
         reading: { ...READING, heads: [head] },
         answered: [
@@ -697,7 +706,7 @@ describe("upgradePlanOf", () => {
       file: SRC_A,
       reason: "kept",
     };
-    const request = requestOver({
+    const request = createPlanRequest({
       catalogues: [
         {
           ruleSet: TOOL_RULE_SET,
@@ -762,7 +771,7 @@ describe("upgradePlanOf", () => {
     };
 
     const plan = await upgradePlanOf(
-      requestOver({
+      createPlanRequest({
         reading: {
           ...READING,
           heads: [{ kind: "authorised-location", record: location, entry }],

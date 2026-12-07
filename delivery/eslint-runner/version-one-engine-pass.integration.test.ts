@@ -12,6 +12,7 @@ import type { Finding } from "../../src/domain/finding/governance.ts";
 import type { Check, Symptom } from "../../src/domain/language-layer/symptom-catalogue.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../src/domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../src/domain/rule-set/discipline-id-of.ts";
@@ -259,8 +260,11 @@ describe("the toolchain the version 1 engine pass runs on", () => {
 describe("the version 1 engine pass over a real ESLint run of a repository that carves out src/kept.ts", () => {
   it("returns the class finding raw, though the projection it ran under carries the carve-out as a config override", async () => {
     const repoRoot = RAW_FINDING_REPO;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const before = createUpgradeBefore({
       ...UPGRADE_INPUT,
+      projectionFile: projectionFile.value,
       sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
       check: {
         ...CHECK_PLATFORM,
@@ -307,8 +311,11 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
 
   it("lets the oracle credit the carve-out with the findings it holds", async () => {
     const repoRoot = ORACLE_REPO;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const before = createUpgradeBefore({
       ...UPGRADE_INPUT,
+      projectionFile: projectionFile.value,
       sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
       check: {
         ...CHECK_PLATFORM,
@@ -355,8 +362,11 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
 describe("the version 1 engine pass over a real ESLint run of a repository whose config does not include the projection", () => {
   it("fails the pass, since the run was not made", async () => {
     const repoRoot = UNPROJECTED_REPO;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const before = createUpgradeBefore({
       ...UPGRADE_INPUT,
+      projectionFile: projectionFile.value,
       sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
       check: {
         ...CHECK_PLATFORM,

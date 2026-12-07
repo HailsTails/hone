@@ -16,6 +16,7 @@ import type {
 import type { PlacedRecord } from "../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { createRecordCommands, type FoundTreeReach } from "./record-commands.ts";
 
@@ -90,6 +91,7 @@ const CURRENT_ESLINT_RUN: NamedEngineRun = {
 
 const UNEDITED_SETTINGS = {
   settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+  settingsFile: repoPathOf("hone.config.json"),
   excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
 };
 
@@ -276,6 +278,7 @@ describe("createRecordCommands", () => {
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      settingsFile: repoPathOf("hone.config.json"),
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
@@ -317,6 +320,7 @@ describe("createRecordCommands", () => {
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      settingsFile: repoPathOf("hone.config.json"),
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
@@ -362,8 +366,7 @@ describe("createRecordCommands", () => {
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
       },
-      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      ...UNEDITED_SETTINGS,
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -493,9 +496,11 @@ describe("createRecordCommands", () => {
     });
   });
 
-  it("gives the settings edit prune-debt makes for an exclude entry matching no tracked file as a file to write, without writing it", async () => {
+  it("gives the settings edit prune-debt makes for an exclude entry matching no tracked file as a write to the settings file it is handed, without writing it", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const stages = stagesHolding({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.tree).mockReturnValue({
       outcome: "ok",
@@ -529,6 +534,7 @@ describe("createRecordCommands", () => {
         documentsWithRecounted: vi.fn<RecordsEditor["documentsWithRecounted"]>(),
       },
       settingsText,
+      settingsFile: settingsFile.value,
       excludeEntriesEditor: {
         remove: vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
       },
@@ -541,7 +547,7 @@ describe("createRecordCommands", () => {
       outcome: "ok",
       value: {
         changes: {
-          write: [{ file: repoPathOf("hone.config.json"), text: '{ "exclude": [] }' }],
+          write: [{ file: "config/hone.config.json", text: '{ "exclude": [] }' }],
           remove: [],
         },
         done: {
