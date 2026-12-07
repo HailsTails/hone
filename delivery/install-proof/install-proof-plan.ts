@@ -296,7 +296,7 @@ const ESLINT_MISSING_ACTIONS: readonly ProofAction[] = [
       output: [
         {
           kind: "exact",
-          text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.73.0; @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root",
+          text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.58.0; @typescript-eslint/eslint-plugin found not installed, supported ^8.58.0: add a supported version of each to the devDependencies of the repository root",
         },
       ],
     },
@@ -367,7 +367,7 @@ const REUSING_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
       output: [
         {
           kind: "exact",
-          text: "load failure: engine-failed eslint toolchain-unavailable @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version to the devDependencies of the repository root",
+          text: "load failure: engine-failed eslint toolchain-unavailable @typescript-eslint/eslint-plugin found not installed, supported ^8.58.0: add a supported version to the devDependencies of the repository root",
         },
       ],
     },
@@ -988,6 +988,11 @@ type FloorPins = Readonly<Record<string, string>>;
 
 const TYPESCRIPT_FLOOR: FloorPins = { typescript: "typescript-floor" };
 
+const TYPESCRIPT_ESLINT_FLOOR: FloorPins = {
+  "@typescript-eslint/parser": "typescript-eslint-parser-floor",
+  "@typescript-eslint/eslint-plugin": "typescript-eslint-plugin-floor",
+};
+
 const CURRENT: FloorPins = {
   typescript: "typescript",
   eslint: "eslint",
@@ -998,7 +1003,7 @@ const CURRENT: FloorPins = {
 const FLOOR_PINS: Readonly<Record<ProofToolchain, FloorPins>> = {
   "typescript-floor": TYPESCRIPT_FLOOR,
   current: CURRENT,
-  "eslint-9": { ...CURRENT, ...TYPESCRIPT_FLOOR, eslint: "eslint-9" },
+  "eslint-9": { ...CURRENT, ...TYPESCRIPT_FLOOR, ...TYPESCRIPT_ESLINT_FLOOR, eslint: "eslint-9" },
   "typescript-config": { ...CURRENT, jiti: "jiti" },
   "without-typescript-eslint-plugin": {
     typescript: "typescript",

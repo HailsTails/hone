@@ -10,4 +10,18 @@ describe("ESLint peer requirements", () => {
       { packageName: "@typescript-eslint/eslint-plugin", peer: "optional" },
     ]);
   });
+
+  it("supports typescript-eslint 8 from 8.58.0, the first release whose peers accept ESLint 10 and TypeScript 6", () => {
+    expect(ESLINT_TOOLCHAIN_REQUIREMENTS).toMatchObject([
+      { packageName: "eslint" },
+      {
+        packageName: "@typescript-eslint/parser",
+        lines: [{ floor: "8.58.0", below: "9.0.0" }],
+      },
+      {
+        packageName: "@typescript-eslint/eslint-plugin",
+        lines: [{ floor: "8.58.0", below: "9.0.0" }],
+      },
+    ]);
+  });
 });
