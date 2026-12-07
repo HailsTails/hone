@@ -73,6 +73,21 @@ describe("mapRecordToDebtStanding", () => {
   });
 });
 
+describe("mapRecordToDebtStanding, a dependency record", () => {
+  it("places it in debt's place, since it answers a finding as a correct use", () => {
+    const placedStanding = mapRecordToDebtStanding({
+      record: {
+        kind: "dependency-record",
+        dependency: "zod",
+        nativeWay: "hand-written parsing",
+        whyNotEnough: "Each adapter would repeat its checks.",
+      },
+    });
+
+    expect(placedStanding).toBe("answers-in-debts-place");
+  });
+});
+
 describe("mapRecordsToDebtStanding", () => {
   it("places no records", () => {
     const setStanding = mapRecordsToDebtStanding({ records: [] });
