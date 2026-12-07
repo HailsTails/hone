@@ -2,14 +2,15 @@ import type { FileTextPort } from "../../application/ports/file-system/file-text
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 
 export const createSettingsText = (options: {
   readonly fileText: Pick<FileTextPort, "read" | "write">;
   readonly path: Pick<PathPort, "join">;
   readonly repoRoot: AbsolutePath;
+  readonly settingsFile: RepoPath;
 }): SettingsText => {
-  const path = options.path.join({ segments: [options.repoRoot, SETTINGS_FILE_NAME] });
+  const path = options.path.join({ segments: [options.repoRoot, options.settingsFile] });
   return {
     read: () => {
       const read = options.fileText.read({ path });

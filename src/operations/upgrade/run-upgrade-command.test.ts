@@ -30,15 +30,22 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
+import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { FoundTreeReach } from "./record-commands.ts";
-import { type UpgradeInput, type UpgradePorts, upgradeOf } from "./run-upgrade-command.ts";
+import {
+  createUpgradeBeforeInput,
+  type UpgradeInput,
+  type UpgradePorts,
+  upgradeOf,
+} from "./run-upgrade-command.ts";
 
 const REPO_ROOT = "/repo";
 const INSTALL_ROOT = "/install";
@@ -165,6 +172,62 @@ const CONFIG_ABSENT_REACH = {
   recordsSourceFor: vi.fn(),
 } satisfies FoundTreeReach;
 
+const UNMATCHED_EXCLUDE_REACH = {
+  stages: {
+    catalogue: () => ({
+      outcome: "ok",
+      value: {
+        principles: [],
+        rules: [],
+        cases: [],
+        recipes: [],
+        recordKinds: [],
+        symptoms: [],
+        clauses: [],
+        namedBans: [],
+        checks: [],
+      },
+    }),
+    settings: () => ({
+      outcome: "ok",
+      value: {
+        available: [],
+        selection: {
+          selected: [],
+          notAdopted: [],
+          notRun: [],
+          excluded: [],
+          eslintConfigRoots: [],
+        },
+        runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
+        eslintConfigLookup: { lookup: "detected" },
+        eslintProjectionKind: "mjs",
+        target: undefined,
+        conventions: DEFAULT_CONVENTIONS,
+        notes: [],
+      },
+    }),
+    base: () => ({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
+    reads: () => ({ records: vi.fn(), renamed: vi.fn(), changes: vi.fn(), comparability: vi.fn() }),
+    records: () => ({
+      outcome: "ok",
+      value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
+    }),
+    tree: () => ({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [], declaredConfigRoots: [] },
+        unmatchedExcludes: [repoPathOf("dist")],
+      },
+    }),
+    engines: () => Promise.resolve({ outcome: "ok", value: [] }),
+    projections: vi.fn(),
+    renamed: () => ({ measured: "yes", renamed: new Map() }),
+    touched: () => ({ measured: "yes", paths: new Set() }),
+  },
+  recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: [] }), readAt: vi.fn() }),
+} satisfies FoundTreeReach;
+
 const createUpgradeInput = ({
   repoRoot,
   installRoot,
@@ -200,6 +263,8 @@ const createUpgradeInput = ({
     pruneCommand: "hone prune-debt --repo /repo",
     projectCommand: "hone project --repo /repo",
   },
+  settingsFile: repoPathOf("hone.config.json"),
+  versionOneProjectionFile: repoPathOf("disciplines.eslint.mjs"),
   ...request,
 });
 
@@ -1019,6 +1084,135 @@ describe("upgradeOf", () => {
         },
       ],
     ]);
+  });
+
+  it("hands the proof the settings file it was given, apart from the version 1 projection file", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const proofOf = vi
+      .fn<UpgradeInput["proofOf"]>()
+      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+    const input = createUpgradeInput({
+      repoRoot,
+      installRoot,
+      git: createListingGit({ tracked: TRACKED }),
+      settingsFile: settingsFile.value,
+      versionOneProjectionFile: projectionFile.value,
+      proofOf,
+    });
+
+    await upgradeOf(input);
+    const [[proof]] = proofOf.mock.calls;
+
+    expect(proof.settingsFile).toBe(settingsFile.value);
+  });
+
+  it("writes the settings edit prune-debt makes to the settings file it was given, apart from the version 1 projection file", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const proofOf = vi
+      .fn<UpgradeInput["proofOf"]>()
+      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+    const input = createUpgradeInput({
+      repoRoot,
+      installRoot,
+      git: createListingGit({ tracked: TRACKED }),
+      settingsFile: settingsFile.value,
+      settingsText: { read: () => ({ outcome: "ok", value: "{}" }), write: vi.fn() },
+      excludeEntriesEditor: { remove: () => '{ "exclude": [] }' },
+      foundTreeReach: () => UNMATCHED_EXCLUDE_REACH,
+      proofOf,
+    });
+
+    await upgradeOf(input);
+    const [[proof]] = proofOf.mock.calls;
+
+    const pruned = await proof.recordCommands.pruneDebt({ written: [] });
+
+    assert(pruned.outcome === "ok");
+    expect(pruned.value.changes.write).toEqual([
+      { file: "config/hone.config.json", text: '{ "exclude": [] }' },
+    ]);
+  });
+
+  it("edits the settings text it was given when prune-debt removes an exclude entry", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const proofOf = vi
+      .fn<UpgradeInput["proofOf"]>()
+      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+    const remove = vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue("{}");
+    const input = createUpgradeInput({
+      repoRoot,
+      installRoot,
+      git: createListingGit({ tracked: TRACKED }),
+      settingsText: {
+        read: () => ({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
+        write: vi.fn(),
+      },
+      excludeEntriesEditor: { remove },
+      foundTreeReach: () => UNMATCHED_EXCLUDE_REACH,
+      proofOf,
+    });
+
+    await upgradeOf(input);
+    const [[proof]] = proofOf.mock.calls;
+
+    await proof.recordCommands.pruneDebt({ written: [] });
+
+    expect(remove.mock.calls).toEqual([
+      [{ text: '{ "exclude": ["dist"] }', entries: [repoPathOf("dist")] }],
+    ]);
+  });
+
+  it("hands the version 1 check the projection file it was given, apart from the settings file", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const projectionFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    assert(VERSION_ONE_READ_EXCLUDING_VENDOR.outcome === "ok");
+    const git = createListingGit({ tracked: TRACKED });
+    const command = commandOver({ git });
+    const input = createUpgradeInput({
+      repoRoot,
+      installRoot,
+      git,
+      settingsFile: settingsFile.value,
+      versionOneProjectionFile: projectionFile.value,
+    });
+
+    const beforeInput = createUpgradeBeforeInput({
+      ...input,
+      projectionFileText: command.fileText,
+      prepared: {
+        check: {
+          ...command,
+          repoRoot,
+          installRoot,
+          moduleExtension: ".ts",
+          assessment: { forfeiture: "this-run" },
+          selectionRepository: { read: vi.fn() },
+          exceptionRepository: { read: vi.fn() },
+        },
+        read: VERSION_ONE_READ_EXCLUDING_VENDOR.value,
+        catalogues: [],
+        trackedPaths: [],
+      },
+    });
+
+    expect(beforeInput.projectionFile).toBe(projectionFile.value);
   });
 });
 

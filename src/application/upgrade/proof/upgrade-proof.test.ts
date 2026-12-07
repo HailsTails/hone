@@ -18,6 +18,7 @@ import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -576,6 +577,7 @@ const createVersionOneRepository = (
   | "repoRoot"
   | "trackedPaths"
   | "settingsFormat"
+  | "settingsFile"
   | "ruleSetLayout"
   | "recordCommands"
   | "mapVersionOneImports"
@@ -592,6 +594,7 @@ const createVersionOneRepository = (
   trackedPaths: [],
   mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),
   settingsFormat: SETTINGS_FORMAT,
+  settingsFile: repoPathOf("hone.config.json"),
   ruleSetLayout: { removed: [], folders: [] },
   recordCommands: {
     project: vi
@@ -759,6 +762,51 @@ describe("upgradeProof", () => {
     });
 
     await expect(proof).resolves.toEqual({ outcome: "ok", value: CARRIED_OVER });
+  });
+
+  it("writes the version 2 settings at the settings file it is handed", async () => {
+    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
+    assert(built.outcome === "ok");
+    const paths = createRemovalPaths(built.value);
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const join = joiningRecordsFolderFiles();
+
+    await upgradeProof({
+      ...createVersionOneRepository(paths.repo),
+      settingsFile: settingsFile.value,
+      queries: {
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
+        entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
+        path: pathOver({
+          join,
+          relative: vi.fn<PathPort["relative"]>().mockReturnValue(IN_RECORDS_FOLDER),
+        }),
+      },
+      effects: {
+        apply: vi
+          .fn<ProofEffects["apply"]>()
+          .mockReturnValueOnce(NOTHING_PATCHED)
+          .mockReturnValueOnce(createAllWritten(paths))
+          .mockReturnValueOnce(createVersionOneRemoved(paths)),
+        undo: vi.fn<ProofEffects["undo"]>(),
+      },
+      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(ANSWERED) },
+      runs: {
+        versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
+        versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
+      },
+      projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
+    });
+    const [settingsJoin] = join.mock.calls;
+
+    expect(settingsJoin).toEqual([{ segments: ["/repo", "config/hone.config.json"] }]);
   });
 
   it("refuses before measuring when the engine cannot map a tracked version 1 projection's imports, applying nothing", async () => {
