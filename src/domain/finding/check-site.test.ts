@@ -387,6 +387,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
   it("names only that check", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const sites = nativeSitesOf({
       engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
       exception: {
@@ -410,6 +411,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
   it("limits an exception to its named check when another check shares its symptom", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const sites = nativeSitesOf({
       engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
       exception: {
@@ -433,6 +435,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
   it("names the address and mechanism when the catalogue has no such check", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const sites = nativeSitesOf({
       engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
       exception: {
@@ -521,6 +524,7 @@ describe("nativeSitesOf", () => {
   it("names the check on the suppressing engine", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const sites = nativeSitesOf({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       exception: {
@@ -544,6 +548,7 @@ describe("nativeSitesOf", () => {
   it("names the address and mechanism when the exception is unregistered", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
+
     const sites = nativeSitesOf({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       exception: {

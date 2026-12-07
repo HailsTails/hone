@@ -12,6 +12,7 @@ describe("mapDisabledChecks", () => {
     const text = "// eslint-disable-next-line @typescript-eslint/no-explicit-any -- justification";
     const file = createRepoPath("index.ts");
     assert(file.outcome === "ok");
+
     const observed = mapDisabledChecks({
       text,
       file: file.value,

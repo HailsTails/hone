@@ -77,6 +77,7 @@ it("holds no paths when the change was not measured or is judged elsewhere or by
     renamed,
   });
   const elsewhere = createChangedPaths({ touched: { measured: "elsewhere" }, renamed });
+
   const laterChange = createChangedPaths({
     touched: { measured: "later-change" },
     renamed,

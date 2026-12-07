@@ -4,6 +4,7 @@ import type { Check, Recipe, Symptom } from "../../language-layer/symptom-catalo
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { everyOk } from "../../settings/every-ok.ts";
 import type {
   AuthorisedBinding,
   AuthorisedLocation,
@@ -70,7 +71,7 @@ const DEBT_RECORDS_FILE = "hone-records/debt/claimed-type.json";
 
 const DEVIATION_RECORDS_FILE = "hone-records/deviations/stub-with-vi-fn.json";
 
-const debtAt = (request: {
+const createDebt = (request: {
   readonly recordsFile: RepoPath;
   readonly index: number;
   readonly file: RepoPath;
@@ -121,6 +122,7 @@ describe("recordsFollowingRenames", () => {
         whyNotEnough: "Each adapter would repeat its checks.",
       },
     };
+
     const followed = recordsFollowingRenames({
       records: [debtOnBasket, debtOnTotal, deviationOnBasket, zodDependency],
       moved: [
@@ -141,7 +143,7 @@ describe("recordsFollowingRenames", () => {
   });
 });
 
-const deviationAt = (request: {
+const createDeviation = (request: {
   readonly recordsFile: RepoPath;
   readonly index: number;
   readonly file: RepoPath;
@@ -255,6 +257,7 @@ describe("recordsAtMovedPathsOf", () => {
         whyNotEnough: "Each adapter would repeat its checks.",
       },
     };
+
     const recordsAtMovedPaths = recordsAtMovedPathsOf({
       records: [debtOnBasket, debtOnTotal, deviationOnBasket, zodDependency],
       renamed: new Map([[movedBasket.value, { basePath: basket.value, content: "edited" }]]),
@@ -276,6 +279,7 @@ describe("recordsAtMovedPathsOf", () => {
       place: { file: claimedTypeFile.value, index: 0 },
       record: { ...DEBT_ON_BASKET, file: basket.value },
     };
+
     const recordsAtMovedPaths = recordsAtMovedPathsOf({
       records: [debtOnBasket],
       renamed: new Map(),
@@ -295,18 +299,24 @@ describe("recordsAtMovedPathsOf", () => {
     const total = createRepoPath(TOTAL);
     assert(total.outcome === "ok");
 
+    const debtRecord = createDebt({
+      recordsFile: debtRecordsFile.value,
+      index: 0,
+      file: basket.value,
+    });
+
     const recordsAtMovedPaths = recordsAtMovedPathsOf({
-      records: [debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value })],
+      records: [debtRecord],
       renamed: new Map([[movedBasket.value, { basePath: basket.value, content: "unchanged" }]]),
       held: [
-        debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: total.value }).record,
-        debtAt({ recordsFile: debtRecordsFile.value, index: 1, file: basket.value }).record,
+        createDebt({ recordsFile: debtRecordsFile.value, index: 0, file: total.value }).record,
+        createDebt({ recordsFile: debtRecordsFile.value, index: 1, file: basket.value }).record,
       ],
     });
 
     expect(recordsAtMovedPaths).toEqual([
       {
-        place: debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value }).place,
+        place: debtRecord.place,
         file: movedBasket.value,
       },
     ]);
@@ -322,22 +332,27 @@ describe("recordsAtMovedPathsOf", () => {
     const basket = createRepoPath(BASKET);
     assert(basket.outcome === "ok");
 
+    const deviationRecord = createDeviation({
+      recordsFile: deviationRecordsFile.value,
+      index: 0,
+      file: basket.value,
+    });
+
     const recordsAtMovedPaths = recordsAtMovedPathsOf({
       records: [
-        debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: movedBasket.value }),
-        deviationAt({ recordsFile: deviationRecordsFile.value, index: 0, file: basket.value }),
+        createDebt({ recordsFile: debtRecordsFile.value, index: 0, file: movedBasket.value }),
+        deviationRecord,
       ],
       renamed: new Map([[movedBasket.value, { basePath: basket.value, content: "unchanged" }]]),
       held: [
-        debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value }).record,
-        deviationAt({ recordsFile: deviationRecordsFile.value, index: 0, file: basket.value })
-          .record,
+        createDebt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value }).record,
+        deviationRecord.record,
       ],
     });
 
     expect(recordsAtMovedPaths).toEqual([
       {
-        place: deviationAt({
+        place: createDeviation({
           recordsFile: deviationRecordsFile.value,
           index: 0,
           file: basket.value,
@@ -361,24 +376,33 @@ describe("recordsAtMovedPathsOf", () => {
       [total.value, { basePath: basket.value, content: "unchanged" as const }],
       [charge.value, { basePath: total.value, content: "unchanged" as const }],
     ]);
-    const held = [
-      debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value }).record,
-    ];
+
+    const debtRecord = createDebt({
+      recordsFile: debtRecordsFile.value,
+      index: 0,
+      file: basket.value,
+    });
+    const held = [debtRecord.record];
+
+    const before = recordsAtMovedPathsOf({
+      records: [debtRecord],
+      renamed,
+      held,
+    });
+
+    const after = recordsAtMovedPathsOf({
+      records: [createDebt({ recordsFile: debtRecordsFile.value, index: 0, file: total.value })],
+      renamed,
+      held,
+    });
+
     expect({
-      before: recordsAtMovedPathsOf({
-        records: [debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value })],
-        renamed,
-        held,
-      }),
-      after: recordsAtMovedPathsOf({
-        records: [debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: total.value })],
-        renamed,
-        held,
-      }),
+      before: before,
+      after: after,
     }).toEqual({
       before: [
         {
-          place: debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value }).place,
+          place: debtRecord.place,
           file: total.value,
         },
       ],
@@ -387,54 +411,43 @@ describe("recordsAtMovedPathsOf", () => {
   });
 
   it("names both records of two files that swapped paths, and neither once each is repointed", () => {
-    const debtRecordsFile = createRepoPath(DEBT_RECORDS_FILE);
-    assert(debtRecordsFile.outcome === "ok");
-    const deviationRecordsFile = createRepoPath(DEVIATION_RECORDS_FILE);
-    assert(deviationRecordsFile.outcome === "ok");
-    const total = createRepoPath(TOTAL);
-    assert(total.outcome === "ok");
-    const basket = createRepoPath(BASKET);
-    assert(basket.outcome === "ok");
-
+    const paths = everyOk({
+      entries: [DEBT_RECORDS_FILE, DEVIATION_RECORDS_FILE, TOTAL, BASKET] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [debtRecordsFile, deviationRecordsFile, total, basket] = paths.value;
     const renamed = new Map([
-      [total.value, { basePath: basket.value, content: "unchanged" as const }],
-      [basket.value, { basePath: total.value, content: "unchanged" as const }],
+      [total, { basePath: basket, content: "unchanged" as const }],
+      [basket, { basePath: total, content: "unchanged" as const }],
     ]);
-    const held = [
-      debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value }).record,
-      deviationAt({ recordsFile: deviationRecordsFile.value, index: 0, file: total.value }).record,
-    ];
-    expect({
-      before: recordsAtMovedPathsOf({
-        records: [
-          debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value }),
-          deviationAt({ recordsFile: deviationRecordsFile.value, index: 0, file: total.value }),
-        ],
-        renamed,
-        held,
-      }),
-      after: recordsAtMovedPathsOf({
-        records: [
-          debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: total.value }),
-          deviationAt({ recordsFile: deviationRecordsFile.value, index: 0, file: basket.value }),
-        ],
-        renamed,
-        held,
-      }),
-    }).toEqual({
+    const debtAtBasket = createDebt({ recordsFile: debtRecordsFile, index: 0, file: basket });
+    const deviationAtTotal = createDeviation({
+      recordsFile: deviationRecordsFile,
+      index: 0,
+      file: total,
+    });
+    const held = [debtAtBasket.record, deviationAtTotal.record];
+
+    const before = recordsAtMovedPathsOf({
+      records: [debtAtBasket, deviationAtTotal],
+      renamed,
+      held,
+    });
+
+    const after = recordsAtMovedPathsOf({
+      records: [
+        createDebt({ recordsFile: debtRecordsFile, index: 0, file: total }),
+        createDeviation({ recordsFile: deviationRecordsFile, index: 0, file: basket }),
+      ],
+      renamed,
+      held,
+    });
+
+    expect({ before, after }).toEqual({
       before: [
-        {
-          place: debtAt({ recordsFile: debtRecordsFile.value, index: 0, file: basket.value }).place,
-          file: total.value,
-        },
-        {
-          place: deviationAt({
-            recordsFile: deviationRecordsFile.value,
-            index: 0,
-            file: total.value,
-          }).place,
-          file: basket.value,
-        },
+        { place: debtAtBasket.place, file: total },
+        { place: deviationAtTotal.place, file: basket },
       ],
       after: [],
     });

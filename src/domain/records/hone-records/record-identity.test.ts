@@ -67,6 +67,7 @@ describe("sameRecordIdentity", () => {
   it("holds two debts on the same symptom of the same rule set at one file to be the same", () => {
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
+
     const sameness = sameRecordIdentity({
       left: { ...DEBT, file: aFile.value },
       right: { ...DEBT, file: aFile.value },
@@ -78,6 +79,7 @@ describe("sameRecordIdentity", () => {
   it("holds a team's debt different from Hone's on a symptom of the same name at one file", () => {
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
+
     const sameness = sameRecordIdentity({
       left: { ...DEBT, file: aFile.value },
       right: {

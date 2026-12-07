@@ -272,6 +272,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
 
     const folder = ordersFolder.value;
     const unprojected = { folder, selectionFolder: srcFolder.value, mechanism: WALKER.name };
+
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
       touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
@@ -347,6 +348,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
     };
 
     const acme = { name: ruleSetNameOf("acme") };
+
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
       touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
@@ -384,6 +386,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
 
     const folder = srcFolder.value;
     const unprojected = { folder, selectionFolder: folder, mechanism: WALKER.name };
+
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
       touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
@@ -431,6 +434,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
       ...heldClockDebt,
       place: { file: claimedTypeFile.value, index: 0 },
     };
+
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
       sites: [{ ...CLOCK_SITE, file: orderFile.value }],

@@ -202,6 +202,7 @@ describe("mappedRecords carrying a file carve-out as stated debt", () => {
       ...LOOP_KEYWORD_LOOPS,
       symptom: { ...LOOP_KEYWORD, ruleSet: { name: ruleSetNameOf("acme") } },
     };
+
     const mapped = mappedRecords({
       confinedOutsideDependencies: [],
       clauseChecks: CLAUSE_CHECKS,
@@ -543,6 +544,7 @@ describe("mappedRecords carrying what version 2 has no field for", () => {
       file: "src/a.ts",
       reason: "the tests need it",
     } as const;
+
     const mapped = mappedRecords({
       confinedOutsideDependencies: [],
       clauseChecks: CLAUSE_CHECKS,
@@ -586,6 +588,7 @@ describe("mappedRecords carrying what version 2 has no field for", () => {
       file: "src/a.ts",
       reason: "the tests need it",
     } as const;
+
     const mapped = mappedRecords({
       confinedOutsideDependencies: [],
       clauseChecks: CLAUSE_CHECKS,
@@ -624,6 +627,7 @@ describe("mappedRecords carrying what version 2 has no field for", () => {
       file: "src/a.ts",
       reason: "the tests need it",
     } as const;
+
     const mapped = mappedRecords({
       confinedOutsideDependencies: [],
       clauseChecks: CLAUSE_CHECKS,
@@ -662,6 +666,7 @@ describe("mappedRecords carrying what version 2 has no field for", () => {
       file: "src/a.ts",
       reason: "the tests need it",
     } as const;
+
     const mapped = mappedRecords({
       confinedOutsideDependencies: [],
       clauseChecks: CLAUSE_CHECKS,
@@ -707,6 +712,7 @@ describe("mappedRecords carrying what version 2 has no field for", () => {
       reason: "ported",
       provenance,
     } as const;
+
     const mapped = mappedRecords({
       confinedOutsideDependencies: [],
       clauseChecks: CLAUSE_CHECKS,
@@ -819,6 +825,7 @@ describe("mappedRecords carrying an authorised location on outside imports", () 
   it("carries one record for each confined package, in the order configured, then one for node modules", () => {
     const idsFile = createRepoPath(IDS_FILE);
     assert(idsFile.outcome === "ok");
+
     const mapped = mappedRecords({
       confinedOutsideDependencies: ["uuid", "zod"],
       clauseChecks: IMPORT_CLAUSE_CHECKS,
@@ -852,6 +859,7 @@ describe("mappedRecords carrying an authorised location on outside imports", () 
   it("carries one record for node modules alone when no package is confined", () => {
     const idsFile = createRepoPath(IDS_FILE);
     assert(idsFile.outcome === "ok");
+
     const mapped = mappedRecords({
       confinedOutsideDependencies: [],
       clauseChecks: IMPORT_CLAUSE_CHECKS,
@@ -1188,6 +1196,7 @@ describe("mappedRecords refusing a symptom name that cannot name a records file"
         },
       ],
     });
+
     const mapped = mappedRecords({
       confinedOutsideDependencies: [],
       clauseChecks: new Map([["CD-15#loops", [check]]]),
@@ -1386,6 +1395,7 @@ describe("mappedRecords lines", () => {
       file: "src/a.ts",
       reason: "the tests need it",
     } as const;
+
     const mapped = mappedRecords({
       confinedOutsideDependencies: [],
       clauseChecks: CLAUSE_CHECKS,

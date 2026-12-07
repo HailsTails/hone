@@ -576,8 +576,9 @@ describe("createNamedEnginePort", () => {
     const config = createRepoPath(CONFIG);
     assert(config.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const runRequest = createRequest({ file: file.value, config: config.value });
     const request: NamedEngineRunRequest = {
-      ...createRequest({ file: file.value, config: config.value }),
+      ...runRequest,
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
     const project = vi.fn<RunnerCall>().mockResolvedValue({ outcome: "ok", value: [] });
@@ -597,7 +598,7 @@ describe("createNamedEnginePort", () => {
     expect(projected).toEqual({ outcome: "ok", value: [] });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({ ...LOCATION, mechanism: "eslint" });
     expect(project).toHaveBeenCalledExactlyOnceWith({
-      ...createRequest({ file: file.value, config: config.value }),
+      ...runRequest,
       bindings: [request.bindings[1]],
       projectionKind: "ts",
     });

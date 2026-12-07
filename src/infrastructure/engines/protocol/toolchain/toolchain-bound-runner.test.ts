@@ -97,9 +97,11 @@ describe("toolchainBoundStandaloneRunner", () => {
     const inner = createStandaloneRunner();
     const runnerOf = vi.fn<(toolchain: string) => StandaloneRunner>().mockReturnValue(inner);
     const bound = toolchainBoundStandaloneRunner({ toolchain: Promise.resolve(LOADED), runnerOf });
+
     await bound.run(run);
     await bound.run(run);
     await bound.conform({ clause: clause, cases: [] });
+
     expect({
       exceptionPath: bound.exceptionPath,
       toolchains: runnerOf.mock.calls,
@@ -129,9 +131,13 @@ describe("toolchainBoundStandaloneRunner", () => {
       toolchain: Promise.resolve(UNAVAILABLE),
       runnerOf,
     });
+
+    const ran = await bound.run(run);
+    const conformed = await bound.conform({ clause: clause, cases: [] });
+
     expect({
-      run: await bound.run(run),
-      conform: await bound.conform({ clause: clause, cases: [] }),
+      run: ran,
+      conform: conformed,
       built: runnerOf.mock.calls.length,
     }).toEqual({ run: UNAVAILABLE, conform: UNAVAILABLE, built: 0 });
   });
@@ -161,17 +167,23 @@ describe("toolchainBoundEmbeddedRunner", () => {
     assert(written.outcome === "ok");
     const inner = createEmbeddedRunner(written.value);
     const runnerOf = vi.fn<(toolchain: string) => EmbeddedRunner>().mockReturnValue(inner);
+
     const bound = toolchainBoundEmbeddedRunner({
       toolchain: Promise.resolve(LOADED),
       projectedKinds: ["config-override"],
       runnerOf,
     });
+
+    const ran = await bound.run({ ...run, declaredConfigRoots: [], records: [] });
+    const conformed = await bound.conform({ clause: clause, cases: [] });
+    const projected = await bound.project(projection);
+
     expect({
       exceptionPath: bound.exceptionPath,
       projectedKinds: bound.projectedKinds,
-      run: await bound.run({ ...run, declaredConfigRoots: [], records: [] }),
-      conform: await bound.conform({ clause: clause, cases: [] }),
-      project: await bound.project(projection),
+      run: ran,
+      conform: conformed,
+      project: projected,
       built: runnerOf.mock.calls.length,
     }).toEqual({
       exceptionPath: "embedded",
@@ -211,10 +223,15 @@ describe("toolchainBoundEmbeddedRunner", () => {
       projectedKinds: ["config-override"],
       runnerOf,
     });
+
+    const ran = await bound.run({ ...run, declaredConfigRoots: [], records: [] });
+    const conformed = await bound.conform({ clause: clause, cases: [] });
+    const projected = await bound.project(projection);
+
     expect({
-      run: await bound.run({ ...run, declaredConfigRoots: [], records: [] }),
-      conform: await bound.conform({ clause: clause, cases: [] }),
-      project: await bound.project(projection),
+      run: ran,
+      conform: conformed,
+      project: projected,
       built: runnerOf.mock.calls.length,
     }).toEqual({ run: UNAVAILABLE, conform: UNAVAILABLE, project: UNAVAILABLE, built: 0 });
   });
@@ -261,17 +278,22 @@ describe("toolchainBoundNamedChecksRunner", () => {
   it("declares the file scope and projected kinds it is given and delegates every run to the runner built once from the toolchain", async () => {
     const inner = createChecksRunner([]);
     const runnerOf = vi.fn<(toolchain: string) => NamedChecksRunner>().mockReturnValue(inner);
+
     const bound = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(LOADED),
       fileScope: "typescript",
       projectedKinds: ["config-override"],
       runnerOf,
     });
+
+    const first = await bound.run(CHECKS_RUN);
+    const second = await bound.run(CHECKS_RUN);
+
     expect({
       fileScope: bound.fileScope,
       projectedKinds: bound.projectedKinds,
-      first: await bound.run(CHECKS_RUN),
-      second: await bound.run(CHECKS_RUN),
+      first: first,
+      second: second,
       built: runnerOf.mock.calls.length,
       delegated: vi.mocked(inner.run).mock.calls,
     }).toEqual({
@@ -292,7 +314,10 @@ describe("toolchainBoundNamedChecksRunner", () => {
       projectedKinds: ["config-override"],
       runnerOf,
     });
-    expect({ run: await bound.run(CHECKS_RUN), built: runnerOf.mock.calls.length }).toEqual({
+
+    const ran = await bound.run(CHECKS_RUN);
+
+    expect({ run: ran, built: runnerOf.mock.calls.length }).toEqual({
       run: UNAVAILABLE,
       built: 0,
     });
@@ -322,17 +347,22 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf,
     });
     const unbuilt = vi.fn<(toolchain: string) => NamedChecksRunner>();
+
     const unavailable = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(UNAVAILABLE),
       fileScope: "typescript",
       projectedKinds: ["config-override"],
       runnerOf: unbuilt,
     });
+
+    const conformed = await bound.conform({ binding: binding, cases: [] });
+    const refused = await unavailable.conform({ binding: binding, cases: [] });
+
     expect({
-      conformed: await bound.conform({ binding: binding, cases: [] }),
+      conformed: conformed,
       built: runnerOf.mock.calls.length,
       delegated: vi.mocked(inner.conform).mock.calls,
-      refused: await unavailable.conform({ binding: binding, cases: [] }),
+      refused: refused,
       unbuilt: unbuilt.mock.calls.length,
     }).toEqual({
       conformed: { outcome: "ok", value: [] },
@@ -356,17 +386,22 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf,
     });
     const unbuilt = vi.fn<(toolchain: string) => NamedChecksRunner>();
+
     const unavailable = toolchainBoundNamedChecksRunner({
       toolchain: Promise.resolve(UNAVAILABLE),
       fileScope: "typescript",
       projectedKinds: ["config-override"],
       runnerOf: unbuilt,
     });
+
+    const projected = await bound.project(CHECKS_RUN);
+    const refused = await unavailable.project(CHECKS_RUN);
+
     expect({
-      projected: await bound.project(CHECKS_RUN),
+      projected: projected,
       built: runnerOf.mock.calls.length,
       delegated: vi.mocked(inner.project).mock.calls,
-      refused: await unavailable.project(CHECKS_RUN),
+      refused: refused,
       unbuilt: unbuilt.mock.calls.length,
     }).toEqual({
       projected: { outcome: "ok", value: [written] },

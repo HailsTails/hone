@@ -81,12 +81,11 @@ describe("unmeasured records", () => {
     };
 
     const forfeitureIssues = unmeasuredDebtForfeiture(request);
+    const carriedIssues = unmeasuredCarriedRecords(request);
 
     expect(forfeitureIssues).toEqual([
       { kind: "forfeiture-unmeasured", base: { state: "not-given" } },
     ]);
-    const carriedIssues = unmeasuredCarriedRecords(request);
-
     expect(carriedIssues).toEqual([]);
   });
 
@@ -109,10 +108,9 @@ describe("unmeasured records", () => {
     };
 
     const forfeitureIssues = unmeasuredDebtForfeiture(request);
-
-    expect(forfeitureIssues).toEqual([]);
     const carriedIssues = unmeasuredCarriedRecords(request);
 
+    expect(forfeitureIssues).toEqual([]);
     expect(carriedIssues).toEqual([
       {
         kind: "import-unmeasured",
@@ -145,12 +143,11 @@ describe("unmeasured records", () => {
     };
 
     const forfeitureIssues = unmeasuredDebtForfeiture(request);
+    const carriedIssues = unmeasuredCarriedRecords(request);
 
     expect(forfeitureIssues).toEqual([
       { kind: "forfeiture-unmeasured", base: { state: "not-given" } },
     ]);
-    const carriedIssues = unmeasuredCarriedRecords(request);
-
     expect(carriedIssues).toEqual([{ kind: "import-unmeasured", base: { state: "not-given" } }]);
   });
 
@@ -168,10 +165,9 @@ describe("unmeasured records", () => {
     };
 
     const forfeitureIssues = unmeasuredDebtForfeiture(request);
-
-    expect(forfeitureIssues).toEqual([]);
     const carriedIssues = unmeasuredCarriedRecords(request);
 
+    expect(forfeitureIssues).toEqual([]);
     expect(carriedIssues).toEqual([]);
   });
 
@@ -199,10 +195,9 @@ describe("unmeasured records", () => {
     };
 
     const forfeitureIssues = unmeasuredDebtForfeiture(request);
-
-    expect(forfeitureIssues).toEqual([]);
     const carriedIssues = unmeasuredCarriedRecords(request);
 
+    expect(forfeitureIssues).toEqual([]);
     expect(carriedIssues).toEqual([]);
   });
 
@@ -230,10 +225,9 @@ describe("unmeasured records", () => {
     };
 
     const forfeitureIssues = unmeasuredDebtForfeiture(request);
-
-    expect(forfeitureIssues).toEqual([]);
     const carriedIssues = unmeasuredCarriedRecords(request);
 
+    expect(forfeitureIssues).toEqual([]);
     expect(carriedIssues).toEqual([]);
   });
 
@@ -258,10 +252,9 @@ describe("unmeasured records", () => {
     };
 
     const forfeitureIssues = unmeasuredDebtForfeiture(request);
-
-    expect(forfeitureIssues).toEqual([]);
     const carriedIssues = unmeasuredCarriedRecords(request);
 
+    expect(forfeitureIssues).toEqual([]);
     expect(carriedIssues).toEqual([{ kind: "import-unmeasured", base: gitFailed }]);
   });
 });
@@ -282,6 +275,7 @@ describe("carriedJudgementOf", () => {
       place: { file: claimedTypeFile.value, index: 0 },
       record: { ...STATED_DEBT, file: fileA.value },
     };
+
     const carriedJudgement = carriedJudgementOf({
       records: [statedDebt],
       base: NOT_GIVEN,
@@ -300,6 +294,7 @@ describe("carriedJudgementOf", () => {
       place: { file: claimedTypeFile.value, index: 0 },
       record: { ...CARRIED_LOCATION, file: fileA.value },
     };
+
     const carriedJudgement = carriedJudgementOf({
       records: [carriedLocation],
       base: { measured: "yes", placements: [] },
@@ -318,6 +313,7 @@ describe("carriedJudgementOf", () => {
       place: { file: claimedTypeFile.value, index: 0 },
       record: { ...CARRIED_LOCATION, file: fileA.value },
     };
+
     const carriedJudgement = carriedJudgementOf({
       records: [carriedLocation],
       base: NOT_GIVEN,
@@ -336,6 +332,7 @@ describe("carriedJudgementOf", () => {
       place: { file: claimedTypeFile.value, index: 0 },
       record: { ...CARRIED_LOCATION, file: fileA.value },
     };
+
     const carriedJudgement = carriedJudgementOf({
       records: [carriedLocation],
       base: NOT_GIVEN,

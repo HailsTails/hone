@@ -931,6 +931,7 @@ describe("mapRecordToAnsweredFiles", () => {
   it("answers every check of the symptom at the file for a debt on the whole symptom", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+
     const answers = mapRecordToAnsweredFiles({ record: createDebt({ adapter: adapter.value }) });
 
     expect(answers).toEqual([
@@ -941,6 +942,7 @@ describe("mapRecordToAnsweredFiles", () => {
   it("answers the one check at the file for a debt that names it", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+
     const answers = mapRecordToAnsweredFiles({
       record: createCastDebt({ adapter: adapter.value }),
     });
@@ -958,6 +960,7 @@ describe("mapRecordToAnsweredFiles", () => {
   it("answers the one check at the file for an authorised location that binds nothing", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+
     const answers = mapRecordToAnsweredFiles({
       record: createCastLocation({ adapter: adapter.value }),
     });
@@ -975,6 +978,7 @@ describe("mapRecordToAnsweredFiles", () => {
   it("answers nothing for an authorised location bound to an outside party, since the check still runs on the file's other imports", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+
     const answers = mapRecordToAnsweredFiles({
       record: createImportLocation({ adapter: adapter.value }),
     });
@@ -985,6 +989,7 @@ describe("mapRecordToAnsweredFiles", () => {
   it("answers nothing for an authorised location whose check its symptom does not have", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+
     const answers = mapRecordToAnsweredFiles({
       record: createUnknownCheckLocation({ adapter: adapter.value }),
     });
@@ -995,6 +1000,7 @@ describe("mapRecordToAnsweredFiles", () => {
   it("answers nothing at a file for a deviation, which answers by recipe", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+
     const answers = mapRecordToAnsweredFiles({
       record: createDeviation({ adapter: adapter.value }),
     });
@@ -1039,6 +1045,7 @@ describe("placesReachedBy", () => {
   it("places a debt on a whole symptom at its file for every check of the symptom", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+
     const places = placesReachedBy({
       record: createDebt({ adapter: adapter.value }),
       checks: HELD_CHECKS,
@@ -1053,6 +1060,7 @@ describe("placesReachedBy", () => {
   it("places a debt that names one check at its file for that check alone", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+
     const places = placesReachedBy({
       record: createCastDebt({ adapter: adapter.value }),
       checks: HELD_CHECKS,
@@ -1064,6 +1072,7 @@ describe("placesReachedBy", () => {
   it("places an authorised location bound to an outside party at its file for its check alone", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+
     const places = placesReachedBy({
       record: createImportLocation({ adapter: adapter.value }),
       checks: HELD_CHECKS,
@@ -1075,6 +1084,7 @@ describe("placesReachedBy", () => {
   it("places a deviation at its file for the checks whose held symptom has its recipe", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+
     const places = placesReachedBy({
       record: createAdapterDeviation({ adapter: adapter.value }),
       checks: HELD_CHECKS,

@@ -296,7 +296,7 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-const findingOf = (
+const createFinding = (
   request: Pick<CheckFinding, "check" | "mechanism" | "remedy">,
 ): Omit<CheckFinding, "file"> => ({
   ruleSet: TOOL_RULE_SET,
@@ -330,7 +330,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding naming a check its engine measures resolves to that check",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({
+      finding: createFinding({
         mechanism: ESLINT,
         check: "claimed-type#cast-expressions",
       }),
@@ -339,7 +339,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding naming one of two checks of a symptom resolves to the one it names",
       catalogue: TWO_CAST_CHECKS,
-      finding: findingOf({
+      finding: createFinding({
         mechanism: ESLINT,
         check: "claimed-type#angle-brackets",
       }),
@@ -348,7 +348,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding naming a check its engine does not measure names its engine unbound",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({
+      finding: createFinding({
         mechanism: AUDIT,
         check: "claimed-type#cast-expressions",
       }),
@@ -367,7 +367,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding naming an unregistered check names the check unheld",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({
+      finding: createFinding({
         mechanism: ESLINT,
         check: "claimed-type#loops",
       }),
@@ -382,13 +382,13 @@ describe("resolveObservedCheck", () => {
     {
       name: "a Walker finding with a named check resolves to its catalogue entry",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({ check: "date-used-directly#clock-sources", mechanism: AUDIT }),
+      finding: createFinding({ check: "date-used-directly#clock-sources", mechanism: AUDIT }),
       resolved: { outcome: "ok", value: CLOCK_CHECK },
     },
     {
       name: "a finding with a remedy resolves by its check address",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({
+      finding: createFinding({
         check: "branch-in-a-test#test-body",
         mechanism: AUDIT,
         remedy: BRANCH_REMEDY,
@@ -398,7 +398,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding naming a missing check for a known symptom names the check unheld",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({ check: "branch-in-a-test#missing", mechanism: AUDIT }),
+      finding: createFinding({ check: "branch-in-a-test#missing", mechanism: AUDIT }),
       resolved: {
         outcome: "failed",
         error: {
@@ -410,7 +410,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a finding from the wrong engine names its engine unbound, not resolving by its symptom alone",
       catalogue: REPORT_CATALOGUE,
-      finding: findingOf({ check: "date-used-directly#clock-sources", mechanism: ESLINT }),
+      finding: createFinding({ check: "date-used-directly#clock-sources", mechanism: ESLINT }),
       resolved: {
         outcome: "failed",
         error: {
@@ -426,7 +426,7 @@ describe("resolveObservedCheck", () => {
     {
       name: "a missing check is named unheld, not resolved to another check of the same symptom",
       catalogue: TWO_CAST_CHECKS,
-      finding: findingOf({ check: "claimed-type#unknown", mechanism: ESLINT }),
+      finding: createFinding({ check: "claimed-type#unknown", mechanism: ESLINT }),
       resolved: {
         outcome: "failed",
         error: {
@@ -449,7 +449,7 @@ describe("resolveObservedCheck", () => {
 
     const resolved = resolveObservedCheck({
       engines,
-      observation: findingOf({ mechanism: ESLINT, check: "claimed-type#cast-expressions" }),
+      observation: createFinding({ mechanism: ESLINT, check: "claimed-type#cast-expressions" }),
     });
 
     expect(resolved).toEqual({ outcome: "ok", value: held });

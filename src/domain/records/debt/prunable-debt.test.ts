@@ -262,6 +262,7 @@ describe("the records prune-debt removes: those the version 2 report says to run
       place: { file: debtClaimedTypeFile.value, index: 0 },
       record: { ...CLAIMED_TYPE_DEBT, file: orderFile.value },
     };
+
     const prunableDebt = prunableDebtOf({
       report: {
         paid: [{ debt: dateDebt, answeredBy: [authorisedLocationPlaced] }],
@@ -291,6 +292,7 @@ describe("the records prune-debt removes: those the version 2 report says to run
       place: { file: dateUsedDirectlyFile.value, index: 0 },
       record: { ...DATE_DEBT, file: orderFile.value },
     };
+
     const prunableDebt = prunableDebtOf({ report: { paid: [], stale: [], forfeited: [dateDebt] } });
 
     expect(prunableDebt).toEqual([
@@ -313,6 +315,7 @@ describe("the records prune-debt removes: those the version 2 report says to run
       place: { file: dependencyRecordsFile.value, index: 0 },
       record: DEPENDENCY_PLACED,
     };
+
     const prunableDebt = prunableDebtOf({
       report: {
         paid: [],

@@ -18,6 +18,7 @@ describe("createOxlintProjection", () => {
     assert(projectionFile.outcome === "ok");
     const rootFile = createRepoPath("root.ts");
     assert(rootFile.outcome === "ok");
+
     const projection = createOxlintProjection({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",

@@ -76,7 +76,7 @@ const DOMAIN = "src/domain/order.ts";
 
 const RECORDS_FILE = "hone-records/debt/claimed-type.json";
 
-const placedOf = (request: {
+const createPlacedRecord = (request: {
   readonly recordsFile: RepoPath;
   readonly record: HoneRecord;
   readonly index: number;
@@ -85,13 +85,13 @@ const placedOf = (request: {
   record: request.record,
 });
 
-const debtAt = (request: {
+const createDebt = (request: {
   readonly recordsFile: RepoPath;
   readonly file: RepoPath;
   readonly index: number;
   readonly reach: SymptomReach;
 }): PlacedRecord =>
-  placedOf({
+  createPlacedRecord({
     recordsFile: request.recordsFile,
     index: request.index,
     record: {
@@ -103,15 +103,15 @@ const debtAt = (request: {
     },
   });
 
-const siteAt = (request: {
+const createSite = (request: {
   readonly file: RepoPath;
   readonly symptom: SymptomAddress;
   readonly check: Check;
   readonly recipes: readonly Recipe[];
 }): ResolvedSite => ({ ...request, specifics: {} });
 
-const castSiteAt = (request: { readonly file: RepoPath }): ResolvedSite =>
-  siteAt({
+const createCastSite = (request: { readonly file: RepoPath }): ResolvedSite =>
+  createSite({
     file: request.file,
     symptom: CLAIMED_TYPE,
     check: CAST_CHECK,
@@ -164,33 +164,33 @@ const createPlacedRecords = (request: {
   readonly domain: RepoPath;
 }) => {
   const { recordsFile, adapter, otherAdapter, domain } = request;
-  const otherAdapterUuidLocation = placedOf({
+  const otherAdapterUuidLocation = createPlacedRecord({
     recordsFile,
     index: 0,
     record: { ...UUID_LOCATION, file: otherAdapter },
   });
-  const dependency = placedOf({ recordsFile, index: 1, record: ZOD_DEPENDENCY });
-  const adapterDebt = debtAt({ recordsFile, file: adapter, index: 2, reach: WHOLE_SYMPTOM });
-  const adapterCastDebt = debtAt({
+  const dependency = createPlacedRecord({ recordsFile, index: 1, record: ZOD_DEPENDENCY });
+  const adapterDebt = createDebt({ recordsFile, file: adapter, index: 2, reach: WHOLE_SYMPTOM });
+  const adapterCastDebt = createDebt({
     recordsFile,
     file: adapter,
     index: 3,
     reach: { reaches: "one-check", check: CAST_CHECK },
   });
-  const adapterNonNullDebt = debtAt({
+  const adapterNonNullDebt = createDebt({
     recordsFile,
     file: adapter,
     index: 4,
     reach: { reaches: "one-check", check: NON_NULL_CHECK },
   });
-  const otherAdapterDebt = debtAt({
+  const otherAdapterDebt = createDebt({
     recordsFile,
     file: otherAdapter,
     index: 5,
     reach: WHOLE_SYMPTOM,
   });
-  const domainDebt = debtAt({ recordsFile, file: domain, index: 6, reach: WHOLE_SYMPTOM });
-  const domainDeviation = placedOf({
+  const domainDebt = createDebt({ recordsFile, file: domain, index: 6, reach: WHOLE_SYMPTOM });
+  const domainDeviation = createPlacedRecord({
     recordsFile,
     index: 7,
     record: { ...CLOCK_DEVIATION, file: domain },
@@ -237,7 +237,7 @@ describe("recordsReachingSites", () => {
 
     const reaching = recordsReachingSites({
       byPlace: byPlace,
-      sites: [castSiteAt({ file: adapter.value })],
+      sites: [createCastSite({ file: adapter.value })],
     });
 
     expect(reaching).toEqual([placed.adapterDebt, placed.adapterCastDebt]);
@@ -263,7 +263,7 @@ describe("recordsReachingSites", () => {
     const reaching = recordsReachingSites({
       byPlace: byPlace,
       sites: [
-        siteAt({
+        createSite({
           file: otherAdapter.value,
           symptom: OUTSIDE_IMPORT,
           check: IMPORT_CHECK,
@@ -295,7 +295,7 @@ describe("recordsReachingSites", () => {
     const reaching = recordsReachingSites({
       byPlace: byPlace,
       sites: [
-        siteAt({
+        createSite({
           file: domain.value,
           symptom: MOCKED,
           check: MOCK_CALL_CHECK,
@@ -323,14 +323,15 @@ describe("recordsReachingSites", () => {
       domain: domain.value,
     });
     const byPlace = recordsByPlaceOf({ records: placed.records });
+    const castSite = createCastSite({ file: adapter.value });
 
     const reaching = recordsReachingSites({
       byPlace: byPlace,
       sites: [
-        castSiteAt({ file: otherAdapter.value }),
-        castSiteAt({ file: adapter.value }),
-        castSiteAt({ file: domain.value }),
-        castSiteAt({ file: adapter.value }),
+        createCastSite({ file: otherAdapter.value }),
+        castSite,
+        createCastSite({ file: domain.value }),
+        castSite,
       ],
     });
 
@@ -348,7 +349,7 @@ describe("recordsReachingSites", () => {
     const domain = createRepoPath(DOMAIN);
     assert(domain.outcome === "ok");
 
-    const retiredCheckLocation = placedOf({
+    const retiredCheckLocation = createPlacedRecord({
       recordsFile: recordsFile.value,
       index: 0,
       record: {
@@ -367,7 +368,10 @@ describe("recordsReachingSites", () => {
     });
     const byPlace = recordsByPlaceOf({ records: [retiredCheckLocation] });
 
-    const reaching = recordsReachingSites({ byPlace, sites: [castSiteAt({ file: domain.value })] });
+    const reaching = recordsReachingSites({
+      byPlace,
+      sites: [createCastSite({ file: domain.value })],
+    });
 
     expect(reaching).toEqual([]);
   });
@@ -393,7 +397,7 @@ describe("recordsReachingSites", () => {
 
     const reaching = recordsReachingSites({
       byPlace: byPlace,
-      sites: [castSiteAt({ file: readmeFile.value })],
+      sites: [createCastSite({ file: readmeFile.value })],
     });
 
     expect(reaching).toEqual([]);
@@ -427,12 +431,12 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
     assert(recordsFile.outcome === "ok");
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
-    const teamDebt = placedOf({
+    const teamDebt = createPlacedRecord({
       recordsFile: recordsFile.value,
       index: 0,
       record: { ...TEAM_DEBT, file: adapter.value },
     });
-    const teamCastDebt = placedOf({
+    const teamCastDebt = createPlacedRecord({
       recordsFile: recordsFile.value,
       index: 1,
       record: { ...TEAM_CAST_DEBT, file: adapter.value },
@@ -442,7 +446,7 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
     const reaching = recordsReachingSites({
       byPlace: teamByPlace,
       sites: [
-        siteAt({
+        createSite({
           file: adapter.value,
           symptom: TEAM_CLAIMED_TYPE,
           check: TEAM_CAST_CHECK,
@@ -459,12 +463,12 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
     assert(recordsFile.outcome === "ok");
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
-    const teamDebt = placedOf({
+    const teamDebt = createPlacedRecord({
       recordsFile: recordsFile.value,
       index: 0,
       record: { ...TEAM_DEBT, file: adapter.value },
     });
-    const teamCastDebt = placedOf({
+    const teamCastDebt = createPlacedRecord({
       recordsFile: recordsFile.value,
       index: 1,
       record: { ...TEAM_CAST_DEBT, file: adapter.value },
@@ -473,7 +477,7 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
 
     const reaching = recordsReachingSites({
       byPlace: teamByPlace,
-      sites: [castSiteAt({ file: adapter.value })],
+      sites: [createCastSite({ file: adapter.value })],
     });
 
     expect(reaching).toEqual([]);
@@ -499,7 +503,7 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
     const reaching = recordsReachingSites({
       byPlace: byPlace,
       sites: [
-        siteAt({
+        createSite({
           file: adapter.value,
           symptom: TEAM_CLAIMED_TYPE,
           check: TEAM_CAST_CHECK,
@@ -529,7 +533,7 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
     const byPlace = recordsByPlaceOf({ records: placed.records });
 
     const sites = [
-      siteAt({
+      createSite({
         file: domain.value,
         symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "module-or-global-patched" },
         check: {
@@ -578,7 +582,7 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
     const reaching = recordsReachingSites({
       byPlace: byPlace,
       sites: [
-        siteAt({
+        createSite({
           file: otherAdapter.value,
           symptom: teamImport,
           check: { ...IMPORT_CHECK, symptom: teamImport },
@@ -607,6 +611,7 @@ describe("placedInRecordOrder", () => {
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
+
     const ordered = placedInRecordOrder({
       byPlace: recordsByPlaceOf({
         records: [placed.domainDebt, placed.dependency, placed.otherAdapterDebt],

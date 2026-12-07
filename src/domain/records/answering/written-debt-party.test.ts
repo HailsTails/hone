@@ -152,7 +152,7 @@ const WRITTEN_DEBT = {
   holding: { held: "stated" },
 } satisfies Omit<Debt, "file">;
 
-const siteWith = (request: {
+const createSite = (request: {
   readonly file: RepoPath;
   readonly specifics: ResolvedSite["specifics"];
 }): ResolvedSite => ({
@@ -167,9 +167,10 @@ describe("a debt the upgrade writes, which names no outside party", () => {
   it("still holds a site whose party the run reports as a specifier", () => {
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
+
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
-      site: siteWith({ file: srcA.value, specifics: { "outside-party": "lodash" } }),
+      site: createSite({ file: srcA.value, specifics: { "outside-party": "lodash" } }),
       catalogue: SETTINGS_CATALOGUE,
     });
 
@@ -179,9 +180,10 @@ describe("a debt the upgrade writes, which names no outside party", () => {
   it("holds a site whose party is not reported", () => {
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
+
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
-      site: siteWith({ file: srcA.value, specifics: {} }),
+      site: createSite({ file: srcA.value, specifics: {} }),
       catalogue: SETTINGS_CATALOGUE,
     });
 

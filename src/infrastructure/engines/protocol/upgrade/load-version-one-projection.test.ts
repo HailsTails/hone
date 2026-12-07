@@ -82,6 +82,7 @@ describe("versionOneProjectionPortOver", () => {
 
     await adapter.inspect(REQUEST);
     await adapter.prepare(REQUEST);
+
     await adapter.mapImportsToVersionTwo(projectionFile);
 
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
@@ -138,6 +139,7 @@ describe("versionOneProjectionPortOver", () => {
 
     const inspected = await adapter.inspect(REQUEST);
     const prepared = await adapter.prepare(REQUEST);
+
     const mapped = await adapter.mapImportsToVersionTwo(projectionFile);
 
     expect({ inspected, prepared, mapped }).toEqual({

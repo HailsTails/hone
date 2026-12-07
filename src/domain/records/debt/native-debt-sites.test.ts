@@ -477,19 +477,21 @@ describe("nativeDebtSitesOf", () => {
   it("keeps the cause of a script option, since the advice depends on it", () => {
     const packageFile = createRepoPath("package.json");
     assert(packageFile.outcome === "ok");
+
     const wrapped: AttributedCheckException = {
       ...OPTION,
       location: packageFile.value,
       cause: { kind: "wrapped", command: "eslint", wrapper: "env" },
     };
-    expect(
-      nativeDebtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        unrecorded: [{ ...OPTION, location: packageFile.value }, wrapped],
-        runs: [ESLINT_RUN],
-        counts: createFindingCounts({ findings: [] }),
-      }).unrecordable,
-    ).toEqual([
+
+    const sites = nativeDebtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      unrecorded: [{ ...OPTION, location: packageFile.value }, wrapped],
+      runs: [ESLINT_RUN],
+      counts: createFindingCounts({ findings: [] }),
+    });
+
+    expect(sites.unrecordable).toEqual([
       {
         address: "claimed-type#cast-expressions",
         file: "package.json",

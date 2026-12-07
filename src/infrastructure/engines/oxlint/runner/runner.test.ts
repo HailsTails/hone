@@ -75,29 +75,6 @@ const INCLUDED_WITH_ONE_SITE = {
   disables: [],
 } satisfies ConfiguredOxlintResult;
 
-const REPORTED_RUN = {
-  projection: "current",
-  projectionFile: "hone.oxlint.json",
-  slices: [],
-  nestedConfigurations: [],
-  unprojectedFolders: [],
-  misnamedRuleIds: [],
-  hits: [
-    {
-      check: "untyped-value#explicit-any",
-      file: "src/value.ts",
-      anchor: { line: 1, column: 11 },
-      snippet: "let value: any;",
-    },
-  ],
-  measured: [
-    { check: "untyped-value#explicit-any", file: "src/value.ts" },
-    { check: "positional-parameters#parameter-count", file: "src/value.ts" },
-  ],
-  inapplicable: [],
-  nativeExceptions: [],
-};
-
 describe("createOxlintRunner", () => {
   it("supplies the reason an unconfigured scope could not be measured", async () => {
     const firstEdition = createEdition("1");
@@ -336,7 +313,7 @@ describe("createOxlintRunner", () => {
     });
   });
 
-  it("reads the toolchain with no peer folder, so typescript-eslint is not required, and reports the run's findings, when a run selects no check that reuses its rules", async () => {
+  it("reads the toolchain with no peer folder, so typescript-eslint is not required, when a run selects no check that reuses its rules", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath("src/value.ts");
@@ -375,14 +352,71 @@ describe("createOxlintRunner", () => {
       },
     });
 
+    await runner.run(request);
+
+    expect(readToolchain).toHaveBeenCalledExactlyOnceWith({ folder: "/repo", peerFolders: [] });
+  });
+
+  it("reports the run's findings when a run selects no check that reuses its rules", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const file = createRepoPath("src/value.ts");
+    assert(file.outcome === "ok");
+    const config = createRepoPath(".oxlintrc.json");
+    assert(config.outcome === "ok");
+    const request = {
+      ...PLAIN_RUN_REQUEST,
+      files: [file.value],
+      trackedPaths: [config.value, file.value],
+      bindings: [
+        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
+        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      ],
+    };
+    const plan = createProjectionPlan(request);
+    assert(plan.outcome === "ok");
+    const [projection] = plan.value.entries;
+    assert(projection !== undefined);
+    assert(projection.kind === "write");
+    const runner = createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured: () => ({ outcome: "ok", value: INCLUDED_WITH_ONE_SITE }),
+      readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: projection.text })
+          .mockReturnValueOnce({ outcome: "ok", value: "let value: any;" }),
+      },
+    });
+
     const report = await runner.run(request);
 
-    expect({ report, toolchain: readToolchain.mock.calls }).toEqual({
-      report: {
-        outcome: "ok",
-        value: REPORTED_RUN,
+    expect(report).toEqual({
+      outcome: "ok",
+      value: {
+        projection: "current",
+        projectionFile: "hone.oxlint.json",
+        slices: [],
+        nestedConfigurations: [],
+        unprojectedFolders: [],
+        misnamedRuleIds: [],
+        hits: [
+          {
+            check: "untyped-value#explicit-any",
+            file: "src/value.ts",
+            anchor: { line: 1, column: 11 },
+            snippet: "let value: any;",
+          },
+        ],
+        measured: [
+          { check: "untyped-value#explicit-any", file: "src/value.ts" },
+          { check: "positional-parameters#parameter-count", file: "src/value.ts" },
+        ],
+        inapplicable: [],
+        nativeExceptions: [],
       },
-      toolchain: [[{ folder: "/repo", peerFolders: [] }]],
     });
   });
 

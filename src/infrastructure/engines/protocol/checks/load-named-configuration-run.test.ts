@@ -46,7 +46,7 @@ const CURRENT_REPORT = {
 };
 
 describe("createNamedConfigurationRunLoader", () => {
-  it("loads the ESLint runner module and reports its run under named configuration files as ESLint's engine run", async () => {
+  it("loads the ESLint runner module from its location and runs it under the named configuration files", async () => {
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const configuration = createRepoPath("disciplines.eslint.mjs");
@@ -71,36 +71,66 @@ describe("createNamedConfigurationRunLoader", () => {
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
-    const measured = await loaded.value({ run, names });
+
+    await loaded.value({ run, names });
 
     expect({
-      measured,
       loadedAt: runnerModuleOf.mock.calls,
       ranWith: namedConfigurationRun.mock.calls,
     }).toStrictEqual({
-      measured: {
-        outcome: "ok",
-        value: {
-          report: {
-            hits: [],
-            nativeExceptions: [],
-            measured: [],
-            projection: "current-with-file",
-            projectionFile: "disciplines.eslint.mjs",
-            slices: [],
-            nestedConfigurations: [],
-            unprojectedFolders: [],
-            misnamedRuleIds: [],
-            mechanism: "eslint",
-            coverableKinds: ["inline-disable"],
-            coverage: { kind: "scoped", candidateFiles: ["src/a.ts"], inapplicable: [] },
-            comparedOutputs: [],
-          },
-          unappliedSlices: ["packages/b"],
-        },
-      },
       loadedAt: [[{ ...LOCATION, mechanism: "eslint" }]],
       ranWith: [[{ run, names }]],
+    });
+  });
+
+  it("reports the run under named configuration files as ESLint's engine run", async () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const configuration = createRepoPath("disciplines.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const run = { ...RUN, files: [file.value], trackedPaths: [file.value] };
+    const names = { ...NAMES, configuration: configuration.value };
+    const namedConfigurationRun = vi.fn().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        report: CURRENT_REPORT,
+        unappliedSlices: ["packages/b"],
+      },
+    });
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        namedChecksRunner: { fileScope: "typescript", projectedKinds: ["inline-disable"] },
+        namedConfigurationRun,
+      },
+    });
+    const load = createNamedConfigurationRunLoader({ runnerModuleOf, location: LOCATION });
+
+    const loaded = await load();
+    assert(loaded.outcome === "ok");
+
+    const measured = await loaded.value({ run, names });
+
+    expect(measured).toStrictEqual({
+      outcome: "ok",
+      value: {
+        report: {
+          hits: [],
+          nativeExceptions: [],
+          measured: [],
+          projection: "current-with-file",
+          projectionFile: "disciplines.eslint.mjs",
+          slices: [],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
+          misnamedRuleIds: [],
+          mechanism: "eslint",
+          coverableKinds: ["inline-disable"],
+          coverage: { kind: "scoped", candidateFiles: ["src/a.ts"], inapplicable: [] },
+          comparedOutputs: [],
+        },
+        unappliedSlices: ["packages/b"],
+      },
     });
   });
 
@@ -125,6 +155,7 @@ describe("createNamedConfigurationRunLoader", () => {
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
+
     const measured = await loaded.value({ run, names });
 
     expect(measured).toStrictEqual({
@@ -155,6 +186,7 @@ describe("createNamedConfigurationRunLoader", () => {
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
+
     const measured = await loaded.value({ run, names });
 
     expect(measured).toStrictEqual({
@@ -209,6 +241,7 @@ describe("createNamedConfigurationRunLoader", () => {
 
     const loaded = await load();
     assert(loaded.outcome === "ok");
+
     const measured = await loaded.value({ run, names });
 
     expect(measured).toStrictEqual({

@@ -31,8 +31,11 @@ describe("createImportSpecifierSitesLoader", () => {
     const loaded = await loadSites();
 
     assert(loaded.outcome === "ok");
+
+    const sites = loaded.value({ file: scratch.value, text: SCRATCH_TEXT });
+
     expect({
-      sites: loaded.value({ file: scratch.value, text: SCRATCH_TEXT }),
+      sites: sites,
       loadedFrom: load.mock.calls,
     }).toStrictEqual({
       sites: [{ site: "literal", text: "./a.ts", start: 8, end: 14, line: 1 }],
@@ -62,6 +65,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loaded = await loadSites();
 
     assert(loaded.outcome === "ok");
+
     expect(() => loaded.value({ file: scratch.value, text: SCRATCH_TEXT })).toThrow();
   });
 

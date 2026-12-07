@@ -42,7 +42,7 @@ const FILE_A = "src/a.ts";
 
 const FILE_B = "src/b.ts";
 
-const placed = (request: {
+const createPlacedRecord = (request: {
   readonly recordsFile: RepoPath;
   readonly record: PlacedRecord["record"];
   readonly index: number;
@@ -59,9 +59,10 @@ describe("answeredFilesOf", () => {
     });
     assert(roots.outcome === "ok");
     const [debtRecordsFile, fileA, fileB] = roots.value;
+
     const answered = answeredFilesOf({
       records: [
-        placed({
+        createPlacedRecord({
           recordsFile: debtRecordsFile,
           index: 0,
           record: {
@@ -72,7 +73,7 @@ describe("answeredFilesOf", () => {
             holding: { held: "stated" },
           },
         }),
-        placed({
+        createPlacedRecord({
           recordsFile: debtRecordsFile,
           index: 1,
           record: {
@@ -99,9 +100,10 @@ describe("answeredFilesOf", () => {
     });
     assert(roots.outcome === "ok");
     const [debtRecordsFile, fileA] = roots.value;
+
     const answered = answeredFilesOf({
       records: [
-        placed({
+        createPlacedRecord({
           recordsFile: debtRecordsFile,
           index: 0,
           record: {
@@ -138,9 +140,10 @@ describe("answeredFilesOf", () => {
     });
     assert(roots.outcome === "ok");
     const [debtRecordsFile, fileA] = roots.value;
+
     const answered = answeredFilesOf({
       records: [
-        placed({
+        createPlacedRecord({
           recordsFile: debtRecordsFile,
           index: 0,
           record: {
@@ -170,9 +173,10 @@ describe("answeredFilesOf", () => {
     });
     assert(roots.outcome === "ok");
     const [debtRecordsFile, fileA] = roots.value;
+
     const answered = answeredFilesOf({
       records: [
-        placed({
+        createPlacedRecord({
           recordsFile: debtRecordsFile,
           index: 0,
           record: {
@@ -202,9 +206,10 @@ describe("answeredFilesOf", () => {
     assert(roots.outcome === "ok");
     const [debtRecordsFile, fileA] = roots.value;
     const acme = { name: ruleSetNameOf("acme") };
+
     const answered = answeredFilesOf({
       records: [
-        placed({
+        createPlacedRecord({
           recordsFile: debtRecordsFile,
           index: 0,
           record: {
@@ -228,9 +233,10 @@ describe("answeredFilesOf", () => {
     });
     assert(roots.outcome === "ok");
     const [debtRecordsFile, fileA] = roots.value;
+
     const answered = answeredFilesOf({
       records: [
-        placed({
+        createPlacedRecord({
           recordsFile: debtRecordsFile,
           index: 0,
           record: {
@@ -260,9 +266,10 @@ describe("answeredFilesOf", () => {
     });
     assert(roots.outcome === "ok");
     const [debtRecordsFile, fileA] = roots.value;
+
     const answered = answeredFilesOf({
       records: [
-        placed({
+        createPlacedRecord({
           recordsFile: debtRecordsFile,
           index: 0,
           record: {
@@ -289,9 +296,10 @@ describe("answeredFilesOf", () => {
   it("names nothing for a record that answers by dependency rather than by file and symptom", () => {
     const debtRecordsFile = createRepoPath(DEBT_RECORDS_FILE);
     assert(debtRecordsFile.outcome === "ok");
+
     const answered = answeredFilesOf({
       records: [
-        placed({
+        createPlacedRecord({
           recordsFile: debtRecordsFile.value,
           index: 0,
           record: {

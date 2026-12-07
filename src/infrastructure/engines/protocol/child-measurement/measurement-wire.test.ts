@@ -33,6 +33,7 @@ describe("createMeasurementInput", () => {
     assert(declarations.outcome === "ok");
     const packageRoot = createRepoPath("packages/a");
     assert(packageRoot.outcome === "ok");
+
     const input = createMeasurementInput({
       tree: {
         tracked: [source.value, declarations.value],

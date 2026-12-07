@@ -227,6 +227,7 @@ describe("runVerdictOf", () => {
         },
       },
     };
+
     const runVerdict = runVerdictOf({
       report: {
         ...EMPTY_REPORT,
@@ -257,6 +258,7 @@ describe("runVerdictOf", () => {
       forms: [],
       findingSpecifics: [],
     };
+
     const runVerdict = runVerdictOf({ report: { ...EMPTY_REPORT, available: [castExpressions] } });
 
     expect(runVerdict).toBe("pass");

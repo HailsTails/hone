@@ -335,22 +335,22 @@ describe("the findings no debt can be written for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    expect(
-      debtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      findings: [
+        { ...UNCATALOGUED_FINDING, file: orderFile.value },
+        { ...CLOCK_FINDING, file: orderFile.value },
+      ],
+      runs: [WALKER_RUN, ESLINT_RUN],
+      counts: createFindingCounts({
         findings: [
           { ...UNCATALOGUED_FINDING, file: orderFile.value },
           { ...CLOCK_FINDING, file: orderFile.value },
         ],
-        runs: [WALKER_RUN, ESLINT_RUN],
-        counts: createFindingCounts({
-          findings: [
-            { ...UNCATALOGUED_FINDING, file: orderFile.value },
-            { ...CLOCK_FINDING, file: orderFile.value },
-          ],
-        }),
-      }).unrecordable,
-    ).toEqual([
+      }),
+    });
+
+    expect(sites.unrecordable).toEqual([
       { address: "unknown-symptom#nowhere", file: orderFile.value, because: { kind: "no-check" } },
     ]);
   });
@@ -359,20 +359,18 @@ describe("the findings no debt can be written for", () => {
     const webhookFile = createRepoPath(WEBHOOK_FILE);
     assert(webhookFile.outcome === "ok");
 
-    expect(
-      debtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      findings: [{ ...CAST_FINDING, file: webhookFile.value, check: "claimed-type#no-such-check" }],
+      runs: [WALKER_RUN, ESLINT_RUN],
+      counts: createFindingCounts({
         findings: [
           { ...CAST_FINDING, file: webhookFile.value, check: "claimed-type#no-such-check" },
         ],
-        runs: [WALKER_RUN, ESLINT_RUN],
-        counts: createFindingCounts({
-          findings: [
-            { ...CAST_FINDING, file: webhookFile.value, check: "claimed-type#no-such-check" },
-          ],
-        }),
-      }).unrecordable,
-    ).toEqual([
+      }),
+    });
+
+    expect(sites.unrecordable).toEqual([
       {
         address: "claimed-type#no-such-check",
         file: webhookFile.value,
@@ -385,21 +383,21 @@ describe("the findings no debt can be written for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    expect(
-      debtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        findings: [
-          {
-            ...CLOCK_FINDING,
-            file: orderFile.value,
-            mechanism: ESLINT,
-            check: "date-used-directly#clock-sources",
-          },
-        ],
-        runs: [WALKER_RUN, ESLINT_RUN],
-        counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
-      }).unrecordable,
-    ).toEqual([
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      findings: [
+        {
+          ...CLOCK_FINDING,
+          file: orderFile.value,
+          mechanism: ESLINT,
+          check: "date-used-directly#clock-sources",
+        },
+      ],
+      runs: [WALKER_RUN, ESLINT_RUN],
+      counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
+    });
+
+    expect(sites.unrecordable).toEqual([
       {
         address: "date-used-directly#clock-sources",
         file: orderFile.value,
@@ -412,22 +410,22 @@ describe("the findings no debt can be written for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    expect(
-      debtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      findings: [
+        { ...UNCATALOGUED_FINDING, file: orderFile.value },
+        { ...UNCATALOGUED_FINDING, file: orderFile.value, anchor: { line: 9, column: 1 } },
+      ],
+      runs: [WALKER_RUN, ESLINT_RUN],
+      counts: createFindingCounts({
         findings: [
           { ...UNCATALOGUED_FINDING, file: orderFile.value },
           { ...UNCATALOGUED_FINDING, file: orderFile.value, anchor: { line: 9, column: 1 } },
         ],
-        runs: [WALKER_RUN, ESLINT_RUN],
-        counts: createFindingCounts({
-          findings: [
-            { ...UNCATALOGUED_FINDING, file: orderFile.value },
-            { ...UNCATALOGUED_FINDING, file: orderFile.value, anchor: { line: 9, column: 1 } },
-          ],
-        }),
-      }).unrecordable,
-    ).toEqual([
+      }),
+    });
+
+    expect(sites.unrecordable).toEqual([
       { address: "unknown-symptom#nowhere", file: orderFile.value, because: { kind: "no-check" } },
     ]);
   });
@@ -461,14 +459,14 @@ describe("the debt a run's unanswered findings call for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    expect(
-      debtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
-        runs: [WALKER_RUN],
-        counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
-      }).recordable,
-    ).toEqual([
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
+      runs: [WALKER_RUN],
+      counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
+    });
+
+    expect(sites.recordable).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: "date-used-directly#clock-sources",
@@ -484,17 +482,19 @@ describe("the debt a run's unanswered findings call for", () => {
     assert(orderFile.outcome === "ok");
 
     const acme = { name: ruleSetNameOf("acme") };
+
     const teamSymptom: Symptom = { ...DATE_USED_DIRECTLY, ruleSet: acme };
-    expect(
-      debtSitesOf({
-        engines: createCheckEngines({
-          catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }] }],
-        }),
-        findings: [{ ...CLOCK_FINDING, file: orderFile.value, ruleSet: acme }],
-        runs: [WALKER_RUN],
-        counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
-      }).recordable,
-    ).toEqual([
+
+    const sites = debtSitesOf({
+      engines: createCheckEngines({
+        catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }] }],
+      }),
+      findings: [{ ...CLOCK_FINDING, file: orderFile.value, ruleSet: acme }],
+      runs: [WALKER_RUN],
+      counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
+    });
+
+    expect(sites.recordable).toEqual([
       {
         ruleSet: acme,
         address: "date-used-directly#clock-sources",
@@ -516,6 +516,7 @@ describe("the debt a run's unanswered findings call for", () => {
     assert(orderFile.outcome === "ok");
 
     const unprojected = { folder: adaptersFolder.value, selectionFolder: srcFolder.value };
+
     const sites = debtSitesOf({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [
@@ -539,6 +540,7 @@ describe("the debt a run's unanswered findings call for", () => {
         ],
       }),
     });
+
     expect(sites.recordable).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
@@ -575,20 +577,20 @@ describe("the debt a run's unanswered findings call for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    expect(
-      debtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      findings: [
+        { ...CLOCK_FINDING, file: orderFile.value, check: "date-used-directly#clock-sources" },
+      ],
+      runs: [WALKER_RUN, ESLINT_RUN],
+      counts: createFindingCounts({
         findings: [
           { ...CLOCK_FINDING, file: orderFile.value, check: "date-used-directly#clock-sources" },
         ],
-        runs: [WALKER_RUN, ESLINT_RUN],
-        counts: createFindingCounts({
-          findings: [
-            { ...CLOCK_FINDING, file: orderFile.value, check: "date-used-directly#clock-sources" },
-          ],
-        }),
-      }).recordable,
-    ).toEqual([
+      }),
+    });
+
+    expect(sites.recordable).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: "date-used-directly#clock-sources",
@@ -602,40 +604,42 @@ describe("the debt a run's unanswered findings call for", () => {
   it("writes no debt when the finding’s check is absent from the catalogue", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
-    expect(
-      debtSitesOf({
-        engines: createCheckEngines({ catalogues: [{ checks: [] }] }),
-        findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
-        runs: [WALKER_RUN, ESLINT_RUN],
-        counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
-      }).recordable,
-    ).toEqual([]);
+
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [{ checks: [] }] }),
+      findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
+      runs: [WALKER_RUN, ESLINT_RUN],
+      counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
+    });
+
+    expect(sites.recordable).toEqual([]);
   });
 
   it("lists each symptom, check and file once with the number of its findings, ordered by file then address", () => {
     const webhookFile = createRepoPath(WEBHOOK_FILE);
     assert(webhookFile.outcome === "ok");
+
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    expect(
-      debtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        runs: [WALKER_RUN, ESLINT_RUN],
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      runs: [WALKER_RUN, ESLINT_RUN],
+      findings: [
+        { ...CLOCK_FINDING, file: orderFile.value },
+        { ...CAST_FINDING, file: webhookFile.value },
+        { ...CLOCK_FINDING, file: orderFile.value, anchor: { line: 20, column: 4 } },
+      ],
+      counts: createFindingCounts({
         findings: [
           { ...CLOCK_FINDING, file: orderFile.value },
           { ...CAST_FINDING, file: webhookFile.value },
           { ...CLOCK_FINDING, file: orderFile.value, anchor: { line: 20, column: 4 } },
         ],
-        counts: createFindingCounts({
-          findings: [
-            { ...CLOCK_FINDING, file: orderFile.value },
-            { ...CAST_FINDING, file: webhookFile.value },
-            { ...CLOCK_FINDING, file: orderFile.value, anchor: { line: 20, column: 4 } },
-          ],
-        }),
-      }).recordable,
-    ).toEqual([
+      }),
+    });
+
+    expect(sites.recordable).toEqual([
       {
         ruleSet: TOOL_RULE_SET,
         address: "claimed-type#cast-expressions",
@@ -691,21 +695,22 @@ describe("the debt a run's unanswered findings call for", () => {
   it("skips findings whose checks are unregistered", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
-    expect(
-      debtSitesOf({
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        runs: [WALKER_RUN, ESLINT_RUN],
+
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      runs: [WALKER_RUN, ESLINT_RUN],
+      findings: [
+        { ...UNCATALOGUED_FINDING, file: orderFile.value },
+        { ...CLOCK_FINDING, file: orderFile.value, check: "branch-in-a-test#unregistered" },
+      ],
+      counts: createFindingCounts({
         findings: [
           { ...UNCATALOGUED_FINDING, file: orderFile.value },
           { ...CLOCK_FINDING, file: orderFile.value, check: "branch-in-a-test#unregistered" },
         ],
-        counts: createFindingCounts({
-          findings: [
-            { ...UNCATALOGUED_FINDING, file: orderFile.value },
-            { ...CLOCK_FINDING, file: orderFile.value, check: "branch-in-a-test#unregistered" },
-          ],
-        }),
-      }).recordable,
-    ).toEqual([]);
+      }),
+    });
+
+    expect(sites.recordable).toEqual([]);
   });
 });

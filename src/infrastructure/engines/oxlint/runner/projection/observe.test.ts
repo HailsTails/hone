@@ -113,11 +113,53 @@ describe("observeProjection", () => {
       configured,
     });
 
+    expect(observation).toMatchObject({ outcome: "ok", value: { state: "current", measured: [] } });
+  });
+
+  it("lists the selected file and check in a package's native suppressions as a native exception", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projection = createRepoPath("packages/app/hone.oxlint.json");
+    assert(projection.outcome === "ok");
+    const file = createRepoPath("packages/app/src/value.ts");
+    assert(file.outcome === "ok");
+    const location = createRepoPath("packages/app/oxlint-suppressions.json");
+    assert(location.outcome === "ok");
+    const config = createRepoPath("packages/app/.oxlintrc.json");
+    assert(config.outcome === "ok");
+    const binding = bindCheck({ ...PARAMETER_COUNT_CHECK, edition: firstEdition.value });
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: { state: "included", linted: ["src/value.ts"], sites: [], disables: [] },
+    });
+    const contents: Record<string, FileReadResult> = {
+      [PATH.join({ segments: [PACKAGE_REPO_ROOT, projection.value] })]: PROJECTION_READ,
+      [PATH.join({ segments: [PACKAGE_REPO_ROOT, file.value] })]: SOURCE_READ,
+      [PATH.join({ segments: [PACKAGE_REPO_ROOT, location.value] })]: SUPPRESSIONS_READ,
+    };
+
+    const observation = observeProjection({
+      scope: {
+        folder: "packages/app",
+        file: projection.value,
+        config: config.value,
+        files: [file.value],
+        generated: { kind: "write", file: projection.value, text: "{}\n" },
+      },
+      repoRoot: PACKAGE_REPO_ROOT,
+      rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
+      fileText: {
+        read: ({ path }) => contents[path],
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      },
+      resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
+      disableConfiguration: "/install/disable-inspection.json",
+      configured,
+    });
+
     expect(observation).toMatchObject({
       outcome: "ok",
       value: {
-        state: "current",
-        measured: [],
         nativeExceptions: [
           {
             kind: "suppression-entry",

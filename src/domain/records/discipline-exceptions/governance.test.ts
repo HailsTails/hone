@@ -72,7 +72,6 @@ const probeNoClass = {
 const FILE_A = "src/a.ts";
 const FILE_B = "src/b.ts";
 const PACKAGE_JSON = "package.json";
-const SUPPRESSIONS = "eslint-suppressions.json";
 const audit = "walker" as const;
 const eslint = "eslint" as const;
 
@@ -188,6 +187,7 @@ describe("applyGovernance with no records", () => {
   it("keeps every finding and lists nothing else", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [],
@@ -226,6 +226,7 @@ describe("applyGovernance with provenance-only inherited debt", () => {
       touched: nothingTouched,
       runs: [quietWalker],
     });
+
     const governedTouched = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [inheritedDebt],
@@ -251,6 +252,7 @@ describe("applyGovernance rule 3, exempt", () => {
   it("exempts a finding whose clause and file an authorised location names, and leaves it out of findings", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [{ ...locatedNoClassInA, file: fileA.value }],
@@ -272,6 +274,7 @@ describe("applyGovernance rule 3, exempt", () => {
   it("exempts a finding whose clause and file an untouched file carve-out names", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [{ ...carvedNoClassInA, file: fileA.value }],
@@ -295,6 +298,7 @@ describe("applyGovernance rule 3, exempt", () => {
     assert(fileA.outcome === "ok");
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [
         { ...noClassInA, file: fileA.value },
@@ -317,14 +321,15 @@ describe("applyGovernance rule 3, exempt", () => {
   it("credits every record that names the finding, in the records' order", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [{ ...noClassInA, file: fileA.value }],
-        records: [carvedNoClassEverywhere, { ...carvedNoClassInA, file: fileA.value }],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }).exempted,
-    ).toEqual([
+
+    const governed = applyGovernance({
+      findings: [{ ...noClassInA, file: fileA.value }],
+      records: [carvedNoClassEverywhere, { ...carvedNoClassInA, file: fileA.value }],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed.exempted).toEqual([
       {
         finding: { ...noClassInA, file: fileA.value },
         by: [carvedNoClassEverywhere, { ...carvedNoClassInA, file: fileA.value }],
@@ -335,42 +340,46 @@ describe("applyGovernance rule 3, exempt", () => {
   it("does not exempt a finding in a file the record does not name", () => {
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
+
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [{ ...noClassInB, file: fileB.value }],
-        records: [{ ...locatedNoClassInA, file: fileA.value }],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }).findings,
-    ).toEqual([{ ...noClassInB, file: fileB.value }]);
+
+    const governed = applyGovernance({
+      findings: [{ ...noClassInB, file: fileB.value }],
+      records: [{ ...locatedNoClassInA, file: fileA.value }],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed.findings).toEqual([{ ...noClassInB, file: fileB.value }]);
   });
 
   it("does not exempt a finding of a clause the record does not name", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [{ ...noClassInA, file: fileA.value }],
-        records: [{ ...locatedNoForOfInA, file: fileA.value }],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }).findings,
-    ).toEqual([{ ...noClassInA, file: fileA.value }]);
+
+    const governed = applyGovernance({
+      findings: [{ ...noClassInA, file: fileA.value }],
+      records: [{ ...locatedNoForOfInA, file: fileA.value }],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed.findings).toEqual([{ ...noClassInA, file: fileA.value }]);
   });
 
   it("does not exempt a shared clause's finding by a named rule set's record of the same discipline and clause", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [{ ...noClassInA, file: fileA.value }],
-        records: [{ ...carvedProbeNoClassInA, file: fileA.value }],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }).findings,
-    ).toEqual([{ ...noClassInA, file: fileA.value }]);
+
+    const governed = applyGovernance({
+      findings: [{ ...noClassInA, file: fileA.value }],
+      records: [{ ...carvedProbeNoClassInA, file: fileA.value }],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed.findings).toEqual([{ ...noClassInA, file: fileA.value }]);
   });
 });
 
@@ -378,6 +387,7 @@ describe("applyGovernance rule 1, forfeit", () => {
   it("forfeits a file carve-out whose file was touched, and it exempts nothing", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [{ ...carvedNoClassInA, file: fileA.value }],
@@ -395,6 +405,7 @@ describe("applyGovernance rule 1, forfeit", () => {
   it("does not forfeit an authorised location whose file was touched", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [{ ...locatedNoClassInA, file: fileA.value }],
@@ -416,6 +427,7 @@ describe("applyGovernance rule 1, forfeit", () => {
   it("does not forfeit a clause-wide carve-out when a file it covers was touched", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [carvedNoClassEverywhere],
@@ -432,6 +444,7 @@ describe("applyGovernance rule 1, forfeit", () => {
   it("forfeits nothing when the touched set is unmeasured, so the file carve-out still exempts", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [{ ...carvedNoClassInA, file: fileA.value }],
@@ -455,6 +468,7 @@ describe("applyGovernance rule 1, forfeiture assessed elsewhere", () => {
   it("forfeits nothing when the touched set is measured elsewhere, so the file carve-out still exempts", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [{ ...carvedNoClassInA, file: fileA.value }],
@@ -476,6 +490,7 @@ describe("applyGovernance rule 1, forfeiture assessed elsewhere", () => {
   it("forfeits nothing when the touched set is left to a later change, so the file carve-out still exempts", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [{ ...carvedNoClassInA, file: fileA.value }],
@@ -540,6 +555,7 @@ describe("applyGovernance rule 2, doubly held", () => {
   it("does not list a pair whose file carve-out was forfeited, and the authorised location exempts", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [
@@ -569,6 +585,7 @@ describe("applyGovernance rule 4, stale", () => {
     assert(fileB.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInB, file: fileB.value }],
       records: [{ ...locatedNoClassInA, file: fileA.value }],
@@ -584,27 +601,28 @@ describe("applyGovernance rule 4, stale", () => {
   });
 
   it("lists an uncredited clause-wide carve-out", () => {
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [carvedNoClassEverywhere],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }).stale,
-    ).toEqual([carvedNoClassEverywhere]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [carvedNoClassEverywhere],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed.stale).toEqual([carvedNoClassEverywhere]);
   });
 
   it("does not list a forfeited record as stale", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...carvedNoClassInA, file: fileA.value }],
-        touched: { measured: "yes", paths: new Set([fileA.value]) },
-        runs: [quietWalker],
-      }).stale,
-    ).toEqual([]);
+
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...carvedNoClassInA, file: fileA.value }],
+      touched: { measured: "yes", paths: new Set([fileA.value]) },
+      runs: [quietWalker],
+    });
+
+    expect(governed.stale).toEqual([]);
   });
 });
 
@@ -612,115 +630,117 @@ describe("applyGovernance rule 4, records credited by a native exception they ho
   it("does not list a file record as stale when it holds an inline disable and no finding", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...carvedNoClassInA, file: fileA.value }],
-        touched: nothingTouched,
-        runs: [inlineRun({ nativeExceptions: [{ ...expectationInA, file: fileA.value }] })],
-      }).stale,
-    ).toEqual([]);
+
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...carvedNoClassInA, file: fileA.value }],
+      touched: nothingTouched,
+      runs: [inlineRun({ nativeExceptions: [{ ...expectationInA, file: fileA.value }] })],
+    });
+
+    expect(governed.stale).toEqual([]);
   });
 
   it("does not list a record as stale when it holds a coverable native exception and no finding", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...locatedNoClassInA, file: fileA.value, mechanism: eslint }],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
-            coverableKinds: ["config-override"],
-          },
-        ],
-      }).stale,
-    ).toEqual([]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...locatedNoClassInA, file: fileA.value, mechanism: eslint }],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
+          coverableKinds: ["config-override"],
+        },
+      ],
+    });
+
+    expect(governed.stale).toEqual([]);
   });
 
   it("lists a record as stale when the native exception it matches is of a kind its run does not make coverable", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...carvedNoClassInA, file: fileA.value }],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: audit,
-            nativeExceptions: [{ ...expectationInA, file: fileA.value }],
-            coverableKinds: [],
-          },
-        ],
-      }).stale,
-    ).toEqual([{ ...carvedNoClassInA, file: fileA.value }]);
+
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...carvedNoClassInA, file: fileA.value }],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: audit,
+          nativeExceptions: [{ ...expectationInA, file: fileA.value }],
+          coverableKinds: [],
+        },
+      ],
+    });
+
+    expect(governed.stale).toEqual([{ ...carvedNoClassInA, file: fileA.value }]);
   });
 });
 
 describe("applyGovernance rule 5, unrecorded", () => {
   it("lists nothing when no run reports a native exception", () => {
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [],
-        touched: nothingTouched,
-        runs: [quietWalker, { mechanism: eslint, nativeExceptions: [], coverableKinds: [] }],
-      }).unrecorded,
-    ).toEqual([]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [],
+      touched: nothingTouched,
+      runs: [quietWalker, { mechanism: eslint, nativeExceptions: [], coverableKinds: [] }],
+    });
+
+    expect(governed.unrecorded).toEqual([]);
   });
 
   it("records a native exception of a coverable kind that an authorised location naming its clause and file matches", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...locatedNoClassInA, file: fileA.value, mechanism: eslint }],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
-            coverableKinds: ["config-override"],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...locatedNoClassInA, file: fileA.value, mechanism: eslint }],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
+          coverableKinds: ["config-override"],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([]);
   });
 
   it("lists, attributed to its mechanism, a native exception of a kind its run does not make coverable", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...locatedNoClassInA, file: fileA.value, mechanism: eslint }],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [
-              {
-                kind: "inline-disable",
-                clause: noClass,
-                file: fileA.value,
-                line: 7,
-                text: "// eslint-disable-line no-class",
-                reach: "one-clause",
-              },
-            ],
-            coverableKinds: ["config-override"],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...locatedNoClassInA, file: fileA.value, mechanism: eslint }],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [
+            {
+              kind: "inline-disable",
+              clause: noClass,
+              file: fileA.value,
+              line: 7,
+              text: "// eslint-disable-line no-class",
+              reach: "one-clause",
+            },
+          ],
+          coverableKinds: ["config-override"],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
       {
         kind: "inline-disable",
         clause: noClass,
@@ -737,177 +757,195 @@ describe("applyGovernance rule 5, unrecorded", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
-            coverableKinds: ["config-override"],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([{ kind: "config-override", clause: noClass, file: fileA.value, mechanism: eslint }]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
+          coverableKinds: ["config-override"],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { kind: "config-override", clause: noClass, file: fileA.value, mechanism: eslint },
+    ]);
   });
 
   it("lists a native exception whose matching record names another file", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...locatedNoClassInA, file: fileA.value, mechanism: eslint }],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileB.value }],
-            coverableKinds: ["config-override"],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([{ kind: "config-override", clause: noClass, file: fileB.value, mechanism: eslint }]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...locatedNoClassInA, file: fileA.value, mechanism: eslint }],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileB.value }],
+          coverableKinds: ["config-override"],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { kind: "config-override", clause: noClass, file: fileB.value, mechanism: eslint },
+    ]);
   });
 
   it("lists a native exception whose kind only another run makes coverable", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...locatedNoClassInA, file: fileA.value }],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [],
-            coverableKinds: ["config-override"],
-          },
-          {
-            mechanism: audit,
-            nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
-            coverableKinds: [],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([{ kind: "config-override", clause: noClass, file: fileA.value, mechanism: audit }]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...locatedNoClassInA, file: fileA.value }],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [],
+          coverableKinds: ["config-override"],
+        },
+        {
+          mechanism: audit,
+          nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
+          coverableKinds: [],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { kind: "config-override", clause: noClass, file: fileA.value, mechanism: audit },
+    ]);
   });
 
   it("lists a native exception that only a forfeited file carve-out matches, since the forfeited record no longer holds it", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...carvedNoClassInA, file: fileA.value, mechanism: eslint }],
-        touched: { measured: "yes", paths: new Set([fileA.value]) },
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
-            coverableKinds: ["config-override"],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([{ kind: "config-override", clause: noClass, file: fileA.value, mechanism: eslint }]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...carvedNoClassInA, file: fileA.value, mechanism: eslint }],
+      touched: { measured: "yes", paths: new Set([fileA.value]) },
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
+          coverableKinds: ["config-override"],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { kind: "config-override", clause: noClass, file: fileA.value, mechanism: eslint },
+    ]);
   });
 
   it("records a native exception in any file that a clause-wide carve-out matches", () => {
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
-    const eslintSuppressionsFile = createRepoPath(SUPPRESSIONS);
+
+    const eslintSuppressionsFile = createRepoPath("eslint-suppressions.json");
     assert(eslintSuppressionsFile.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...carvedNoClassEverywhere, mechanism: eslint }],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [
-              {
-                kind: "suppression-entry",
-                clause: noClass,
-                file: fileB.value,
-                location: eslintSuppressionsFile.value,
-              },
-            ],
-            coverableKinds: ["suppression-entry"],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...carvedNoClassEverywhere, mechanism: eslint }],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [
+            {
+              kind: "suppression-entry",
+              clause: noClass,
+              file: fileB.value,
+              location: eslintSuppressionsFile.value,
+            },
+          ],
+          coverableKinds: ["suppression-entry"],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([]);
   });
 
   it("lists a command-line option that a file carve-out on its location matches, even where its run makes the kind coverable", () => {
     const packageJson = createRepoPath(PACKAGE_JSON);
     assert(packageJson.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...carvedNoClassInA, mechanism: eslint, file: packageJson.value }],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [{ ...scriptRuleOff, location: packageJson.value }],
-            coverableKinds: ["command-line-option"],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([{ ...scriptRuleOff, location: packageJson.value, mechanism: eslint }]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...carvedNoClassInA, mechanism: eslint, file: packageJson.value }],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [{ ...scriptRuleOff, location: packageJson.value }],
+          coverableKinds: ["command-line-option"],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { ...scriptRuleOff, location: packageJson.value, mechanism: eslint },
+    ]);
   });
 
   it("lists a command-line option that a clause-wide carve-out matches, even where its run makes the kind coverable", () => {
     const packageJson = createRepoPath(PACKAGE_JSON);
     assert(packageJson.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...carvedNoClassEverywhere, mechanism: eslint }],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [{ ...scriptRuleOff, location: packageJson.value }],
-            coverableKinds: ["command-line-option"],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([{ ...scriptRuleOff, location: packageJson.value, mechanism: eslint }]);
+
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...carvedNoClassEverywhere, mechanism: eslint }],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [{ ...scriptRuleOff, location: packageJson.value }],
+          coverableKinds: ["command-line-option"],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { ...scriptRuleOff, location: packageJson.value, mechanism: eslint },
+    ]);
   });
 
   it("lists a native exception that hides no finding", () => {
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
+
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [{ ...noClassInB, file: fileB.value }],
-        records: [],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [{ kind: "ignore", clause: noClass, file: fileA.value }],
-            coverableKinds: [],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([{ kind: "ignore", clause: noClass, file: fileA.value, mechanism: eslint }]);
+    const governed = applyGovernance({
+      findings: [{ ...noClassInB, file: fileB.value }],
+      records: [],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [{ kind: "ignore", clause: noClass, file: fileA.value }],
+          coverableKinds: [],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { kind: "ignore", clause: noClass, file: fileA.value, mechanism: eslint },
+    ]);
   });
 });
 
@@ -915,6 +953,7 @@ describe("applyGovernance rule 5, inline disables a file record holds", () => {
   it("records an inline disable that a file carve-out on its clause and file holds", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [],
       records: [{ ...carvedNoClassInA, file: fileA.value }],
@@ -928,6 +967,7 @@ describe("applyGovernance rule 5, inline disables a file record holds", () => {
   it("records an inline disable that an authorised location on its clause and file holds", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [],
       records: [{ ...locatedNoClassInA, file: fileA.value }],
@@ -941,44 +981,48 @@ describe("applyGovernance rule 5, inline disables a file record holds", () => {
   it("records an inline disable naming no rule once a file record holds it for each clause it escapes", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [
-          { ...carvedNoClassInA, file: fileA.value },
-          { ...carvedNoClassInA, file: fileA.value, clause: noForOf },
-        ],
-        touched: nothingTouched,
-        runs: [
-          inlineRun({
-            nativeExceptions: [
-              { ...bareDisableInA, file: fileA.value },
-              { ...bareDisableInA, file: fileA.value, clause: noForOf },
-            ],
-          }),
-        ],
-      }).unrecorded,
-    ).toEqual([]);
+
+    const governed = applyGovernance({
+      findings: [],
+      records: [
+        { ...carvedNoClassInA, file: fileA.value },
+        { ...carvedNoClassInA, file: fileA.value, clause: noForOf },
+      ],
+      touched: nothingTouched,
+      runs: [
+        inlineRun({
+          nativeExceptions: [
+            { ...bareDisableInA, file: fileA.value },
+            { ...bareDisableInA, file: fileA.value, clause: noForOf },
+          ],
+        }),
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([]);
   });
 
   it("lists an inline disable naming no rule for each clause it escapes that no file record holds", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...carvedNoClassInA, file: fileA.value }],
-        touched: nothingTouched,
-        runs: [
-          inlineRun({
-            nativeExceptions: [
-              { ...bareDisableInA, file: fileA.value },
-              { ...bareDisableInA, file: fileA.value, clause: noForOf },
-            ],
-          }),
-        ],
-      }).unrecorded,
-    ).toEqual([{ ...bareDisableInA, file: fileA.value, clause: noForOf, mechanism: audit }]);
+
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...carvedNoClassInA, file: fileA.value }],
+      touched: nothingTouched,
+      runs: [
+        inlineRun({
+          nativeExceptions: [
+            { ...bareDisableInA, file: fileA.value },
+            { ...bareDisableInA, file: fileA.value, clause: noForOf },
+          ],
+        }),
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { ...bareDisableInA, file: fileA.value, clause: noForOf, mechanism: audit },
+    ]);
   });
 });
 
@@ -986,6 +1030,7 @@ describe("applyGovernance rule 5, inline disables no file record holds", () => {
   it("lists an inline disable that only a clause-wide carve-out matches, and lists that carve-out as stale", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [],
       records: [carvedNoClassEverywhere],
@@ -1003,30 +1048,36 @@ describe("applyGovernance rule 5, inline disables no file record holds", () => {
   it("lists an inline disable whose file record names another file", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...carvedNoClassInA, file: fileB.value }],
-        touched: nothingTouched,
-        runs: [inlineRun({ nativeExceptions: [{ ...expectationInA, file: fileA.value }] })],
-      }).unrecorded,
-    ).toEqual([{ ...expectationInA, file: fileA.value, mechanism: audit }]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...carvedNoClassInA, file: fileB.value }],
+      touched: nothingTouched,
+      runs: [inlineRun({ nativeExceptions: [{ ...expectationInA, file: fileA.value }] })],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { ...expectationInA, file: fileA.value, mechanism: audit },
+    ]);
   });
 
   it("lists an inline disable whose file record names another clause", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...carvedNoClassInA, file: fileA.value, clause: noForOf }],
-        touched: nothingTouched,
-        runs: [inlineRun({ nativeExceptions: [{ ...expectationInA, file: fileA.value }] })],
-      }).unrecorded,
-    ).toEqual([{ ...expectationInA, file: fileA.value, mechanism: audit }]);
+
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...carvedNoClassInA, file: fileA.value, clause: noForOf }],
+      touched: nothingTouched,
+      runs: [inlineRun({ nativeExceptions: [{ ...expectationInA, file: fileA.value }] })],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { ...expectationInA, file: fileA.value, mechanism: audit },
+    ]);
   });
 });
 
@@ -1034,6 +1085,7 @@ describe("applyGovernance rule 5, an inline disable added after adoption", () =>
   it("fails the run as unrecorded when the file has no record", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [],
@@ -1051,6 +1103,7 @@ describe("applyGovernance rule 5, an inline disable added after adoption", () =>
   it("fails the run as forfeited when the file is carved out, and lists every directive the forfeited carve-out held", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
+
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [{ ...carvedNoClassInA, file: fileA.value }],
@@ -1110,20 +1163,22 @@ describe("applyGovernance rule 5, mechanism", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [{ ...locatedNoClassInA, file: fileA.value }],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
-            coverableKinds: ["config-override"],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([{ kind: "config-override", clause: noClass, file: fileA.value, mechanism: eslint }]);
+    const governed = applyGovernance({
+      findings: [],
+      records: [{ ...locatedNoClassInA, file: fileA.value }],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [{ kind: "config-override", clause: noClass, file: fileA.value }],
+          coverableKinds: ["config-override"],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
+      { kind: "config-override", clause: noClass, file: fileA.value, mechanism: eslint },
+    ]);
   });
 });
 
@@ -1131,18 +1186,19 @@ describe("applyGovernance order", () => {
   it("keeps stale records in the records' order", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [
-          { ...locatedNoForOfInA, file: fileA.value },
-          carvedNoClassEverywhere,
-          { ...locatedNoClassInA, file: fileA.value },
-        ],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }).stale,
-    ).toEqual([
+
+    const governed = applyGovernance({
+      findings: [],
+      records: [
+        { ...locatedNoForOfInA, file: fileA.value },
+        carvedNoClassEverywhere,
+        { ...locatedNoClassInA, file: fileA.value },
+      ],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed.stale).toEqual([
       { ...locatedNoForOfInA, file: fileA.value },
       carvedNoClassEverywhere,
       { ...locatedNoClassInA, file: fileA.value },
@@ -1152,17 +1208,18 @@ describe("applyGovernance order", () => {
   it("keeps forfeited records in the records' order", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [
-          { ...carvedProbeNoClassInA, file: fileA.value },
-          { ...carvedNoClassInA, file: fileA.value },
-        ],
-        touched: { measured: "yes", paths: new Set([fileA.value]) },
-        runs: [quietWalker],
-      }).forfeited,
-    ).toEqual([
+
+    const governed = applyGovernance({
+      findings: [],
+      records: [
+        { ...carvedProbeNoClassInA, file: fileA.value },
+        { ...carvedNoClassInA, file: fileA.value },
+      ],
+      touched: { measured: "yes", paths: new Set([fileA.value]) },
+      runs: [quietWalker],
+    });
+
+    expect(governed.forfeited).toEqual([
       { ...carvedProbeNoClassInA, file: fileA.value },
       { ...carvedNoClassInA, file: fileA.value },
     ]);
@@ -1172,19 +1229,19 @@ describe("applyGovernance order", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [
-          { ...locatedNoForOfInA, file: fileA.value },
-          { ...carvedNoClassInA, file: fileA.value, clause: noForOf },
-          { ...locatedNoClassInA, file: fileA.value },
-          { ...carvedNoClassInA, file: fileA.value },
-        ],
-        touched: nothingTouched,
-        runs: [quietWalker],
-      }).doublyHeld,
-    ).toEqual([
+    const governed = applyGovernance({
+      findings: [],
+      records: [
+        { ...locatedNoForOfInA, file: fileA.value },
+        { ...carvedNoClassInA, file: fileA.value, clause: noForOf },
+        { ...locatedNoClassInA, file: fileA.value },
+        { ...carvedNoClassInA, file: fileA.value },
+      ],
+      touched: nothingTouched,
+      runs: [quietWalker],
+    });
+
+    expect(governed.doublyHeld).toEqual([
       { clause: noForOf, file: fileA.value, mechanism: audit },
       { clause: noClass, file: fileA.value, mechanism: audit },
     ]);
@@ -1193,31 +1250,32 @@ describe("applyGovernance order", () => {
   it("keeps unrecorded native exceptions in the runs' order, then each run's own order", () => {
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
+
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    expect(
-      applyGovernance({
-        findings: [],
-        records: [],
-        touched: nothingTouched,
-        runs: [
-          {
-            mechanism: eslint,
-            nativeExceptions: [
-              { kind: "ignore", clause: noClass, file: fileB.value },
-              { kind: "ignore", clause: noClass, file: fileA.value },
-            ],
-            coverableKinds: [],
-          },
-          {
-            mechanism: audit,
-            nativeExceptions: [{ kind: "ignore", clause: noForOf, file: fileA.value }],
-            coverableKinds: [],
-          },
-        ],
-      }).unrecorded,
-    ).toEqual([
+    const governed = applyGovernance({
+      findings: [],
+      records: [],
+      touched: nothingTouched,
+      runs: [
+        {
+          mechanism: eslint,
+          nativeExceptions: [
+            { kind: "ignore", clause: noClass, file: fileB.value },
+            { kind: "ignore", clause: noClass, file: fileA.value },
+          ],
+          coverableKinds: [],
+        },
+        {
+          mechanism: audit,
+          nativeExceptions: [{ kind: "ignore", clause: noForOf, file: fileA.value }],
+          coverableKinds: [],
+        },
+      ],
+    });
+
+    expect(governed.unrecorded).toEqual([
       { kind: "ignore", clause: noClass, file: fileB.value, mechanism: eslint },
       { kind: "ignore", clause: noClass, file: fileA.value, mechanism: eslint },
       { kind: "ignore", clause: noForOf, file: fileA.value, mechanism: audit },

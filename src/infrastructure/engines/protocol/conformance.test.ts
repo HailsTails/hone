@@ -65,6 +65,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const noClass = createRepoPath("src/no-class.ts");
     assert(noClass.outcome === "ok");
+
     const conformance = await createConformance({
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
@@ -99,12 +100,14 @@ describe("namedCheckConformance", () => {
     const run = vi.fn();
     const cases = createCases({ twoClasses: twoClasses.value, noClass: noClass.value });
     const engine = { ...runner, run };
+
     const conformance = await createConformance({
       runner: engine,
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
       noClass: noClass.value,
     });
+
     expect({
       conformance,
       conformCalls: vi.mocked(runner.conform).mock.calls,
@@ -123,6 +126,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const noClass = createRepoPath("src/no-class.ts");
     assert(noClass.outcome === "ok");
+
     const conformance = await createConformance({
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
@@ -146,6 +150,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const noClass = createRepoPath("src/no-class.ts");
     assert(noClass.outcome === "ok");
+
     const conformance = await createConformance({
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
@@ -169,6 +174,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const noClass = createRepoPath("src/no-class.ts");
     assert(noClass.outcome === "ok");
+
     const conformance = await createConformance({
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
@@ -202,6 +208,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const noClass = createRepoPath("src/no-class.ts");
     assert(noClass.outcome === "ok");
+
     const conformance = await createConformance({
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
@@ -234,6 +241,7 @@ describe("namedCheckConformance", () => {
     const twoClasses = createRepoPath("src/two-classes.ts");
     assert(twoClasses.outcome === "ok");
     const classBinding: CheckBinding = { ...CLASS_BINDING, edition: firstEdition.value };
+
     const conformance = await namedCheckConformance({
       binding: classBinding,
       cases: [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value, expectedLines: [3, 1, 3] }],
@@ -263,6 +271,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const noClass = createRepoPath("src/no-class.ts");
     assert(noClass.outcome === "ok");
+
     const conformance = await createConformance({
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
@@ -289,6 +298,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const noClass = createRepoPath("src/no-class.ts");
     assert(noClass.outcome === "ok");
+
     const conformance = await createConformance({
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
@@ -319,6 +329,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const noClass = createRepoPath("src/no-class.ts");
     assert(noClass.outcome === "ok");
+
     const conformance = await createConformance({
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
@@ -349,6 +360,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const noClass = createRepoPath("src/no-class.ts");
     assert(noClass.outcome === "ok");
+
     const conformance = await createConformance({
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
@@ -382,6 +394,7 @@ describe("namedCheckConformance", () => {
       ...conformingWith({ outcome: "ok", value: [] }),
       conform: vi.fn<RunnerCall>().mockThrow(new Error("the runner threw")),
     };
+
     const conformance = await createConformance({
       runner,
       edition: firstEdition.value,
@@ -409,6 +422,7 @@ describe("namedCheckConformance", () => {
       ...conformingWith({ outcome: "ok", value: [] }),
       conform: vi.fn<RunnerCall>().mockRejectedValue(new Error("the runner rejected")),
     };
+
     const conformance = await createConformance({
       runner,
       edition: firstEdition.value,
@@ -432,6 +446,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const noClass = createRepoPath("src/no-class.ts");
     assert(noClass.outcome === "ok");
+
     const conformance = await createConformance({
       edition: firstEdition.value,
       twoClasses: twoClasses.value,
