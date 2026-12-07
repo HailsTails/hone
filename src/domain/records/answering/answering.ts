@@ -7,6 +7,7 @@ import type {
 import type { CheckEngines, HeldCheck } from "../../language-layer/rule-content.ts";
 import { SPECIFICS, type Specific } from "../../language-layer/specifics.ts";
 import type { Check, SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
+import { exclusionOf } from "../../repository/exclusion.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
@@ -217,10 +218,15 @@ const paidDebts = (request: {
 const mapTouchedSetToForfeitedRecords = (request: {
   readonly records: readonly PlacedRecord[];
   readonly touched: TouchedSet;
+  readonly measurements: Pick<RunMeasurements, "nestedRepositories">;
 }): readonly PlacedRecord[] =>
   request.records.filter(
     (placed) =>
       placed.record.kind === "debt" &&
+      exclusionOf({
+        path: placed.record.file,
+        excluded: request.measurements.nestedRepositories,
+      }) === "checked" &&
       mapTouchedSetToDebtForfeiture({ touched: request.touched, file: placed.record.file }) ===
         "forfeits",
   );

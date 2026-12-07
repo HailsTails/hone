@@ -61,6 +61,7 @@ describe("createDebtCounts", () => {
           },
         ],
         tracked: [order],
+        nestedRepositories: [],
         excluded: [],
       },
     });
@@ -104,6 +105,7 @@ describe("createDebtCounts", () => {
           },
         ],
         tracked: [order],
+        nestedRepositories: [],
         excluded: [],
       },
     });
@@ -143,6 +145,7 @@ describe("createDebtCounts", () => {
           },
         ],
         tracked: [order],
+        nestedRepositories: [],
         excluded: [],
       },
     });

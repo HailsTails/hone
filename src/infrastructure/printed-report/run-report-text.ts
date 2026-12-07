@@ -23,6 +23,7 @@ import {
   unrecordedLines,
 } from "./findings/finding-lines.ts";
 import { misnamedLine } from "./misnamed-lines.ts";
+import { mapNestedRepositoryToLine } from "./nested-repository-lines.ts";
 import {
   forfeitedLine,
   lackingBindingLine,
@@ -38,7 +39,7 @@ import {
   settingsNoteLine,
   unmeasuredLine,
 } from "./run-state-lines.ts";
-import { mapNestedRepositoryToLine, mapStaleExcludeToLine } from "./settings/exclude-lines.ts";
+import { mapStaleExcludeToLine } from "./settings/exclude-lines.ts";
 import { symptomLine } from "./symptoms/symptom-lines.ts";
 
 export type RunReportRequest = PruneCommand & {
