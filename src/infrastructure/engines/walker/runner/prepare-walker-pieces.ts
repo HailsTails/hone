@@ -58,7 +58,7 @@ const walkerPreparationResultSchema = runnerResultSchema({
   value: loadedPreparedWalkerCheckSchema,
 });
 
-const pieceInvalid = (request: {
+const createPieceInvalidFailure = (request: {
   readonly pieceRoot: string;
   readonly detail: string;
 }): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
@@ -75,7 +75,7 @@ type ImplementationGroup = {
   readonly bindings: readonly CheckBinding[];
 };
 
-const groupsByImplementation = (request: {
+const createImplementationGroups = (request: {
   readonly selected: readonly SelectedWalkerBinding[];
 }): readonly ImplementationGroup[] =>
   request.selected
@@ -99,14 +99,14 @@ const mapGroupToLayers = (request: {
     ? { layers: request.layers }
     : {};
 
-const acceptedPreparation = (request: {
+const mapReturnedToPreparedPiece = (request: {
   readonly returned: unknown;
   readonly selected: SelectedWalkerBinding;
   readonly bindings: readonly CheckBinding[];
 }): PreparedWalkerPieceResult => {
   const parsed = walkerPreparationResultSchema.safeParse(request.returned);
   if (!parsed.success) {
-    return pieceInvalid({
+    return createPieceInvalidFailure({
       pieceRoot: request.selected.binding.pieceRoot,
       detail: parsed.error.message,
     });
@@ -124,7 +124,7 @@ const acceptedPreparation = (request: {
   };
 };
 
-const acceptedModule = (request: {
+const mapLoadedModuleToPreparedPiece = (request: {
   readonly loaded: ModuleLoad;
   readonly selected: SelectedWalkerBinding;
   readonly bindings: readonly CheckBinding[];
@@ -133,20 +133,20 @@ const acceptedModule = (request: {
   readonly layers: readonly Layer[];
 }): PreparedWalkerPieceResult => {
   if (request.loaded.outcome === "failed") {
-    return pieceInvalid({
+    return createPieceInvalidFailure({
       pieceRoot: request.selected.binding.pieceRoot,
       detail: request.loaded.error.detail,
     });
   }
   const parsed = registeredWalkerPieceModuleSchema.safeParse(request.loaded.value);
   if (!parsed.success) {
-    return pieceInvalid({
+    return createPieceInvalidFailure({
       pieceRoot: request.selected.binding.pieceRoot,
       detail: parsed.error.message,
     });
   }
   try {
-    return acceptedPreparation({
+    return mapReturnedToPreparedPiece({
       returned: parsed.data.check.prepare({
         bindings: request.bindings,
         repository: request.repository,
@@ -157,7 +157,7 @@ const acceptedModule = (request: {
       bindings: request.bindings,
     });
   } catch (thrown) {
-    return pieceInvalid({
+    return createPieceInvalidFailure({
       pieceRoot: request.selected.binding.pieceRoot,
       detail: thrown instanceof Error ? thrown.message : String(thrown),
     });
@@ -170,7 +170,7 @@ const loadModule = (request: {
 }): Promise<PreparedWalkerPieceResult> => {
   const { selected, bindings } = request.group;
   return request.preparation.modules.load({ path: selected.modulePath }).then((loaded) =>
-    acceptedModule({
+    mapLoadedModuleToPreparedPiece({
       loaded,
       selected,
       bindings,
@@ -201,5 +201,5 @@ export const prepareWalkerPieces = (
   request: PrepareWalkerPiecesRequest,
 ): Promise<PrepareWalkerPiecesResult> =>
   Promise.all(
-    groupsByImplementation(request).map((group) => loadModule({ group, preparation: request })),
+    createImplementationGroups(request).map((group) => loadModule({ group, preparation: request })),
   ).then((preparations) => collectPreparations({ preparations }));
