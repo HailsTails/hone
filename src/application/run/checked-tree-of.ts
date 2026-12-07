@@ -46,24 +46,27 @@ export const checkedTreeOf = (request: TreeRequest): Result<CheckedTreeReading, 
       error: { kind: "git-failed", detail: `${listed.error.command}: ${listed.error.detail}` },
     };
   }
-  const nestedRepositories = createNestedRepositories({ tracked: listed.value });
-  const tracked = listed.value
+  const included = listed.value.filter(
+    (trackedPath) => exclusionOf({ path: trackedPath, excluded: request.excluded }) === "checked",
+  );
+  const nestedRepositories = createNestedRepositories({ tracked: included });
+  const tracked = included
     .filter(
       (trackedPath) =>
-        exclusionOf({
-          path: trackedPath,
-          excluded: [...request.excluded, ...nestedRepositories],
-        }) === "checked",
+        exclusionOf({ path: trackedPath, excluded: nestedRepositories }) === "checked",
     )
     .filter((trackedPath) => presenceOf({ ...request, trackedPath }) === "present");
-  const untracked = request.eslintConfigRoots.find(
+  const declaredConfigRoots = request.eslintConfigRoots.filter(
+    (folder) => exclusionOf({ path: folder, excluded: nestedRepositories }) === "checked",
+  );
+  const untracked = declaredConfigRoots.find(
     (folder) => trackedFolderOf({ folder, tracked }) === "untracked",
   );
   return untracked === undefined
     ? {
         outcome: "ok",
         value: {
-          tree: { tracked, declaredConfigRoots: request.eslintConfigRoots },
+          tree: { tracked, declaredConfigRoots },
           unmatchedExcludes: createUnmatchedExcludes({
             excluded: request.excluded,
             tracked: listed.value,

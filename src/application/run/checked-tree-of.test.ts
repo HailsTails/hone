@@ -68,6 +68,7 @@ describe("checkedTreeOf", () => {
       value: {
         tree: { tracked: [A, WEB_X], declaredConfigRoots: [PACKAGES_WEB] },
         unmatchedExcludes: [],
+        nestedRepositories: [],
       },
     });
   });
@@ -88,7 +89,11 @@ describe("checkedTreeOf", () => {
 
     expect(checkedTree).toEqual({
       outcome: "ok",
-      value: { tree: { tracked: [A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+      value: {
+        tree: { tracked: [A], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        nestedRepositories: [],
+      },
     });
     expect(join.mock.calls).toEqual([[{ segments: [repo.value, A] }]]);
     expect(exists.mock.calls).toEqual([[{ path: "/repo/src/a.ts" }]]);
@@ -111,7 +116,11 @@ describe("checkedTreeOf", () => {
 
     expect(checkedTree).toEqual({
       outcome: "ok",
-      value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
+      value: {
+        tree: { tracked: [], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        nestedRepositories: [],
+      },
     });
   });
 
@@ -133,7 +142,11 @@ describe("checkedTreeOf", () => {
 
     expect(tree).toEqual({
       outcome: "ok",
-      value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [PACKAGES_WEB] },
+      value: {
+        tree: { tracked: [], declaredConfigRoots: [] },
+        unmatchedExcludes: [PACKAGES_WEB],
+        nestedRepositories: [],
+      },
     });
   });
 
@@ -158,6 +171,66 @@ describe("checkedTreeOf", () => {
     expect(checkedTree).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", detail: "git ls-files: not a repository" },
+    });
+  });
+
+  it("leaves out every file of a folder that tracks its own hone.config.json, and names the folder", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      tracked: [A, repoPathOf("packages/web/hone.config.json"), WEB_X],
+      excluded: [],
+      roots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [A], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        nestedRepositories: [PACKAGES_WEB],
+      },
+    });
+  });
+
+  it("leaves out a declared config root in a folder that tracks its own hone.config.json", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      tracked: [A, repoPathOf("packages/web/hone.config.json"), WEB_X],
+      excluded: [],
+      roots: [PACKAGES_WEB],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [A], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        nestedRepositories: [PACKAGES_WEB],
+      },
+    });
+  });
+
+  it("names no folder whose hone.config.json the settings exclude", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      tracked: [A, repoPathOf("dist/hone.config.json"), DIST_B],
+      excluded: [DIST],
+      roots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [A], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        nestedRepositories: [],
+      },
     });
   });
 
