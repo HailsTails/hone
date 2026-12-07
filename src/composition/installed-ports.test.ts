@@ -490,7 +490,7 @@ describe("createToolPorts", () => {
         eslintProjectionKind: "mjs",
       },
       records: { records: [] },
-      tree: { tracked: [], declaredConfigRoots: [] },
+      tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
       checks: [],
     };
 
@@ -511,7 +511,7 @@ describe("createToolPorts", () => {
     });
     expect(node.measurementExecution.run).toHaveBeenCalledExactlyOnceWith({
       arguments: ["/install/src/measure-engines.process.js", "/install", "/repo"],
-      input: '{"tracked":[],"declaredConfigRoots":[]}',
+      input: '{"tracked":[],"excluded":[],"declaredConfigRoots":[]}',
     });
   });
 });
