@@ -389,13 +389,7 @@ describe("createNamedVersionOneEnginePass", () => {
     const run = vi
       .fn<LoadedEngine["run"]>()
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
-    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
-      outcome: "ok",
-      value: {
-        run,
-        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
-      },
-    });
+    const loaded: LoadedEngine = { run, project: async () => ({ outcome: "ok", value: [] }) };
     const pass = createNamedVersionOneEnginePass({
       ...INPUT,
       repoRoot,
@@ -411,7 +405,7 @@ describe("createNamedVersionOneEnginePass", () => {
       },
       readPiece: () => ({ outcome: "ok", value: createWalkerPiece(firstEdition.value) }),
       checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
-      engine: { load },
+      engine: { load: async () => ({ outcome: "ok", value: loaded }) },
     });
 
     await pass.findingsFor({ records: [] });

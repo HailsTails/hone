@@ -747,11 +747,10 @@ describe("readNamedSettings", () => {
       forms: [],
       findingSpecifics: [],
     };
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
+    const loopsPiece = createLoopsPiece({ first, second });
     const acmeLoops: ListedAddress = { ruleSet: ACME, check: "loop-keyword#team-loops" };
     const sources = {
       ...createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
@@ -809,6 +808,7 @@ describe("readNamedSettings", () => {
   it("refuses a team check whose address is also one of Hone's checks, naming both rule sets", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
+    const acmeLoops: ListedAddress = { ruleSet: ACME, check: "loop-keyword#loops" };
     const acmeLoopsCheck = {
       name: "loops",
       symptom: { ruleSet: ACME, name: "loop-keyword" },
@@ -817,11 +817,10 @@ describe("readNamedSettings", () => {
       forms: [],
       findingSpecifics: [],
     };
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
+    const loopsPiece = createLoopsPiece({ first, second });
     const sources = {
       ...createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
       catalogue: vi
@@ -850,10 +849,7 @@ describe("readNamedSettings", () => {
         ruleSets: [{ name: ACME.name, location: { location: "repo-root" } }],
         checks: [
           { address: LOOPS_ADDRESS, state: { state: "run", engine: "walker" } },
-          {
-            address: { ruleSet: ACME, check: "loop-keyword#loops" },
-            state: { state: "run", engine: "walker" },
-          },
+          { address: acmeLoops, state: { state: "run", engine: "walker" } },
         ],
         checkSettings: [],
       },

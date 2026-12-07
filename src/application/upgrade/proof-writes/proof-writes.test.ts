@@ -32,8 +32,6 @@ const PACKAGE_CONFIG = "/repo/packages/a/eslint.config.mjs";
 
 const PROJECTION_FILE = "/repo/hone.eslint.mjs";
 
-const PREVIOUS_PROJECTION = "/repo/hone.eslint.ts";
-
 const ORIGINAL_CONFIG = "original config";
 
 const createWritten = (paths: {
@@ -518,7 +516,7 @@ describe("restoredAfterRefusal", () => {
 describe("writtenProofFiles", () => {
   it("applies projection removals after writes and records both for rollback", () => {
     const built = everyOk({
-      entries: [REPO, PROJECTION_FILE, PREVIOUS_PROJECTION] as const,
+      entries: [REPO, PROJECTION_FILE, "/repo/hone.eslint.ts"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(built.outcome === "ok");

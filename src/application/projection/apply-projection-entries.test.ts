@@ -130,9 +130,13 @@ describe("applyProjectionEntries", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const fileText = fileTextAbsent();
+
+    const outcome = applyEntries({ repoRoot: repo.value, fileText, files: [FILE] });
+    const writes = vi.mocked(fileText.write).mock.calls;
+
     expect({
-      outcome: applyEntries({ repoRoot: repo.value, fileText, files: [FILE] }),
-      writes: vi.mocked(fileText.write).mock.calls,
+      outcome,
+      writes,
     }).toEqual({
       outcome: { outcome: "ok", value: [{ path: "hone.eslint.mjs", effect: "written" }] },
       writes: [[{ path: "/repo/hone.eslint.mjs", text: "export default [];\n" }]],
@@ -143,9 +147,13 @@ describe("applyProjectionEntries", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const fileText = fileTextHolding({ current: "export default [{}];\n" });
+
+    const outcome = applyEntries({ repoRoot: repo.value, fileText, files: [FILE] });
+    const writes = vi.mocked(fileText.write).mock.calls;
+
     expect({
-      outcome: applyEntries({ repoRoot: repo.value, fileText, files: [FILE] }),
-      writes: vi.mocked(fileText.write).mock.calls,
+      outcome,
+      writes,
     }).toEqual({
       outcome: { outcome: "ok", value: [{ path: "hone.eslint.mjs", effect: "written" }] },
       writes: [[{ path: "/repo/hone.eslint.mjs", text: "export default [];\n" }]],
@@ -156,9 +164,13 @@ describe("applyProjectionEntries", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const fileText = fileTextHolding({ current: "export default [];\n" });
+
+    const outcome = applyEntries({ repoRoot: repo.value, fileText, files: [FILE] });
+    const writes = vi.mocked(fileText.write).mock.calls;
+
     expect({
-      outcome: applyEntries({ repoRoot: repo.value, fileText, files: [FILE] }),
-      writes: vi.mocked(fileText.write).mock.calls,
+      outcome,
+      writes,
     }).toEqual({
       outcome: { outcome: "ok", value: [{ path: "hone.eslint.mjs", effect: "unchanged" }] },
       writes: [],
@@ -181,9 +193,13 @@ describe("applyProjectionEntries", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const fileText = fileTextAbsent();
+
+    const outcome = applyEntries({ repoRoot: repo.value, fileText, files: [] });
+    const writes = vi.mocked(fileText.write).mock.calls;
+
     expect({
-      outcome: applyEntries({ repoRoot: repo.value, fileText, files: [] }),
-      writes: vi.mocked(fileText.write).mock.calls,
+      outcome,
+      writes,
     }).toEqual({ outcome: { outcome: "ok", value: [] }, writes: [] });
   });
 

@@ -145,12 +145,9 @@ const FIRST_EXAMPLE = {
 
 describe("checkUnderTestOf on a team's rule set", () => {
   it("reads the team's examples from its resolved root", () => {
-    const roots = everyOk({
-      entries: ["/repo/tools/acme", "/install"] as const,
-      resolve: createAbsoluteRoot,
-    });
+    const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const [acme, installRoot] = roots.value;
+    const [installRoot, acme] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const examples: NamedCheckExamplesRepository = {
@@ -354,18 +351,13 @@ describe("checkConformanceOf", () => {
   it("passes the coverage for the edition of a skipped-test example", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const first = firstEdition.value;
-    const second = secondEdition.value;
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
     const example = { ...FIRST_EXAMPLE, edition: second };
     const runner = { conform: vi.fn() };
     const enginePort: NamedConformancePort = {
-      load: vi
-        .fn<NamedConformancePort["load"]>()
-        .mockResolvedValue({ outcome: "ok", value: runner }),
+      load: () => Promise.resolve({ outcome: "ok", value: runner }),
       conform: vi
         .fn<NamedConformancePort["conform"]>()
         .mockResolvedValue({ outcome: "ok", value: [] }),

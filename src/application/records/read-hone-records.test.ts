@@ -296,8 +296,6 @@ describe("createRecordsAtBase", () => {
   });
 });
 
-const REPO_ROOT = "/work/shop";
-
 const DEBT_ON_A: PlacedRecord = {
   place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
   record: {

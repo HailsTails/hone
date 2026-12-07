@@ -86,12 +86,6 @@ const projectionWriting = (
   value: { write: [{ file, text }], remove: [] },
 });
 
-const REFUSED_WRITE_ROOTS = [
-  "/repo/hone-records/debt/loop-keyword.json",
-  "/repo",
-  "/repo/hone.config.json",
-] as const;
-
 const NOTHING_DONE = {
   removedCarried: [],
   recordedDebt: [],
@@ -503,7 +497,14 @@ describe("runRecordCommands", () => {
   });
 
   it("undoes what was written, the record command's attempt included, when applying its files stops", async () => {
-    const roots = everyOk({ entries: REFUSED_WRITE_ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({
+      entries: [
+        "/repo/hone-records/debt/loop-keyword.json",
+        "/repo",
+        "/repo/hone.config.json",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
     assert(roots.outcome === "ok");
     const [debtPath, repoRoot, configJson] = roots.value;
     const commands = commandsWith({

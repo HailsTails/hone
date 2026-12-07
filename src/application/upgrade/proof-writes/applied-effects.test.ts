@@ -371,10 +371,10 @@ describe("proofEffectsOver", () => {
       directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
     });
 
-    expect([
-      effects.apply({ effects: [{ kind: "remove-file", path: file.value }] }),
-      effects.undo({ writes: [{ kind: "file-created", path: file.value }] }),
-    ]).toEqual([
+    const applied = effects.apply({ effects: [{ kind: "remove-file", path: file.value }] });
+    const undone = effects.undo({ writes: [{ kind: "file-created", path: file.value }] });
+
+    expect([applied, undone]).toEqual([
       {
         outcome: "all-applied",
         settled: [{ effect: { kind: "remove-file", path: file.value }, outcome: "applied" }],

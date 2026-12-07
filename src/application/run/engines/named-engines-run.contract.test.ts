@@ -251,12 +251,13 @@ describe("runNamedEngines", () => {
     });
   });
 
-  it("loads a mechanism's engine from the install", async () => {
+  it("loads each mechanism's engine from the install", async () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, install] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const walker: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
     const eslint: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -270,22 +271,33 @@ describe("runNamedEngines", () => {
       createEnginesRequest({
         installRoot: install,
         repoRoot: repo,
-        selected: [createSelectedCheck(eslint)],
+        selected: [createSelectedCheck(walker), createSelectedCheck(eslint)],
         lookup: DETECTED,
         engine: { load },
       }),
     );
 
-    expect(load).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        mechanism: ESLINT,
-        projectionKind: "mjs",
-        installRoot: install,
-        moduleExtension: ".ts",
-        modules: MODULES,
-        path: UNUSED_PATH,
-      }),
-    );
+    expect(load.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          mechanism: AUDIT,
+          installRoot: install,
+          moduleExtension: ".ts",
+          modules: MODULES,
+          path: UNUSED_PATH,
+        }),
+      ],
+      [
+        expect.objectContaining({
+          mechanism: ESLINT,
+          projectionKind: "mjs",
+          installRoot: install,
+          moduleExtension: ".ts",
+          modules: MODULES,
+          path: UNUSED_PATH,
+        }),
+      ],
+    ]);
   });
 
   it("asks the engine to run its checks with the TypeScript files, the tracked paths, the catalogue's checks, the bindings and the files records answer", async () => {
@@ -469,18 +481,18 @@ describe("runNamedEngines", () => {
     assert(roots.outcome === "ok");
     const [install, repo] = roots.value;
     const engine = createEngineStub();
-    expect({
-      run: await runNamedEngines(
-        createEnginesRequest({
-          installRoot: install,
-          repoRoot: repo,
-          selected: [],
-          lookup: DETECTED,
-          engine: engine.port,
-        }),
-      ),
-      loaded: engine.load.mock.calls,
-    }).toEqual({ run: { outcome: "ok", value: [] }, loaded: [] });
+    const run = await runNamedEngines(
+      createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
+        selected: [],
+        lookup: DETECTED,
+        engine: engine.port,
+      }),
+    );
+    const loaded = engine.load.mock.calls;
+
+    expect({ run, loaded }).toEqual({ run: { outcome: "ok", value: [] }, loaded: [] });
   });
 });
 
@@ -550,18 +562,18 @@ describe("projectNamedEngines", () => {
     assert(roots.outcome === "ok");
     const [install, repo] = roots.value;
     const engine = createEngineStub();
-    expect({
-      projected: await projectNamedEngines(
-        createEnginesRequest({
-          installRoot: install,
-          repoRoot: repo,
-          selected: [],
-          lookup: DETECTED,
-          engine: engine.port,
-        }),
-      ),
-      loaded: engine.load.mock.calls,
-    }).toEqual({ projected: { outcome: "ok", value: [] }, loaded: [] });
+    const projected = await projectNamedEngines(
+      createEnginesRequest({
+        installRoot: install,
+        repoRoot: repo,
+        selected: [],
+        lookup: DETECTED,
+        engine: engine.port,
+      }),
+    );
+    const loaded = engine.load.mock.calls;
+
+    expect({ projected, loaded }).toEqual({ projected: { outcome: "ok", value: [] }, loaded: [] });
   });
 
   it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {

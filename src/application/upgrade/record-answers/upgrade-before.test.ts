@@ -278,10 +278,7 @@ describe("createUpgradeBefore", () => {
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
       check: {
         ...input.check,
-        git: {
-          ...input.check.git,
-          trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
-        },
+        git: { ...input.check.git, trackedPaths: () => ({ outcome: "ok", value: [] }) },
       },
       sources: SOURCES,
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: piece }),

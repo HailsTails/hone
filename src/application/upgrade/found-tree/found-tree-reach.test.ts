@@ -310,11 +310,13 @@ describe("foundTreeRunReachOf", () => {
       .readAt();
 
     const [[handed]] = foundTreeRecordsSourceOf.mock.calls;
+    const entriesAtBase = handed.exceptionsOf({ repoRoot: repoRoot.value }).readAt();
+
     expect({
       recordsAtBase,
       handedOver: {
         recordsSourceOf: handed.recordsSourceOf,
-        entriesAtBase: handed.exceptionsOf({ repoRoot: repoRoot.value }).readAt(),
+        entriesAtBase,
       },
       askedRecords: vi.mocked(underlyingSource.readAt).mock.calls,
     }).toEqual({

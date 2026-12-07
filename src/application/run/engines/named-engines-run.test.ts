@@ -455,11 +455,6 @@ describe("runProjectedEngines", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, install] = roots.value;
-    const eslintReport: NamedEngineRun = {
-      ...EMPTY_RUN,
-      mechanism: "eslint",
-      projection: "current",
-    };
     const projectionWritten = repoPathOf("hone.eslint.mjs");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -473,7 +468,7 @@ describe("runProjectedEngines", () => {
     };
     const runEngine = vi.fn<RunLoadedEngine>().mockResolvedValue({
       outcome: "ok",
-      value: { report: eslintReport, unappliedSlices: [repoPathOf("packages/a")] },
+      value: { report: EMPTY_RUN, unappliedSlices: [] },
     });
 
     await runProjectedEngines({
