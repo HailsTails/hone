@@ -1,7 +1,7 @@
 import { checkAddressTextOf } from "../../language-layer/check-address-text.ts";
 import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import type { PlacedRecord, RecordPlace, StatedDebt } from "../hone-records/hone-record.ts";
-import { type MeasurementIndex, measurementOf } from "../measurement/measured-at.ts";
+import { type MeasurementIndex, mapPlaceToMeasurement } from "../measurement/measured-at.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
 import { placesReachedBy } from "./record-reach.ts";
 
@@ -36,7 +36,7 @@ const createDebtCount = (
   const { credited, measurements } = request;
   const reached = placesReachedBy({ checks: request.checks, record: credited.debt });
   const measured = reached.every(
-    (place) => measurementOf({ measurements, reached: place }) === "measured",
+    (place) => mapPlaceToMeasurement({ measurements, reached: place }) === "measured",
   );
   if (reached.length === 0 || !measured) return [];
   const answered = mapPlacesToFindingCount({
