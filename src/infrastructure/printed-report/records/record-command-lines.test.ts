@@ -7,6 +7,7 @@ import type {
 import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
+import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type {
   Debt,
   StatedDebt,
@@ -294,6 +295,16 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
 });
 
 describe("the lines hone prune-debt prints", () => {
+  it("says a debt it removed was stale because a folder with its own hone.config.json holds its file", () => {
+    const pruned: PrunableDebt = { place: PLACE, debt: DEBT, reason: "file-in-nested-repository" };
+
+    const line = prunedDebtLine({ pruned });
+
+    expect(line).toBe(
+      "date-used-directly removed src/orders/charge-order.ts: stale, its file is in a folder with its own hone.config.json",
+    );
+  });
+
   it("prints each debt it removed with the reason the report listed it for", () => {
     expect(prunedDebtLine({ pruned: { place: PLACE, debt: DEBT, reason: "paid" } })).toBe(
       "date-used-directly removed src/orders/charge-order.ts: paid",

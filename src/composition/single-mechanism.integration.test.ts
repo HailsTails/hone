@@ -258,7 +258,11 @@ const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: stri
       base: createBaseStage({ git: fixturePorts.gitCommit, repoRoot: REPO_ROOT }),
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
-        value: { tree: { tracked: TRACKED, declaredConfigRoots: [] }, unmatchedExcludes: [] },
+        value: {
+          tree: { tracked: TRACKED, declaredConfigRoots: [] },
+          nestedRepositories: [],
+          unmatchedExcludes: [],
+        },
       }),
     },
     requested: { kind: "given", base: { kind: "none" } },

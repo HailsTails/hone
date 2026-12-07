@@ -50,6 +50,7 @@ type ReportInputs = {
   readonly renamed: RenamedPaths;
   readonly tracked: readonly RepoPath[];
   readonly unmatchedExcludes: readonly RepoPath[];
+  readonly nestedRepositories: readonly RepoPath[];
   readonly available: readonly Check[];
 };
 
@@ -132,6 +133,7 @@ const createRunReport = (
   return {
     ...request.status,
     excluded: request.excluded,
+    "nested-repositories": request.nestedRepositories,
     findings: answering.findings,
     answered: answering.answered,
     held: answering.held,
