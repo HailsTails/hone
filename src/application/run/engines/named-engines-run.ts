@@ -51,6 +51,7 @@ export const mapEnginesRequestToRunRequest = (
   installRoot: request.installRoot,
   files: typescriptFilesOf({ tracked: request.tree.tracked }),
   trackedPaths: request.tree.tracked,
+  excludedPaths: request.tree.excluded,
   bindings: request.settings.selection.selected.map(({ binding }) => binding),
   checks: request.checks,
   answered: request.answered,
