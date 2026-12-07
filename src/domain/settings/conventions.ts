@@ -3,9 +3,14 @@ import { DEFAULT_TEST_FILES, type TestFiles } from "./test-files.ts";
 
 export type GeneratedFiles = { readonly files: readonly string[]; readonly outsideParty: string };
 
-export const LAYER_ROLES = ["domain", "application", "adapters", "root"] as const;
+export type LayerRole = "domain" | "application" | "adapters" | "root";
 
-export type LayerRole = (typeof LAYER_ROLES)[number];
+export const LAYER_ROLES = [
+  "domain",
+  "application",
+  "adapters",
+  "root",
+] as const satisfies readonly LayerRole[];
 
 export type Layer = {
   readonly name: string;
