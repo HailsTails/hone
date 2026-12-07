@@ -105,14 +105,14 @@ describe("eslintRunnerModuleOver", () => {
     const PARSER_PEER: UnavailablePeer = {
       packageName: "@typescript-eslint/parser",
       peer: "optional",
-      supported: "^8.73.0",
+      supported: "^8.58.0",
       found: "not installed",
     };
 
     const PLUGIN_PEER: UnavailablePeer = {
       packageName: "@typescript-eslint/eslint-plugin",
       peer: "optional",
-      supported: "^8.73.0",
+      supported: "^8.58.0",
       found: "not installed",
     };
 
