@@ -18,6 +18,8 @@ const STALE_REASON_TEXT: Readonly<Record<StaleReason, string>> = {
   "credited-nothing": "nothing it holds is found",
   "file-gone": "its file is no longer in the repository",
   "file-excluded": "its file is excluded by the settings, so nothing there was checked",
+  "file-generated":
+    "its file is declared generated, so the checks it reaches leave it to its outside party",
   "file-in-nested-repository":
     "its file is in a folder with its own hone.config.json, whose own check judges it",
 };
