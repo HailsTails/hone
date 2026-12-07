@@ -126,6 +126,7 @@ const createRunRequest = (request: {
   installRoot: request.installRoot,
   files: request.tracked,
   trackedPaths: request.tracked,
+  excludedPaths: [],
   bindings: [
     {
       address: PROBE_ADDRESS,

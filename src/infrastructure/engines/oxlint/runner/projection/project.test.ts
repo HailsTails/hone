@@ -21,6 +21,7 @@ describe("createProjectionPlan", () => {
       repoRoot: repoRoot.value,
       installRoot: absolutePathSchema.parse("/install"),
       trackedPaths: [packageConfig.value, formerProjection.value, packageFile.value],
+      excludedPaths: [],
       files: [packageFile.value],
       answered: [],
       declaredConfigRoots: [],

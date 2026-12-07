@@ -88,7 +88,7 @@ const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): Version
   tree: () => ({
     outcome: "ok",
     value: {
-      tree: { tracked: [], declaredConfigRoots: [] },
+      tree: { tracked: [], excluded: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
     },
