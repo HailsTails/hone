@@ -46,7 +46,7 @@ const ESLINT_NOT_INSTALLED = {
 const PARSER_NOT_INSTALLED = {
   packageName: "@typescript-eslint/parser",
   peer: "optional",
-  supported: "^8.73.0",
+  supported: "^8.58.0",
   found: "not installed",
 };
 

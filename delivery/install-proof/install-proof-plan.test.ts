@@ -253,7 +253,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     });
   });
 
-  it("pins TypeScript at its floor and the rest at the development versions, ESLint at the latest 9, for an ESLint 9 consumer", () => {
+  it("pins TypeScript and typescript-eslint at their floors, ESLint at the latest 9, for an ESLint 9 consumer", () => {
     const toolchainPins = toolchainPinsOf({
       developmentManifest: packageFiles["../../package.json"],
       toolchain: "eslint-9",
@@ -264,8 +264,8 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
       value: {
         typescript: "4.8.4",
         eslint: "9.39.5",
-        "@typescript-eslint/parser": "8.73.0",
-        "@typescript-eslint/eslint-plugin": "8.73.0",
+        "@typescript-eslint/parser": "8.58.0",
+        "@typescript-eslint/eslint-plugin": "8.58.0",
       },
     });
   });
@@ -609,7 +609,7 @@ const ESLINT_MISSING_ACTIONS: readonly ProofAction[] = [
       output: [
         {
           kind: "exact",
-          text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.73.0; @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version of each to the devDependencies of the repository root",
+          text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.58.0; @typescript-eslint/eslint-plugin found not installed, supported ^8.58.0: add a supported version of each to the devDependencies of the repository root",
         },
       ],
     },
@@ -687,7 +687,7 @@ const REUSING_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
       output: [
         {
           kind: "exact",
-          text: "load failure: engine-failed eslint toolchain-unavailable @typescript-eslint/eslint-plugin found not installed, supported ^8.73.0: add a supported version to the devDependencies of the repository root",
+          text: "load failure: engine-failed eslint toolchain-unavailable @typescript-eslint/eslint-plugin found not installed, supported ^8.58.0: add a supported version to the devDependencies of the repository root",
         },
       ],
     },
