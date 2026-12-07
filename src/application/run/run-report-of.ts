@@ -93,7 +93,9 @@ const createCarriedStandingAssessment = (
     : [];
 };
 
-const createNestedProjectionAssessments = (runs: readonly NamedEngineRun[]): readonly RunAssessment[] =>
+const createNestedProjectionAssessments = (
+  runs: readonly NamedEngineRun[],
+): readonly RunAssessment[] =>
   runs.flatMap(({ mechanism, projection, measured, nestedConfigurations }) =>
     (projection === "current" ||
       projection === "current-with-file" ||
