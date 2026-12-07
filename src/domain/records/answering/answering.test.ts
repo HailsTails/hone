@@ -500,6 +500,57 @@ const createZodDependency = (paths: { readonly dependenciesFile: RepoPath }): Pl
   },
 });
 
+const DEPENDENCY_WITHOUT_A_RECORD: SymptomAddress = {
+  ruleSet: TOOL_RULE_SET,
+  name: "dependency-without-a-record",
+};
+
+const DIRECT_DEPENDENCIES: Check = {
+  ...checkOf({
+    name: "direct-dependencies",
+    symptom: DEPENDENCY_WITHOUT_A_RECORD,
+    page: "dependency-without-a-record/direct-dependencies.md",
+    clause: IMPORT_BOUNDARIES,
+  }),
+  findingSpecifics: ["outside-party"],
+};
+
+const DEPENDENCY_RECORD: Recipe = {
+  ruleSet: TOOL_RULE_SET,
+  name: "dependency-record",
+  title: "Dependency record",
+  standing: "accepted",
+  reason: { text: "A record names the native way weighed.", standing: "accepted" },
+};
+
+const DEPENDENCY_CATALOGUE: SymptomCatalogue = {
+  ...CATALOGUE,
+  checks: [...CATALOGUE.checks, DIRECT_DEPENDENCIES],
+};
+
+const DEPENDENCY_ENGINES = createCheckEngines({
+  catalogues: [
+    {
+      checks: [
+        ...HELD_CHECKS,
+        { ...DIRECT_DEPENDENCIES, heldSymptom: { recipes: [DEPENDENCY_RECORD] } },
+      ],
+    },
+  ],
+});
+
+const DEPENDENCIES_MEASURING_NOTHING: RunMeasurement = {
+  mechanism: AUDIT,
+  selected: ["dependency-without-a-record#direct-dependencies"],
+  generatedReaders: [],
+  measured: [],
+};
+
+const createDependenciesMeasurement = (request: { readonly file: RepoPath }): RunMeasurement => ({
+  ...DEPENDENCIES_MEASURING_NOTHING,
+  measured: [{ check: "dependency-without-a-record#direct-dependencies", file: request.file }],
+});
+
 const NOTHING_TOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
 
 const createFileATouched = (paths: { readonly fileA: RepoPath }): TouchedSet => ({
@@ -1851,21 +1902,130 @@ describe("answerFindings, stale", () => {
     });
   });
 
-  it("does not list a dependency record as stale, since no check asks for one yet", () => {
-    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
-    assert(dependenciesFile.outcome === "ok");
+  it("does not judge a dependency record when no run selects a check it answers", () => {
+    const built = everyOk({
+      entries: [DEPENDENCIES_FILE, PACKAGE_JSON] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [dependenciesFile, manifest] = built.value;
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
-      records: [createZodDependency({ dependenciesFile: dependenciesFile.value })],
+      catalogue: DEPENDENCY_CATALOGUE,
+      content: DEPENDENCY_ENGINES,
+      records: [createZodDependency({ dependenciesFile })],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: {
+        runs: [],
+        tracked: [manifest],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
     });
 
     expect(answering).toEqual(NOTHING_ANSWERED);
+  });
+
+  it("answers a direct dependency's finding in any manifest with the dependency record naming it", () => {
+    const built = everyOk({
+      entries: [DEPENDENCIES_FILE, "packages/web/package.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [dependenciesFile, manifest] = built.value;
+    const placed = createZodDependency({ dependenciesFile });
+    const finding: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "dependency-without-a-record#direct-dependencies",
+      file: manifest,
+      anchor: { line: 2, column: 20 },
+      snippet: '"zod": "4.1.0"',
+      specifics: { "outside-party": "zod" },
+      mechanism: AUDIT,
+    };
+
+    const answering = answerFindings({
+      catalogue: DEPENDENCY_CATALOGUE,
+      content: DEPENDENCY_ENGINES,
+      records: [placed],
+      findings: [finding],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: {
+        runs: [createDependenciesMeasurement({ file: manifest })],
+        tracked: [manifest],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+    });
+
+    expect(answering).toEqual({ ...NOTHING_ANSWERED, answered: [{ finding, by: [placed] }] });
+  });
+
+  it("calls a dependency record that answers nothing stale when the check measured the manifest", () => {
+    const built = everyOk({
+      entries: [DEPENDENCIES_FILE, PACKAGE_JSON] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [dependenciesFile, manifest] = built.value;
+    const placed = createZodDependency({ dependenciesFile });
+
+    const answering = answerFindings({
+      catalogue: DEPENDENCY_CATALOGUE,
+      content: DEPENDENCY_ENGINES,
+      records: [placed],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: {
+        runs: [createDependenciesMeasurement({ file: manifest })],
+        tracked: [manifest],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [{ placed, reason: "credited-nothing" }],
+    });
+  });
+
+  it("leaves a dependency record unjudged when the check measured no manifest", () => {
+    const built = everyOk({
+      entries: [DEPENDENCIES_FILE, PACKAGE_JSON] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [dependenciesFile, manifest] = built.value;
+    const placed = createZodDependency({ dependenciesFile });
+
+    const answering = answerFindings({
+      catalogue: DEPENDENCY_CATALOGUE,
+      content: DEPENDENCY_ENGINES,
+      records: [placed],
+      findings: [],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: {
+        runs: [DEPENDENCIES_MEASURING_NOTHING],
+        tracked: [manifest],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      unjudged: [{ placed, cause: "file-not-measured" }],
+    });
   });
 
   it("keeps stale records in the records' order", () => {

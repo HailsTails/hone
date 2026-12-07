@@ -33,6 +33,14 @@ const STUB_WITH_VIFN: Recipe = {
   reason: { text: "A stub states its answer.", standing: "accepted" },
 };
 
+const DEPENDENCY_RECORD: Recipe = {
+  ruleSet: TOOL_RULE_SET,
+  name: "dependency-record",
+  title: "Dependency record",
+  standing: "accepted",
+  reason: { text: "A record names the native way weighed.", standing: "accepted" },
+};
+
 const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
 
 const OUTSIDE_IMPORT: SymptomAddress = {
@@ -304,6 +312,36 @@ describe("recordsReachingSites", () => {
     });
 
     expect(reaching).toEqual([placed.domainDeviation]);
+  });
+
+  it("gives a dependency record for a site at any file that reports its dependency and whose symptom lists the dependency record", () => {
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const manifest = createRepoPath("packages/orders/package.json");
+    assert(manifest.outcome === "ok");
+    const dependency = placedOf({
+      recordsFile: recordsFile.value,
+      index: 0,
+      record: ZOD_DEPENDENCY,
+    });
+    const byPlace = recordsByPlaceOf({ records: [dependency] });
+    const site = siteAt({
+      file: manifest.value,
+      symptom: OUTSIDE_IMPORT,
+      check: IMPORT_CHECK,
+      recipes: [DEPENDENCY_RECORD],
+    });
+
+    const reaching = recordsReachingSites({
+      byPlace,
+      sites: [
+        { ...site, specifics: { "outside-party": "zod" } },
+        { ...site, specifics: { "outside-party": "valibot" } },
+        { ...site, specifics: { "outside-party": "zod" }, recipes: [STUB_WITH_VIFN] },
+      ],
+    });
+
+    expect(reaching).toEqual([dependency]);
   });
 
   it("gives each record once, in record order, across sites", () => {
