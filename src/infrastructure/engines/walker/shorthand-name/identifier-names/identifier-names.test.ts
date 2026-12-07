@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -22,7 +22,7 @@ const parsed = await loadParsePort({
   }),
 });
 
-const FILE = repoPathOf("src/naming.ts");
+const FILE = "src/naming.ts";
 const ADDRESS: CheckAddressText = "shorthand-name#identifier-names";
 const CLAUSE = {
   address: ADDRESS,
@@ -93,11 +93,13 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("returns all variable, named-function and parameter observations in order", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -119,14 +121,16 @@ describe("CD-6 existing binding-name capability", () => {
     ];
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces,
       parse: parsed.value,
       escapes: [],
     });
+
     const checkHits = prepared.value.finish();
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -151,11 +155,13 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("retains case-sensitive domain and unused names while excluding nonbinding identifiers", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -178,22 +184,25 @@ describe("CD-6 existing binding-name capability", () => {
     ];
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces,
       parse: parsed.value,
       escapes: [],
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([]);
   });
 
   it("observes nested and rest binding names without treating property keys or omitted entries as bindings", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -204,9 +213,7 @@ describe("CD-6 existing binding-name capability", () => {
     const { syntaxApi } = parsed.value;
     const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
-    const readText = vi
-      .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: source });
+    const readText: WalkerFile["readText"] = () => ({ outcome: "ok", value: source });
     const pieces = [
       {
         modulePath: "/install/mechanisms/audit/CD-6/identifier-names.ts",
@@ -216,13 +223,13 @@ describe("CD-6 existing binding-name capability", () => {
     ];
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces,
       parse: parsed.value,
       escapes: [],
     });
-
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -237,13 +244,13 @@ describe("CD-6 existing binding-name capability", () => {
         snippet: "payload } = response; const [, info, ...details] = records; ",
       },
       {
-        file: FILE,
+        file: filePath.value,
         check: ADDRESS,
         anchor: { line: 2, column: 9 },
         snippet: "info, ...details] = records; ",
       },
       {
-        file: FILE,
+        file: filePath.value,
         check: ADDRESS,
         anchor: { line: 2, column: 18 },
         snippet: "details] = records; ",
@@ -252,11 +259,13 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("preserves declaration grouping when a default initializer contains a nested declaration", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -279,13 +288,14 @@ describe("CD-6 existing binding-name capability", () => {
     ];
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces,
       parse: parsed.value,
       escapes: [],
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -293,7 +303,12 @@ describe("CD-6 existing binding-name capability", () => {
         anchor: { line: 1, column: 8 },
         snippet: "data = (() => { const result = 1; return result; })(), body } = report; ",
       },
-      { file: FILE, check: ADDRESS, anchor: { line: 1, column: 63 }, snippet: "body } = report; " },
+      {
+        file: FILE,
+        check: ADDRESS,
+        anchor: { line: 1, column: 63 },
+        snippet: "body } = report; ",
+      },
       {
         file: FILE,
         check: ADDRESS,
@@ -304,11 +319,13 @@ describe("CD-6 existing binding-name capability", () => {
   });
 
   it("retains the existing eighty-character naming snippet and ellipsis", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
-      files: [FILE],
+      files: [filePath.value],
       exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -331,13 +348,14 @@ describe("CD-6 existing binding-name capability", () => {
     ];
 
     const observed = observeWalkerFile({
-      file: { file: FILE, readText },
+      file: { file: filePath.value, readText },
       pieces,
       parse: parsed.value,
       escapes: [],
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: FILE,

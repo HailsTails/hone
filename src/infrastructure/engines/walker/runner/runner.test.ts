@@ -1,17 +1,19 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
 import { loadImportSpecifierSites, namedChecksRunner } from "./runner.ts";
 
 describe("runner", () => {
   it("hands the upgrade the import specifier sites of a file over the TypeScript it loads", async () => {
+    const aCME1Scratch = createRepoPath("acme/mechanisms/audit/ACME-1/scratch.ts");
+    assert(aCME1Scratch.outcome === "ok");
     const readSites = await loadImportSpecifierSites();
     assert(readSites.outcome === "ok");
 
     const sites = readSites.value({
-      file: repoPathOf("acme/mechanisms/audit/ACME-1/scratch.ts"),
+      file: aCME1Scratch.value,
       text: 'import { names } from "./names.ts";\n',
     });
 
@@ -30,8 +32,11 @@ describe("runner", () => {
   });
 
   it("refuses a clause whose settings name a module outside the piece folder before loading anything", async () => {
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+
     const conformed = await namedChecksRunner.conform({
       binding: {
         address: "example#first-check",
@@ -46,7 +51,7 @@ describe("runner", () => {
       cases: [
         {
           name: "one line",
-          fileName: repoPathOf("src/a.ts"),
+          fileName: srcA.value,
           source: "const a = 1;\n",
           expectedLines: [],
         },
