@@ -6,7 +6,9 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { ModuleLoaderPort } from "../../../application/ports/host/module-loader-port.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ClauseBinding } from "../../../domain/settings/selection/selection.ts";
 import { selectionFrom } from "../../disciplines-file/consumer-selection.ts";
 import { selectionFileOf } from "../../disciplines-file/selection-file.ts";
@@ -73,12 +75,12 @@ const PROBE_ADDRESS = "temporary-file#no-tmp-files";
 const EXPORT_TEST_SIBLING_ADDRESS = "unit-without-a-running-test#companion-test-file";
 
 const TRACKED = [
-  repoPathOf("src/scratch.tmp.ts"),
-  repoPathOf("src/kept.ts"),
-  repoPathOf("src/plain.ts"),
-  repoPathOf("src/plain.test.ts"),
-  repoPathOf("README.md"),
-];
+  "src/scratch.tmp.ts",
+  "src/kept.ts",
+  "src/plain.ts",
+  "src/plain.test.ts",
+  "README.md",
+] as const;
 
 const createPieceModules = (request: {
   readonly installRoot: AbsolutePath;
@@ -117,11 +119,12 @@ const createRunRequest = (request: {
   readonly installRoot: AbsolutePath;
   readonly probeBinding: ClauseBinding;
   readonly exportTestSiblingBinding: ClauseBinding;
+  readonly tracked: readonly RepoPath[];
 }): NamedEngineRunRequest => ({
   repoRoot: REPO_ROOT,
   installRoot: request.installRoot,
-  files: TRACKED,
-  trackedPaths: TRACKED,
+  files: request.tracked,
+  trackedPaths: request.tracked,
   bindings: [
     {
       address: PROBE_ADDRESS,
@@ -161,6 +164,8 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
     assert(resolvedInstallRoot.outcome === "ok");
     assert(resolvedRuleSetsRoot.outcome === "ok");
     assert(selectionFile.outcome === "ok");
+    const tracked = everyOk({ entries: TRACKED, resolve: createRepoPath });
+    assert(tracked.outcome === "ok");
     const selection = selectionFrom({
       ruleSetFiles: createRuleSetFiles({ fileText: createDefaultFileTextPort({}), path }),
       path,
@@ -190,6 +195,7 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
         installRoot: resolvedInstallRoot.value,
         probeBinding,
         exportTestSiblingBinding,
+        tracked: tracked.value,
       }),
     );
 
@@ -215,6 +221,8 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
     assert(resolvedInstallRoot.outcome === "ok");
     assert(resolvedRuleSetsRoot.outcome === "ok");
     assert(selectionFile.outcome === "ok");
+    const tracked = everyOk({ entries: TRACKED, resolve: createRepoPath });
+    assert(tracked.outcome === "ok");
     const selection = selectionFrom({
       ruleSetFiles: createRuleSetFiles({ fileText: createDefaultFileTextPort({}), path }),
       path,
@@ -246,6 +254,7 @@ describe("a run selecting the probe rule set's PD-1 beside CD-23 through the aud
         installRoot: resolvedInstallRoot.value,
         probeBinding,
         exportTestSiblingBinding,
+        tracked: tracked.value,
       }),
     );
 

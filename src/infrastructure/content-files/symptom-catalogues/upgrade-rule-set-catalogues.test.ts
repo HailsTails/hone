@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
@@ -13,9 +14,11 @@ import { upgradeRuleSetCataloguesOf } from "./upgrade-rule-set-catalogues.ts";
 
 const NAMES_PATH = "/repo/acme/rules/version-one-names.json";
 
-const SELECTION: ConsumerSelectionFile = {
+const ACME_FOLDER = "acme";
+
+const createSelection = (acmeFolder: RepoPath): ConsumerSelectionFile => ({
   version: 1,
-  ruleSets: [[ruleSetNameOf("acme"), { location: "folder", path: repoPathOf("acme") }]],
+  ruleSets: [[ruleSetNameOf("acme"), { location: "folder", path: acmeFolder }]],
   clauses: [],
   exclude: [],
   eslintConfigRoots: [],
@@ -24,10 +27,10 @@ const SELECTION: ConsumerSelectionFile = {
   assessment: { forfeiture: "this-run" },
   clauseSettings: [],
   checkEditions: "pinned",
-};
+});
 
-const USING_ACME: ConsumerSelectionFile = {
-  ...SELECTION,
+const createUsingAcme = (acmeFolder: RepoPath): ConsumerSelectionFile => ({
+  ...createSelection(acmeFolder),
   clauses: [
     [
       {
@@ -38,7 +41,7 @@ const USING_ACME: ConsumerSelectionFile = {
       { state: "run", mechanism: "eslint" },
     ],
   ],
-};
+});
 
 const sourcesOver = (request: {
   readonly fileText: FileTextPort;
@@ -62,10 +65,13 @@ describe("upgradeRuleSetCataloguesOf", () => {
       read: vi.fn<FileTextPort["read"]>(),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    expect(upgradeRuleSetCataloguesOf(sourcesOver({ fileText, selection: SELECTION }))).toEqual({
-      outcome: "ok",
-      value: [],
-    });
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+    const sources = sourcesOver({ fileText, selection: createSelection(acmeFolder.value) });
+
+    const catalogues = upgradeRuleSetCataloguesOf(sources);
+
+    expect(catalogues).toEqual({ outcome: "ok", value: [] });
     expect(fileText.read).not.toHaveBeenCalled();
   });
 
@@ -75,8 +81,15 @@ describe("upgradeRuleSetCataloguesOf", () => {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{" }),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    expect(
-      upgradeRuleSetCataloguesOf(sourcesOver({ fileText, selection: USING_ACME })),
-    ).toMatchObject({ outcome: "failed", error: { kind: "file-malformed", path: NAMES_PATH } });
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+    const sources = sourcesOver({ fileText, selection: createUsingAcme(acmeFolder.value) });
+
+    const catalogues = upgradeRuleSetCataloguesOf(sources);
+
+    expect(catalogues).toMatchObject({
+      outcome: "failed",
+      error: { kind: "file-malformed", path: NAMES_PATH },
+    });
   });
 });
