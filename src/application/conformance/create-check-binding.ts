@@ -22,6 +22,7 @@ export const createCheckBinding = (request: {
     pieceRoot: piece.pieceRoot,
     settings: piece.settings,
     forms: piece.forms,
+    conventions: piece.conventions,
     checkSettings: defaultClauseSettings({ declarations: piece.declarations }),
     edition: request.edition,
   });

@@ -133,6 +133,7 @@ const PIECE = {
   exceptions: "allowed",
   settings: {},
   forms: {},
+  conventions: [],
   declarations: {},
 } satisfies Omit<NamedCheckExamples["piece"], "editions">;
 
@@ -303,6 +304,7 @@ describe("checkUnderTestOf binding", () => {
             exceptions: "allowed",
             settings: {},
             forms: {},
+            conventions: [],
             declarations: {},
             editions: { declared: [one], default: one, latest: one },
           },

@@ -61,6 +61,7 @@ const RUN = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+  layers: [],
 } satisfies Omit<
   NamedEngineRunRequest,
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
@@ -511,6 +512,7 @@ describe("createWalkerRunner run", () => {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
+      layers: [],
       bindings: [firstClause],
     });
 

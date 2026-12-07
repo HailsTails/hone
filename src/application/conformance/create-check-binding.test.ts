@@ -21,6 +21,7 @@ describe("createCheckBinding", () => {
         exceptions: "allowed",
         settings: { threshold: 3 },
         forms: { flagged: "scratch-file#scratch-files" },
+        conventions: ["layers"],
         declarations: {
           threshold: { default: 5 },
           label: { default: "draft" },
@@ -43,6 +44,7 @@ describe("createCheckBinding", () => {
       pieceRoot: "/repo/tools/acme/piece",
       settings: { threshold: 3 },
       forms: { flagged: "scratch-file#scratch-files" },
+      conventions: ["layers"],
       checkSettings: { threshold: 5, label: "draft" },
       edition: "1",
     });
