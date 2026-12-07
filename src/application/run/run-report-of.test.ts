@@ -454,6 +454,7 @@ const REQUEST: RunReportRequest = {
   renamed: new Map(),
   runs: [],
   tracked: [FILE_A, FILE_B],
+  nestedRepositories: [],
   unmatchedExcludes: [],
   content: createCheckEngines({
     catalogues: [
@@ -470,6 +471,7 @@ const REQUEST: RunReportRequest = {
 
 const EMPTY_REPORT: RunReport = {
   judged: "touched-debt",
+  "nested-repositories": [],
   excluded: [],
   "not-adopted": [],
   "not-run": [],
@@ -1071,6 +1073,31 @@ describe("namedRunReportOf, findings and records", () => {
       ...EMPTY_REPORT,
       excluded: [FILE_A],
       stale: [{ kind: "record", record: { placed: debt, reason: "file-excluded" } }],
+    });
+  });
+
+  it("names a folder with its own hone.config.json and calls a record on a file there stale, for that folder's own check to judge", () => {
+    const debt = debtAt({ file: FILE_A, index: 0 });
+    const nested = repoPathOf("src");
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: SELECTS_CAST,
+      nestedRepositories: [nested],
+      tracked: [FILE_B],
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [
+        {
+          ...eslintRunOf({ hits: [], projection: "current" }),
+          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      "nested-repositories": [nested],
+      stale: [{ kind: "record", record: { placed: debt, reason: "file-in-nested-repository" } }],
     });
   });
 

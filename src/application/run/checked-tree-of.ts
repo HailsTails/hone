@@ -4,6 +4,7 @@ import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts
 import { createUnmatchedExcludes, exclusionOf } from "../../domain/repository/exclusion.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
+import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -45,9 +46,14 @@ export const checkedTreeOf = (request: TreeRequest): Result<CheckedTreeReading, 
       error: { kind: "git-failed", detail: `${listed.error.command}: ${listed.error.detail}` },
     };
   }
+  const nestedRepositories = createNestedRepositories({ tracked: listed.value });
   const tracked = listed.value
     .filter(
-      (trackedPath) => exclusionOf({ path: trackedPath, excluded: request.excluded }) === "checked",
+      (trackedPath) =>
+        exclusionOf({
+          path: trackedPath,
+          excluded: [...request.excluded, ...nestedRepositories],
+        }) === "checked",
     )
     .filter((trackedPath) => presenceOf({ ...request, trackedPath }) === "present");
   const untracked = request.eslintConfigRoots.find(
@@ -62,6 +68,7 @@ export const checkedTreeOf = (request: TreeRequest): Result<CheckedTreeReading, 
             excluded: request.excluded,
             tracked: listed.value,
           }),
+          nestedRepositories,
         },
       }
     : { outcome: "failed", error: { kind: "config-root-untracked", root: untracked } };
