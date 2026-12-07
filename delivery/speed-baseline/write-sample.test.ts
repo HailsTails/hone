@@ -1,35 +1,46 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PackageManifestPort } from "../../src/application/ports/host/package-manifest-port.ts";
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ClockPort } from "./clock-port.ts";
 import type { TargetCopyPort } from "./target-copy-port.ts";
 import type { TargetTreePort } from "./target-tree-port.ts";
 import type { TemporaryFolderPort } from "./temporary-folder-port.ts";
 import { writeSample } from "./write-sample.ts";
 
+const WRITTEN = { outcome: "ok", value: null } as const;
+
+const RESOLVED_HONE = "/work/head/node_modules/.pnpm/hone/package.json";
+
 describe("writeSample", () => {
   it("makes a fresh sample worktree under the side's install, writes the tree, and times the set-up", () => {
-    const install = {
-      directory: absoluteRootOf("/work/head"),
-      command: absoluteRootOf("/work/head/hone.js"),
-      resolvedHone: "/work/head/node_modules/.pnpm/hone/package.json",
-    };
+    const roots = everyOk({
+      entries: [
+        "/work/head",
+        "/work/head/hone.js",
+        "/work/head/samples/2",
+        "/work/head/samples/2/.tmp",
+        "/work/large-repo",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [head, headEntry, thirdSample, sampleTemporary, repoRoot] = roots.value;
+    const install = { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE };
     const copiesRead = vi
       .fn<TargetCopyPort["read"]>()
-      .mockReturnValue({ outcome: "ok", value: absoluteRootOf("/work/head/samples/2") });
-    const treesWrite = vi
-      .fn<TargetTreePort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: null });
+      .mockReturnValue({ outcome: "ok", value: thirdSample });
+    const treesWrite = vi.fn<TargetTreePort["write"]>().mockReturnValue(WRITTEN);
     const writeTemporaryFolder = vi
       .fn<TemporaryFolderPort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: absoluteRootOf("/work/head/samples/2/.tmp") });
+      .mockReturnValue({ outcome: "ok", value: sampleTemporary });
 
     const sample = writeSample({
       ports: {
         copies: {
           read: copiesRead,
-          write: vi.fn<TargetCopyPort["write"]>().mockReturnValue({ outcome: "ok", value: null }),
+          write: vi.fn<TargetCopyPort["write"]>().mockReturnValue(WRITTEN),
         },
         trees: { write: treesWrite },
         resolutions: {
@@ -42,7 +53,7 @@ describe("writeSample", () => {
           read: vi.fn<ClockPort["read"]>().mockReturnValueOnce(0).mockReturnValueOnce(2_000),
         },
       },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       side: "head",
       sampleIndex: 2,
       install,
@@ -61,6 +72,43 @@ describe("writeSample", () => {
       ],
       written: [[{ copy: "/work/head/samples/2", tree: "4b825dc6" }]],
     });
+  });
+
+  it("writes the sample's temporary folder inside its copy", () => {
+    const roots = everyOk({
+      entries: [
+        "/work/head",
+        "/work/head/hone.js",
+        "/work/head/samples/2",
+        "/work/large-repo",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [head, headEntry, thirdSample, repoRoot] = roots.value;
+    const install = { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE };
+    const writeTemporaryFolder = vi
+      .fn<TemporaryFolderPort["write"]>()
+      .mockReturnValue({ outcome: "ok", value: thirdSample });
+
+    writeSample({
+      ports: {
+        copies: {
+          read: () => ({ outcome: "ok", value: thirdSample }),
+          write: () => WRITTEN,
+        },
+        trees: { write: () => WRITTEN },
+        resolutions: { read: () => ({ outcome: "ok", value: install.resolvedHone }) },
+        temporaryFolders: { write: writeTemporaryFolder },
+        clock: { read: () => 0 },
+      },
+      repo: repoRoot,
+      side: "head",
+      sampleIndex: 2,
+      install,
+      tree: "4b825dc6",
+    });
+
     expect(writeTemporaryFolder).toHaveBeenCalledWith({
       place: "sample",
       copy: "/work/head/samples/2",
@@ -68,11 +116,18 @@ describe("writeSample", () => {
   });
 
   it("refuses the sample when its Hone resolves to a different file from its side's install", () => {
-    const install = {
-      directory: absoluteRootOf("/work/head"),
-      command: absoluteRootOf("/work/head/hone.js"),
-      resolvedHone: "/work/head/node_modules/.pnpm/hone/package.json",
-    };
+    const roots = everyOk({
+      entries: [
+        "/work/head",
+        "/work/head/hone.js",
+        "/work/head/samples/0",
+        "/work/large-repo",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [head, headEntry, firstSample, repoRoot] = roots.value;
+    const install = { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE };
     const resolutionsRead = vi
       .fn<PackageManifestPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: "/work/large-repo/node_modules/hone/package.json" });
@@ -82,17 +137,17 @@ describe("writeSample", () => {
         copies: {
           read: vi
             .fn<TargetCopyPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: absoluteRootOf("/work/head/samples/0") }),
-          write: vi.fn<TargetCopyPort["write"]>().mockReturnValue({ outcome: "ok", value: null }),
+            .mockReturnValue({ outcome: "ok", value: firstSample }),
+          write: vi.fn<TargetCopyPort["write"]>().mockReturnValue(WRITTEN),
         },
         trees: {
-          write: vi.fn<TargetTreePort["write"]>().mockReturnValue({ outcome: "ok", value: null }),
+          write: vi.fn<TargetTreePort["write"]>().mockReturnValue(WRITTEN),
         },
         resolutions: { read: resolutionsRead },
         temporaryFolders: { write: vi.fn<TemporaryFolderPort["write"]>() },
         clock: { read: vi.fn<ClockPort["read"]>().mockReturnValue(0) },
       },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       side: "head",
       sampleIndex: 0,
       install,
@@ -108,7 +163,7 @@ describe("writeSample", () => {
           failure: {
             kind: "hone-outside-install",
             resolved: "/work/large-repo/node_modules/hone/package.json",
-            installResolved: "/work/head/node_modules/.pnpm/hone/package.json",
+            installResolved: RESOLVED_HONE,
             install: "/work/head",
           },
         },
@@ -118,11 +173,13 @@ describe("writeSample", () => {
   });
 
   it("refuses with no worktree to remove when the sample cannot be placed", () => {
-    const install = {
-      directory: absoluteRootOf("/work/head"),
-      command: absoluteRootOf("/work/head/hone.js"),
-      resolvedHone: "/work/head/node_modules/.pnpm/hone/package.json",
-    };
+    const roots = everyOk({
+      entries: ["/work/head", "/work/head/hone.js", "/work/large-repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [head, headEntry, repoRoot] = roots.value;
+    const install = { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE };
     const copiesWrite = vi.fn<TargetCopyPort["write"]>();
 
     const sample = writeSample({
@@ -139,7 +196,7 @@ describe("writeSample", () => {
         temporaryFolders: { write: vi.fn<TemporaryFolderPort["write"]>() },
         clock: { read: vi.fn<ClockPort["read"]>() },
       },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       side: "head",
       sampleIndex: 0,
       install,
@@ -156,11 +213,18 @@ describe("writeSample", () => {
   });
 
   it("refuses with no worktree to remove, and writes nothing, when git refuses the sample's worktree", () => {
-    const install = {
-      directory: absoluteRootOf("/work/head"),
-      command: absoluteRootOf("/work/head/hone.js"),
-      resolvedHone: "/work/head/node_modules/.pnpm/hone/package.json",
-    };
+    const roots = everyOk({
+      entries: [
+        "/work/head",
+        "/work/head/hone.js",
+        "/work/head/samples/0",
+        "/work/large-repo",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [head, headEntry, firstSample, repoRoot] = roots.value;
+    const install = { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE };
     const treesWrite = vi.fn<TargetTreePort["write"]>();
 
     const sample = writeSample({
@@ -168,7 +232,7 @@ describe("writeSample", () => {
         copies: {
           read: vi
             .fn<TargetCopyPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: absoluteRootOf("/work/head/samples/0") }),
+            .mockReturnValue({ outcome: "ok", value: firstSample }),
           write: vi.fn<TargetCopyPort["write"]>().mockReturnValue({
             outcome: "failed",
             error: {
@@ -182,7 +246,7 @@ describe("writeSample", () => {
         temporaryFolders: { write: vi.fn<TemporaryFolderPort["write"]>() },
         clock: { read: vi.fn<ClockPort["read"]>().mockReturnValue(0) },
       },
-      repo: absoluteRootOf("/work/large-repo"),
+      repo: repoRoot,
       side: "head",
       sampleIndex: 0,
       install,
