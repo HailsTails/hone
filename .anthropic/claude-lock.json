@@ -9,26 +9,26 @@
     "./agents/hone-builder.md": {
       "kind": "agent",
       "id": "agent_01Q3xc9VhpVoWkFz48mqLWmr",
-      "version": "4",
-      "hash": "1dee8d992e40254d77695fd6ad6d9211",
-      "remote_hash": "d9c1e4e82fd945e8505d3bbd6647357f",
-      "stamp": "4"
+      "version": "5",
+      "hash": "209af63b740450b77903728524349fa4",
+      "remote_hash": "77d38be87f07c24d246e77b9fbf95014",
+      "stamp": "5"
     },
     "./agents/hone-reviewer.md": {
       "kind": "agent",
       "id": "agent_0166AL4hhkfnEMEUkbcRkeXR",
-      "version": "4",
-      "hash": "8ce4647232e37e350fa41ea84e4505e2",
-      "remote_hash": "5c82d95939a4647c3343adbeb15eb23b",
-      "stamp": "4"
+      "version": "5",
+      "hash": "8c30f7a7ba41f2ca9b990b2c22a536da",
+      "remote_hash": "8d7316dd89f5b7541a9b027e3c9eeb61",
+      "stamp": "5"
     },
     "./agents/hone-triager.md": {
       "kind": "agent",
       "id": "agent_01Cx8XWLuQBAHiqGqh8qLvBo",
-      "version": "5",
-      "hash": "faee412c8cdfdb2995a1e1aa639c8d21",
-      "remote_hash": "6d13a16006b6ab5a3fff96a288a9fa0b",
-      "stamp": "5"
+      "version": "6",
+      "hash": "fa9428720de66b0181cc136ef79d7157",
+      "remote_hash": "07edb5e7d62ac8d0d7151b519ca7b3ab",
+      "stamp": "6"
     },
     "./environments/hone.yaml": {
       "kind": "environment",
