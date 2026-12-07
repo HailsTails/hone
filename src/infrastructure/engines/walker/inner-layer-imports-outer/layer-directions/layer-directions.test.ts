@@ -43,6 +43,8 @@ describe("layer-directions", () => {
       name: "an inner layer importing an outer one",
       file: "src/domain/order.ts",
       source: 'import { readOrders } from "../infrastructure/orders-file.ts";\n',
+      target: "src/infrastructure/orders-file.ts",
+      position: 28,
       snippet:
         "domain imports infrastructure, which it does not reach: ../infrastructure/orders-file.ts",
     },
@@ -50,16 +52,37 @@ describe("layer-directions", () => {
       name: "a type-only import of an outer layer",
       file: "src/domain/order.ts",
       source: 'import type { Orders } from "../application/place-order.ts";\n',
+      target: "src/application/place-order.ts",
+      position: 29,
       snippet: "domain imports application, which it does not reach: ../application/place-order.ts",
     },
     {
       name: "a layer importing an earlier sibling its reaches leave out",
       file: "src/infrastructure/orders-file.ts",
       source: 'export { placeOrder } from "../application/place-order.ts";\n',
+      target: "src/application/place-order.ts",
+      position: 28,
       snippet:
         "infrastructure imports application, which it does not reach: ../application/place-order.ts",
     },
-  ] as const)("finds $name", ({ file, source, snippet }) => {
+    {
+      name: "an import of an outer layer's folder through its index file",
+      file: "src/domain/order.ts",
+      source: 'import { readOrders } from "../infrastructure";\n',
+      target: "src/infrastructure/index.ts",
+      position: 28,
+      snippet: "domain imports infrastructure, which it does not reach: ../infrastructure",
+    },
+    {
+      name: "a JavaScript file in an inner layer importing an outer one",
+      file: "src/domain/order.js",
+      source: 'import { readOrders } from "../infrastructure/orders-file.js";\n',
+      target: "src/infrastructure/orders-file.js",
+      position: 28,
+      snippet:
+        "domain imports infrastructure, which it does not reach: ../infrastructure/orders-file.js",
+    },
+  ] as const)("finds $name", ({ file, source, target, position, snippet }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const folders = everyOk({
@@ -68,8 +91,9 @@ describe("layer-directions", () => {
     });
     assert(folders.outcome === "ok");
     const [domain, application, infrastructure] = folders.value;
-    const filePath = createRepoPath(file);
-    assert(filePath.outcome === "ok");
+    const paths = everyOk({ entries: [file, target] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [filePath, targetPath] = paths.value;
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domain], reaches: [] },
       { name: "application", role: "application", folders: [application], reaches: ["domain"] },
@@ -78,7 +102,7 @@ describe("layer-directions", () => {
     const prepared = check.prepare({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
-        files: [filePath.value],
+        files: [filePath, targetPath],
         exists: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
@@ -88,7 +112,7 @@ describe("layer-directions", () => {
     });
     assert(prepared.outcome === "ok");
     const prepareFile = prepared.value.prepareFile({
-      file: filePath.value,
+      file: filePath,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(prepareFile.outcome === "ok");
@@ -108,6 +132,7 @@ describe("layer-directions", () => {
     const hits = observers.finish();
 
     expect(hits).toEqual([{ check: BINDING.address, anchor, snippet }]);
+    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position });
   });
 
   it.each([
@@ -208,5 +233,97 @@ describe("layer-directions", () => {
 
     expect(unplaced).toEqual({ outcome: "ok", value: { kind: "skipped" } });
     expect(undeclared).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+  });
+
+  it.each([
+    { name: "a file in a layer that is not source", file: "src/domain/notes.md" },
+    { name: "a generated file inside a layer's folder", file: "src/domain/dist/order.ts" },
+  ] as const)("skips $name", ({ file }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({ entries: ["src/domain", file] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [domainFolder, filePath] = paths.value;
+    const prepared = check.prepare({
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
+      repository: {
+        files: [filePath],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+      layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
+    });
+    assert(prepared.outcome === "ok");
+
+    const prepareFile = prepared.value.prepareFile({
+      file: filePath,
+      readText: () => ({ outcome: "ok", value: 'import "../infrastructure/orders-file.ts";\n' }),
+    });
+
+    expect(prepareFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+  });
+
+  it("finds an import once for each binding of the check", () => {
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [firstEdition, secondEdition] = editions.value;
+    const paths = everyOk({
+      entries: ["src/domain", "src/infrastructure", "src/domain/order.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [domainFolder, infrastructureFolder, order] = paths.value;
+    const source = 'import "../infrastructure/orders-file.ts";\n';
+    const prepared = check.prepare({
+      bindings: [
+        { ...BINDING, edition: firstEdition },
+        { ...BINDING, address: "team#layer-directions", edition: secondEdition },
+      ],
+      repository: {
+        files: [order],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+      layers: [
+        { name: "domain", role: "domain", folders: [domainFolder], reaches: [] },
+        { name: "infrastructure", role: "adapters", folders: [infrastructureFolder], reaches: [] },
+      ],
+    });
+    assert(prepared.outcome === "ok");
+    const prepareFile = prepared.value.prepareFile({
+      file: order,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(prepareFile.outcome === "ok");
+    assert(prepareFile.value.kind === "syntax");
+    const sourceFile = parseSource({ file: "src/domain/order.ts", source });
+    const anchor: Anchor = { line: 1, column: 8 };
+    const observers = prepareFile.value.begin({ sourceFile, anchorAt: () => anchor });
+    const [statement] = sourceFile.statements;
+    assert(statement !== undefined);
+    const { enter } = observers;
+    assert(enter !== undefined);
+
+    enter({ node: statement });
+    const hits = observers.finish();
+
+    expect(hits).toEqual([
+      {
+        check: BINDING.address,
+        anchor,
+        snippet:
+          "domain imports infrastructure, which it does not reach: ../infrastructure/orders-file.ts",
+      },
+      {
+        check: "team#layer-directions",
+        anchor,
+        snippet:
+          "domain imports infrastructure, which it does not reach: ../infrastructure/orders-file.ts",
+      },
+    ]);
   });
 });

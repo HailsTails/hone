@@ -109,7 +109,7 @@ const tagProblemIn = (request: {
     : `shared example ${untagged.name} requires a check tag`;
 };
 
-const examplesForCheck = (request: {
+const mapDocumentToCheckExamples = (request: {
   readonly check: string;
   readonly piece: NamedPiece;
   readonly document: ExamplesDocument;
@@ -172,7 +172,7 @@ const readExamples = (
   });
   return document.outcome === "failed"
     ? document
-    : examplesForCheck({
+    : mapDocumentToCheckExamples({
         check: request.check,
         piece: piece.value,
         document: document.value,
