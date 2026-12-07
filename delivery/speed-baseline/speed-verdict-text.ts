@@ -8,6 +8,13 @@ const RATIO_DECIMALS = 3;
 
 const SPREAD_DECIMALS = 1;
 
+const CHANGE_FORMAT = new Intl.NumberFormat("en", {
+  style: "percent",
+  signDisplay: "exceptZero",
+  minimumFractionDigits: SPREAD_DECIMALS,
+  maximumFractionDigits: SPREAD_DECIMALS,
+});
+
 const MEASURE_NAMES: Readonly<Record<SpeedMeasure, string>> = {
   coldCpu: "cold CPU",
   coldWall: "cold wall",
@@ -28,7 +35,7 @@ const mapMeasureValueToMilliseconds = (request: {
 const mapMeasureVerdictToText = (request: { readonly verdict: MeasureVerdict }): string => {
   const { verdict } = request;
   const { measure } = verdict;
-  return `speed-baseline: ${MEASURE_NAMES[measure]}: ${verdict.outcome}, baseline median ${mapMeasureValueToMilliseconds({ measure, value: verdict.baselineMedian })} ms, head median ${mapMeasureValueToMilliseconds({ measure, value: verdict.headMedian })} ms, ratio ${verdict.ratio.toFixed(RATIO_DECIMALS)}, allowance ${verdict.allowancePercent}%\n`;
+  return `speed-baseline: ${MEASURE_NAMES[measure]}: ${verdict.outcome}, baseline median ${mapMeasureValueToMilliseconds({ measure, value: verdict.baselineMedian })} ms, head median ${mapMeasureValueToMilliseconds({ measure, value: verdict.headMedian })} ms, ratio ${verdict.ratio.toFixed(RATIO_DECIMALS)} (${CHANGE_FORMAT.format(verdict.ratio - 1)} over the baseline), allowance ${verdict.allowancePercent}%\n`;
 };
 
 export const mapSpeedVerdictToText = (request: { readonly verdict: SpeedVerdict }): string =>
