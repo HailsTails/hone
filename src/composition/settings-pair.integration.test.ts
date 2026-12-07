@@ -5,6 +5,7 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
@@ -484,12 +485,15 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       fileText,
       path,
+      selectionFile: selectionFile.value,
     }).read();
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
     expect(reading.value.bindings).toEqual(VERSION_ONE_BINDINGS);
@@ -500,12 +504,15 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       fileText,
       path,
+      selectionFile: selectionFile.value,
     }).read();
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
     expect(reading.value.selection).toEqual(VERSION_ONE_SELECTION);
@@ -681,7 +688,14 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
   it("version 1 gives its run settings", () => {
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
-    const settings = readRunSettings({ fileText, path, repoRoot: beforeRoot.value });
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
+
+    const settings = readRunSettings({
+      fileText,
+      repoRoot: beforeRoot.value,
+      selectionFile: selectionFile.value,
+    });
 
     expect(settings).toEqual({
       outcome: "ok",
@@ -799,12 +813,15 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
       moduleExtension: ".ts",
       fileText,
       path,
+      selectionFile: selectionFile.value,
     }).read();
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
     expect(reading.value.fileExceptionWhyChains).toBe("optional");

@@ -541,6 +541,7 @@ describe.each(ESLINT_LINES)(
           moduleExtension: ".ts",
           fileText,
           path,
+          selectionFile: repoPathOf("disciplines.json"),
         }).read();
         assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
         const projection = await VERSION_ONE_PROJECTION.prepare({
