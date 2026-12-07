@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { GitPort } from "../../ports/git-port.ts";
@@ -8,11 +8,13 @@ import { readDiffSinceCommit } from "./read-diff-since-commit.ts";
 
 describe("readDiffSinceCommit", () => {
   it("measures the de-duplicated paths changed since the base commit", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const sinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(sinceCommit.outcome === "ok");
 
     const touched = readDiffSinceCommit({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       since: sinceCommit.value,
       git: {
         changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({
@@ -29,6 +31,8 @@ describe("readDiffSinceCommit", () => {
   });
 
   it("asks git for the changes since the base commit under the given root", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const sinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(sinceCommit.outcome === "ok");
     const changedSince = vi
@@ -36,7 +40,7 @@ describe("readDiffSinceCommit", () => {
       .mockReturnValue({ outcome: "ok", value: [] });
 
     readDiffSinceCommit({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       since: sinceCommit.value,
       git: { changedSince },
     });
@@ -47,11 +51,13 @@ describe("readDiffSinceCommit", () => {
   });
 
   it("is unmeasured with the commit git failed on, carrying git's own message, when git fails", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const sinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(sinceCommit.outcome === "ok");
 
     const touched = readDiffSinceCommit({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       since: sinceCommit.value,
       git: {
         changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({
