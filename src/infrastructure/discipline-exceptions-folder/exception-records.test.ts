@@ -156,12 +156,8 @@ const CLAUSE_WIDE = {
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
 } as const;
 
-const createPlaces = (file: RepoPath) =>
-  ({
-    at0: { layout: "single-file", file, index: 0 },
-    at1: { layout: "single-file", file, index: 1 },
-    at2: { layout: "single-file", file, index: 2 },
-  }) as const;
+const createPlace = (request: { readonly file: RepoPath; readonly index: number }) =>
+  ({ layout: "single-file", file: request.file, index: request.index }) as const;
 
 const FICTIONAL_LOCATION_INPUT = {
   kind: "authorised-location",
@@ -231,7 +227,7 @@ describe("authorisationStandingOf, from the same judgement that accepted the rec
   ] as const)("is $standing for $name", ({ entry, baseline, standing }) => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry }],
@@ -241,6 +237,7 @@ describe("authorisationStandingOf, from the same judgement that accepted the rec
     });
     const [record] = reading.records;
     assert.isDefined(record, "the parse accepts the record");
+
     const recordStanding = authorisationStandingOf({ record, baseline });
 
     expect({ invalid: reading.invalid, standing: recordStanding }).toEqual({
@@ -254,7 +251,7 @@ describe("parseExceptionEntries records", () => {
   it("parses an authorised location with the mechanism copied from the selection", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LOCATION }],
@@ -281,7 +278,7 @@ describe("parseExceptionEntries records", () => {
   it("parses a file carve-out with its why-chain", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: FILE_CARVE_OUT }],
@@ -308,7 +305,7 @@ describe("parseExceptionEntries records", () => {
   it("parses a clause-wide carve-out in a named rule set with that clause's mechanism", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: CLAUSE_WIDE }],
@@ -334,7 +331,8 @@ describe("parseExceptionEntries records", () => {
   it("keeps two entries of different kinds for the same clause and file as two records", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
     const carveOut = { ...FILE_CARVE_OUT, file: "src/factory.ts" };
 
     const reading = parseExceptionEntries({
@@ -353,7 +351,8 @@ describe("parseExceptionEntries records", () => {
   it("keeps two entries of the same kind and clause for different files as two records", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
     const other = { ...LOCATION, file: "src/other-factory.ts" };
 
     const reading = parseExceptionEntries({
@@ -374,7 +373,7 @@ describe("parseExceptionEntries invalid records", () => {
   it("is clause-unparseable for a clause that is not a clause address", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14 class-syntax" } }],
@@ -397,7 +396,7 @@ describe("parseExceptionEntries invalid records", () => {
   it("is clause-not-selected for a clause the selection does not hold", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
@@ -423,7 +422,7 @@ describe("parseExceptionEntries invalid records", () => {
   it("is clause-not-run for a clause the selection adopts with its mechanism not run", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
@@ -458,7 +457,7 @@ describe("parseExceptionEntries invalid records", () => {
   it("is clause-not-adopted for a clause the selection declares not adopted", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, clause: "CD-14#abstract-syntax" } }],
@@ -493,7 +492,7 @@ describe("parseExceptionEntries invalid records", () => {
   it("is file-not-repo-path for a file that is not a RepoPath", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, file: "../factory.ts" } }],
@@ -516,7 +515,7 @@ describe("parseExceptionEntries invalid records", () => {
   it("is why-chain-refused for a file carve-out whose chain is refused", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...FILE_CARVE_OUT, whyChain: SHORT_CHAIN } }],
@@ -539,7 +538,7 @@ describe("parseExceptionEntries invalid records", () => {
   it("is why-chain-refused for a clause-wide carve-out whose chain is refused", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...CLAUSE_WIDE, whyChain: "because" } }],
@@ -562,7 +561,8 @@ describe("parseExceptionEntries invalid records", () => {
   it("is a duplicate of the earlier valid entry with the same kind, clause and file", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -591,7 +591,8 @@ describe("parseExceptionEntries invalid records", () => {
   it("is a duplicate of an earlier bare entry when written with the hone prefix", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -617,7 +618,7 @@ describe("parseExceptionEntries invalid records", () => {
   it("is a record for the bare clause when written with the hone prefix", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...LOCATION, clause: "hone/CD-14#class-syntax" } }],
@@ -632,7 +633,8 @@ describe("parseExceptionEntries invalid records", () => {
   it("is a duplicate of an earlier clause-wide carve-out for the same clause", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -658,7 +660,8 @@ describe("parseExceptionEntries invalid records", () => {
   it("is not a duplicate of an earlier entry that was itself invalid", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -684,7 +687,9 @@ describe("parseExceptionEntries invalid records", () => {
   it("gives each invalid entry its position in the entries", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1, at2 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+    const at2 = createPlace({ file: recordsFile.value, index: 2 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -817,7 +822,7 @@ describe("canonical exception evidence", () => {
     assert(recordsFile.outcome === "ok");
     const recordFile = createRepoPath(file);
     assert(recordFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const record = createRecord(recordFile.value);
 
     const reading = parseExceptionEntries({
@@ -833,7 +838,8 @@ describe("canonical exception evidence", () => {
   it("refuses authorisation with neither evidence form at its original index, and holds file debt with neither as debt", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -953,7 +959,7 @@ describe("canonical exception evidence", () => {
   ])("refuses $name, holding no record", ({ entry, refused }) => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry }],
@@ -976,7 +982,9 @@ describe("canonical exception evidence", () => {
   it("refuses a later authorisation of the same identity as a duplicate of the first valid one, whatever its evidence", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1, at2 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+    const at2 = createPlace({ file: recordsFile.value, index: 2 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1017,7 +1025,8 @@ describe("canonical exception evidence", () => {
   it("refuses later file debt of the same identity as a duplicate of the first, whatever its evidence", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1059,7 +1068,8 @@ describe("canonical exception evidence", () => {
   it("keeps an authorisation and file debt on the same file apart", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1132,7 +1142,7 @@ describe("non-exemptibility at the canonical boundary, for a clause whose discip
   ] as const)("refuses an adopted any clause for $kind", (entry) => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: entry }],
@@ -1206,7 +1216,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
   it("accepts an imported record without a why-chain when base holds the same entry", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -1228,7 +1238,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
     });
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -1248,7 +1258,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
   it("refuses a new record without a why-chain whose provenance source is not at base", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -1277,7 +1287,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
   ])("names the way out for an unverified $entry.kind import", ({ entry, way }) => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry }],
@@ -1304,7 +1314,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
     });
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -1330,7 +1340,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
   it("refuses an imported record edited since base until it carries a why-chain", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const baseline = baselineHolding({
       entriesAtBase: [IMPORTED_CARVE_OUT],
       sourceTextsAtBase: new Map(),
@@ -1371,7 +1381,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
     });
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -1406,7 +1416,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
     });
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1446,7 +1456,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
     });
     assert(built.outcome === "ok");
     const [recordsFile, otherDisciplineSource] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1487,7 +1497,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
     });
     assert(built.outcome === "ok");
     const [recordsFile, authorisationSource] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1528,7 +1538,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
     });
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1559,7 +1569,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
   it("refuses an import for a clause whose discipline refuses exceptions", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...IMPORTED_CARVE_OUT, clause: "CD-1#any-cast" } }],
@@ -1604,7 +1614,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
   it("accepts an imported record without a why-chain while the base is unmeasured", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -1683,7 +1693,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, movedLegacy, legacyAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
@@ -1707,7 +1717,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
@@ -1736,7 +1746,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, authorisationSource, movedLegacy, legacyAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: MOVED_IMPORTED_LOCATION }],
@@ -1775,7 +1785,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, movedLegacy, legacyAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: MOVED_LEGACY_CHAIN_CARVE_OUT }],
@@ -1811,7 +1821,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1852,7 +1862,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, movedLegacy, legacyAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1900,7 +1910,8 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
       });
       assert(built.outcome === "ok");
       const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
-      const { at0 } = createPlaces(recordsFile);
+      const at0 = createPlace({ file: recordsFile, index: 0 });
+
       const reading = parseExceptionEntries({
         entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
         selection: SELECTION,
@@ -1936,7 +1947,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, movedLegacy, legacyAtBase, movedProof, proofAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2005,7 +2016,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, movedLegacy, legacyAtBase, movedProof, proofAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
     const provenance = {
       kind: "inherited-debt",
       source: ".constitution-carve-outs/cd-14.json#0",
@@ -2068,7 +2079,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, movedLegacy, legacyAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2135,7 +2146,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, movedLegacy, legacyAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2190,7 +2201,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2271,7 +2282,8 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
       });
       assert(built.outcome === "ok");
       const [recordsFile, renamedTo, renamedFrom] = built.value;
-      const { at0 } = createPlaces(recordsFile);
+      const at0 = createPlace({ file: recordsFile, index: 0 });
+
       const reading = parseExceptionEntries({
         entries: [
           {
@@ -2334,7 +2346,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, renamedTo, renamedFrom] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2401,7 +2413,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, importSource, movedOther, otherAtBase] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -2425,7 +2437,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     });
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
-    const { at0 } = createPlaces(recordsFile);
+    const at0 = createPlace({ file: recordsFile, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
@@ -2485,7 +2497,8 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   it("accepts an authorised location and a file carve-out that give only a reason", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parsedWithOptionalWhyChains({
       entries: [
@@ -2507,7 +2520,8 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   it("accepts a reason-only record that is new since a base revision holding no exceptions", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parsedWithOptionalWhyChains({
       entries: [
@@ -2523,7 +2537,8 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   it("refuses a reason-only authorised location whose reason is blank", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parsedWithOptionalWhyChains({
       entries: [
@@ -2556,7 +2571,9 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
     (_label, entry) => {
       const recordsFile = createRepoPath(RECORDS_FILE);
       assert(recordsFile.outcome === "ok");
-      const { at0, at1 } = createPlaces(recordsFile.value);
+      const at0 = createPlace({ file: recordsFile.value, index: 0 });
+      const at1 = createPlace({ file: recordsFile.value, index: 1 });
+
       const reading = parsedWithOptionalWhyChains({
         entries: [
           { place: at0, entry: { ...entry, whyChain: SHORT_CHAIN } },
@@ -2591,7 +2608,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   it("keeps a blank reason beside a why-chain as it is while file exception why-chains are required", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...FILE_CARVE_OUT, reason: "" } }],
@@ -2606,7 +2623,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   it("still verifies provenance a file record supplies against the base revision", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parsedWithOptionalWhyChains({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -2627,7 +2644,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   it("still refuses malformed provenance a file record supplies", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parsedWithOptionalWhyChains({
       entries: [
@@ -2656,7 +2673,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   it("still judges a clause-wide carve-out's why-chain", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parsedWithOptionalWhyChains({
       entries: [{ place: at0, entry: { ...REASONED_CLAUSE_WIDE, whyChain: "because" } }],
@@ -2677,7 +2694,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   it("still refuses a reason-only record for a clause whose discipline refuses exceptions", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: { ...REASONED_CARVE_OUT, clause: "CD-1#any-cast" } }],
@@ -2716,7 +2733,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
   it("refuses a reason-only authorised location as evidence-refused while file exception why-chains are required", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: REASONED_LOCATION }],
@@ -2743,7 +2760,8 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
     (fileExceptionWhyChains) => {
       const recordsFile = createRepoPath(RECORDS_FILE);
       assert(recordsFile.outcome === "ok");
-      const { at0 } = createPlaces(recordsFile.value);
+      const at0 = createPlace({ file: recordsFile.value, index: 0 });
+
       const reading = parseExceptionEntries({
         entries: [{ place: at0, entry: REASONED_CARVE_OUT }],
         selection: SELECTION,
@@ -2763,7 +2781,8 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
     (fileExceptionWhyChains) => {
       const recordsFile = createRepoPath(RECORDS_FILE);
       assert(recordsFile.outcome === "ok");
-      const { at0, at1 } = createPlaces(recordsFile.value);
+      const at0 = createPlace({ file: recordsFile.value, index: 0 });
+      const at1 = createPlace({ file: recordsFile.value, index: 1 });
       const bare = {
         kind: "file-carve-out",
         clause: "CD-14#class-syntax",
@@ -2793,7 +2812,7 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
   it("accepts a file carve-out with a why-chain and no reason", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2854,7 +2873,8 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
   it("still judges the why-chain and provenance a file carve-out supplies while file exception why-chains are required", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0, at1 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2893,7 +2913,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   it("accepts a legacy chain whose entry base holds unchanged", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
@@ -2911,7 +2931,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   it("accepts a legacy chain whose entry base holds unchanged at another position", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
@@ -2929,7 +2949,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   it("accepts a legacy chain when no base revision was measured, for the run to report as unmeasured", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
@@ -2944,7 +2964,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   it("refuses a legacy chain on an entry edited since base, naming the causal contract", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const edited = { ...LEGACY_CARVE_OUT, reason: "legacy class, now partly paid down" };
 
     const reading = parseExceptionEntries({
@@ -2974,7 +2994,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   it("refuses a legacy chain whose keys were reordered since base, as an edit", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const reordered = {
       ...FILE_CARVE_OUT,
       whyChain: {
@@ -3008,7 +3028,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   it("refuses a legacy chain on a new entry when base holds no exceptions file", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
@@ -3031,7 +3051,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   it("refuses a legacy chain when the base exceptions file does not parse, since base then holds no entries", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CARVE_OUT }],
@@ -3057,7 +3077,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   it("refuses a legacy chain unchanged since base that fails the earlier floor", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const ownerless = { ...FILE_CARVE_OUT, whyChain: { ...LEGACY_WHY_CHAIN, owner: "" } };
 
     const reading = parseExceptionEntries({
@@ -3081,7 +3101,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   it("judges a clause-wide carve-out's legacy chain against base too", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: LEGACY_CLAUSE_WIDE }],
@@ -3115,7 +3135,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
   it("refuses a chain that adds only rootCheck, naming readback as its missing partner", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const { at0 } = createPlaces(recordsFile.value);
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
       entries: [

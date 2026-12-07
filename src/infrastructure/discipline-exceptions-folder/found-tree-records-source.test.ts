@@ -151,7 +151,7 @@ const AUTHORISED_DOCUMENT = {
     version: 2,
     records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: ENTRY }],
   },
-};
+} satisfies Omit<RecordsDocument, "file"> & { readonly file: string };
 
 const WRITTEN_DEBT_FILE = "hone-records/debt/loop-keyword.json";
 
@@ -160,11 +160,11 @@ const WRITTEN_DOCUMENT = { document: { version: 2, records: [] } } satisfies Omi
   "file"
 >;
 
-const entriesAtFoundTree = (): FoundTreeExceptions => ({
+const createFoundTreeExceptions = (): FoundTreeExceptions => ({
   readAt: vi.fn<FoundTreeExceptions["readAt"]>().mockReturnValue({ outcome: "ok", value: [ENTRY] }),
 });
 
-const sourceReading = (documents: readonly RecordsDocument[]): RecordsSource => ({
+const createRecordsSource = (documents: readonly RecordsDocument[]): RecordsSource => ({
   read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
   readAt: vi.fn<RecordsSource["readAt"]>(),
 });
@@ -235,8 +235,8 @@ describe("foundTreeRecordsSourceOver", () => {
     assert(file.outcome === "ok");
     const written = { ...WRITTEN_DOCUMENT, file: file.value };
     const source = foundTreeRecordsSourceOver({
-      source: sourceReading([written]),
-      exceptions: entriesAtFoundTree(),
+      source: createRecordsSource([written]),
+      exceptions: createFoundTreeExceptions(),
       foundTree: {
         readText: vi
           .fn<FoundTreeTextPort["readText"]>()
@@ -252,8 +252,8 @@ describe("foundTreeRecordsSourceOver", () => {
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {
-    const underlying = sourceReading([]);
-    const exceptions = entriesAtFoundTree();
+    const underlying = createRecordsSource([]);
+    const exceptions = createFoundTreeExceptions();
     const foundTree: FoundTreeTextPort = {
       readText: vi
         .fn<FoundTreeTextPort["readText"]>()
@@ -267,8 +267,11 @@ describe("foundTreeRecordsSourceOver", () => {
       repoRoot,
       catalogue: SETTINGS_CATALOGUE,
     });
+
+    const atBase = source.readAt();
+
     expect({
-      atBase: source.readAt(),
+      atBase,
       askedRecords: vi.mocked(underlying.readAt).mock.calls,
       askedEntries: vi.mocked(exceptions.readAt).mock.calls,
       askedSelection: vi.mocked(foundTree.readText).mock.calls,
@@ -293,7 +296,7 @@ describe("foundTreeRecordsSourceOver", () => {
       file: "src/b.ts",
     };
     const source = foundTreeRecordsSourceOver({
-      source: sourceReading([]),
+      source: createRecordsSource([]),
       exceptions: {
         readAt: vi
           .fn<FoundTreeExceptions["readAt"]>()
@@ -346,7 +349,7 @@ describe("foundTreeRecordsSourceOver", () => {
       reason: "wraps uuid",
     };
     const source = foundTreeRecordsSourceOver({
-      source: sourceReading([]),
+      source: createRecordsSource([]),
       exceptions: {
         readAt: vi
           .fn<FoundTreeExceptions["readAt"]>()

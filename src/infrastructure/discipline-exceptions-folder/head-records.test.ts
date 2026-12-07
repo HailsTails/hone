@@ -87,12 +87,8 @@ const CARVE_OUT_ENTRY = {
   reason: "legacy loop",
 } as const satisfies PlacedEntry["entry"];
 
-const createPlaces = (file: RepoPath) =>
-  ({
-    at0: { layout: "single-file", file, index: 0 },
-    at1: { layout: "single-file", file, index: 1 },
-    at2: { layout: "single-file", file, index: 2 },
-  }) as const;
+const createPlace = (request: { readonly file: RepoPath; readonly index: number }) =>
+  ({ layout: "single-file", file: request.file, index: request.index }) as const;
 
 const headRecords = (request: {
   readonly entries: readonly PlacedEntry[];
@@ -106,9 +102,9 @@ const headRecords = (request: {
 
 describe("headRecordsOf", () => {
   it("pairs an authorised location with the entry as the file holds it", () => {
-    const file = createRepoPath(RECORDS_FILE);
-    assert(file.outcome === "ok");
-    const { at0 } = createPlaces(file.value);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const records = headRecords({ entries: [{ place: at0, entry: AUTHORISED_ENTRY }] });
 
@@ -136,9 +132,9 @@ describe("headRecordsOf", () => {
   });
 
   it("pairs a file carve-out with the entry as the file holds it, leaving its answer to the oracle", () => {
-    const file = createRepoPath(RECORDS_FILE);
-    assert(file.outcome === "ok");
-    const { at1 } = createPlaces(file.value);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const records = headRecords({ entries: [{ place: at1, entry: CARVE_OUT_ENTRY }] });
 
@@ -166,9 +162,10 @@ describe("headRecordsOf", () => {
   });
 
   it("keeps the records in the order the file lists them", () => {
-    const file = createRepoPath(RECORDS_FILE);
-    assert(file.outcome === "ok");
-    const { at0, at1 } = createPlaces(file.value);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const records = headRecords({
       entries: [
@@ -217,9 +214,9 @@ describe("headRecordsOf", () => {
   });
 
   it("pairs a file carve-out that carries a provenance with the whole entry, provenance included", () => {
-    const file = createRepoPath(RECORDS_FILE);
-    assert(file.outcome === "ok");
-    const { at1 } = createPlaces(file.value);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
     const provenance = {
       kind: "inherited-debt",
       source: "the old repository",
@@ -267,9 +264,9 @@ describe("headRecordsOf", () => {
   });
 
   it("pairs a clause-wide carve-out with no entry, since version 2 holds none of it", () => {
-    const file = createRepoPath(RECORDS_FILE);
-    assert(file.outcome === "ok");
-    const { at0 } = createPlaces(file.value);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const records = headRecords({
       entries: [
@@ -303,9 +300,11 @@ describe("headRecordsOf", () => {
   });
 
   it("refuses every invalid record of the file, naming where each sits", () => {
-    const file = createRepoPath(RECORDS_FILE);
-    assert(file.outcome === "ok");
-    const { at0, at1, at2 } = createPlaces(file.value);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const at1 = createPlace({ file: recordsFile.value, index: 1 });
+    const at2 = createPlace({ file: recordsFile.value, index: 2 });
 
     const records = headRecords({
       entries: [
@@ -338,9 +337,9 @@ describe("headRecordsOf", () => {
   });
 
   it("refuses an entry whose clause the selection does not run", () => {
-    const file = createRepoPath(RECORDS_FILE);
-    assert(file.outcome === "ok");
-    const { at0 } = createPlaces(file.value);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const records = headRecords({
       entries: [{ place: at0, entry: { ...AUTHORISED_ENTRY, clause: "CD-16#unselected" } }],
@@ -368,9 +367,9 @@ describe("headRecordsOf", () => {
   });
 
   it("refuses an entry that is not a JSON value rather than dropping its record, however many valid entries follow", () => {
-    const file = createRepoPath(RECORDS_FILE);
-    assert(file.outcome === "ok");
-    const { at0 } = createPlaces(file.value);
+    const recordsFile = createRepoPath(RECORDS_FILE);
+    assert(recordsFile.outcome === "ok");
+    const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const records = headRecords({
       entries: [
