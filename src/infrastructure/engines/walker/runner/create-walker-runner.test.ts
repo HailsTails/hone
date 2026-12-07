@@ -1061,6 +1061,36 @@ describe("createWalkerRunner conform", () => {
     );
   });
 
+  it("hands a case's declared layers to a piece that reads them", async () => {
+    const configPath = createRepoPath(CONFIG);
+    assert(configPath.outcome === "ok");
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const layers: readonly Layer[] = [
+      { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
+    ];
+    const prepare = skippingPrepare();
+
+    await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { prepare } }),
+    }).conform({
+      binding: { ...firstClause, conventions: ["layers"] },
+      cases: [
+        { name: "config", fileName: configPath.value, source: "{}", expectedLines: [], layers },
+      ],
+    });
+
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ layers }));
+  });
+
   it("prepares each case with the default test files, which count only .test files", async () => {
     const configPath = createRepoPath(CONFIG);
     assert(configPath.outcome === "ok");
