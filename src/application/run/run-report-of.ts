@@ -29,6 +29,7 @@ import {
   type TouchedSet,
 } from "../../domain/repository/touched-set.ts";
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
+import type { GeneratedFiles } from "../../domain/settings/conventions.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
 import {
@@ -43,6 +44,7 @@ type ReportInputs = {
   readonly catalogue: SymptomCatalogue;
   readonly content: CheckEngines<HeldCheck>;
   readonly excluded: readonly RepoPath[];
+  readonly generated: readonly GeneratedFiles[];
   readonly notes: readonly SettingsNote[];
   readonly records: RecordsReading;
   readonly touched: TouchedSet;
