@@ -14,7 +14,6 @@ import type {
   RecordsDocument,
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../domain/result.ts";
@@ -297,8 +296,6 @@ describe("createRecordsAtBase", () => {
   });
 });
 
-const REPO_ROOT = absoluteRootOf("/work/shop");
-
 const DEBT_ON_A: PlacedRecord = {
   place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
   record: {
@@ -388,6 +385,7 @@ describe("readingFollowingRenames", () => {
       ...READING_DEBT_ON_A,
       base: { measured: "no", base: { state: "not-given" } },
     };
+
     const reading = readingFollowingRenames({
       reading: unmeasured,
       renamed: { measured: "no", base: { state: "not-given" } },

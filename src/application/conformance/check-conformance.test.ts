@@ -1,8 +1,9 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import type { LoadFailureDetail } from "../ports/report/load-failure-detail.ts";
@@ -12,8 +13,12 @@ import type {
 } from "../ports/rule-set/named-check-examples.ts";
 import { checkConformanceOf, checkUnderTestOf } from "./check-conformance.ts";
 
+const INSTALL_AND_ACME_ROOTS = ["/install", "/repo/tools/acme"] as const;
+
 describe("checkUnderTestOf", () => {
   it("rejects an invalid address before opening a declaration", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>(),
     };
@@ -22,7 +27,7 @@ describe("checkUnderTestOf", () => {
       ruleSet: "hone",
       check: "../example#sample",
       engine: "walker",
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
@@ -36,6 +41,8 @@ describe("checkUnderTestOf", () => {
   });
 
   it("reports an absent named check separately from a malformed address", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "failed",
@@ -50,7 +57,7 @@ describe("checkUnderTestOf", () => {
       ruleSet: "hone",
       check: "example#absent",
       engine: "walker",
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
       loadFailureDetail,
@@ -63,6 +70,8 @@ describe("checkUnderTestOf", () => {
   });
 
   it("returns a check's binding with its examples", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const examples: NamedCheckExamplesRepository = {
@@ -86,7 +95,7 @@ describe("checkUnderTestOf", () => {
       ruleSet: "hone",
       check: "example#sample",
       engine: "walker",
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
@@ -136,6 +145,9 @@ const FIRST_EXAMPLE = {
 
 describe("checkUnderTestOf on a team's rule set", () => {
   it("reads the team's examples from its resolved root", () => {
+    const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, acme] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const examples: NamedCheckExamplesRepository = {
@@ -156,13 +168,13 @@ describe("checkUnderTestOf on a team's rule set", () => {
     };
     const resolve = vi
       .fn<PathPort["resolve"]>()
-      .mockReturnValueOnce({ outcome: "ok", value: absoluteRootOf("/repo/tools/acme") });
+      .mockReturnValueOnce({ outcome: "ok", value: acme });
 
     checkUnderTestOf({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot,
       path: { resolve },
       examples,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
@@ -189,6 +201,8 @@ describe("checkUnderTestOf on a team's rule set", () => {
         "Acme is not a team rule set name: use lower-case letters, digits and hyphens, and not hone",
     },
   ])("refuses $name as a team rule set name", ({ name, detail }) => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>(),
     };
@@ -197,7 +211,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
       ruleSet: { name, root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
@@ -220,13 +234,15 @@ describe("checkUnderTestOf on a team's rule set", () => {
       detail: "the root /abs/acme of rule set acme is not a path inside the repository",
     },
   ])("refuses the root $root outside the repository before resolving it", ({ root, detail }) => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const resolve = vi.fn<PathPort["resolve"]>();
 
     const checkUnderTest = checkUnderTestOf({
       ruleSet: { name: "acme", root },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       path: { resolve },
       examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
@@ -240,11 +256,14 @@ describe("checkUnderTestOf on a team's rule set", () => {
   });
 
   it("refuses a root that does not resolve", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+
     const checkUnderTest = checkUnderTestOf({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       path: {
         resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({
           outcome: "failed",
@@ -268,6 +287,9 @@ describe("checkUnderTestOf on a team's rule set", () => {
 
 describe("checkUnderTestOf binding", () => {
   it("carries a team rule set's identity into the binding", () => {
+    const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, acme] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const one = firstEdition.value;
@@ -293,11 +315,9 @@ describe("checkUnderTestOf binding", () => {
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot,
       path: {
-        resolve: vi
-          .fn<PathPort["resolve"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: absoluteRootOf("/repo/tools/acme") }),
+        resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
       },
       examples,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
@@ -330,18 +350,15 @@ describe("checkUnderTestOf binding", () => {
 
 describe("checkConformanceOf", () => {
   it("passes the coverage for the edition of a skipped-test example", async () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const first = firstEdition.value;
-    const second = secondEdition.value;
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
     const example = { ...FIRST_EXAMPLE, edition: second };
     const runner = { conform: vi.fn() };
     const enginePort: NamedConformancePort = {
-      load: vi
-        .fn<NamedConformancePort["load"]>()
-        .mockResolvedValue({ outcome: "ok", value: runner }),
+      load: () => Promise.resolve({ outcome: "ok", value: runner }),
       conform: vi
         .fn<NamedConformancePort["conform"]>()
         .mockResolvedValue({ outcome: "ok", value: [] }),
@@ -363,7 +380,7 @@ describe("checkConformanceOf", () => {
       ruleSet: "hone",
       check: "test-switched-off#skipped-tests",
       engine: "eslint",
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot.value,
       moduleExtension: ".ts",
       modules: { load: vi.fn() },
       path: { join: vi.fn(), resolve: vi.fn() },
@@ -391,6 +408,9 @@ describe("checkConformanceOf", () => {
   });
 
   it("runs a team's examples as a binding of the team's rule set", async () => {
+    const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, acme] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const runner = { conform: vi.fn() };
@@ -421,14 +441,12 @@ describe("checkConformanceOf", () => {
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: absoluteRootOf("/install"),
+      installRoot: installRoot,
       moduleExtension: ".ts",
       modules: { load: vi.fn() },
       path: {
         join: vi.fn(),
-        resolve: vi
-          .fn<PathPort["resolve"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: absoluteRootOf("/repo/tools/acme") }),
+        resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
       },
       examples,
       enginePort,
