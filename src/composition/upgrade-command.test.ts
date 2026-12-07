@@ -1,13 +1,16 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { BaseReads } from "../application/ports/base-reads.ts";
+import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { GitPort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
+import type { ExceptionRepository } from "../application/ports/records/exception-repository.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { CreateFoundTreeRecordsSource } from "../application/ports/records/records-source-of.ts";
 import type { FoundTreeRecordsSource } from "../application/ports/records/records-source.ts";
+import type { SelectionRepository } from "../application/ports/selection/selection-repository.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
@@ -15,6 +18,7 @@ import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
+import type { SelectionReading } from "../domain/settings/selection/selection.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { commandOf } from "./composed-command.ts";
@@ -23,6 +27,7 @@ import {
   createUpgradeFiles,
   createUpgradeInput,
   createUpgradeReportPointers,
+  createVersionOneReads,
   UPGRADE,
   type UpgradeCommandPorts,
   VERSION_TWO_UPGRADE,
@@ -59,7 +64,16 @@ const PORTS = {
   namedEngine: { load: vi.fn() },
   versionOneProjectionOf: vi.fn(),
   recordsFolder: repoPathOf("hone-records"),
+  versionOneSettingsFile: repoPathOf("disciplines.json"),
+  exceptionsFile: repoPathOf("discipline-exceptions.json"),
+  exceptionsFolder: repoPathOf("discipline-exceptions"),
 };
+
+const MOVED_VERSION_ONE_PATHS = [
+  "config/disciplines.json",
+  "config/exceptions.json",
+  "config/exceptions",
+] as const;
 
 const CATALOGUE: SymptomCatalogue = {
   principles: [],
@@ -433,6 +447,90 @@ describe("createFoundTreeReach", () => {
     }).toEqual({
       renamed: { measured: "yes", renamed: new Map() },
       askedGitForRenames: [],
+    });
+  });
+});
+
+describe("createVersionOneReads", () => {
+  it("looks for the version 1 records at the exceptions file and folder it is handed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({ entries: MOVED_VERSION_ONE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
+    const reads = createVersionOneReads({
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+      directory: {
+        list: vi.fn<DirectoryPort["list"]>().mockReturnValue({ outcome: "ok", value: [] }),
+        create: vi.fn<DirectoryPort["create"]>(),
+      },
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    });
+
+    const onDisk = reads.recordsOnDiskOf({ repoRoot: repoRoot.value });
+
+    expect(onDisk).toEqual({
+      outcome: "ok",
+      value: {
+        files: ["config/exceptions.json"],
+        folders: ["config/exceptions"],
+        root: { kind: "repository" },
+      },
+    });
+  });
+
+  it("reads version 1 with the settings file it is handed", () => {
+    const nothingSelected: SelectionReading = {
+      selection: { selected: [], uncovered: [], notAdopted: [], notRun: [], editions: [] },
+      bindings: [],
+      clauseRoots: [],
+      excluded: [],
+      eslintConfigRoots: [],
+      fileExceptionWhyChains: "optional",
+    };
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({ entries: MOVED_VERSION_ONE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
+    const fileText = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SELECTION }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const reads = createVersionOneReads({
+      fileText,
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+      directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    });
+
+    const read = reads.versionOneReadOf({
+      repoRoot: repoRoot.value,
+      recordsOnDisk: { files: [], folders: [], root: { kind: "repository" } },
+      selectionRepository: {
+        read: vi
+          .fn<SelectionRepository["read"]>()
+          .mockReturnValue({ outcome: "ok", value: nothingSelected }),
+      },
+      exceptionRepository: {
+        read: vi.fn<ExceptionRepository["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+      },
+    });
+
+    expect(fileText.read).toHaveBeenCalledWith({ path: "/repo/config/disciplines.json" });
+    expect(read).toMatchObject({
+      outcome: "ok",
+      value: { versionOneFiles: { settings: "config/disciplines.json" } },
     });
   });
 });
