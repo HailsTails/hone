@@ -82,6 +82,7 @@ const runCastFreeRepository = (request: {
     declaredConfigLookup: undefined,
     testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     layers: [],
+    generated: [],
   });
 
 const expectationOn = (request: { readonly line: number; readonly text: string }) => ({
