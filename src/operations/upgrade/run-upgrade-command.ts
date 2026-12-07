@@ -122,6 +122,8 @@ export type UpgradeInput = {
   readonly settingsText: SettingsText;
   readonly excludeEntriesEditor: ExcludeEntriesEditor;
   readonly pointers: CheckReportPointers;
+  readonly settingsFile: RepoPath;
+  readonly versionOneProjectionFile: RepoPath;
 };
 
 type Prepared = {
@@ -266,7 +268,7 @@ const createReachOverLayout =
 const createUpgradeRecordCommands = (
   request: Pick<
     UpgradeInput,
-    "located" | "ports" | "pointers" | "settingsText" | "excludeEntriesEditor"
+    "located" | "ports" | "pointers" | "settingsText" | "excludeEntriesEditor" | "settingsFile"
   > &
     Pick<RecordCommandsRequest, "reach">,
 ): RecordCommands =>
@@ -276,6 +278,7 @@ const createUpgradeRecordCommands = (
     recordsReader: request.ports.recordsReader,
     recordsEditor: request.ports.recordsEditor,
     settingsText: request.settingsText,
+    settingsFile: request.settingsFile,
     excludeEntriesEditor: request.excludeEntriesEditor,
     projectCommand: request.pointers.projectCommand,
   });
@@ -284,10 +287,14 @@ type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
   readonly prepared: Prepared;
 };
 
-const createVersionOneBefore = (
-  request: PreparedInput &
-    Pick<UpgradeInput, "measureVersionOne"> & { readonly projectionFileText: FileTextPort },
-): UpgradeBefore => {
+type VersionOneBeforeRequest = PreparedInput &
+  Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile"> & {
+    readonly projectionFileText: FileTextPort;
+  };
+
+export const createUpgradeBeforeInput = (
+  request: VersionOneBeforeRequest,
+): Parameters<typeof createUpgradeBefore>[0] => {
   const { ports, command, located, prepared } = request;
   const at = {
     fileText: command.fileText,
@@ -299,7 +306,7 @@ const createVersionOneBefore = (
     moduleExtension: prepared.check.moduleExtension,
     toolRecordKinds: toolRecordKindsOf(prepared),
   };
-  return createUpgradeBefore({
+  return {
     measureVersionOne: request.measureVersionOne,
     engine: ports.namedEngine,
     check: prepared.check,
@@ -313,8 +320,12 @@ const createVersionOneBefore = (
       modules: command.modules,
     }),
     loadFailureDetail: ports.loadFailureDetail,
-  });
+    projectionFile: request.versionOneProjectionFile,
+  };
 };
+
+const createVersionOneBefore = (request: VersionOneBeforeRequest): UpgradeBefore =>
+  createUpgradeBefore(createUpgradeBeforeInput(request));
 
 const createVersionOneProjections = (
   request: PreparedInput & {
@@ -350,7 +361,7 @@ const createVersionOneImportsMapping = (
   };
 };
 
-const proofRequestOf = (
+const createProofRequest = (
   request: UpgradeInput & {
     readonly prepared: Prepared;
     readonly ruleSetLayout: RuleSetLayoutRemoval;
@@ -385,6 +396,7 @@ const proofRequestOf = (
     trackedPaths: prepared.trackedPaths,
     projectionFilesOf: projectionFilesFor(request),
     settingsFormat: ports.settingsFormat,
+    settingsFile: request.settingsFile,
     versionOneProjectionsOf: createVersionOneProjections({
       ...request,
       before,
@@ -481,7 +493,7 @@ export const upgradeOf = async (
     },
     proofOf: (catalogues) =>
       request.proofOf(
-        proofRequestOf({
+        createProofRequest({
           ...request,
           prepared: { ...prepared.value, catalogues },
           ruleSetLayout: { removed: plan.value.removed, folders: plan.value.folders },

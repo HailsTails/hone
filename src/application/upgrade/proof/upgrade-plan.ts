@@ -17,13 +17,12 @@ import {
   mapSelectionToConfinedPackages,
 } from "../../../domain/records/upgrade/selection-mapping.ts";
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
-import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type {
   ProjectionKind,
   SettingsFileFormat,
@@ -35,8 +34,6 @@ import type { VersionOneReading } from "../../ports/upgrade/version-one-reading.
 import { reachBeyondEntriesOf } from "../mapping/written-reach.ts";
 import { recordInputsOf } from "../record-answers/record-inputs.ts";
 import type { PlannedRepoFile } from "./planned-repo-file.ts";
-
-const SETTINGS_FILE = repoPathOf(SETTINGS_FILE_NAME);
 
 export const WRITTEN_PROJECTION_KIND: ProjectionKind = "mjs";
 
@@ -64,6 +61,7 @@ export type UpgradePlanRequest = {
   readonly catalogues: readonly RuleSetCatalogue[];
   readonly projectionFilesOf: ProjectionFilesOf;
   readonly settingsFormat: Pick<SettingsFileFormat, "textOf">;
+  readonly settingsFile: RepoPath;
 };
 
 type MappedVersionTwo = {
@@ -121,7 +119,7 @@ const recordFilesOf = (request: {
     text: recordsTextOf({ document: { version, records } }),
   }));
 
-export const upgradePlanOf = async (
+export const createUpgradePlan = async (
   request: UpgradePlanRequest,
 ): Promise<Result<UpgradePlan, PlanRefusal>> => {
   const inputs = recordInputsOf({ heads: request.reading.heads, answered: request.answered });
@@ -161,7 +159,7 @@ export const upgradePlanOf = async (
       lines,
       files: [
         {
-          file: SETTINGS_FILE,
+          file: request.settingsFile,
           text: request.settingsFormat.textOf({ settings }),
         },
         ...recordFilesOf({ documents }),
