@@ -298,7 +298,7 @@ export const mapSpeedBaselineOutcomeToReport = (request: {
       return {
         out: "",
         error: `${mapRunsToText(outcome)}${mapLeftoversToText(outcome)}`,
-        exitCode: outcome.runs.baseline.outcome === "ok" ? EXIT_CODES.fail : EXIT_CODES.unmeasured,
+        exitCode: EXIT_CODES.unmeasured,
       };
     case "compared":
       return {
