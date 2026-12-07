@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
@@ -28,8 +28,8 @@ const noTmpFiles = {
 };
 const DEFAULT_LOCATION = "eslint-suppressions.json";
 const SCRIPT_LOCATION = "ci/lint-suppressions.json";
-const repoRoot = absoluteRootOf("/repo");
-const windowsRepoRoot = absoluteRootOf("C:\\repo");
+const REPO_ROOT = "/repo";
+const WINDOWS_REPO_ROOT = "C:\\repo";
 const posixPath = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 const windowsPath = createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" });
 const NESTED_LOCATION = "packages/a/eslint-suppressions.json";
@@ -205,6 +205,8 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
 
 describe("scriptSuppressionEntries", () => {
   it("reads a script-named file declared in a nested package.json with keys relative to that package's directory", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const paths = everyOk({
       entries: [SCRIPT_LOCATION, PACKAGE_DIRECTORY] as const,
       resolve: createRepoPath,
@@ -223,7 +225,7 @@ describe("scriptSuppressionEntries", () => {
     const scriptSuppressionEntriesOutcome = scriptSuppressionEntries({
       fileText,
       path: posixPath,
-      repoRoot,
+      repoRoot: repoRoot.value,
       location: scriptLocation,
       keysRelativeTo: packageDirectory,
       selectedRules: [classRule],
@@ -243,6 +245,8 @@ describe("scriptSuppressionEntries", () => {
   });
 
   it("reads the script-named suppressions file under the repo root and reports its entries", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const scriptLocation = createRepoPath(SCRIPT_LOCATION);
     assert(scriptLocation.outcome === "ok");
     const read = vi.fn().mockReturnValue({
@@ -258,7 +262,7 @@ describe("scriptSuppressionEntries", () => {
     const entries = scriptSuppressionEntries({
       fileText,
       path: posixPath,
-      repoRoot,
+      repoRoot: repoRoot.value,
       location: scriptLocation.value,
       keysRelativeTo: "repo-root",
       selectedRules: [classRule],
@@ -279,6 +283,8 @@ describe("scriptSuppressionEntries", () => {
   });
 
   it("reports a script-named suppressions file that is absent as file-unreadable at its location", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
     const scriptLocation = createRepoPath(SCRIPT_LOCATION);
     assert(scriptLocation.outcome === "ok");
     const fileText: FileTextPort = {
@@ -293,7 +299,7 @@ describe("scriptSuppressionEntries", () => {
     const entries = scriptSuppressionEntries({
       fileText,
       path: posixPath,
-      repoRoot,
+      repoRoot: repoRoot.value,
       location: scriptLocation.value,
       keysRelativeTo: "repo-root",
       selectedRules: [classRule],
@@ -308,6 +314,8 @@ describe("scriptSuppressionEntries", () => {
 
 describe("scriptSuppressionEntries on Windows", () => {
   it("reads the script-named suppressions file at its Windows form under the repo root", () => {
+    const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
+    assert(windowsRepoRoot.outcome === "ok");
     const scriptLocation = createRepoPath(SCRIPT_LOCATION);
     assert(scriptLocation.outcome === "ok");
     const read = vi.fn().mockReturnValue({ outcome: "ok", value: "{}" });
@@ -320,7 +328,7 @@ describe("scriptSuppressionEntries on Windows", () => {
     scriptSuppressionEntries({
       fileText,
       path: windowsPath,
-      repoRoot: windowsRepoRoot,
+      repoRoot: windowsRepoRoot.value,
       location: scriptLocation.value,
       keysRelativeTo: "repo-root",
       selectedRules: [classRule],

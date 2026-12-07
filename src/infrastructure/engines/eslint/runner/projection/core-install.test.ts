@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { coreInstallOf } from "./core-install.ts";
 
-const INSTALL_ROOT = absoluteRootOf("/repo/node_modules/@hailstails/hone");
+const INSTALL_ROOT = "/repo/node_modules/@hailstails/hone";
 
 const MANIFEST = "/repo/node_modules/@hailstails/hone/package.json";
 
@@ -28,82 +28,104 @@ const fileTextFailingToRead: FileTextPort = {
 
 describe("coreInstallOf", () => {
   it("is the package its package.json names when built core runs, reading only that manifest", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText = fileTextHolding({ text: '{ "name": "@hailstails/hone", "type": "module" }' });
 
     const install = coreInstallOf({
       fileText,
       path: posixPath,
-      installRoot: INSTALL_ROOT,
+      installRoot: installRoot.value,
       moduleExtension: ".js",
     });
 
     expect({ install, read: vi.mocked(fileText.read).mock.calls }).toEqual({
       install: {
         outcome: "ok",
-        value: { form: "package", root: INSTALL_ROOT, name: "@hailstails/hone" },
+        value: { form: "package", root: installRoot.value, name: "@hailstails/hone" },
       },
       read: [[{ path: MANIFEST }]],
     });
   });
 
   it("is a source checkout when core runs from source, reading no manifest even when one names a package", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
     const fileText = fileTextHolding({ text: '{ "name": "@hailstails/hone", "type": "module" }' });
 
-    expect({
-      install: coreInstallOf({
-        fileText,
-        path: posixPath,
-        installRoot: INSTALL_ROOT,
-        moduleExtension: ".ts",
-      }),
-      read: vi.mocked(fileText.read).mock.calls,
-    }).toEqual({ install: { outcome: "ok", value: { form: "source" } }, read: [] });
+    const install = coreInstallOf({
+      fileText,
+      path: posixPath,
+      installRoot: installRoot.value,
+      moduleExtension: ".ts",
+    });
+
+    expect({ install, read: vi.mocked(fileText.read).mock.calls }).toEqual({
+      install: { outcome: "ok", value: { form: "source" } },
+      read: [],
+    });
   });
 
   it("fails as tool-failed when built core's package.json names no package", () => {
-    expect(
-      coreInstallOf({
-        fileText: fileTextHolding({ text: '{ "private": true, "type": "module" }' }),
-        path: posixPath,
-        installRoot: INSTALL_ROOT,
-        moduleExtension: ".js",
-      }),
-    ).toEqual({
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+
+    const coreInstall = coreInstallOf({
+      fileText: fileTextHolding({ text: '{ "private": true, "type": "module" }' }),
+      path: posixPath,
+      installRoot: installRoot.value,
+      moduleExtension: ".js",
+    });
+
+    expect(coreInstall).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: `the core install's ${MANIFEST} names no package` },
+      error: {
+        kind: "tool-failed",
+        detail:
+          "the core install's /repo/node_modules/@hailstails/hone/package.json names no package",
+      },
     });
   });
 
   it("fails as tool-failed naming the manifest when built core's package.json cannot be read", () => {
-    expect(
-      coreInstallOf({
-        fileText: fileTextFailingToRead,
-        path: posixPath,
-        installRoot: INSTALL_ROOT,
-        moduleExtension: ".js",
-      }),
-    ).toEqual({
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+
+    const coreInstall = coreInstallOf({
+      fileText: fileTextFailingToRead,
+      path: posixPath,
+      installRoot: installRoot.value,
+      moduleExtension: ".js",
+    });
+
+    expect(coreInstall).toEqual({
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: `the core install's ${MANIFEST} cannot be read: ENOENT`,
+        detail:
+          "the core install's /repo/node_modules/@hailstails/hone/package.json cannot be read: ENOENT",
       },
     });
   });
 
   it("fails as tool-failed naming the manifest when it is not JSON", () => {
-    expect(
-      coreInstallOf({
-        fileText: fileTextHolding({ text: "{ name" }),
-        path: posixPath,
-        installRoot: INSTALL_ROOT,
-        moduleExtension: ".js",
-      }),
-    ).toMatchObject({
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+
+    const coreInstall = coreInstallOf({
+      fileText: fileTextHolding({ text: "{ name" }),
+      path: posixPath,
+      installRoot: installRoot.value,
+      moduleExtension: ".js",
+    });
+
+    expect(coreInstall).toMatchObject({
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: expect.stringContaining(`the core install's ${MANIFEST} is not JSON:`),
+        detail: expect.stringContaining(
+          "the core install's /repo/node_modules/@hailstails/hone/package.json is not JSON:",
+        ),
       },
     });
   });

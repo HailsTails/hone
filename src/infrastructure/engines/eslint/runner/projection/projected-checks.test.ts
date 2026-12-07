@@ -1,13 +1,14 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Engine } from "../../../../../domain/language-layer/symptom-catalogue.ts";
-import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { checksPluginImportOf, projectedNamedChecksOf } from "./projected-checks.ts";
 
@@ -465,10 +466,17 @@ describe("projectedNamedChecksOf", () => {
 
 describe("checksPluginImportOf", () => {
   it("imports the package's plugin export by name from a package install", () => {
+    const roots = everyOk({
+      entries: ["/repo", "/repo/node_modules/@hailstails/hone"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, hone] = roots.value;
+
     const checksPluginImport = checksPluginImportOf({
       path: PATH,
-      importingDirectory: absoluteRootOf("/repo"),
-      installRoot: absoluteRootOf("/repo/node_modules/@hailstails/hone"),
+      importingDirectory: repoRoot,
+      installRoot: hone,
       install: {
         form: "package",
         root: "/repo/node_modules/@hailstails/hone",
@@ -483,10 +491,17 @@ describe("checksPluginImportOf", () => {
   });
 
   it("imports the plugin's source by a relative path from a source install", () => {
+    const roots = everyOk({
+      entries: ["/repo/packages/web", "/repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [web, installRoot] = roots.value;
+
     const checksPluginImport = checksPluginImportOf({
       path: PATH,
-      importingDirectory: absoluteRootOf("/repo/packages/web"),
-      installRoot: absoluteRootOf("/repo"),
+      importingDirectory: web,
+      installRoot,
       install: { form: "source" },
     });
 
