@@ -15,11 +15,6 @@
       "answers": "text-past-its-reader#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/suppressions-scanner.test.ts",
       "findings": 8
-    },
-    {
-      "answers": "text-past-its-reader#test-body",
-      "file": "delivery/release/release-state.test.ts",
-      "findings": 1
     }
   ]
 }
