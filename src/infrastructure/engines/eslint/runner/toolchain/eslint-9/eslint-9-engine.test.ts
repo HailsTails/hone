@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
-  TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
-} from "../../../../protocol/toolchain/eslint-peer-requirements.ts";
 import { defaultEslintToolchainModules } from "../eslint-toolchain.ts";
 import { eslint9ToolchainModules } from "./eslint-9-engine.ts";
 
@@ -20,18 +16,14 @@ describe("eslint9ToolchainModules", () => {
   });
 
   it("gives the typescript-eslint parser at the oldest release Hone supports", async () => {
-    const [parserLine] = TYPESCRIPT_ESLINT_PARSER_REQUIREMENT.lines;
-
     const parser = await eslint9ToolchainModules.typescriptParser();
 
-    expect(parser.version).toBe(parserLine.floor);
+    expect(parser.version).toBe("8.58.0");
   });
 
   it("gives the typescript-eslint plugin at the oldest release Hone supports", async () => {
-    const [pluginLine] = TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT.lines;
-
     const plugin = await eslint9ToolchainModules.typescriptEslintPlugin();
 
-    expect(plugin.default.meta.version).toBe(pluginLine.floor);
+    expect(plugin.default.meta.version).toBe("8.58.0");
   });
 });
