@@ -1,12 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { absoluteRootOf } from "../../../../../domain/repository/absolute-root-of.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { SelectedRule } from "./package-script-scanner.ts";
 import {
@@ -25,40 +26,34 @@ const noTmpFiles = {
   discipline: disciplineIdOf("PD-1"),
   clause: clauseIdOf("no-tmp-files"),
 };
-const defaultLocation = repoPathOf("eslint-suppressions.json");
-const scriptLocation = repoPathOf("ci/lint-suppressions.json");
+const DEFAULT_LOCATION = "eslint-suppressions.json";
+const SCRIPT_LOCATION = "ci/lint-suppressions.json";
 const repoRoot = absoluteRootOf("/repo");
 const windowsRepoRoot = absoluteRootOf("C:\\repo");
 const posixPath = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 const windowsPath = createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" });
-const nestedLocation = repoPathOf("packages/a/eslint-suppressions.json");
-const packageDirectory = repoPathOf("packages/a");
+const NESTED_LOCATION = "packages/a/eslint-suppressions.json";
+const PACKAGE_DIRECTORY = "packages/a";
 
 const classRule: SelectedRule = { ruleId: "hone/no-class-authoring", clause: classSyntax };
 const tmpRule: SelectedRule = { ruleId: "probe-lint/no-tmp-files", clause: noTmpFiles };
 
-const suppressionsText = JSON.stringify({
-  "src/a.ts": {
-    "hone/no-class-authoring": { count: 2 },
-    "no-console": { count: 1 },
-  },
-  "src/b.ts": {
-    "probe-lint/no-tmp-files": { count: 1 },
-    "hone/no-class-authoring": { count: 1 },
-  },
-  "src/c.ts": { "no-console": { count: 4 } },
-});
+const suppressionsText =
+  '{"src/a.ts":{"hone/no-class-authoring":{"count":2},"no-console":{"count":1}},"src/b.ts":{"probe-lint/no-tmp-files":{"count":1},"hone/no-class-authoring":{"count":1}},"src/c.ts":{"no-console":{"count":4}}}';
 
 describe("suppressionEntriesOf", () => {
   it("reports one suppression-entry per file and selected rule id present, at the suppressions file's location", () => {
-    expect(
-      suppressionEntriesOf({
-        location: defaultLocation,
-        keysRelativeTo: "repo-root",
-        text: suppressionsText,
-        selectedRules: [classRule, tmpRule],
-      }),
-    ).toEqual({
+    const defaultLocation = createRepoPath(DEFAULT_LOCATION);
+    assert(defaultLocation.outcome === "ok");
+
+    const suppressionEntries = suppressionEntriesOf({
+      location: defaultLocation.value,
+      keysRelativeTo: "repo-root",
+      text: suppressionsText,
+      selectedRules: [classRule, tmpRule],
+    });
+
+    expect(suppressionEntries).toEqual({
       outcome: "ok",
       value: [
         {
@@ -84,25 +79,31 @@ describe("suppressionEntriesOf", () => {
   });
 
   it("reports nothing for entries naming only rules that are not selected", () => {
-    expect(
-      suppressionEntriesOf({
-        location: defaultLocation,
-        keysRelativeTo: "repo-root",
-        text: JSON.stringify({ "src/c.ts": { "no-console": { count: 4 } } }),
-        selectedRules: [classRule],
-      }),
-    ).toEqual({ outcome: "ok", value: [] });
+    const defaultLocation = createRepoPath(DEFAULT_LOCATION);
+    assert(defaultLocation.outcome === "ok");
+
+    const suppressionEntries = suppressionEntriesOf({
+      location: defaultLocation.value,
+      keysRelativeTo: "repo-root",
+      text: '{"src/c.ts":{"no-console":{"count":4}}}',
+      selectedRules: [classRule],
+    });
+
+    expect(suppressionEntries).toEqual({ outcome: "ok", value: [] });
   });
 
   it("reports a dormant entry for a selected rule, whose file holds no finding", () => {
-    expect(
-      suppressionEntriesOf({
-        location: scriptLocation,
-        keysRelativeTo: "repo-root",
-        text: JSON.stringify({ "src/clean.ts": { "hone/no-class-authoring": { count: 1 } } }),
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const scriptLocation = createRepoPath(SCRIPT_LOCATION);
+    assert(scriptLocation.outcome === "ok");
+
+    const suppressionEntries = suppressionEntriesOf({
+      location: scriptLocation.value,
+      keysRelativeTo: "repo-root",
+      text: '{"src/clean.ts":{"hone/no-class-authoring":{"count":1}}}',
+      selectedRules: [classRule],
+    });
+
+    expect(suppressionEntries).toEqual({
       outcome: "ok",
       value: [
         {
@@ -116,38 +117,51 @@ describe("suppressionEntriesOf", () => {
   });
 
   it("does not match a rule id that only extends a selected one", () => {
-    expect(
-      suppressionEntriesOf({
-        location: defaultLocation,
-        keysRelativeTo: "repo-root",
-        text: JSON.stringify({ "src/a.ts": { "hone/no-class-authoring-x": { count: 1 } } }),
-        selectedRules: [classRule],
-      }),
-    ).toEqual({ outcome: "ok", value: [] });
+    const defaultLocation = createRepoPath(DEFAULT_LOCATION);
+    assert(defaultLocation.outcome === "ok");
+
+    const suppressionEntries = suppressionEntriesOf({
+      location: defaultLocation.value,
+      keysRelativeTo: "repo-root",
+      text: '{"src/a.ts":{"hone/no-class-authoring-x":{"count":1}}}',
+      selectedRules: [classRule],
+    });
+
+    expect(suppressionEntries).toEqual({ outcome: "ok", value: [] });
   });
 
   it("reports malformed JSON as tool-failed", () => {
-    expect(
-      suppressionEntriesOf({
-        location: defaultLocation,
-        keysRelativeTo: "repo-root",
-        text: `{ "src/a.ts": `,
-        selectedRules: [classRule],
-      }),
-    ).toMatchObject({ outcome: "failed", error: { kind: "tool-failed" } });
+    const defaultLocation = createRepoPath(DEFAULT_LOCATION);
+    assert(defaultLocation.outcome === "ok");
+
+    const suppressionEntries = suppressionEntriesOf({
+      location: defaultLocation.value,
+      keysRelativeTo: "repo-root",
+      text: `{ "src/a.ts": `,
+      selectedRules: [classRule],
+    });
+
+    expect(suppressionEntries).toMatchObject({ outcome: "failed", error: { kind: "tool-failed" } });
   });
 });
 
 describe("suppressionEntriesOf with keys relative to a directory", () => {
   it("reads a nested eslint-suppressions.json's keys relative to its own directory, giving repo-relative files", () => {
-    expect(
-      suppressionEntriesOf({
-        location: nestedLocation,
-        keysRelativeTo: packageDirectory,
-        text: JSON.stringify({ "src/x.ts": { "hone/no-class-authoring": { count: 1 } } }),
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [NESTED_LOCATION, PACKAGE_DIRECTORY] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [nestedLocation, packageDirectory] = paths.value;
+
+    const suppressionEntries = suppressionEntriesOf({
+      location: nestedLocation,
+      keysRelativeTo: packageDirectory,
+      text: '{"src/x.ts":{"hone/no-class-authoring":{"count":1}}}',
+      selectedRules: [classRule],
+    });
+
+    expect(suppressionEntries).toEqual({
       outcome: "ok",
       value: [
         {
@@ -161,14 +175,21 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
   });
 
   it("reads a script-named file's keys relative to the declaring package.json's directory, not the file's own", () => {
-    expect(
-      suppressionEntriesOf({
-        location: scriptLocation,
-        keysRelativeTo: packageDirectory,
-        text: JSON.stringify({ "src/x.ts": { "hone/no-class-authoring": { count: 1 } } }),
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [SCRIPT_LOCATION, PACKAGE_DIRECTORY] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [scriptLocation, packageDirectory] = paths.value;
+
+    const suppressionEntries = suppressionEntriesOf({
+      location: scriptLocation,
+      keysRelativeTo: packageDirectory,
+      text: '{"src/x.ts":{"hone/no-class-authoring":{"count":1}}}',
+      selectedRules: [classRule],
+    });
+
+    expect(suppressionEntries).toEqual({
       outcome: "ok",
       value: [
         {
@@ -184,25 +205,31 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
 
 describe("scriptSuppressionEntries", () => {
   it("reads a script-named file declared in a nested package.json with keys relative to that package's directory", () => {
+    const paths = everyOk({
+      entries: [SCRIPT_LOCATION, PACKAGE_DIRECTORY] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [scriptLocation, packageDirectory] = paths.value;
     const fileText: FileTextPort = {
       read: vi.fn().mockReturnValue({
         outcome: "ok",
-        value: JSON.stringify({ "src/x.ts": { "hone/no-class-authoring": { count: 1 } } }),
+        value: '{"src/x.ts":{"hone/no-class-authoring":{"count":1}}}',
       }),
       exists: vi.fn().mockReturnValue("present"),
       write: vi.fn(),
     };
 
-    expect(
-      scriptSuppressionEntries({
-        fileText,
-        path: posixPath,
-        repoRoot,
-        location: scriptLocation,
-        keysRelativeTo: packageDirectory,
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const scriptSuppressionEntriesOutcome = scriptSuppressionEntries({
+      fileText,
+      path: posixPath,
+      repoRoot,
+      location: scriptLocation,
+      keysRelativeTo: packageDirectory,
+      selectedRules: [classRule],
+    });
+
+    expect(scriptSuppressionEntriesOutcome).toEqual({
       outcome: "ok",
       value: [
         {
@@ -216,9 +243,11 @@ describe("scriptSuppressionEntries", () => {
   });
 
   it("reads the script-named suppressions file under the repo root and reports its entries", () => {
+    const scriptLocation = createRepoPath(SCRIPT_LOCATION);
+    assert(scriptLocation.outcome === "ok");
     const read = vi.fn().mockReturnValue({
       outcome: "ok",
-      value: JSON.stringify({ "src/a.ts": { "hone/no-class-authoring": { count: 1 } } }),
+      value: '{"src/a.ts":{"hone/no-class-authoring":{"count":1}}}',
     });
     const fileText: FileTextPort = {
       read,
@@ -226,16 +255,16 @@ describe("scriptSuppressionEntries", () => {
       write: vi.fn(),
     };
 
-    expect(
-      scriptSuppressionEntries({
-        fileText,
-        path: posixPath,
-        repoRoot,
-        location: scriptLocation,
-        keysRelativeTo: "repo-root",
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const entries = scriptSuppressionEntries({
+      fileText,
+      path: posixPath,
+      repoRoot,
+      location: scriptLocation.value,
+      keysRelativeTo: "repo-root",
+      selectedRules: [classRule],
+    });
+
+    expect(entries).toEqual({
       outcome: "ok",
       value: [
         {
@@ -250,6 +279,8 @@ describe("scriptSuppressionEntries", () => {
   });
 
   it("reports a script-named suppressions file that is absent as file-unreadable at its location", () => {
+    const scriptLocation = createRepoPath(SCRIPT_LOCATION);
+    assert(scriptLocation.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn().mockReturnValue({
         outcome: "failed",
@@ -259,16 +290,16 @@ describe("scriptSuppressionEntries", () => {
       write: vi.fn(),
     };
 
-    expect(
-      scriptSuppressionEntries({
-        fileText,
-        path: posixPath,
-        repoRoot,
-        location: scriptLocation,
-        keysRelativeTo: "repo-root",
-        selectedRules: [classRule],
-      }),
-    ).toEqual({
+    const entries = scriptSuppressionEntries({
+      fileText,
+      path: posixPath,
+      repoRoot,
+      location: scriptLocation.value,
+      keysRelativeTo: "repo-root",
+      selectedRules: [classRule],
+    });
+
+    expect(entries).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", file: "ci/lint-suppressions.json", detail: "ENOENT" },
     });
@@ -277,6 +308,8 @@ describe("scriptSuppressionEntries", () => {
 
 describe("scriptSuppressionEntries on Windows", () => {
   it("reads the script-named suppressions file at its Windows form under the repo root", () => {
+    const scriptLocation = createRepoPath(SCRIPT_LOCATION);
+    assert(scriptLocation.outcome === "ok");
     const read = vi.fn().mockReturnValue({ outcome: "ok", value: "{}" });
     const fileText: FileTextPort = {
       read,
@@ -288,7 +321,7 @@ describe("scriptSuppressionEntries on Windows", () => {
       fileText,
       path: windowsPath,
       repoRoot: windowsRepoRoot,
-      location: scriptLocation,
+      location: scriptLocation.value,
       keysRelativeTo: "repo-root",
       selectedRules: [classRule],
     });
@@ -299,18 +332,25 @@ describe("scriptSuppressionEntries on Windows", () => {
 
 describe("suppressionEntriesFor", () => {
   it("keeps the check address and resolves package-relative suppressions", () => {
-    expect(
-      suppressionEntriesFor({
-        location: nestedLocation,
-        keysRelativeTo: packageDirectory,
-        suppressions: {
-          "src/app.ts": { "hone/no-class-authoring": { count: 1 }, "no-console": { count: 3 } },
-        },
-        selectedRules: [
-          { ruleId: classRule.ruleId, subject: { check: "authored-class-or-this#class-keyword" } },
-        ],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [NESTED_LOCATION, PACKAGE_DIRECTORY] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [nestedLocation, packageDirectory] = paths.value;
+
+    const suppressionEntriesForOutcome = suppressionEntriesFor({
+      location: nestedLocation,
+      keysRelativeTo: packageDirectory,
+      suppressions: {
+        "src/app.ts": { "hone/no-class-authoring": { count: 1 }, "no-console": { count: 3 } },
+      },
+      selectedRules: [
+        { ruleId: classRule.ruleId, subject: { check: "authored-class-or-this#class-keyword" } },
+      ],
+    });
+
+    expect(suppressionEntriesForOutcome).toEqual({
       outcome: "ok",
       value: [
         {
