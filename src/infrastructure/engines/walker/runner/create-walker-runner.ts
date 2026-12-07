@@ -27,7 +27,7 @@ import { CASE_ROOT, portsDisk, textsDisk } from "./pieces/walker-disk.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import {
   createLayersByConventions,
-  type LayersFor,
+  type MapBindingsToLayers,
   type PreparedWalkerPiece,
   prepareWalkerPieces,
   type SelectedWalkerBinding,
@@ -125,14 +125,14 @@ const preparePieces = (request: {
   readonly ports: WalkerPorts;
   readonly bindings: readonly CheckBinding[];
   readonly repository: WalkerRepository;
-  readonly layersFor: LayersFor;
+  readonly mapBindingsToLayers: MapBindingsToLayers;
 }): Promise<Outcome<PreparedPieces>> => {
   const settled = settledBindings({ bindings: request.bindings, path: request.ports.path });
   if (settled.outcome === "failed") return Promise.resolve(settled);
   return prepareWalkerPieces({
     selected: settled.value.selected,
     repository: request.repository,
-    layersFor: request.layersFor,
+    mapBindingsToLayers: request.mapBindingsToLayers,
     syntaxApi: request.ports.parse.syntaxApi,
     modules: request.ports.modules,
   }).then((pieces) =>
@@ -271,7 +271,7 @@ const runOverRepository = (request: {
     ports: request.ports,
     bindings: request.run.bindings,
     repository,
-    layersFor: createLayersByConventions({ layers: request.run.layers }),
+    mapBindingsToLayers: createLayersByConventions({ layers: request.run.layers }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
     return walkedReport({
@@ -308,7 +308,7 @@ const createCaseVerdict = (request: {
     ports: request.ports,
     bindings: [request.binding],
     repository,
-    layersFor: () =>
+    mapBindingsToLayers: () =>
       request.sourceCase.layers === undefined ? {} : { layers: request.sourceCase.layers },
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
