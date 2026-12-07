@@ -11,8 +11,8 @@ import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { textsDisk } from "./pieces/walker-disk.ts";
 import type { PreparedWalkerCheck, WalkerPiece, WalkerRepository } from "./pieces/walker-piece.ts";
 import {
-  createLayersByConventions,
-  type MapBindingsToLayers,
+  createConventionsByReaders,
+  type MapBindingsToConventions,
   prepareWalkerPieces,
 } from "./prepare-walker-pieces.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
@@ -127,7 +127,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      mapBindingsToLayers: () => ({}),
+      mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -193,7 +193,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...THIRD_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      mapBindingsToLayers: () => ({}),
+      mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -241,7 +241,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: thirdClause },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      mapBindingsToLayers: () => ({}),
+      mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -291,7 +291,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      mapBindingsToLayers: () => ({}),
+      mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -332,7 +332,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      mapBindingsToLayers: () => ({}),
+      mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -376,7 +376,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      mapBindingsToLayers: () => ({}),
+      mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -418,7 +418,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      mapBindingsToLayers: () => ({}),
+      mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -449,7 +449,7 @@ describe("prepareWalkerPieces", () => {
         { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
       ],
       repository: { ...REPOSITORY, files: [alpha, beta] },
-      mapBindingsToLayers: () => ({}),
+      mapBindingsToConventions: () => ({}),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
@@ -473,12 +473,12 @@ describe("prepareWalkerPieces", () => {
     const prepare = vi
       .fn<WalkerPiece["prepare"]>()
       .mockReturnValue({ outcome: "ok", value: preparedCheck() });
-    const mapBindingsToLayers = vi.fn<MapBindingsToLayers>().mockReturnValue({ layers });
+    const mapBindingsToConventions = vi.fn<MapBindingsToConventions>().mockReturnValue({ layers });
 
     const preparation = await prepareWalkerPieces({
       selected: [{ modulePath: FIRST_MODULE, binding }],
       repository: { ...REPOSITORY, files: [] },
-      mapBindingsToLayers,
+      mapBindingsToConventions,
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: {
         load: vi
@@ -488,13 +488,13 @@ describe("prepareWalkerPieces", () => {
     });
 
     expect(preparation.outcome).toBe("ok");
-    expect(mapBindingsToLayers).toHaveBeenCalledExactlyOnceWith({ bindings: [binding] });
+    expect(mapBindingsToConventions).toHaveBeenCalledExactlyOnceWith({ bindings: [binding] });
     expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ layers }));
   });
 });
 
-describe("createLayersByConventions", () => {
-  it("gives the declared layers for bindings that read them", () => {
+describe("createConventionsByReaders", () => {
+  it("gives the declared layers for bindings that read them, and nothing they do not read", () => {
     const domainFolder = createRepoPath("src/domain");
     assert(domainFolder.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -502,29 +502,46 @@ describe("createLayersByConventions", () => {
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
     ];
-    const mapBindingsToLayers = createLayersByConventions({ layers });
+    const mapBindingsToConventions = createConventionsByReaders({
+      layers,
+      generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
+    });
 
-    const pieceLayers = mapBindingsToLayers({
+    const pieceConventions = mapBindingsToConventions({
       bindings: [{ ...FIRST_CLAUSE, conventions: ["layers"], edition: firstEdition.value }],
     });
 
-    expect(pieceLayers).toEqual({ layers });
+    expect(pieceConventions).toEqual({ layers });
   });
 
-  it("gives no layers for bindings that do not read them", () => {
-    const domainFolder = createRepoPath("src/domain");
-    assert(domainFolder.outcome === "ok");
+  it("gives the declared generated files for bindings that read them", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const layers: readonly Layer[] = [
-      { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
-    ];
-    const mapBindingsToLayers = createLayersByConventions({ layers });
+    const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
+    const mapBindingsToConventions = createConventionsByReaders({ layers: [], generated });
 
-    const pieceLayers = mapBindingsToLayers({
+    const pieceConventions = mapBindingsToConventions({
+      bindings: [
+        { ...FIRST_CLAUSE, edition: firstEdition.value },
+        { ...SECOND_CLAUSE, conventions: ["generated"], edition: firstEdition.value },
+      ],
+    });
+
+    expect(pieceConventions).toEqual({ generated });
+  });
+
+  it("gives no conventions for bindings that read none", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const mapBindingsToConventions = createConventionsByReaders({
+      layers: [],
+      generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
+    });
+
+    const pieceConventions = mapBindingsToConventions({
       bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
     });
 
-    expect(pieceLayers).toEqual({});
+    expect(pieceConventions).toEqual({});
   });
 });
