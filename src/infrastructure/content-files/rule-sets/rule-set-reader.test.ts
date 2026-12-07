@@ -2,12 +2,14 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import {
   parsedJson,
@@ -16,8 +18,8 @@ import {
   readSummarisedDisciplineFile,
 } from "./rule-set-reader.ts";
 
-const ROOT = absoluteRootOf("/install");
-const INSTALL_ROOT = absoluteRootOf("/running-install");
+const ROOT = "/install";
+const INSTALL_ROOT = "/running-install";
 const CD_14 = disciplineIdOf("CD-14");
 const WALKER = "walker";
 const DISCIPLINE_PATH = "/install/rules/CD-14/discipline.json";
@@ -145,12 +147,16 @@ const createSecondEditionDiscipline = (edition: Edition): DisciplineFile => ({
 
 const FIRST_EDITION_ONLY = { declared: ["1"], default: "1", latest: "1" };
 
-const readPiece = (text: string) =>
+const readPiece = (request: {
+  readonly text: string;
+  readonly ruleSetRoot: AbsolutePath;
+  readonly installRoot: AbsolutePath;
+}) =>
   readPieceFile({
-    fileText: fileTextReading({ text }),
+    fileText: fileTextReading({ text: request.text }),
     path: pathJoiningTo({ joined: PIECE_PATH }),
-    ruleSetRoot: ROOT,
-    installRoot: INSTALL_ROOT,
+    ruleSetRoot: request.ruleSetRoot,
+    installRoot: request.installRoot,
     mechanism: WALKER,
     discipline: LOADED_DISCIPLINE,
   });
@@ -434,7 +440,11 @@ describe("readSummarisedDisciplineFile", () => {
 
 describe("readPieceFile", () => {
   it("reads <ruleSetRoot>/mechanisms/<mechanism>/<discipline>/piece.json into a piece file", () => {
-    const piece = readPiece(PIECE_TEXT);
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({ text: PIECE_TEXT, ruleSetRoot, installRoot });
 
     expect(piece).toEqual({
       outcome: "ok",
@@ -453,15 +463,20 @@ describe("readPieceFile", () => {
   });
 
   it("reads declared editions with the first as the default and the last as the latest", () => {
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
     const clause = {
       clause: "class-syntax",
       settings: { module: "class-syntax.ts" },
       editions: ["1", "2"],
     };
 
-    const piece = readPiece(
-      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":["1","2"]}]}',
-    );
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":["1","2"]}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toEqual({
       outcome: "ok",
@@ -495,15 +510,25 @@ describe("readPieceFile", () => {
       kind: "file-malformed",
     },
   ])("refuses $name as $kind", ({ text, kind }) => {
-    const piece = readPiece(text);
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({ text, ruleSetRoot, installRoot });
 
     expect(piece).toMatchObject({ outcome: "failed", error: { kind } });
   });
 
   it("refuses a clause setting named edition as reserved for the clause's editions", () => {
-    const piece = readPiece(
-      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"edition":{"default":"1"}}}]}',
-    );
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"edition":{"default":"1"}}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toMatchObject({
       outcome: "failed",
@@ -515,14 +540,18 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a case that runs under an edition the piece does not declare", () => {
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [root, installRoot] = roots.value;
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const secondEditionDiscipline = createSecondEditionDiscipline(secondEdition.value);
+
     const piece = readPieceFile({
       fileText: fileTextReading({ text: PIECE_TEXT }),
       path: pathJoiningTo({ joined: PIECE_PATH }),
-      ruleSetRoot: ROOT,
-      installRoot: INSTALL_ROOT,
+      ruleSetRoot: root,
+      installRoot: installRoot,
       mechanism: WALKER,
       discipline: secondEditionDiscipline,
     });
@@ -539,9 +568,15 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a piece declaring a mechanism other than audit or eslint", () => {
-    const piece = readPiece(
-      '{"version":1,"discipline":"CD-14","mechanism":"not-adopted","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
-    );
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-14","mechanism":"not-adopted","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toMatchObject({
       outcome: "failed",
@@ -550,11 +585,16 @@ describe("readPieceFile", () => {
   });
 
   it("keeps each entry's settings uninterpreted", () => {
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
     const clause = { clause: "class-syntax", settings: { anything: [1, "two"] } };
 
-    const piece = readPiece(
-      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"anything":[1,"two"]}}]}',
-    );
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"anything":[1,"two"]}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toEqual({
       outcome: "ok",
@@ -566,6 +606,9 @@ describe("readPieceFile", () => {
   });
 
   it("reads each declared clause setting beside the mechanism settings", () => {
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
     const clauseSettings = {
       convention: { default: "camelCase", choices: ["camelCase", "snake_case"] },
       confinedPackages: { default: [] },
@@ -576,9 +619,11 @@ describe("readPieceFile", () => {
       clauseSettings,
     };
 
-    const piece = readPiece(
-      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":["camelCase","snake_case"]},"confinedPackages":{"default":[]}}}]}',
-    );
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":["camelCase","snake_case"]},"confinedPackages":{"default":[]}}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toEqual({
       outcome: "ok",
@@ -618,15 +663,25 @@ describe("readPieceFile", () => {
       kind: "rule-set-invalid",
     },
   ])("refuses $name as $kind", ({ text, kind }) => {
-    const piece = readPiece(text);
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({ text, ruleSetRoot, installRoot });
 
     expect(piece).toMatchObject({ outcome: "failed", error: { kind } });
   });
 
   it("names a choice's required kind with its article", () => {
-    const piece = readPiece(
-      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"allowed":{"default":[],"choices":[[],"none"]}}}]}',
-    );
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"allowed":{"default":[],"choices":[[],"none"]}}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toMatchObject({
       outcome: "failed",
@@ -637,13 +692,16 @@ describe("readPieceFile", () => {
   });
 
   it("reads the joined piece path", () => {
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [root, installRoot] = roots.value;
     const fileText = fileTextReading({ text: PIECE_TEXT });
 
     readPieceFile({
       fileText,
       path: pathJoiningTo({ joined: PIECE_PATH }),
-      ruleSetRoot: ROOT,
-      installRoot: INSTALL_ROOT,
+      ruleSetRoot: root,
+      installRoot: installRoot,
       mechanism: WALKER,
       discipline: LOADED_DISCIPLINE,
     });
@@ -654,11 +712,15 @@ describe("readPieceFile", () => {
   });
 
   it("is file-unreadable with the path when the piece cannot be read", () => {
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [root, installRoot] = roots.value;
+
     const pieceRead = readPieceFile({
       fileText: unreadableFileText(),
       path: pathJoiningTo({ joined: PIECE_PATH }),
-      ruleSetRoot: ROOT,
-      installRoot: INSTALL_ROOT,
+      ruleSetRoot: root,
+      installRoot: installRoot,
       mechanism: WALKER,
       discipline: LOADED_DISCIPLINE,
     });
@@ -670,7 +732,15 @@ describe("readPieceFile", () => {
   });
 
   it("is file-malformed when the shape does not match", () => {
-    const piece = readPiece('{"version":1,"discipline":"CD-14"}');
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-14"}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toMatchObject({
       outcome: "failed",
@@ -679,9 +749,15 @@ describe("readPieceFile", () => {
   });
 
   it("is unsupported-version with the found value for a version other than 1", () => {
-    const piece = readPiece(
-      '{"version":3,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
-    );
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      text: '{"version":3,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toEqual({
       outcome: "failed",
@@ -690,9 +766,15 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a discipline that differs from its folder name as rule-set-invalid", () => {
-    const piece = readPiece(
-      '{"version":1,"discipline":"CD-15","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
-    );
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-15","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toMatchObject({
       outcome: "failed",
@@ -701,9 +783,15 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a mechanism that differs from its folder name as rule-set-invalid", () => {
-    const piece = readPiece(
-      '{"version":1,"discipline":"CD-14","mechanism":"eslint","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
-    );
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-14","mechanism":"eslint","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toMatchObject({
       outcome: "failed",
@@ -712,9 +800,15 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a clause id not in the discipline as rule-set-invalid", () => {
-    const piece = readPiece(
-      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"no-such-clause","settings":{}}]}',
-    );
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"no-such-clause","settings":{}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toMatchObject({
       outcome: "failed",
@@ -723,9 +817,15 @@ describe("readPieceFile", () => {
   });
 
   it("refuses duplicate clause entries as rule-set-invalid", () => {
-    const piece = readPiece(
-      '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}},{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
-    );
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}},{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toMatchObject({
       outcome: "failed",

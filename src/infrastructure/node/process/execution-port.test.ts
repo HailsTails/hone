@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import {
   createExecutionPort,
   createExecutionSpawn,
@@ -9,10 +9,12 @@ import {
   type ExecutionSpawnProvider,
 } from "./execution-port.ts";
 
-const WORKING_DIRECTORY = absoluteRootOf("D:\\work\\project files");
+const WORKING_DIRECTORY = "D:\\work\\project files";
 
 describe("createExecutionPort", () => {
   it("hands a run's request to the spawn with the bound policy and environment", () => {
+    const workingDirectory = createAbsoluteRoot(WORKING_DIRECTORY);
+    assert(workingDirectory.outcome === "ok");
     const spawn = vi.fn<ExecutionSpawn<"passed-through", "opened">>().mockReturnValue({
       outcome: "ok",
       value: { status: 7, stderr: "warnings", reply: "measured" },
@@ -35,7 +37,7 @@ describe("createExecutionPort", () => {
 
     const executionOutcome = execution.run({
       arguments: ["tool entry.mjs", "--label=a & b"],
-      cwd: WORKING_DIRECTORY,
+      cwd: workingDirectory.value,
       input: "the request",
     });
 
@@ -50,7 +52,7 @@ describe("createExecutionPort", () => {
             executable: "node",
             launch: "direct",
             arguments: ["tool entry.mjs", "--label=a & b"],
-            cwd: WORKING_DIRECTORY,
+            cwd: workingDirectory.value,
             input: "the request",
             environment: { searchPath: "child search path", mode: "isolated" },
             timeoutMilliseconds: 60000,
@@ -195,6 +197,8 @@ describe("createExecutionPort", () => {
   });
 
   it("retains a construction-time environment binding failure across runs without spawning", () => {
+    const workingDirectory = createAbsoluteRoot(WORKING_DIRECTORY);
+    assert(workingDirectory.outcome === "ok");
     const policy: ExecutionPolicy<"captured", "none"> = {
       executable: "node",
       environment: () => expect.fail("environment binding failed"),
@@ -213,7 +217,7 @@ describe("createExecutionPort", () => {
     });
 
     const first = execution.run({ arguments: ["first"] });
-    const second = execution.run({ arguments: ["second"], cwd: WORKING_DIRECTORY });
+    const second = execution.run({ arguments: ["second"], cwd: workingDirectory.value });
 
     expect({ first, second, environment: environment.mock.calls, spawn: spawn.mock.calls }).toEqual(
       {
@@ -307,6 +311,8 @@ describe("createExecutionPort", () => {
 
 describe("createExecutionSpawn", () => {
   it("maps direct argv and native cwd into UTF8 bounded hidden execution while preserving an ordinary nonzero exit", () => {
+    const workingDirectory = createAbsoluteRoot(WORKING_DIRECTORY);
+    assert(workingDirectory.outcome === "ok");
     const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockReturnValue({
       pid: 42,
       output: [null, "diagnostics λ", "warnings"],
@@ -321,7 +327,7 @@ describe("createExecutionSpawn", () => {
       executable: "node",
       launch: "direct",
       arguments: ["tool entry.mjs", "--label=a & b"],
-      cwd: WORKING_DIRECTORY,
+      cwd: workingDirectory.value,
       environment: { searchPath: "child path", optional: undefined },
       timeoutMilliseconds: 60000,
       maximumOutputBytes: 16777216,
@@ -341,7 +347,7 @@ describe("createExecutionSpawn", () => {
             commandArguments: ["tool entry.mjs", "--label=a & b"],
             options: {
               encoding: "utf8",
-              cwd: WORKING_DIRECTORY,
+              cwd: workingDirectory.value,
               env: { searchPath: "child path", optional: undefined },
               windowsHide: true,
               shell: false,
