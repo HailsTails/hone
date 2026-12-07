@@ -1,4 +1,4 @@
-import { describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type { Check, Engine } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../../../domain/records/answering/answered-files.ts";
@@ -9,9 +9,9 @@ import type {
 import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../domain/result.ts";
-import { editionOf } from "../../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { ProjectedFile } from "../../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
@@ -61,30 +61,30 @@ const CAST_ENGINE_CHECK: EngineCheck = {
 
 const README = repoPathOf("README.md");
 
-const WALKER_BINDING: CheckBinding = {
+const WALKER_BINDING = {
   engine: AUDIT,
   address: "claimed-type#cast-expressions",
   ruleSet: "hone",
   anchor: { kind: "file" },
   pieceRoot: "/install/pieces",
   checkSettings: {},
-  edition: editionOf("1"),
   settings: {},
-};
-const ESLINT_BINDING: CheckBinding = {
+} satisfies Omit<CheckBinding, "edition">;
+
+const ESLINT_BINDING = {
   ...WALKER_BINDING,
   ruleSet: "hone",
   engine: ESLINT,
   checkOptions: { kind: "none" },
-};
+} satisfies Omit<LintCheckBinding, "edition">;
 
-const selectedOn = (
+const createSelectedCheck = (
   binding: CheckBinding,
 ): NamedSettingsReading["selection"]["selected"][number] => ({
   address: { ruleSet: "hone", check: "claimed-type#cast-expressions" },
   check: CAST_CHECK,
   exceptions: "allowed",
-  editions: { declared: [editionOf("1")], default: editionOf("1"), latest: editionOf("1") },
+  editions: { declared: [binding.edition], default: binding.edition, latest: binding.edition },
   binding,
 });
 
@@ -181,18 +181,17 @@ const createEnginesRequest = (request: {
   modules: MODULES,
 });
 
-const ESLINT_RUN_REQUEST: NamedEngineRunRequest = {
+const ESLINT_RUN_REQUEST = {
   repoRoot: REPO,
   installRoot: INSTALL,
   files: [A],
   trackedPaths: [A, README],
   checks: [CAST_ENGINE_CHECK],
-  bindings: [ESLINT_BINDING],
   answered: [{ ruleSet: "hone", symptom: "claimed-type", file: A }],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-};
+} satisfies Omit<NamedEngineRunRequest, "bindings">;
 
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
   outcome: "failed",
@@ -200,78 +199,143 @@ const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
 };
 
 describe("runNamedEngines", () => {
-  it("runs each mechanism the selection binds once, loading its engine from the install", async () => {
-    const audit = vi
+  it("runs each mechanism the selection binds once, loading its engine once", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walker: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
+    const eslint: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
+    const walkerRun = vi
       .fn<LoadedEngine["run"]>()
       .mockResolvedValue({ outcome: "ok", value: AUDIT_RUN });
-    const eslint = vi
+    const eslintRun = vi
       .fn<LoadedEngine["run"]>()
       .mockResolvedValue({ outcome: "ok", value: ESLINT_RUN });
     const load = vi
       .fn<NamedEnginePort["load"]>()
       .mockResolvedValueOnce({
         outcome: "ok",
-        value: { run: audit, project: async () => ({ outcome: "ok", value: [] }) },
+        value: { run: walkerRun, project: async () => ({ outcome: "ok", value: [] }) },
       })
       .mockResolvedValueOnce({
         outcome: "ok",
-        value: { run: eslint, project: async () => ({ outcome: "ok", value: [] }) },
+        value: { run: eslintRun, project: async () => ({ outcome: "ok", value: [] }) },
       });
 
     const run = await runNamedEngines(
       createEnginesRequest({
         selected: [
-          selectedOn(WALKER_BINDING),
-          selectedOn(ESLINT_BINDING),
-          selectedOn(WALKER_BINDING),
+          createSelectedCheck(walker),
+          createSelectedCheck(eslint),
+          createSelectedCheck(walker),
         ],
         lookup: DETECTED,
         engine: { load },
       }),
     );
-    expect(audit).toHaveBeenCalledTimes(1);
-    expect(eslint).toHaveBeenCalledTimes(1);
+
+    expect(walkerRun).toHaveBeenCalledTimes(1);
+    expect(eslintRun).toHaveBeenCalledTimes(1);
     expect({ run, loaded: load.mock.calls }).toEqual({
       run: { outcome: "ok", value: [AUDIT_RUN, ESLINT_RUN] },
       loaded: [
-        [
-          expect.objectContaining({
-            mechanism: AUDIT,
-            installRoot: INSTALL,
-            moduleExtension: ".ts",
-            modules: MODULES,
-            path: UNUSED_PATH,
-          }),
-        ],
-        [
-          expect.objectContaining({
-            mechanism: ESLINT,
-            projectionKind: "mjs",
-            installRoot: INSTALL,
-            moduleExtension: ".ts",
-            modules: MODULES,
-            path: UNUSED_PATH,
-          }),
-        ],
+        [expect.objectContaining({ mechanism: AUDIT })],
+        [expect.objectContaining({ mechanism: ESLINT })],
       ],
     });
   });
 
+  it("loads a mechanism's engine from the install", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslint: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        run: async () => ({ outcome: "ok", value: ESLINT_RUN }),
+        project: async () => ({ outcome: "ok", value: [] }),
+      },
+    });
+
+    await runNamedEngines(
+      createEnginesRequest({
+        selected: [createSelectedCheck(eslint)],
+        lookup: DETECTED,
+        engine: { load },
+      }),
+    );
+
+    expect(load).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        mechanism: ESLINT,
+        projectionKind: "mjs",
+        installRoot: INSTALL,
+        moduleExtension: ".ts",
+        modules: MODULES,
+        path: UNUSED_PATH,
+      }),
+    );
+  });
+
+  it("loads a walker mechanism's engine from the install, with no projection kind", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walker: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        run: async () => ({ outcome: "ok", value: AUDIT_RUN }),
+        project: async () => ({ outcome: "ok", value: [] }),
+      },
+    });
+
+    await runNamedEngines(
+      createEnginesRequest({
+        selected: [createSelectedCheck(walker)],
+        lookup: DETECTED,
+        engine: { load },
+      }),
+    );
+
+    expect(load).toHaveBeenCalledExactlyOnceWith({
+      mechanism: AUDIT,
+      installRoot: INSTALL,
+      moduleExtension: ".ts",
+      modules: MODULES,
+      path: UNUSED_PATH,
+    });
+  });
+
   it("asks the engine to run its checks with the TypeScript files, the tracked paths, the catalogue's checks, the bindings and the files records answer", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
+    const eslintRunRequest: NamedEngineRunRequest = {
+      ...ESLINT_RUN_REQUEST,
+      bindings: [eslintBinding],
+    };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.runChecks.mockResolvedValueOnce({ outcome: "ok", value: ESLINT_RUN });
+
     await runNamedEngines(
       createEnginesRequest({
-        selected: [selectedOn(ESLINT_BINDING)],
+        selected: [createSelectedCheck(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
       }),
     );
-    expect(engine.runChecks.mock.calls).toEqual([[ESLINT_RUN_REQUEST]]);
+
+    expect(engine.runChecks.mock.calls).toEqual([[eslintRunRequest]]);
   });
 
   it("projects the full request and runs the engine with projected paths removed", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
+    const eslintRunRequest: NamedEngineRunRequest = {
+      ...ESLINT_RUN_REQUEST,
+      bindings: [eslintBinding],
+    };
     const file = repoPathOf("hone.eslint.d.mts");
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
@@ -281,7 +345,7 @@ describe("runNamedEngines", () => {
     });
     engine.runChecks.mockResolvedValueOnce({ outcome: "ok", value: ESLINT_RUN });
     const request = createEnginesRequest({
-      selected: [selectedOn(ESLINT_BINDING)],
+      selected: [createSelectedCheck(eslintBinding)],
       lookup: DETECTED,
       engine: engine.port,
     });
@@ -296,36 +360,48 @@ describe("runNamedEngines", () => {
       value: [{ ...ESLINT_RUN, comparedOutputs: [repoPathOf("hone.eslint.d.mts")] }],
     });
     expect(engine.projectChecks).toHaveBeenCalledExactlyOnceWith({
-      ...ESLINT_RUN_REQUEST,
+      ...eslintRunRequest,
       files: [A, file],
       trackedPaths: [A, README, file],
     });
-    expect(engine.runChecks).toHaveBeenCalledExactlyOnceWith(ESLINT_RUN_REQUEST);
+    expect(engine.runChecks).toHaveBeenCalledExactlyOnceWith(eslintRunRequest);
   });
 
   it("passes the ESLint config lookup the settings declare, and none when the settings leave it to be detected", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
+    const eslintRunRequest: NamedEngineRunRequest = {
+      ...ESLINT_RUN_REQUEST,
+      bindings: [eslintBinding],
+    };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.runChecks.mockResolvedValueOnce({ outcome: "ok", value: ESLINT_RUN });
+
     await runNamedEngines(
       createEnginesRequest({
-        selected: [selectedOn(ESLINT_BINDING)],
+        selected: [createSelectedCheck(eslintBinding)],
         lookup: { lookup: "declared", value: "repository-root" },
         engine: engine.port,
       }),
     );
+
     expect(engine.runChecks.mock.calls).toEqual([
-      [{ ...ESLINT_RUN_REQUEST, declaredConfigLookup: "repository-root" }],
+      [{ ...eslintRunRequest, declaredConfigLookup: "repository-root" }],
     ]);
   });
 
   it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce(RUNNER_INVALID);
 
     const engineRun = await runNamedEngines(
       createEnginesRequest({
-        selected: [selectedOn(ESLINT_BINDING)],
+        selected: [createSelectedCheck(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
       }),
@@ -342,6 +418,9 @@ describe("runNamedEngines", () => {
   });
 
   it("fails as an engine that failed, naming the engine, when its runner fails", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.runChecks.mockResolvedValueOnce({
@@ -355,7 +434,7 @@ describe("runNamedEngines", () => {
 
     const engineRun = await runNamedEngines(
       createEnginesRequest({
-        selected: [selectedOn(ESLINT_BINDING)],
+        selected: [createSelectedCheck(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
       }),
@@ -390,13 +469,16 @@ const WRITTEN_PROJECTION: ProjectedFile = {
 
 describe("projectNamedEngines", () => {
   it("gives the files the checks runner wrote", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.projectChecks.mockResolvedValueOnce({ outcome: "ok", value: [WRITTEN_PROJECTION] });
 
     const projection = await projectNamedEngines(
       createEnginesRequest({
-        selected: [selectedOn(ESLINT_BINDING)],
+        selected: [createSelectedCheck(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
       }),
@@ -409,13 +491,16 @@ describe("projectNamedEngines", () => {
   });
 
   it("writes nothing for an engine that projects no file", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walkerBinding: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.projectChecks.mockResolvedValueOnce({ outcome: "ok", value: [] });
 
     const projection = await projectNamedEngines(
       createEnginesRequest({
-        selected: [selectedOn(WALKER_BINDING)],
+        selected: [createSelectedCheck(walkerBinding)],
         lookup: DETECTED,
         engine: engine.port,
       }),
@@ -438,12 +523,15 @@ describe("projectNamedEngines", () => {
   });
 
   it("fails as an invalid runner, naming the mechanism whose runner cannot be loaded", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce(RUNNER_INVALID);
 
     const projection = await projectNamedEngines(
       createEnginesRequest({
-        selected: [selectedOn(ESLINT_BINDING)],
+        selected: [createSelectedCheck(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
       }),
@@ -460,6 +548,9 @@ describe("projectNamedEngines", () => {
   });
 
   it("fails as an engine that failed, naming the engine, when the checks runner fails", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.projectChecks.mockResolvedValueOnce({
@@ -473,7 +564,7 @@ describe("projectNamedEngines", () => {
 
     const projection = await projectNamedEngines(
       createEnginesRequest({
-        selected: [selectedOn(ESLINT_BINDING)],
+        selected: [createSelectedCheck(eslintBinding)],
         lookup: DETECTED,
         engine: engine.port,
       }),

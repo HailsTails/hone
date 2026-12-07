@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
-import { editionOf } from "../../domain/rule-set/edition-of.ts";
+import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import type { LoadFailureDetail } from "../ports/report/load-failure-detail.ts";
@@ -17,17 +17,18 @@ describe("checkUnderTestOf", () => {
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>(),
     };
-    expect(
-      checkUnderTestOf({
-        ruleSet: "hone",
-        check: "../example#sample",
-        engine: "walker",
-        installRoot: absoluteRootOf("/install"),
-        path: { resolve: vi.fn() },
-        examples,
-        loadFailureDetail: vi.fn<LoadFailureDetail>(),
-      }),
-    ).toEqual({
+
+    const checkUnderTest = checkUnderTestOf({
+      ruleSet: "hone",
+      check: "../example#sample",
+      engine: "walker",
+      installRoot: absoluteRootOf("/install"),
+      path: { resolve: vi.fn() },
+      examples,
+      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+    });
+
+    expect(checkUnderTest).toEqual({
       outcome: "failed",
       error: { kind: "address-invalid", detail: "../example#sample" },
     });
@@ -44,45 +45,39 @@ describe("checkUnderTestOf", () => {
     const loadFailureDetail = vi
       .fn<LoadFailureDetail>()
       .mockReturnValueOnce("example#absent has no walker piece");
-    expect(
-      checkUnderTestOf({
-        ruleSet: "hone",
-        check: "example#absent",
-        engine: "walker",
-        installRoot: absoluteRootOf("/install"),
-        path: { resolve: vi.fn() },
-        examples,
-        loadFailureDetail,
-      }),
-    ).toEqual({
+
+    const checkUnderTest = checkUnderTestOf({
+      ruleSet: "hone",
+      check: "example#absent",
+      engine: "walker",
+      installRoot: absoluteRootOf("/install"),
+      path: { resolve: vi.fn() },
+      examples,
+      loadFailureDetail,
+    });
+
+    expect(checkUnderTest).toEqual({
       outcome: "failed",
       error: { kind: "check-missing", detail: "example#absent has no walker piece" },
     });
   });
 
   it("returns a check's binding with its examples", () => {
-    const firstEdition = editionOf("1");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "ok",
         value: {
           piece: {
-            anchor: { kind: "file" },
-            pieceRoot: "/install/piece",
-            exceptions: "allowed",
-            settings: {},
-            forms: {},
-            declarations: {},
-            editions: { declared: [firstEdition], default: firstEdition, latest: firstEdition },
-          },
-          examples: [
-            {
-              name: "first edition",
-              fileName: repoPathOf("src/first.ts"),
-              source: "const first = 1;",
-              expectedLines: [],
+            ...PIECE,
+            editions: {
+              declared: [firstEdition.value],
+              default: firstEdition.value,
+              latest: firstEdition.value,
             },
-          ],
+          },
+          examples: [FIRST_EXAMPLE],
         },
       }),
     };
@@ -123,16 +118,14 @@ describe("checkUnderTestOf", () => {
     });
   });
 });
-
-const EDITION_ONE_PIECE: NamedCheckExamples["piece"] = {
+const PIECE = {
   anchor: { kind: "file" },
   pieceRoot: "/install/piece",
   exceptions: "allowed",
   settings: {},
   forms: {},
   declarations: {},
-  editions: { declared: [editionOf("1")], default: editionOf("1"), latest: editionOf("1") },
-};
+} satisfies Omit<NamedCheckExamples["piece"], "editions">;
 
 const FIRST_EXAMPLE = {
   name: "first edition",
@@ -143,15 +136,28 @@ const FIRST_EXAMPLE = {
 
 describe("checkUnderTestOf on a team's rule set", () => {
   it("reads the team's examples from its resolved root", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "ok",
-        value: { piece: EDITION_ONE_PIECE, examples: [FIRST_EXAMPLE] },
+        value: {
+          piece: {
+            ...PIECE,
+            editions: {
+              declared: [firstEdition.value],
+              default: firstEdition.value,
+              latest: firstEdition.value,
+            },
+          },
+          examples: [FIRST_EXAMPLE],
+        },
       }),
     };
     const resolve = vi
       .fn<PathPort["resolve"]>()
       .mockReturnValueOnce({ outcome: "ok", value: absoluteRootOf("/repo/tools/acme") });
+
     checkUnderTestOf({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
@@ -161,6 +167,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
       examples,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
+
     expect(resolve).toHaveBeenCalledExactlyOnceWith({ path: "tools/acme" });
     expect(examples.read).toHaveBeenCalledExactlyOnceWith({
       installRoot: "/install",
@@ -185,17 +192,18 @@ describe("checkUnderTestOf on a team's rule set", () => {
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>(),
     };
-    expect(
-      checkUnderTestOf({
-        ruleSet: { name, root: "tools/acme" },
-        check: "scratch-file#scratch-files",
-        engine: "walker",
-        installRoot: absoluteRootOf("/install"),
-        path: { resolve: vi.fn() },
-        examples,
-        loadFailureDetail: vi.fn<LoadFailureDetail>(),
-      }),
-    ).toEqual({
+
+    const checkUnderTest = checkUnderTestOf({
+      ruleSet: { name, root: "tools/acme" },
+      check: "scratch-file#scratch-files",
+      engine: "walker",
+      installRoot: absoluteRootOf("/install"),
+      path: { resolve: vi.fn() },
+      examples,
+      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+    });
+
+    expect(checkUnderTest).toEqual({
       outcome: "failed",
       error: { kind: "rule-set-invalid", detail },
     });
@@ -213,37 +221,41 @@ describe("checkUnderTestOf on a team's rule set", () => {
     },
   ])("refuses the root $root outside the repository before resolving it", ({ root, detail }) => {
     const resolve = vi.fn<PathPort["resolve"]>();
-    expect(
-      checkUnderTestOf({
-        ruleSet: { name: "acme", root },
-        check: "scratch-file#scratch-files",
-        engine: "walker",
-        installRoot: absoluteRootOf("/install"),
-        path: { resolve },
-        examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
-        loadFailureDetail: vi.fn<LoadFailureDetail>(),
-      }),
-    ).toEqual({ outcome: "failed", error: { kind: "rule-set-invalid", detail } });
+
+    const checkUnderTest = checkUnderTestOf({
+      ruleSet: { name: "acme", root },
+      check: "scratch-file#scratch-files",
+      engine: "walker",
+      installRoot: absoluteRootOf("/install"),
+      path: { resolve },
+      examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
+      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+    });
+
+    expect(checkUnderTest).toEqual({
+      outcome: "failed",
+      error: { kind: "rule-set-invalid", detail },
+    });
     expect(resolve).not.toHaveBeenCalled();
   });
 
   it("refuses a root that does not resolve", () => {
-    expect(
-      checkUnderTestOf({
-        ruleSet: { name: "acme", root: "tools/acme" },
-        check: "scratch-file#scratch-files",
-        engine: "walker",
-        installRoot: absoluteRootOf("/install"),
-        path: {
-          resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({
-            outcome: "failed",
-            error: { kind: "working-directory-unusable", path: "tools/acme" },
-          }),
-        },
-        examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
-        loadFailureDetail: vi.fn<LoadFailureDetail>(),
-      }),
-    ).toEqual({
+    const checkUnderTest = checkUnderTestOf({
+      ruleSet: { name: "acme", root: "tools/acme" },
+      check: "scratch-file#scratch-files",
+      engine: "walker",
+      installRoot: absoluteRootOf("/install"),
+      path: {
+        resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({
+          outcome: "failed",
+          error: { kind: "working-directory-unusable", path: "tools/acme" },
+        }),
+      },
+      examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
+      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+    });
+
+    expect(checkUnderTest).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
@@ -256,7 +268,9 @@ describe("checkUnderTestOf on a team's rule set", () => {
 
 describe("checkUnderTestOf binding", () => {
   it("carries a team rule set's identity into the binding", () => {
-    const one = editionOf("1");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const one = firstEdition.value;
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "ok",
@@ -316,8 +330,12 @@ describe("checkUnderTestOf binding", () => {
 
 describe("checkConformanceOf", () => {
   it("passes the coverage for the edition of a skipped-test example", async () => {
-    const first = editionOf("1");
-    const second = editionOf("2");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const first = firstEdition.value;
+    const second = secondEdition.value;
     const example = { ...FIRST_EXAMPLE, edition: second };
     const runner = { conform: vi.fn() };
     const enginePort: NamedConformancePort = {
@@ -333,13 +351,14 @@ describe("checkConformanceOf", () => {
         outcome: "ok",
         value: {
           piece: {
-            ...EDITION_ONE_PIECE,
+            ...PIECE,
             editions: { declared: [first, second], default: first, latest: second },
           },
           examples: [example],
         },
       }),
     };
+
     await checkConformanceOf({
       ruleSet: "hone",
       check: "test-switched-off#skipped-tests",
@@ -352,6 +371,7 @@ describe("checkConformanceOf", () => {
       enginePort,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
+
     expect(enginePort.conform).toHaveBeenCalledExactlyOnceWith({
       binding: {
         address: "test-switched-off#skipped-tests",
@@ -371,11 +391,11 @@ describe("checkConformanceOf", () => {
   });
 
   it("runs a team's examples as a binding of the team's rule set", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const runner = { conform: vi.fn() };
     const enginePort: NamedConformancePort = {
-      load: vi
-        .fn<NamedConformancePort["load"]>()
-        .mockResolvedValue({ outcome: "ok", value: runner }),
+      load: () => Promise.resolve({ outcome: "ok", value: runner }),
       conform: vi
         .fn<NamedConformancePort["conform"]>()
         .mockResolvedValue({ outcome: "ok", value: [] }),
@@ -383,9 +403,20 @@ describe("checkConformanceOf", () => {
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "ok",
-        value: { piece: EDITION_ONE_PIECE, examples: [FIRST_EXAMPLE] },
+        value: {
+          piece: {
+            ...PIECE,
+            editions: {
+              declared: [firstEdition.value],
+              default: firstEdition.value,
+              latest: firstEdition.value,
+            },
+          },
+          examples: [FIRST_EXAMPLE],
+        },
       }),
     };
+
     await checkConformanceOf({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
@@ -403,6 +434,7 @@ describe("checkConformanceOf", () => {
       enginePort,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
+
     expect(enginePort.conform).toHaveBeenCalledExactlyOnceWith({
       binding: {
         address: "scratch-file#scratch-files",

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   AuthorisedLocationKind,
@@ -12,8 +12,9 @@ import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { editionOf } from "../../../domain/rule-set/edition-of.ts";
+import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
@@ -90,17 +91,16 @@ const CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const FIRST = editionOf("1");
-
-const PIECE = {
-  exceptions: "allowed",
-  anchor: { kind: "file" },
-  pieceRoot: "/install/eslint/loop-keyword/loops",
-  settings: {},
-  declarations: {},
-  forms: {},
-  editions: { declared: [FIRST], default: FIRST, latest: FIRST },
-} as const;
+const createPiece = (edition: Edition) =>
+  ({
+    exceptions: "allowed",
+    anchor: { kind: "file" },
+    pieceRoot: "/install/eslint/loop-keyword/loops",
+    settings: {},
+    declarations: {},
+    forms: {},
+    editions: { declared: [edition], default: edition, latest: edition },
+  }) as const;
 
 const ESLINT_MEASURED = {
   report: {
@@ -120,7 +120,7 @@ const ESLINT_MEASURED = {
   unappliedSlices: [],
 } as const;
 
-const ESLINT_SELECTION: SelectionReading = {
+const createEslintSelection = (edition: Edition): SelectionReading => ({
   selection: {
     selected: [{ address: CLAUSE, mechanism: "eslint", exceptions: "allowed" }],
     uncovered: [],
@@ -137,7 +137,7 @@ const ESLINT_SELECTION: SelectionReading = {
         pieceRoot: "/install/eslint/loop-keyword/loops",
         settings: {},
         clauseSettings: {},
-        edition: FIRST,
+        edition,
       },
     },
   ],
@@ -145,7 +145,7 @@ const ESLINT_SELECTION: SelectionReading = {
   excluded: [],
   eslintConfigRoots: [],
   fileExceptionWhyChains: "optional",
-};
+});
 
 const SOURCES = {
   settingsFile: vi.fn(),
@@ -245,9 +245,18 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures version 1 under every projection file and rule id the inspection names", async () => {
+    const measuredProjection = {
+      settingsFile: "disciplines.json",
+      projectionFile: "disciplines.eslint.mjs",
+      packageFiles: ["packages/a/disciplines.eslint.mjs"],
+      rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
+    };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const piece = createPiece(firstEdition.value);
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
-      value: ESLINT_SELECTION,
+      value: createEslintSelection(firstEdition.value),
     });
     const input = inputsWith(read);
     const measureVersionOne = vi
@@ -265,11 +274,9 @@ describe("createUpgradeBefore", () => {
         },
       },
       sources: SOURCES,
-      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: PIECE }),
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: piece }),
       projection: {
-        inspect: vi
-          .fn<typeof input.projection.inspect>()
-          .mockResolvedValue({ outcome: "ok", value: INSPECTED }),
+        inspect: async () => ({ outcome: "ok", value: INSPECTED }),
         prepare: vi.fn(),
         mapImportsToVersionTwo: vi.fn(),
       },
@@ -279,9 +286,7 @@ describe("createUpgradeBefore", () => {
           outcome: "ok",
           value: {
             run: vi.fn<LoadedEngine["run"]>(),
-            project: vi
-              .fn<LoadedEngine["project"]>()
-              .mockResolvedValue({ outcome: "ok", value: [] }),
+            project: async () => ({ outcome: "ok", value: [] }),
           },
         }),
       },
@@ -300,19 +305,16 @@ describe("createUpgradeBefore", () => {
       run: expect.objectContaining({
         bindings: [expect.objectContaining({ engine: "eslint" })],
       }),
-      projection: {
-        settingsFile: "disciplines.json",
-        projectionFile: "disciplines.eslint.mjs",
-        packageFiles: ["packages/a/disciplines.eslint.mjs"],
-        rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
-      },
+      projection: measuredProjection,
     });
   });
 
   it("asks the engine to map a version 1 projection's imports for the version 1 ESLint selection", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
-      value: ESLINT_SELECTION,
+      value: createEslintSelection(firstEdition.value),
     });
     const input = inputsWith(read);
     const mapImportsToVersionTwo = vi
@@ -350,7 +352,7 @@ describe("createUpgradeBefore", () => {
             pieceRoot: "/install/eslint/loop-keyword/loops",
             settings: {},
             clauseSettings: {},
-            edition: FIRST,
+            edition: firstEdition.value,
           },
         ],
         records: [],
@@ -361,9 +363,11 @@ describe("createUpgradeBefore", () => {
   });
 
   it("names the ESLint runner when the engine cannot map a version 1 projection's imports", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
-      value: ESLINT_SELECTION,
+      value: createEslintSelection(firstEdition.value),
     });
     const input = inputsWith(read);
     const failure = {
@@ -402,9 +406,11 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures the exception baseline from the tree the upgrade found, asking git for no base", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
-      value: ESLINT_SELECTION,
+      value: createEslintSelection(firstEdition.value),
     });
     const input = inputsWith(read);
     const parseExceptionEntries = vi.fn().mockReturnValue({ records: [], invalid: [] });
@@ -424,7 +430,7 @@ describe("createUpgradeBefore", () => {
         },
       },
       sources: SOURCES,
-      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: PIECE }),
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(firstEdition.value) }),
       projection: {
         inspect: vi
           .fn<typeof input.projection.inspect>()
@@ -437,6 +443,7 @@ describe("createUpgradeBefore", () => {
     await before.report();
 
     const [[parsed]] = parseExceptionEntries.mock.calls;
+
     expect({
       baseline: parsed.baseline,
       askedGit: [
