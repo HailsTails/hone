@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../src/application/ports/file-system/directory-port.ts";
 import type { DirectoryTreePort } from "../../src/application/ports/file-system/directory-tree-port.ts";
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
-import { absoluteRootOf } from "../../src/domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { listSourceFiles } from "./source-files.ts";
 
@@ -11,6 +12,8 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" 
 
 describe("listSourceFiles", () => {
   it("lists each script file at the root and in its folders, reading no hidden, installed or built folder", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "ok",
       value: [
@@ -37,7 +40,7 @@ describe("listSourceFiles", () => {
     });
 
     const files = listSourceFiles({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       directory: { list },
       directoryTree: { list: listTree },
       path: PATH,
@@ -57,6 +60,8 @@ describe("listSourceFiles", () => {
   });
 
   it("leaves out the files hone project writes at the root, though not a file of that name in a folder", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "ok",
       value: [
@@ -71,7 +76,7 @@ describe("listSourceFiles", () => {
     });
 
     const files = listSourceFiles({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       directory: { list },
       directoryTree: { list: listTree },
       path: PATH,
@@ -81,13 +86,15 @@ describe("listSourceFiles", () => {
   });
 
   it("fails naming a root it cannot list", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "directory-unreadable", path: absoluteRootOf("/repo"), detail: "EACCES" },
+      error: { kind: "directory-unreadable", path: repoRoot.value, detail: "EACCES" },
     });
 
     const files = listSourceFiles({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       directory: { list },
       directoryTree: { list: vi.fn<DirectoryTreePort["list"]>() },
       path: PATH,
@@ -97,6 +104,12 @@ describe("listSourceFiles", () => {
   });
 
   it("fails naming a folder it cannot list", () => {
+    const roots = everyOk({
+      entries: ["/repo/src", "/repo"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [sourceFolder, repoRoot] = roots.value;
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "ok",
       value: [{ name: "src", kind: "directory" }],
@@ -105,13 +118,13 @@ describe("listSourceFiles", () => {
       outcome: "failed",
       error: {
         kind: "directory-tree-unreadable",
-        path: absoluteRootOf("/repo/src"),
+        path: sourceFolder,
         detail: "EACCES",
       },
     });
 
     const files = listSourceFiles({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot,
       directory: { list },
       directoryTree: { list: listTree },
       path: PATH,
@@ -121,13 +134,15 @@ describe("listSourceFiles", () => {
   });
 
   it("fails naming a folder whose path resolves to nothing", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "ok",
       value: [{ name: "src", kind: "directory" }],
     });
 
     const files = listSourceFiles({
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
       directory: { list },
       directoryTree: { list: vi.fn<DirectoryTreePort["list"]>() },
       path: {
