@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
@@ -8,7 +9,7 @@ import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import { checkedTreeOf } from "./checked-tree-of.ts";
 
-const REPO = absoluteRootOf("/repo");
+const REPO = "/repo";
 
 const A = repoPathOf("src/a.ts");
 
@@ -36,7 +37,8 @@ const ALL_PRESENT: Pick<FileTextPort, "exists"> = {
   exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
 };
 
-const treeOver = (request: {
+const createCheckedTree = (request: {
+  readonly repoRoot: AbsolutePath;
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
   readonly roots: readonly RepoPath[];
@@ -45,16 +47,24 @@ const treeOver = (request: {
     git: trackedByGit(request),
     fileText: ALL_PRESENT,
     path: POSIX,
-    repoRoot: REPO,
+    repoRoot: request.repoRoot,
     excluded: request.excluded,
     eslintConfigRoots: request.roots,
   });
 
 describe("checkedTreeOf", () => {
   it("gives the tracked files that are present and not excluded, and the declared config roots", () => {
-    expect(
-      treeOver({ tracked: [A, DIST_B, WEB_X], excluded: [DIST], roots: [PACKAGES_WEB] }),
-    ).toEqual({
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      tracked: [A, DIST_B, WEB_X],
+      excluded: [DIST],
+      roots: [PACKAGES_WEB],
+    });
+
+    expect(tree).toEqual({
       outcome: "ok",
       value: {
         tree: { tracked: [A, WEB_X], declaredConfigRoots: [PACKAGES_WEB] },
@@ -64,45 +74,53 @@ describe("checkedTreeOf", () => {
   });
 
   it("probes only the files git tracks, never an untracked harness folder beside them", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const join = vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/a.ts");
-    expect(
-      checkedTreeOf({
-        git: trackedByGit({ tracked: [A] }),
-        fileText: { exists },
-        path: { join },
-        repoRoot: REPO,
-        excluded: [],
-        eslintConfigRoots: [],
-      }),
-    ).toEqual({
+
+    const checkedTree = checkedTreeOf({
+      git: trackedByGit({ tracked: [A] }),
+      fileText: { exists },
+      path: { join },
+      repoRoot: repo.value,
+      excluded: [],
+      eslintConfigRoots: [],
+    });
+
+    expect(checkedTree).toEqual({
       outcome: "ok",
       value: { tree: { tracked: [A], declaredConfigRoots: [] }, unmatchedExcludes: [] },
     });
-    expect(join.mock.calls).toEqual([[{ segments: [REPO, A] }]]);
+    expect(join.mock.calls).toEqual([[{ segments: [repo.value, A] }]]);
     expect(exists.mock.calls).toEqual([[{ path: "/repo/src/a.ts" }]]);
   });
 
   it("leaves out a tracked file that is not on disk", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const absent: Pick<FileTextPort, "exists"> = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
     };
-    expect(
-      checkedTreeOf({
-        git: trackedByGit({ tracked: [A] }),
-        fileText: absent,
-        path: POSIX,
-        repoRoot: REPO,
-        excluded: [],
-        eslintConfigRoots: [],
-      }),
-    ).toEqual({
+
+    const checkedTree = checkedTreeOf({
+      git: trackedByGit({ tracked: [A] }),
+      fileText: absent,
+      path: POSIX,
+      repoRoot: repo.value,
+      excluded: [],
+      eslintConfigRoots: [],
+    });
+
+    expect(checkedTree).toEqual({
       outcome: "ok",
       value: { tree: { tracked: [], declaredConfigRoots: [] }, unmatchedExcludes: [] },
     });
   });
 
   it("names each exclude entry that matches no file git tracks, even one whose files are not on disk", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const absent: Pick<FileTextPort, "exists"> = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
     };
@@ -111,7 +129,7 @@ describe("checkedTreeOf", () => {
       git: trackedByGit({ tracked: [A, DIST_B] }),
       fileText: absent,
       path: POSIX,
-      repoRoot: REPO,
+      repoRoot: repo.value,
       excluded: [DIST, PACKAGES_WEB],
       eslintConfigRoots: [],
     });
@@ -123,29 +141,42 @@ describe("checkedTreeOf", () => {
   });
 
   it("fails as a git failure when git cannot list the tracked files", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
     const failing: Pick<GitPort, "trackedPaths"> = {
       trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
         outcome: "failed",
         error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
       }),
     };
-    expect(
-      checkedTreeOf({
-        git: failing,
-        fileText: ALL_PRESENT,
-        path: POSIX,
-        repoRoot: REPO,
-        excluded: [],
-        eslintConfigRoots: [],
-      }),
-    ).toEqual({
+
+    const checkedTree = checkedTreeOf({
+      git: failing,
+      fileText: ALL_PRESENT,
+      path: POSIX,
+      repoRoot: repo.value,
+      excluded: [],
+      eslintConfigRoots: [],
+    });
+
+    expect(checkedTree).toEqual({
       outcome: "failed",
       error: { kind: "git-failed", detail: "git ls-files: not a repository" },
     });
   });
 
   it("fails naming a declared config root that holds no tracked file", () => {
-    expect(treeOver({ tracked: [A], excluded: [], roots: [PACKAGES_WEB] })).toEqual({
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      tracked: [A],
+      excluded: [],
+      roots: [PACKAGES_WEB],
+    });
+
+    expect(tree).toEqual({
       outcome: "failed",
       error: { kind: "config-root-untracked", root: PACKAGES_WEB },
     });

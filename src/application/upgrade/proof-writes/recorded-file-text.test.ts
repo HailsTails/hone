@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { absoluteRootOf } from "../../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import { createRecordedFileText } from "./recorded-file-text.ts";
 
-const FILE = absoluteRootOf("/repo/disciplines.eslint.mjs");
+const FILE = "/repo/disciplines.eslint.mjs";
 
 const WRITTEN = { outcome: "ok", value: undefined } as const;
 
@@ -15,6 +15,8 @@ const DISK_FULL = {
 
 describe("createRecordedFileText", () => {
   it("records a write to a file that exists with the text it held", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const write = vi.fn<FileTextPort["write"]>().mockReturnValueOnce(WRITTEN);
     const recorded = createRecordedFileText({
       fileText: {
@@ -26,14 +28,17 @@ describe("createRecordedFileText", () => {
       },
     });
 
-    const answered = recorded.fileText.write({ path: FILE, text: "regenerated" });
+    const answered = recorded.fileText.write({ path: file.value, text: "regenerated" });
+    const writes = recorded.writes();
 
     expect(answered).toEqual(WRITTEN);
-    expect(recorded.writes()).toEqual([{ kind: "file-replaced", path: FILE, original: "drifted" }]);
-    expect(write.mock.calls).toEqual([[{ path: FILE, text: "regenerated" }]]);
+    expect(writes).toEqual([{ kind: "file-replaced", path: file.value, original: "drifted" }]);
+    expect(write.mock.calls).toEqual([[{ path: file.value, text: "regenerated" }]]);
   });
 
   it("records a write to an absent file as a file created", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const recorded = createRecordedFileText({
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("absent"),
@@ -42,13 +47,16 @@ describe("createRecordedFileText", () => {
       },
     });
 
-    const answered = recorded.fileText.write({ path: FILE, text: "regenerated" });
+    const answered = recorded.fileText.write({ path: file.value, text: "regenerated" });
+    const writes = recorded.writes();
 
     expect(answered).toEqual(WRITTEN);
-    expect(recorded.writes()).toEqual([{ kind: "file-created", path: FILE }]);
+    expect(writes).toEqual([{ kind: "file-created", path: file.value }]);
   });
 
   it("records a failed write to a file that exists, since it may have changed part of it", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const recorded = createRecordedFileText({
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
@@ -59,13 +67,16 @@ describe("createRecordedFileText", () => {
       },
     });
 
-    const answered = recorded.fileText.write({ path: FILE, text: "regenerated" });
+    const answered = recorded.fileText.write({ path: file.value, text: "regenerated" });
+    const writes = recorded.writes();
 
     expect(answered).toEqual(DISK_FULL);
-    expect(recorded.writes()).toEqual([{ kind: "file-replaced", path: FILE, original: "drifted" }]);
+    expect(writes).toEqual([{ kind: "file-replaced", path: file.value, original: "drifted" }]);
   });
 
   it("records a failed write to an absent file only when it left a file there", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const recorded = createRecordedFileText({
       fileText: {
         exists: vi
@@ -82,16 +93,16 @@ describe("createRecordedFileText", () => {
       },
     });
 
-    const leftNothing = recorded.fileText.write({ path: FILE, text: "regenerated" });
+    const leftNothing = recorded.fileText.write({ path: file.value, text: "regenerated" });
     const afterNothing = recorded.writes();
-    const leftPart = recorded.fileText.write({ path: FILE, text: "regenerated" });
+    const leftPart = recorded.fileText.write({ path: file.value, text: "regenerated" });
     const afterPart = recorded.writes();
 
     expect([leftNothing, afterNothing, leftPart, afterPart]).toEqual([
       DISK_FULL,
       [],
       DISK_FULL,
-      [{ kind: "file-created", path: FILE }],
+      [{ kind: "file-created", path: file.value }],
     ]);
   });
 
