@@ -41,7 +41,7 @@ const measureTouched = (request: TouchedRequest): TouchedSet => {
       });
 };
 
-export const touchedSetUnder = (request: TouchedRequest): TouchedSet => {
+export const createForfeitureTouchedSet = (request: TouchedRequest): TouchedSet => {
   const { scope } = request;
   if (scope.forfeiture !== "no-new-findings") {
     return measureTouched(request);

@@ -7,7 +7,7 @@ export const SPLIT_FOLDER = repoPathOf("discipline-exceptions");
 
 export const RECORDS_FILE_EXTENSION = ".json";
 
-const textOrder = (request: { readonly left: string; readonly right: string }): number => {
+const mapTextsToOrder = (request: { readonly left: string; readonly right: string }): number => {
   if (request.left === request.right) {
     return 0;
   }
@@ -16,7 +16,8 @@ const textOrder = (request: { readonly left: string; readonly right: string }): 
 
 export const sortInTextOrder = (request: {
   readonly paths: readonly RepoPath[];
-}): readonly RepoPath[] => request.paths.toSorted((left, right) => textOrder({ left, right }));
+}): readonly RepoPath[] =>
+  request.paths.toSorted((left, right) => mapTextsToOrder({ left, right }));
 
 export const mapPathToRecordsFileStanding = (request: {
   readonly path: RepoPath;

@@ -20,7 +20,7 @@ import { loadFailureDetail } from "../infrastructure/printed-report/load-failure
 import { runnerEnginesOver } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
 import type { ToolPorts } from "./tool-ports.ts";
-import { createChildMeasuredStagesOver, versionTwoStagesOver } from "./version-two-stages.ts";
+import { createChildMeasuredStagesOver, createVersionTwoStages } from "./version-two-stages.ts";
 
 export type NodePorts = Pick<
   ToolPorts,
@@ -52,7 +52,7 @@ export const installedPortsOver = (node: NodePorts): ToolPorts => {
     exceptionEntryParser,
     selectionRepositoryOf: createDiskSelectionRepository,
     shownPathOfRepository,
-    stagesOver: versionTwoStagesOver,
+    stagesOver: createVersionTwoStages,
     childMeasuredStagesOver: createChildMeasuredStagesOver({
       createEngines: (locations) =>
         createChildEnginesStage({ ...locations, execution: measurementExecution }),

@@ -8,7 +8,7 @@ import type {
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { ChangesSinceBase } from "../../ports/base-reads.ts";
-import { touchedSetOf } from "./touched-set-of.ts";
+import { createTouchedSet } from "./touched-set-of.ts";
 
 const FILE_A = repoPathOf("src/a.ts");
 
@@ -65,11 +65,11 @@ const DEBT: PlacedRecord = {
   },
 };
 
-describe("touchedSetOf", () => {
+describe("createTouchedSet", () => {
   it("leaves the touched set to another run when forfeiture is assessed elsewhere, measuring no changes", () => {
     const changes = vi.fn<() => ChangesSinceBase>();
 
-    const touched = touchedSetOf({
+    const touched = createTouchedSet({
       scope: { forfeiture: "elsewhere" },
       records: [DEBT],
       changes,
@@ -86,7 +86,7 @@ describe("touchedSetOf", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
 
-    const touched = touchedSetOf({
+    const touched = createTouchedSet({
       scope: { forfeiture: "this-run", measuring: "when-debt-held" },
       records: [DEBT],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
@@ -101,7 +101,7 @@ describe("touchedSetOf", () => {
   });
 
   it("says no base was given when records hold debt and none was passed", () => {
-    const touched = touchedSetOf({
+    const touched = createTouchedSet({
       scope: { forfeiture: "this-run", measuring: "when-debt-held" },
       records: [DEBT],
       changes: vi
@@ -116,7 +116,7 @@ describe("touchedSetOf", () => {
   it("touches nothing, measuring no changes, when no record is debt", () => {
     const changes = vi.fn<() => ChangesSinceBase>();
 
-    const touched = touchedSetOf({
+    const touched = createTouchedSet({
       scope: { forfeiture: "this-run", measuring: "when-debt-held" },
       records: [],
       changes,
@@ -133,7 +133,7 @@ describe("touchedSetOf", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
 
-    const touched = touchedSetOf({
+    const touched = createTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       records: [],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
@@ -151,7 +151,7 @@ describe("touchedSetOf", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
 
-    const touched = touchedSetOf({
+    const touched = createTouchedSet({
       scope: { forfeiture: "no-new-findings", landing: { kind: "verified" } },
       records: [],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({

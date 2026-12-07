@@ -22,9 +22,9 @@ import type { VersionOneProjectionPort } from "../../ports/upgrade/version-one-p
 import { checkedTreeOf } from "../../run/checked-tree-of.ts";
 import { createFoundTreeCheckReach } from "../found-tree/found-tree-reach.ts";
 import {
-  exceptionBaselineOf,
+  createExceptionBaseline,
   partialAssessmentsOf,
-  touchedSetFor,
+  createUpgradeTouchedSet,
   unmeasuredOf,
 } from "./measurement.ts";
 import {
@@ -199,7 +199,7 @@ const createProofReport = async ({
   const entries = reach.exceptions.read();
   if (entries.outcome === "failed") return entries;
   const selection = ready.value.selected;
-  const exceptionBaseline = exceptionBaselineOf({
+  const exceptionBaseline = createExceptionBaseline({
     reach: { ...reach, repoRoot: check.repoRoot },
     exceptionEntryParser: check.exceptionEntryParser,
     entries: entries.value.map(({ entry }) => entry),
@@ -211,7 +211,7 @@ const createProofReport = async ({
     fileExceptionWhyChains: selection.fileExceptionWhyChains,
   });
   const records = exceptions.records;
-  const touched = touchedSetFor({ assessment: check.assessment });
+  const touched = createUpgradeTouchedSet({ assessment: check.assessment });
   return versionOneProofReportOf({
     selection,
     exceptions,

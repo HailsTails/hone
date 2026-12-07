@@ -41,7 +41,7 @@ import type { ExecutionPort } from "../infrastructure/node/process/execution-por
 import { versionTwoCheckOf } from "../operations/check/version-two-check-command.ts";
 import { installedPortsOver } from "./installed-ports.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
-import { versionTwoStagesOver } from "./version-two-stages.ts";
+import { createVersionTwoStages } from "./version-two-stages.ts";
 
 const ABSENT_ENTRY_KIND: EntryKindPort = { kindOf: () => "absent" };
 
@@ -236,7 +236,7 @@ const fixturePorts = installedPortsOver({
 });
 
 const checkOf = (request: { readonly eslint: ModuleLoad; readonly settings: string }) => {
-  const stages = versionTwoStagesOver({
+  const stages = createVersionTwoStages({
     ports: {
       ...fixturePorts,
       ...runnerEnginesOver({ runnerModuleOf: createFixtureRunnerLoader(request.eslint) }),

@@ -5,7 +5,7 @@ import type { CheckReportPointers } from "../application/ports/upgrade/proof-run
 import type { UpgradeCarriedOver } from "../application/ports/upgrade/upgrade-carried-over.ts";
 import type { MeasureVersionOneProjection } from "../application/ports/upgrade/version-one-measurement.ts";
 import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-tree-git.ts";
-import { foundTreeRunReachOf } from "../application/upgrade/found-tree/found-tree-reach.ts";
+import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found-tree-reach.ts";
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
 import {
@@ -57,7 +57,7 @@ import {
 import type { ToolInvocation, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
   repositoryLocatedOf,
-  stagesOverRepository,
+  createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
 
@@ -75,7 +75,7 @@ type Upgraded = { readonly located: RepositoryLocated; readonly carried: Upgrade
 
 export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundTreeReach => {
   const { ports, command, located, written, removed } = request;
-  const found = foundTreeRunReachOf({
+  const found = createFoundTreeRunReach({
     written,
     removed,
     recordsSourceOf: ports.recordsSourceOf,
@@ -83,7 +83,7 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
     loadFailureDetail: ports.loadFailureDetail,
     command: ports,
   });
-  const sourceFor = ({ catalogue }: { readonly catalogue: SymptomCatalogue }) =>
+  const createRecordsSource = ({ catalogue }: { readonly catalogue: SymptomCatalogue }) =>
     found.recordsSourceOf({
       fileText: ports.fileText,
       git: ports.git,
@@ -94,7 +94,7 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
     });
   return {
     stages: {
-      ...stagesOverRepository({
+      ...createRepositoryStages({
         ports: {
           ...ports,
           stagesOver: ports.childMeasuredStagesOver,
@@ -103,9 +103,12 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
         moduleUrl: command.moduleUrl,
         located,
       }),
-      ...createFoundTreeStages({ sourceFor, recordsReader: ports.recordsReader }),
+      ...createFoundTreeStages({
+        sourceFor: createRecordsSource,
+        recordsReader: ports.recordsReader,
+      }),
     },
-    recordsSourceFor: sourceFor,
+    recordsSourceFor: createRecordsSource,
   };
 };
 

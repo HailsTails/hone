@@ -13,7 +13,11 @@ import type { VersionOneCommandRequest } from "../application/ports/version-one-
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { absoluteRootOf } from "../domain/repository/absolute-root-of.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { repoRootOf, repositoryLocatedOf, stagesOverRepository } from "./version-two-repository.ts";
+import {
+  repoRootOf,
+  repositoryLocatedOf,
+  createRepositoryStages,
+} from "./version-two-repository.ts";
 import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
 
 const memory: { readonly fileText: FileTextPort; readonly directory: DirectoryPort } = {
@@ -118,7 +122,7 @@ const commandRequestWithSpies = (): VersionOneCommandRequest => ({
   moduleUrl: MODULE_URL,
 });
 
-describe("stagesOverRepository", () => {
+describe("createRepositoryStages", () => {
   it("builds the stages over the command's ports and the located repository", () => {
     const stages: RepositoryStages = {
       catalogue: vi.fn<VersionTwoStages["catalogue"]>(),
@@ -144,7 +148,7 @@ describe("stagesOverRepository", () => {
       readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
     };
 
-    const built = stagesOverRepository({
+    const built = createRepositoryStages({
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
@@ -182,7 +186,7 @@ describe("stagesOverRepository", () => {
       outcome: "failed",
       error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
     });
-    const built = stagesOverRepository({
+    const built = createRepositoryStages({
       ports: {
         ...commandRequestWithSpies(),
         namedEngine: { load: vi.fn() },

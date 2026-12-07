@@ -635,7 +635,7 @@ const runHoldingNatives = (request: {
 const stagesHoldingNatives = (request: {
   readonly nativeExceptions: readonly BoundCheckException[];
 }): RepositoryStages =>
-  stagesGiving({
+  createStubStages({
     engines: vi
       .fn<VersionTwoStages["engines"]>()
       .mockResolvedValue({ outcome: "ok", value: [runHoldingNatives(request)] }),
@@ -659,7 +659,7 @@ const BASE_READS: BaseReads = {
   changes: vi.fn<BaseReads["changes"]>(),
 };
 
-const stagesGiving = (request: Partial<RepositoryStages>): RepositoryStages => ({
+const createStubStages = (request: Partial<RepositoryStages>): RepositoryStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
@@ -759,7 +759,7 @@ const NO_FINDING_DEBT_DOCUMENT =
 
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
-    const stages = stagesGiving({});
+    const stages = createStubStages({});
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
@@ -781,7 +781,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
@@ -804,7 +804,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: stagesGiving({
+      stages: createStubStages({
         records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
           outcome: "ok",
           value: {
@@ -851,7 +851,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
 
   it("refuses debt on a touched file, printing the touched line, when the repository's own setting is this-run", async () => {
     const touched = touchedStageGiving({ touched: FILE_A_CHANGED });
-    const stages = stagesGiving({
+    const stages = createStubStages({
       touched,
       settings: settingsStageFor({ forfeiture: "this-run" }),
     });
@@ -885,7 +885,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
 
   it("writes debt on a touched file, printing no touched line, when the repository's own setting is elsewhere", async () => {
     const touched = touchedStageGiving({ touched: LEFT_TO_ANOTHER_RUN });
-    const stages = stagesGiving({
+    const stages = createStubStages({
       touched,
       settings: settingsStageFor({ forfeiture: "elsewhere" }),
     });
@@ -923,7 +923,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: [...RECORD_ARGUMENTS, "--leave", "src/a.ts"],
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
     expect(ran.writes).toEqual([
@@ -940,7 +940,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
     expect(ran.writes).toEqual([
@@ -976,7 +976,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("prints one line for a finding and an inline disable on the same check and file", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
         outcome: "ok",
         value: [
@@ -1089,7 +1089,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       settings: vi
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
@@ -1110,7 +1110,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: stagesGiving({
+      stages: createStubStages({
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
           value: [
@@ -1149,7 +1149,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
         findings: 3,
       },
     };
-    const stages = stagesGiving({
+    const stages = createStubStages({
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [counted] } }),
@@ -1185,7 +1185,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
 
@@ -1208,7 +1208,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     const ran = await ranWith({
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo"],
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
@@ -1237,7 +1237,7 @@ const STALE_LOCATION: PlacedRecord = {
 };
 
 describe("versionTwoPruneDebtCommandOf", () => {
-  const HELD_DEBT_STAGES = stagesGiving({
+  const HELD_DEBT_STAGES = createStubStages({
     records: vi
       .fn<VersionTwoStages["records"]>()
       .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
@@ -1281,7 +1281,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         findings: 3,
       },
     };
-    const stages = stagesGiving({
+    const stages = createStubStages({
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [counted] } }),
@@ -1317,7 +1317,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: stagesGiving({
+      stages: createStubStages({
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
@@ -1373,7 +1373,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: stagesGiving({
+      stages: createStubStages({
         settings: vi
           .fn<VersionTwoStages["settings"]>()
           .mockReturnValue({ outcome: "ok", value: settingsWith({ forfeiture: "this-run" }) }),
@@ -1421,7 +1421,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: stagesGiving({
+      stages: createStubStages({
         settings: vi
           .fn<VersionTwoStages["settings"]>()
           .mockReturnValue({ outcome: "ok", value: settingsWith({ forfeiture: "this-run" }) }),
@@ -1473,7 +1473,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: stagesGiving({
+      stages: createStubStages({
         settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
           outcome: "ok",
           value: { ...settings, selection: { ...settings.selection, excluded: [FILE_A] } },
@@ -1527,7 +1527,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("measures the change only when debt is held, as the check does, and prints nothing when none is shown", async () => {
-    const stages = stagesGiving({});
+    const stages = createStubStages({});
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
@@ -1571,7 +1571,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       fileRemoval: held.fileRemoval,
       recordsSourceOf: createRecordsFolder,
       settingsSourcesOf: createSettingsSources,
-      stagesOver: vi.fn<StagesOver>().mockReturnValue(stagesGiving({})),
+      stagesOver: vi.fn<StagesOver>().mockReturnValue(createStubStages({})),
       recordsReader,
       recordsEditor,
     });
@@ -1591,7 +1591,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes each exclude entry that matches no tracked file from the settings file, printing each entry removed", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: {
@@ -1625,7 +1625,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("measures from the landing commit it is given under no-new-findings", async () => {
-    const stages = stagesGiving({});
+    const stages = createStubStages({});
     const landing = "1234567890abcdef1234567890abcdef12345678";
 
     const ran = await ranWith({
@@ -1647,7 +1647,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("refuses no-new-findings given a branch name as its base, measuring nothing", async () => {
-    const stages = stagesGiving({});
+    const stages = createStubStages({});
 
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
@@ -1677,7 +1677,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
@@ -1698,7 +1698,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo"],
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
@@ -1760,7 +1760,7 @@ const AUTHORISED_FILE = "hone-records/authorised-locations/claimed-type.json";
 
 describe("versionTwoAuthoriseCommandOf", () => {
   it("reads the catalogue and the settings, never running the engines", async () => {
-    const stages = stagesGiving({});
+    const stages = createStubStages({});
     await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
@@ -1784,7 +1784,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
         rootEvidence: ROOT_EVIDENCE,
         owner: OWNER,
       }),
-      stages: stagesGiving({
+      stages: createStubStages({
         settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
           outcome: "ok",
           value: {
@@ -1818,7 +1818,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({
@@ -1839,7 +1839,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const first = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
     const firstWrite = first.written[0];
@@ -1847,7 +1847,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const second = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
     expect(second.writes).toEqual([
@@ -1864,7 +1864,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const first = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
     const firstWrite = first.written[0];
@@ -1873,7 +1873,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const repointed = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
 
@@ -1895,7 +1895,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const first = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
     const firstWrite = first.written[0];
@@ -1904,7 +1904,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const refused = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REASONED_AGAIN_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
 
@@ -1921,7 +1921,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
 
@@ -1936,7 +1936,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REFUSED_ARGUMENTS,
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
     expect(ran.exits).toEqual([[{ code: 0 }]]);
@@ -1947,7 +1947,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints the load failure line and exits 2 when the catalogue cannot be read", async () => {
-    const stages = stagesGiving({
+    const stages = createStubStages({
       catalogue: vi
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "failed", error: CONFIG_ABSENT }),
@@ -1968,7 +1968,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const ran = await ranWith({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ["--repo"],
-      stages: stagesGiving({}),
+      stages: createStubStages({}),
       held: nothingHeld(),
     });
     expect({ writes: ran.writes, exits: ran.exits }).toEqual({

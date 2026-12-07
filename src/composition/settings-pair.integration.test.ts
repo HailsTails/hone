@@ -17,7 +17,7 @@ import { createDefaultFileTextPort } from "../infrastructure/node/file-system/fi
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
-import { versionTwoStagesOver } from "./version-two-stages.ts";
+import { createVersionTwoStages } from "./version-two-stages.ts";
 
 const RUNNER_ENGINES = runnerEnginesOver({ runnerModuleOf: runnerModuleAt });
 
@@ -530,7 +530,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       });
       assert(catalogue.outcome === "ok", "this repository's catalogue reads");
       assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
-      const stages = versionTwoStagesOver({
+      const stages = createVersionTwoStages({
         ports: {
           fileText,
           path,
@@ -584,7 +584,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     });
     assert(catalogue.outcome === "ok", "this repository's catalogue reads");
     assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
-    const stages = versionTwoStagesOver({
+    const stages = createVersionTwoStages({
       ports: {
         fileText,
         path,
@@ -637,7 +637,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     });
     assert(catalogue.outcome === "ok", "this repository's catalogue reads");
     assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
-    const stages = versionTwoStagesOver({
+    const stages = createVersionTwoStages({
       ports: {
         fileText,
         path,
@@ -701,7 +701,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     });
     assert(catalogue.outcome === "ok", "this repository's catalogue reads");
     assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
-    const stages = versionTwoStagesOver({
+    const stages = createVersionTwoStages({
       ports: {
         fileText,
         path,
@@ -751,7 +751,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       });
       assert(catalogue.outcome === "ok", "this repository's catalogue reads");
       assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
-      const stages = versionTwoStagesOver({
+      const stages = createVersionTwoStages({
         ports: {
           fileText,
           path,

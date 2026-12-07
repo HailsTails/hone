@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { type VersionOneReads, versionOneEntriesOf } from "./version-one-entries.ts";
+import { type VersionOneReads, createVersionOneEntries } from "./version-one-entries.ts";
 
-const entriesReading = (request: {
+const createEntriesReading = (request: {
   readonly read: ReturnType<VersionOneReads["readEntries"]>;
 }): VersionOneReads["readEntries"] =>
   vi.fn<VersionOneReads["readEntries"]>().mockReturnValue(request.read);
 
-describe("versionOneEntriesOf", () => {
+describe("createVersionOneEntries", () => {
   it("gives the entries the version 1 repository reads at the base, with each as the JSON value it carries", () => {
-    const entries = versionOneEntriesOf({
-      readEntries: entriesReading({
+    const entries = createVersionOneEntries({
+      readEntries: createEntriesReading({
         read: {
           outcome: "ok",
           value: [
@@ -71,8 +71,8 @@ describe("versionOneEntriesOf", () => {
   });
 
   it("gives no entry that is not a JSON value", () => {
-    const entries = versionOneEntriesOf({
-      readEntries: entriesReading({
+    const entries = createVersionOneEntries({
+      readEntries: createEntriesReading({
         read: {
           outcome: "ok",
           value: [
@@ -92,8 +92,8 @@ describe("versionOneEntriesOf", () => {
   });
 
   it("passes on the git failure that stopped the repository reading the base", () => {
-    const entries = versionOneEntriesOf({
-      readEntries: entriesReading({
+    const entries = createVersionOneEntries({
+      readEntries: createEntriesReading({
         read: {
           outcome: "failed",
           error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
@@ -109,7 +109,7 @@ describe("versionOneEntriesOf", () => {
   });
 });
 
-describe("versionOneEntriesOf reading the selection at the base", () => {
+describe("createVersionOneEntries reading the selection at the base", () => {
   it("reads the selection the base's disciplines.json holds", () => {
     const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
       outcome: "ok",
@@ -118,7 +118,7 @@ describe("versionOneEntriesOf reading the selection at the base", () => {
         text: '{ "version": 1, "ruleSets": {}, "clauses": { "CD-19#import-boundaries": "walker" }, "clauseSettings": { "CD-19#import-boundaries": { "confinedPackages": ["uuid"] } } }',
       },
     });
-    const entries = versionOneEntriesOf({
+    const entries = createVersionOneEntries({
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText,
     });
@@ -159,7 +159,7 @@ describe("versionOneEntriesOf reading the selection at the base", () => {
   });
 
   it("reads no selection when the base holds no disciplines.json", () => {
-    const entries = versionOneEntriesOf({
+    const entries = createVersionOneEntries({
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText: vi
         .fn<VersionOneReads["readText"]>()
@@ -176,7 +176,7 @@ describe("versionOneEntriesOf reading the selection at the base", () => {
       outcome: "ok",
       value: { presence: "present-in-base", text: "{" },
     });
-    const entries = versionOneEntriesOf({
+    const entries = createVersionOneEntries({
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText,
     });
@@ -191,7 +191,7 @@ describe("versionOneEntriesOf reading the selection at the base", () => {
       outcome: "ok",
       value: { presence: "present-in-base", text: '{ "version": 2 }' },
     });
-    const entries = versionOneEntriesOf({
+    const entries = createVersionOneEntries({
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText,
     });
@@ -206,7 +206,7 @@ describe("versionOneEntriesOf reading the selection at the base", () => {
       outcome: "failed",
       error: { kind: "git-failed", command: "git show", detail: "unknown revision" },
     });
-    const entries = versionOneEntriesOf({
+    const entries = createVersionOneEntries({
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText,
     });

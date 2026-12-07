@@ -28,7 +28,7 @@ import type {
 import type { FoundTreeRecordsSource, RecordsSource } from "../../ports/records/records-source.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type { VersionOneCheckInput } from "../record-answers/version-one-check-input.ts";
-import { createFoundTreeCheckReach, foundTreeRunReachOf } from "./found-tree-reach.ts";
+import { createFoundTreeCheckReach, createFoundTreeRunReach } from "./found-tree-reach.ts";
 
 const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
 
@@ -247,9 +247,9 @@ const FOUND_RECORDS_SOURCE: FoundTreeRecordsSource = {
     .mockReturnValue({ outcome: "ok", value: { documents: [AUTHORISED_DOCUMENT], unmapped: [] } }),
 };
 
-describe("foundTreeRunReachOf", () => {
+describe("createFoundTreeRunReach", () => {
   it("gives a version 2 run git that tracks the files the upgrade wrote and not those it removes", () => {
-    const reach = foundTreeRunReachOf({
+    const reach = createFoundTreeRunReach({
       written: [WRITTEN],
       removed: [TRACKED],
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
@@ -278,7 +278,7 @@ describe("foundTreeRunReachOf", () => {
     const foundTreeRecordsSourceOf = vi
       .fn<FoundTreeRecordsSourceOf>()
       .mockReturnValue(() => FOUND_RECORDS_SOURCE);
-    const reach = foundTreeRunReachOf({
+    const reach = createFoundTreeRunReach({
       written: [WRITTEN],
       removed: [],
       recordsSourceOf,
@@ -304,17 +304,53 @@ describe("foundTreeRunReachOf", () => {
       .readAt();
 
     const [[handed]] = foundTreeRecordsSourceOf.mock.calls;
+    const entriesAtBase = handed.exceptionsOf({ repoRoot: REPO_ROOT }).readAt();
+
     expect({
       recordsAtBase,
-      handedOver: {
-        recordsSourceOf: handed.recordsSourceOf,
-        entriesAtBase: handed.exceptionsOf({ repoRoot: REPO_ROOT }).readAt(),
-      },
+      handedOver: { recordsSourceOf: handed.recordsSourceOf, entriesAtBase },
       askedRecords: vi.mocked(underlyingSource.readAt).mock.calls,
     }).toEqual({
       recordsAtBase: { outcome: "ok", value: { documents: [AUTHORISED_DOCUMENT], unmapped: [] } },
       handedOver: { recordsSourceOf, entriesAtBase: { outcome: "ok", value: [ENTRY] } },
       askedRecords: [],
+    });
+  });
+
+  it("gives a version 2 run's records the working tree's file at the joined path as the found tree", () => {
+    const treeText: VersionOneCheckInput["fileText"] = {
+      read: vi.fn<VersionOneCheckInput["fileText"]["read"]>(),
+      exists: vi.fn<VersionOneCheckInput["fileText"]["exists"]>().mockReturnValue("absent"),
+    };
+    const foundTreeRecordsSourceOf = vi
+      .fn<FoundTreeRecordsSourceOf>()
+      .mockReturnValue(() => FOUND_RECORDS_SOURCE);
+    createFoundTreeRunReach({
+      written: [WRITTEN],
+      removed: [],
+      recordsSourceOf: vi.fn<RecordsSourceOf>(),
+      foundTreeRecordsSourceOf,
+      loadFailureDetail,
+      command: {
+        git: git(),
+        fileText: treeText,
+        path: {
+          ...PATH,
+          join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/disciplines.json"),
+        },
+        exceptionRepositoryOf: () => exceptions(),
+      },
+    });
+    const [[handed]] = foundTreeRecordsSourceOf.mock.calls;
+
+    const text = handed.foundTree.readText({
+      repoRoot: REPO_ROOT,
+      file: repoPathOf("disciplines.json"),
+    });
+
+    expect({ text, askedTree: vi.mocked(treeText.exists).mock.calls }).toEqual({
+      text: { outcome: "ok", value: { presence: "absent-from-tree" } },
+      askedTree: [[{ path: "/repo/disciplines.json" }]],
     });
   });
 });

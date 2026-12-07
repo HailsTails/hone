@@ -21,7 +21,7 @@ import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
-import { foundTreeRecordsSourceOver } from "./found-tree-records-source.ts";
+import { createFoundTreeRecordsSource } from "./found-tree-records-source.ts";
 
 const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
 
@@ -229,9 +229,9 @@ const IMPORT_BOUNDARY_CATALOGUE: SymptomCatalogue = {
   checks: [IMPORT_OR_REQUIRE],
 };
 
-describe("foundTreeRecordsSourceOver", () => {
+describe("createFoundTreeRecordsSource", () => {
   it("reads the records the working tree holds as they are", () => {
-    const source = foundTreeRecordsSourceOver({
+    const source = createFoundTreeRecordsSource({
       source: sourceReading(),
       exceptions: entriesAtFoundTree(),
       foundTree: {
@@ -256,15 +256,18 @@ describe("foundTreeRecordsSourceOver", () => {
         .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
     };
     const repoRoot = absoluteRootOf("/repo");
-    const source = foundTreeRecordsSourceOver({
+    const source = createFoundTreeRecordsSource({
       source: underlying,
       exceptions,
       foundTree,
       repoRoot,
       catalogue: SETTINGS_CATALOGUE,
     });
+
+    const atBase = source.readAt();
+
     expect({
-      atBase: source.readAt(),
+      atBase,
       askedRecords: vi.mocked(underlying.readAt).mock.calls,
       askedEntries: vi.mocked(exceptions.readAt).mock.calls,
       askedSelection: vi.mocked(foundTree.readText).mock.calls,
@@ -273,6 +276,28 @@ describe("foundTreeRecordsSourceOver", () => {
       askedRecords: [],
       askedEntries: [[]],
       askedSelection: [[{ repoRoot, file: "disciplines.json" }]],
+    });
+  });
+
+  it("fails at the base with the found tree's read failure", () => {
+    const source = createFoundTreeRecordsSource({
+      source: sourceReading(),
+      exceptions: entriesAtFoundTree(),
+      foundTree: {
+        readText: vi.fn<FoundTreeTextPort["readText"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "git-failed", command: "git show", detail: "fatal: bad object" },
+        }),
+      },
+      repoRoot: absoluteRootOf("/repo"),
+      catalogue: SETTINGS_CATALOGUE,
+    });
+
+    const atBase = source.readAt();
+
+    expect(atBase).toEqual({
+      outcome: "failed",
+      error: { kind: "git-failed", command: "git show", detail: "fatal: bad object" },
     });
   });
 
@@ -288,7 +313,7 @@ describe("foundTreeRecordsSourceOver", () => {
       clause: "acme/ACME-1#console-calls",
       file: "src/b.ts",
     };
-    const source = foundTreeRecordsSourceOver({
+    const source = createFoundTreeRecordsSource({
       source: sourceReading(),
       exceptions: {
         readAt: vi
@@ -341,7 +366,7 @@ describe("foundTreeRecordsSourceOver", () => {
       file: "src/ids.ts",
       reason: "wraps uuid",
     };
-    const source = foundTreeRecordsSourceOver({
+    const source = createFoundTreeRecordsSource({
       source: sourceReading(),
       exceptions: {
         readAt: vi

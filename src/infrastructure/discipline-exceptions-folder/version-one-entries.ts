@@ -53,7 +53,7 @@ const readSelectionAtBase = (request: VersionOneReads): Result<BaseSelection, Gi
     : { outcome: "ok", value: readSelectionText({ text: text.value.text }) };
 };
 
-export const versionOneEntriesOf = (request: VersionOneReads): VersionOneEntries => ({
+export const createVersionOneEntries = (request: VersionOneReads): VersionOneEntries => ({
   atBase: () => {
     const read = request.readEntries();
     return read.outcome === "failed"

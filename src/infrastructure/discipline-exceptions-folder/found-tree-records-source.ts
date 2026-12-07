@@ -14,7 +14,7 @@ import type { AbsolutePath } from "../../domain/repository/absolute-path-types.t
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type { Result } from "../../domain/result.ts";
 import { createBaseStandingDocuments } from "./base-standing-records-source.ts";
-import { versionOneEntriesOf } from "./version-one-entries.ts";
+import { createVersionOneEntries } from "./version-one-entries.ts";
 
 const mapFoundTreeTextToBaseText = (
   read: Result<FoundTreeFileText, GitFailure>,
@@ -25,7 +25,7 @@ const mapFoundTreeTextToBaseText = (
     : { outcome: "ok", value: { presence: "absent-from-base" } };
 };
 
-export const foundTreeRecordsSourceOver = (request: {
+export const createFoundTreeRecordsSource = (request: {
   readonly source: Pick<RecordsSource, "read">;
   readonly exceptions: FoundTreeExceptions;
   readonly foundTree: FoundTreeTextPort;
@@ -36,7 +36,7 @@ export const foundTreeRecordsSourceOver = (request: {
   readAt: () =>
     createBaseStandingDocuments({
       base: { outcome: "ok", value: { documents: [], unmapped: [] } },
-      entries: versionOneEntriesOf({
+      entries: createVersionOneEntries({
         readEntries: request.exceptions.readAt,
         readText: ({ file }) =>
           mapFoundTreeTextToBaseText(
@@ -48,7 +48,7 @@ export const foundTreeRecordsSourceOver = (request: {
 });
 
 export const foundTreeRecordsSourceOf: FoundTreeRecordsSourceOf = (request) => (folder) =>
-  foundTreeRecordsSourceOver({
+  createFoundTreeRecordsSource({
     source: request.recordsSourceOf(folder),
     exceptions: request.exceptionsOf({ repoRoot: folder.repoRoot }),
     foundTree: request.foundTree,

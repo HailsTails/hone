@@ -19,7 +19,7 @@ type TreeReach = {
 
 type TextQuery = { readonly repoRoot: AbsolutePath; readonly file: RepoPath };
 
-const textInTreeOf = (
+const readTextInTree = (
   request: TreeReach & { readonly query: TextQuery },
 ): Result<FoundTreeFileText, GitFailure> => {
   const path = request.path.join({ segments: [request.query.repoRoot, request.query.file] });
@@ -63,5 +63,5 @@ export const createFoundTreeGit = (
 });
 
 export const createFoundTreeText = (request: TreeReach): FoundTreeTextPort => ({
-  readText: (query) => textInTreeOf({ ...request, query }),
+  readText: (query) => readTextInTree({ ...request, query }),
 });

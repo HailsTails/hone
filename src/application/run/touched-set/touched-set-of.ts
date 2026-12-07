@@ -2,7 +2,7 @@ import type { PlacedRecord } from "../../../domain/records/hone-records/hone-rec
 import type { RenamedSinceBase } from "../../../domain/repository/renamed-path.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
 import type { ChangesSinceBase } from "../../ports/base-reads.ts";
-import { touchedSetUnder } from "./forfeiture-touched-set.ts";
+import { createForfeitureTouchedSet } from "./forfeiture-touched-set.ts";
 import type { TouchedScope } from "./touched-scope.ts";
 
 const NOTHING_TOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
@@ -12,7 +12,7 @@ const holdsDebt = (request: {
 }): "holds-debt" | "holds-none" =>
   request.records.some((placed) => placed.record.kind === "debt") ? "holds-debt" : "holds-none";
 
-export const touchedSetOf = (request: {
+export const createTouchedSet = (request: {
   readonly scope: TouchedScope;
   readonly records: readonly PlacedRecord[];
   readonly changes: () => ChangesSinceBase;
@@ -29,5 +29,5 @@ export const touchedSetOf = (request: {
   ) {
     return NOTHING_TOUCHED;
   }
-  return touchedSetUnder({ scope, changes: request.changes, renamed: request.renamed });
+  return createForfeitureTouchedSet({ scope, changes: request.changes, renamed: request.renamed });
 };

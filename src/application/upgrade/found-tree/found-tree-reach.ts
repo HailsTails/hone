@@ -38,7 +38,7 @@ export const createFoundTreeCheckReach = (request: {
   foundTree: createFoundTreeText({ fileText: request.check.fileText, path: request.check.path }),
 });
 
-export const foundTreeRunReachOf = (
+export const createFoundTreeRunReach = (
   request: FoundTreeChanges & {
     readonly recordsSourceOf: RecordsSourceOf;
     readonly foundTreeRecordsSourceOf: FoundTreeRecordsSourceOf;

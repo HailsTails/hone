@@ -99,7 +99,7 @@ const KIND_FOLDERS: readonly string[] = Object.values(KIND_FOLDER_OF);
 
 const STRAY_DETAIL = `is not a records file: ${SPLIT_FOLDER} holds only the folders ${KIND_FOLDERS.join(", ")}, each holding one <discipline>${RECORDS_FILE_EXTENSION} for each discipline, inside a folder named for its rule set when that rule set is not ${TOOL_RULE_SET}`;
 
-const absoluteOf = (request: Located & { readonly file: string }): AbsolutePath =>
+const mapFileToAbsolutePath = (request: Located & { readonly file: string }): AbsolutePath =>
   absolutePathSchema.parse(request.path.join({ segments: [request.repoRoot, request.file] }));
 
 export const placementOf = (request: { readonly entry: WritableEntry }): Placement => {
@@ -120,18 +120,22 @@ export const placementOf = (request: { readonly entry: WritableEntry }): Placeme
   };
 };
 
-const layoutOf = (
+const readLayout = (
   request: Located & { readonly fileText: Pick<FileTextPort, "exists"> },
 ): Result<Layout, LoadFailure> => {
-  const single = request.fileText.exists({ path: absoluteOf({ ...request, file: SINGLE_FILE }) });
-  const split = request.fileText.exists({ path: absoluteOf({ ...request, file: SPLIT_FOLDER }) });
+  const single = request.fileText.exists({
+    path: mapFileToAbsolutePath({ ...request, file: SINGLE_FILE }),
+  });
+  const split = request.fileText.exists({
+    path: mapFileToAbsolutePath({ ...request, file: SPLIT_FOLDER }),
+  });
   if (single === "present" && split === "present") {
     return {
       outcome: "failed",
       error: {
         kind: "records-in-both-layouts",
-        path: absoluteOf({ ...request, file: SINGLE_FILE }),
-        folder: absoluteOf({ ...request, file: SPLIT_FOLDER }),
+        path: mapFileToAbsolutePath({ ...request, file: SINGLE_FILE }),
+        folder: mapFileToAbsolutePath({ ...request, file: SPLIT_FOLDER }),
       },
     };
   }
@@ -141,7 +145,9 @@ const layoutOf = (
   return { outcome: "ok", value: single === "present" ? "single-file" : "none" };
 };
 
-const joinedListings = (request: { readonly listings: readonly PathListing[] }): PathListing => {
+const createJoinedListing = (request: {
+  readonly listings: readonly PathListing[];
+}): PathListing => {
   const failure = request.listings.find((listing) => listing.outcome === "failed");
   if (failure !== undefined) {
     return failure;
@@ -152,15 +158,15 @@ const joinedListings = (request: { readonly listings: readonly PathListing[] }):
   };
 };
 
-const strayFailure = (request: Located & { readonly file: string }): PathListing => ({
+const createStrayFailure = (request: Located & { readonly file: string }): PathListing => ({
   outcome: "failed",
-  error: { kind: "file-malformed", path: absoluteOf(request), detail: STRAY_DETAIL },
+  error: { kind: "file-malformed", path: mapFileToAbsolutePath(request), detail: STRAY_DETAIL },
 });
 
 const folderEntries = (
   request: Listing & { readonly folder: string },
 ): Result<readonly DirectoryEntry[], LoadFailure> => {
-  const path = absoluteOf({ ...request, file: request.folder });
+  const path = mapFileToAbsolutePath({ ...request, file: request.folder });
   const listed = request.directory.list({ path });
   return listed.outcome === "failed"
     ? { outcome: "failed", error: { kind: "file-unreadable", path, detail: listed.error.detail } }
@@ -175,7 +181,7 @@ const recordsFileListing = (
     request.file.endsWith(RECORDS_FILE_EXTENSION) &&
     path.success
     ? { outcome: "ok", value: [path.data] }
-    : strayFailure(request);
+    : createStrayFailure(request);
 };
 
 const listingOf = (
@@ -187,33 +193,33 @@ const listingOf = (
   const entries = folderEntries(request);
   return entries.outcome === "failed"
     ? entries
-    : joinedListings({ listings: entries.value.map(request.listingFor) });
+    : createJoinedListing({ listings: entries.value.map(request.listingFor) });
 };
 
-const ruleSetFolderFiles = (request: Listing & { readonly folder: string }): PathListing =>
+const readRuleSetFolderFiles = (request: Listing & { readonly folder: string }): PathListing =>
   listingOf({
     ...request,
     listingFor: (entry) =>
       recordsFileListing({ ...request, file: `${request.folder}/${entry.name}`, entry }),
   });
 
-const kindFolderFiles = (request: Listing & { readonly folder: string }): PathListing =>
+const readKindFolderFiles = (request: Listing & { readonly folder: string }): PathListing =>
   listingOf({
     ...request,
     listingFor: (entry) =>
       entry.kind === "directory"
-        ? ruleSetFolderFiles({ ...request, folder: `${request.folder}/${entry.name}` })
+        ? readRuleSetFolderFiles({ ...request, folder: `${request.folder}/${entry.name}` })
         : recordsFileListing({ ...request, file: `${request.folder}/${entry.name}`, entry }),
   });
 
-const splitFiles = (request: Listing): PathListing => {
+const readSplitFiles = (request: Listing): PathListing => {
   const listing = listingOf({
     ...request,
     folder: SPLIT_FOLDER,
     listingFor: (entry) =>
       entry.kind === "directory" && KIND_FOLDERS.includes(entry.name)
-        ? kindFolderFiles({ ...request, folder: `${SPLIT_FOLDER}/${entry.name}` })
-        : strayFailure({ ...request, file: `${SPLIT_FOLDER}/${entry.name}` }),
+        ? readKindFolderFiles({ ...request, folder: `${SPLIT_FOLDER}/${entry.name}` })
+        : createStrayFailure({ ...request, file: `${SPLIT_FOLDER}/${entry.name}` }),
   });
   return listing.outcome === "failed"
     ? listing
@@ -223,7 +229,7 @@ const splitFiles = (request: Listing): PathListing => {
 const recordsDocumentOf = (
   request: DocumentReading & { readonly file: RepoPath },
 ): Result<RecordsDocument, LoadFailure> => {
-  const path = absoluteOf(request);
+  const path = mapFileToAbsolutePath(request);
   const document = readVersionOneJson({ fileText: request.fileText, path });
   if (document.outcome === "failed") {
     return document;
@@ -289,12 +295,12 @@ const splitFileEntries = (
       }
     : {
         outcome: "failed",
-        error: { kind: "file-malformed", path: absoluteOf(request), detail: misplaced },
+        error: { kind: "file-malformed", path: mapFileToAbsolutePath(request), detail: misplaced },
       };
 };
 
-const splitEntries = (request: WorkingReading): Result<readonly PlacedEntry[], LoadFailure> => {
-  const files = splitFiles(request);
+const readSplitEntries = (request: WorkingReading): Result<readonly PlacedEntry[], LoadFailure> => {
+  const files = readSplitFiles(request);
   if (files.outcome === "failed") {
     return files;
   }
@@ -312,15 +318,19 @@ const splitEntries = (request: WorkingReading): Result<readonly PlacedEntry[], L
   );
 };
 
-const singleEntries = (request: DocumentReading): Result<readonly PlacedEntry[], LoadFailure> => {
+const readSingleEntries = (
+  request: DocumentReading,
+): Result<readonly PlacedEntry[], LoadFailure> => {
   const entries = documentEntries({ ...request, file: SINGLE_FILE });
   return entries.outcome === "failed"
     ? entries
     : { outcome: "ok", value: placedInSingleFile({ entries: entries.value }) };
 };
 
-const workingEntries = (request: WorkingReading): Result<readonly PlacedEntry[], LoadFailure> => {
-  const layout = layoutOf(request);
+const readWorkingEntries = (
+  request: WorkingReading,
+): Result<readonly PlacedEntry[], LoadFailure> => {
+  const layout = readLayout(request);
   if (layout.outcome === "failed") {
     return layout;
   }
@@ -328,13 +338,13 @@ const workingEntries = (request: WorkingReading): Result<readonly PlacedEntry[],
     case "none":
       return { outcome: "ok", value: [] };
     case "single-file":
-      return singleEntries(request);
+      return readSingleEntries(request);
     case "split":
-      return splitEntries(request);
+      return readSplitEntries(request);
   }
 };
 
-const currentText = (request: {
+const readCurrentText = (request: {
   readonly fileText: Pick<FileTextPort, "exists" | "read">;
   readonly target: AbsolutePath;
 }): Result<string | undefined, LoadFailure> => {
@@ -357,7 +367,7 @@ const folderMade = (
   if (parent.length === 0) {
     return { outcome: "ok", value: undefined };
   }
-  const folder = absoluteOf({ ...request, file: parent });
+  const folder = mapFileToAbsolutePath({ ...request, file: parent });
   const made = request.directory.create({ path: folder });
   return made.outcome === "failed"
     ? {
@@ -370,8 +380,8 @@ const folderMade = (
 const groupWritten = (
   request: GroupWriting & { readonly group: RuleFileGroup },
 ): Result<void, LoadFailure> => {
-  const path = absoluteOf({ ...request, file: request.group.file });
-  const current = currentText({ ...request, target: path });
+  const path = mapFileToAbsolutePath({ ...request, file: request.group.file });
+  const current = readCurrentText({ ...request, target: path });
   if (current.outcome === "failed") {
     return current;
   }
@@ -415,7 +425,11 @@ const unplaceable = (
   request: Located & { readonly file: string; readonly detail: string },
 ): Result<never, LoadFailure> => ({
   outcome: "failed",
-  error: { kind: "records-unsplittable", path: absoluteOf(request), detail: request.detail },
+  error: {
+    kind: "records-unsplittable",
+    path: mapFileToAbsolutePath(request),
+    detail: request.detail,
+  },
 });
 
 const ruleFileGroupsOf = (
@@ -450,7 +464,7 @@ const ruleFileGroupsOf = (
 const added = (
   request: GroupWriting & { readonly entries: readonly WritableEntry[] },
 ): Result<void, LoadFailure> => {
-  const layout = layoutOf(request);
+  const layout = readLayout(request);
   if (layout.outcome === "failed" || request.entries.length === 0) {
     return layout.outcome === "failed" ? layout : { outcome: "ok", value: undefined };
   }
@@ -472,7 +486,7 @@ const indexesWritten = (
     readonly indexes: readonly number[];
   },
 ): Result<void, LoadFailure> => {
-  const path = absoluteOf(request);
+  const path = mapFileToAbsolutePath(request);
   const current = request.fileText.read({ path });
   if (current.outcome === "failed") {
     return {
@@ -507,7 +521,7 @@ const heldFileCarveOuts = (request: {
 const recordsFileRemoved = (
   request: Located & { readonly fileRemoval: FileRemovalPort; readonly file: RepoPath },
 ): Result<void, LoadFailure> => {
-  const path = absoluteOf(request);
+  const path = mapFileToAbsolutePath(request);
   const removal = request.fileRemoval.remove({ path });
   return removal.outcome === "failed"
     ? { outcome: "failed", error: { kind: "file-unwritable", path, detail: removal.error.detail } }
@@ -543,7 +557,7 @@ const removedFrom = (
 const removed = (
   request: Removing & { readonly pairs: readonly DebtPair[] },
 ): Result<readonly DebtPair[], LoadFailure> => {
-  const placed = workingEntries(request);
+  const placed = readWorkingEntries(request);
   if (placed.outcome === "failed") {
     return placed;
   }
@@ -572,7 +586,7 @@ const foreignKeysRefusal = (
     detail: `holds the keys ${request.foreignKeys.map((key) => JSON.stringify(key)).join(", ")} beside version and exceptions, and the split layout has no file to keep them in; remove them or keep them elsewhere, then split again`,
   });
 
-const singleFileSplit = (request: Splitting): Result<RecordsSplit, LoadFailure> => {
+const createSingleFileSplit = (request: Splitting): Result<RecordsSplit, LoadFailure> => {
   const document = recordsDocumentOf({ ...request, file: SINGLE_FILE });
   if (document.outcome === "failed") {
     return document;
@@ -595,7 +609,7 @@ const singleFileSplit = (request: Splitting): Result<RecordsSplit, LoadFailure> 
   if (written.outcome === "failed") {
     return written;
   }
-  const path = absoluteOf({ ...request, file: SINGLE_FILE });
+  const path = mapFileToAbsolutePath({ ...request, file: SINGLE_FILE });
   const removed = request.fileRemoval.remove({ path });
   return removed.outcome === "failed"
     ? { outcome: "failed", error: { kind: "file-unwritable", path, detail: removed.error.detail } }
@@ -611,8 +625,8 @@ const singleFileSplit = (request: Splitting): Result<RecordsSplit, LoadFailure> 
       };
 };
 
-const splitOf = (request: Splitting): Result<RecordsSplit, LoadFailure> => {
-  const layout = layoutOf(request);
+const createSplit = (request: Splitting): Result<RecordsSplit, LoadFailure> => {
+  const layout = readLayout(request);
   if (layout.outcome === "failed") {
     return layout;
   }
@@ -622,17 +636,17 @@ const splitOf = (request: Splitting): Result<RecordsSplit, LoadFailure> => {
     case "split":
       return { outcome: "ok", value: { effect: "already-split", path: SPLIT_FOLDER } };
     case "single-file":
-      return singleFileSplit(request);
+      return createSingleFileSplit(request);
   }
 };
 
 export const createExceptionRepository = (
   request: ExceptionLayoutPorts & { readonly repoRoot: AbsolutePath },
 ): ExceptionRepository => ({
-  read: () => workingEntries(request),
+  read: () => readWorkingEntries(request),
   add: (addition) => added({ ...request, entries: addition.entries }),
   remove: (removal) => removed({ ...request, pairs: removal.pairs }),
-  moveToSplitLayout: () => splitOf(request),
+  moveToSplitLayout: () => createSplit(request),
 });
 
 export const exceptionRepositoryOf =
