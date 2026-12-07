@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { Result } from "../../domain/result.ts";
 import {
+  CONVENTION_KEYS,
   type ConventionKey,
   type ConventionsReading,
   DEFAULT_CONVENTIONS,
@@ -10,8 +11,6 @@ import {
 import type { TestFiles } from "../../domain/settings/test-files.ts";
 import { objectFormLayersSchema } from "./layers-object-form.ts";
 import { type LayerWireEntry, layersWireSchema, mapLayersToWire } from "./layers.ts";
-
-const CONVENTION_KEYS: readonly ConventionKey[] = ["generated", "layers", "testFiles"];
 
 const UNDER_A_NAMED_FOLDER = /^(?!\.\.?\/)[^*?[\]{}!/]+\//;
 

@@ -26,6 +26,7 @@ describe("createProjectionPlan", () => {
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: DEFAULT_TEST_FILES,
+      layers: [],
       bindings: [],
     });
 

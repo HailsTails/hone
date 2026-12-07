@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
+import { CONVENTION_KEYS } from "../../../../domain/settings/conventions.ts";
 import { editionSchema } from "../../../content-files/edition.ts";
 import { anchorKindSchema } from "../../../content-files/rule-sets/rule-set-reader.ts";
 import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
@@ -23,6 +24,7 @@ export const checkBindingSchema = z
     pieceRoot: z.string().min(1),
     settings: z.json(),
     forms: z.record(z.string(), checkAddressSchema).optional(),
+    conventions: z.array(z.enum(CONVENTION_KEYS)).optional(),
     checkSettings: z.record(z.string(), z.json()),
     edition: editionSchema,
   })

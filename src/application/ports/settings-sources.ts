@@ -15,6 +15,7 @@ import type {
   ClauseExceptions,
   ClauseSettingDeclarations,
 } from "../../domain/rule-set/rule-set-types.ts";
+import type { ConventionKey } from "../../domain/settings/conventions.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 import type { DirectoryPort } from "./file-system/directory-port.ts";
 import type { FileTextPort } from "./file-system/file-text-port.ts";
@@ -34,6 +35,7 @@ export type PieceClause = {
 
 export type CheckPiece = PieceClause & {
   readonly forms: Readonly<Record<string, CheckAddressText>>;
+  readonly conventions: readonly ConventionKey[];
 };
 
 export type CheckPieceSource = (request: {

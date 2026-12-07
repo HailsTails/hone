@@ -2,9 +2,11 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
+import type { Layer } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../domain/settings/test-files.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
@@ -76,7 +78,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
       },
       checks: [CHECK],
       answered: [],
@@ -93,6 +95,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
     });
   });
 
@@ -107,7 +110,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
-        conventions: { testFiles: TEST_SUFFIX_FILES },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
       },
       checks: [],
       answered: [],
@@ -124,15 +127,24 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigRoots: [],
       declaredConfigLookup: "nearest-to-file",
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
     });
   });
 
-  it("passes on the selected bindings, the declared test files and the declared config roots", () => {
+  it("passes on the selected bindings, the declared test files, layers and config roots", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, install] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const domain: Layer = {
+      name: "domain",
+      role: "domain",
+      folders: [domainFolder.value],
+      reaches: [],
+    };
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
 
     const mapped = mapEnginesRequestToRunRequest({
@@ -148,6 +160,7 @@ describe("mapEnginesRequestToRunRequest", () => {
             folders: ["__tests__"],
             integrationSuffixes: ["integration"],
           },
+          layers: [domain],
         },
       },
       checks: [],
@@ -169,6 +182,7 @@ describe("mapEnginesRequestToRunRequest", () => {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
+      layers: [domain],
     });
   });
 });
@@ -209,6 +223,7 @@ describe("runNamedEngines", () => {
             folders: ["__tests__"],
             integrationSuffixes: ["integration"],
           },
+          layers: [],
         },
       },
       repoRoot: repo,
@@ -270,9 +285,7 @@ describe("runNamedEngines", () => {
         },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: {
-          testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
-        },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
       },
       repoRoot: repo,
       installRoot: install,
@@ -319,6 +332,7 @@ describe("runNamedEngines", () => {
         eslintProjectionKind: "mjs",
         conventions: {
           testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
+          layers: [],
         },
       },
       repoRoot: repo,
@@ -376,6 +390,7 @@ describe("runNamedEngines", () => {
             folders: ["__tests__"],
             integrationSuffixes: ["integration"],
           },
+          layers: [],
         },
       },
       repoRoot: repo,
@@ -424,7 +439,7 @@ describe("runProjectedEngines", () => {
         selection: { selected: [{ binding: eslintBinding }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
       },
       repoRoot: repo,
       installRoot: install,
@@ -476,7 +491,7 @@ describe("runProjectedEngines", () => {
         selection: { selected: [{ binding: eslintBinding }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
       },
       repoRoot: repo,
       installRoot: install,
@@ -506,6 +521,7 @@ describe("runProjectedEngines", () => {
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,
         testFiles: TEST_SUFFIX_FILES,
+        layers: [],
       },
     });
   });
@@ -527,7 +543,7 @@ describe("runLoadedEngine", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
       },
       checks: [],
       answered: [],
