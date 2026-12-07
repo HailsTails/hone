@@ -18,11 +18,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/node/file-system/file-creation-port.test.ts",
       "findings": 1
     },
