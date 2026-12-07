@@ -16,6 +16,7 @@ import { proofRunsOf } from "./proof-runs.ts";
 
 const AFTER: RunReport = {
   judged: "touched-debt",
+  "nested-repositories": [],
   excluded: [],
   "not-adopted": [],
   "not-run": [],
