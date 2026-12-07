@@ -94,6 +94,8 @@ const RECORDS_FOLDER = repoPathOf("hone-records");
 
 const DEBT_FILE = repoPathOf("hone-records/debt/claimed-type.json");
 
+const TEXT_DEBT_FILE = repoPathOf("hone-records/debt/text-past-its-reader.json");
+
 const ADAPTER = repoPathOf("src/adapters/ids.ts");
 
 const AUTHORISED_FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
@@ -135,11 +137,10 @@ const WHY_CHAIN: WhyChain = {
 
 describe("readRecords", () => {
   it("places each record by its file and its index there, in the order the documents come", () => {
-    const textDebtFile = repoPathOf("hone-records/debt/text-past-its-reader.json");
     const records = readRecords({
       documents: [
         {
-          file: textDebtFile,
+          file: TEXT_DEBT_FILE,
           document: {
             version: 2,
             records: [{ answers: "text-past-its-reader", file: "src/adapters/system-clock.ts" }],
@@ -170,7 +171,7 @@ describe("readRecords", () => {
       value: {
         records: [
           {
-            place: { file: textDebtFile, index: 0 },
+            place: { file: TEXT_DEBT_FILE, index: 0 },
             record: {
               kind: "debt",
               symptom: { ruleSet: "hone", name: "text-past-its-reader" },
@@ -981,7 +982,7 @@ describe("readRecords", () => {
     },
     {
       symptom: { ruleSet: "hone", name: "text-past-its-reader" },
-      file: repoPathOf("hone-records/debt/text-past-its-reader.json"),
+      file: TEXT_DEBT_FILE,
     },
   ])("accepts debt on $symptom.name: debt is debt, not blockers", ({ symptom, file }) => {
     const records = readRecords({
