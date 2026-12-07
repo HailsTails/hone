@@ -1,22 +1,23 @@
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import { absoluteWithin } from "../../domain/repository/absolute-within.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { UnpinnedForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import type { ReportOutput } from "../../domain/settings/report-output.ts";
 import type { RunSettings } from "../../domain/settings/run-settings.ts";
 import { runSettingsOf } from "./selection-file.ts";
-import { readSelectionFile, selectionFilePathOf } from "./selection-reader.ts";
+import { readSelectionFile } from "./selection-reader.ts";
 
 export const readRunSettings = (request: {
   readonly fileText: FileTextPort;
-  readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
+  readonly selectionFile: RepoPath;
 }): Result<RunSettings<ReportOutput, UnpinnedForfeitureAssessment>, LoadFailure> => {
   const file = readSelectionFile({
     fileText: request.fileText,
-    path: selectionFilePathOf(request),
+    path: absoluteWithin({ root: request.repoRoot, file: request.selectionFile }),
   });
   return file.outcome === "failed"
     ? file

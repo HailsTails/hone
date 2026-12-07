@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { type VersionOneReads, createVersionOneEntries } from "./version-one-entries.ts";
 
 const createEntriesReading = (request: {
@@ -9,7 +10,10 @@ const createEntriesReading = (request: {
 
 describe("createVersionOneEntries", () => {
   it("gives the entries the version 1 repository reads at the base, with each as the JSON value it carries", () => {
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const entries = createVersionOneEntries({
+      selectionFile: selectionFile.value,
       readEntries: createEntriesReading({
         read: {
           outcome: "ok",
@@ -71,7 +75,10 @@ describe("createVersionOneEntries", () => {
   });
 
   it("gives no entry that is not a JSON value", () => {
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const entries = createVersionOneEntries({
+      selectionFile: selectionFile.value,
       readEntries: createEntriesReading({
         read: {
           outcome: "ok",
@@ -92,7 +99,10 @@ describe("createVersionOneEntries", () => {
   });
 
   it("passes on the git failure that stopped the repository reading the base", () => {
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const entries = createVersionOneEntries({
+      selectionFile: selectionFile.value,
       readEntries: createEntriesReading({
         read: {
           outcome: "failed",
@@ -110,7 +120,9 @@ describe("createVersionOneEntries", () => {
 });
 
 describe("createVersionOneEntries reading the selection at the base", () => {
-  it("reads the selection the base's disciplines.json holds", () => {
+  it("reads the selection the base holds at the settings file it is handed", () => {
+    const selectionFile = createRepoPath("config/disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -119,6 +131,7 @@ describe("createVersionOneEntries reading the selection at the base", () => {
       },
     });
     const entries = createVersionOneEntries({
+      selectionFile: selectionFile.value,
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText,
     });
@@ -154,12 +167,15 @@ describe("createVersionOneEntries reading the selection at the base", () => {
           },
         },
       },
-      asked: [[{ file: "disciplines.json" }]],
+      asked: [[{ file: "config/disciplines.json" }]],
     });
   });
 
   it("reads no selection when the base holds no disciplines.json", () => {
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const entries = createVersionOneEntries({
+      selectionFile: selectionFile.value,
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText: vi
         .fn<VersionOneReads["readText"]>()
@@ -172,11 +188,14 @@ describe("createVersionOneEntries reading the selection at the base", () => {
   });
 
   it("reads the base's disciplines.json that is not JSON as unreadable, never failing", () => {
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
       outcome: "ok",
       value: { presence: "present-in-base", text: "{" },
     });
     const entries = createVersionOneEntries({
+      selectionFile: selectionFile.value,
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText,
     });
@@ -187,11 +206,14 @@ describe("createVersionOneEntries reading the selection at the base", () => {
   });
 
   it("reads the base's disciplines.json that is no version 1 selection as unreadable, never failing", () => {
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
       outcome: "ok",
       value: { presence: "present-in-base", text: '{ "version": 2 }' },
     });
     const entries = createVersionOneEntries({
+      selectionFile: selectionFile.value,
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText,
     });
@@ -202,11 +224,14 @@ describe("createVersionOneEntries reading the selection at the base", () => {
   });
 
   it("passes on the git failure that stopped it reading the base's disciplines.json", () => {
+    const selectionFile = createRepoPath("disciplines.json");
+    assert(selectionFile.outcome === "ok");
     const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "git-failed", command: "git show", detail: "unknown revision" },
     });
     const entries = createVersionOneEntries({
+      selectionFile: selectionFile.value,
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText,
     });
