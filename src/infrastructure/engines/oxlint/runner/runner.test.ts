@@ -68,6 +68,7 @@ const PLAIN_RUN_REQUEST = {
   declaredConfigLookup: undefined,
   testFiles: DEFAULT_TEST_FILES,
   layers: [],
+  generated: [],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths" | "repoRoot">;
 
 const INCLUDED_WITH_ONE_SITE = {
@@ -105,6 +106,7 @@ describe("createOxlintRunner", () => {
       declaredConfigLookup: undefined,
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
+      generated: [],
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
@@ -203,6 +205,7 @@ describe("createOxlintRunner", () => {
       declaredConfigLookup: undefined,
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
+      generated: [],
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
@@ -579,6 +582,7 @@ describe("createOxlintRunner", () => {
       declaredConfigLookup: undefined,
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
+      generated: [],
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },

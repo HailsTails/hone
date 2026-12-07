@@ -82,6 +82,14 @@ describe("layer-directions", () => {
       snippet:
         "domain imports infrastructure, which it does not reach: ../infrastructure/orders-file.js",
     },
+    {
+      name: "an import of a tracked file in no layer",
+      file: "src/domain/order.ts",
+      source: 'import { readOrders } from "../../rules/orders.ts";\n',
+      target: "rules/orders.ts",
+      position: 28,
+      snippet: "domain imports a file in no layer: ../../rules/orders.ts",
+    },
   ] as const)("finds $name", ({ file, source, target, position, snippet }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -145,6 +153,11 @@ describe("layer-directions", () => {
       name: "an import within one layer",
       file: "src/domain/order.ts",
       source: 'import { createLine } from "./line.ts";\n',
+    },
+    {
+      name: "an import of an untracked path in no layer",
+      file: "src/domain/order.ts",
+      source: 'import { readOrders } from "../../rules/orders.ts";\n',
     },
     {
       name: "an outside package import",
@@ -325,5 +338,57 @@ describe("layer-directions", () => {
           "domain imports infrastructure, which it does not reach: ../infrastructure/orders-file.ts",
       },
     ]);
+  });
+
+  it("passes an import of a generated file in no layer, and skips a generated file in a layer", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        "src/domain",
+        "src/domain/order.ts",
+        "src/domain/api/client.ts",
+        "generated/api.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [domainFolder, order, client, api] = paths.value;
+    const source = 'import { readOrders } from "../../generated/api.ts";\n';
+    const prepared = check.prepare({
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
+      repository: {
+        files: [order, client, api],
+        exists: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: TEST_FILES,
+      },
+      syntaxApi: SYNTAX_API,
+      layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
+      generated: [{ files: ["generated/**", "src/domain/api/**"], outsideParty: "openapi" }],
+    });
+    assert(prepared.outcome === "ok");
+    const prepareFile = prepared.value.prepareFile({
+      file: order,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(prepareFile.outcome === "ok");
+    assert(prepareFile.value.kind === "syntax");
+    const sourceFile = parseSource({ file: "src/domain/order.ts", source });
+    const observers = prepareFile.value.begin({ sourceFile, anchorAt: vi.fn() });
+    const [statement] = sourceFile.statements;
+    assert(statement !== undefined);
+    const { enter } = observers;
+    assert(enter !== undefined);
+
+    enter({ node: statement });
+    const hits = observers.finish();
+    const generatedFile = prepared.value.prepareFile({
+      file: client,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+
+    expect(hits).toEqual([]);
+    expect(generatedFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
   });
 });
