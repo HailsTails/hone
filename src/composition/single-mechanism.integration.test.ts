@@ -233,6 +233,7 @@ const fixturePorts = createToolPorts({
   directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
   entryKind: ABSENT_ENTRY_KIND,
   measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
+  recordsFolder: repoPathOf("hone-records"),
 });
 
 const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: string }) => {

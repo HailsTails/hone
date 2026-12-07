@@ -19,6 +19,7 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
 import type { FileCarveOutRecord } from "../../ports/upgrade/record-answer-oracle.ts";
@@ -258,6 +259,7 @@ const createPlanRequest = (overrides: Partial<UpgradePlanRequest>): UpgradePlanR
   projectionFilesOf: projecting(PROJECTION_PLAN),
   settingsFormat: settingsFormatWriting(),
   settingsFile: repoPathOf("hone.config.json"),
+  recordsFolder: repoPathOf("hone-records"),
   ...overrides,
 });
 
@@ -392,13 +394,15 @@ describe("createUpgradePlan", () => {
     });
   });
 
-  it("plans the settings at the settings file it is handed, the debt records and the projection for a repository that carries over, naming the projection it planned", async () => {
-    const settingsFile = createRepoPath("config/hone.config.json");
-    assert(settingsFile.outcome === "ok");
+  it("plans the settings at the settings file it is handed, the debt records in the records folder it is handed and the projection for a repository that carries over, naming the projection it planned", async () => {
+    const handedPaths = ["config/hone.config.json", "config/records"] as const;
+    const paths = everyOk({ entries: handedPaths, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder] = paths.value;
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
-      createPlanRequest({ settingsFormat, settingsFile: settingsFile.value }),
+      createPlanRequest({ settingsFormat, settingsFile, recordsFolder }),
     );
 
     expect({
@@ -410,7 +414,10 @@ describe("createUpgradePlan", () => {
         value: {
           inputs: [CARVE_OUT_INPUT],
           lines: [DEBT_LINE],
-          files: [{ file: "config/hone.config.json", text: SETTINGS_TEXT }, PLANNED_DEBT],
+          files: [
+            { file: "config/hone.config.json", text: SETTINGS_TEXT },
+            { ...PLANNED_DEBT, file: "config/records/debt/loop-keyword.json" },
+          ],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
         },

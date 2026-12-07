@@ -124,6 +124,7 @@ export type UpgradeInput = {
   readonly pointers: CheckReportPointers;
   readonly settingsFile: RepoPath;
   readonly versionOneProjectionFile: RepoPath;
+  readonly recordsFolder: RepoPath;
 };
 
 type Prepared = {
@@ -397,6 +398,7 @@ const createProofRequest = (
     projectionFilesOf: projectionFilesFor(request),
     settingsFormat: ports.settingsFormat,
     settingsFile: request.settingsFile,
+    recordsFolder: request.recordsFolder,
     versionOneProjectionsOf: createVersionOneProjections({
       ...request,
       before,
@@ -465,7 +467,7 @@ const teamLayoutPlanFor = async (
     : plan;
 };
 
-export const upgradeOf = async (
+export const runUpgrade = async (
   request: UpgradeInput,
 ): Promise<Result<UpgradeCarriedOver, UpgradeStop>> => {
   const prepared = preparedOf(request);

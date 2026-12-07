@@ -1,3 +1,5 @@
+import { RECORDS_FOLDER } from "../domain/records/hone-records/records-layout.ts";
+import type { Result } from "../domain/result.ts";
 import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import {
   createDefaultGitCommitPort,
@@ -26,10 +28,11 @@ import {
 import {
   type CommandHandler,
   commandOf,
+  createStartUpFailedCommand,
   type Subcommands,
   toolCommandOf,
 } from "./composed-command.ts";
-import { createToolPorts } from "./installed-ports.ts";
+import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 import { UPGRADE, VERSION_TWO_UPGRADE } from "./upgrade-command.ts";
 import {
@@ -37,8 +40,9 @@ import {
   settingsRequiringCommandOf,
   namedSettingsCommandOf,
 } from "./version-chosen-command.ts";
+import { createWrittenRepoPath, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
-export const INSTALLED_PORTS: ToolPorts = createToolPorts({
+const NODE_PORTS: NodePorts = {
   path: createDefaultPathPort({}),
   fileText: createDefaultFileTextPort({}),
   modules: createDefaultModuleLoaderPort({}),
@@ -51,7 +55,19 @@ export const INSTALLED_PORTS: ToolPorts = createToolPorts({
   directoryRemoval: createDefaultDirectoryRemovalPort({}),
   entryKind: createDefaultEntryKindPort({}),
   measurementExecution: createDefaultMeasurementExecutionPort(),
-});
+};
+
+const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
+  const recordsFolder = createWrittenRepoPath(RECORDS_FOLDER);
+  return recordsFolder.outcome === "failed"
+    ? recordsFolder
+    : {
+        outcome: "ok",
+        value: createToolPorts({ ...NODE_PORTS, recordsFolder: recordsFolder.value }),
+      };
+};
+
+export const INSTALLED_PORTS: Result<ToolPorts, WrittenRepoPathRefused> = createInstalledPorts();
 
 export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   check: namedSettingsCommandOf({ ports, run: commandOf({ tool: CHECK_COMMAND, ports }) }),
@@ -84,4 +100,7 @@ export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
 export const toolCommandOver = (ports: ToolPorts): CommandHandler =>
   toolCommandOf({ subcommands: toolSubcommandsOf(ports), ports });
 
-export const runToolCommand: CommandHandler = toolCommandOver(INSTALLED_PORTS);
+export const runToolCommand: CommandHandler =
+  INSTALLED_PORTS.outcome === "ok"
+    ? toolCommandOver(INSTALLED_PORTS.value)
+    : createStartUpFailedCommand({ failure: INSTALLED_PORTS.error });
