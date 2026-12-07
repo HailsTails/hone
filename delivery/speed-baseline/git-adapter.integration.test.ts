@@ -8,6 +8,7 @@ import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-sy
 import { createTemporaryDirectoryOutside } from "../../src/infrastructure/node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
+import { ADOPTION_FILE_PATHSPECS } from "./adoption-files.ts";
 import { createDirectoryRemovalPort } from "./directory-removal-adapter.ts";
 import {
   createBaselineCheckoutPort,
@@ -87,7 +88,7 @@ describe("readTargetTree, through real git", () => {
       trees: createTargetTreePort({ git, path, createGit: createDefaultGitExecutionPort }),
     };
 
-    const snapshot = readTargetTree({ ports, repo });
+    const snapshot = readTargetTree({ ports, repo, excluded: [] });
 
     assert(snapshot.tree.outcome === "ok");
     const contents = git.run({
@@ -111,7 +112,7 @@ describe("readTargetTree, through real git", () => {
   });
 });
 
-describe("readTargetTree leaving out the formatted files, through real git", () => {
+describe("readTargetTree leaving out the adoption files, through real git", () => {
   it("keeps the source files and drops records, settings and projections at any depth", () => {
     const made = scratch.createTemporaryDirectory({ prefix: "hone-speed-" });
     assert(made.outcome === "ok");
@@ -158,7 +159,7 @@ describe("readTargetTree leaving out the formatted files, through real git", () 
       trees: createTargetTreePort({ git, path, createGit: createDefaultGitExecutionPort }),
     };
 
-    const snapshot = readTargetTree({ ports, repo });
+    const snapshot = readTargetTree({ ports, repo, excluded: ADOPTION_FILE_PATHSPECS });
 
     assert(snapshot.tree.outcome === "ok");
     const listed = git.run({
