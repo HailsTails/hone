@@ -185,13 +185,13 @@ const DEVIATION: PlacedRecord = {
 
 describe("paidLine", () => {
   it("names the debt, each record answering in its place, then the command that removes it", () => {
-    expect(
-      paidLine({
-        paid: { debt: DEBT, answeredBy: [LOCATION, DEVIATION] },
-        pruneCommand: PRUNE_COMMAND,
-      }),
-    ).toBe(
-      `claimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: the catalogue has no case "parses a webhook", owing "declared-not-asserted" answered by deviation world-values-through-a-port; run ${PRUNE_COMMAND} to remove the paid debt`,
+    const line = paidLine({
+      paid: { debt: DEBT, answeredBy: [LOCATION, DEVIATION] },
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(line).toBe(
+      'claimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: the catalogue has no case "parses a webhook", owing "declared-not-asserted" answered by deviation world-values-through-a-port; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove the paid debt',
     );
   });
 });
@@ -209,9 +209,12 @@ describe("staleLine", () => {
       line: `claimed-type debt src/adapters/stripe-webhook.ts carried; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
   ])("ends $name with the command that removes it", ({ placed, line }) => {
-    expect(
-      staleLine({ stale: { placed, reason: "credited-nothing" }, pruneCommand: PRUNE_COMMAND }),
-    ).toBe(line);
+    const printed = staleLine({
+      stale: { placed, reason: "credited-nothing" },
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(printed).toBe(line);
   });
 
   it.each([
@@ -228,7 +231,9 @@ describe("staleLine", () => {
       line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is in a folder with its own hone.config.json, whose own check judges it: run ${PRUNE_COMMAND} to remove it`,
     },
   ] as const)("says why debt is stale when $reason", ({ reason, line }) => {
-    expect(staleLine({ stale: { placed: DEBT, reason }, pruneCommand: PRUNE_COMMAND })).toBe(line);
+    const printed = staleLine({ stale: { placed: DEBT, reason }, pruneCommand: PRUNE_COMMAND });
+
+    expect(printed).toBe(line);
   });
 
   it("gives an over-counted debt its recorded and answered counts and the command that lowers it", () => {
@@ -247,7 +252,7 @@ describe("staleLine", () => {
     });
 
     expect(line).toBe(
-      `claimed-type debt src/adapters/stripe-webhook.ts; it records 3 findings but answers 1: run ${PRUNE_COMMAND} to lower its count`,
+      "claimed-type debt src/adapters/stripe-webhook.ts; it records 3 findings but answers 1: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to lower its count",
     );
   });
 
@@ -276,7 +281,7 @@ describe("staleLine", () => {
     const printed = staleLine({ stale, pruneCommand: PRUNE_COMMAND });
 
     expect(printed).toBe(
-      `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its file is no longer in the repository: run ${PRUNE_COMMAND} to remove it`,
+      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its file is no longer in the repository: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it',
     );
   });
 });
@@ -293,8 +298,10 @@ describe("lackingBindingLine", () => {
 
 describe("forfeitedLine", () => {
   it("ends forfeited debt with what to do: pay what it held in this change, then remove it", () => {
-    expect(forfeitedLine({ placed: DEBT, pruneCommand: PRUNE_COMMAND })).toBe(
-      `claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run ${PRUNE_COMMAND} to remove it`,
+    const line = forfeitedLine({ placed: DEBT, pruneCommand: PRUNE_COMMAND });
+
+    expect(line).toBe(
+      "claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it",
     );
   });
 });

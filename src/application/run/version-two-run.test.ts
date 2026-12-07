@@ -502,7 +502,7 @@ describe("runVersionTwo", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const nested = repoPathOf("packages/web");
-    const stages = createStages({
+    const stages = createStubStages({
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
