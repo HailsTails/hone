@@ -1,12 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import { absoluteRootOf } from "../../domain/repository/absolute-root-of.ts";
+import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createPathPort } from "../node/path-port.ts";
 import { readRunSettings } from "./run-settings-reader.ts";
 
 describe("readRunSettings", () => {
   it("reads the run settings of a disciplines.json without resolving its clauses", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "ok",
@@ -19,7 +21,7 @@ describe("readRunSettings", () => {
     const settings = readRunSettings({
       fileText,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     expect(settings).toEqual({
@@ -30,6 +32,8 @@ describe("readRunSettings", () => {
   });
 
   it("is file-unreadable when disciplines.json cannot be read, so no default output is guessed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "failed",
@@ -42,7 +46,7 @@ describe("readRunSettings", () => {
     const settings = readRunSettings({
       fileText,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
-      repoRoot: absoluteRootOf("/repo"),
+      repoRoot: repoRoot.value,
     });
 
     expect(settings).toEqual({
