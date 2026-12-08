@@ -58,6 +58,14 @@ const shownRunnerFailureOf = (
   switch (failure.kind) {
     case "piece-invalid":
       return { ...failure, pieceRoot: shownPathOf({ ...request, target: failure.pieceRoot }) };
+    case "pieces-on-old-names":
+      return {
+        ...failure,
+        pieces: failure.pieces.map((piece) => ({
+          ...piece,
+          pieceRoot: shownPathOf({ ...request, target: piece.pieceRoot }),
+        })),
+      };
     case "toolchain-shadowed":
       return {
         ...failure,

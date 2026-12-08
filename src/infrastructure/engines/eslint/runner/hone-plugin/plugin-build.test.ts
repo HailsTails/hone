@@ -276,4 +276,35 @@ describe("createPluginWith", () => {
         "the reused ESLint rules cannot be read: tool-failed: the core rules module is malformed",
     });
   });
+
+  it("names each piece when the reused rules report pieces on old walker contract names", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          { pieceRoot: "/repo/rules/cast", renamed: [{ old: "prepare", current: "createCheck" }] },
+        ],
+      },
+    });
+
+    const built = await createPluginWith({
+      checks: [SKIPPED_TESTS_CHECK],
+      installRoot: installRoot.value,
+      fileText: UNREADABLE_FILE_TEXT,
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      modules: UNLOADABLE_MODULES,
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read,
+      },
+    });
+
+    expect(built).toEqual({
+      outcome: "failed",
+      error: "the reused ESLint rules cannot be read: pieces-on-old-names: /repo/rules/cast",
+    });
+  });
 });

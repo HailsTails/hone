@@ -21,6 +21,7 @@ import type {
   SyntaxTree,
   TypeScriptParsePort,
 } from "./toolchain/typescript-parse.ts";
+import { mapMembersToRenamed, type WalkerContractMember } from "./walker-contract-renames.ts";
 
 type WalkerDirectiveException = Extract<CheckNativeException, { readonly kind: "inline-disable" }>;
 
@@ -91,6 +92,9 @@ type FileTextCache = {
 const thrownDetail = (request: { readonly thrown: unknown }): string =>
   request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
 
+const mapPieceToRoot = (piece: PreparedWalkerPiece): string =>
+  piece.bindings[0]?.pieceRoot ?? piece.modulePath;
+
 const pieceInvalid = (request: {
   readonly piece: PreparedWalkerPiece;
   readonly detail: string;
@@ -98,10 +102,30 @@ const pieceInvalid = (request: {
   outcome: "failed",
   error: {
     kind: "piece-invalid",
-    pieceRoot: request.piece.bindings[0]?.pieceRoot ?? request.piece.modulePath,
+    pieceRoot: mapPieceToRoot(request.piece),
     detail: request.detail,
   },
 });
+
+const memberInvalid = (request: {
+  readonly piece: PreparedWalkerPiece;
+  readonly detail: string;
+  readonly members: unknown;
+  readonly contract: WalkerContractMember;
+}): { readonly outcome: "failed"; readonly error: RunnerFailure } => {
+  const renamed = mapMembersToRenamed(request);
+  return renamed.length === 0
+    ? pieceInvalid(request)
+    : {
+        outcome: "failed",
+        error: {
+          kind: "pieces-on-old-names",
+          pieces: [{ pieceRoot: mapPieceToRoot(request.piece), renamed }],
+        },
+      };
+};
+
+const fileCheckMembersSchema = z.object({ value: z.unknown() });
 
 const collect = <Value>(request: {
   readonly outcomes: readonly Outcome<Value>[];
@@ -134,10 +158,17 @@ const prepareFile = (request: {
   readonly piece: PreparedWalkerPiece;
 }): Outcome<FilePiece> => {
   try {
-    const parsed = filePreparationSchema.safeParse(
-      request.piece.check.createFileCheck(request.file),
-    );
-    if (!parsed.success) return pieceInvalid({ ...request, detail: parsed.error.message });
+    const returned = request.piece.check.createFileCheck(request.file);
+    const parsed = filePreparationSchema.safeParse(returned);
+    if (!parsed.success) {
+      const members = fileCheckMembersSchema.safeParse(returned);
+      return memberInvalid({
+        ...request,
+        detail: parsed.error.message,
+        members: members.success ? members.data.value : undefined,
+        contract: "file-check",
+      });
+    }
     if (parsed.data.outcome === "failed") return parsed.data;
     return { outcome: "ok", value: { piece: request.piece, check: parsed.data.value } };
   } catch (thrown) {
@@ -218,14 +249,20 @@ const beginFile = (request: {
       readCodeLines: request.readCodeLines,
     });
   try {
-    const parsed = sourceObserversSchema.safeParse(
-      check.createObservers({
-        sourceFile: request.tree,
-        createAnchor: (position: { readonly position: number }) =>
-          anchorAt({ tree: request.tree, ...position }),
-      }),
-    );
-    if (!parsed.success) return pieceInvalid({ piece, detail: parsed.error.message });
+    const observers = check.createObservers({
+      sourceFile: request.tree,
+      createAnchor: (position: { readonly position: number }) =>
+        anchorAt({ tree: request.tree, ...position }),
+    });
+    const parsed = sourceObserversSchema.safeParse(observers);
+    if (!parsed.success) {
+      return memberInvalid({
+        piece,
+        detail: parsed.error.message,
+        members: observers,
+        contract: "observers",
+      });
+    }
     return {
       outcome: "ok",
       value: { piece, completion: { kind: "syntax", observers: parsed.data } },

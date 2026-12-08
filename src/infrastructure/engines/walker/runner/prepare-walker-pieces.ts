@@ -7,11 +7,12 @@ import type {
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type { PieceOnOldNames, RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
+import { mapMembersToRenamed, type WalkerContractMember } from "./walker-contract-renames.ts";
 
 export type SelectedWalkerBinding = {
   readonly modulePath: string;
@@ -49,7 +50,11 @@ export type PrepareWalkerPiecesRequest = {
 
 export type PrepareWalkerPiecesResult = Result<readonly PreparedWalkerPiece[], RunnerFailure>;
 
-type PreparedWalkerPieceResult = Result<PreparedWalkerPiece, RunnerFailure>;
+type PreparationFailure =
+  | RunnerFailure
+  | { readonly kind: "on-old-names"; readonly piece: PieceOnOldNames };
+
+type PreparedWalkerPieceResult = Result<PreparedWalkerPiece, PreparationFailure>;
 
 const preparationCallSchema = z.function({
   input: [z.unknown()],
@@ -59,6 +64,10 @@ const preparationCallSchema = z.function({
 const registeredWalkerPieceModuleSchema = z.object({
   check: z.object({ createCheck: preparationCallSchema }),
 });
+
+const moduleMembersSchema = z.object({ check: z.unknown() });
+
+const preparedMembersSchema = z.object({ value: z.unknown() });
 
 const loadedPreparedWalkerCheckSchema = z.object({
   createFileCheck: z.function({ input: [z.unknown()], output: z.unknown() }),
@@ -80,6 +89,21 @@ const createPieceInvalidFailure = (request: {
     detail: request.detail,
   },
 });
+
+const createMemberFailure = (request: {
+  readonly pieceRoot: string;
+  readonly detail: string;
+  readonly members: unknown;
+  readonly contract: WalkerContractMember;
+}): { readonly outcome: "failed"; readonly error: PreparationFailure } => {
+  const renamed = mapMembersToRenamed(request);
+  return renamed.length === 0
+    ? createPieceInvalidFailure(request)
+    : {
+        outcome: "failed",
+        error: { kind: "on-old-names", piece: { pieceRoot: request.pieceRoot, renamed } },
+      };
+};
 
 type ImplementationGroup = {
   readonly selected: SelectedWalkerBinding;
@@ -125,9 +149,12 @@ const mapReturnedToPreparedPiece = (request: {
 }): PreparedWalkerPieceResult => {
   const parsed = walkerPreparationResultSchema.safeParse(request.returned);
   if (!parsed.success) {
-    return createPieceInvalidFailure({
+    const returned = preparedMembersSchema.safeParse(request.returned);
+    return createMemberFailure({
       pieceRoot: request.selected.binding.pieceRoot,
       detail: parsed.error.message,
+      members: returned.success ? returned.data.value : undefined,
+      contract: "prepared-check",
     });
   }
   if (parsed.data.outcome === "failed") {
@@ -159,9 +186,12 @@ const mapLoadedModuleToPreparedPiece = (request: {
   }
   const parsed = registeredWalkerPieceModuleSchema.safeParse(request.loaded.value);
   if (!parsed.success) {
-    return createPieceInvalidFailure({
+    const loaded = moduleMembersSchema.safeParse(request.loaded.value);
+    return createMemberFailure({
       pieceRoot: request.selected.binding.pieceRoot,
       detail: parsed.error.message,
+      members: loaded.success ? loaded.data.check : undefined,
+      contract: "module-check",
     });
   }
   try {
@@ -202,19 +232,30 @@ const loadModule = (request: {
 
 const collectPreparations = (request: {
   readonly preparations: readonly PreparedWalkerPieceResult[];
-}): PrepareWalkerPiecesResult =>
-  request.preparations.reduce<PrepareWalkerPiecesResult>(
+}): PrepareWalkerPiecesResult => {
+  const pieces = request.preparations.flatMap((preparation) =>
+    preparation.outcome === "failed" && preparation.error.kind === "on-old-names"
+      ? [preparation.error.piece]
+      : [],
+  );
+  if (pieces.length > 0) {
+    return { outcome: "failed", error: { kind: "pieces-on-old-names", pieces } };
+  }
+  return request.preparations.reduce<PrepareWalkerPiecesResult>(
     (gathered, next) => {
       if (gathered.outcome === "failed") {
         return gathered;
       }
-      if (next.outcome === "failed") {
-        return next;
+      if (next.outcome === "failed" && next.error.kind !== "on-old-names") {
+        return { outcome: "failed", error: next.error };
       }
-      return { outcome: "ok", value: [...gathered.value, next.value] };
+      return next.outcome === "ok"
+        ? { outcome: "ok", value: [...gathered.value, next.value] }
+        : gathered;
     },
     { outcome: "ok", value: [] },
   );
+};
 
 export const prepareWalkerPieces = (
   request: PrepareWalkerPiecesRequest,

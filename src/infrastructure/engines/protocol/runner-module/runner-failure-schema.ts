@@ -19,6 +19,23 @@ export const runnerFailureSchema = z.discriminatedUnion("kind", [
   z
     .object({ kind: z.literal("piece-invalid"), pieceRoot: z.string(), detail: z.string() })
     .readonly(),
+  z
+    .object({
+      kind: z.literal("pieces-on-old-names"),
+      pieces: z
+        .array(
+          z
+            .object({
+              pieceRoot: z.string(),
+              renamed: z
+                .array(z.object({ old: z.string(), current: z.string() }).readonly())
+                .readonly(),
+            })
+            .readonly(),
+        )
+        .readonly(),
+    })
+    .readonly(),
   z.object({ kind: z.literal("tool-failed"), detail: z.string() }).readonly(),
   z
     .object({ kind: z.literal("file-unreadable"), file: repoPathSchema, detail: z.string() })
