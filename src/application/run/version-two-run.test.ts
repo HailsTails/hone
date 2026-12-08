@@ -1341,7 +1341,7 @@ describe("settledCatalogueOf", () => {
   });
 });
 
-it("refuses to compare against settings changed by the proposal", async () => {
+it("compares a change to hone.config.json under the head settings, refusing only a selection of no checks", async () => {
   const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
   assert(baseCommit.outcome === "ok");
   const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
@@ -1379,7 +1379,7 @@ it("refuses to compare against settings changed by the proposal", async () => {
       report: {
         debtComparison: {
           revision: "5e1f005e1f005e1f005e1f005e1f005e1f005e1f",
-          issues: [{ kind: "settings-changed" }, { kind: "no-checks" }],
+          issues: [{ kind: "no-checks" }],
         },
       },
     },
