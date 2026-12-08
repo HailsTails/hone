@@ -25,6 +25,7 @@ import {
 import { misnamedLine } from "./misnamed-lines.ts";
 import { mapNestedRepositoryToLine } from "./nested-repository-lines.ts";
 import {
+  mapIncreasedToLine,
   mapForfeitedToLine,
   mapLackingBindingToLine,
   type PruneCommand,
@@ -222,7 +223,7 @@ const mapDebtIssueToLine = (
     case "suppressed":
       return `${issue.file} ${issue.check}: suppressed coverage`;
     case "increased":
-      return `${issue.check} in ${issue.files.join(", ")}: landing ${issue.ceiling}, observed ${issue.observed}; remove ${issue.observed - issue.ceiling}`;
+      return mapIncreasedToLine({ increased: issue });
   }
 };
 

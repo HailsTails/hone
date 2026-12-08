@@ -4,6 +4,7 @@ import type {
   StaleReason,
   StaleRecord,
 } from "../../../domain/records/answering/answering.ts";
+import type { IncreasedTotal } from "../../../domain/records/answering/check-totals.ts";
 import type { OverCountedDebt } from "../../../domain/records/answering/debt-counts.ts";
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import { counted } from "../printed-text.ts";
@@ -46,3 +47,8 @@ export const mapForfeitedToLine = (
   request: PruneCommand & { readonly placed: PlacedRecord },
 ): string =>
   `${recordSubjectText(request.placed)}; this change touched its file, so it no longer answers: fix what it held, then run ${request.pruneCommand} to remove it`;
+
+export const mapIncreasedToLine = (request: { readonly increased: IncreasedTotal }): string => {
+  const { check, files, ceiling, observed } = request.increased;
+  return `${check} in ${files.join(", ")}: landing ${ceiling}, observed ${observed}; remove ${observed - ceiling}`;
+};
