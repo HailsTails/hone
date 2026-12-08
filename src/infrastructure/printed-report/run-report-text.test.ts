@@ -959,7 +959,7 @@ it("includes the comparison count or just the verdict at the requested detail", 
   expect(verdict).toBe("verdict: fail\n");
 });
 
-it("explains how to restore the landing history when the preview cannot use the base", () => {
+it("explains how to restore the landing history when no-new-findings cannot use the base", () => {
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",

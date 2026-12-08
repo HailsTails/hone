@@ -788,7 +788,7 @@ it("names a base that shares no history with HEAD while its base is unavailable"
   expect(compared).toEqual({ revision: "origin/main", issues: [{ kind: "base-unavailable" }] });
 });
 
-it("refuses an external rule set", () => {
+it("compares a selection from a team rule set like Hone's own", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");
   const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
@@ -806,7 +806,7 @@ it("refuses an external rule set", () => {
     ruleSets: [{ name: ruleSetNameOf("acme") }],
   });
 
-  expect(compared.issues).toEqual([{ kind: "external-checks" }]);
+  expect(compared.issues).toEqual([]);
 });
 
 it("passes the change that switches no-new-findings on in hone.config.json and writes the counts of debt on files it does not touch", () => {

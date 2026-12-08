@@ -14,12 +14,7 @@ import {
 } from "./check-totals.ts";
 import { type FindingCounts, mapPairToKey, mapPlacesToFindingCount } from "./finding-counts.ts";
 
-type ComparisonScope =
-  | "base-unavailable"
-  | "base-refused"
-  | "projection-unmeasured"
-  | "no-checks"
-  | "external-checks";
+type ComparisonScope = "base-unavailable" | "base-refused" | "projection-unmeasured" | "no-checks";
 
 type PairProblem = "base-count-missing" | "unmeasured" | "suppressed";
 
@@ -245,8 +240,6 @@ export const compareDebt = (request: Comparing): DebtComparison => {
   const issues: DebtComparisonIssue[] = [];
   if (request.projection === "unmeasured") issues.push({ kind: "projection-unmeasured" });
   if (request.ruleSets.length === 0) issues.push({ kind: "no-checks" });
-  if (request.ruleSets.some((ruleSet) => typeof ruleSet === "object"))
-    issues.push({ kind: "external-checks" });
   if (base.measured === "partial") {
     return { revision, issues: [{ kind: "base-refused" }, ...issues] };
   }

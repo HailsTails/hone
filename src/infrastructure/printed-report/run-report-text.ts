@@ -206,8 +206,6 @@ const mapDebtIssueToLine = (issue: DebtComparisonIssue): string => {
       return `no verified file scope for ${issue.engines.join(", ")}. Run the check with its engine coverage available.`;
     case "no-checks":
       return "no checks selected";
-    case "external-checks":
-      return "the preview requires checks shipped with Hone";
     case "whole-symptom":
       return `${issue.file} ${issue.symptom}: check-specific landing debt required`;
     case "base-count-missing":
