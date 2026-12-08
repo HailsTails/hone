@@ -85,7 +85,7 @@
       "edition": "2"
     },
     "outside-import-past-a-boundary#import-or-require": {
-      "confinedOutsideDependencies": ["eslint"]
+      "confinedOutsideDependencies": ["eslint", "lodash"]
     },
     "process-global-used-in-place#direct-global-use": {
       "edition": "2"

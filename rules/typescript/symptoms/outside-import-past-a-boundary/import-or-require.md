@@ -3,7 +3,7 @@
 ```json
 {
   "findingSpecifics": ["outside-party"],
-  "misses": "`import()`, `require`, globals.",
+  "misses": "Third-party side-effect imports, dynamic `import()` and `require` forms. Unprefixed Node built-ins and globals.",
   "settingsTracedTo": "`confinedOutsideDependencies`, empty by default on purpose: the universe of outside dependencies cannot be listed, and flagging every import would catch internal packages. Telling outside from internal needs the workspace layout, which Hone can read."
 }
 ```
@@ -19,11 +19,11 @@ Imports of the packages the repository confines, and any `node:` import.
 
 ## Settings
 
-In `hone.config.json`, list each outside dependency the repository confines to its adapter. Record an [authorised location](../../../records.md#authorised-location) for each adapter file and outside party.
+Your team owns `confinedOutsideDependencies` in `hone.config.json`. To confine a package to an adapter, list the package and record an [authorised location](../../../records.md#authorised-location) for the adapter file and outside party. To ban a package, list it and give it no authorised location. Existing imports can be recorded as [debt](../../../records.md#debt).
 
 ```jsonc
 "checkSettings": {
-  "outside-import-past-a-boundary#import-or-require": { "confinedOutsideDependencies": ["winston", "uuid"] }
+  "outside-import-past-a-boundary#import-or-require": { "confinedOutsideDependencies": ["lodash"] }
 }
 ```
 

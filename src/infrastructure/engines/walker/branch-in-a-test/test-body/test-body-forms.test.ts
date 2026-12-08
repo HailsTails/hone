@@ -1189,7 +1189,7 @@ const FLAGGED_LOOK_ALIKES = [
   },
   {
     name: "a library helper given an object",
-    source: 'import _ from "lodash";\n_.find(rows, { id: "a" }, 0, 1);',
+    source: 'import _ from "collection-helpers";\n_.find(rows, { id: "a" }, 0, 1);',
     line: 2,
     column: 0,
     snippet: '_.find(rows, { id: "a" }, 0, 1);',
