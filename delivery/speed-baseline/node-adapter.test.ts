@@ -4,7 +4,7 @@ import type { AbsolutePath } from "../../src/domain/repository/absolute-path-typ
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ExecutionPort } from "../../src/infrastructure/node/process/execution-port.ts";
-import { createHoneCheckPort } from "./node-adapter.ts";
+import { createHoneCheckPort, createHoneCommandPort } from "./node-adapter.ts";
 
 describe("createHoneCheckPort run", () => {
   it("checks the copy against the base revision in the sample's temporary folder, with the CPU-time writer preloaded, and reads the CPU time it wrote", () => {
@@ -130,5 +130,111 @@ describe("createHoneCheckPort run", () => {
     });
 
     expect(measured).toEqual({ outcome: "failed", error: { kind: "cpu-time-missing" } });
+  });
+});
+
+describe("createHoneCommandPort run", () => {
+  it("runs the side's own hone project on its install", () => {
+    const roots = everyOk({
+      entries: ["/work/install/hone.js", "/work/install"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installedEntry, installRoot] = roots.value;
+
+    const run = vi
+      .fn<ExecutionPort<"captured", "none">["run"]>()
+      .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
+    const commands = createHoneCommandPort({ node: { run } });
+
+    const ran = commands.run({
+      command: installedEntry,
+      repo: installRoot,
+      step: { subcommand: "project" },
+    });
+
+    expect({ ran, node: run.mock.calls }).toEqual({
+      ran: { outcome: "ok", value: null },
+      node: [
+        [
+          {
+            arguments: ["/work/install/hone.js", "project", "--repo", "/work/install"],
+            cwd: "/work/install",
+          },
+        ],
+      ],
+    });
+  });
+
+  it("runs the side's own hone record-debt on its install against the target base", () => {
+    const roots = everyOk({
+      entries: ["/work/install/hone.js", "/work/install"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installedEntry, installRoot] = roots.value;
+
+    const run = vi
+      .fn<ExecutionPort<"captured", "none">["run"]>()
+      .mockReturnValue({ outcome: "ok", value: { status: 0, stdout: "", stderr: "" } });
+    const commands = createHoneCommandPort({ node: { run } });
+
+    const ran = commands.run({
+      command: installedEntry,
+      repo: installRoot,
+      step: { subcommand: "record-debt", baseRevision: "a4af1c897" },
+    });
+
+    expect({ ran, node: run.mock.calls }).toEqual({
+      ran: { outcome: "ok", value: null },
+      node: [
+        [
+          {
+            arguments: [
+              "/work/install/hone.js",
+              "record-debt",
+              "--repo",
+              "/work/install",
+              "--base-revision",
+              "a4af1c897",
+            ],
+            cwd: "/work/install",
+          },
+        ],
+      ],
+    });
+  });
+
+  it("names the subcommand, its status and its output when it fails", () => {
+    const roots = everyOk({
+      entries: ["/work/install/hone.js", "/work/install"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installedEntry, installRoot] = roots.value;
+
+    const commands = createHoneCommandPort({
+      node: {
+        run: vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
+          outcome: "ok",
+          value: { status: 2, stdout: "", stderr: "load failure\n" },
+        }),
+      },
+    });
+
+    const ran = commands.run({
+      command: installedEntry,
+      repo: installRoot,
+      step: { subcommand: "record-debt", baseRevision: "a4af1c897" },
+    });
+
+    expect(ran).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "hone-command-failed",
+        subcommand: "record-debt",
+        command: { kind: "exited", status: 2, output: "load failure\n" },
+      },
+    });
   });
 });

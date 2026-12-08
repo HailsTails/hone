@@ -7,30 +7,77 @@ import {
   BASE_REVISION_OPTION,
   REPO_OPTION,
 } from "../../src/infrastructure/command-line/arguments/command-line.ts";
-import { repoArgumentOf } from "../../src/infrastructure/command-line/arguments/repo-argument.ts";
 import type {
   SpeedBaselineArguments,
   SpeedBaselineArgumentsPort,
   SpeedBaselineUsageRefusal,
 } from "./speed-baseline-arguments-port.ts";
+import type { SpeedMeasure } from "./speed-samples.ts";
+
+type SpeedOption = { readonly name: string; readonly value: string };
 
 const CALIBRATE_FLAG = "--calibrate";
 
-const VALUE_OPTIONS = [REPO_OPTION, BASE_REVISION_OPTION];
+const BASELINE_REVISION_OPTION: SpeedOption = { name: "--baseline-revision", value: "<revision>" };
 
-const SPEED_BASELINE_USAGE = `usage: corepack pnpm run speed-baseline ${VALUE_OPTIONS.map((option) => `${option.name} ${option.value}`).join(" ")} [${CALIBRATE_FLAG}]\n`;
+const ALLOWANCE_OPTIONS: Readonly<Record<SpeedMeasure, SpeedOption>> = {
+  coldCpu: { name: "--cold-cpu-allowance", value: "<percent>" },
+  coldWall: { name: "--cold-wall-allowance", value: "<percent>" },
+  warmCpu: { name: "--warm-cpu-allowance", value: "<percent>" },
+  warmWall: { name: "--warm-wall-allowance", value: "<percent>" },
+};
+
+const JOINABLE_OPTIONS = [REPO_OPTION, BASE_REVISION_OPTION];
+
+const REVISION_OPTIONS: readonly SpeedOption[] = [...JOINABLE_OPTIONS, BASELINE_REVISION_OPTION];
+
+const VALUE_OPTIONS: readonly SpeedOption[] = [
+  ...REVISION_OPTIONS,
+  ...Object.values(ALLOWANCE_OPTIONS),
+];
+
+const mapOptionToUsage = (option: SpeedOption): string => `${option.name} ${option.value}`;
+
+const SPEED_BASELINE_USAGE = `usage: corepack pnpm run speed-baseline ${REVISION_OPTIONS.map(mapOptionToUsage).join(" ")} (${CALIBRATE_FLAG} | ${Object.values(ALLOWANCE_OPTIONS).map(mapOptionToUsage).join(" ")})\n`;
 
 const optionValueSchema = z
   .string()
   .min(1)
   .refine((word) => !word.startsWith("--"));
 
-const speedBaselineOptionsSchema = z.object({
-  repo: optionValueSchema,
-  targetBaseRevision: optionValueSchema,
-  calibrate: z.boolean(),
+const onceSchema = z.tuple([optionValueSchema]).transform(([given]) => given);
+
+const percentSchema = z
+  .tuple([optionValueSchema.transform(Number).pipe(z.number().positive())])
+  .transform(([percent]) => percent);
+
+const sharedOptionsSchema = z.object({
+  repo: onceSchema,
+  targetBaseRevision: onceSchema,
+  baselineRevision: onceSchema,
   unexpected: z.array(z.string()).max(0),
 });
+
+const speedBaselineOptionsSchema = z.discriminatedUnion("calibrate", [
+  sharedOptionsSchema.extend({
+    calibrate: z.literal(false),
+    allowances: z.object({
+      coldCpu: percentSchema,
+      coldWall: percentSchema,
+      warmCpu: percentSchema,
+      warmWall: percentSchema,
+    }),
+  }),
+  sharedOptionsSchema.extend({
+    calibrate: z.literal(true),
+    allowances: z.object({
+      coldCpu: z.tuple([]),
+      coldWall: z.tuple([]),
+      warmCpu: z.tuple([]),
+      warmWall: z.tuple([]),
+    }),
+  }),
+]);
 
 const createUsageRefusal = (request: { readonly detail: string }): SpeedBaselineUsageRefusal => ({
   kind: "usage-refused",
@@ -41,7 +88,7 @@ const createUsageRefusal = (request: { readonly detail: string }): SpeedBaseline
 const mapArgumentsToJoinedOptionRefusal = (request: {
   readonly arguments: readonly string[];
 }): SpeedBaselineUsageRefusal | undefined => {
-  const [joined] = VALUE_OPTIONS.flatMap((option) => {
+  const [joined] = JOINABLE_OPTIONS.flatMap((option) => {
     const given = request.arguments.find((argument) => argument.startsWith(`${option.name}=`));
     return given === undefined ? [] : [{ option, given }];
   });
@@ -52,16 +99,30 @@ const mapArgumentsToJoinedOptionRefusal = (request: {
       });
 };
 
+const mapArgumentsToOptionValues = (request: {
+  readonly arguments: readonly string[];
+  readonly option: SpeedOption;
+}): readonly (string | undefined)[] =>
+  request.arguments.flatMap((argument, position) =>
+    argument === request.option.name ? [request.arguments[position + 1]] : [],
+  );
+
 const mapArgumentsToGivenOptions = (request: {
   readonly arguments: readonly string[];
-  readonly revisionPosition: number;
 }): unknown => {
-  const { revisionPosition } = request;
+  const readOptionValues = (option: SpeedOption): readonly (string | undefined)[] =>
+    mapArgumentsToOptionValues({ arguments: request.arguments, option });
   return {
-    repo: repoArgumentOf(request),
-    targetBaseRevision:
-      revisionPosition === -1 ? undefined : request.arguments[revisionPosition + 1],
+    repo: readOptionValues(REPO_OPTION),
+    targetBaseRevision: readOptionValues(BASE_REVISION_OPTION),
+    baselineRevision: readOptionValues(BASELINE_REVISION_OPTION),
     calibrate: request.arguments.includes(CALIBRATE_FLAG),
+    allowances: {
+      coldCpu: readOptionValues(ALLOWANCE_OPTIONS.coldCpu),
+      coldWall: readOptionValues(ALLOWANCE_OPTIONS.coldWall),
+      warmCpu: readOptionValues(ALLOWANCE_OPTIONS.warmCpu),
+      warmWall: readOptionValues(ALLOWANCE_OPTIONS.warmWall),
+    },
     unexpected: request.arguments.filter(
       (argument, position) =>
         argument !== CALIBRATE_FLAG &&
@@ -79,20 +140,7 @@ export const createCommandLineArgumentsPort = (options: {
   read: (): Result<SpeedBaselineArguments, SpeedBaselineUsageRefusal> => {
     const joined = mapArgumentsToJoinedOptionRefusal(options);
     if (joined !== undefined) return { outcome: "failed", error: joined };
-    const revisionPosition = options.arguments.indexOf(BASE_REVISION_OPTION.name);
-    if (revisionPosition !== options.arguments.lastIndexOf(BASE_REVISION_OPTION.name)) {
-      return {
-        outcome: "failed",
-        error: createUsageRefusal({
-          detail: argumentProblemText({
-            problem: { kind: "option-repeated", option: BASE_REVISION_OPTION },
-          }),
-        }),
-      };
-    }
-    const parsed = speedBaselineOptionsSchema.safeParse(
-      mapArgumentsToGivenOptions({ ...options, revisionPosition }),
-    );
+    const parsed = speedBaselineOptionsSchema.safeParse(mapArgumentsToGivenOptions(options));
     if (!parsed.success) {
       return {
         outcome: "failed",
@@ -100,18 +148,23 @@ export const createCommandLineArgumentsPort = (options: {
       };
     }
     const repo = options.path.resolve({ path: parsed.data.repo });
-    return repo.outcome === "failed"
-      ? {
-          outcome: "failed",
-          error: createUsageRefusal({ detail: `${parsed.data.repo} cannot be resolved` }),
-        }
-      : {
-          outcome: "ok",
-          value: {
-            repo: repo.value,
-            mode: parsed.data.calibrate ? "calibrate" : "compare",
-            targetBaseRevision: parsed.data.targetBaseRevision,
-          },
-        };
+    if (repo.outcome === "failed") {
+      return {
+        outcome: "failed",
+        error: createUsageRefusal({ detail: `${parsed.data.repo} cannot be resolved` }),
+      };
+    }
+    const given = parsed.data;
+    return {
+      outcome: "ok",
+      value: {
+        repo: repo.value,
+        targetBaseRevision: given.targetBaseRevision,
+        baselineRevision: given.baselineRevision,
+        measurement: given.calibrate
+          ? { mode: "calibrate" }
+          : { mode: "compare", allowancePercents: given.allowances },
+      },
+    };
   },
 });

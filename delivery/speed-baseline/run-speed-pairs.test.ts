@@ -6,7 +6,7 @@ import { type RunSampleStage, runSpeedPairs } from "./run-speed-pairs.ts";
 import type { Leftover } from "./speed-baseline-outcome.ts";
 
 describe("runSpeedPairs", () => {
-  it("runs one sample per side per pair, in ABBA order, each with its side's install", () => {
+  it("runs one sample per side per pair, in ABBA order, each with its side's install and its side's tree", () => {
     const roots = everyOk({
       entries: [
         "/work/baseline",
@@ -28,35 +28,25 @@ describe("runSpeedPairs", () => {
         command: baselineEntry,
         resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: {
-        directory: head,
-        command: headEntry,
-        resolvedHone: "/work/head/node_modules/hone",
-      },
+      head: { directory: head, command: headEntry, resolvedHone: "/work/head/node_modules/hone" },
     };
     const runSample = vi
       .fn<RunSampleStage>()
       .mockReturnValue({ kind: "measured", times, setUpMilliseconds: 1, leftovers: [] });
 
-    runSpeedPairs({ runSample, installs, pairCount: 2 });
+    runSpeedPairs({ runSample, installs, trees: { baseline: "5d1e", head: "9a7f" }, pairCount: 2 });
 
     expect(runSample.mock.calls).toEqual([
-      [{ side: "baseline", sampleIndex: 0, install: installs.baseline }],
-      [{ side: "head", sampleIndex: 0, install: installs.head }],
-      [{ side: "head", sampleIndex: 1, install: installs.head }],
-      [{ side: "baseline", sampleIndex: 1, install: installs.baseline }],
+      [{ side: "baseline", sampleIndex: 0, install: installs.baseline, tree: "5d1e" }],
+      [{ side: "head", sampleIndex: 0, install: installs.head, tree: "9a7f" }],
+      [{ side: "head", sampleIndex: 1, install: installs.head, tree: "9a7f" }],
+      [{ side: "baseline", sampleIndex: 1, install: installs.baseline, tree: "5d1e" }],
     ]);
   });
 
   it("pairs each side's times by side, whichever side ran first, and gathers set-up times and leftovers in run order", () => {
     const roots = everyOk({
-      entries: [
-        "/work/baseline",
-        "/work/baseline/hone.js",
-        "/work/head",
-        "/work/head/hone.js",
-        "/work/head/samples/1",
-      ] as const,
+      entries: ["/b", "/b/hone.js", "/h", "/h/hone.js", "/h/s1"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
@@ -69,13 +59,9 @@ describe("runSpeedPairs", () => {
       baseline: {
         directory: baseline,
         command: baselineEntry,
-        resolvedHone: "/work/baseline/node_modules/hone",
+        resolvedHone: "/b/node_modules/hone",
       },
-      head: {
-        directory: head,
-        command: headEntry,
-        resolvedHone: "/work/head/node_modules/hone",
-      },
+      head: { directory: head, command: headEntry, resolvedHone: "/h/node_modules/hone" },
     };
     const slower = {
       cold: { cpuMicroseconds: 200, wallMilliseconds: 20 },
@@ -84,7 +70,7 @@ describe("runSpeedPairs", () => {
     const leftover: Leftover = {
       kind: "directory-unremoved",
       directory: secondSample,
-      detail: "EBUSY",
+      detail: "E",
     };
     const runSample = vi
       .fn<RunSampleStage>()
@@ -98,7 +84,12 @@ describe("runSpeedPairs", () => {
       })
       .mockReturnValueOnce({ kind: "measured", times, setUpMilliseconds: 4, leftovers: [] });
 
-    const pairs = runSpeedPairs({ runSample, installs, pairCount: 2 });
+    const pairs = runSpeedPairs({
+      runSample,
+      installs,
+      trees: { baseline: "5d1e", head: "9a7f" },
+      pairCount: 2,
+    });
 
     expect(pairs).toEqual({
       run: {
@@ -135,11 +126,7 @@ describe("runSpeedPairs", () => {
         command: baselineEntry,
         resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: {
-        directory: head,
-        command: headEntry,
-        resolvedHone: "/work/head/node_modules/hone",
-      },
+      head: { directory: head, command: headEntry, resolvedHone: "/work/head/node_modules/hone" },
     };
     const runSample = vi
       .fn<RunSampleStage>()
@@ -150,7 +137,12 @@ describe("runSpeedPairs", () => {
         leftovers: [],
       });
 
-    const pairs = runSpeedPairs({ runSample, installs, pairCount: 5 });
+    const pairs = runSpeedPairs({
+      runSample,
+      installs,
+      trees: { baseline: "5d1e", head: "9a7f" },
+      pairCount: 5,
+    });
 
     expect({ pairs, samples: runSample.mock.calls.length }).toEqual({
       pairs: {
@@ -189,11 +181,7 @@ describe("runSpeedPairs", () => {
         command: baselineEntry,
         resolvedHone: "/work/baseline/node_modules/hone",
       },
-      head: {
-        directory: head,
-        command: headEntry,
-        resolvedHone: "/work/head/node_modules/hone",
-      },
+      head: { directory: head, command: headEntry, resolvedHone: "/work/head/node_modules/hone" },
     };
     const runSample = vi.fn<RunSampleStage>().mockReturnValue({
       kind: "unprepared",
@@ -204,7 +192,12 @@ describe("runSpeedPairs", () => {
       leftovers: [],
     });
 
-    const pairs = runSpeedPairs({ runSample, installs, pairCount: 5 });
+    const pairs = runSpeedPairs({
+      runSample,
+      installs,
+      trees: { baseline: "5d1e", head: "9a7f" },
+      pairCount: 5,
+    });
 
     expect({ pairs, samples: runSample.mock.calls.length }).toEqual({
       pairs: {

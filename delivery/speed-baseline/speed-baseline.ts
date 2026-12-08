@@ -21,7 +21,11 @@ import {
 } from "./git-adapter.ts";
 import { createInstalledCommandPort } from "./installed-command-adapter.ts";
 import { createLockfilesPort } from "./lockfiles-adapter.ts";
-import { createHoneCheckPort, createSampleExecutionPort } from "./node-adapter.ts";
+import {
+  createHoneCheckPort,
+  createHoneCommandPort,
+  createSampleExecutionPort,
+} from "./node-adapter.ts";
 import {
   createHoneDependenciesPort,
   createHonePackagePort,
@@ -35,22 +39,20 @@ import { runSpeedBaseline } from "./run-speed-baseline.ts";
 import { runSpeedPairs } from "./run-speed-pairs.ts";
 import { runSpeedSample, type SampleStages } from "./run-speed-sample.ts";
 import { runTimedChecks } from "./run-timed-checks.ts";
+import { createSampleSettingsPort } from "./sample-settings-adapter.ts";
 import { removeSpeedSides } from "./speed-baseline-cleanup.ts";
-import type { SpeedBaselineConfiguration } from "./speed-baseline-configuration.ts";
 import type { SpeedBaselinePorts } from "./speed-baseline-ports.ts";
 import { createTemporaryFolderPort } from "./temporary-folder-adapter.ts";
 import { writeSample } from "./write-sample.ts";
 import { writeSideInstall } from "./write-side-install.ts";
 import { writeSideInstalls } from "./write-side-installs.ts";
+import { writeSideTree } from "./write-side-tree.ts";
+import { writeSideTrees } from "./write-side-trees.ts";
 import { writeSpeedBaselineReport } from "./write-speed-baseline-report.ts";
 import { type CleanUpPhase, writeSpeedSides } from "./write-speed-sides.ts";
 import { writeTarballs } from "./write-tarballs.ts";
 
-const SPEED_BASELINE_CONFIGURATION: SpeedBaselineConfiguration = {
-  baselineRevision: "v2.0.0-pre.4",
-  allowancePercents: { coldCpu: 6, coldWall: 6, warmCpu: 7, warmWall: 5 },
-  pairCount: 5,
-};
+const PAIR_COUNT = 5;
 
 const host = createDefaultProcessPort({});
 const path = createDefaultPathPort({});
@@ -60,6 +62,7 @@ const pnpm = {
   environment: createEnvironmentVariablePort({ processSurface: defaultRunningProcessSurface }),
 };
 const directories = createDefaultDirectoryPort({});
+const fileText = createDefaultFileTextPort({});
 const honeRoot = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),
 );
@@ -76,7 +79,7 @@ const ports: SpeedBaselinePorts = {
     bun: createBunTargetInstallPort({ bun: createDefaultExecutionPort({ policy: BUN_POLICY }) }),
     pnpm: createPnpmTargetInstallPort(pnpm),
   },
-  installedCommands: createInstalledCommandPort({ path, fileText: createDefaultFileTextPort({}) }),
+  installedCommands: createInstalledCommandPort({ path, fileText }),
   temporaryFolders: createTemporaryFolderPort({
     path,
     directories,
@@ -89,6 +92,14 @@ const ports: SpeedBaselinePorts = {
     cpuTimeReportUrl: new URL("./cpu-time-report.ts", import.meta.url).href,
   }),
   clock: createClockPort(),
+};
+
+const sideTreePorts = {
+  ...ports,
+  settings: createSampleSettingsPort({ fileText, path }),
+  honeCommands: createHoneCommandPort({
+    node: createDefaultExecutionPort({ policy: PNPM_POLICY }),
+  }),
 };
 
 const sampleStages: SampleStages = {
@@ -116,24 +127,30 @@ writeSpeedBaselineReport({
                 ...installs,
                 writeSideInstall: (side) => writeSideInstall({ ...side, ports }),
               }),
+            writeSideTrees: (sides) =>
+              writeSideTrees({
+                ...sides,
+                writeSideTree: (side) => writeSideTree({ ...side, ports: sideTreePorts }),
+              }),
             cleanUp,
           },
         }),
       measure: (request) =>
         runSpeedPairs({
           installs: request.installs,
+          trees: request.trees,
           pairCount: request.pairCount,
           runSample: (sample) =>
             runSpeedSample({
               ...sample,
               stages: sampleStages,
               repo: request.repo,
-              tree: request.tree,
+              tree: sample.tree,
               baseRevision: request.baseRevision,
             }),
         }),
       cleanUp,
     },
-    configuration: SPEED_BASELINE_CONFIGURATION,
+    pairCount: PAIR_COUNT,
   }),
 });

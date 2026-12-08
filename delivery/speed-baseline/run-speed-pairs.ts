@@ -15,11 +15,13 @@ export type RunSampleStage = (request: {
   readonly side: SpeedSide;
   readonly sampleIndex: number;
   readonly install: SideInstall;
+  readonly tree: string;
 }) => SampleRun;
 
 type PairsRequest = {
   readonly runSample: RunSampleStage;
   readonly installs: Readonly<Record<SpeedSide, SideInstall>>;
+  readonly trees: Readonly<Record<SpeedSide, string>>;
   readonly pairCount: number;
 };
 
@@ -36,6 +38,7 @@ const runSide = (
     side: request.side,
     sampleIndex: request.pairIndex,
     install: request.installs[request.side],
+    tree: request.trees[request.side],
   });
 
 const mapSampleRunsToPair = (request: {

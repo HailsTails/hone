@@ -4,11 +4,13 @@ import type { BaselineCheckoutFailure, BaselineRemovalFailure } from "./baseline
 import type { CommandFailure } from "./command-failure.ts";
 import type { DirectoryRemovalFailure } from "./directory-removal-port.ts";
 import type { HoneCheckFailure } from "./hone-check-port.ts";
+import type { HoneCommandFailure } from "./hone-command-port.ts";
 import type { HoneDependenciesFailure } from "./hone-dependencies-port.ts";
 import type { HoneInstallFailure } from "./hone-install-check.ts";
 import type { HonePackageFailure } from "./hone-package-port.ts";
 import type { InstalledCommandFailure } from "./installed-command-port.ts";
 import type { LockfilesFailure } from "./lockfiles-port.ts";
+import type { SampleSettingsFailure } from "./sample-settings-port.ts";
 import type {
   Leftover,
   PreparationFailure,
@@ -157,6 +159,20 @@ const mapSampleFailureToText = (request: {
   }
 };
 
+const mapSideRecordsFailureToText = (request: {
+  readonly failure: SampleSettingsFailure | HoneCommandFailure;
+}): string => {
+  const { failure } = request;
+  switch (failure.kind) {
+    case "sample-settings-unread":
+      return `the side's sample settings ${failure.path} could not be read: ${failure.detail}`;
+    case "sample-settings-unwritten":
+      return `the sample settings could not be written to ${failure.path}: ${failure.detail}`;
+    case "hone-command-failed":
+      return `the side's hone ${failure.subcommand} failed on its install: ${mapCommandFailureToText(failure)}`;
+  }
+};
+
 const mapPreparationFailureToText = (request: {
   readonly failure: PreparationFailure | Leftover;
 }): string => {
@@ -195,6 +211,10 @@ const mapPreparationFailureToText = (request: {
     case "temporary-folder-unresolved":
     case "directory-unremoved":
       return mapSampleFailureToText({ failure });
+    case "sample-settings-unread":
+    case "sample-settings-unwritten":
+    case "hone-command-failed":
+      return mapSideRecordsFailureToText({ failure });
   }
 };
 const mapRefusalToText = (request: { readonly refusal: PreparationRefusal }): string =>
@@ -250,7 +270,7 @@ const mapRunsToText = (request: {
   }
   const lines = `${mapSideRunToText({ side: "head", run: head, repo: request.repo })}${mapSideRunToText({ side: "baseline", run: baseline, repo: request.repo })}`;
   return baseline.outcome === "failed" && head.outcome === "ok"
-    ? `${lines}re-pin the baseline\n`
+    ? `${lines}the baseline fails on the sample where the head passes\n`
     : lines;
 };
 
@@ -278,7 +298,7 @@ export const mapSpeedBaselineOutcomeToReport = (request: {
       return {
         out: "",
         error: `${mapRunsToText(outcome)}${mapLeftoversToText(outcome)}`,
-        exitCode: outcome.runs.baseline.outcome === "ok" ? EXIT_CODES.fail : EXIT_CODES.unmeasured,
+        exitCode: EXIT_CODES.unmeasured,
       };
     case "compared":
       return {
