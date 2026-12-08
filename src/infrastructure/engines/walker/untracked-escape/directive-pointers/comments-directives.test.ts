@@ -9,9 +9,11 @@ import type {
   CheckBinding,
 } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
+import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
+import { createParsePort } from "../../runner/toolchain/typescript-toolchain.ts";
 import { check } from "./comments-directives.ts";
 
 const FILE = "src/annotations.ts";
@@ -101,7 +103,10 @@ describe("CD-5 existing annotation capability", () => {
     assert(selected.value.kind === "syntax");
     const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
-      .mockReturnValue({ line: 7, column: 2 });
+      .mockReturnValueOnce({ line: 1, column: 2 })
+      .mockReturnValueOnce({ line: 2, column: 2 })
+      .mockReturnValueOnce({ line: 3, column: 2 })
+      .mockReturnValueOnce({ line: 4, column: 2 });
     const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
       createAnchor,
@@ -118,14 +123,14 @@ describe("CD-5 existing annotation capability", () => {
     const finished = prepared.value.readHits();
 
     expect(hits).toEqual([
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: "// TODO first" },
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: "// TODO second" },
+      { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet: "// TODO first" },
+      { check: ADDRESS, anchor: { line: 4, column: 2 }, snippet: "// TODO second" },
       {
         check: ADDRESS,
-        anchor: { line: 7, column: 2 },
+        anchor: { line: 2, column: 2 },
         snippet: "// biome-ignore lint/example: rationale",
       },
-      { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: "// @ts-expect-error missing" },
+      { check: ADDRESS, anchor: { line: 1, column: 2 }, snippet: "// @ts-expect-error missing" },
     ]);
     expect(createAnchor.mock.calls).toEqual([
       [{ position: 0 }],
@@ -178,19 +183,18 @@ describe("CD-5 existing annotation capability", () => {
     expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 0 });
   });
 
-  it.each([
-    { name: "a plain string literal", source: "const note = '// TODO later';\n" },
-    {
-      name: "a line of template literal text",
-      source: "const note = `\nfirst line\n// TODO later\n`;\n",
-    },
-  ])("does not report a task annotation inside $name", ({ source }) => {
+  it("reports one task annotation per line for each selected check", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const teamAddress: CheckAddressText = "team-escape#directive-pointers";
+    const source = "/* // TODO first */ // TODO second\n// TODO third\n";
     const prepared = check.createCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [
+        { ...CLAUSE, edition: firstEdition.value },
+        { ...CLAUSE, address: teamAddress, edition: firstEdition.value },
+      ],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -201,14 +205,37 @@ describe("CD-5 existing annotation capability", () => {
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
+    const createAnchor = vi
+      .fn<(request: { readonly position: number }) => Anchor>()
+      .mockReturnValueOnce({ line: 1, column: 0 })
+      .mockReturnValueOnce({ line: 1, column: 0 })
+      .mockReturnValueOnce({ line: 2, column: 0 });
     const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      createAnchor: () => ({ line: 7, column: 2 }),
+      createAnchor,
     });
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
+    readComment({ range: { kind: BLOCK_COMMENT, pos: 0, end: 19 } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 20, end: 34 } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 35, end: 48 } });
     const hits = observers.readHits();
 
-    expect(hits).toEqual([]);
+    expect(hits).toEqual([
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet: "/* // TODO first */ // TODO second",
+      },
+      {
+        check: teamAddress,
+        anchor: { line: 1, column: 0 },
+        snippet: "/* // TODO first */ // TODO second",
+      },
+      { check: ADDRESS, anchor: { line: 2, column: 0 }, snippet: "// TODO third" },
+      { check: teamAddress, anchor: { line: 2, column: 0 }, snippet: "// TODO third" },
+    ]);
   });
 
   it("leaves ordinary comments and directive lookalikes in strings alone", () => {
@@ -241,6 +268,48 @@ describe("CD-5 existing annotation capability", () => {
     const hits = observers.readHits();
 
     expect(hits).toEqual([]);
+  });
+});
+
+describe("Walker comment discovery for TODO annotations", () => {
+  it.each([
+    {
+      name: "does not report a task annotation inside a plain string literal",
+      source: "const note = '// TODO later';\n// TODO real\n",
+      hits: [
+        { check: ADDRESS, file: FILE, anchor: { line: 2, column: 0 }, snippet: "// TODO real" },
+      ],
+    },
+    {
+      name: "does not report a task annotation inside a line of template literal text",
+      source: "const note = `\nfirst line\n// TODO later\n`;\n// TODO real\n",
+      hits: [
+        { check: ADDRESS, file: FILE, anchor: { line: 5, column: 0 }, snippet: "// TODO real" },
+      ],
+    },
+  ])("$name", ({ source, hits }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const bindings = [{ ...CLAUSE, edition: firstEdition.value }];
+    const prepared = check.createCheck({
+      bindings,
+      repository: { ...REPOSITORY, files: [filePath.value] },
+      syntaxApi: typescript,
+    });
+    assert(prepared.outcome === "ok");
+    const parse = createParsePort({ syntaxApi: typescript });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [{ modulePath: "comments-directives.ts", bindings, check: prepared.value }],
+      parse,
+      escapes: [],
+    });
+
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual(hits);
   });
 });
 
