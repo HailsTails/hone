@@ -152,24 +152,30 @@ describe("publishedDeclarationText, over declaration text parsed and printed wit
     });
   });
 
-  it("refuses a type query of a local value dropped from its declaration file", () => {
+  it("refuses direct and qualified type queries of a dropped local value", () => {
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
+    const namesDroppedValue = expect.stringMatching(
+      /^src\/settings\/conventions\.d\.ts: .*LAYER_ROLES/u,
+    );
 
     const declarationText = publishedDeclarationText({
       syntaxApi,
       path: "src/settings/conventions.d.ts",
       role: "internal",
-      text: 'export declare const LAYER_ROLES: readonly ["domain", "application"];\nexport type LayerRole = (typeof LAYER_ROLES)[number];\n',
+      text:
+        'export declare const LAYER_ROLES: readonly ["domain", "application"];\n' +
+        "export type LayerRole = (typeof LAYER_ROLES)[number];\n" +
+        "export type LayerRoleCount = typeof LAYER_ROLES.length;\n",
     });
 
     expect(declarationText).toMatchObject({
       text: "export {};\n",
-      refusals: [expect.stringMatching(/^src\/settings\/conventions\.d\.ts: .*LAYER_ROLES/u)],
+      refusals: [namesDroppedValue, namesDroppedValue],
     });
   });
 
-  it("publishes a closed union after dropping the original value", () => {
+  it("publishes a closed union and a query of a same-named parameter", () => {
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
 
@@ -177,11 +183,16 @@ describe("publishedDeclarationText, over declaration text parsed and printed wit
       syntaxApi,
       path: "src/settings/conventions.d.ts",
       role: "internal",
-      text: 'export declare const LAYER_ROLES: readonly ["domain", "application"];\nexport type LayerRole = "domain" | "application";\n',
+      text:
+        'export declare const LAYER_ROLES: readonly ["domain", "application"];\n' +
+        'export type LayerRole = "domain" | "application";\n' +
+        "declare function useRole(LAYER_ROLES: LayerRole): typeof LAYER_ROLES;\n",
     });
 
     expect(declarationText).toEqual({
-      text: 'export type LayerRole = "domain" | "application";\n',
+      text:
+        'export type LayerRole = "domain" | "application";\n' +
+        "declare function useRole(LAYER_ROLES: LayerRole): typeof LAYER_ROLES;\n",
       refusals: [],
     });
   });
