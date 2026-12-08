@@ -63,6 +63,8 @@ const RUN = {
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  generated: [],
+  uncheckedPaths: [],
 } satisfies Omit<
   NamedEngineRunRequest,
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
@@ -253,6 +255,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -321,6 +324,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -378,6 +382,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -425,6 +430,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -472,6 +478,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -505,6 +512,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha.value],
       trackedPaths: [alpha.value],
+      uncheckedPaths: [],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
@@ -514,6 +522,7 @@ describe("createWalkerRunner run", () => {
         integrationSuffixes: ["integration"],
       },
       layers: [],
+      generated: [],
       bindings: [firstClause],
     });
 
@@ -530,21 +539,25 @@ describe("createWalkerRunner run", () => {
     );
   });
 
-  it("hands the run's declared layers to a piece whose check reads them, and none to one that does not", async () => {
+  it("hands the run's declared layers and generated files to a piece whose check reads them, and none to one that does not", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const paths = everyOk({ entries: [ALPHA, "src/domain"] as const, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: [ALPHA, "src/domain", "delivery/proof.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
-    const [alpha, domainFolder] = paths.value;
+    const [alpha, domainFolder, proof] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domainFolder], reaches: [] },
     ];
+    const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
     const reading = {
       ...clauseFor({ address: FIRST, module: "reading.ts", edition: firstEdition.value }),
-      conventions: ["layers"],
+      conventions: ["generated", "layers"],
     } satisfies CheckBinding;
     const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
     const prepare = skippingPrepare();
@@ -558,18 +571,24 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha],
+      uncheckedPaths: [proof],
       layers,
+      generated,
       bindings: [reading, other],
     });
 
     expect(report.outcome).toBe("ok");
     expect(prepare).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ bindings: [reading], layers }),
+      expect.objectContaining({ bindings: [reading], layers, uncheckedFiles: [proof], generated }),
     );
     expect(prepare).toHaveBeenNthCalledWith(
       2,
       expect.not.objectContaining({ layers: expect.anything() }),
+    );
+    expect(prepare).toHaveBeenNthCalledWith(
+      2,
+      expect.not.objectContaining({ generated: expect.anything() }),
     );
   });
 
@@ -593,6 +612,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      uncheckedPaths: [],
       bindings: [
         clauseFor({ address: FIRST, module: "../escape.ts", edition: firstEdition.value }),
       ],
@@ -641,6 +661,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -691,6 +712,7 @@ describe("createWalkerRunner run", () => {
       installRoot,
       files: [alpha],
       trackedPaths: [alpha, config],
+      uncheckedPaths: [],
       bindings: [firstClause, secondClause],
     });
 
@@ -772,6 +794,7 @@ const runDirectiveRepository = (request: {
     installRoot: request.installRoot,
     files: [alpha, beta, skipped],
     trackedPaths: [alpha, beta, skipped, config],
+    uncheckedPaths: [],
     bindings: request.bindings,
   });
 };
@@ -1059,6 +1082,36 @@ describe("createWalkerRunner conform", () => {
         repository: expect.objectContaining({ disk: expect.objectContaining({ root: CASE_ROOT }) }),
       }),
     );
+  });
+
+  it("hands a case's declared layers to a piece that reads them", async () => {
+    const configPath = createRepoPath(CONFIG);
+    assert(configPath.outcome === "ok");
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const layers: readonly Layer[] = [
+      { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
+    ];
+    const prepare = skippingPrepare();
+
+    await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { prepare } }),
+    }).conform({
+      binding: { ...firstClause, conventions: ["layers"] },
+      cases: [
+        { name: "config", fileName: configPath.value, source: "{}", expectedLines: [], layers },
+      ],
+    });
+
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ layers }));
   });
 
   it("prepares each case with the default test files, which count only .test files", async () => {

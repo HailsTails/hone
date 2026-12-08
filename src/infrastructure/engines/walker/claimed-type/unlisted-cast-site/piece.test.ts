@@ -76,12 +76,14 @@ const runCastFreeRepository = (request: {
     installRoot: request.installRoot,
     files: [request.testFile, request.generatedFile],
     trackedPaths: [request.testFile, request.generatedFile],
+    uncheckedPaths: [],
     bindings: [request.binding],
     answered: [],
     declaredConfigRoots: [],
     declaredConfigLookup: undefined,
     testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     layers: [],
+    generated: [],
   });
 
 const expectationOn = (request: { readonly line: number; readonly text: string }) => ({

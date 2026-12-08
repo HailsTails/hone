@@ -1,0 +1,426 @@
+{
+  "flag": [
+    {
+      "name": "domain imports infrastructure",
+      "fileName": "src/domain/order.ts",
+      "source": "import { readOrders } from \"../infrastructure/orders-file.ts\";\n\nexport const orders = readOrders;\n",
+      "expectedLines": [1],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    },
+    {
+      "name": "a type-only import of an outer layer",
+      "fileName": "src/domain/order.ts",
+      "source": "import type { OrdersFile } from \"../infrastructure/orders-file.ts\";\n\nexport type Orders = OrdersFile;\n",
+      "expectedLines": [1],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    },
+    {
+      "name": "re-export from an outer layer",
+      "fileName": "src/application/ports/orders-port.ts",
+      "source": "export { readOrders } from \"../../infrastructure/orders-file.ts\";\n",
+      "expectedLines": [1],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    },
+    {
+      "name": "dynamic import and require of an outer layer",
+      "fileName": "src/application/place-order.ts",
+      "source": "export const load = () => import(\"../infrastructure/orders-file.ts\");\nexport const loaded = require(\"../operations/check.ts\");\n",
+      "expectedLines": [1, 2],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    },
+    {
+      "name": "an import type in a type position",
+      "fileName": "src/domain/order.ts",
+      "source": "export type Orders = import(\"../application/place-order.ts\").Placed;\n",
+      "expectedLines": [1],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    },
+    {
+      "name": "an adapter importing a sibling its reaches leave out",
+      "fileName": "src/infrastructure/orders-file.ts",
+      "source": "import { placeOrder } from \"../application/place-order.ts\";\n\nexport const place = placeOrder;\n",
+      "expectedLines": [1],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    },
+    {
+      "name": "an operation importing the adapters",
+      "fileName": "src/operations/check.ts",
+      "source": "import { readOrders } from \"../infrastructure/orders-file.ts\";\n\nexport const check = readOrders;\n",
+      "expectedLines": [1],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    }
+  ],
+  "allow": [
+    {
+      "name": "application imports domain and ports",
+      "fileName": "src/application/place-order.ts",
+      "source": "import type { Order } from \"../domain/order.ts\";\nimport type { OrdersPort } from \"./ports/orders-port.ts\";\n\nexport type Placed = { readonly order: Order; readonly port: OrdersPort };\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    },
+    {
+      "name": "an import within one layer",
+      "fileName": "src/domain/order.ts",
+      "source": "import { createLine } from \"./line.ts\";\n\nexport const line = createLine;\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    },
+    {
+      "name": "an adapter importing the ports it reaches",
+      "fileName": "src/infrastructure/orders-file.ts",
+      "source": "import type { OrdersPort } from \"../application/ports/orders-port.ts\";\n\nexport type File = OrdersPort;\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    },
+    {
+      "name": "an outside package import",
+      "fileName": "src/domain/order.ts",
+      "source": "import { z } from \"zod\";\n\nexport const schema = z.string();\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    },
+    {
+      "name": "a file in no layer",
+      "fileName": "scripts/seed.ts",
+      "source": "import { readOrders } from \"../src/infrastructure/orders-file.ts\";\n\nexport const seed = readOrders;\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ]
+    }
+  ]
+}

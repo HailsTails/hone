@@ -54,7 +54,7 @@ const INPUT = {
   moduleExtension: ".ts",
   path: { join: vi.fn() },
   modules: { load: vi.fn() },
-  tree: { tracked: [], declaredConfigRoots: [] },
+  tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
   settingsPath: "hone.config.json",
   sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
   readPiece: vi.fn(),
@@ -220,9 +220,20 @@ const WALKER_JUDGED_LOOP = {
   engines: [{ name: "walker" }],
 };
 
-const ESLINT_JUDGED_RUN = {
+const EMPTY_TREE_RUN = {
   files: [],
   trackedPaths: [],
+  uncheckedPaths: [],
+  answered: [],
+  declaredConfigRoots: [],
+  declaredConfigLookup: undefined,
+  testFiles: DEFAULT_TEST_FILES,
+  layers: [],
+  generated: [],
+} satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot" | "checks">;
+
+const ESLINT_JUDGED_RUN = {
+  ...EMPTY_TREE_RUN,
   checks: [
     {
       name: "loops",
@@ -230,11 +241,6 @@ const ESLINT_JUDGED_RUN = {
       engines: [{ name: "eslint" }],
     },
   ],
-  answered: [],
-  declaredConfigRoots: [],
-  declaredConfigLookup: undefined,
-  testFiles: DEFAULT_TEST_FILES,
-  layers: [],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
 
 describe("createNamedVersionOneEnginePass", () => {
@@ -303,16 +309,11 @@ describe("createNamedVersionOneEnginePass", () => {
     });
     expect(load).toHaveBeenCalledExactlyOnceWith({ ...WALKER_LOCATION, installRoot });
     expect(run).toHaveBeenCalledExactlyOnceWith({
+      ...EMPTY_TREE_RUN,
       repoRoot,
       installRoot,
-      files: [],
-      trackedPaths: [],
       bindings: [loopBinding],
       checks: [WALKER_JUDGED_LOOP],
-      answered: [],
-      declaredConfigRoots: [],
-      testFiles: DEFAULT_TEST_FILES,
-      layers: [],
     });
     expect(measureVersionOne).not.toHaveBeenCalled();
   });
@@ -344,7 +345,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...INPUT,
       repoRoot,
       installRoot,
-      tree: { tracked: [source, declaration], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [source, declaration], declaredConfigRoots: [] },
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
       sources: {
         ...INPUT.sources,
@@ -363,12 +364,14 @@ describe("createNamedVersionOneEnginePass", () => {
       installRoot,
       files: [source],
       trackedPaths: [source],
+      uncheckedPaths: [],
       bindings: [loopBinding],
       checks: [WALKER_JUDGED_LOOP],
       answered: [],
       declaredConfigRoots: [],
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
+      generated: [],
     });
   });
 
@@ -415,10 +418,9 @@ describe("createNamedVersionOneEnginePass", () => {
     await pass.findingsFor({ records: [] });
 
     expect(run).toHaveBeenCalledExactlyOnceWith({
+      ...EMPTY_TREE_RUN,
       repoRoot,
       installRoot,
-      files: [],
-      trackedPaths: [],
       bindings: [loopBinding],
       checks: [
         WALKER_JUDGED_LOOP,
@@ -428,10 +430,6 @@ describe("createNamedVersionOneEnginePass", () => {
           engines: [{ name: "walker" }],
         },
       ],
-      answered: [],
-      declaredConfigRoots: [],
-      testFiles: DEFAULT_TEST_FILES,
-      layers: [],
     });
   });
 

@@ -433,7 +433,7 @@ describe("mapEngineStageToEnginesRequest", () => {
           },
         ],
       },
-      tree: { tracked: [], declaredConfigRoots: [] },
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       checks: [
         {
           name: "clock-sources",
@@ -514,7 +514,7 @@ describe("createVersionTwoStages", () => {
         conventions: DEFAULT_CONVENTIONS,
       },
       records: { records: [] },
-      tree: { tracked: [repoPathOf("src/clock.ts")], declaredConfigRoots: [] },
+      tree: { tracked: [repoPathOf("src/clock.ts")], unchecked: [], declaredConfigRoots: [] },
       checks: [{ name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] }],
     });
 
@@ -926,7 +926,7 @@ describe("createChildMeasuredStagesOver", () => {
     const runs = await stages.engines({
       settings: SETTINGS,
       records: { records: [] },
-      tree: { tracked: [], declaredConfigRoots: [] },
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       checks: [],
     });
 

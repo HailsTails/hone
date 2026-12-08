@@ -41,9 +41,8 @@ describe("an engines stage measured in a child process", () => {
     fileText.write({ path: `${repo}/a.ts`, text: "export const a = (b: string[]) => b[0]!;\n" });
     await runToolCommand({ process: cli, moduleUrl: import.meta.resolve("../../src/hone.ts") });
     commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
-    const path = createDefaultPathPort({});
     const execution = createDefaultMeasurementExecutionPort();
-    const located = { installRoot, repoRoot: repo, path };
+    const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}) };
     const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
 
     const tree = {
@@ -54,6 +53,7 @@ describe("an engines stage measured in a child process", () => {
         repoPathOf("hone.eslint.d.mts"),
         repoPathOf("hone.eslint.mjs"),
       ],
+      unchecked: [],
       declaredConfigRoots: [],
     };
 
@@ -100,13 +100,13 @@ describe("an engines stage measured in a child process", () => {
     fileText.write({ path: `${repo}/a.ts`, text: "export const a = (b: string[]) => b[0]!;\n" });
     await runToolCommand({ process: cli, moduleUrl: import.meta.resolve("../../src/hone.ts") });
     commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
-    const path = createDefaultPathPort({});
     const execution = createDefaultMeasurementExecutionPort();
-    const located = { installRoot, repoRoot: repo, path };
+    const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}) };
     const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
 
     const measured = await engines({
       tree: {
+        unchecked: [],
         tracked: [
           repoPathOf("a.ts"),
           repoPathOf("eslint.config.mjs"),

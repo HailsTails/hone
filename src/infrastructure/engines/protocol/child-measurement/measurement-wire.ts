@@ -42,6 +42,7 @@ export const isMeasurementArgumentsSchemaEqual: Equal<
 
 const checkedTreeSchema = z.strictObject({
   tracked: z.array(repoPathSchema).readonly(),
+  unchecked: z.array(repoPathSchema).readonly(),
   declaredConfigRoots: z.array(repoPathSchema).readonly(),
 });
 

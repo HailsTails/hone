@@ -109,7 +109,7 @@ const tagProblemIn = (request: {
     : `shared example ${untagged.name} requires a check tag`;
 };
 
-const examplesForCheck = (request: {
+const mapDocumentToCheckExamples = (request: {
   readonly check: string;
   readonly piece: NamedPiece;
   readonly document: ExamplesDocument;
@@ -134,15 +134,21 @@ const examplesForCheck = (request: {
   const unsupported = selected.find(
     ({ edition }) => edition !== undefined && !declared.includes(edition),
   );
-  return unsupported === undefined
+  if (unsupported !== undefined) {
+    return malformed({
+      path,
+      detail: `example ${unsupported.name} selects edition ${unsupported.edition} outside the declaration`,
+    });
+  }
+  const unread = request.piece.conventions.includes("layers")
+    ? undefined
+    : selected.find(({ layers }) => layers !== undefined);
+  return unread === undefined
     ? {
         outcome: "ok",
         value: { piece: mapNamedPieceToCheckPiece(request.piece), examples: selected },
       }
-    : malformed({
-        path,
-        detail: `example ${unsupported.name} selects edition ${unsupported.edition} outside the declaration`,
-      });
+    : malformed({ path, detail: `example ${unread.name} declares layers its check does not read` });
 };
 
 const readExamples = (
@@ -166,7 +172,7 @@ const readExamples = (
   });
   return document.outcome === "failed"
     ? document
-    : examplesForCheck({
+    : mapDocumentToCheckExamples({
         check: request.check,
         piece: piece.value,
         document: document.value,

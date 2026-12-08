@@ -25,7 +25,7 @@ import { mapRequestToJudgedRequest } from "./judged-request.ts";
 export type EngineSettings = {
   readonly selection: { readonly selected: readonly { readonly binding: CheckBinding }[] };
   readonly eslintConfigLookup: EslintConfigLookupChoice;
-  readonly conventions: Pick<Conventions, "testFiles" | "layers">;
+  readonly conventions: Pick<Conventions, "testFiles" | "layers" | "generated">;
 };
 
 type EnginesRequest = Omit<RunnerLocation, "mechanism"> & {
@@ -51,6 +51,7 @@ export const mapEnginesRequestToRunRequest = (
   installRoot: request.installRoot,
   files: typescriptFilesOf({ tracked: request.tree.tracked }),
   trackedPaths: request.tree.tracked,
+  uncheckedPaths: request.tree.unchecked,
   bindings: request.settings.selection.selected.map(({ binding }) => binding),
   checks: request.checks,
   answered: request.answered,
@@ -61,6 +62,7 @@ export const mapEnginesRequestToRunRequest = (
       : undefined,
   testFiles: request.settings.conventions.testFiles,
   layers: request.settings.conventions.layers,
+  generated: request.settings.conventions.generated,
 });
 
 type CallEngine<Value> = {

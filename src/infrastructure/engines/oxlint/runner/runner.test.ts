@@ -68,6 +68,8 @@ const PLAIN_RUN_REQUEST = {
   declaredConfigLookup: undefined,
   testFiles: DEFAULT_TEST_FILES,
   layers: [],
+  generated: [],
+  uncheckedPaths: [],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths" | "repoRoot">;
 
 const INCLUDED_WITH_ONE_SITE = {
@@ -100,11 +102,13 @@ describe("createOxlintRunner", () => {
       installRoot: INSTALL_ROOT,
       files: [file.value],
       trackedPaths: [file.value],
+      uncheckedPaths: [],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
+      generated: [],
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
@@ -198,11 +202,13 @@ describe("createOxlintRunner", () => {
       installRoot: INSTALL_ROOT,
       files: [file.value],
       trackedPaths: [packageFile.value, file.value, config.value],
+      uncheckedPaths: [],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
+      generated: [],
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
@@ -335,6 +341,7 @@ describe("createOxlintRunner", () => {
       repoRoot: repoRoot.value,
       files: [file.value],
       trackedPaths: [config.value, file.value],
+      uncheckedPaths: [],
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
@@ -445,6 +452,7 @@ describe("createOxlintRunner", () => {
       repoRoot: repoRoot.value,
       files: [file.value],
       trackedPaths: [config.value, file.value],
+      uncheckedPaths: [],
       bindings: [{ ...NAMING_BINDING, edition: firstEdition.value }],
     };
     const plan = createProjectionPlan(request);
@@ -574,11 +582,13 @@ describe("createOxlintRunner", () => {
       installRoot: INSTALL_ROOT,
       files: [file.value],
       trackedPaths: [config.value, file.value],
+      uncheckedPaths: [],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
+      generated: [],
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },

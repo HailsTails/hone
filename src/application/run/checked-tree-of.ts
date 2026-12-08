@@ -66,7 +66,15 @@ export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading
     ? {
         outcome: "ok",
         value: {
-          tree: { tracked, declaredConfigRoots },
+          tree: {
+            tracked,
+            unchecked: listed.value.filter(
+              (trackedPath) =>
+                exclusionOf({ path: trackedPath, excluded: request.excluded }) === "excluded" ||
+                exclusionOf({ path: trackedPath, excluded: nestedRepositories }) === "excluded",
+            ),
+            declaredConfigRoots,
+          },
           unmatchedExcludes: createUnmatchedExcludes({
             excluded: request.excluded,
             tracked: listed.value,

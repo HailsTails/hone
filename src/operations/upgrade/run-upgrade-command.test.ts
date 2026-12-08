@@ -216,7 +216,7 @@ const UNMATCHED_EXCLUDE_REACH = {
     tree: () => ({
       outcome: "ok",
       value: {
-        tree: { tracked: [], declaredConfigRoots: [] },
+        tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [repoPathOf("dist")],
         nestedRepositories: [],
       },

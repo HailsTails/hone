@@ -266,6 +266,8 @@ const CHECKS_RUN = {
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  generated: [],
+  uncheckedPaths: [],
 } satisfies Omit<NamedEngineRunRequest, "repoRoot" | "installRoot">;
 
 const CHECKS_REPORT: NamedChecksRunReport = {

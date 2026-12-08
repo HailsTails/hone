@@ -130,6 +130,8 @@ const REQUEST = {
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  generated: [],
+  uncheckedPaths: [],
 } satisfies Omit<
   NamedEngineRunRequest,
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
@@ -146,6 +148,7 @@ const createRequest = (paths: {
   installRoot: paths.installRoot,
   files: [paths.file],
   trackedPaths: [paths.file, paths.config],
+  uncheckedPaths: [],
 });
 
 const MEASURED_REPORT = {
@@ -738,13 +741,10 @@ describe("mapReportToEngineRun", () => {
     const requested: NamedEngineRunRequest = {
       repoRoot: repo,
       installRoot: install,
+      ...REQUEST,
       files: [file.value],
       trackedPaths: [file.value],
-      answered: [],
-      declaredConfigRoots: [],
-      declaredConfigLookup: undefined,
-      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-      layers: [],
+      uncheckedPaths: [],
       bindings: [],
     };
 

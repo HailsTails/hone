@@ -14,6 +14,7 @@ import type { EngineCheck, NamedEngineRun } from "../../ports/engine/engine-run.
 import type { PathPort } from "../../ports/host/path-port.ts";
 import {
   mapEnginesRequestToRunRequest,
+  type NamedEnginesRequest,
   type RunLoadedEngine,
   runLoadedEngine,
   runNamedEngines,
@@ -66,6 +67,20 @@ const EMPTY_RUN: NamedEngineRun = {
   measured: [],
 };
 
+const TYPESCRIPT_RUN_INPUTS = {
+  moduleExtension: ".ts",
+  path: { join: vi.fn<PathPort["join"]>() },
+  modules: { load: vi.fn() },
+  checks: [CHECK],
+  answered: [],
+} satisfies Partial<NamedEnginesRequest>;
+
+const DETECTED_MJS_SETTINGS = {
+  eslintConfigLookup: { lookup: "detected" },
+  eslintProjectionKind: "mjs",
+  conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+} as const;
+
 describe("mapEnginesRequestToRunRequest", () => {
   it("judges the TypeScript among the tracked files, leaving the config lookup to the engine when none is declared", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
@@ -75,11 +90,11 @@ describe("mapEnginesRequestToRunRequest", () => {
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { tracked: [TYPESCRIPT, MANIFEST], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [TYPESCRIPT, MANIFEST], declaredConfigRoots: [] },
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
       },
       checks: [CHECK],
       answered: [],
@@ -90,6 +105,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       installRoot: install,
       files: [TYPESCRIPT],
       trackedPaths: [TYPESCRIPT, MANIFEST],
+      uncheckedPaths: [],
       checks: [CHECK],
       bindings: [],
       answered: [],
@@ -97,6 +113,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      generated: [],
     });
   });
 
@@ -108,11 +125,11 @@ describe("mapEnginesRequestToRunRequest", () => {
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { tracked: [], declaredConfigRoots: [] },
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
       },
       checks: [],
       answered: [],
@@ -123,6 +140,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       installRoot: install,
       files: [],
       trackedPaths: [],
+      uncheckedPaths: [],
       checks: [],
       bindings: [],
       answered: [],
@@ -130,10 +148,33 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigLookup: "nearest-to-file",
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      generated: [],
     });
   });
 
-  it("passes on the selected bindings, the declared test files, layers and config roots", () => {
+  it("passes on the tracked files that exclude leaves out", () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repo, install] = roots.value;
+    const proof = repoPathOf("delivery/proof.ts");
+
+    const mapped = mapEnginesRequestToRunRequest({
+      repoRoot: repo,
+      installRoot: install,
+      tree: { tracked: [TYPESCRIPT], unchecked: [proof], declaredConfigRoots: [] },
+      settings: {
+        selection: { selected: [] },
+        eslintConfigLookup: { lookup: "detected" },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+      },
+      checks: [],
+      answered: [],
+    });
+
+    expect(mapped).toMatchObject({ trackedPaths: [TYPESCRIPT], uncheckedPaths: [proof] });
+  });
+
+  it("passes on the selected bindings, the declared test files, layers, generated files and config roots", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, install] = roots.value;
@@ -148,11 +189,13 @@ describe("mapEnginesRequestToRunRequest", () => {
       reaches: [],
     };
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const appRoot = repoPathOf("packages/app");
+    const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
 
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { tracked: [], declaredConfigRoots: [repoPathOf("packages/app")] },
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [appRoot] },
       settings: {
         selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
@@ -163,6 +206,7 @@ describe("mapEnginesRequestToRunRequest", () => {
             integrationSuffixes: ["integration"],
           },
           layers: [domain],
+          generated,
         },
       },
       checks: [],
@@ -174,10 +218,11 @@ describe("mapEnginesRequestToRunRequest", () => {
       installRoot: install,
       files: [],
       trackedPaths: [],
+      uncheckedPaths: [],
       checks: [],
       bindings: [binding],
       answered: [],
-      declaredConfigRoots: [repoPathOf("packages/app")],
+      declaredConfigRoots: [appRoot],
       declaredConfigLookup: undefined,
       testFiles: {
         suffixes: ["spec"],
@@ -185,6 +230,7 @@ describe("mapEnginesRequestToRunRequest", () => {
         integrationSuffixes: ["integration"],
       },
       layers: [domain],
+      generated,
     });
   });
 });
@@ -226,17 +272,14 @@ describe("runNamedEngines", () => {
             integrationSuffixes: ["integration"],
           },
           layers: [],
+          generated: [],
         },
       },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: { load },
-      checks: [CHECK],
-      answered: [],
-      tree: { tracked: [TYPESCRIPT, MANIFEST], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [TYPESCRIPT, MANIFEST], declaredConfigRoots: [] },
     });
 
     expect(load).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ mechanism }));
@@ -287,17 +330,13 @@ describe("runNamedEngines", () => {
         },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
       },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: { load },
-      checks: [CHECK],
-      answered: [],
-      tree: { tracked: [TYPESCRIPT, written, removed], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [TYPESCRIPT, written, removed], declaredConfigRoots: [] },
     });
 
     expect(run.mock.calls).toMatchObject([
@@ -335,17 +374,14 @@ describe("runNamedEngines", () => {
         conventions: {
           testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
           layers: [],
+          generated: [],
         },
       },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: { load },
-      checks: [CHECK],
-      answered: [],
-      tree: { tracked: [TYPESCRIPT], declaredConfigRoots: [] },
+      tree: { tracked: [TYPESCRIPT], unchecked: [], declaredConfigRoots: [] },
     });
 
     expect(outcome).toEqual(failure);
@@ -393,17 +429,14 @@ describe("runNamedEngines", () => {
             integrationSuffixes: ["integration"],
           },
           layers: [],
+          generated: [],
         },
       },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: { load },
-      checks: [CHECK],
-      answered: [],
-      tree: { tracked: [TYPESCRIPT], declaredConfigRoots: [] },
+      tree: { tracked: [TYPESCRIPT], unchecked: [], declaredConfigRoots: [] },
     });
 
     expect(report).toEqual({ outcome: "ok", value: [measured] });
@@ -437,23 +470,14 @@ describe("runProjectedEngines", () => {
     });
 
     const measured = await runProjectedEngines({
-      settings: {
-        selection: { selected: [{ binding: eslintBinding }] },
-        eslintConfigLookup: { lookup: "detected" },
-        eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
-      },
+      settings: { ...DETECTED_MJS_SETTINGS, selection: { selected: [{ binding: eslintBinding }] } },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: {
         load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({ outcome: "ok", value: loaded }),
       },
-      checks: [CHECK],
-      answered: [],
-      tree: { tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
       runEngine,
     });
 
@@ -489,23 +513,14 @@ describe("runProjectedEngines", () => {
     });
 
     await runProjectedEngines({
-      settings: {
-        selection: { selected: [{ binding: eslintBinding }] },
-        eslintConfigLookup: { lookup: "detected" },
-        eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
-      },
+      settings: { ...DETECTED_MJS_SETTINGS, selection: { selected: [{ binding: eslintBinding }] } },
       repoRoot: repo,
       installRoot: install,
-      moduleExtension: ".ts",
-      path: { join: vi.fn<PathPort["join"]>() },
-      modules: { load: vi.fn() },
+      ...TYPESCRIPT_RUN_INPUTS,
       engine: {
         load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({ outcome: "ok", value: loaded }),
       },
-      checks: [CHECK],
-      answered: [],
-      tree: { tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [TYPESCRIPT, projectionWritten], declaredConfigRoots: [] },
       runEngine,
     });
 
@@ -517,6 +532,7 @@ describe("runProjectedEngines", () => {
         installRoot: install,
         files: [TYPESCRIPT],
         trackedPaths: [TYPESCRIPT],
+        uncheckedPaths: [],
         checks: [CHECK],
         bindings: [eslintBinding],
         answered: [],
@@ -524,6 +540,7 @@ describe("runProjectedEngines", () => {
         declaredConfigLookup: undefined,
         testFiles: TEST_SUFFIX_FILES,
         layers: [],
+        generated: [],
       },
     });
   });
@@ -541,11 +558,11 @@ describe("runLoadedEngine", () => {
     const run = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
-      tree: { tracked: [TYPESCRIPT], declaredConfigRoots: [] },
+      tree: { tracked: [TYPESCRIPT], unchecked: [], declaredConfigRoots: [] },
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
       },
       checks: [],
       answered: [],

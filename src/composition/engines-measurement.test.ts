@@ -7,7 +7,9 @@ import { runMeasurementProcess } from "./engines-measurement.ts";
 describe("runMeasurementProcess", () => {
   it("measures the repository in this process, replying why an absent one could not load", async () => {
     const request: RequestPort = {
-      read: vi.fn<RequestPort["read"]>().mockReturnValue('{"tracked":[],"declaredConfigRoots":[]}'),
+      read: vi
+        .fn<RequestPort["read"]>()
+        .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
     };
     const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
 

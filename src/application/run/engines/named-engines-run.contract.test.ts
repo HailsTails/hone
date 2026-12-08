@@ -176,7 +176,7 @@ const createEnginesRequest = (request: {
   checks: [CAST_ENGINE_CHECK],
   settings: createSettingsBinding(request),
   answered: answeredFilesOf({ records: DEBT_ON_A.records }),
-  tree: { tracked: [A, README], declaredConfigRoots: [] },
+  tree: { unchecked: [], tracked: [A, README], declaredConfigRoots: [] },
   repoRoot: request.repoRoot,
   installRoot: request.installRoot,
   moduleExtension: ".ts",
@@ -188,12 +188,14 @@ const createEnginesRequest = (request: {
 const ESLINT_RUN_REQUEST = {
   files: [A],
   trackedPaths: [A, README],
+  uncheckedPaths: [],
   checks: [CAST_ENGINE_CHECK],
   answered: [{ ruleSet: "hone", symptom: "claimed-type", file: A }],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  generated: [],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
 
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
@@ -384,7 +386,7 @@ describe("runNamedEngines", () => {
 
     const run = await runNamedEngines({
       ...request,
-      tree: { tracked: [A, README, file], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [A, README, file], declaredConfigRoots: [] },
     });
 
     expect(run).toEqual({
@@ -395,6 +397,7 @@ describe("runNamedEngines", () => {
       ...eslintRunRequest,
       files: [A, file],
       trackedPaths: [A, README, file],
+      uncheckedPaths: [],
     });
     expect(engine.runChecks).toHaveBeenCalledExactlyOnceWith(eslintRunRequest);
   });

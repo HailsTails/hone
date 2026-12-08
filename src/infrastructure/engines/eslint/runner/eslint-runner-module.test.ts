@@ -77,11 +77,13 @@ describe("eslintRunnerModuleOver", () => {
         installRoot,
         files: [],
         trackedPaths: [],
+        uncheckedPaths: [],
         answered: [],
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
         layers: [],
+        generated: [],
         bindings: [],
       },
       names: {
@@ -128,6 +130,8 @@ describe("eslintRunnerModuleOver", () => {
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      generated: [],
+      uncheckedPaths: [],
       projectionKind: "mjs",
       bindings: [],
     } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
@@ -158,6 +162,7 @@ describe("eslintRunnerModuleOver", () => {
         installRoot,
         files: [aFile.value],
         trackedPaths: [aFile.value],
+        uncheckedPaths: [],
         bindings: [
           {
             address: "team-only#max-params",
@@ -213,6 +218,7 @@ describe("eslintRunnerModuleOver", () => {
         installRoot,
         files: [aFile.value],
         trackedPaths: [aFile.value],
+        uncheckedPaths: [],
         bindings: [
           {
             address: "team-only#max-params",
@@ -263,6 +269,7 @@ describe("eslintRunnerModuleOver", () => {
         installRoot,
         files: [aFile.value],
         trackedPaths: [aFile.value],
+        uncheckedPaths: [],
       });
 
       expect({ measured, asked: readPeers.mock.calls }).toEqual({

@@ -26,7 +26,7 @@ const REQUIRE = "require";
 
 const QUOTE_LENGTH = 1;
 
-const importCallOf = (request: {
+const mapNodeToImportCall = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
 }): SyntaxNode | undefined =>
@@ -35,7 +35,7 @@ const importCallOf = (request: {
     ? request.node
     : undefined;
 
-const callSpecifierOf = (request: {
+const mapCallToSpecifier = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
 }): SyntaxNode | undefined => {
@@ -43,10 +43,10 @@ const callSpecifierOf = (request: {
   if (!syntaxApi.isCallExpression(node)) return undefined;
   const callee = node.expression;
   const [first] = node.arguments;
-  if (first !== undefined && importCallOf({ syntaxApi, node: first }) !== undefined)
+  if (first !== undefined && mapNodeToImportCall({ syntaxApi, node: first }) !== undefined)
     return undefined;
   const named =
-    importCallOf(request) !== undefined ||
+    mapNodeToImportCall(request) !== undefined ||
     (syntaxApi.isIdentifier(callee) && callee.text === REQUIRE) ||
     (syntaxApi.isPropertyAccessExpression(callee) &&
       syntaxApi.isIdentifier(callee.expression) &&
@@ -55,7 +55,7 @@ const callSpecifierOf = (request: {
   return named ? (first ?? node) : undefined;
 };
 
-const specifierNodeOf = (request: {
+const mapNodeToSpecifier = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
 }): SyntaxNode | undefined => {
@@ -71,21 +71,21 @@ const specifierNodeOf = (request: {
   if (syntaxApi.isImportTypeNode(node)) {
     return syntaxApi.isLiteralTypeNode(node.argument) ? node.argument.literal : node.argument;
   }
-  return callSpecifierOf(request);
+  return mapCallToSpecifier(request);
 };
 
-const lineOf = (request: { readonly tree: SyntaxTree; readonly node: SyntaxNode }): number =>
+const mapNodeToLine = (request: { readonly tree: SyntaxTree; readonly node: SyntaxNode }): number =>
   request.tree.getLineAndCharacterOfPosition(request.node.getStart(request.tree)).line + 1;
 
-const mapNodeToSites = (request: {
+export const mapNodeToImportSpecifierSites = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly tree: SyntaxTree;
   readonly node: SyntaxNode;
 }): readonly ImportSpecifierSite[] => {
   const { syntaxApi, tree } = request;
-  const specifier = specifierNodeOf(request);
+  const specifier = mapNodeToSpecifier(request);
   if (specifier === undefined) return [];
-  const line = lineOf({ tree, node: specifier });
+  const line = mapNodeToLine({ tree, node: specifier });
   return syntaxApi.isStringLiteralLike(specifier)
     ? [
         {
@@ -104,7 +104,11 @@ const mapTreeToSites = (request: {
   readonly tree: SyntaxTree;
   readonly node: SyntaxNode;
 }): readonly ImportSpecifierSite[] => [
-  ...mapNodeToSites({ syntaxApi: request.parse.syntaxApi, tree: request.tree, node: request.node }),
+  ...mapNodeToImportSpecifierSites({
+    syntaxApi: request.parse.syntaxApi,
+    tree: request.tree,
+    node: request.node,
+  }),
   ...request.parse
     .children({ node: request.node })
     .flatMap((child) => mapTreeToSites({ ...request, node: child })),

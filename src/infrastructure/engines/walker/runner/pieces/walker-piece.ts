@@ -4,7 +4,7 @@ import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { CheckHit } from "../../../../../domain/runner/check-observations.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
-import type { Layer } from "../../../../../domain/settings/conventions.ts";
+import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type {
   CommentRange,
@@ -71,5 +71,7 @@ export type WalkerPiece = {
     readonly repository: WalkerRepository;
     readonly syntaxApi: SyntaxApi;
     readonly layers?: readonly Layer[];
+    readonly uncheckedFiles?: readonly RepoPath[];
+    readonly generated?: readonly GeneratedFiles[];
   }) => Result<PreparedWalkerCheck, PieceFailure>;
 };

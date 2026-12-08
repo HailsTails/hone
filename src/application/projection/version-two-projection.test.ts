@@ -69,7 +69,7 @@ const RECORDS: RecordsReading = {
   base: { measured: "yes", placements: [] },
 };
 
-const TREE: CheckedTree = { tracked: [FILE_A], declaredConfigRoots: [] };
+const TREE: CheckedTree = { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] };
 
 const WRITTEN: ProjectedFile = {
   kind: "write",

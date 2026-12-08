@@ -5,20 +5,31 @@ import {
   CONVENTION_KEYS,
   type ConventionKey,
   type ConventionsReading,
+  type DeclaredLayer,
   DEFAULT_CONVENTIONS,
   type GeneratedFiles,
 } from "../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../domain/settings/test-files.ts";
 import { objectFormLayersSchema } from "./layers-object-form.ts";
-import { type LayerWireEntry, layersWireSchema, mapLayersToWire } from "./layers.ts";
+import { layersWireSchema, mapLayersToWire } from "./layers.ts";
 
 const UNDER_A_NAMED_FOLDER = /^(?!\.\.?\/)[^*?[\]{}!/]+\//;
 
+const GLOB_OUTSIDE_STARS = /[[\]{}!]/;
+
 const generatedGlobsSchema = z
   .array(
-    z.string().refine((glob) => UNDER_A_NAMED_FOLDER.test(glob), {
-      error: "a generated entry names files under a named folder",
-    }),
+    z
+      .string()
+      .refine((glob) => UNDER_A_NAMED_FOLDER.test(glob), {
+        error: "a generated entry names files under a named folder",
+      })
+      .refine((glob) => !GLOB_OUTSIDE_STARS.test(glob), {
+        error: "a generated entry uses only *, ** and ? as wildcards",
+      })
+      .refine((glob) => !glob.endsWith("/"), {
+        error: "a generated entry names a folder without a trailing /",
+      }),
   )
   .min(1);
 
@@ -102,7 +113,7 @@ const conventionsReadingOf = (request: {
 
 export type ConventionsWire = {
   readonly generated?: readonly GeneratedFiles[];
-  readonly layers?: readonly LayerWireEntry[];
+  readonly layers?: readonly DeclaredLayer[];
   readonly testFiles?: TestFiles;
 };
 

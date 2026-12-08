@@ -18,7 +18,7 @@ describe("createDefaultMeasurementExecutionPort", () => {
       moduleExtension: ".ts",
     });
 
-    const runs = await engines({ tree: { tracked: [], declaredConfigRoots: [] } });
+    const runs = await engines({ tree: { tracked: [], unchecked: [], declaredConfigRoots: [] } });
 
     expect(runs).toEqual({
       outcome: "failed",

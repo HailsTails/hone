@@ -4,10 +4,11 @@ import type {
   ModuleLoad,
   ModuleLoaderPort,
 } from "../../../../application/ports/host/module-loader-port.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import type { Layer } from "../../../../domain/settings/conventions.ts";
+import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
@@ -28,10 +29,20 @@ export type PreparedWalkerPiece = {
   readonly check: LoadedPreparedWalkerCheck;
 };
 
+export type PieceConventions = {
+  readonly layers?: readonly Layer[];
+  readonly uncheckedFiles?: readonly RepoPath[];
+  readonly generated?: readonly GeneratedFiles[];
+};
+
+export type MapBindingsToConventions = (request: {
+  readonly bindings: readonly CheckBinding[];
+}) => PieceConventions;
+
 export type PrepareWalkerPiecesRequest = {
   readonly selected: readonly SelectedWalkerBinding[];
   readonly repository: WalkerRepository;
-  readonly layers: readonly Layer[];
+  readonly mapBindingsToConventions: MapBindingsToConventions;
   readonly syntaxApi: SyntaxApi;
   readonly modules: ModuleLoaderPort;
 };
@@ -91,13 +102,21 @@ const createImplementationGroups = (request: {
         .map((member) => member.binding),
     }));
 
-const mapGroupToLayers = (request: {
-  readonly bindings: readonly CheckBinding[];
-  readonly layers: readonly Layer[];
-}): { readonly layers?: readonly Layer[] } =>
-  request.bindings.some((binding) => binding.conventions?.includes("layers") === true)
-    ? { layers: request.layers }
-    : {};
+export const createConventionsByReaders =
+  (options: {
+    readonly layers: readonly Layer[];
+    readonly uncheckedFiles: readonly RepoPath[];
+    readonly generated: readonly GeneratedFiles[];
+  }): MapBindingsToConventions =>
+  ({ bindings }) => {
+    const read = new Set(bindings.flatMap((binding) => binding.conventions ?? []));
+    return {
+      ...(read.has("layers")
+        ? { layers: options.layers, uncheckedFiles: options.uncheckedFiles }
+        : {}),
+      ...(read.has("generated") ? { generated: options.generated } : {}),
+    };
+  };
 
 const mapReturnedToPreparedPiece = (request: {
   readonly returned: unknown;
@@ -130,7 +149,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly repository: WalkerRepository;
   readonly syntaxApi: SyntaxApi;
-  readonly layers: readonly Layer[];
+  readonly mapBindingsToConventions: MapBindingsToConventions;
 }): PreparedWalkerPieceResult => {
   if (request.loaded.outcome === "failed") {
     return createPieceInvalidFailure({
@@ -151,7 +170,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
         bindings: request.bindings,
         repository: request.repository,
         syntaxApi: request.syntaxApi,
-        ...mapGroupToLayers(request),
+        ...request.mapBindingsToConventions({ bindings: request.bindings }),
       }),
       selected: request.selected,
       bindings: request.bindings,
@@ -176,7 +195,7 @@ const loadModule = (request: {
       bindings,
       repository: request.preparation.repository,
       syntaxApi: request.preparation.syntaxApi,
-      layers: request.preparation.layers,
+      mapBindingsToConventions: request.preparation.mapBindingsToConventions,
     }),
   );
 };

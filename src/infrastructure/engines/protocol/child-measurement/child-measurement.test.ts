@@ -40,6 +40,7 @@ describe("createChildEnginesStage", () => {
     const runs = await engines({
       tree: {
         tracked: [source.value, declarations.value],
+        unchecked: [],
         declaredConfigRoots: [packageRoot.value],
       },
     });
@@ -50,7 +51,8 @@ describe("createChildEnginesStage", () => {
     });
     expect(execution.run).toHaveBeenCalledExactlyOnceWith({
       arguments: ["/install/src/measure-engines.process.js", "/install", "/repo"],
-      input: '{"tracked":["src/a.ts","hone.eslint.d.mts"],"declaredConfigRoots":["packages/a"]}',
+      input:
+        '{"tracked":["src/a.ts","hone.eslint.d.mts"],"unchecked":[],"declaredConfigRoots":["packages/a"]}',
     });
   });
 
@@ -79,7 +81,7 @@ describe("createChildEnginesStage", () => {
       moduleExtension: ".ts",
     });
 
-    const runs = await engines({ tree: { tracked: [], declaredConfigRoots: [] } });
+    const runs = await engines({ tree: { tracked: [], unchecked: [], declaredConfigRoots: [] } });
 
     expect(runs).toEqual({
       outcome: "failed",

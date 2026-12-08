@@ -322,6 +322,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
         installRoot,
         files: [inherits, loosened, unset, broken, layered, solution],
         trackedPaths: [inherits, loosened, unset, broken, layered, solution],
+        uncheckedPaths: [],
         bindings: createCheckBindings({ installRoot, edition: secondEdition.value }),
         answered: [],
         declaredConfigRoots: [],
@@ -332,6 +333,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
           integrationSuffixes: ["integration"],
         },
         layers: [],
+        generated: [],
       });
 
       expect(report).toEqual({

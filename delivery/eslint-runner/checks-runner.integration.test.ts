@@ -13,6 +13,7 @@ import type { CheckHit, CheckMeasurement } from "../../src/domain/runner/check-o
 import type { AnsweredFile } from "../../src/domain/runner/checks-run-report.ts";
 import type { EslintConfigLookup } from "../../src/domain/settings/eslint-config-lookup.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
+import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
 import { createChecksRunner } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { checksProjectionText } from "../../src/infrastructure/engines/eslint/runner/projection/checks-projection.ts";
 import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
@@ -103,6 +104,25 @@ const CHECKS: readonly EngineCheck[] = [
     engines: [{ name: "eslint" }],
   },
 ];
+
+const RUNNER_PORTS = {
+  fileText,
+  fileRemoval,
+  modules: createDefaultModuleLoaderPort({}),
+  path,
+  moduleExtension: ".ts",
+} satisfies Omit<EslintPlatformPorts, "eslint">;
+
+const MJS_RUN = {
+  installRoot: INSTALL_ROOT,
+  uncheckedPaths: [],
+  checks: CHECKS,
+  declaredConfigRoots: [],
+  projectionKind: "mjs",
+  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+  layers: [],
+  generated: [],
+} satisfies Partial<NamedEslintRunRequest>;
 
 const createBindings = (edition: Edition): NamedEslintRunRequest["bindings"] => [
   {
@@ -425,28 +445,16 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       }),
       fileText.write({ path: `${repo}/kept.ts`, text: source }),
     ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN]);
-    const runner = createChecksRunner({
-      fileText,
-      fileRemoval,
-      modules: createDefaultModuleLoaderPort({}),
-      path,
-      eslint,
-      moduleExtension: ".ts",
-    });
+    const runner = createChecksRunner({ ...RUNNER_PORTS, eslint });
 
     const outcome = await runner.run({
+      ...MJS_RUN,
       repoRoot: repo,
-      installRoot: INSTALL_ROOT,
       files: [repoPathOf("kept.ts")],
       trackedPaths: [repoPathOf("kept.ts")],
-      checks: CHECKS,
       bindings,
       answered,
-      declaredConfigRoots: [],
       declaredConfigLookup: undefined,
-      projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      layers: [],
     });
 
     expect(outcome).toEqual({ outcome: "ok", value: report });
@@ -503,17 +511,6 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
   });
 
   it("measures nothing, and lints no untracked file, when it is given no file to check", async () => {
-    const nothingMeasured = {
-      hits: [],
-      nativeExceptions: [],
-      measured: [],
-      inapplicable: [],
-      nestedConfigurations: [],
-      unprojectedFolders: [],
-      misnamedRuleIds: [],
-      projection: "current",
-      slices: [],
-    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-declaration-only`);
@@ -530,33 +527,34 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       fileText.write({ path: `${repo}/hone.eslint.d.mts`, text: eslint.boundary.declarationText }),
       fileText.write({ path: `${repo}/dist/x.d.ts`, text: ONE_CLASS }),
     ];
-    const runner = createChecksRunner({
-      fileText,
-      fileRemoval,
-      modules: createDefaultModuleLoaderPort({}),
-      path,
-      eslint,
-      moduleExtension: ".ts",
-    });
+    const runner = createChecksRunner({ ...RUNNER_PORTS, eslint });
 
     const outcome = await runner.run({
+      ...MJS_RUN,
       repoRoot: repo,
-      installRoot: INSTALL_ROOT,
       files: [],
       trackedPaths: [],
-      checks: CHECKS,
       bindings: createBindings(firstEdition.value),
       answered: [],
-      declaredConfigRoots: [],
       declaredConfigLookup: undefined,
-      projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      layers: [],
     });
 
     expect({ written, outcome }).toEqual({
       written: [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
-      outcome: { outcome: "ok", value: nothingMeasured },
+      outcome: {
+        outcome: "ok",
+        value: {
+          hits: [],
+          nativeExceptions: [],
+          measured: [],
+          inapplicable: [],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
+          misnamedRuleIds: [],
+          projection: "current",
+          slices: [],
+        },
+      },
     });
   });
 
@@ -672,28 +670,16 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       fileText.write({ path: `${repo}/sub/hone.eslint.d.mts`, text: declarationText }),
       fileText.write({ path: `${repo}/sub/kept.ts`, text: ONE_CLASS }),
     ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN]);
-    const runner = createChecksRunner({
-      fileText,
-      fileRemoval,
-      modules: createDefaultModuleLoaderPort({}),
-      path,
-      eslint,
-      moduleExtension: ".ts",
-    });
+    const runner = createChecksRunner({ ...RUNNER_PORTS, eslint });
 
     const outcome = await runner.run({
+      ...MJS_RUN,
       repoRoot: repo,
-      installRoot: INSTALL_ROOT,
       files: [repoPathOf("sub/kept.ts")],
       trackedPaths: subfolder.tracked,
-      checks: CHECKS,
       bindings,
       answered: subfolder.answered,
-      declaredConfigRoots: [],
       declaredConfigLookup: subfolder.lookup,
-      projectionKind: "mjs",
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      layers: [],
     });
 
     expect(outcome).toEqual({ outcome: "ok", value: subfolder.report });
