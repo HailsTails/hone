@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkConformanceOf, checkUnderTestOf, type CheckRequest } from "./testing.ts";
+import { runCheckConformance, readCheckUnderTest, type CheckRequest } from "./testing.ts";
 
 const requests: readonly CheckRequest[] = [
   { ruleSet: "hone", check: "authored-class-or-this#class-keyword", engine: "eslint" },
@@ -74,7 +74,7 @@ const requests: readonly CheckRequest[] = [
 
 describe("installed named check examples", () => {
   it.each(requests)("$engine $check conforms to its named examples", async (request) => {
-    const check = checkUnderTestOf(request);
+    const check = readCheckUnderTest(request);
 
     expect(check).toMatchObject({
       outcome: "ok",
@@ -84,7 +84,7 @@ describe("installed named check examples", () => {
       },
     });
 
-    const conformance = checkConformanceOf(request);
+    const conformance = runCheckConformance(request);
 
     await expect(conformance).resolves.toEqual({ outcome: "ok", value: [] });
   });

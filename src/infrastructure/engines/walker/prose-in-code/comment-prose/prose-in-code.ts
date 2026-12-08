@@ -1,4 +1,4 @@
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
 import {
   type TrackedCheck,
@@ -56,28 +56,28 @@ const reportingChecksOf = (request: {
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => {
+  createCheck: ({ bindings }) => {
     const configured = trackedChecksOf({ bindings });
     if (configured.outcome === "failed") return configured;
     return {
       outcome: "ok",
       value: {
-        prepareFile: ({ file }) => {
-          if (!TYPESCRIPT_FILE.test(file) || folderScope({ file }) === "generated") {
+        createFileCheck: ({ file }) => {
+          if (!TYPESCRIPT_FILE.test(file) || mapFileToFolderScope({ file }) === "generated") {
             return { outcome: "ok", value: { kind: "skipped" } };
           }
           return {
             outcome: "ok",
             value: {
               kind: "syntax",
-              begin: ({ sourceFile, anchorAt }) => {
+              createObservers: ({ sourceFile, createAnchor }) => {
                 const hits: PieceHit[] = [];
                 return {
-                  comment: ({ range }) => {
+                  readComment: ({ range }) => {
                     const comment = sourceFile.text.slice(range.pos, range.end);
                     const reporting = reportingChecksOf({ comment, checks: configured.value });
                     if (reporting.length === 0) return;
-                    const anchor = anchorAt({ position: range.pos });
+                    const anchor = createAnchor({ position: range.pos });
                     const snippet = sourceSnippetOf(comment);
                     hits.push(
                       ...reporting.map(({ binding }) => ({
@@ -87,13 +87,13 @@ export const check: WalkerPiece = {
                       })),
                     );
                   },
-                  finish: () => hits,
+                  readHits: () => hits,
                 };
               },
             },
           };
         },
-        finish: () => ({ outcome: "ok", value: [] }),
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

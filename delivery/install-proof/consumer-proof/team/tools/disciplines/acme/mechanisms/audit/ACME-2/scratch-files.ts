@@ -1,11 +1,11 @@
-import { editionReaches, isEdition, type PieceHit, type CheckBinding, type WalkerPiece } from "@hailstails/hone/walker";
+import { mapEditionToReach, isEdition, type PieceHit, type CheckBinding, type WalkerPiece } from "@hailstails/hone/walker";
 
 const SCRATCH_MARKER = ".scratch.";
 const DRAFT_MARKER = ".draft.";
 const DRAFT_EDITION = "2";
 
 const markersOf = (request: { readonly binding: CheckBinding }): readonly string[] =>
-  isEdition(DRAFT_EDITION) && editionReaches({ edition: request.binding.edition, introducedIn: DRAFT_EDITION }) === "reached"
+  isEdition(DRAFT_EDITION) && mapEditionToReach({ edition: request.binding.edition, introducedIn: DRAFT_EDITION }) === "reached"
     ? [SCRATCH_MARKER, DRAFT_MARKER]
     : [SCRATCH_MARKER];
 
@@ -15,11 +15,11 @@ const scratchHits = (request: { readonly bindings: readonly CheckBinding[]; read
     .map((binding) => ({ check: binding.address, anchor: { line: 1, column: 0 }, snippet: request.file }));
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => ({
+  createCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => ({ outcome: "ok", value: { kind: "complete", hits: scratchHits({ bindings, file }) } }),
-      finish: () => ({ outcome: "ok", value: [] }),
+      createFileCheck: ({ file }) => ({ outcome: "ok", value: { kind: "complete", hits: scratchHits({ bindings, file }) } }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

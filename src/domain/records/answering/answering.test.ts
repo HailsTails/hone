@@ -475,6 +475,64 @@ const createLocatedUuidInIds = (paths: {
   },
 });
 
+const createPartyImportInIds = (request: {
+  readonly idsAdapter: RepoPath;
+  readonly party: string;
+  readonly line: number;
+}): CheckFinding => ({
+  ruleSet: TOOL_RULE_SET,
+  check: "outside-import-past-a-boundary#import-or-require",
+  file: request.idsAdapter,
+  anchor: { line: request.line, column: 0 },
+  snippet: `banned third-party import: ${request.party} — use its recorded wrapping boundary`,
+  mechanism: AUDIT,
+  specifics: { "outside-party": request.party },
+});
+
+const createUnboundLocationInIds = (paths: {
+  readonly idsAdapter: RepoPath;
+  readonly importLocationsFile: RepoPath;
+}): PlacedRecord => ({
+  place: { file: paths.importLocationsFile, index: 0 },
+  record: {
+    kind: "authorised-location",
+    symptom: OUTSIDE_IMPORT,
+    reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
+    file: paths.idsAdapter,
+    holding: {
+      binding: {},
+      held: "carried",
+      entry: { reason: "uuid and zod stay here." },
+      lacks: ["case", "owes", "whyChain"],
+      standing: { judgement: "established" },
+    },
+  },
+});
+
+const createPartyLocationInIds = (request: {
+  readonly idsAdapter: RepoPath;
+  readonly importLocationsFile: RepoPath;
+  readonly party: string;
+  readonly index: number;
+}): PlacedRecord => ({
+  place: { file: request.importLocationsFile, index: request.index },
+  record: {
+    kind: "authorised-location",
+    symptom: OUTSIDE_IMPORT,
+    reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
+    file: request.idsAdapter,
+    holding: {
+      binding: { "outside-party": { kind: "package", dependency: request.party } },
+      held: "stated",
+      owing: {
+        matches: "not-the-catalogue",
+        note: { kind: "unknown-case", case: "meets-an-outside-party", owes: "no-leak" },
+      },
+      whyChain: CAUSAL_WHY_CHAIN,
+    },
+  },
+});
+
 const createAdapterDeviationInA = (paths: {
   readonly fileA: RepoPath;
   readonly deviationsFile: RepoPath;
@@ -950,6 +1008,87 @@ describe("answerFindings, answer", () => {
       }),
       findings: [uuidImport],
       lacking: [{ placed: fileWideLocation, lacking: ["outside-party"] }],
+    });
+  });
+
+  it("lists a carried location that binds no party as stale once established locations answer every party its file reports", () => {
+    const built = everyOk({
+      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [idsAdapter, importLocationsFile] = built.value;
+    const carriedLocation = createUnboundLocationInIds({ idsAdapter, importLocationsFile });
+    const uuidLocation = createPartyLocationInIds({
+      idsAdapter,
+      importLocationsFile,
+      party: "uuid",
+      index: 1,
+    });
+    const zodLocation = createPartyLocationInIds({
+      idsAdapter,
+      importLocationsFile,
+      party: "zod",
+      index: 2,
+    });
+    const uuidImport = createPartyImportInIds({ idsAdapter, party: "uuid", line: 1 });
+    const zodImport = createPartyImportInIds({ idsAdapter, party: "zod", line: 2 });
+
+    const answering = answerFindings({
+      catalogue: CATALOGUE,
+      content: CATALOGUE_ENGINES,
+      records: [carriedLocation, uuidLocation, zodLocation],
+      findings: [uuidImport, zodImport],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      answered: [
+        { finding: uuidImport, by: [uuidLocation] },
+        { finding: zodImport, by: [zodLocation] },
+      ],
+      stale: [creditedNothing(carriedLocation)],
+    });
+  });
+
+  it("lists what a carried location lacks only for the parties no other record answers", () => {
+    const built = everyOk({
+      entries: [IDS_ADAPTER, IMPORT_LOCATIONS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [idsAdapter, importLocationsFile] = built.value;
+    const carriedLocation = createUnboundLocationInIds({ idsAdapter, importLocationsFile });
+    const uuidLocation = createPartyLocationInIds({
+      idsAdapter,
+      importLocationsFile,
+      party: "uuid",
+      index: 1,
+    });
+    const uuidImport = createPartyImportInIds({ idsAdapter, party: "uuid", line: 1 });
+    const zodImport = createPartyImportInIds({ idsAdapter, party: "zod", line: 2 });
+
+    const answering = answerFindings({
+      catalogue: CATALOGUE,
+      content: CATALOGUE_ENGINES,
+      records: [carriedLocation, uuidLocation],
+      findings: [uuidImport, zodImport],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter }],
+      }),
+      findings: [zodImport],
+      answered: [{ finding: uuidImport, by: [uuidLocation] }],
+      lacking: [{ placed: carriedLocation, lacking: ["outside-party"] }],
     });
   });
 

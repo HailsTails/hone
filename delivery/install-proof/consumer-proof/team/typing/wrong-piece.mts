@@ -1,26 +1,26 @@
 import type { PieceHit, WalkerPiece } from "@hailstails/hone/walker";
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => ({
+  createCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: () => ({
+      createFileCheck: () => ({
         outcome: "ok",
         value: {
           kind: "syntax",
-          begin: ({ sourceFile, anchorAt }) => {
+          createObservers: ({ sourceFile, createAnchor }) => {
             const hits: PieceHit[] = [];
             return {
-              enter: ({ node }) => {
+              readNode: ({ node }) => {
                 const position = node.getStart(sourceFile);
-                hits.push(...bindings.map((binding) => ({ check: binding.address, anchor: anchorAt({ position }), snippet: position })));
+                hits.push(...bindings.map((binding) => ({ check: binding.address, anchor: createAnchor({ position }), snippet: position })));
               },
-              finish: () => hits,
+              readHits: () => hits,
             };
           },
         },
       }),
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

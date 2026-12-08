@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { editionOrder, isEdition } from "../../domain/rule-set/edition-reach.ts";
+import { mapEditionsToOrder, isEdition } from "../../domain/rule-set/edition-reach.ts";
 import type { ClauseEditions, Edition } from "../../domain/rule-set/edition-types.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { brandedTextSchema } from "./branded-schema.ts";
@@ -16,7 +16,7 @@ export const FIRST_EDITION: Edition = editionSchema.parse("1");
 export const clauseEditionsSchema = z
   .tuple([editionSchema], editionSchema)
   .default([FIRST_EDITION])
-  .refine((editions) => editionOrder({ editions }) === "ascending", {
+  .refine((editions) => mapEditionsToOrder({ editions }) === "ascending", {
     error: "editions must be listed in ascending order, each once",
   })
   .transform(([first, ...later]): ClauseEditions => ({

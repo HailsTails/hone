@@ -63,11 +63,11 @@ describe("CD-6 existing binding-name capability", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -83,7 +83,7 @@ describe("CD-6 existing binding-name capability", () => {
       error: { kind: "file-unreadable", file, detail: "unexpected read" },
     });
 
-    const preparedFile = prepared.value.prepareFile({ file, readText });
+    const preparedFile = prepared.value.createFileCheck({ file, readText });
 
     expect(preparedFile).toMatchObject({
       outcome: "ok",
@@ -100,14 +100,14 @@ describe("CD-6 existing binding-name capability", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
       files: [filePath.value],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
     const source = "const data = 1;\nfunction cb(value: number) {}\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
+    const prepared = check.createCheck({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -127,7 +127,7 @@ describe("CD-6 existing binding-name capability", () => {
       escapes: [],
     });
 
-    const checkHits = prepared.value.finish();
+    const checkHits = prepared.value.readHits();
 
     assert(observed.outcome === "ok");
 
@@ -162,7 +162,7 @@ describe("CD-6 existing binding-name capability", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
       files: [filePath.value],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
@@ -170,7 +170,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const Data = 1;\nconst _data = 2;\nfunction render(accountData: number) {}\nconst profile = { data: 1 };\nprofile.data;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
+    const prepared = check.createCheck({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -203,7 +203,7 @@ describe("CD-6 existing binding-name capability", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
       files: [filePath.value],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
@@ -211,7 +211,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const { data: accountData, profile: { body }, ...payload } = response;\nconst [, info, ...details] = records;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
+    const prepared = check.createCheck({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText: WalkerFile["readText"] = () => ({ outcome: "ok", value: source });
     const pieces = [
@@ -266,7 +266,7 @@ describe("CD-6 existing binding-name capability", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
       files: [filePath.value],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
@@ -274,7 +274,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const { data = (() => { const result = 1; return result; })(), body } = report;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
+    const prepared = check.createCheck({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -326,7 +326,7 @@ describe("CD-6 existing binding-name capability", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const repository: WalkerRepository = {
       files: [filePath.value],
-      exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     };
@@ -334,7 +334,7 @@ describe("CD-6 existing binding-name capability", () => {
       "const data = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.prepare({ bindings: [clause], repository, syntaxApi });
+    const prepared = check.createCheck({ bindings: [clause], repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()

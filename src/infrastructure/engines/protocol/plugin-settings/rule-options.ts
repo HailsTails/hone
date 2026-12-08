@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { editionReaches } from "../../../../domain/rule-set/edition-reach.ts";
+import { mapEditionToReach } from "../../../../domain/rule-set/edition-reach.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
 import type { JsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { editionSchema } from "../../../content-files/edition.ts";
@@ -24,10 +24,10 @@ export const ruleOptionsOf = (request: {
 }): OptionArguments => {
   const { settings, edition } = request;
   const reached = [...(settings.optionsByEdition ?? [])]
-    .filter(([introducedIn]) => editionReaches({ edition, introducedIn }) === "reached")
+    .filter(([introducedIn]) => mapEditionToReach({ edition, introducedIn }) === "reached")
     .reduce<readonly [Edition, OptionArguments] | undefined>((latest, candidate) => {
       if (latest === undefined) return candidate;
-      return editionReaches({ edition: candidate[0], introducedIn: latest[0] }) === "reached"
+      return mapEditionToReach({ edition: candidate[0], introducedIn: latest[0] }) === "reached"
         ? candidate
         : latest;
     }, undefined);

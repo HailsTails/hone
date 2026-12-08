@@ -1,5 +1,5 @@
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
-import { fileRoleOf, folderScope } from "../../runner/pieces/source-scope.ts";
+import { fileRoleOf, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 type TestFilesRequest = { readonly file: string; readonly testFiles: TestFiles };
@@ -11,7 +11,7 @@ const productionFileEligibility = (request: TestFilesRequest): "eligible" | "ski
     fileRoleOf(request) === "test" ||
     request.file.endsWith(".d.ts") ||
     directories.includes("__tests__") ||
-    folderScope({ file: request.file }) === "generated"
+    mapFileToFolderScope({ file: request.file }) === "generated"
   )
     return "skipped";
   return "eligible";
@@ -28,10 +28,10 @@ const missingSiblingSnippet = (request: { readonly testFiles: TestFiles }): stri
   `missing co-located *.${request.testFiles.suffixes[0]}.ts(x) sibling`;
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository, syntaxApi }) => ({
+  createCheck: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         const { testFiles } = repository;
         if (productionFileEligibility({ file, testFiles }) === "skipped") {
           return { outcome: "ok", value: { kind: "skipped" } };
@@ -40,7 +40,7 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile, anchorAt }) => {
+            createObservers: ({ sourceFile, createAnchor }) => {
               const hasRuntimeExport = sourceFile.statements.some((statement) => {
                 if (syntaxApi.isExportAssignment(statement)) return true;
                 const modifierKinds = (
@@ -70,11 +70,11 @@ export const check: WalkerPiece = {
               const siblings = testSiblingsOf({ file, testFiles });
               const hasSibling = repository.files.some((candidate) => siblings.includes(candidate));
               return {
-                finish: () =>
+                readHits: () =>
                   hasRuntimeExport && !hasSibling
                     ? bindings.map((binding) => ({
                         check: binding.address,
-                        anchor: anchorAt({ position: 0 }),
+                        anchor: createAnchor({ position: 0 }),
                         snippet: missingSiblingSnippet({ testFiles }),
                       }))
                     : [],
@@ -83,7 +83,7 @@ export const check: WalkerPiece = {
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

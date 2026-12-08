@@ -1,4 +1,4 @@
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
@@ -10,7 +10,7 @@ const TYPESCRIPT_SOURCE_ENDINGS: readonly string[] = [".ts", ".tsx", ".mts", ".c
 const DECLARATION_FILE_ENDINGS: readonly string[] = [".d.ts", ".d.mts", ".d.cts"];
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" =>
-  folderScope({ file: request.file }) === "authored" &&
+  mapFileToFolderScope({ file: request.file }) === "authored" &&
   TYPESCRIPT_SOURCE_ENDINGS.some((ending) => request.file.endsWith(ending)) &&
   !DECLARATION_FILE_ENDINGS.some((ending) => request.file.endsWith(ending))
     ? "eligible"
@@ -63,10 +63,10 @@ const authoredClassKeyword = (
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => ({
+  createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
@@ -74,26 +74,26 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile, anchorAt }) => {
+            createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
               return {
-                enter: ({ node }) => {
+                readNode: ({ node }) => {
                   const keyword = authoredClassKeyword({ syntaxApi, node, tree: sourceFile });
                   if (keyword === undefined) return;
                   const position = keyword.getStart(sourceFile);
-                  const anchor = anchorAt({ position });
+                  const anchor = createAnchor({ position });
                   const snippet = lineTextAt({ tree: sourceFile, position });
                   hits.push(
                     ...bindings.map((binding) => ({ check: binding.address, anchor, snippet })),
                   );
                 },
-                finish: () => hits,
+                readHits: () => hits,
               };
             },
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

@@ -1,9 +1,9 @@
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
-  if (folderScope({ file: request.file }) === "generated") return "excluded";
+  if (mapFileToFolderScope({ file: request.file }) === "generated") return "excluded";
   return "eligible";
 };
 
@@ -37,10 +37,10 @@ const FORBIDDEN_FOLDERS: readonly string[] = [
 ];
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => ({
+  createCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
@@ -62,7 +62,7 @@ export const check: WalkerPiece = {
         );
         return { outcome: "ok", value: { kind: "complete", hits } };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

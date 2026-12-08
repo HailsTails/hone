@@ -1,5 +1,5 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
-import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import {
@@ -10,7 +10,7 @@ import {
   castSnippetAt,
   mapAssertionToUnknownOperand,
 } from "../../runner/pieces/cast-shape.ts";
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 import { mapTypeNodeToTargetText } from "./cast-target.ts";
@@ -21,7 +21,7 @@ const TARGET_EDITION: WrittenEdition = "2";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
-  if (folderScope({ file: request.file }) === "generated") return "excluded";
+  if (mapFileToFolderScope({ file: request.file }) === "generated") return "excluded";
   return "eligible";
 };
 
@@ -43,7 +43,7 @@ const mapNodeToCast = (request: {
   readonly node: SyntaxNode;
   readonly sourceFile: SyntaxTree;
   readonly syntaxApi: SyntaxApi;
-  readonly anchorAt: (request: { readonly position: number }) => Anchor;
+  readonly createAnchor: (request: { readonly position: number }) => Anchor;
 }): Cast | undefined => {
   const { node, sourceFile, syntaxApi } = request;
   const assertion = assertionOf({ node, syntaxApi });
@@ -57,7 +57,7 @@ const mapNodeToCast = (request: {
   const position = node.getStart(sourceFile);
   return {
     hit: {
-      anchor: request.anchorAt({ position }),
+      anchor: request.createAnchor({ position }),
       snippet: reportedSnippet({ shape, snippet: castSnippetAt({ sourceFile, position }) }),
       target: mapTypeNodeToTargetText({ typeNode: assertion.type, sourceFile, syntaxApi }),
     },
@@ -72,7 +72,7 @@ const mapCastToHits = (request: {
 }): readonly PieceHit[] => {
   const { binding, hit } = request;
   const { anchor, snippet } = hit;
-  if (editionReaches({ edition: binding.edition, introducedIn: TARGET_EDITION }) !== "reached") {
+  if (mapEditionToReach({ edition: binding.edition, introducedIn: TARGET_EDITION }) !== "reached") {
     return [{ check: binding.address, anchor, snippet }];
   }
   return request.absorbing === "absorbed"
@@ -94,10 +94,10 @@ const mapCastToPieceHits = (request: {
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => ({
+  createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
@@ -105,24 +105,24 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile, anchorAt }) => {
+            createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
               const absorbed = new Set<SyntaxNode>();
               return {
-                enter: ({ node }) => {
-                  const cast = mapNodeToCast({ node, sourceFile, syntaxApi, anchorAt });
+                readNode: ({ node }) => {
+                  const cast = mapNodeToCast({ node, sourceFile, syntaxApi, createAnchor });
                   if (cast === undefined) return;
                   if (cast.unknownHalf !== undefined) absorbed.add(cast.unknownHalf);
                   const absorbing: Absorbing = absorbed.has(node) ? "absorbed" : "own-cast";
                   hits.push(...mapCastToPieceHits({ bindings, cast, absorbing }));
                 },
-                finish: () => hits,
+                readHits: () => hits,
               };
             },
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

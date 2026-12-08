@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { checkConformanceOf } from "../application/conformance/check-conformance.ts";
+import { runCheckConformance } from "../application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../application/ports/engine/engine-port.ts";
 import type { CheckAddressText } from "../domain/language-layer/check-address-text.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
@@ -92,7 +92,7 @@ describe.each(["eslint", "oxlint"] as const)(
       async (check) => {
         const path = createDefaultPathPort({});
 
-        const conformance = await checkConformanceOf({
+        const conformance = await runCheckConformance({
           ruleSet: TOOL_RULE_SET,
           check,
           engine,
@@ -149,7 +149,7 @@ describe.each(ESLINT_MAJORS)(
           }),
         );
 
-        const conformance = await checkConformanceOf({
+        const conformance = await runCheckConformance({
           ruleSet: TOOL_RULE_SET,
           check,
           engine: "eslint",

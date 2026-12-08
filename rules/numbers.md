@@ -126,21 +126,21 @@ Adopters select clauses in `disciplines.json`. Selecting one clause adopts its d
 | CD-14 | Zero class authoring; classes only at external-library call sites | `CD-14#class-syntax`, `CD-14#static-only-class`, `CD-14#library-construction` (review) | TypeScript, not `.d.ts` | [function-first](../methods/lenses/function-first.md) |
 | CD-15 | Iteration is functional transformation, never an imperative loop | `CD-15#loops` | `.ts`, `.tsx` | [function-first](../methods/lenses/function-first.md) |
 | CD-16 | No counted for loops | see CD-15 | — | [function-first](../methods/lenses/function-first.md) |
-| CD-17 | Clock is the only time source | `CD-17#clock-sources` | `.ts`, `.tsx` | [di-discipline](../methods/lenses/di-discipline.md), [test-discipline](../methods/lenses/test-discipline.md) |
-| CD-18 | Process-lifecycle operations arrive through an injected port | `CD-18#process-lifecycle-ports` (review) | — | [di-discipline](../methods/lenses/di-discipline.md) |
+| CD-17 | Clock is the only time source | `CD-17#clock-sources` | `.ts`, `.tsx` | [ports-handed-in](../methods/lenses/ports-handed-in.md), [test-structure](../methods/lenses/test-structure.md) |
+| CD-18 | Process-lifecycle operations arrive through an injected port | `CD-18#process-lifecycle-ports` (review) | — | [ports-handed-in](../methods/lenses/ports-handed-in.md) |
 | CD-19 | External dependencies confined to wrapping ports at the boundary | `CD-19#import-boundaries` | `.ts`, `.tsx` | [function-first](../methods/lenses/function-first.md) |
-| CD-20 | Runtime stdlib imports arrive through injected ports | see CD-19 | — | [di-discipline](../methods/lenses/di-discipline.md) |
-| CD-21 | Every injected port ships a default production factory | `CD-21#default-factories` (review) | — | [di-discipline](../methods/lenses/di-discipline.md) |
-| CD-22 | Middleware generic context constraint | `CD-22#middleware-context` (review) | — | [di-discipline](../methods/lenses/di-discipline.md) |
-| CD-23 | Every unit has a co-located test sibling | `CD-23#export-test-sibling` | production `.ts`, `.tsx` | [test-discipline](../methods/lenses/test-discipline.md) |
-| CD-24 | Every file is unit-tested | see CD-23 | — | [test-discipline](../methods/lenses/test-discipline.md) |
-| CD-25 | Unit tests replace everything outside the unit with test doubles | `CD-25#dependency-isolation` | `*.test.ts`, `*.test.tsx` | [di-discipline](../methods/lenses/di-discipline.md), [test-discipline](../methods/lenses/test-discipline.md) |
-| CD-26 | No module-mocking — module-mock means DI is wrong | `CD-26#module-mocking` | `*.test.ts`, `*.test.tsx` | [di-discipline](../methods/lenses/di-discipline.md), [test-discipline](../methods/lenses/test-discipline.md) |
-| CD-27 | Tests are zero-everything — zero logic, zero branches, zero unpredictability | `CD-27#test-body-logic`, `CD-27#focused-tests`, `CD-27#skipped-tests` | `*.test.ts`, `*.test.tsx` | [test-discipline](../methods/lenses/test-discipline.md) |
-| CD-28 | Tests assert only what the unit is directly responsible for | `CD-28#unit-responsibility` (review) | — | [test-discipline](../methods/lenses/test-discipline.md) |
-| CD-29 | Component/integration tests are the minimum, not the bulk | `CD-29#test-pyramid` (review) | — | [test-discipline](../methods/lenses/test-discipline.md) |
-| CD-30 | Integration tests catch composition bugs only | `CD-30#composition-only` (review) | — | [test-discipline](../methods/lenses/test-discipline.md) |
-| CD-31 | No coverage thresholds | `CD-31#no-coverage-thresholds` (review) | — | [test-discipline](../methods/lenses/test-discipline.md) |
+| CD-20 | Runtime stdlib imports arrive through injected ports | see CD-19 | — | [ports-handed-in](../methods/lenses/ports-handed-in.md) |
+| CD-21 | Every injected port ships a default production factory | `CD-21#default-factories` (review) | — | [ports-handed-in](../methods/lenses/ports-handed-in.md) |
+| CD-22 | Middleware generic context constraint | `CD-22#middleware-context` (review) | — | [ports-handed-in](../methods/lenses/ports-handed-in.md) |
+| CD-23 | Every unit has a co-located test sibling | `CD-23#export-test-sibling` | production `.ts`, `.tsx` | [test-structure](../methods/lenses/test-structure.md) |
+| CD-24 | Every file is unit-tested | see CD-23 | — | [test-structure](../methods/lenses/test-structure.md) |
+| CD-25 | Unit tests replace everything outside the unit with test doubles | `CD-25#dependency-isolation` | `*.test.ts`, `*.test.tsx` | [ports-handed-in](../methods/lenses/ports-handed-in.md), [test-structure](../methods/lenses/test-structure.md) |
+| CD-26 | No module-mocking — module-mock means DI is wrong | `CD-26#module-mocking` | `*.test.ts`, `*.test.tsx` | [ports-handed-in](../methods/lenses/ports-handed-in.md), [test-structure](../methods/lenses/test-structure.md) |
+| CD-27 | Tests are zero-everything — zero logic, zero branches, zero unpredictability | `CD-27#test-body-logic`, `CD-27#focused-tests`, `CD-27#skipped-tests` | `*.test.ts`, `*.test.tsx` | [test-structure](../methods/lenses/test-structure.md) |
+| CD-28 | Tests assert only what the unit is directly responsible for | `CD-28#unit-responsibility` (review) | — | [test-structure](../methods/lenses/test-structure.md) |
+| CD-29 | Component/integration tests are the minimum, not the bulk | `CD-29#test-pyramid` (review) | — | [test-structure](../methods/lenses/test-structure.md) |
+| CD-30 | Integration tests catch composition bugs only | `CD-30#composition-only` (review) | — | [test-structure](../methods/lenses/test-structure.md) |
+| CD-31 | No coverage thresholds | `CD-31#no-coverage-thresholds` (review) | — | [test-structure](../methods/lenses/test-structure.md) |
 | CD-32 | PII strings redact-by-default in structured logs | `CD-32#pii-redaction` (review) | — | none |
 | CD-33 | Sensitive types brand-redact unconditionally | `CD-33#sensitive-brands` (review) | — | none |
 | CD-34 | Secrets never enter the repo | `CD-34#no-repo-secrets` (review) | — | none |
@@ -152,4 +152,4 @@ Adopters select clauses in `disciplines.json`. Selecting one clause adopts its d
 | CD-44 | Functions must not mutate fields of parameters they receive | `CD-44#parameter-mutation`, `CD-44#parameter-reassignment` | `.ts`, `.tsx` | [decomposition](../methods/lenses/decomposition.md) |
 | CD-45 | Zod runs exactly once per external-boundary crossing | `CD-45#parse-once` (review) | — | [zod-boundary](../methods/lenses/zod-boundary.md) |
 | CD-46 | Touching a carved-out file revokes its carve-out — leave it clean | applied to every file carve-out | — | none |
-| CD-47 | Tests are hermetic — no real side effects on anything real | `CD-47#hermetic-git-spawns` | `*.test.{ts,tsx,mjs,js}`, `*.spec.{ts,mjs}` | [test-discipline](../methods/lenses/test-discipline.md) |
+| CD-47 | Tests are hermetic — no real side effects on anything real | `CD-47#hermetic-git-spawns` | `*.test.{ts,tsx,mjs,js}`, `*.spec.{ts,mjs}` | [test-structure](../methods/lenses/test-structure.md) |

@@ -1,8 +1,8 @@
-import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const WHOLE_CLOCK_EDITION: WrittenEdition = "2";
@@ -19,12 +19,12 @@ const WHOLE_CLOCK_READS: readonly RegExp[] = [
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
-  if (folderScope({ file: request.file }) === "generated") return "excluded";
+  if (mapFileToFolderScope({ file: request.file }) === "generated") return "excluded";
   return "eligible";
 };
 
 const mapBindingToClockReads = (request: { readonly binding: CheckBinding }): readonly RegExp[] =>
-  editionReaches({ edition: request.binding.edition, introducedIn: WHOLE_CLOCK_EDITION }) ===
+  mapEditionToReach({ edition: request.binding.edition, introducedIn: WHOLE_CLOCK_EDITION }) ===
   "reached"
     ? WHOLE_CLOCK_READS
     : FIRST_EDITION_CLOCK_READS;
@@ -45,22 +45,22 @@ const mapLineToHits = (request: {
     }));
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => ({
+  createCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded")
           return { outcome: "ok", value: { kind: "skipped" } };
         return {
           outcome: "ok",
           value: {
             kind: "code-lines",
-            finish: ({ codeLines }) =>
+            mapCodeLinesToHits: ({ codeLines }) =>
               codeLines.flatMap((line, index) => mapLineToHits({ bindings, line, index })),
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

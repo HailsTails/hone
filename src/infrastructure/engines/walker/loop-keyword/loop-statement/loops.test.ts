@@ -32,11 +32,11 @@ const prepareCheck = (request: {
   readonly file: WalkerFile["file"];
   readonly binding: CheckBinding;
 }) =>
-  check.prepare({
+  check.createCheck({
     bindings: [request.binding],
     repository: {
       files: [request.file],
-      exists: vi.fn().mockReturnValue("present"),
+      readPresence: vi.fn().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
@@ -67,11 +67,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -110,11 +110,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -166,11 +166,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -236,11 +236,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -265,11 +265,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -294,11 +294,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -325,11 +325,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -362,11 +362,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -383,11 +383,11 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText });
 
     expect(selected).toEqual({
       outcome: "ok",
-      value: { kind: "code-lines", finish: expect.any(Function) },
+      value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
     });
     expect(readText).not.toHaveBeenCalled();
   });
@@ -406,27 +406,42 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     {
       name: "nested root-only directory",
       fileName: "src/vendor/items.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "TSX source",
       fileName: "src/items.tsx",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "test source",
       fileName: "src/items.test.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "declaration source",
       fileName: "src/items.d.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "physical script",
       fileName: "scripts/items.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "non-TypeScript candidate",
@@ -441,7 +456,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const selected = prepared.value.prepareFile({ file, readText });
+    const selected = prepared.value.createFileCheck({ file, readText });
 
     expect(selected).toEqual(expected);
     expect(readText).not.toHaveBeenCalled();

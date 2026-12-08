@@ -1,6 +1,6 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { RuleSetIdentity, TeamRuleSet, ToolRuleSet } from "./clause-address-types.ts";
-import { editionReaches } from "./edition-reach.ts";
+import { mapEditionToReach } from "./edition-reach.ts";
 import type { Edition } from "./edition-types.ts";
 import { createRuleSetFacts } from "./rule-set-facts.ts";
 
@@ -142,7 +142,7 @@ export const resolveCheckOptions = (request: {
   const { ruleSet } = facts;
   if (request.address === "test-switched-off#skipped-tests") {
     const coverage =
-      editionReaches({ edition: request.edition, introducedIn: "2" }) === "reached"
+      mapEditionToReach({ edition: request.edition, introducedIn: "2" }) === "reached"
         ? "including-conditional-and-todo"
         : "skips-and-fixmes";
     return { ruleSet, checkOptions: { kind: "skipped-tests", coverage } };

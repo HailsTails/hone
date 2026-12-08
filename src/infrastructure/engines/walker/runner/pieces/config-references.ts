@@ -21,7 +21,7 @@ export const mapProjectReferencesToConfigReferences = (request: {
     const path = request.syntaxApi.resolveProjectReferencePath(reference);
     const inside = `${request.disk.root}/`;
     const shown = path.startsWith(inside) ? path.slice(inside.length) : path;
-    if (request.disk.kindAt({ path }) !== "file") return { kind: "missing", path: shown };
+    if (request.disk.readKind({ path }) !== "file") return { kind: "missing", path: shown };
     const file = repoPathSchema.safeParse(shown);
     return file.success ? { kind: "repository", file: file.data } : { kind: "outside" };
   });

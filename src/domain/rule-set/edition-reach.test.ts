@@ -1,9 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createEdition } from "./create-edition.ts";
-import { editionOrder, editionReaches, isEdition } from "./edition-reach.ts";
+import { mapEditionsToOrder, mapEditionToReach, isEdition } from "./edition-reach.ts";
 
-describe("editionReaches", () => {
+describe("mapEditionToReach", () => {
   it.each([
     { ran: "1", introducedIn: "1", reach: "reached" },
     { ran: "2", introducedIn: "1", reach: "reached" },
@@ -16,7 +16,7 @@ describe("editionReaches", () => {
       const edition = createEdition(ran);
       assert(edition.outcome === "ok");
 
-      const reached = editionReaches({ edition: edition.value, introducedIn });
+      const reached = mapEditionToReach({ edition: edition.value, introducedIn });
 
       expect(reached).toBe(reach);
     },
@@ -28,18 +28,18 @@ describe("editionReaches", () => {
     const introducedIn = createEdition("2");
     assert(introducedIn.outcome === "ok");
 
-    const reached = editionReaches({ edition: ran.value, introducedIn: introducedIn.value });
+    const reached = mapEditionToReach({ edition: ran.value, introducedIn: introducedIn.value });
 
     expect(reached).toBe("reached");
   });
 });
 
-describe("editionOrder", () => {
+describe("mapEditionsToOrder", () => {
   it("is ascending for a single edition", () => {
     const one = createEdition("1");
     assert(one.outcome === "ok");
 
-    const order = editionOrder({ editions: [one.value] });
+    const order = mapEditionsToOrder({ editions: [one.value] });
 
     expect(order).toBe("ascending");
   });
@@ -52,7 +52,7 @@ describe("editionOrder", () => {
     const ten = createEdition("10");
     assert(ten.outcome === "ok");
 
-    const order = editionOrder({ editions: [one.value, two.value, ten.value] });
+    const order = mapEditionsToOrder({ editions: [one.value, two.value, ten.value] });
 
     expect(order).toBe("ascending");
   });
@@ -63,7 +63,7 @@ describe("editionOrder", () => {
     const two = createEdition("2");
     assert(two.outcome === "ok");
 
-    const order = editionOrder({ editions: [two.value, one.value] });
+    const order = mapEditionsToOrder({ editions: [two.value, one.value] });
 
     expect(order).toBe("unordered");
   });
@@ -72,7 +72,7 @@ describe("editionOrder", () => {
     const one = createEdition("1");
     assert(one.outcome === "ok");
 
-    const order = editionOrder({ editions: [one.value, one.value] });
+    const order = mapEditionsToOrder({ editions: [one.value, one.value] });
 
     expect(order).toBe("unordered");
   });
@@ -85,7 +85,7 @@ describe("editionOrder", () => {
     const ten = createEdition("10");
     assert(ten.outcome === "ok");
 
-    const order = editionOrder({ editions: [one.value, ten.value, two.value] });
+    const order = mapEditionsToOrder({ editions: [one.value, ten.value, two.value] });
 
     expect(order).toBe("unordered");
   });

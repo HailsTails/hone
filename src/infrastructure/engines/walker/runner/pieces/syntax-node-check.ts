@@ -19,10 +19,10 @@ export const syntaxNodeCheck = (request: {
     visit: SyntaxVisit,
   ) => { readonly at: SyntaxNode; readonly snippet: string } | undefined;
 }): WalkerPiece => ({
-  prepare: ({ bindings, repository, syntaxApi }) => ({
+  createCheck: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) =>
+      createFileCheck: ({ file }) =>
         request.eligibility({ file, testFiles: repository.testFiles }) === "skipped" ||
         bindings.length === 0
           ? { outcome: "ok", value: { kind: "skipped" } }
@@ -30,13 +30,13 @@ export const syntaxNodeCheck = (request: {
               outcome: "ok",
               value: {
                 kind: "syntax",
-                begin: ({ sourceFile, anchorAt }) => {
+                createObservers: ({ sourceFile, createAnchor }) => {
                   const hits: PieceHit[] = [];
                   return {
-                    enter: ({ node }) => {
+                    readNode: ({ node }) => {
                       const sight = request.found({ syntaxApi, node, sourceFile });
                       if (sight === undefined) return;
-                      const anchor = anchorAt({ position: sight.at.getStart(sourceFile) });
+                      const anchor = createAnchor({ position: sight.at.getStart(sourceFile) });
                       hits.push(
                         ...bindings.map(({ address }) => ({
                           check: address,
@@ -45,12 +45,12 @@ export const syntaxNodeCheck = (request: {
                         })),
                       );
                     },
-                    finish: () => hits,
+                    readHits: () => hits,
                   };
                 },
               },
             },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 });

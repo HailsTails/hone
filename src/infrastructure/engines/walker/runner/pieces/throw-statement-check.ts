@@ -3,10 +3,10 @@ import { sourceSnippetOf } from "./source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "./walker-piece.ts";
 
 export const throwStatementCheck = (scope: "production" | "test"): WalkerPiece => ({
-  prepare: ({ bindings, repository, syntaxApi }) => ({
+  createCheck: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (typeScriptSourceKindOf({ file, testFiles: repository.testFiles }) !== scope) {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
@@ -14,24 +14,24 @@ export const throwStatementCheck = (scope: "production" | "test"): WalkerPiece =
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile, anchorAt }) => {
+            createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
               return {
-                enter: ({ node }) => {
+                readNode: ({ node }) => {
                   if (!syntaxApi.isThrowStatement(node)) return;
-                  const anchor = anchorAt({ position: node.getStart(sourceFile) });
+                  const anchor = createAnchor({ position: node.getStart(sourceFile) });
                   const snippet = sourceSnippetOf(node.getText(sourceFile));
                   hits.push(
                     ...bindings.map(({ address }) => ({ check: address, anchor, snippet })),
                   );
                 },
-                finish: () => hits,
+                readHits: () => hits,
               };
             },
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 });

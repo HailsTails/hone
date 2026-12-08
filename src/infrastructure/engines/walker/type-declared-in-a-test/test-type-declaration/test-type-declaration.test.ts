@@ -428,24 +428,24 @@ describe("test-type declarations", () => {
     },
   ])("$name", ({ file, coverage, source, hits }) => {
     assert(loadedParse.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    expect(
-      observeWalkerFile({
-        file: { file, readText: () => ({ outcome: "ok", value: source }) },
-        pieces: [{ modulePath: BINDING.pieceRoot, bindings: [BINDING], check: prepared.value }],
-        parse: loadedParse.value,
-        escapes: [],
-      }),
-    ).toEqual({ outcome: "ok", value: { hits, nativeExceptions: [], ...coverage } });
+    const observed = observeWalkerFile({
+      file: { file, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [BINDING], check: prepared.value }],
+      parse: loadedParse.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({ outcome: "ok", value: { hits, nativeExceptions: [], ...coverage } });
   });
 });

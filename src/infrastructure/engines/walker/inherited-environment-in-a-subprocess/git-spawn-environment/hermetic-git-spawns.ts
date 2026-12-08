@@ -1,6 +1,6 @@
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
-import { fileRoleOf, folderScope } from "../../runner/pieces/source-scope.ts";
+import { fileRoleOf, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const TEST_EXTENSION = /\.(?:tsx?|mjs|js)$/;
@@ -9,7 +9,7 @@ const testFileEligibility = (request: {
   readonly file: string;
   readonly testFiles: TestFiles;
 }): "eligible" | "skipped" =>
-  folderScope(request) === "authored" &&
+  mapFileToFolderScope(request) === "authored" &&
   TEST_EXTENSION.test(request.file) &&
   fileRoleOf(request) === "test"
     ? "eligible"
@@ -31,10 +31,10 @@ const mapLineToSpawnPlacement = (request: {
     : "outside-code";
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository }) => ({
+  createCheck: ({ bindings, repository }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
@@ -42,7 +42,7 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "code-lines",
-            finish: ({ codeLines }) =>
+            mapCodeLinesToHits: ({ codeLines }) =>
               codeLines.flatMap((line, index) => {
                 if (mapLineToSpawnPlacement({ line }) === "outside-code") return [];
                 const span = codeLines.slice(index, index + 8).map((nearby) => nearby.code);
@@ -60,7 +60,7 @@ export const check: WalkerPiece = {
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

@@ -81,7 +81,7 @@ const PATHS_ALIAS_DISK = textsDisk({
 });
 
 const REPOSITORY = {
-  exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+  readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
   disk: EMPTY_DISK,
   testFiles: TEST_FILES,
 } satisfies Omit<WalkerRepository, "files">;
@@ -123,11 +123,11 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
       const file = repoPathSchema.parse(fileName);
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [file],
-          exists: vi.fn().mockReturnValue("present"),
+          readPresence: vi.fn().mockReturnValue("present"),
           disk: EMPTY_DISK,
           testFiles: {
             suffixes: ["test", "spec"],
@@ -143,7 +143,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         error: { kind: "file-unreadable", file, detail: "unexpected read" },
       });
 
-      const selection = prepared.value.prepareFile({ file, readText });
+      const selection = prepared.value.createFileCheck({ file, readText });
 
       expect(selection).toMatchObject({
         outcome: "ok",
@@ -179,29 +179,29 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
 
-    enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
+    readNode({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -211,7 +211,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         remedy: expect.objectContaining({ form }),
       },
     ]);
-    expect(anchorAt.mock.calls).toEqual([[{ position: 0 }]]);
+    expect(createAnchor.mock.calls).toEqual([[{ position: 0 }]]);
   });
 
   it.each([
@@ -241,29 +241,29 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
 
-    enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
+    readNode({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -273,7 +273,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         remedy: expect.objectContaining({ form }),
       },
     ]);
-    expect(anchorAt.mock.calls).toEqual([[{ position: 0 }]]);
+    expect(createAnchor.mock.calls).toEqual([[{ position: 0 }]]);
   });
 
   it("emits observations in encounter order", async () => {
@@ -290,34 +290,34 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const statements = tree.getChildAt(0, tree);
-    anchorAt
+    createAnchor
       .mockReturnValueOnce({ line: 1, column: 0 })
       .mockReturnValueOnce({ line: 2, column: 0 });
 
-    enter({ node: statements.getChildAt(0, tree) });
-    enter({ node: statements.getChildAt(1, tree) });
+    readNode({ node: statements.getChildAt(0, tree) });
+    readNode({ node: statements.getChildAt(1, tree) });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -333,7 +333,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         remedy: expect.objectContaining({ form: "a-try-block" }),
       },
     ]);
-    expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 10 }]]);
+    expect(createAnchor.mock.calls).toEqual([[{ position: 0 }], [{ position: 10 }]]);
   });
 
   it("emits one finding for a multi-binding let statement", async () => {
@@ -350,25 +350,25 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const letStatement = tree.getChildAt(0, tree).getChildAt(0, tree);
     assert(syntaxApi.isVariableStatement(letStatement));
     const firstBinding = letStatement.declarationList.declarations[0];
@@ -376,12 +376,12 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(firstBinding !== undefined);
     assert(secondBinding !== undefined);
 
-    enter({ node: letStatement });
-    enter({ node: letStatement.declarationList });
-    enter({ node: firstBinding });
-    enter({ node: secondBinding });
+    readNode({ node: letStatement });
+    readNode({ node: letStatement.declarationList });
+    readNode({ node: firstBinding });
+    readNode({ node: secondBinding });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -405,14 +405,14 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [file.value] },
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
-    const ended = prepared.value.finish();
+    const ended = prepared.value.readHits();
 
     expect(ended).toEqual({ outcome: "ok", value: [] });
   });
@@ -431,37 +431,37 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const testCall = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
     assert(syntaxApi.isCallExpression(testCall));
     const callback = testCall.arguments[1];
     assert(callback !== undefined);
     assert(syntaxApi.isArrowFunction(callback));
-    anchorAt.mockReturnValueOnce({ line: 1, column: 10 });
+    createAnchor.mockReturnValueOnce({ line: 1, column: 10 });
 
-    enter({ node: testCall });
-    enter({ node: callback });
-    enter({ node: callback.body });
+    readNode({ node: testCall });
+    readNode({ node: callback });
+    readNode({ node: callback.body });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -471,7 +471,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         remedy: expect.objectContaining({ form: "a-method-that-picks-or-tests-an-element" }),
       },
     ]);
-    expect(anchorAt.mock.calls).toEqual([[{ position: 10 }]]);
+    expect(createAnchor.mock.calls).toEqual([[{ position: 10 }]]);
   });
 
   it("keeps exactly eighty source characters whole without collapsing whitespace", async () => {
@@ -487,7 +487,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -495,25 +495,25 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(prepared.outcome === "ok");
     const source =
       "r.map(f);\nabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr";
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
 
-    enter({
+    readNode({
       node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree),
     });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -523,7 +523,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         remedy: expect.objectContaining({ form: "a-method-that-computes-a-value" }),
       },
     ]);
-    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
+    expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 0 });
   });
 
   it("preserves the declaration-list gaps without duplicating double-with-a-body, module-or-global-patched or throw-or-catch-in-a-test", async () => {
@@ -539,40 +539,40 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "const a=1;\nvar b=2;\nfor(let i=0;i<1;i++){}\n";
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const statements = tree.getChildAt(0, tree);
     const forStatement = statements.getChildAt(2, tree);
     assert(syntaxApi.isForStatement(forStatement));
     assert(forStatement.initializer !== undefined);
 
-    enter({ node: statements.getChildAt(0, tree) });
-    enter({ node: statements.getChildAt(1, tree) });
-    enter({ node: forStatement });
-    enter({ node: forStatement.initializer });
+    readNode({ node: statements.getChildAt(0, tree) });
+    readNode({ node: statements.getChildAt(1, tree) });
+    readNode({ node: forStatement });
+    readNode({ node: forStatement.initializer });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
-    expect(anchorAt).not.toHaveBeenCalled();
+    expect(createAnchor).not.toHaveBeenCalled();
   });
 
   it("preserves the computed and alias gaps without duplicating double-with-a-body, module-or-global-patched or throw-or-catch-in-a-test", async () => {
@@ -588,7 +588,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -596,33 +596,33 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(prepared.outcome === "ok");
     const source =
       "r['map'](f);\nmap(f);\nr.custom();\nvi.fn(()=>1);\nm.mockImplementation(()=>1);\nvi.mock('module');\nthrow failure;\n";
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const statements = tree.getChildAt(0, tree);
 
-    enter({ node: statements.getChildAt(0, tree).getChildAt(0, tree) });
-    enter({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
-    enter({ node: statements.getChildAt(2, tree).getChildAt(0, tree) });
-    enter({ node: statements.getChildAt(3, tree).getChildAt(0, tree) });
-    enter({ node: statements.getChildAt(4, tree).getChildAt(0, tree) });
-    enter({ node: statements.getChildAt(5, tree).getChildAt(0, tree) });
-    enter({ node: statements.getChildAt(6, tree) });
+    readNode({ node: statements.getChildAt(0, tree).getChildAt(0, tree) });
+    readNode({ node: statements.getChildAt(1, tree).getChildAt(0, tree) });
+    readNode({ node: statements.getChildAt(2, tree).getChildAt(0, tree) });
+    readNode({ node: statements.getChildAt(3, tree).getChildAt(0, tree) });
+    readNode({ node: statements.getChildAt(4, tree).getChildAt(0, tree) });
+    readNode({ node: statements.getChildAt(5, tree).getChildAt(0, tree) });
+    readNode({ node: statements.getChildAt(6, tree) });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
-    expect(anchorAt).not.toHaveBeenCalled();
+    expect(createAnchor).not.toHaveBeenCalled();
   });
 
   it("preserves the conditional-type gap without duplicating double-with-a-body, module-or-global-patched or throw-or-catch-in-a-test", async () => {
@@ -638,36 +638,36 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "type Flag = X extends Y ? A : B;\n";
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const statements = tree.getChildAt(0, tree);
     const typeDeclaration = statements.getChildAt(0, tree);
     assert(syntaxApi.isTypeAliasDeclaration(typeDeclaration));
 
-    enter({ node: typeDeclaration.type });
+    readNode({ node: typeDeclaration.type });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
-    expect(anchorAt).not.toHaveBeenCalled();
+    expect(createAnchor).not.toHaveBeenCalled();
   });
 });
 
@@ -717,30 +717,30 @@ describe("CD-27 second-edition logic observations", () => {
       });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [{ ...CLAUSE, edition: secondEdition.value }],
         repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi,
       });
       assert(prepared.outcome === "ok");
-      const selection = prepared.value.prepareFile({
+      const selection = prepared.value.createFileCheck({
         file: filePath.value,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       });
       assert(selection.outcome === "ok");
       assert(selection.value.kind === "syntax");
       const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-      const anchorAt = vi
+      const createAnchor = vi
         .fn<(request: { readonly position: number }) => Anchor>()
         .mockReturnValue({ line: 1, column: 0 });
-      const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-      const { enter } = observers;
-      assert.isDefined(enter);
+      const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+      const { readNode } = observers;
+      assert.isDefined(readNode);
       const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
-      enter({ node: expression });
+      readNode({ node: expression });
 
-      const findings = observers.finish();
+      const findings = observers.readHits();
 
       expect(findings).toEqual([
         {
@@ -750,7 +750,7 @@ describe("CD-27 second-edition logic observations", () => {
           remedy: expect.objectContaining({ form }),
         },
       ]);
-      expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
+      expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 0 });
     },
   );
 
@@ -769,30 +769,30 @@ describe("CD-27 second-edition logic observations", () => {
       });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi,
       });
       assert(prepared.outcome === "ok");
-      const selection = prepared.value.prepareFile({
+      const selection = prepared.value.createFileCheck({
         file: filePath.value,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       });
       assert(selection.outcome === "ok");
       assert(selection.value.kind === "syntax");
       const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-      const anchorAt = vi
+      const createAnchor = vi
         .fn<(request: { readonly position: number }) => Anchor>()
         .mockReturnValue({ line: 1, column: 0 });
-      const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-      const { enter } = observers;
-      assert.isDefined(enter);
+      const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+      const { readNode } = observers;
+      assert.isDefined(readNode);
       const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
-      enter({ node: expression });
+      readNode({ node: expression });
 
-      const findings = observers.finish();
+      const findings = observers.readHits();
 
       expect(findings).toEqual([]);
     },
@@ -811,30 +811,30 @@ describe("CD-27 second-edition logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "switch (x) {}";
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
 
-    enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
+    readNode({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -859,30 +859,30 @@ describe("CD-27 second-edition logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "switch (x) {}";
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
 
-    enter({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
+    readNode({ node: tree.getChildAt(0, tree).getChildAt(0, tree) });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
   });
@@ -900,31 +900,31 @@ describe("CD-27 second-edition logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "r.map(f);";
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
-    enter({ node: expression });
+    readNode({ node: expression });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -957,31 +957,31 @@ describe("CD-27 second-edition logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }, teamSecondEditionClause],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
     const source = "a ?? b;";
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
-    enter({ node: expression });
+    readNode({ node: expression });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -1017,30 +1017,30 @@ describe("CD-27 second-edition logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const expression = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree);
 
-    enter({ node: expression });
+    readNode({ node: expression });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
   });
@@ -1062,11 +1062,11 @@ describe("own API imported through a package of the repository", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const source = 'import { paths } from "@app/paths";\npaths.join({ segments: ["a"] });';
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [packageManifest, pathsPackageManifest, filePath],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({
           root: "/repo",
           texts: {
@@ -1079,27 +1079,27 @@ describe("own API imported through a package of the repository", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const call = tree.statements[1];
     assert.isDefined(call);
     assert(syntaxApi.isExpressionStatement(call));
-    anchorAt.mockReturnValue({ line: 2, column: 0 });
+    createAnchor.mockReturnValue({ line: 2, column: 0 });
 
-    enter({ node: call.expression });
+    readNode({ node: call.expression });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
   });
@@ -1122,38 +1122,38 @@ describe("own API imported through a package of the repository", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const source = 'import { paths } from "#src/paths";\npaths.join({ segments: ["a"] });';
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [packageManifest, filePath],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: { "package.json": '{ "name": "app" }' } }),
         testFiles: TEST_FILES,
       },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file: filePath,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selection.outcome === "ok");
     assert(selection.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 1, column: 0 });
-    const observers = selection.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = selection.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const call = tree.statements[1];
     assert.isDefined(call);
     assert(syntaxApi.isExpressionStatement(call));
-    anchorAt.mockReturnValue({ line: 2, column: 0 });
+    createAnchor.mockReturnValue({ line: 2, column: 0 });
 
-    enter({ node: call.expression });
+    readNode({ node: call.expression });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
   });
@@ -1180,11 +1180,11 @@ describe("own API imported through a package of the repository", () => {
 import { kit } from "vendor/paths";
 it("own", () => { paths.join({ segments: ["own"] }); });
 it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [clause],
       repository: {
         files: [tsconfigPath, srcPaths, filePath],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: PATHS_ALIAS_DISK,
         testFiles: TEST_FILES,
       },
@@ -1253,11 +1253,11 @@ it("supplied port", (paths) => {
 it("package receiver", () => {
   paths.join({ segments: ["package"] });
 });`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [clause],
       repository: {
         files: [packageManifest, pathsPackageManifest, filePath],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({
           root: "/repo",
           texts: {
@@ -1318,11 +1318,11 @@ describe("the repository's declared test files", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["spec"],
@@ -1334,7 +1334,7 @@ describe("the repository's declared test files", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const selection = prepared.value.prepareFile({
+    const selection = prepared.value.createFileCheck({
       file,
       readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: "" }),
     });
@@ -1467,7 +1467,7 @@ describe("an expected value built from a template", () => {
         forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
         edition: thirdEdition.value,
       };
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [binding],
         repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi: loaded.value.syntaxApi,
@@ -1530,7 +1530,7 @@ describe("an expected value built from a template", () => {
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: thirdEdition.value,
     };
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -1577,7 +1577,7 @@ describe("an expected value built from a template", () => {
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: secondEdition.value,
     };
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -1627,7 +1627,7 @@ describe("an expected value built from a template", () => {
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: thirdEdition.value,
     };
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,

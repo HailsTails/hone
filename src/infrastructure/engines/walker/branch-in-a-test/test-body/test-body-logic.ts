@@ -1,4 +1,4 @@
-import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
@@ -944,12 +944,12 @@ export const testBodyFormOf = (request: BodyRequest): TestBodyForm | undefined =
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository, syntaxApi }) => {
+  createCheck: ({ bindings, repository, syntaxApi }) => {
     const readModuleOriginInRepository = createModuleOriginReader({ repository, syntaxApi });
     return {
       outcome: "ok",
       value: {
-        prepareFile: ({ file }) => {
+        createFileCheck: ({ file }) => {
           if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
             return { outcome: "ok", value: { kind: "skipped" } };
           }
@@ -959,11 +959,11 @@ export const check: WalkerPiece = {
             outcome: "ok",
             value: {
               kind: "syntax",
-              begin: ({ sourceFile, anchorAt }) => {
+              createObservers: ({ sourceFile, createAnchor }) => {
                 const hits: PieceHit[] = [];
                 const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
                 return {
-                  enter: ({ node }) => {
+                  readNode: ({ node }) => {
                     const form = testBodyFormOf({
                       syntaxApi,
                       declarationsOf,
@@ -974,21 +974,22 @@ export const check: WalkerPiece = {
                     const binding = bindings.find(
                       ({ address, forms, edition }) =>
                         forms?.[form.remedy.form] === address &&
-                        editionReaches({ edition, introducedIn: form.introducedIn }) === "reached",
+                        mapEditionToReach({ edition, introducedIn: form.introducedIn }) ===
+                          "reached",
                     );
                     if (binding === undefined) return;
                     const position = node.getStart(sourceFile);
-                    const anchor = anchorAt({ position });
+                    const anchor = createAnchor({ position });
                     const snippet = sourceSnippetAt({ source: sourceFile.text, position });
                     hits.push({ check: binding.address, anchor, snippet, remedy: form.remedy });
                   },
-                  finish: () => hits,
+                  readHits: () => hits,
                 };
               },
             },
           };
         },
-        finish: () => ({ outcome: "ok", value: [] }),
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

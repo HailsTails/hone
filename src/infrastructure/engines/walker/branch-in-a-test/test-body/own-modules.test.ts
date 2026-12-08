@@ -240,7 +240,7 @@ describe("createModuleOriginReader", () => {
       const readModuleOrigin = createModuleOriginReader({
         repository: {
           files: tracked.value,
-          exists: vi.fn().mockReturnValue("present"),
+          readPresence: vi.fn().mockReturnValue("present"),
           disk: textsDisk({ root: "/repo", texts }),
           testFiles: DEFAULT_TEST_FILES,
         },
@@ -284,7 +284,7 @@ describe("createModuleOriginReader", () => {
     const readModuleOrigin = createModuleOriginReader({
       repository: {
         files: [tsconfigPath],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: { ...work, root: "/work/repo" },
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -329,8 +329,8 @@ describe("createModuleOriginReader", () => {
         "src/paths.ts": "",
       },
     });
-    const textAt = vi
-      .fn<WalkerDisk["textAt"]>()
+    const readText = vi
+      .fn<WalkerDisk["readText"]>()
       .mockReturnValueOnce({
         outcome: "ok",
         value: '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
@@ -339,8 +339,8 @@ describe("createModuleOriginReader", () => {
     const readModuleOrigin = createModuleOriginReader({
       repository: {
         files: [tsconfigPath, srcPaths],
-        exists: vi.fn().mockReturnValue("present"),
-        disk: { ...disk, textAt },
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: { ...disk, readText },
         testFiles: DEFAULT_TEST_FILES,
       },
       syntaxApi: {
@@ -357,7 +357,7 @@ describe("createModuleOriginReader", () => {
 
     readModuleOrigin({ file: cTest, specifier: "@/other" });
 
-    expect(textAt.mock.calls).toEqual([[{ path: "/repo/tsconfig.json" }]]);
+    expect(readText.mock.calls).toEqual([[{ path: "/repo/tsconfig.json" }]]);
   });
 
   it("reads an alias from the referenced config that holds the test file, as in a Vite solution", async () => {
@@ -387,7 +387,7 @@ describe("createModuleOriginReader", () => {
     const readModuleOrigin = createModuleOriginReader({
       repository: {
         files: [tsconfigPath, tsconfigApp, srcPaths],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({
           root: "/repo",
           texts: {

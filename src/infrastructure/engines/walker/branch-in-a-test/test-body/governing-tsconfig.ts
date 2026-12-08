@@ -4,7 +4,7 @@ import {
   type ConfigReference,
   mapProjectReferencesToConfigReferences,
 } from "../../runner/pieces/config-references.ts";
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { mapWalkerDiskToTypeScriptHost } from "../../runner/pieces/walker-disk-typescript-host.ts";
 import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
 import type { CompilerOptions, SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
@@ -77,7 +77,7 @@ export const createGoverningTsconfigReader = (request: {
   const { files, root, readParsedTsconfig } = request;
   const configs = new Map(
     files
-      .filter((file) => TSCONFIG.test(file) && folderScope({ file }) === "authored")
+      .filter((file) => TSCONFIG.test(file) && mapFileToFolderScope({ file }) === "authored")
       .map((file): [string, RepoPath] => [file, file]),
   );
   const mapConfigToHolding = (held: {

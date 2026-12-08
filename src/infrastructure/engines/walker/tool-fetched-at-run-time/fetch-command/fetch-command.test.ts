@@ -271,11 +271,11 @@ describe("fetch-command", () => {
     },
   ])("$name", ({ file, source, expected }) => {
     assert(loadedParse.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],

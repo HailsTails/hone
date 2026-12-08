@@ -19,36 +19,51 @@ const AMBIENT_FILE_SYSTEM_NAMES: ReadonlyMap<string, readonly string[]> = new Ma
   ["readFileSync", ["readFileSync"]],
 ]);
 
+type Acceptance = "accepted" | "rejected";
+
 type SoughtLiteral = Pick<SyntaxVisit, "syntaxApi" | "node"> & {
-  readonly accepts: (text: string) => boolean;
+  readonly accepts: (text: string) => Acceptance;
 };
 
-const literalIn = ({ syntaxApi, node, accepts }: SoughtLiteral): SyntaxNode | undefined => {
-  if (syntaxApi.isStringLiteralLike(node)) return accepts(node.text) ? node : undefined;
+const mapNodeToSoughtLiteral = ({
+  syntaxApi,
+  node,
+  accepts,
+}: SoughtLiteral): SyntaxNode | undefined => {
+  if (syntaxApi.isStringLiteralLike(node))
+    return accepts(node.text) === "accepted" ? node : undefined;
   if (!syntaxApi.isTemplateExpression(node)) return undefined;
   const tail = node.templateSpans.at(-1)?.literal.text;
-  return tail !== undefined && accepts(tail) ? node : undefined;
+  return tail !== undefined && accepts(tail) === "accepted" ? node : undefined;
 };
 
-const textPath = (path: string): boolean => {
+const mapPathToTextAcceptance = (path: string): Acceptance => {
   const extension = /\.([^./?]+)$/u.exec(path)?.[1];
-  return extension !== undefined && TEXT_TYPES.has(extension.toLowerCase());
+  return extension !== undefined && TEXT_TYPES.has(extension.toLowerCase())
+    ? "accepted"
+    : "rejected";
 };
 
-const textGlob = (path: string): boolean => {
-  if (path.startsWith("!")) return false;
+const mapGlobToTextAcceptance = (path: string): Acceptance => {
+  if (path.startsWith("!")) return "rejected";
   const alternatives = /\.\{([^}]+)\}$/u.exec(path)?.[1];
-  return (
-    textPath(path) ||
-    (alternatives?.split(",").some((extension) => TEXT_TYPES.has(extension.toLowerCase())) ?? false)
-  );
+  if (mapPathToTextAcceptance(path) === "accepted") return "accepted";
+  return alternatives?.split(",").some((extension) => TEXT_TYPES.has(extension.toLowerCase())) ===
+    true
+    ? "accepted"
+    : "rejected";
 };
 
-const rawQuery = (query: string): boolean => query.replace(/^\?/u, "").split("&").includes("raw");
+const mapQueryToRawAcceptance = (query: string): Acceptance =>
+  query.replace(/^\?/u, "").split("&").includes("raw") ? "accepted" : "rejected";
 
-const rawModule = (path: string): boolean => {
+const mapPathToRawModuleAcceptance = (path: string): Acceptance => {
   const queryStart = path.indexOf("?");
-  return queryStart >= 0 && textPath(path.slice(0, queryStart)) && rawQuery(path.slice(queryStart));
+  return queryStart >= 0 &&
+    mapPathToTextAcceptance(path.slice(0, queryStart)) === "accepted" &&
+    mapQueryToRawAcceptance(path.slice(queryStart)) === "accepted"
+    ? "accepted"
+    : "rejected";
 };
 
 type SyntaxSite = Pick<SyntaxVisit, "syntaxApi" | "node">;
@@ -58,21 +73,24 @@ const memberNameOf = ({ syntaxApi, node }: SyntaxSite): string | undefined => {
   return syntaxApi.isPropertyAccessExpression(node) ? node.name.text : undefined;
 };
 
-const rawOptions = ({ syntaxApi, node }: SyntaxSite): boolean =>
+const mapOptionsToRawAcceptance = ({ syntaxApi, node }: SyntaxSite): Acceptance =>
   syntaxApi.isObjectLiteralExpression(node) &&
   node.properties.some((property) => {
     if (!syntaxApi.isPropertyAssignment(property)) return false;
     const name = memberNameOf({ syntaxApi, node: property.name });
     if (name === "query")
       return (
-        syntaxApi.isStringLiteralLike(property.initializer) && rawQuery(property.initializer.text)
+        syntaxApi.isStringLiteralLike(property.initializer) &&
+        mapQueryToRawAcceptance(property.initializer.text) === "accepted"
       );
     return (
       name === "as" &&
       syntaxApi.isStringLiteralLike(property.initializer) &&
       property.initializer.text === "raw"
     );
-  });
+  })
+    ? "accepted"
+    : "rejected";
 
 const filePathOf = (request: SyntaxSite): SyntaxNode | undefined => {
   const { syntaxApi } = request;
@@ -83,7 +101,7 @@ const filePathOf = (request: SyntaxSite): SyntaxNode | undefined => {
     syntaxApi.isNonNullExpression(node)
   )
     return filePathOf({ syntaxApi, node: node.expression });
-  const literal = literalIn({ syntaxApi, node, accepts: textPath });
+  const literal = mapNodeToSoughtLiteral({ syntaxApi, node, accepts: mapPathToTextAcceptance });
   if (literal !== undefined) return literal;
   if (
     syntaxApi.isNewExpression(node) &&
@@ -183,7 +201,7 @@ const fileReadCallee = (request: BoundSite): SyntaxNode | undefined => {
   return fileSystemPartOf({ ...request, node: node.expression }) === "other" ? undefined : node;
 };
 
-const rawGlobPathOf = (request: SyntaxVisit): SyntaxNode | undefined => {
+const mapVisitToRawGlobPath = (request: SyntaxVisit): SyntaxNode | undefined => {
   const { syntaxApi, node } = request;
   if (!syntaxApi.isCallExpression(node)) return undefined;
   const { expression, arguments: callArguments } = node;
@@ -198,11 +216,13 @@ const rawGlobPathOf = (request: SyntaxVisit): SyntaxNode | undefined => {
     if (
       pattern !== undefined &&
       options !== undefined &&
-      rawOptions({ syntaxApi, node: options })
+      mapOptionsToRawAcceptance({ syntaxApi, node: options }) === "accepted"
     ) {
       const patterns = syntaxApi.isArrayLiteralExpression(pattern) ? pattern.elements : [pattern];
       return patterns
-        .map((element) => literalIn({ syntaxApi, node: element, accepts: textGlob }))
+        .map((element) =>
+          mapNodeToSoughtLiteral({ syntaxApi, node: element, accepts: mapGlobToTextAcceptance }),
+        )
         .find((path) => path !== undefined);
     }
   }
@@ -216,19 +236,23 @@ const readPathOf = (
   if (syntaxApi.isImportDeclaration(node))
     return node.importClause?.isTypeOnly === true
       ? undefined
-      : literalIn({ syntaxApi, node: node.moduleSpecifier, accepts: rawModule });
+      : mapNodeToSoughtLiteral({
+          syntaxApi,
+          node: node.moduleSpecifier,
+          accepts: mapPathToRawModuleAcceptance,
+        });
   if (!syntaxApi.isCallExpression(node)) return undefined;
   const [path] = node.arguments;
   if (path === undefined) return undefined;
   if (node.expression.kind === syntaxApi.SyntaxKind.ImportKeyword)
-    return literalIn({ syntaxApi, node: path, accepts: rawModule });
+    return mapNodeToSoughtLiteral({ syntaxApi, node: path, accepts: mapPathToRawModuleAcceptance });
   if (fileReadCallee({ ...request, node: node.expression }) !== undefined)
     return filePathOf({ syntaxApi, node: path });
-  return rawGlobPathOf(request);
+  return mapVisitToRawGlobPath(request);
 };
 
 export const check: WalkerPiece = {
-  prepare: (request) => {
+  createCheck: (request) => {
     const fileBindingsOf = sourceBindingsPerFile();
     return syntaxNodeCheck({
       eligibility: testFileEligibility,
@@ -236,6 +260,6 @@ export const check: WalkerPiece = {
         const at = readPathOf({ ...visit, bindingsOf: () => fileBindingsOf(visit) });
         return at === undefined ? undefined : { at, snippet: at.getText(visit.sourceFile) };
       },
-    }).prepare(request);
+    }).createCheck(request);
   },
 };

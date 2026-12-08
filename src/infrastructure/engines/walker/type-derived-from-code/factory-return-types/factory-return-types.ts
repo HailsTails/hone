@@ -1,20 +1,20 @@
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { compactSourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
-  if (folderScope({ file: request.file }) === "generated") return "excluded";
+  if (mapFileToFolderScope({ file: request.file }) === "generated") return "excluded";
   return "eligible";
 };
 
 const RETURN_TYPE_TYPEOF = /\bReturnType\s*<\s*typeof\b/;
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => ({
+  createCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
@@ -22,7 +22,7 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "code-lines",
-            finish: ({ codeLines }) =>
+            mapCodeLinesToHits: ({ codeLines }) =>
               codeLines.flatMap((line, index) => {
                 if (!RETURN_TYPE_TYPEOF.test(line.code)) return [];
                 const snippet = compactSourceSnippetOf(line.source.trim());
@@ -35,7 +35,7 @@ export const check: WalkerPiece = {
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

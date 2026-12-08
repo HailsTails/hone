@@ -1,4 +1,4 @@
-import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { builtInImportOf } from "../../runner/pieces/node-built-in-import.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
@@ -103,26 +103,26 @@ const unboundDialogOf = (request: SyntaxRequest): SyntaxNode | undefined => {
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => {
+  createCheck: ({ bindings, syntaxApi }) => {
     const dialogBindings = bindings.filter(
       ({ edition }) =>
-        editionReaches({ edition, introducedIn: FIRST_DIALOG_EDITION }) === "reached",
+        mapEditionToReach({ edition, introducedIn: FIRST_DIALOG_EDITION }) === "reached",
     );
     return {
       outcome: "ok",
       value: {
-        prepareFile: ({ file }) => {
+        createFileCheck: ({ file }) => {
           if (typeScriptSourceEligibility({ file }) === "skipped")
             return { outcome: "ok", value: { kind: "skipped" } };
           return {
             outcome: "ok",
             value: {
               kind: "syntax",
-              begin: ({ sourceFile, anchorAt }) => {
+              createObservers: ({ sourceFile, createAnchor }) => {
                 const hits: PieceHit[] = [];
                 const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
                 return {
-                  enter: ({ node }) => {
+                  readNode: ({ node }) => {
                     const existingUse =
                       processOrConsole({ syntaxApi, node, declarationsOf }) ??
                       globalThisRead({ syntaxApi, node, declarationsOf });
@@ -130,19 +130,19 @@ export const check: WalkerPiece = {
                     if (active.length === 0) return;
                     const use = existingUse ?? unboundDialogOf({ syntaxApi, node, declarationsOf });
                     if (use === undefined) return;
-                    const anchor = anchorAt({ position: use.getStart(sourceFile) });
+                    const anchor = createAnchor({ position: use.getStart(sourceFile) });
                     const snippet = joinSnippetLines(use.getText(sourceFile));
                     hits.push(
                       ...active.map(({ address }) => ({ check: address, anchor, snippet })),
                     );
                   },
-                  finish: () => hits,
+                  readHits: () => hits,
                 };
               },
             },
           };
         },
-        finish: () => ({ outcome: "ok", value: [] }),
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

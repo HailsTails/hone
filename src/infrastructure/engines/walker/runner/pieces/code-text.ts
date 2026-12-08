@@ -19,6 +19,7 @@ const NON_SPACE = /\S/;
 const createLiteralKinds = (syntaxApi: SyntaxApi): LiteralKinds =>
   new Map([
     [syntaxApi.SyntaxKind.StringLiteral, { open: 1, close: 1 }],
+    [syntaxApi.SyntaxKind.JsxText, { open: 0, close: 0 }],
     [syntaxApi.SyntaxKind.NoSubstitutionTemplateLiteral, { open: 1, close: 1 }],
     [syntaxApi.SyntaxKind.TemplateHead, { open: 1, close: 2 }],
     [syntaxApi.SyntaxKind.TemplateMiddle, { open: 1, close: 2 }],

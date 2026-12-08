@@ -20,7 +20,7 @@ const { default: typescript } = await defaultTypeScriptModules.typescript();
 const LINE_COMMENT = typescript.SyntaxKind.SingleLineCommentTrivia;
 const BLOCK_COMMENT = typescript.SyntaxKind.MultiLineCommentTrivia;
 const REPOSITORY = {
-  exists: () => "present",
+  readPresence: () => "present",
   disk: textsDisk({ root: "/repo", texts: {} }),
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 } satisfies Omit<WalkerRepository, "files">;
@@ -63,7 +63,7 @@ describe("CD-5 existing annotation capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi: typescript,
@@ -74,7 +74,7 @@ describe("CD-5 existing annotation capability", () => {
       error: { kind: "file-unreadable", file, detail: "unexpected read" },
     });
 
-    const selected = prepared.value.prepareFile({ file, readText });
+    const selected = prepared.value.createFileCheck({ file, readText });
 
     expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
     expect(readText).not.toHaveBeenCalled();
@@ -87,35 +87,35 @@ describe("CD-5 existing annotation capability", () => {
     assert(firstEdition.outcome === "ok");
     const source =
       "// @ts-expect-error missing\n// biome-ignore lint/example: rationale\n// TODO first\n// TODO second\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 7, column: 2 });
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt,
+      createAnchor,
     });
-    const { comment } = observers;
-    assert.isDefined(comment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    comment({ range: { kind: LINE_COMMENT, pos: 0, end: 27 } });
-    comment({ range: { kind: LINE_COMMENT, pos: 28, end: 67 } });
-    comment({ range: { kind: LINE_COMMENT, pos: 68, end: 81 } });
-    comment({ range: { kind: LINE_COMMENT, pos: 82, end: 96 } });
-    const hits = observers.finish();
+    readComment({ range: { kind: LINE_COMMENT, pos: 0, end: 27 } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 28, end: 67 } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 68, end: 81 } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 82, end: 96 } });
+    const hits = observers.readHits();
 
-    const finished = prepared.value.finish();
+    const finished = prepared.value.readHits();
 
     expect(hits).toEqual([
       { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: "// TODO first" },
@@ -127,7 +127,7 @@ describe("CD-5 existing annotation capability", () => {
       },
       { check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: "// @ts-expect-error missing" },
     ]);
-    expect(anchorAt.mock.calls).toEqual([
+    expect(createAnchor.mock.calls).toEqual([
       [{ position: 0 }],
       [{ position: 28 }],
       [{ position: 68 }],
@@ -142,31 +142,31 @@ describe("CD-5 existing annotation capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "/* eslint no-console: off\nreason */\nconst tracker = '(spec-099)';\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 7, column: 2 });
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt,
+      createAnchor,
     });
-    const { comment } = observers;
-    assert.isDefined(comment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    comment({ range: { kind: BLOCK_COMMENT, pos: 0, end: 35 } });
+    readComment({ range: { kind: BLOCK_COMMENT, pos: 0, end: 35 } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([
       {
@@ -175,7 +175,7 @@ describe("CD-5 existing annotation capability", () => {
         snippet: "/* eslint no-console: off\nreason */",
       },
     ]);
-    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
+    expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 0 });
   });
 
   it.each([
@@ -189,24 +189,24 @@ describe("CD-5 existing annotation capability", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([]);
   });
@@ -217,28 +217,28 @@ describe("CD-5 existing annotation capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "const note = '// eslint-disable no-alert';\n// ordinary explanation\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment } = observers;
-    assert.isDefined(comment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    comment({ range: { kind: LINE_COMMENT, pos: 43, end: 66 } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 43, end: 66 } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([]);
   });
@@ -262,28 +262,28 @@ describe("CD-5 type directives", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment: observeComment } = observers;
-    assert.isDefined(observeComment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
   });
@@ -297,28 +297,28 @@ describe("CD-5 type directives", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment: observeComment } = observers;
-    assert.isDefined(observeComment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    observeComment({ range: { kind: BLOCK_COMMENT, pos: 0, end: comment.length } });
+    readComment({ range: { kind: BLOCK_COMMENT, pos: 0, end: comment.length } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
   });
@@ -351,28 +351,28 @@ describe("CD-5 type directives", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment: observeComment } = observers;
-    assert.isDefined(observeComment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([]);
   });
@@ -388,28 +388,28 @@ describe("CD-5 type directives", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment: observeComment } = observers;
-    assert.isDefined(observeComment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    observeComment({ range: { kind: BLOCK_COMMENT, pos: 0, end: comment.length } });
+    readComment({ range: { kind: BLOCK_COMMENT, pos: 0, end: comment.length } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([]);
   });
@@ -465,28 +465,28 @@ describe("CD-5 tracked references with the default patterns", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment: observeComment } = observers;
-    assert.isDefined(observeComment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([]);
   });
@@ -570,28 +570,28 @@ describe("CD-5 tracked references with the default patterns", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment: observeComment } = observers;
-    assert.isDefined(observeComment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
   });
@@ -610,28 +610,28 @@ describe("CD-5 task annotations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment: observeComment } = observers;
-    assert.isDefined(observeComment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([]);
   });
@@ -649,28 +649,28 @@ describe("CD-5 task annotations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment: observeComment } = observers;
-    assert.isDefined(observeComment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
   });
@@ -694,28 +694,28 @@ describe("CD-5 configured tracker patterns", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...clause, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment: observeComment } = observers;
-    assert.isDefined(observeComment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([]);
   });
@@ -752,28 +752,28 @@ describe("CD-5 configured tracker patterns", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...clause, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: typescript.createSourceFile(FILE, source, typescript.ScriptTarget.Latest, true),
-      anchorAt: () => ({ line: 7, column: 2 }),
+      createAnchor: () => ({ line: 7, column: 2 }),
     });
-    const { comment: observeComment } = observers;
-    assert.isDefined(observeComment);
+    const { readComment } = observers;
+    assert.isDefined(readComment);
 
-    observeComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
+    readComment({ range: { kind: LINE_COMMENT, pos: 0, end: comment.length } });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 7, column: 2 }, snippet: comment }]);
   });
@@ -806,7 +806,7 @@ describe("CD-5 configured tracker patterns", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...clause, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,

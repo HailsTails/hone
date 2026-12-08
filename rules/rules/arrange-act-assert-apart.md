@@ -5,7 +5,7 @@
   "principle": "tests-are-ours",
   "standing": "accepted",
   "lenses": [
-    "test-discipline"
+    "test-structure"
   ]
 }
 ```

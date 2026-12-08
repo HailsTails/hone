@@ -20,18 +20,24 @@ describe("textsDisk", () => {
     { path: "/repository/packages/a/tsconfig", kind: "absent" },
     { path: "/elsewhere/tsconfig.base.json", kind: "absent" },
   ])("reports $path as $kind", ({ path, kind }) => {
-    expect(TEXTS_DISK.kindAt({ path })).toBe(kind);
+    const entryKind = TEXTS_DISK.readKind({ path });
+
+    expect(entryKind).toBe(kind);
   });
 
   it("reads the text it holds at its path under the root", () => {
-    expect(TEXTS_DISK.textAt({ path: "/repository/tsconfig.base.json" })).toEqual({
+    const text = TEXTS_DISK.readText({ path: "/repository/tsconfig.base.json" });
+
+    expect(text).toEqual({
       outcome: "ok",
       value: "{ }",
     });
   });
 
   it("reports a path it does not hold as unreadable", () => {
-    expect(TEXTS_DISK.textAt({ path: "/repository/packages/a" })).toEqual({
+    const text = TEXTS_DISK.readText({ path: "/repository/packages/a" });
+
+    expect(text).toEqual({
       outcome: "failed",
       error: { detail: "/repository/packages/a is not a file" },
     });
@@ -58,11 +64,11 @@ describe("portsDisk", () => {
     };
     const fileText: FileTextPort = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
 
-    expect(
-      portsDisk({ root: "/repo", entryKind, fileText }).kindAt({
-        path: "/repo/node_modules/@tsconfig/strictest",
-      }),
-    ).toBe("directory");
+    const disk = portsDisk({ root: "/repo", entryKind, fileText });
+
+    const kind = disk.readKind({ path: "/repo/node_modules/@tsconfig/strictest" });
+
+    expect(kind).toBe("directory");
     expect(entryKind.kindOf).toHaveBeenCalledExactlyOnceWith({
       path: "/repo/node_modules/@tsconfig/strictest",
     });
@@ -76,11 +82,11 @@ describe("portsDisk", () => {
       write: vi.fn(),
     };
 
-    expect(
-      portsDisk({ root: "/repo", entryKind, fileText }).textAt({
-        path: "/repo/tsconfig.base.json",
-      }),
-    ).toEqual({ outcome: "ok", value: "{}" });
+    const disk = portsDisk({ root: "/repo", entryKind, fileText });
+
+    const text = disk.readText({ path: "/repo/tsconfig.base.json" });
+
+    expect(text).toEqual({ outcome: "ok", value: "{}" });
     expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: "/repo/tsconfig.base.json" });
   });
 
@@ -95,18 +101,19 @@ describe("portsDisk", () => {
       write: vi.fn(),
     };
 
-    expect(
-      portsDisk({ root: "/repo", entryKind, fileText }).textAt({ path: "/repo/x.json" }),
-    ).toEqual({ outcome: "failed", error: { detail: "EACCES" } });
+    const disk = portsDisk({ root: "/repo", entryKind, fileText });
+
+    const text = disk.readText({ path: "/repo/x.json" });
+
+    expect(text).toEqual({ outcome: "failed", error: { detail: "EACCES" } });
   });
 
   it("names the repository root as its root", () => {
-    expect(
-      portsDisk({
-        root: "/repo",
-        entryKind: { kindOf: vi.fn() },
-        fileText: { read: vi.fn(), exists: vi.fn(), write: vi.fn() },
-      }).root,
-    ).toBe("/repo");
+    const entryKind: EntryKindPort = { kindOf: vi.fn() };
+    const fileText: FileTextPort = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
+
+    const disk = portsDisk({ root: "/repo", entryKind, fileText });
+
+    expect(disk.root).toBe("/repo");
   });
 });

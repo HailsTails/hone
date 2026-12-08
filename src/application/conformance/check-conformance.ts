@@ -20,7 +20,7 @@ import type {
   CheckRequest,
   CheckUnderTest,
   ConformanceSetupFailure,
-  RepoPathOf,
+  CreateRepoPath,
   TeamRuleSetUnderTest,
 } from "./conformance-testing-types.ts";
 import { createCaseUnderTest } from "./create-case-under-test.ts";
@@ -37,47 +37,49 @@ type PlacedRuleSet = { readonly identity: RuleSetIdentity; readonly root: Absolu
 
 type ExamplesRead = NamedCheckExamples & { readonly ruleSet: RuleSetIdentity };
 
-const ruleSetInvalid = (request: {
+const createRuleSetInvalid = (request: {
   readonly detail: string;
 }): Result<never, ConformanceSetupFailure> => ({
   outcome: "failed",
   error: { kind: "rule-set-invalid", detail: request.detail },
 });
 
-const placedTeamRuleSet = (request: {
+const mapTeamRuleSetToPlacedRuleSet = (request: {
   readonly ruleSet: TeamRuleSetUnderTest;
   readonly path: Pick<PathPort, "resolve">;
 }): Result<PlacedRuleSet, ConformanceSetupFailure> => {
   const { name, root } = request.ruleSet;
   const identity = createTeamRuleSet({ name });
   if (identity === undefined) {
-    return ruleSetInvalid({
+    return createRuleSetInvalid({
       detail: `${name} is not a team rule set name: use lower-case letters, digits and hyphens, and not ${TOOL_RULE_SET}`,
     });
   }
   if (!isRepoPath(root)) {
-    return ruleSetInvalid({
+    return createRuleSetInvalid({
       detail: `the root ${root} of rule set ${name} is not a path inside the repository`,
     });
   }
   const resolved = request.path.resolve({ path: root });
   return resolved.outcome === "failed"
-    ? ruleSetInvalid({
+    ? createRuleSetInvalid({
         detail: `the root ${root} of rule set ${name} does not resolve, because the working directory cannot be used`,
       })
     : { outcome: "ok", value: { identity, root: resolved.value } };
 };
 
-const placedRuleSet = (request: ExamplesRequest): Result<PlacedRuleSet, ConformanceSetupFailure> =>
+const mapRuleSetToPlacedRuleSet = (
+  request: ExamplesRequest,
+): Result<PlacedRuleSet, ConformanceSetupFailure> =>
   request.ruleSet === TOOL_RULE_SET
     ? { outcome: "ok", value: { identity: TOOL_RULE_SET, root: request.installRoot } }
-    : placedTeamRuleSet({ ruleSet: request.ruleSet, path: request.path });
+    : mapTeamRuleSetToPlacedRuleSet({ ruleSet: request.ruleSet, path: request.path });
 
-const examplesOf = (request: ExamplesRequest): Result<ExamplesRead, ConformanceSetupFailure> => {
+const readExamples = (request: ExamplesRequest): Result<ExamplesRead, ConformanceSetupFailure> => {
   if (checkNamesOf({ text: request.check }) === undefined) {
     return { outcome: "failed", error: { kind: "address-invalid", detail: request.check } };
   }
-  const placed = placedRuleSet(request);
+  const placed = mapRuleSetToPlacedRuleSet(request);
   if (placed.outcome === "failed") return placed;
   const read = request.examples.read({
     installRoot: request.installRoot,
@@ -97,10 +99,10 @@ const examplesOf = (request: ExamplesRequest): Result<ExamplesRead, ConformanceS
   };
 };
 
-export const checkUnderTestOf = (
+export const readCheckUnderTest = (
   request: ExamplesRequest,
 ): Result<CheckUnderTest, ConformanceSetupFailure> => {
-  const read = examplesOf(request);
+  const read = readExamples(request);
   if (read.outcome === "failed") {
     return read;
   }
@@ -127,14 +129,14 @@ export const checkUnderTestOf = (
   };
 };
 
-export const checkConformanceOf = async (
+export const runCheckConformance = async (
   request: ExamplesRequest &
     Omit<RunnerLocation, "mechanism" | "path"> & {
       readonly path: Pick<PathPort, "join" | "resolve">;
       readonly enginePort: NamedConformancePort;
     },
 ): Promise<Result<readonly CheckConformanceFailure[], ConformanceSetupFailure>> => {
-  const read = examplesOf(request);
+  const read = readExamples(request);
   if (read.outcome === "failed") return read;
 
   const mechanism = request.engine;
@@ -180,7 +182,7 @@ export const checkConformanceOf = async (
       };
 };
 
-export const repoPathOf: RepoPathOf = ({ file }) =>
+export const createRepoPath: CreateRepoPath = ({ file }) =>
   isRepoPath(file)
     ? { outcome: "ok", value: file }
     : { outcome: "failed", error: { kind: "file-invalid", detail: file } };

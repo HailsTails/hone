@@ -24,11 +24,11 @@ const OMITTED_NAME_AND_TITLE = { name: true, title: true } as const;
 const reviewLensSchema = z.enum([
   "clean-architecture",
   "decomposition",
-  "di-discipline",
   "errors-as-data",
   "function-first",
   "naming",
-  "test-discipline",
+  "ports-handed-in",
+  "test-structure",
   "type-soundness",
   "zod-boundary",
 ]);

@@ -5,7 +5,7 @@ import {
   createDefaultJsoncTreePort,
   type JsoncNode,
 } from "../../../../content-files/jsonc-parse.ts";
-import { folderScope } from "./source-scope.ts";
+import { mapFileToFolderScope } from "./source-scope.ts";
 import type { WalkerFile } from "./walker-piece.ts";
 
 export const PACKAGE_MANIFEST = /(?:^|\/)package\.json$/;
@@ -19,7 +19,7 @@ export const dependencySourceOf = (
     readonly accepts: RegExp;
   },
 ): ReadFile<string> =>
-  request.accepts.test(request.file) && folderScope({ file: request.file }) !== "generated"
+  request.accepts.test(request.file) && mapFileToFolderScope({ file: request.file }) !== "generated"
     ? request.readText()
     : { outcome: "ok", value: undefined };
 

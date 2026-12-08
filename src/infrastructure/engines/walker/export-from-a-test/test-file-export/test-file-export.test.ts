@@ -34,11 +34,11 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -105,11 +105,11 @@ describe("test-file exports", () => {
     });
     assert(loaded.outcome === "ok");
     const file = repoPathSchema.parse("src/order.test.tsx");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -151,11 +151,11 @@ describe("test-file exports", () => {
       });
       assert(loaded.outcome === "ok");
       const file = repoPathSchema.parse(name);
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [BINDING],
         repository: {
           files: [file],
-          exists: vi.fn().mockReturnValue("present"),
+          readPresence: vi.fn().mockReturnValue("present"),
           disk: textsDisk({ root: "/repo", texts: {} }),
           testFiles: DEFAULT_TEST_FILES,
         },
@@ -190,11 +190,11 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -230,11 +230,11 @@ describe("test-file exports", () => {
     });
     assert(loaded.outcome === "ok");
     const file = repoPathSchema.parse("src/orders.ts");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -268,11 +268,11 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },

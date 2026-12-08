@@ -77,11 +77,11 @@ describe("throws in production", () => {
   it("reports a production throw at the keyword", () => {
     const source = "function readOrder() {\n  throw new Error('missing order');\n}";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -115,11 +115,11 @@ describe("throws in production", () => {
   it("passes returned failures", () => {
     const source = "function readOrder() { return { outcome: 'failed' }; }";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -147,11 +147,11 @@ describe("throws in production", () => {
     const source =
       'function readOrder() {\n  throw new Error(\n    "1234567890123456789012345678901234567890123456789012345678901234567890",\n  );\n}';
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -189,11 +189,11 @@ describe("throws in production", () => {
       const file = repoPathSchema.parse(fileName);
       const source = "throw new Error('test setup');";
       assert(parsed.outcome === "ok");
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [BINDING],
         repository: {
           files: [file],
-          exists: () => "present",
+          readPresence: () => "present",
           disk: textsDisk({ root: "/repo", texts: {} }),
           testFiles: DEFAULT_TEST_FILES,
         },
@@ -229,11 +229,11 @@ describe("throws in production", () => {
     const file = repoPathSchema.parse(name);
     const source = "throw failure;";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -260,11 +260,11 @@ describe("throws in production", () => {
   it("does not follow calls into another unit that might throw", () => {
     const source = "return parseOrder(input);";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -291,11 +291,11 @@ describe("throws in production", () => {
   it("raises the production throw in an exception adapter", () => {
     const source = "throw new Error('legacy failure');";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [ADAPTER_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
       },
