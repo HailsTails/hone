@@ -5,7 +5,7 @@ import { createDefaultTypeScriptDeclarationPort } from "./typescript-declaration
 const CONSUMER_TYPING =
   "delivery/install-proof/consumer-proof/plugin-type/eslint-plugin-is-eslints.ts";
 
-const emitted = await createDefaultTypeScriptDeclarationPort({}).emit({
+const emitted = await createDefaultTypeScriptDeclarationPort().emit({
   sourceRoot: `${import.meta.dirname}/../../..`,
   entryPoints: [CONSUMER_TYPING],
 });

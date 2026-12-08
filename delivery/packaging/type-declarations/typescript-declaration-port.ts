@@ -6,6 +6,7 @@ import type {
   Diagnostic,
   ExportAssignment,
   ExportDeclaration,
+  Identifier,
   ImportDeclaration,
   Statement,
   SyntaxApi,
@@ -287,6 +288,82 @@ const statementPublication = (request: PublicationRequest): StatementPublication
   }
   return otherStatementPublication(request);
 };
+const findNamedBinding = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly binding: SyntaxNode;
+  readonly name: string;
+}): Identifier | undefined => {
+  const { syntaxApi, binding, name } = request;
+  if (syntaxApi.isIdentifier(binding)) return binding.text === name ? binding : undefined;
+  if (syntaxApi.isBindingElement(binding))
+    return findNamedBinding({ ...request, binding: binding.name });
+  if (syntaxApi.isArrayBindingPattern(binding) || syntaxApi.isObjectBindingPattern(binding))
+    return syntaxApi.forEachChild(binding, (child) =>
+      findNamedBinding({ ...request, binding: child }),
+    );
+  return undefined;
+};
+
+const findParameterScope = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly scope: SyntaxNode;
+  readonly name: string;
+}): SyntaxNode | undefined =>
+  request.syntaxApi.findAncestor(
+    request.scope,
+    (scope) =>
+      request.syntaxApi.isFunctionLike(scope) &&
+      scope.parameters.some(
+        (parameter) =>
+          findNamedBinding({
+            syntaxApi: request.syntaxApi,
+            binding: parameter.name,
+            name: request.name,
+          }) !== undefined,
+      ),
+  );
+
+const findDroppedValueQuery = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+  readonly droppedValues: ReadonlySet<string>;
+}): string | undefined => {
+  const { syntaxApi, node, droppedValues } = request;
+  const expression = syntaxApi.isTypeQueryNode(node) ? node.exprName : undefined;
+  const name =
+    expression !== undefined && syntaxApi.isQualifiedName(expression)
+      ? expression.getFirstToken()
+      : expression;
+  if (
+    name !== undefined &&
+    syntaxApi.isIdentifier(name) &&
+    droppedValues.has(name.text) &&
+    findParameterScope({ syntaxApi, scope: node.parent, name: name.text }) === undefined
+  ) {
+    return name.text;
+  }
+  return syntaxApi.forEachChild(node, (child) =>
+    findDroppedValueQuery({ ...request, node: child }),
+  );
+};
+
+const refuseDroppedValueQuery = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly publication: StatementPublication;
+  readonly droppedValues: ReadonlySet<string>;
+}): StatementPublication => {
+  if (request.publication.kind !== "kept" || request.droppedValues.size === 0)
+    return request.publication;
+  const name = findDroppedValueQuery({
+    syntaxApi: request.syntaxApi,
+    node: request.publication.statement,
+    droppedValues: request.droppedValues,
+  });
+  return name === undefined
+    ? request.publication
+    : refused({ reason: `a type query names local value "${name}" dropped from this file` });
+};
+
 const publishedLiteral = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
@@ -363,8 +440,17 @@ export const publishedDeclarationText = (request: {
     true,
   );
   const bindings = bindingsIn({ syntaxApi, statements: sourceFile.statements });
-  const publications = sourceFile.statements.map((statement) =>
-    statementPublication({ syntaxApi, statement, bindings, role: request.role }),
+  const decisions = sourceFile.statements.map((statement) => ({
+    statement,
+    publication: statementPublication({ syntaxApi, statement, bindings, role: request.role }),
+  }));
+  const droppedValues = new Set(
+    decisions.flatMap(({ statement, publication }) =>
+      publication.kind === "dropped" ? valueDeclarationNames({ syntaxApi, statement }) : [],
+    ),
+  );
+  const publications = decisions.map(({ publication }) =>
+    refuseDroppedValueQuery({ syntaxApi, publication, droppedValues }),
   );
   const kept = publications.flatMap((publication) =>
     publication.kind === "kept" ? [publication.statement] : [],
@@ -542,9 +628,7 @@ export const createTypeScriptDeclarationPort = (options: {
   },
 });
 
-export const createDefaultTypeScriptDeclarationPort = (
-  _options: Record<string, never>,
-): DeclarationPort =>
+export const createDefaultTypeScriptDeclarationPort = (): DeclarationPort =>
   createTypeScriptDeclarationPort({
     load: (request) =>
       loadParsePort({

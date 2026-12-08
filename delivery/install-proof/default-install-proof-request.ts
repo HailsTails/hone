@@ -19,7 +19,7 @@ export const createDefaultInstallProofRequest = (request: {
   const scratch = createDefaultScratchFilesPort();
   const commands = createDefaultCommandRunPort();
   const bundler = createEsbuildBundlerPort({ path });
-  const declarations = createDefaultTypeScriptDeclarationPort({});
+  const declarations = createDefaultTypeScriptDeclarationPort();
   return {
     process: createDefaultProcessPort({}),
     path,
