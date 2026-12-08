@@ -11,7 +11,7 @@ const path = createDefaultPathPort({});
 const fileText = createDefaultFileTextPort({});
 const scratch = createDefaultScratchFilesPort();
 const bundler = createEsbuildBundlerPort({ path });
-const declarations = createDefaultTypeScriptDeclarationPort({});
+const declarations = createDefaultTypeScriptDeclarationPort();
 
 await runBuildPackage({
   process: createDefaultProcessPort({}),

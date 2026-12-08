@@ -24,7 +24,7 @@ const ESLINT_LINES = [
 
 const RESOLUTIONS: readonly ConsumerResolution[] = ["bundler", "nodenext"];
 
-const EMITTED_PLUGIN = createDefaultTypeScriptDeclarationPort({}).emit({
+const EMITTED_PLUGIN = createDefaultTypeScriptDeclarationPort().emit({
   sourceRoot: INSTALL_ROOT,
   entryPoints: ["src/eslint-plugin.ts"],
 });
