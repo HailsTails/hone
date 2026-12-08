@@ -62,9 +62,9 @@ describe("probe PD-1 no-tmp-files path check", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const prepareFile = prepared.value.createFileCheck({ file, readText: vi.fn() });
+    const fileCheck = prepared.value.createFileCheck({ file, readText: vi.fn() });
 
-    expect(prepareFile).toEqual({
+    expect(fileCheck).toEqual({
       outcome: "ok",
       value: {
         kind: "complete",
@@ -95,9 +95,9 @@ describe("probe PD-1 no-tmp-files path check", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const prepareFile = prepared.value.createFileCheck({ file, readText: vi.fn() });
+    const fileCheck = prepared.value.createFileCheck({ file, readText: vi.fn() });
 
-    expect(prepareFile).toEqual({
+    expect(fileCheck).toEqual({
       outcome: "ok",
       value: { kind: "complete", hits: [] },
     });

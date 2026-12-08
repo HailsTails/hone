@@ -119,18 +119,18 @@ describe("layer-directions", () => {
       layers,
     });
     assert(prepared.outcome === "ok");
-    const prepareFile = prepared.value.createFileCheck({
+    const fileCheck = prepared.value.createFileCheck({
       file: filePath,
       readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(prepareFile.outcome === "ok");
-    assert(prepareFile.value.kind === "syntax");
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
     const sourceFile = parseSource({ file, source });
     const anchor: Anchor = { line: 1, column: 27 };
     const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue(anchor);
-    const observers = prepareFile.value.createObservers({ sourceFile, createAnchor });
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
     const { readNode } = observers;
@@ -194,15 +194,15 @@ describe("layer-directions", () => {
       layers,
     });
     assert(prepared.outcome === "ok");
-    const prepareFile = prepared.value.createFileCheck({
+    const fileCheck = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(prepareFile.outcome === "ok");
-    assert(prepareFile.value.kind === "syntax");
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
     const sourceFile = parseSource({ file, source });
     const createAnchor = vi.fn<(request: { readonly position: number }) => Anchor>();
-    const observers = prepareFile.value.createObservers({ sourceFile, createAnchor });
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
     const { readNode } = observers;
@@ -274,12 +274,12 @@ describe("layer-directions", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const prepareFile = prepared.value.createFileCheck({
+    const fileCheck = prepared.value.createFileCheck({
       file: filePath,
       readText: () => ({ outcome: "ok", value: 'import "../infrastructure/orders-file.ts";\n' }),
     });
 
-    expect(prepareFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+    expect(fileCheck).toEqual({ outcome: "ok", value: { kind: "skipped" } });
   });
 
   it("finds an import once for each binding of the check", () => {
@@ -311,15 +311,15 @@ describe("layer-directions", () => {
       ],
     });
     assert(prepared.outcome === "ok");
-    const prepareFile = prepared.value.createFileCheck({
+    const fileCheck = prepared.value.createFileCheck({
       file: order,
       readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(prepareFile.outcome === "ok");
-    assert(prepareFile.value.kind === "syntax");
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
     const sourceFile = parseSource({ file: "src/domain/order.ts", source });
     const anchor: Anchor = { line: 1, column: 8 };
-    const observers = prepareFile.value.createObservers({ sourceFile, createAnchor: () => anchor });
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: () => anchor });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
     const { readNode } = observers;
@@ -372,14 +372,14 @@ describe("layer-directions", () => {
       generated: [{ files: ["generated/**", "src/domain/api/**"], outsideParty: "openapi" }],
     });
     assert(prepared.outcome === "ok");
-    const prepareFile = prepared.value.createFileCheck({
+    const fileCheck = prepared.value.createFileCheck({
       file: order,
       readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(prepareFile.outcome === "ok");
-    assert(prepareFile.value.kind === "syntax");
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
     const sourceFile = parseSource({ file: "src/domain/order.ts", source });
-    const observers = prepareFile.value.createObservers({ sourceFile, createAnchor: vi.fn() });
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: vi.fn() });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
     const { readNode } = observers;
@@ -419,15 +419,15 @@ describe("layer-directions", () => {
       uncheckedFiles: [proof],
     });
     assert(prepared.outcome === "ok");
-    const prepareFile = prepared.value.createFileCheck({
+    const fileCheck = prepared.value.createFileCheck({
       file: order,
       readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(prepareFile.outcome === "ok");
-    assert(prepareFile.value.kind === "syntax");
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
     const sourceFile = parseSource({ file: "src/domain/order.ts", source });
     const anchor: Anchor = { line: 1, column: 27 };
-    const observers = prepareFile.value.createObservers({ sourceFile, createAnchor: () => anchor });
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: () => anchor });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
     const { readNode } = observers;

@@ -108,12 +108,12 @@ describe("machine reach in a unit test", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const prepareFile = prepared.value.createFileCheck({
+    const fileCheck = prepared.value.createFileCheck({
       file,
       readText: () => ({ outcome: "ok", value: 'import { readFileSync } from "node:fs";' }),
     });
 
-    expect(prepareFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+    expect(fileCheck).toEqual({ outcome: "ok", value: { kind: "skipped" } });
   });
 
   it("refuses to prepare with a malformed machine package list, naming the check", () => {
