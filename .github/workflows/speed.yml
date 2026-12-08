@@ -10,7 +10,7 @@ permissions:
 jobs:
   speed:
     name: Whole-repo check speed against the last release or the merge base
-    if: "(github.event.action != 'edited' || github.event.changes.title) && (github.event.action != 'labeled' || github.event.label.name == 'speed-check' || github.event.label.name == 'speed-accepted') && (startsWith(github.event.pull_request.title, 'chore: release') || contains(github.event.pull_request.labels.*.name, 'speed-check'))"
+    if: "(github.event.action != 'edited' || github.event.changes.title) && (github.event.action != 'labeled' || github.event.label.name == 'speed-check' || github.event.label.name == 'speed-accepted') && (startsWith(github.event.pull_request.title, 'chore(release): ') || contains(github.event.pull_request.labels.*.name, 'speed-check'))"
     runs-on: ubuntu-24.04
     concurrency:
       group: speed-${{ github.ref }}
@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 50
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      RELEASE_PULL_REQUEST: "${{ startsWith(github.event.pull_request.title, 'chore: release') }}"
+      RELEASE_PULL_REQUEST: "${{ startsWith(github.event.pull_request.title, 'chore(release): ') }}"
       SAMPLE_SETTINGS: delivery/speed-baseline/sample-settings.json
       TARGET_REPOSITORY: https://github.com/HailsTails/aidlc-workflows.git
       TARGET_REVISION: bf77cb293be348a0a71dd74a28948594ad733577
