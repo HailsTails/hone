@@ -1,7 +1,7 @@
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { Edition, WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
@@ -10,7 +10,7 @@ import {
   type JsoncParsePort,
 } from "../../../../content-files/jsonc-parse.ts";
 import { type ConfigReach, createConfigReach } from "../../runner/pieces/config-reach.ts";
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   CompilerOptionsResolution,
@@ -67,14 +67,17 @@ type ConfigFile = { readonly file: RepoPath; readonly options: OwnOptions };
 
 const configEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (request.file.split("/").at(-1) !== "tsconfig.json") return "excluded";
-  if (folderScope({ file: request.file }) === "generated") return "excluded";
+  if (mapFileToFolderScope({ file: request.file }) === "generated") return "excluded";
   return "eligible";
 };
 
 const mapEditionToJudging = (request: { readonly edition: Edition }): SelectedFlag["judges"] => {
-  if (editionReaches({ edition: request.edition, introducedIn: REFERENCING_EDITION }) === "reached")
+  if (
+    mapEditionToReach({ edition: request.edition, introducedIn: REFERENCING_EDITION }) === "reached"
+  )
     return "referenced-configs";
-  return editionReaches({ edition: request.edition, introducedIn: RESOLVING_EDITION }) === "reached"
+  return mapEditionToReach({ edition: request.edition, introducedIn: RESOLVING_EDITION }) ===
+    "reached"
     ? "resolved-options"
     : "own-options";
 };

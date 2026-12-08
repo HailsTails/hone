@@ -603,11 +603,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/testing.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/content-files/jsonc-parse.test.ts",
       "findings": 1
     }

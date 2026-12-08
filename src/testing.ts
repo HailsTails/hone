@@ -1,12 +1,8 @@
-import {
-  checkConformanceOf as conformNamedCheck,
-  checkUnderTestOf as namedCheckUnderTest,
-  repoPathOf as checkedRepoPath,
-} from "./application/conformance/check-conformance.ts";
+import * as checkConformance from "./application/conformance/check-conformance.ts";
 import type {
-  CheckConformanceOf,
-  CheckUnderTestOf,
-  RepoPathOf,
+  RunCheckConformance,
+  ReadCheckUnderTest,
+  CreateRepoPath,
 } from "./application/conformance/conformance-testing-types.ts";
 import { moduleExtensionOf } from "./application/ports/host/module-extension.ts";
 import { mapEntryToInstallRoot } from "./infrastructure/command-line/installation/install-root.ts";
@@ -42,9 +38,9 @@ const modules = createDefaultModuleLoaderPort({});
 const examples = createNamedCheckExamplesRepository({ fileText, path });
 const load = createRunnerLoader({ runnerModuleOf: runnerModuleAt });
 
-export const repoPathOf: RepoPathOf = checkedRepoPath;
+export const createRepoPath: CreateRepoPath = checkConformance.createRepoPath;
 
-export const checkUnderTestOf: CheckUnderTestOf = (request) =>
+export const readCheckUnderTest: ReadCheckUnderTest = (request) =>
   installRoot.outcome === "failed"
     ? {
         outcome: "failed",
@@ -53,7 +49,7 @@ export const checkUnderTestOf: CheckUnderTestOf = (request) =>
           detail: loadFailureDetail({ failure: installRoot.error }),
         },
       }
-    : namedCheckUnderTest({
+    : checkConformance.readCheckUnderTest({
         ...request,
         installRoot: installRoot.value,
         path,
@@ -61,7 +57,7 @@ export const checkUnderTestOf: CheckUnderTestOf = (request) =>
         loadFailureDetail,
       });
 
-export const checkConformanceOf: CheckConformanceOf = (request) =>
+export const runCheckConformance: RunCheckConformance = (request) =>
   installRoot.outcome === "failed"
     ? Promise.resolve({
         outcome: "failed",
@@ -70,7 +66,7 @@ export const checkConformanceOf: CheckConformanceOf = (request) =>
           detail: loadFailureDetail({ failure: installRoot.error }),
         },
       })
-    : conformNamedCheck({
+    : checkConformance.runCheckConformance({
         ...request,
         installRoot: installRoot.value,
         examples,

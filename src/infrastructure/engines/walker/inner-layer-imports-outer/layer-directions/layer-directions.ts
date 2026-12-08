@@ -5,7 +5,7 @@ import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conve
 import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
 import { mapFileToLayer } from "../../../../../domain/settings/layers.ts";
 import { mapNodeToImportSpecifierSites } from "../../runner/import-specifier-sites.ts";
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
@@ -83,7 +83,7 @@ export const check: WalkerPiece = {
           if (
             layer === undefined ||
             !SOURCE_FILE.test(file) ||
-            folderScope({ file }) === "generated" ||
+            mapFileToFolderScope({ file }) === "generated" ||
             mapFileToGeneratedFiles({ generated, file }) !== undefined
           ) {
             return { outcome: "ok", value: { kind: "skipped" } };

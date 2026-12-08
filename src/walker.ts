@@ -34,9 +34,9 @@ export type {
   WalkerRepository,
 } from "./infrastructure/engines/walker/runner/pieces/walker-piece.ts";
 
-export const folderScope = sourceScope.folderScope;
+export const mapFileToFolderScope = sourceScope.mapFileToFolderScope;
 
-export const editionReaches = editionReach.editionReaches;
+export const mapEditionToReach = editionReach.mapEditionToReach;
 
 export const isEdition = editionReach.isEdition;
 

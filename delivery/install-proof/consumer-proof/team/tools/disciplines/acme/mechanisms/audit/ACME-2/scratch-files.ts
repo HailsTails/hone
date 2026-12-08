@@ -1,11 +1,11 @@
-import { editionReaches, isEdition, type PieceHit, type CheckBinding, type WalkerPiece } from "@hailstails/hone/walker";
+import { mapEditionToReach, isEdition, type PieceHit, type CheckBinding, type WalkerPiece } from "@hailstails/hone/walker";
 
 const SCRATCH_MARKER = ".scratch.";
 const DRAFT_MARKER = ".draft.";
 const DRAFT_EDITION = "2";
 
 const markersOf = (request: { readonly binding: CheckBinding }): readonly string[] =>
-  isEdition(DRAFT_EDITION) && editionReaches({ edition: request.binding.edition, introducedIn: DRAFT_EDITION }) === "reached"
+  isEdition(DRAFT_EDITION) && mapEditionToReach({ edition: request.binding.edition, introducedIn: DRAFT_EDITION }) === "reached"
     ? [SCRATCH_MARKER, DRAFT_MARKER]
     : [SCRATCH_MARKER];
 

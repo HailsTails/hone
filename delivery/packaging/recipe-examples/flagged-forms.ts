@@ -3,7 +3,7 @@ import type { PathPort } from "../../../src/application/ports/host/path-port.ts"
 import type { CheckAddressText } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../src/domain/result.ts";
-import { editionReaches } from "../../../src/domain/rule-set/edition-reach.ts";
+import { mapEditionToReach } from "../../../src/domain/rule-set/edition-reach.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
 import type { NamedChecksRunner } from "../../../src/infrastructure/engines/protocol/checks/checks-runner-types.ts";
 import { createWalkerRunner } from "../../../src/infrastructure/engines/walker/runner/create-walker-runner.ts";
@@ -47,7 +47,7 @@ const listNewestBindings = (request: {
   );
   return candidates.filter(({ edition }) =>
     candidates.every(
-      (other) => editionReaches({ edition, introducedIn: other.edition }) === "reached",
+      (other) => mapEditionToReach({ edition, introducedIn: other.edition }) === "reached",
     ),
   );
 };

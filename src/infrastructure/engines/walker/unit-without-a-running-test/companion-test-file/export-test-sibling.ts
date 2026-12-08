@@ -1,5 +1,5 @@
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
-import { fileRoleOf, folderScope } from "../../runner/pieces/source-scope.ts";
+import { fileRoleOf, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 type TestFilesRequest = { readonly file: string; readonly testFiles: TestFiles };
@@ -11,7 +11,7 @@ const productionFileEligibility = (request: TestFilesRequest): "eligible" | "ski
     fileRoleOf(request) === "test" ||
     request.file.endsWith(".d.ts") ||
     directories.includes("__tests__") ||
-    folderScope({ file: request.file }) === "generated"
+    mapFileToFolderScope({ file: request.file }) === "generated"
   )
     return "skipped";
   return "eligible";

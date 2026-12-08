@@ -3,7 +3,7 @@ import type typescript from "typescript";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createDefaultJsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
 import { PACKAGE_MANIFEST } from "../../runner/pieces/dependency-files.ts";
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { mapWalkerDiskToTypeScriptHost } from "../../runner/pieces/walker-disk-typescript-host.ts";
 import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
@@ -44,7 +44,7 @@ const readOwnPackageNames = (request: {
   readonly repository: WalkerRepository;
 }): readonly string[] =>
   request.repository.files.flatMap((file) => {
-    if (!PACKAGE_MANIFEST.test(file) || folderScope({ file }) === "generated") return [];
+    if (!PACKAGE_MANIFEST.test(file) || mapFileToFolderScope({ file }) === "generated") return [];
     const name = readPackageName({ repository: request.repository, file });
     return name === undefined ? [] : [name];
   });

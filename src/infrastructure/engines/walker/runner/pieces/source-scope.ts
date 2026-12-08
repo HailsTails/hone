@@ -9,7 +9,9 @@ const GENERATED_FOLDER_NAMES: readonly string[] = [
 ];
 const GENERATED_ROOT_FOLDER_NAMES: readonly string[] = ["vendor"];
 
-export const folderScope = (request: { readonly file: string }): "generated" | "authored" => {
+export const mapFileToFolderScope = (request: {
+  readonly file: string;
+}): "generated" | "authored" => {
   const folders = request.file.split("/").slice(0, -1);
   return GENERATED_ROOT_FOLDER_NAMES.includes(folders[0] ?? "") ||
     folders.some((folder) => GENERATED_FOLDER_NAMES.includes(folder))
@@ -56,7 +58,7 @@ export const typeScriptSourceEligibility = (request: {
 }): "eligible" | "skipped" =>
   !TYPESCRIPT_FILE.test(request.file) ||
   DECLARATION_FILE.test(request.file) ||
-  folderScope(request) === "generated"
+  mapFileToFolderScope(request) === "generated"
     ? "skipped"
     : "eligible";
 

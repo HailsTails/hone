@@ -11,11 +11,11 @@ import type {
   NamedCheckExamples,
   NamedCheckExamplesRepository,
 } from "../ports/rule-set/named-check-examples.ts";
-import { checkConformanceOf, checkUnderTestOf } from "./check-conformance.ts";
+import { runCheckConformance, readCheckUnderTest } from "./check-conformance.ts";
 
 const INSTALL_AND_ACME_ROOTS = ["/install", "/repo/tools/acme"] as const;
 
-describe("checkUnderTestOf", () => {
+describe("readCheckUnderTest", () => {
   it("rejects an invalid address before opening a declaration", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
@@ -23,7 +23,7 @@ describe("checkUnderTestOf", () => {
       read: vi.fn<NamedCheckExamplesRepository["read"]>(),
     };
 
-    const checkUnderTest = checkUnderTestOf({
+    const checkUnderTest = readCheckUnderTest({
       ruleSet: "hone",
       check: "../example#sample",
       engine: "walker",
@@ -53,7 +53,7 @@ describe("checkUnderTestOf", () => {
       .fn<LoadFailureDetail>()
       .mockReturnValueOnce("example#absent has no walker piece");
 
-    const checkUnderTest = checkUnderTestOf({
+    const checkUnderTest = readCheckUnderTest({
       ruleSet: "hone",
       check: "example#absent",
       engine: "walker",
@@ -101,7 +101,7 @@ describe("checkUnderTestOf", () => {
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     } as const;
 
-    const checked = checkUnderTestOf(request);
+    const checked = readCheckUnderTest(request);
 
     expect(checked).toEqual({
       outcome: "ok",
@@ -144,7 +144,7 @@ const FIRST_EXAMPLE = {
   expectedLines: [],
 };
 
-describe("checkUnderTestOf on a team's rule set", () => {
+describe("readCheckUnderTest on a team's rule set", () => {
   it("reads the team's examples from its resolved root", () => {
     const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
@@ -171,7 +171,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
       .fn<PathPort["resolve"]>()
       .mockReturnValueOnce({ outcome: "ok", value: acme });
 
-    checkUnderTestOf({
+    readCheckUnderTest({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
@@ -208,7 +208,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
       read: vi.fn<NamedCheckExamplesRepository["read"]>(),
     };
 
-    const checkUnderTest = checkUnderTestOf({
+    const checkUnderTest = readCheckUnderTest({
       ruleSet: { name, root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
@@ -239,7 +239,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
     assert(installRoot.outcome === "ok");
     const resolve = vi.fn<PathPort["resolve"]>();
 
-    const checkUnderTest = checkUnderTestOf({
+    const checkUnderTest = readCheckUnderTest({
       ruleSet: { name: "acme", root },
       check: "scratch-file#scratch-files",
       engine: "walker",
@@ -260,7 +260,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
 
-    const checkUnderTest = checkUnderTestOf({
+    const checkUnderTest = readCheckUnderTest({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
@@ -286,7 +286,7 @@ describe("checkUnderTestOf on a team's rule set", () => {
   });
 });
 
-describe("checkUnderTestOf binding", () => {
+describe("readCheckUnderTest binding", () => {
   it("carries a team rule set's identity into the binding", () => {
     const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
@@ -325,7 +325,7 @@ describe("checkUnderTestOf binding", () => {
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     } as const;
 
-    const checked = checkUnderTestOf(request);
+    const checked = readCheckUnderTest(request);
 
     expect(checked).toEqual({
       outcome: "ok",
@@ -350,7 +350,7 @@ describe("checkUnderTestOf binding", () => {
   });
 });
 
-describe("checkConformanceOf", () => {
+describe("runCheckConformance", () => {
   it("passes the coverage for the edition of a skipped-test example", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
@@ -378,7 +378,7 @@ describe("checkConformanceOf", () => {
       }),
     };
 
-    await checkConformanceOf({
+    await runCheckConformance({
       ruleSet: "hone",
       check: "test-switched-off#skipped-tests",
       engine: "eslint",
@@ -439,7 +439,7 @@ describe("checkConformanceOf", () => {
       }),
     };
 
-    await checkConformanceOf({
+    await runCheckConformance({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
