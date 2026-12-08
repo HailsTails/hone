@@ -192,7 +192,7 @@ describe("the upgrade command on a version 2 repository", () => {
       exits: vi.mocked(command.process.exitWith).mock.calls,
       written: write.mock.calls,
     }).toEqual({
-      writes: [[{ text: "already on version 2; nothing to upgrade\n" }]],
+      writes: [[{ text: "already upgraded from version 1; nothing to upgrade\n" }]],
       exits: [[{ code: 0 }]],
       written: [],
     });

@@ -730,7 +730,7 @@ const CARRIED_OVER = {
 };
 
 describe("upgradeProof", () => {
-  it("writes the version 2 files, runs the record commands over them, finds version 2's check passes over what it wrote and removes the version 1 files", async () => {
+  it("writes the version 2 files, runs the record commands over them, finds this version's check passes over what it wrote and removes the version 1 files", async () => {
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
@@ -1303,7 +1303,7 @@ describe("upgradeProof", () => {
       },
     },
     { name: "a stale record", found: { stale: [CARVE_OUT] } },
-  ] as const)("continues to version 2's check over version 1's $name", async ({ found }) => {
+  ] as const)("continues to this version's check over version 1's $name", async ({ found }) => {
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
@@ -1506,7 +1506,7 @@ describe("upgradeProof", () => {
     });
   });
 
-  it("undoes what it wrote and gives the check's failing lines when version 2's check fails, removing nothing", async () => {
+  it("undoes what it wrote and gives the check's failing lines when this version's check fails, removing nothing", async () => {
     const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createWrittenPaths(built.value);

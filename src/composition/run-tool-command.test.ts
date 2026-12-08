@@ -551,7 +551,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: ["--repo", "/repo"],
-      line: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run node /install/src/hone.ts upgrade --repo /repo, which rewrites every version 1 file as version 2, and commit what it writes\n",
+      line: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run node /install/src/hone.ts upgrade --repo /repo, which rewrites every version 1 file for this version, and commit what it writes\n",
     },
     {
       case: "a folder holding neither settings file",
@@ -724,7 +724,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
 
     expect([outputOf({ process: processPort }), write.mock.calls]).toEqual([
       {
-        writes: [[{ text: "already on version 2; nothing to upgrade\n" }]],
+        writes: [[{ text: "already upgraded from version 1; nothing to upgrade\n" }]],
         exits: [[{ code: 0 }]],
       },
       [],

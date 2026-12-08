@@ -300,10 +300,10 @@ export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>
   },
   [UPGRADE_SUBCOMMAND]: {
     summary:
-      "move a version 1 repository to version 2: write hone.config.json, the hone-records folder and the projection, check that version 2 reports what version 1 reported, then remove the version 1 files",
+      "move a version 1 repository to this version: write hone.config.json, the hone-records folder and the projection, check that this version reports what version 1 reported, then remove the version 1 files",
     options: [VERSION_ONE_REPO_OPTION],
     exits: [
-      { code: 0, meaning: "the repository was upgraded, or is already on version 2" },
+      { code: 0, meaning: "the repository was upgraded, or was already upgraded from version 1" },
       {
         code: 1,
         meaning:
@@ -316,7 +316,7 @@ export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>
       {
         code: 3,
         meaning:
-          "version 2 is in place, but some version 1 files could not be removed; delete the files printed, then commit",
+          "this version is in place, but some version 1 files could not be removed; delete the files printed, then commit",
       },
     ],
   },

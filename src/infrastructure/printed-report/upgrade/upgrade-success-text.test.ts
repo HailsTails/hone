@@ -91,7 +91,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nwrote hone.config.json\nwrote hone-records/debt/loop-keyword.json\nrewrote eslint.config.mjs\nrewrote packages/a/eslint.config.mjs\nremoved discipline-exceptions/cd-15.json\nremoved disciplines.json\nremoved discipline-exceptions\nfile-carve-out CD-15#loops src/a.ts -> debt loop-keyword#loops\nauthorised-location CD-15#loops src/b.ts -> authorised-location loop-keyword#loops\ncarried loop-keyword#loops src/b.ts\nupgrade: records written 2, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
+      text: "upgraded from version 1\nwrote hone.config.json\nwrote hone-records/debt/loop-keyword.json\nrewrote eslint.config.mjs\nrewrote packages/a/eslint.config.mjs\nremoved discipline-exceptions/cd-15.json\nremoved disciplines.json\nremoved discipline-exceptions\nfile-carve-out CD-15#loops src/a.ts -> debt loop-keyword#loops\nauthorised-location CD-15#loops src/b.ts -> authorised-location loop-keyword#loops\ncarried loop-keyword#loops src/b.ts\nupgrade: records written 2, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 
@@ -136,7 +136,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nwrote hone.config.json\nfile-carve-out CD-15#loops src/a.ts -> debt loop-keyword#loops\nmention .github/workflows/ci.yml:12\nmention package.json:4\nmention-unread vendor/lib EISDIR: illegal operation on a directory\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
+      text: "upgraded from version 1\nwrote hone.config.json\nfile-carve-out CD-15#loops src/a.ts -> debt loop-keyword#loops\nmention .github/workflows/ci.yml:12\nmention package.json:4\nmention-unread vendor/lib EISDIR: illegal operation on a directory\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 
@@ -187,7 +187,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nmention package.json:4\nremoved loop-keyword#loops authorised-location src/b.ts carried: it answers nothing\nupgrade: records written 0, carried records removed 1, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
+      text: "upgraded from version 1\nmention package.json:4\nremoved loop-keyword#loops authorised-location src/b.ts carried: it answers nothing\nupgrade: records written 0, carried records removed 1, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 
@@ -233,7 +233,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nmention package.json:4\nloop-keyword#loops recorded src/c.ts\nupgrade: records written 0, carried records removed 0, debt recorded 1, debt pruned 0, debt recounted 0; version 2's check passes\n",
+      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops recorded src/c.ts\nupgrade: records written 0, carried records removed 0, debt recorded 1, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 
@@ -289,7 +289,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nmention package.json:4\nloop-keyword#loops removed src/gone.ts: stale, its file is no longer in the repository\nloop-keyword#loops counted src/a.ts: 2 findings\nprojected hone.eslint.mjs\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 1, debt recounted 1; version 2's check passes\n",
+      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops removed src/gone.ts: stale, its file is no longer in the repository\nloop-keyword#loops counted src/a.ts: 2 findings\nprojected hone.eslint.mjs\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 1, debt recounted 1; this version's check passes\n",
     });
   });
 
@@ -343,7 +343,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nmention package.json:4\nloop-keyword#loops authorised-location src/gone.ts carried removed: stale, its file is no longer in the repository\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
+      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops authorised-location src/gone.ts carried removed: stale, its file is no longer in the repository\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 
@@ -388,7 +388,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nwrote hone.config.json\nremoved disciplines.json\nauthorised-location CD-15#loops src/adapters/ids.ts -> authorised-location loop-keyword#loops for uuid\ncarried loop-keyword#loops src/adapters/ids.ts\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
+      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nauthorised-location CD-15#loops src/adapters/ids.ts -> authorised-location loop-keyword#loops for uuid\ncarried loop-keyword#loops src/adapters/ids.ts\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 
@@ -419,7 +419,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nwrote acme/rules/version-one-names.json\nwrote hone.config.json\nkeep acme/rules/version-one-names.json until your main branch is on version 2, then you can delete it: until then the check judges carried records by it\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
+      text: "upgraded from version 1\nwrote acme/rules/version-one-names.json\nwrote hone.config.json\nkeep acme/rules/version-one-names.json until your main branch is upgraded from version 1, then you can delete it: until then the check judges carried records by it\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 
@@ -454,7 +454,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(upgradeSuccessOutcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nwrote hone.config.json\nremoved disciplines.json\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
+      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 
@@ -497,7 +497,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nwrote hone.config.json\nremoved disciplines.json\nclause-wide-carve-out CD-15#loops -> debt for each file with a finding; owner: the test team; reason: the tests are generated by a tool\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
+      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nclause-wide-carve-out CD-15#loops -> debt for each file with a finding; owner: the test team; reason: the tests are generated by a tool\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 
@@ -539,7 +539,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(upgradeSuccessOutcome).toEqual({
       code: 0,
-      text: "upgraded to version 2\nwrote hone.config.json\nremoved disciplines.json\nfile-carve-out CD-15#loops src/a.ts -> nothing it answers; not carried\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; version 2's check passes\n",
+      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nfile-carve-out CD-15#loops src/a.ts -> nothing it answers; not carried\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 });

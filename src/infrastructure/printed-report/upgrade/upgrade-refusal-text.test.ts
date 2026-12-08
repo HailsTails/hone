@@ -126,7 +126,7 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nversion 2's projection could not be made (load failure: unknown-check names#names). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+        text: "upgrade refused:\nthis version's projection could not be made (load failure: unknown-check names#names). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
       },
     },
     {
@@ -147,7 +147,7 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs has no version 2 projection to take its place, since version 2 runs no lint config in packages/a. Remove it and its import in packages/a/eslint.config.mjs, then run the upgrade again.\nNothing was changed.\n",
+        text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs has no projection in this version to take its place, since this version runs no lint config in packages/a. Remove it and its import in packages/a/eslint.config.mjs, then run the upgrade again.\nNothing was changed.\n",
       },
     },
     {
@@ -167,7 +167,7 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nversion 2 would project packages/a/hone.eslint.mjs, but version 1 has no matching projection in packages/a.\nNothing was changed.\n",
+        text: "upgrade refused:\nthis version would project packages/a/hone.eslint.mjs, but version 1 has no matching projection in packages/a.\nNothing was changed.\n",
       },
     },
     {
@@ -187,7 +187,7 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nversion 2 would project hone.eslint.mjs, but version 1 has no matching projection in the repository root.\nNothing was changed.\n",
+        text: "upgrade refused:\nthis version would project hone.eslint.mjs, but version 1 has no matching projection in the repository root.\nNothing was changed.\n",
       },
     },
     {
@@ -348,7 +348,7 @@ Nothing was changed.
       },
       outcome: {
         code: 1,
-        text: `upgrade refused:\nthe version 2 records would reach beyond the version 1 entries: loop-keyword#loops in src/b.ts.\n${FAULT}\nNothing was changed.\n`,
+        text: `upgrade refused:\nthis version's records would reach beyond the version 1 entries: loop-keyword#loops in src/b.ts.\n${FAULT}\nNothing was changed.\n`,
       },
     },
     {
@@ -436,11 +436,11 @@ Nothing was changed.
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nthe upgrade's remove-carried step could not judge which carried records answer nothing, because version 2 left this unmeasured:\n  engine-not-run eslint measured-nothing: the eslint engine measured no file in this run, so the records its checks answer were not judged, neither kept as answering nor removed as stale; check that the eslint configuration lints the files under check\nFix what it names, then run the upgrade again.\nNothing was changed.\n",
+        text: "upgrade refused:\nthe upgrade's remove-carried step could not judge which carried records answer nothing, because this version left this unmeasured:\n  engine-not-run eslint measured-nothing: the eslint engine measured no file in this run, so the records its checks answer were not judged, neither kept as answering nor removed as stale; check that the eslint configuration lints the files under check\nFix what it names, then run the upgrade again.\nNothing was changed.\n",
       },
     },
     {
-      name: "version 2's check fails on the upgraded repository",
+      name: "this version's check fails on the upgraded repository",
       failure: {
         kind: "check-failed",
         failing: [
@@ -452,7 +452,7 @@ Nothing was changed.
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nversion 2's check fails on the upgraded repository:\n  unrecorded (1)\n  claimed-type#cast-expressions eslint ignore hone.eslint.d.mts\nFix what it reports, then run the upgrade again.\nNothing was changed.\n",
+        text: "upgrade refused:\nthis version's check fails on the upgraded repository:\n  unrecorded (1)\n  claimed-type#cast-expressions eslint ignore hone.eslint.d.mts\nFix what it reports, then run the upgrade again.\nNothing was changed.\n",
       },
     },
     {
@@ -479,7 +479,7 @@ Nothing was changed.
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs cannot be moved onto version 2's plugins (eslint not run: no selected check draws on the hone-cd2 rules). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+        text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs cannot be moved onto this version's plugins (eslint not run: no selected check draws on the hone-cd2 rules). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
       },
     },
     {
@@ -508,11 +508,11 @@ Nothing was changed.
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nthese inline directives name a version 1 rule id, which version 2 names differently:\n  src/b.ts:7 hone/no-class-authoring: write hone/authored-class-or-this#class-keyword\nReplace each version 1 id with the version 2 id shown, then run the upgrade again.\nthese inline directives name a hone rule id that version 2 has no check under:\n  src/a.ts:3 hone/no-such-check\nFix each one to name a check of version 2, or remove it, then run the upgrade again.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n",
+        text: "upgrade refused:\nthese inline directives name a version 1 rule id, which this version names differently:\n  src/b.ts:7 hone/no-class-authoring: write hone/authored-class-or-this#class-keyword\nReplace each version 1 id with this version's id shown, then run the upgrade again.\nthese inline directives name a hone rule id that this version has no check under:\n  src/a.ts:3 hone/no-such-check\nFix each one to name a check of this version, or remove it, then run the upgrade again.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n",
       },
     },
     {
-      name: "an inline directive naming a hone rule id that version 2 has no check under, with nothing changed",
+      name: "an inline directive naming a hone rule id that this version has no check under, with nothing changed",
       failure: {
         kind: "directives-name-no-check",
         directives: [
@@ -529,7 +529,7 @@ Nothing was changed.
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nthese inline directives name a hone rule id that version 2 has no check under:\n  src/a.ts:3 hone/no-such-check\nFix each one to name a check of version 2, or remove it, then run the upgrade again.\nNothing was changed.\n",
+        text: "upgrade refused:\nthese inline directives name a hone rule id that this version has no check under:\n  src/a.ts:3 hone/no-such-check\nFix each one to name a check of this version, or remove it, then run the upgrade again.\nNothing was changed.\n",
       },
     },
     {
@@ -551,7 +551,7 @@ Nothing was changed.
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nthese inline directives name a version 1 rule id, which version 2 names differently:\n  src/a.ts:3 hone/no-class-authoring: write each of hone/a#first, hone/a#second\nReplace each version 1 id with the version 2 id shown, then run the upgrade again.\nNothing was changed.\n",
+        text: "upgrade refused:\nthese inline directives name a version 1 rule id, which this version names differently:\n  src/a.ts:3 hone/no-class-authoring: write each of hone/a#first, hone/a#second\nReplace each version 1 id with this version's id shown, then run the upgrade again.\nNothing was changed.\n",
       },
     },
     {
@@ -583,7 +583,7 @@ Nothing was changed.
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\none module, acme/mechanisms/audit/ACME-2/scratch.ts, serves acme/ACME-2#draft-files, acme/ACME-2#scratch-files, which version 2 makes separate checks, and a module moves to one check only. Give each clause a module of its own, then run the upgrade again.\nNothing was changed.\n",
+        text: "upgrade refused:\none module, acme/mechanisms/audit/ACME-2/scratch.ts, serves acme/ACME-2#draft-files, acme/ACME-2#scratch-files, which this version makes separate checks, and a module moves to one check only. Give each clause a module of its own, then run the upgrade again.\nNothing was changed.\n",
       },
     },
     {
@@ -718,7 +718,7 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nversion 2's run failed (config unreadable). This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\nThese files could not be put back; put them right by hand:\n  delete /repo/hone.config.json (EBUSY)\n",
+      text: "upgrade refused:\nthis version's run failed (config unreadable). This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\nThese files could not be put back; put them right by hand:\n  delete /repo/hone.config.json (EBUSY)\n",
     });
   });
 
@@ -792,7 +792,7 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nversion 2's run failed (config unreadable). This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nThese files could not be put back; put them right by hand:\n  delete /repo/hone.config.json (EBUSY)\n  delete the empty folder /repo/hone-records (EACCES)\n  restore /repo/disciplines.eslint.mjs from version control (EPERM)\n  restore /repo/disciplines.eslint.mjs from version control (EEXIST)\n",
+      text: "upgrade refused:\nthis version's run failed (config unreadable). This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nThese files could not be put back; put them right by hand:\n  delete /repo/hone.config.json (EBUSY)\n  delete the empty folder /repo/hone-records (EACCES)\n  restore /repo/disciplines.eslint.mjs from version control (EPERM)\n  restore /repo/disciplines.eslint.mjs from version control (EEXIST)\n",
     });
   });
 
@@ -823,7 +823,7 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 3,
-      text: "upgrade incomplete:\nversion 2 is in place (written: hone.config.json, hone.eslint.mjs; replaced: eslint.config.mjs, packages/a/eslint.config.mjs), but /repo/disciplines.eslint.mjs could not be removed (EBUSY).\nDelete these version 1 files by hand, then commit:\n  /repo/disciplines.eslint.mjs\n  /repo/disciplines.json\n",
+      text: "upgrade incomplete:\nthis version is in place (written: hone.config.json, hone.eslint.mjs; replaced: eslint.config.mjs, packages/a/eslint.config.mjs), but /repo/disciplines.eslint.mjs could not be removed (EBUSY).\nDelete these version 1 files by hand, then commit:\n  /repo/disciplines.eslint.mjs\n  /repo/disciplines.json\n",
     });
   });
 
@@ -926,7 +926,7 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: 'upgrade refused:\nthe version 2 layout needs names and definitions your team has not written, and these are judgements your team makes, so the upgrade does not write them:\n  acme/ACME-1#console-calls has no version 2 name: add ACME-1#console-calls with its check and title under "clauses" in acme/version-two-names.json\n  acme/ACME-1#loop-calls is named loop-keyword#loops, which is already one of Hone\'s checks: give it a check name of its own under "clauses" in acme/version-two-names.json\n  the symptom direct-console has no definition: add it under "symptoms" in acme/version-two-names.json\n  the case changes-a-repository has no definition: add it under "cases" in acme/version-two-names.json\n  the principle repository-ready has no definition: add it under "principles" in acme/version-two-names.json\n  the rule no-console has no definition: add it under "rules" in acme/version-two-names.json\nWrite each in the names file, with the facts docs/extending.md gives each kind, then run the upgrade again.\nNothing was changed.\n',
+      text: 'upgrade refused:\nthis version\'s layout needs names and definitions your team has not written, and these are judgements your team makes, so the upgrade does not write them:\n  acme/ACME-1#console-calls has no name in this version: add ACME-1#console-calls with its check and title under "clauses" in acme/version-two-names.json\n  acme/ACME-1#loop-calls is named loop-keyword#loops, which is already one of Hone\'s checks: give it a check name of its own under "clauses" in acme/version-two-names.json\n  the symptom direct-console has no definition: add it under "symptoms" in acme/version-two-names.json\n  the case changes-a-repository has no definition: add it under "cases" in acme/version-two-names.json\n  the principle repository-ready has no definition: add it under "principles" in acme/version-two-names.json\n  the rule no-console has no definition: add it under "rules" in acme/version-two-names.json\nWrite each in the names file, with the facts docs/extending.md gives each kind, then run the upgrade again.\nNothing was changed.\n',
     });
   });
 });

@@ -42,7 +42,7 @@ commands:
   record-debt  add debt to hone-records for each symptom and file the check finds, printing each and what was done
   prune-debt   remove from hone-records the debt a run shows is paid or forfeited and every record it shows is stale, printing each record removed
   authorise    write one authorised location to hone-records from the arguments given, with the why chain given, or with --repoint replace the held location's evidence, printing what was done
-  upgrade      move a version 1 repository to version 2: write hone.config.json, the hone-records folder and the projection, check that version 2 reports what version 1 reported, then remove the version 1 files
+  upgrade      move a version 1 repository to this version: write hone.config.json, the hone-records folder and the projection, check that this version reports what version 1 reported, then remove the version 1 files
 
 options:
   --help, -h  print this help; after a command, print that command's help
@@ -88,7 +88,7 @@ exit codes:
 
     expect(help).toBe(`usage: hone upgrade --repo <dir>
 
-move a version 1 repository to version 2: write hone.config.json, the hone-records folder and the projection, check that version 2 reports what version 1 reported, then remove the version 1 files
+move a version 1 repository to this version: write hone.config.json, the hone-records folder and the projection, check that this version reports what version 1 reported, then remove the version 1 files
 
 options:
   --repo <dir>
@@ -97,10 +97,10 @@ options:
       print this help
 
 exit codes:
-  0  the repository was upgraded, or is already on version 2
+  0  the repository was upgraded, or was already upgraded from version 1
   1  the upgrade was refused; it changed nothing, or named each file it could not put back
   2  a load failure: an input could not be loaded, or Hone failed unexpectedly
-  3  version 2 is in place, but some version 1 files could not be removed; delete the files printed, then commit
+  3  this version is in place, but some version 1 files could not be removed; delete the files printed, then commit
 `);
   });
 
@@ -182,7 +182,7 @@ exit codes:
 
 const UPGRADE_HELP = `usage: hone upgrade --repo <dir>
 
-move a version 1 repository to version 2: write hone.config.json, the hone-records folder and the projection, check that version 2 reports what version 1 reported, then remove the version 1 files
+move a version 1 repository to this version: write hone.config.json, the hone-records folder and the projection, check that this version reports what version 1 reported, then remove the version 1 files
 
 options:
   --repo <dir>
@@ -191,10 +191,10 @@ options:
       print this help
 
 exit codes:
-  0  the repository was upgraded, or is already on version 2
+  0  the repository was upgraded, or was already upgraded from version 1
   1  the upgrade was refused; it changed nothing, or named each file it could not put back
   2  a load failure: an input could not be loaded, or Hone failed unexpectedly
-  3  version 2 is in place, but some version 1 files could not be removed; delete the files printed, then commit
+  3  this version is in place, but some version 1 files could not be removed; delete the files printed, then commit
 `;
 
 describe("runHelpText for migration commands", () => {

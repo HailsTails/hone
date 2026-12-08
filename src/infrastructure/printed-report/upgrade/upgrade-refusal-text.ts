@@ -107,7 +107,7 @@ const oracleLineOf = (request: { readonly failure: OracleFailure }): string => {
     case "version-one-run-failed":
       return `version 1's own run could not be made (${failure.detail}). Fix what it names, then run the upgrade again.`;
     case "finding-not-attributable":
-      return `a finding of ${failure.clause} in ${failure.file} names no check of version 2. Report it at ${UPGRADE_ISSUES_URL}.`;
+      return `a finding of ${failure.clause} in ${failure.file} names no check of this version. Report it at ${UPGRADE_ISSUES_URL}.`;
     case "record-doubly-held":
       return `${failure.clause} in ${failure.file} is held by both a file carve-out and an authorised location. Remove one of them first, then run the upgrade again.`;
     case "projection-not-current":
@@ -132,16 +132,16 @@ const configLineOf = (request: { readonly refusal: ConfigImportRefusal }): strin
 
 const projectionFailureLineOf = (request: { readonly failure: RunLoadFailure }): string => {
   const line = runLoadFailureLine({ failure: request.failure, upgradeCommand: undefined });
-  return `version 2's projection could not be made (${line}). Fix what it names, then run the upgrade again.`;
+  return `this version's projection could not be made (${line}). Fix what it names, then run the upgrade again.`;
 };
 
 const pairingLineOf = (request: { readonly refusal: PairingRefusal }): string => {
   const { refusal } = request;
   switch (refusal.kind) {
     case "version-one-projection-unpaired":
-      return `the version 1 projection ${refusal.projection} has no version 2 projection to take its place, since version 2 runs no lint config in ${folderTextOf({ folder: refusal.folder })}. Remove it and its import in ${refusal.config}, then run the upgrade again.`;
+      return `the version 1 projection ${refusal.projection} has no projection in this version to take its place, since this version runs no lint config in ${folderTextOf({ folder: refusal.folder })}. Remove it and its import in ${refusal.config}, then run the upgrade again.`;
     case "version-two-projection-unpaired":
-      return `version 2 would project ${refusal.file}, but version 1 has no matching projection in ${folderTextOf({ folder: refusal.folder })}.`;
+      return `this version would project ${refusal.file}, but version 1 has no matching projection in ${folderTextOf({ folder: refusal.folder })}.`;
   }
 };
 
@@ -156,7 +156,7 @@ const teamNameMissingLineOf = (request: { readonly missing: TeamNameMissing }): 
   const { missing } = request;
   switch (missing.missing) {
     case "clause":
-      return `${clauseAddressText({ address: missing.clause })} has no version 2 name: add ${missing.clause.discipline}#${missing.clause.clause} with its check and title under "clauses" in ${missing.namesFile}`;
+      return `${clauseAddressText({ address: missing.clause })} has no name in this version: add ${missing.clause.discipline}#${missing.clause.clause} with its check and title under "clauses" in ${missing.namesFile}`;
     case "own-check-name":
       return `${clauseAddressText({ address: missing.clause })} is named ${checkAddressOfNames(missing.check)}, which is already one of Hone's checks: give it a check name of its own under "clauses" in ${missing.namesFile}`;
     case "definition":
@@ -171,7 +171,7 @@ const pieceFolderSplitLineOf = (request: {
   const { folder, split } = request;
   switch (split.fault) {
     case "module-shared":
-      return `one module, ${folder}/${split.module}, serves ${split.clauses.map((address) => clauseAddressText({ address })).join(", ")}, which version 2 makes separate checks, and a module moves to one check only. Give each clause a module of its own, then run the upgrade again.`;
+      return `one module, ${folder}/${split.module}, serves ${split.clauses.map((address) => clauseAddressText({ address })).join(", ")}, which this version makes separate checks, and a module moves to one check only. Give each clause a module of its own, then run the upgrade again.`;
     case "specifier-not-literal":
       return `${split.file}:${split.line} names a module with an expression rather than a string, so the upgrade cannot point it at where the files of ${folder} move. Write the path as a string, then run the upgrade again.`;
     case "target-not-moved":
@@ -203,7 +203,7 @@ const planLinesOf = (request: { readonly refusal: PlanRefusal }): readonly strin
       );
     case "team-names-missing":
       return [
-        "the version 2 layout needs names and definitions your team has not written, and these are judgements your team makes, so the upgrade does not write them:",
+        "this version's layout needs names and definitions your team has not written, and these are judgements your team makes, so the upgrade does not write them:",
         ...refusal.missing.map((missing) => `  ${teamNameMissingLineOf({ missing })}`),
         `Write each in the names file, with the facts docs/extending.md gives each kind, then run the upgrade again.`,
       ];
@@ -217,7 +217,7 @@ const planLinesOf = (request: { readonly refusal: PlanRefusal }): readonly strin
       return refusal.refusals.map((each) => mapMappingRefusalToLine({ refusal: each }));
     case "reach-beyond-entries":
       return [
-        `the version 2 records would reach beyond the version 1 entries: ${refusal.records.map(({ symptom, file }) => `${symptom} in ${file}`).join(", ")}.`,
+        `this version's records would reach beyond the version 1 entries: ${refusal.records.map(({ symptom, file }) => `${symptom} in ${file}`).join(", ")}.`,
         FAULT_IN_HONE,
       ];
     case "config-import-refused":
@@ -309,18 +309,20 @@ const directiveLinesOf = (request: {
     directives: request.directives.flatMap((directive) =>
       directive.kind === "version-1-id" ? [directive] : [],
     ),
-    header: "these inline directives name a version 1 rule id, which version 2 names differently:",
+    header:
+      "these inline directives name a version 1 rule id, which this version names differently:",
     lineOf: ({ file, line, ruleId, replacedBy }) =>
       `  ${file}:${line} ${ruleId}: write ${replacementText({ replacedBy })}`,
-    action: "Replace each version 1 id with the version 2 id shown, then run the upgrade again.",
+    action: "Replace each version 1 id with this version's id shown, then run the upgrade again.",
   }),
   ...blockOfDirectives({
     directives: request.directives.flatMap((directive) =>
       directive.kind === "names-no-check" ? [directive] : [],
     ),
-    header: "these inline directives name a hone rule id that version 2 has no check under:",
+    header: "these inline directives name a hone rule id that this version has no check under:",
     lineOf: ({ file, line, ruleId }) => `  ${file}:${line} ${ruleId}`,
-    action: "Fix each one to name a check of version 2, or remove it, then run the upgrade again.",
+    action:
+      "Fix each one to name a check of this version, or remove it, then run the upgrade again.",
   }),
 ];
 
@@ -339,7 +341,7 @@ const mapCommandRunFailureToLines = (request: {
       ];
     case "run-unmeasured":
       return [
-        `the upgrade's ${command} step could not judge which carried records answer nothing, because version 2 left this unmeasured:`,
+        `the upgrade's ${command} step could not judge which carried records answer nothing, because this version left this unmeasured:`,
         ...failure.unmeasured.map(
           (unmeasured) =>
             `  ${unmeasuredLine({ unmeasured, problems: [], projectCommand: PROJECT_COMMAND })}`,
@@ -407,14 +409,14 @@ const mapVersionTwoRefusalToLines = (request: {
         `the rule set the upgrade wrote from your names file cannot be read (${loadFailureDetail({ failure: failure.failure })}). Correct what it names in the names file, then run the upgrade again.`,
       ];
     case "version-two-run-failed":
-      return [`version 2's run failed (${failure.failure.detail}). ${FAULT_IN_HONE}`];
+      return [`this version's run failed (${failure.failure.detail}). ${FAULT_IN_HONE}`];
     case "directives-name-no-check":
       return directiveLinesOf({ directives: failure.directives });
     case "record-command-failed":
       return mapCommandRunFailureToLines({ command: failure.command, failure: failure.failure });
     case "check-failed":
       return [
-        "version 2's check fails on the upgraded repository:",
+        "this version's check fails on the upgraded repository:",
         ...failure.failing.map((line) => `  ${line}`),
         "Fix what it reports, then run the upgrade again.",
       ];
@@ -441,7 +443,7 @@ const mapRefusalReasonToLines = (request: {
       return [`${failure.file} cannot be placed in the repository. ${FAULT_IN_HONE}`];
     case "version-one-imports-unmapped":
       return [
-        `the version 1 projection ${failure.file} cannot be moved onto version 2's plugins (${failure.detail}). Fix what it names, then run the upgrade again.`,
+        `the version 1 projection ${failure.file} cannot be moved onto this version's plugins (${failure.detail}). Fix what it names, then run the upgrade again.`,
       ];
     case "removal-refused":
       return [
@@ -480,7 +482,7 @@ const mapProofRefusalToLines = (request: {
     ? {
         code: 3,
         lines: [
-          `version 2 is in place (written: ${failure.written.join(", ")}${failure.replaced.length === 0 ? "" : `; replaced: ${failure.replaced.join(", ")}`}), but ${removalLineOf({ failure: failure.failure })}.`,
+          `this version is in place (written: ${failure.written.join(", ")}${failure.replaced.length === 0 ? "" : `; replaced: ${failure.replaced.join(", ")}`}), but ${removalLineOf({ failure: failure.failure })}.`,
           "Delete these version 1 files by hand, then commit:",
           ...failure.remaining.map((remaining) => `  ${remaining}`),
         ],
