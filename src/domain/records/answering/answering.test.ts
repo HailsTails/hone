@@ -3651,24 +3651,22 @@ describe("answerFindings, debt counts", () => {
     expect(answering).toEqual({ ...NOTHING_ANSWERED, forfeited: [counted] });
   });
 
-  it("judges no count on debt carried from version 1", () => {
+  it("judges carried debt over-counted when measured findings fall below its count", () => {
     const built = everyOk({
       entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
     const [fileA, fileB, idsAdapter, debtFile] = built.value;
-    const counted: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
-      record: {
-        kind: "debt",
-        symptom: AUTHORED_CLASS,
-        reach: { reaches: "one-check", check: CLASS_SYNTAX },
-        file: fileA,
-        findings: 3,
-        holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
-      },
+    const debt: Debt = {
+      kind: "debt",
+      symptom: AUTHORED_CLASS,
+      reach: { reaches: "one-check", check: CLASS_SYNTAX },
+      file: fileA,
+      findings: 3,
+      holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
     };
+    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
@@ -3693,6 +3691,8 @@ describe("answerFindings, debt counts", () => {
         findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
       }),
       answered: [{ finding: noClassInA, by: [counted] }],
+      debtCounts: [{ place: counted.place, debt, answered: 1 }],
+      stale: [{ place: counted.place, debt, answered: 1, recorded: 3, reason: "over-counted" }],
     });
   });
 });
