@@ -510,10 +510,11 @@ const createCredit = (
 ): Credit => {
   const held = findingHoldings(request);
   const natives = nativeHoldings(request);
-  const judged = held.map((entry) => ({
-    finding: entry.finding,
-    by: answerersOf({ holders: entry.holders }),
+  const answers = held.map((holding) => ({
+    holding,
+    by: answerersOf({ holders: holding.holders }),
   }));
+  const judged = answers.map(({ holding, by }) => ({ finding: holding.finding, by }));
   return {
     judged,
     natives,
@@ -522,7 +523,9 @@ const createCredit = (
       ...judged.flatMap((entry) => entry.by),
       ...natives.flatMap((native) => answerersOf({ holders: native.holders })),
     ]),
-    lacking: mapHoldingsToLacking({ holdings: held }),
+    lacking: mapHoldingsToLacking({
+      holdings: answers.flatMap(({ holding, by }) => (by.length === 0 ? [holding] : [])),
+    }),
   };
 };
 
