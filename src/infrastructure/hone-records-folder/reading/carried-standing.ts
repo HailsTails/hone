@@ -9,7 +9,11 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { isJsonObject, sameJsonValue } from "../../../domain/settings/json-values/json-kind.ts";
+import {
+  isJsonObject,
+  type JsonSameness,
+  sameJsonValue,
+} from "../../../domain/settings/json-values/json-kind.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { debtWireSchema, recordsDocumentSchema } from "../records-wire.ts";
 
@@ -45,7 +49,7 @@ type Carrying = {
 
 const mapBaseToCarriedMatch = (
   request: Pick<Carrying, "base" | "file" | "carried"> & {
-    readonly matchesBase: (entry: ReadonlyJsonValue) => boolean;
+    readonly compareEntry: (entry: ReadonlyJsonValue) => JsonSameness;
   },
 ): CarriedBaseMatch => {
   const { base } = request;
@@ -54,7 +58,9 @@ const mapBaseToCarriedMatch = (
   const fileAtBase = mapBaseToFileAtBase({ base, file: request.file });
   switch (fileAtBase.presence) {
     case "present-in-base":
-      return fileAtBase.entries.some(request.matchesBase) ? "same-record" : "different-record";
+      return fileAtBase.entries.some((entry) => request.compareEntry(entry) === "same")
+        ? "same-record"
+        : "different-record";
     case "absent-from-base":
       return base.unmapped.some(
         (entry) => sameJsonValue({ left: request.carried, right: entry }) === "same",
@@ -70,7 +76,7 @@ export const createCarriedStanding = (
   judgeCarriedBase(
     mapBaseToCarriedMatch({
       ...request,
-      matchesBase: (entry) => sameJsonValue({ left: request.entry, right: entry }) === "same",
+      compareEntry: (entry) => sameJsonValue({ left: request.entry, right: entry }),
     }),
   );
 
@@ -92,8 +98,8 @@ export const createCarriedDebtStanding = (
   return judgeCarriedBase(
     mapBaseToCarriedMatch({
       ...request,
-      matchesBase: (entry) =>
-        sameJsonValue({ left: carriedFields, right: mapDebtToCarriedFields(entry) }) === "same",
+      compareEntry: (entry) =>
+        sameJsonValue({ left: carriedFields, right: mapDebtToCarriedFields(entry) }),
     }),
   );
 };
