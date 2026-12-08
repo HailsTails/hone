@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "wide-input#unread-parameter",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.ts",
-      "findings": 1
-    },
-    {
-      "answers": "wide-input#unread-parameter",
       "file": "src/infrastructure/node/file-system/directory-removal-port.ts",
       "findings": 1
     },

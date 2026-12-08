@@ -11,7 +11,7 @@ import {
 
 const REPO_ROOT = `${import.meta.dirname}/../../..`;
 
-const port = createDefaultTypeScriptDeclarationPort({});
+const port = createDefaultTypeScriptDeclarationPort();
 
 const emitted = (request: { readonly entryPoints: readonly string[] }) =>
   port.emit({ sourceRoot: REPO_ROOT, entryPoints: request.entryPoints });
@@ -148,6 +148,40 @@ describe("publishedDeclarationText, over declaration text parsed and printed wit
 
     expect(declarationText).toEqual({
       text: "export type Answer = 1;\ndeclare const brand: unique symbol;\n",
+      refusals: [],
+    });
+  });
+
+  it("refuses a type query of a local value dropped from its declaration file", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+
+    const declarationText = publishedDeclarationText({
+      syntaxApi,
+      path: "src/settings/conventions.d.ts",
+      role: "internal",
+      text: 'export declare const LAYER_ROLES: readonly ["domain", "application"];\nexport type LayerRole = (typeof LAYER_ROLES)[number];\n',
+    });
+
+    expect(declarationText).toMatchObject({
+      text: "export {};\n",
+      refusals: [expect.stringMatching(/^src\/settings\/conventions\.d\.ts: .*LAYER_ROLES/u)],
+    });
+  });
+
+  it("publishes a closed union after dropping the original value", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+
+    const declarationText = publishedDeclarationText({
+      syntaxApi,
+      path: "src/settings/conventions.d.ts",
+      role: "internal",
+      text: 'export declare const LAYER_ROLES: readonly ["domain", "application"];\nexport type LayerRole = "domain" | "application";\n',
+    });
+
+    expect(declarationText).toEqual({
+      text: 'export type LayerRole = "domain" | "application";\n',
       refusals: [],
     });
   });
