@@ -736,10 +736,14 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
         },
         { kind: "exact", text: "acme/scratch-file#scratch-files recorded notes.scratch.md" },
         { kind: "exact", text: "acme/direct-console#console-calls recorded src/start-banner.ts" },
+        {
+          kind: "exact",
+          text: "acme/scratch-file#scratch-files counted legacy.scratch.md: 1 finding",
+        },
         { kind: "exact", text: "projected hone.eslint.mjs" },
         {
           kind: "exact",
-          text: "upgrade: records written 2, carried records removed 0, debt recorded 2, debt pruned 0, debt recounted 0; version 2's check passes",
+          text: "upgrade: records written 2, carried records removed 0, debt recorded 2, debt pruned 0, debt recounted 1; version 2's check passes",
         },
       ],
     },

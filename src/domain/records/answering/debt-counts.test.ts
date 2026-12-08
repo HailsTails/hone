@@ -163,6 +163,53 @@ describe("createDebtCounts", () => {
 
     expect(debtCounts).toEqual([{ place: carried.place, debt: carried.record, answered: 1 }]);
   });
+
+  it("reports no count when carried debt is unjudged even if its check measured the file", () => {
+    const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
+    assert(roots.outcome === "ok");
+    const [order, ledger] = roots.value;
+    const carried: PlacedRecord = {
+      place: { file: ledger, index: 0 },
+      record: {
+        kind: "debt",
+        symptom: LOOP_KEYWORD,
+        reach: { reaches: "one-check", check: FOR_OF },
+        file: order,
+        findings: 3,
+        holding: {
+          held: "carried",
+          entry: {},
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
+      },
+    };
+    const measurements = createMeasurementIndex({
+      measurements: {
+        runs: [
+          {
+            mechanism: "walker",
+            selected: ["loop-keyword#for-of"],
+            generatedReaders: [],
+            measured: [{ check: "loop-keyword#for-of", file: order }],
+          },
+        ],
+        tracked: [order],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+    });
+
+    const debtCounts = createDebtCounts({
+      credited: [carried],
+      checks: CHECKS,
+      measurements,
+      counts: createFindingCounts({ findings: [{ check: "loop-keyword#for-of", file: order }] }),
+    });
+
+    expect(debtCounts).toEqual([]);
+  });
 });
 
 describe("mapDebtCountsToOverCounted", () => {
