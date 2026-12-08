@@ -9,7 +9,12 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import { forfeitedLine, lackingBindingLine, paidLine, staleLine } from "./debt-lines.ts";
+import {
+  mapForfeitedToLine,
+  mapLackingBindingToLine,
+  mapPaidToLine,
+  mapStaleToLine,
+} from "./debt-lines.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
@@ -183,9 +188,9 @@ const DEVIATION: PlacedRecord = {
   },
 };
 
-describe("paidLine", () => {
+describe("mapPaidToLine", () => {
   it("names the debt, each record answering in its place, then the command that removes it", () => {
-    const line = paidLine({
+    const line = mapPaidToLine({
       paid: { debt: DEBT, answeredBy: [LOCATION, DEVIATION] },
       pruneCommand: PRUNE_COMMAND,
     });
@@ -196,7 +201,7 @@ describe("paidLine", () => {
   });
 });
 
-describe("staleLine", () => {
+describe("mapStaleToLine", () => {
   it.each([
     {
       name: "debt",
@@ -209,7 +214,7 @@ describe("staleLine", () => {
       line: `claimed-type debt src/adapters/stripe-webhook.ts carried; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
   ])("ends $name with the command that removes it", ({ placed, line }) => {
-    const printed = staleLine({
+    const printed = mapStaleToLine({
       stale: { placed, reason: "credited-nothing" },
       pruneCommand: PRUNE_COMMAND,
     });
@@ -235,7 +240,10 @@ describe("staleLine", () => {
       line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is in a folder with its own hone.config.json, whose own check judges it: run ${PRUNE_COMMAND} to remove it`,
     },
   ] as const)("says why debt is stale when $reason", ({ reason, line }) => {
-    const printed = staleLine({ stale: { placed: DEBT, reason }, pruneCommand: PRUNE_COMMAND });
+    const printed = mapStaleToLine({
+      stale: { placed: DEBT, reason },
+      pruneCommand: PRUNE_COMMAND,
+    });
 
     expect(printed).toBe(line);
   });
@@ -250,7 +258,7 @@ describe("staleLine", () => {
       holding: { held: "stated" },
     };
 
-    const line = staleLine({
+    const line = mapStaleToLine({
       stale: { reason: "over-counted", place: DEBT.place, debt, recorded: 3, answered: 1 },
       pruneCommand: PRUNE_COMMAND,
     });
@@ -274,7 +282,7 @@ describe("staleLine", () => {
   ])("ends $name with the same command that removes stale debt", ({ placed, line }) => {
     const stale: StaleRecord = { placed, reason: "credited-nothing" };
 
-    const printed = staleLine({ stale, pruneCommand: PRUNE_COMMAND });
+    const printed = mapStaleToLine({ stale, pruneCommand: PRUNE_COMMAND });
 
     expect(printed).toBe(line);
   });
@@ -282,7 +290,7 @@ describe("staleLine", () => {
   it("says why an authorised location is stale when its file is gone", () => {
     const stale: StaleRecord = { placed: LOCATION, reason: "file-gone" };
 
-    const printed = staleLine({ stale, pruneCommand: PRUNE_COMMAND });
+    const printed = mapStaleToLine({ stale, pruneCommand: PRUNE_COMMAND });
 
     expect(printed).toBe(
       'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its file is no longer in the repository: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it',
@@ -290,19 +298,22 @@ describe("staleLine", () => {
   });
 });
 
-describe("lackingBindingLine", () => {
-  it("says what an authorised location lacks when its findings report a specific it does not bind", () => {
-    const line = lackingBindingLine({ lacking: { placed: LOCATION, lacking: ["target-type"] } });
+describe("mapLackingBindingToLine", () => {
+  it("says what an authorised location lacks when its findings report a specific it does not bind, and how to remove it once authorised", () => {
+    const line = mapLackingBindingToLine({
+      lacking: { placed: LOCATION, lacking: ["target-type"] },
+      pruneCommand: PRUNE_COMMAND,
+    });
 
     expect(line).toBe(
-      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its findings report target-type, which it does not bind: authorise each one it should answer',
+      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its findings report target-type, which it does not bind: authorise each one it should answer, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it',
     );
   });
 });
 
-describe("forfeitedLine", () => {
+describe("mapForfeitedToLine", () => {
   it("ends forfeited debt with what to do: pay what it held in this change, then remove it", () => {
-    const line = forfeitedLine({ placed: DEBT, pruneCommand: PRUNE_COMMAND });
+    const line = mapForfeitedToLine({ placed: DEBT, pruneCommand: PRUNE_COMMAND });
 
     expect(line).toBe(
       "claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it",

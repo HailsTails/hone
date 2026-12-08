@@ -11,7 +11,7 @@ import { recordSubjectText, referencesText } from "./record-lines.ts";
 
 export type PruneCommand = { readonly pruneCommand: string };
 
-export const paidLine = (request: PruneCommand & { readonly paid: PaidDebt }): string =>
+export const mapPaidToLine = (request: PruneCommand & { readonly paid: PaidDebt }): string =>
   `${recordSubjectText(request.paid.debt)}${referencesText({ lead: "answered by", records: request.paid.answeredBy })}; run ${request.pruneCommand} to remove the paid debt`;
 
 const STALE_REASON_TEXT: Readonly<Record<StaleReason, string>> = {
@@ -31,14 +31,18 @@ const mapOverCountedToLine = (
   return `${recordSubjectText({ record: debt })}; it records ${counted({ count: recorded, noun: "finding" })} but answers ${answered}: run ${request.pruneCommand} to lower its count`;
 };
 
-export const staleLine = (request: PruneCommand & { readonly stale: StaleRecord }): string => {
+export const mapStaleToLine = (request: PruneCommand & { readonly stale: StaleRecord }): string => {
   const { stale } = request;
   if (stale.reason === "over-counted") return mapOverCountedToLine({ ...request, stale });
   return `${recordSubjectText(stale.placed)}; ${STALE_REASON_TEXT[stale.reason]}: run ${request.pruneCommand} to remove it`;
 };
 
-export const lackingBindingLine = (request: { readonly lacking: LackingBinding }): string =>
-  `${recordSubjectText(request.lacking.placed)}; its findings report ${request.lacking.lacking.join(" and ")}, which it does not bind: authorise each one it should answer`;
+export const mapLackingBindingToLine = (
+  request: PruneCommand & { readonly lacking: LackingBinding },
+): string =>
+  `${recordSubjectText(request.lacking.placed)}; its findings report ${request.lacking.lacking.join(" and ")}, which it does not bind: authorise each one it should answer, then run ${request.pruneCommand} to remove it`;
 
-export const forfeitedLine = (request: PruneCommand & { readonly placed: PlacedRecord }): string =>
+export const mapForfeitedToLine = (
+  request: PruneCommand & { readonly placed: PlacedRecord },
+): string =>
   `${recordSubjectText(request.placed)}; this change touched its file, so it no longer answers: fix what it held, then run ${request.pruneCommand} to remove it`;

@@ -811,7 +811,7 @@ describe("renderRunReportText", () => {
     );
   });
 
-  it("fails a run whose only entry is an authorised location lacking a specific its findings report, and says to authorise it", () => {
+  it("fails a run whose only entry is an authorised location lacking a specific its findings report, and says to authorise it, then remove it", () => {
     const report = {
       ...EMPTY_REPORT,
       stale: [
@@ -825,7 +825,7 @@ describe("renderRunReportText", () => {
     const text = renderReport({ report, output: "full" });
 
     expect(text).toBe(
-      'stale (1)\nclaimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; its findings report target-type, which it does not bind: authorise each one it should answer\nverdict: fail\n',
+      'stale (1)\nclaimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; its findings report target-type, which it does not bind: authorise each one it should answer, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nverdict: fail\n',
     );
   });
 
