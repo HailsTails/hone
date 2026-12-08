@@ -48,11 +48,11 @@ describe("CD-7 existing categorical path checks", () => {
     const file = createRepoPath("src/common/helpers/types.ts");
     assert(file.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -68,7 +68,7 @@ describe("CD-7 existing categorical path checks", () => {
       error: { kind: "file-unreadable", file: file.value, detail: "unexpected read" },
     });
 
-    const observation = prepared.value.prepareFile({ file: file.value, readText });
+    const observation = prepared.value.createFileCheck({ file: file.value, readText });
 
     expect(observation).toEqual({
       outcome: "ok",
@@ -90,7 +90,7 @@ describe("CD-7 existing categorical path checks", () => {
     });
     expect(readText).not.toHaveBeenCalled();
 
-    const finished = prepared.value.finish();
+    const finished = prepared.value.readHits();
 
     expect(finished).toEqual({ outcome: "ok", value: [] });
   });
@@ -107,11 +107,11 @@ describe("CD-7 existing categorical path checks", () => {
       });
 
       assert(loadedParsePort.outcome === "ok");
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [file],
-          exists: vi.fn().mockReturnValue("present"),
+          readPresence: vi.fn().mockReturnValue("present"),
           disk: EMPTY_DISK,
           testFiles: {
             suffixes: ["test", "spec"],
@@ -123,9 +123,9 @@ describe("CD-7 existing categorical path checks", () => {
       });
       assert(prepared.outcome === "ok");
 
-      const prepareFile = prepared.value.prepareFile({ file, readText });
+      const fileCheck = prepared.value.createFileCheck({ file, readText });
 
-      expect(prepareFile).toEqual({
+      expect(fileCheck).toEqual({
         outcome: "ok",
         value: { kind: "complete", hits: [] },
       });
@@ -293,11 +293,11 @@ describe("CD-7 existing categorical path checks", () => {
     });
 
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -309,9 +309,9 @@ describe("CD-7 existing categorical path checks", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const prepareFile = prepared.value.prepareFile({ file, readText });
+    const fileCheck = prepared.value.createFileCheck({ file, readText });
 
-    expect(prepareFile).toEqual(expected);
+    expect(fileCheck).toEqual(expected);
     expect(readText).not.toHaveBeenCalled();
   });
 });

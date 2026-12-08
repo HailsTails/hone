@@ -10,7 +10,7 @@ The audit runner is Hone's standalone mechanism for checks that read a project's
 
 ## Files
 
-- `walker-piece.ts` declares the contract a piece implements, `WalkerPiece`: a `prepare` call that receives the piece's selected clauses, the repository's tracked paths with a `disk` for reading files around them, such as a base config under `node_modules`, and TypeScript's API, and returns a prepared check with per-file `prepareFile` and a repository-wide `finish`.
+- `walker-piece.ts` declares the contract a piece implements, `WalkerPiece`: a `createCheck` call that receives the piece's selected clauses, the repository's tracked paths with a `disk` for reading files around them, such as a base config under `node_modules`, and TypeScript's API, and returns a prepared check with per-file `createFileCheck` and a repository-wide `readHits`.
 - `walker-disk.ts` builds the `disk` a piece is handed: for a run, the real files under the repository root, untracked ones included, read through the file ports; for a conformance case, the case's texts in memory.
 - `source-scope.ts` classifies a repository path as `generated` (under `node_modules`, `dist`, `build`, `coverage`, `.git`, or a root `vendor`) or `authored`, so every piece skips generated folders the same way.
 - `walker-check-schema.ts` holds the schema for a clause's settings: `module`, a path inside the piece folder ending `.ts`, and optionally `escapingDirectives`, the TypeScript directives that escape the clause.
@@ -20,7 +20,7 @@ The audit runner is Hone's standalone mechanism for checks that read a project's
 - `observe-walker-file.ts` offers one file to every prepared piece, parses it once if any piece asks for syntax, walks it, and collects the hits.
 - `create-walker-runner.ts` builds the runner from its ports: file text, module loading, paths and parsing.
 - `typescript-parse.ts` binds the parse port to TypeScript. It parses with parent pointers set, so a piece can walk a node's ancestors through `node.parent`.
-- Hone's own pieces parse JSON with comments, such as `tsconfig.json`, through `src/infrastructure/content-files/jsonc-parse.ts`, which is not one of the package's public entries. A team's piece reads such a file with TypeScript's own parser on the syntax API `prepare` hands it, `syntaxApi.parseConfigFileTextToJson(file, text)`, which returns the parsed value as `config` and sets `error` when it cannot parse the text.
+- Hone's own pieces parse JSON with comments, such as `tsconfig.json`, through `src/infrastructure/content-files/jsonc-parse.ts`, which is not one of the package's public entries. A team's piece reads such a file with TypeScript's own parser on the syntax API `createCheck` hands it, `syntaxApi.parseConfigFileTextToJson(file, text)`, which returns the parsed value as `config` and sets `error` when it cannot parse the text.
 - `runner.ts` is the runner core loads, wired to the default ports.
 - `piece-type-packages.json` lists the packages a piece may import types from. It is not the runtime list above.
 
@@ -32,10 +32,10 @@ The runner offers the piece every tracked path in the repository, and the piece 
 
 - `skipped`: the file is outside the piece's scope. Every piece filters its own files, for example to `.ts` and `.tsx` sources, test files, or `tsconfig.json`.
 - `complete` with hits: the piece decided from the path, or from `readText()`, alone.
-- `syntax` with `begin`: the runner parses the file once for all pieces and calls `begin` with the tree and `anchorAt`, which turns a source position into a 1-based line and 0-based column. The returned observers receive `enter` and `leave` for every node, `comment` for every comment, and `finish` returns the file's hits.
-- `code-lines` with `finish`: the runner parses the file and calls `finish` with `codeLines`, each line as written beside its code, where string and template text, regular expression bodies and comments are blanked. The lines are built once per file for all such pieces.
+- `syntax` with `createObservers`: the runner parses the file once for all pieces and calls `createObservers` with the tree and `createAnchor`, which turns a source position into a 1-based line and 0-based column. The returned observers receive `readNode` and `readNodeEnd` for every node, `readComment` for every comment, and `readHits` returns the file's hits.
+- `code-lines` with `mapCodeLinesToHits`: the runner parses the file and calls `mapCodeLinesToHits` with `codeLines`, each line as written beside its code, where string and template text, regular expression bodies and comments are blanked. The lines are built once per file for all such pieces.
 
-After every file, the prepared check's `finish` may return repository-wide hits, each naming its file. Every hit names one of the piece's selected clauses and carries a snippet the piece chooses.
+After every file, the prepared check's `readHits` may return repository-wide hits, each naming its file. Every hit names one of the piece's selected clauses and carries a snippet the piece chooses.
 
 `conform` runs each case of a clause's `discipline.json` as a one-file repository holding only that case, whose `disk` holds only the case's file under the root `/repository`.
 

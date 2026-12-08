@@ -292,14 +292,14 @@ export const createCompilerOverridesCheck = (options: {
   readonly jsonc: JsoncParsePort<unknown>;
   readonly resolutionOf: CompilerOptionsResolutionOf;
 }): WalkerPiece => ({
-  prepare: ({ bindings, repository, syntaxApi }) => {
+  createCheck: ({ bindings, repository, syntaxApi }) => {
     const flags = selectedFlagsOf({ bindings });
     const resolution = options.resolutionOf({ syntaxApi, disk: repository.disk });
     const reach = createReachForFlags({ flags, files: repository.files, resolution });
     return {
       outcome: "ok",
       value: {
-        prepareFile: ({ file, readText }) => {
+        createFileCheck: ({ file, readText }) => {
           const root = reach.rootsReaching.get(file);
           if (configEligibility({ file }) === "excluded" && root === undefined)
             return { outcome: "ok", value: { kind: "skipped" } };
@@ -319,7 +319,7 @@ export const createCompilerOverridesCheck = (options: {
           });
           return { outcome: "ok", value: { kind: "complete", hits } };
         },
-        finish: () => ({ outcome: "ok", value: [] }),
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

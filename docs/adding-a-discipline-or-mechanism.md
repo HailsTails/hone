@@ -80,7 +80,7 @@ Give each piece source file a co-located `.test.ts`. A piece's test runs the cla
 - an audit piece calls `conform` on an audit runner (the `class-syntax.test.ts` of the audit piece behind `authored-class-or-this#class-keyword` builds one with `createWalkerRunner` and the real TypeScript parse port);
 - an ESLint piece calls the ESLint port's `lintSourceCases` with its plugin (`cd14/cd14.eslint-plugin.test.ts` in the same discipline's ESLint piece).
 
-A path-only audit piece reads no source, so its test can prepare `check` and call `prepareFile` directly on each path, as the probe's does. The runner's own suite runs core's `checkConformance` over every shared piece it serves (see "Adding a mechanism", step 4). FR-8's import checks (below) cover the new files with no change.
+A path-only audit piece reads no source, so its test can call `check.createCheck` and then `createFileCheck` directly on each path, as the probe's does. The runner's own suite runs core's `checkConformance` over every shared piece it serves (see "Adding a mechanism", step 4). FR-8's import checks (below) cover the new files with no change.
 
 ### Worked example: the probe discipline
 

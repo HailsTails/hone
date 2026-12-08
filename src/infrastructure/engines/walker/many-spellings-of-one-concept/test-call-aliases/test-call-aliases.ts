@@ -30,25 +30,25 @@ const testAliasSites = (request: {
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository, syntaxApi }) => ({
+  createCheck: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) =>
+      createFileCheck: ({ file }) =>
         testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped"
           ? { outcome: "ok", value: { kind: "skipped" } }
           : {
               outcome: "ok",
               value: {
                 kind: "syntax",
-                begin: ({ sourceFile, anchorAt }) => {
+                createObservers: ({ sourceFile, createAnchor }) => {
                   const candidates = new Set<SyntaxNode>();
                   return {
-                    enter: ({ node }) => {
+                    readNode: ({ node }) => {
                       if (!syntaxApi.isCallExpression(node)) return;
                       const root = calleeRootOf({ syntaxApi, node: node.expression });
                       if (root?.text === "test" || root?.text === "suite") candidates.add(root);
                     },
-                    finish: () =>
+                    readHits: () =>
                       testAliasSites({
                         syntaxApi,
                         sourceFile,
@@ -56,7 +56,7 @@ export const check: WalkerPiece = {
                       }).flatMap((node) =>
                         bindings.map(({ address }) => ({
                           check: address,
-                          anchor: anchorAt({ position: node.getStart(sourceFile) }),
+                          anchor: createAnchor({ position: node.getStart(sourceFile) }),
                           snippet: node.getText(sourceFile),
                         })),
                       ),
@@ -64,7 +64,7 @@ export const check: WalkerPiece = {
                 },
               },
             },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

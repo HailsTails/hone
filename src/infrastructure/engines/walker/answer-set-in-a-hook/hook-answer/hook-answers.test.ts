@@ -107,11 +107,11 @@ describe("answers set in a hook", () => {
     },
   ])("$name", ({ file, source, expected }) => {
     assert(parsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -149,11 +149,11 @@ describe("the repository's declared test files", () => {
   ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
     const file = repoPathSchema.parse(fileName);
     assert(parsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["spec"],
@@ -165,7 +165,7 @@ describe("the repository's declared test files", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const preparedFile = prepared.value.prepareFile({
+    const preparedFile = prepared.value.createFileCheck({
       file,
       readText: () => ({ outcome: "ok", value: "" }),
     });

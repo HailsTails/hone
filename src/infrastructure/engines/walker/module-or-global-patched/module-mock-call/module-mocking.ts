@@ -74,10 +74,10 @@ const globalPatchOf = (request: SyntaxRequest): SyntaxNode | undefined => {
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository, syntaxApi }) => ({
+  createCheck: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (
           testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped" ||
           bindings.length === 0
@@ -92,10 +92,10 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile, anchorAt }) => {
+            createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
               return {
-                enter: ({ node }) => {
+                readNode: ({ node }) => {
                   const findingBindings =
                     mapNodeToModuleMock({ syntaxApi, node }) !== undefined
                       ? bindings
@@ -105,19 +105,19 @@ export const check: WalkerPiece = {
                         : [];
                   if (findingBindings.length === 0) return;
                   const position = node.getStart(sourceFile);
-                  const anchor = anchorAt({ position });
+                  const anchor = createAnchor({ position });
                   const snippet = sourceSnippetAt({ source: sourceFile.text, position });
                   hits.push(
                     ...findingBindings.map(({ address }) => ({ check: address, anchor, snippet })),
                   );
                 },
-                finish: () => hits,
+                readHits: () => hits,
               };
             },
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

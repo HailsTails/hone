@@ -36,11 +36,11 @@ describe("throwStatementCheck", () => {
     assert(loadedParse.outcome === "ok");
     const { syntaxApi } = loadedParse.value;
     const piece = throwStatementCheck(scope);
-    const prepared = piece.prepare({
+    const prepared = piece.createCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -52,7 +52,7 @@ describe("throwStatementCheck", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const preparedFile = prepared.value.prepareFile({
+    const preparedFile = prepared.value.createFileCheck({
       file,
       readText: () => ({ outcome: "ok", value: "throw new Error('missing');" }),
     });
@@ -76,11 +76,11 @@ describe("throwStatementCheck", () => {
       assert(loadedParse.outcome === "ok");
       const { syntaxApi } = loadedParse.value;
       const piece = throwStatementCheck(scope);
-      const prepared = piece.prepare({
+      const prepared = piece.createCheck({
         bindings: [BINDING],
         repository: {
           files: [file],
-          exists: () => "present",
+          readPresence: () => "present",
           disk: textsDisk({ root: "/repo", texts: {} }),
           testFiles: {
             suffixes: ["test", "spec"],
@@ -91,7 +91,7 @@ describe("throwStatementCheck", () => {
         syntaxApi,
       });
       assert(prepared.outcome === "ok");
-      const selected = prepared.value.prepareFile({
+      const selected = prepared.value.createFileCheck({
         file,
         readText: () => ({ outcome: "ok", value: source }),
       });
@@ -100,14 +100,14 @@ describe("throwStatementCheck", () => {
       const tree = syntaxApi.createSourceFile(file, source, syntaxApi.ScriptTarget.Latest, true);
       const [node] = tree.statements;
       assert(node !== undefined);
-      const observations = selected.value.begin({
+      const observations = selected.value.createObservers({
         sourceFile: tree,
-        anchorAt: () => ({ line: 1, column: 0 }),
+        createAnchor: () => ({ line: 1, column: 0 }),
       });
-      assert.isDefined(observations.enter);
-      observations.enter({ node });
+      assert.isDefined(observations.readNode);
+      observations.readNode({ node });
 
-      const finishedObservations = observations.finish();
+      const finishedObservations = observations.readHits();
 
       expect(finishedObservations).toEqual([
         {
@@ -133,11 +133,11 @@ describe("throwStatementCheck", () => {
       const file = repoPathSchema.parse(path);
       assert(loadedParse.outcome === "ok");
       const { syntaxApi } = loadedParse.value;
-      const prepared = throwStatementCheck(scope).prepare({
+      const prepared = throwStatementCheck(scope).createCheck({
         bindings: [BINDING],
         repository: {
           files: [file],
-          exists: () => "present",
+          readPresence: () => "present",
           disk: textsDisk({ root: "/repo", texts: {} }),
           testFiles: {
             suffixes: ["check"],
@@ -149,7 +149,7 @@ describe("throwStatementCheck", () => {
       });
       assert(prepared.outcome === "ok");
 
-      const preparedFile = prepared.value.prepareFile({
+      const preparedFile = prepared.value.createFileCheck({
         file,
         readText: () => ({ outcome: "ok", value: "" }),
       });

@@ -180,10 +180,10 @@ const fileCommandsOf = (file: WalkerFile & { readonly kind: CommandFile }): Comm
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => ({
+  createCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: (file) => {
+      createFileCheck: (file) => {
         const manifest = PACKAGE_MANIFEST.test(file.file);
         const commands = manifest
           ? manifestCommandsOf(file)
@@ -201,7 +201,7 @@ export const check: WalkerPiece = {
           );
         return { outcome: "ok", value: { kind: "complete", hits } };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

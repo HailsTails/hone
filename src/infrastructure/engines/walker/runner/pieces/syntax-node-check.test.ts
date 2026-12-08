@@ -25,7 +25,7 @@ const BINDING: CheckBinding = {
 };
 
 const REPOSITORY = {
-  exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+  readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
   disk: textsDisk({ root: "/repo", texts: {} }),
   testFiles: DEFAULT_TEST_FILES,
 } satisfies Omit<WalkerRepository, "files">;
@@ -47,7 +47,7 @@ describe("syntaxNodeCheck", () => {
     const sourceFile = createRepoPath("src/example.ts");
     assert(sourceFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const prepared = PIECE.prepare({
+    const prepared = PIECE.createCheck({
       bindings: [BINDING],
       repository: { ...REPOSITORY, files: [sourceFile.value] },
       syntaxApi: loadedParse.value.syntaxApi,
@@ -90,7 +90,7 @@ describe("syntaxNodeCheck", () => {
       eligibility: typeScriptSourceEligibility,
       found: mapVisitToCallOfACallSight,
     });
-    const prepared = callOfACallPiece.prepare({
+    const prepared = callOfACallPiece.createCheck({
       bindings: [BINDING],
       repository: { ...REPOSITORY, files: [sourceFile.value] },
       syntaxApi: loadedParse.value.syntaxApi,
@@ -129,14 +129,14 @@ describe("syntaxNodeCheck", () => {
     const declarationFile = createRepoPath("src/example.d.ts");
     assert(declarationFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const prepared = PIECE.prepare({
+    const prepared = PIECE.createCheck({
       bindings: [BINDING],
       repository: { ...REPOSITORY, files: [declarationFile.value] },
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
-    const preparedFile = prepared.value.prepareFile({
+    const preparedFile = prepared.value.createFileCheck({
       file: declarationFile.value,
       readText: () => ({ outcome: "ok", value: "debugger;" }),
     });
@@ -149,7 +149,7 @@ describe("syntaxNodeCheck", () => {
     const sourceFile = createRepoPath("src/example.ts");
     assert(sourceFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const prepared = PIECE.prepare({
+    const prepared = PIECE.createCheck({
       bindings: [BINDING, otherBinding],
       repository: { ...REPOSITORY, files: [sourceFile.value] },
       syntaxApi: loadedParse.value.syntaxApi,
@@ -197,14 +197,14 @@ describe("syntaxNodeCheck", () => {
     const sourceFile = createRepoPath("src/example.ts");
     assert(sourceFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const prepared = PIECE.prepare({
+    const prepared = PIECE.createCheck({
       bindings: [],
       repository: { ...REPOSITORY, files: [sourceFile.value] },
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
 
-    const preparedFile = prepared.value.prepareFile({
+    const preparedFile = prepared.value.createFileCheck({
       file: sourceFile.value,
       readText: () => ({ outcome: "ok", value: "debugger;" }),
     });

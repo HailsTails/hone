@@ -102,36 +102,36 @@ const randomCall = (
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => ({
+  createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (typeScriptSourceEligibility({ file }) === "skipped")
           return { outcome: "ok", value: { kind: "skipped" } };
         return {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile, anchorAt }) => {
+            createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
               const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
               return {
-                enter: ({ node }) => {
+                readNode: ({ node }) => {
                   const callee = randomCall({ syntaxApi, node, declarationsOf });
                   if (callee === undefined) return;
-                  const anchor = anchorAt({ position: callee.getStart(sourceFile) });
+                  const anchor = createAnchor({ position: callee.getStart(sourceFile) });
                   const snippet = joinSnippetLines(callee.getText(sourceFile));
                   hits.push(
                     ...bindings.map(({ address }) => ({ check: address, anchor, snippet })),
                   );
                 },
-                finish: () => hits,
+                readHits: () => hits,
               };
             },
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

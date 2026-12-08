@@ -22,10 +22,10 @@ export type WalkerFile = {
 };
 
 export type SourceObservers = {
-  readonly enter?: (request: { readonly node: SyntaxNode }) => void;
-  readonly leave?: (request: { readonly node: SyntaxNode }) => void;
-  readonly comment?: (request: { readonly range: CommentRange }) => void;
-  readonly finish: () => readonly PieceHit[];
+  readonly readNode?: (request: { readonly node: SyntaxNode }) => void;
+  readonly readNodeEnd?: (request: { readonly node: SyntaxNode }) => void;
+  readonly readComment?: (request: { readonly range: CommentRange }) => void;
+  readonly readHits: () => readonly PieceHit[];
 };
 
 export type PreparedFileCheck =
@@ -33,40 +33,40 @@ export type PreparedFileCheck =
   | { readonly kind: "complete"; readonly hits: readonly PieceHit[] }
   | {
       readonly kind: "syntax";
-      readonly begin: (request: {
+      readonly createObservers: (request: {
         readonly sourceFile: SyntaxTree;
-        readonly anchorAt: (request: { readonly position: number }) => Anchor;
+        readonly createAnchor: (request: { readonly position: number }) => Anchor;
       }) => SourceObservers;
     }
   | {
       readonly kind: "code-lines";
-      readonly finish: (request: {
+      readonly mapCodeLinesToHits: (request: {
         readonly codeLines: readonly CodeLine[];
       }) => readonly PieceHit[];
     };
 
 export type PreparedWalkerCheck = {
-  readonly prepareFile: (request: WalkerFile) => Result<PreparedFileCheck, PieceFailure>;
-  readonly finish: () => Result<readonly CheckHit[], PieceFailure>;
+  readonly createFileCheck: (request: WalkerFile) => Result<PreparedFileCheck, PieceFailure>;
+  readonly readHits: () => Result<readonly CheckHit[], PieceFailure>;
 };
 
 export type WalkerDisk = {
   readonly root: string;
-  readonly kindAt: (request: { readonly path: string }) => "file" | "directory" | "absent";
-  readonly textAt: (request: {
+  readonly readKind: (request: { readonly path: string }) => "file" | "directory" | "absent";
+  readonly readText: (request: {
     readonly path: string;
   }) => Result<string, { readonly detail: string }>;
 };
 
 export type WalkerRepository = {
   readonly files: readonly RepoPath[];
-  readonly exists: (request: { readonly file: RepoPath }) => "present" | "absent";
+  readonly readPresence: (request: { readonly file: RepoPath }) => "present" | "absent";
   readonly disk: WalkerDisk;
   readonly testFiles: TestFiles;
 };
 
 export type WalkerPiece = {
-  readonly prepare: (request: {
+  readonly createCheck: (request: {
     readonly bindings: readonly CheckBinding[];
     readonly repository: WalkerRepository;
     readonly syntaxApi: SyntaxApi;

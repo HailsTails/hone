@@ -48,11 +48,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const source = "export const value = 1;\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("absent"),
+        readPresence: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -63,18 +63,18 @@ describe("CD-23 existing exported-source sibling obligation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true),
-      anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+      createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
     });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -97,11 +97,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const source = "export const value = 1;\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath, sibling],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -112,18 +112,18 @@ describe("CD-23 existing exported-source sibling obligation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true),
-      anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+      createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
     });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
   });
@@ -136,11 +136,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const source = "export default value;\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("absent"),
+        readPresence: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -151,18 +151,18 @@ describe("CD-23 existing exported-source sibling obligation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true),
-      anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+      createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
     });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -181,11 +181,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const source = "const value = 1;\nexport { value };\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("absent"),
+        readPresence: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -196,18 +196,18 @@ describe("CD-23 existing exported-source sibling obligation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true),
-      anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+      createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
     });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -227,11 +227,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     const syntaxApi = parsed.value.syntaxApi;
     const source =
       "export type { First } from './first.ts';\nexport { type Second } from './second.ts';\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("absent"),
+        readPresence: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -242,18 +242,18 @@ describe("CD-23 existing exported-source sibling obligation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true),
-      anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+      createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
     });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
   });
@@ -270,11 +270,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     assert(paths.outcome === "ok");
     const [file, sibling] = paths.value;
     const source = "export const value = 1;\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file, sibling],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -285,18 +285,18 @@ describe("CD-23 existing exported-source sibling obligation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: syntaxApi.createSourceFile(file, source, syntaxApi.ScriptTarget.Latest, true),
-      anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+      createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
     });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
   });
@@ -310,11 +310,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     const syntaxApi = parsed.value.syntaxApi;
     const source =
       "export type Value = { readonly name: string };\nexport declare const value: Value;\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("absent"),
+        readPresence: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -325,18 +325,18 @@ describe("CD-23 existing exported-source sibling obligation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true),
-      anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+      createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
     });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
   });
@@ -349,11 +349,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const source = "export * from './module.ts';\nconst hidden = 1;\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("absent"),
+        readPresence: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -364,18 +364,18 @@ describe("CD-23 existing exported-source sibling obligation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true),
-      anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+      createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
     });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
   });
@@ -393,11 +393,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("absent"),
+        readPresence: vi.fn().mockReturnValue("absent"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -410,7 +410,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn().mockReturnValue({ outcome: "ok", value: "export const value = 1;\n" });
 
-    const selected = prepared.value.prepareFile({ file, readText });
+    const selected = prepared.value.createFileCheck({ file, readText });
 
     expect(selected).toEqual({ outcome: "ok", value: { kind: "skipped" } });
     expect(readText).not.toHaveBeenCalled();
@@ -423,11 +423,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
       assert(firstEdition.outcome === "ok");
       assert(parsed.outcome === "ok");
       const file = repoPathSchema.parse(fileName);
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [file],
-          exists: vi.fn().mockReturnValue("absent"),
+          readPresence: vi.fn().mockReturnValue("absent"),
           disk: EMPTY_DISK,
           testFiles: {
             suffixes: ["test", "spec"],
@@ -443,11 +443,11 @@ describe("CD-23 existing exported-source sibling obligation", () => {
         error: { kind: "file-unreadable", file, detail: "unexpected read" },
       });
 
-      const selected = prepared.value.prepareFile({ file, readText });
+      const selected = prepared.value.createFileCheck({ file, readText });
 
       expect(selected).toMatchObject({
         outcome: "ok",
-        value: { kind: "syntax", begin: expect.any(Function) },
+        value: { kind: "syntax", createObservers: expect.any(Function) },
       });
       expect(readText).not.toHaveBeenCalled();
     },
@@ -464,11 +464,11 @@ describe("the repository's declared test files", () => {
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["check"], folders: [], integrationSuffixes: ["integration"] },
       },
@@ -476,7 +476,7 @@ describe("the repository's declared test files", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: "" }),
     });
@@ -508,34 +508,34 @@ describe("the repository's declared test files", () => {
       const file = createRepoPath("src/value.ts");
       assert(file.outcome === "ok");
       const source = "export const value = 1;\n";
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: tracked.value,
-          exists: vi.fn().mockReturnValue("present"),
+          readPresence: vi.fn().mockReturnValue("present"),
           disk: EMPTY_DISK,
           testFiles: { suffixes: ["check"], folders: [], integrationSuffixes: ["integration"] },
         },
         syntaxApi,
       });
       assert(prepared.outcome === "ok");
-      const selected = prepared.value.prepareFile({
+      const selected = prepared.value.createFileCheck({
         file: file.value,
         readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
       });
       assert(selected.outcome === "ok");
       assert(selected.value.kind === "syntax");
-      const observers = selected.value.begin({
+      const observers = selected.value.createObservers({
         sourceFile: syntaxApi.createSourceFile(
           file.value,
           source,
           syntaxApi.ScriptTarget.Latest,
           true,
         ),
-        anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+        createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
       });
 
-      const findings = observers.finish();
+      const findings = observers.readHits();
 
       expect(findings).toEqual(hits);
     },
@@ -559,11 +559,11 @@ describe("the repository's declared test files", () => {
       assert(parsed.outcome === "ok");
       const syntaxApi = parsed.value.syntaxApi;
       const source = "export const value = 1;\n";
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [filePath, siblingPath],
-          exists: vi.fn().mockReturnValue("present"),
+          readPresence: vi.fn().mockReturnValue("present"),
           disk: EMPTY_DISK,
           testFiles: {
             suffixes: ["test", "spec"],
@@ -574,23 +574,23 @@ describe("the repository's declared test files", () => {
         syntaxApi,
       });
       assert(prepared.outcome === "ok");
-      const selected = prepared.value.prepareFile({
+      const selected = prepared.value.createFileCheck({
         file: filePath,
         readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
       });
       assert(selected.outcome === "ok");
       assert(selected.value.kind === "syntax");
-      const observers = selected.value.begin({
+      const observers = selected.value.createObservers({
         sourceFile: syntaxApi.createSourceFile(
           filePath,
           source,
           syntaxApi.ScriptTarget.Latest,
           true,
         ),
-        anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+        createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
       });
 
-      const findings = observers.finish();
+      const findings = observers.readHits();
 
       expect(findings).toEqual([]);
     },
@@ -606,34 +606,34 @@ describe("the repository's declared test files", () => {
     const file = createRepoPath("src/order.ts");
     assert(file.outcome === "ok");
     const source = "export const order = 1;\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value, orderSpec.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: file.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
-    const observers = selected.value.begin({
+    const observers = selected.value.createObservers({
       sourceFile: syntaxApi.createSourceFile(
         file.value,
         source,
         syntaxApi.ScriptTarget.Latest,
         true,
       ),
-      anchorAt: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+      createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
     });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       {
@@ -650,11 +650,11 @@ describe("the repository's declared test files", () => {
     assert(parsed.outcome === "ok");
     const file = createRepoPath("src/order.spec.ts");
     assert(file.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       },
@@ -662,7 +662,7 @@ describe("the repository's declared test files", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: file.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: "" }),
     });

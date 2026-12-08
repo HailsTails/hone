@@ -8,19 +8,19 @@ const LOCK_FILE =
 const directoryOf = (file: string): string => file.slice(0, file.lastIndexOf("/") + 1);
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository }) => {
+  createCheck: ({ bindings, repository }) => {
     const lockDirectories = repository.files
       .filter((file) => LOCK_FILE.test(file))
       .map(directoryOf);
     return {
       outcome: "ok",
       value: {
-        prepareFile: (file) => {
+        createFileCheck: (file) => {
           const manifest = locatedPackageManifestOf(file);
           if (manifest.outcome === "failed") return manifest;
-          const { value } = manifest;
-          if (value === undefined) return { outcome: "ok", value: { kind: "skipped" } };
-          const site = DEPENDENCY_SECTIONS.map((section) => value.get(section)).find(
+          const { value: packageManifest } = manifest;
+          if (packageManifest === undefined) return { outcome: "ok", value: { kind: "skipped" } };
+          const site = DEPENDENCY_SECTIONS.map((section) => packageManifest.get(section)).find(
             (field) => field !== undefined && field.fields.size > 0,
           );
           const covered = lockDirectories.some((directory) => file.file.startsWith(directory));
@@ -34,7 +34,7 @@ export const check: WalkerPiece = {
               : [];
           return { outcome: "ok", value: { kind: "complete", hits } };
         },
-        finish: () => ({ outcome: "ok", value: [] }),
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },
