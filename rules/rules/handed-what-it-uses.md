@@ -5,9 +5,9 @@
   "principle": "one-place-decides",
   "standing": "accepted",
   "lenses": [
-    "di-discipline",
     "function-first",
-    "test-discipline"
+    "ports-handed-in",
+    "test-structure"
   ]
 }
 ```

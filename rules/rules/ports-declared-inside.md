@@ -6,9 +6,9 @@
   "standing": "accepted",
   "lenses": [
     "clean-architecture",
-    "di-discipline",
     "function-first",
-    "test-discipline"
+    "ports-handed-in",
+    "test-structure"
   ]
 }
 ```

@@ -125,7 +125,7 @@ describe("catalogueFileOf", () => {
       ...RULE,
       item: {
         kind: "rule",
-        facts: { principle: "tests-are-ours", standing: "accepted", lenses: ["test-discipline"] },
+        facts: { principle: "tests-are-ours", standing: "accepted", lenses: ["test-structure"] },
       },
     };
     const assembled = catalogueFileOf({ items: [principle, rule], beside: NOTHING_BESIDE });

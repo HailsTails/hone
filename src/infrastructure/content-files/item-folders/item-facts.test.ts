@@ -74,7 +74,7 @@ describe("itemFactsOf", () => {
       facts: {
         principle: "tests-are-ours",
         standing: "accepted",
-        lenses: ["di-discipline", "test-discipline"],
+        lenses: ["ports-handed-in", "test-structure"],
       },
     },
     { kind: "principle", facts: { lenses: ["zod-boundary"] } },
@@ -173,5 +173,16 @@ describe("itemFactsOf", () => {
     const itemFacts = itemFactsOf({ kind, facts });
 
     expect(itemFacts).toEqual({ outcome: "failed", error: expect.any(String) });
+  });
+
+  it("refuses a lens by its version 1 name and lists the lenses it now takes", () => {
+    const facts = { principle: "p", standing: "accepted", lenses: ["di-discipline"] };
+
+    const itemFacts = itemFactsOf({ kind: "rule", facts });
+
+    expect(itemFacts).toEqual({
+      outcome: "failed",
+      error: expect.stringContaining('"ports-handed-in"|"test-structure"'),
+    });
   });
 });

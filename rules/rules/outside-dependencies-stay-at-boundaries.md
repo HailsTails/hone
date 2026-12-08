@@ -5,8 +5,8 @@
   "principle": "external-behaviour-sits-at-a-boundary",
   "standing": "accepted",
   "lenses": [
-    "di-discipline",
     "function-first",
+    "ports-handed-in",
     "type-soundness"
   ]
 }

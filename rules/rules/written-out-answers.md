@@ -5,8 +5,8 @@
   "principle": "tests-are-ours",
   "standing": "accepted",
   "lenses": [
-    "di-discipline",
-    "test-discipline"
+    "ports-handed-in",
+    "test-structure"
   ]
 }
 ```

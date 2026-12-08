@@ -3,11 +3,11 @@ import type { Standing } from "./authored-item-types.ts";
 export type ReviewLens =
   | "clean-architecture"
   | "decomposition"
-  | "di-discipline"
   | "errors-as-data"
   | "function-first"
   | "naming"
-  | "test-discipline"
+  | "ports-handed-in"
+  | "test-structure"
   | "type-soundness"
   | "zod-boundary";
 
