@@ -125,7 +125,14 @@ const sourceObserversFor = (
       if (LINTER_DIRECTIVE_PATTERN.exec(whole)?.[1] === undefined) return;
       directiveHits.push(...commentHits({ text: whole, whole, position: range.pos }));
     },
-    finish: () => [...todoHits, ...directiveHits, ...typeDirectiveHits],
+    finish: () => {
+      const tasksByCheckAndLine = Map.groupBy(
+        todoHits,
+        ({ check, anchor }) => `${check}:${anchor.line}`,
+      );
+      const firstTasks = [...tasksByCheckAndLine.values()].flatMap((tasks) => tasks.slice(0, 1));
+      return [...firstTasks, ...directiveHits, ...typeDirectiveHits];
+    },
   };
 };
 
