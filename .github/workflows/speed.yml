@@ -47,7 +47,7 @@ jobs:
         id: baseline
         run: |
           if [ "$RELEASE_PULL_REQUEST" = "true" ]; then
-            revision="$(git tag --list 'v*' --sort=-v:refname | while read -r tag; do git cat-file -e "$tag:$SAMPLE_SETTINGS" 2>/dev/null && echo "$tag" && break; done)"
+            revision="$(git tag --list 'v*' --sort=-v:refname | while read -r tag; do if git cat-file -e "$tag:$SAMPLE_SETTINGS" 2>/dev/null; then echo "$tag"; break; fi; done)"
           else
             revision="$(git merge-base HEAD "$BASE_SHA")"
           fi
