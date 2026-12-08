@@ -6,8 +6,8 @@ import { createRepoPath } from "../../repository/repo-path.ts";
 import type { ReachedPlace } from "../answering/record-reach.ts";
 import {
   type MeasurementIndex,
-  measurementIndexOf,
-  measurementOf,
+  createMeasurementIndex,
+  mapPlaceToMeasurement,
   type RunMeasurement,
   type RunMeasurements,
 } from "./measured-at.ts";
@@ -46,15 +46,16 @@ const CHECK: Check = {
 
 const AT_FILE_A = { check: CHECK } satisfies Omit<ReachedPlace, "file">;
 
-const createMeasurementIndex = (request: {
+const createRunsIndex = (request: {
   readonly runs: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
 }): MeasurementIndex =>
-  measurementIndexOf({
+  createMeasurementIndex({
     measurements: {
       runs: request.runs,
       tracked: request.tracked,
       nestedRepositories: [],
+      generated: [],
       excluded: [],
     },
   });
@@ -63,18 +64,19 @@ const createEslintRun = (
   request: Pick<RunMeasurement, "selected" | "measured">,
 ): RunMeasurement => ({
   mechanism: ESLINT,
+  generatedReaders: [],
   ...request,
 });
 
-describe("measurementOf", () => {
+describe("mapPlaceToMeasurement", () => {
   it("says measured when a run of an engine selected the check and reported it measured at the file", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
 
-    const measurement = measurementOf({
-      measurements: createMeasurementIndex({
+    const measurement = mapPlaceToMeasurement({
+      measurements: createRunsIndex({
         tracked: [fileA.value, fileB.value],
         runs: [
           createEslintRun({ selected: [CAST], measured: [{ check: CAST, file: fileA.value }] }),
@@ -92,8 +94,8 @@ describe("measurementOf", () => {
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
 
-    const measurement = measurementOf({
-      measurements: createMeasurementIndex({
+    const measurement = mapPlaceToMeasurement({
+      measurements: createRunsIndex({
         tracked: [fileA.value, fileB.value],
         runs: [
           createEslintRun({ selected: [CAST], measured: [{ check: CAST, file: fileB.value }] }),
@@ -111,8 +113,8 @@ describe("measurementOf", () => {
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
 
-    const measurement = measurementOf({
-      measurements: createMeasurementIndex({
+    const measurement = mapPlaceToMeasurement({
+      measurements: createRunsIndex({
         tracked: [fileA.value, fileB.value],
         runs: [
           createEslintRun({
@@ -133,12 +135,12 @@ describe("measurementOf", () => {
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
 
-    const measurement = measurementOf({
-      measurements: createMeasurementIndex({
+    const measurement = mapPlaceToMeasurement({
+      measurements: createRunsIndex({
         tracked: [fileA.value, fileB.value],
         runs: [
           createEslintRun({ selected: [OTHER_CHECK], measured: [] }),
-          { mechanism: WALKER, selected: [CAST], measured: [] },
+          { mechanism: WALKER, selected: [CAST], generatedReaders: [], measured: [] },
         ],
       }),
       reached: { ...AT_FILE_A, file: fileA.value },
@@ -157,11 +159,12 @@ describe("measurementOf", () => {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [fileB.value],
       nestedRepositories: [],
+      generated: [],
       excluded: [],
     };
 
-    const measurement = measurementOf({
-      measurements: measurementIndexOf({ measurements }),
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
@@ -178,11 +181,12 @@ describe("measurementOf", () => {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [fileB.value],
       nestedRepositories: [],
+      generated: [],
       excluded: [fileA.value],
     };
 
-    const measurement = measurementOf({
-      measurements: measurementIndexOf({ measurements }),
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
@@ -199,11 +203,12 @@ describe("measurementOf", () => {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [fileA.value],
       nestedRepositories: [],
+      generated: [],
       excluded: [srcFolder.value],
     };
 
-    const measurement = measurementOf({
-      measurements: measurementIndexOf({ measurements }),
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
@@ -220,16 +225,43 @@ describe("measurementOf", () => {
       runs: [createEslintRun({ selected: [CAST], measured: [] })],
       tracked: [],
       nestedRepositories: [srcFolder.value],
+      generated: [],
       excluded: [],
     };
 
-    const measurement = measurementOf({
-      measurements: measurementIndexOf({ measurements }),
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
     expect(measurement).toBe("nested-repository");
   });
+
+  it.each([
+    { generatedReaders: [CAST], expected: "generated" },
+    { generatedReaders: [], expected: "not-measured" },
+  ] as const)(
+    "says $expected for a tracked file that generated holds when the run's checks reading generated are $generatedReaders",
+    ({ generatedReaders, expected }) => {
+      const fileA = createRepoPath(FILE_A);
+      assert(fileA.outcome === "ok");
+
+      const measurements: RunMeasurements = {
+        runs: [{ mechanism: ESLINT, selected: [CAST], generatedReaders, measured: [] }],
+        tracked: [fileA.value],
+        nestedRepositories: [],
+        generated: [{ files: ["src"], outsideParty: "openapi" }],
+        excluded: [],
+      };
+
+      const measurement = mapPlaceToMeasurement({
+        measurements: createMeasurementIndex({ measurements }),
+        reached: { ...AT_FILE_A, file: fileA.value },
+      });
+
+      expect(measurement).toBe(expected);
+    },
+  );
 
   it("says gone for a file when only files under a folder of its name are tracked", () => {
     const fileA = createRepoPath(FILE_A);
@@ -239,12 +271,13 @@ describe("measurementOf", () => {
 
     const beneath = innerFile.value;
 
-    const measurement = measurementOf({
-      measurements: measurementIndexOf({
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({
         measurements: {
           runs: [createEslintRun({ selected: [CAST], measured: [{ check: CAST, file: beneath }] })],
           tracked: [beneath],
           nestedRepositories: [],
+          generated: [],
           excluded: [],
         },
       }),
@@ -260,8 +293,8 @@ describe("measurementOf", () => {
     const fileB = createRepoPath(FILE_B);
     assert(fileB.outcome === "ok");
 
-    const measurement = measurementOf({
-      measurements: createMeasurementIndex({ tracked: [fileA.value, fileB.value], runs: [] }),
+    const measurement = mapPlaceToMeasurement({
+      measurements: createRunsIndex({ tracked: [fileA.value, fileB.value], runs: [] }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 

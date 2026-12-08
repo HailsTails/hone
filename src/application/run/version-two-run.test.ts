@@ -677,6 +677,61 @@ describe("runVersionTwo", () => {
     });
   });
 
+  it("lists debt on a declared generated file stale as file-generated for a check that reads generated", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const placed = {
+      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: { reaches: "whole-symptom" },
+        file: FILE_A,
+        holding: { held: "stated" },
+      },
+    } as const;
+    const settings = createSettings(firstEdition.value);
+    const [selected] = settings.selection.selected;
+    assert(selected !== undefined, "the cast check is selected");
+    const reading: NamedSettingsReading = {
+      ...settings,
+      conventions: {
+        ...DEFAULT_CONVENTIONS,
+        generated: [{ files: ["src"], outsideParty: "openapi" }],
+      },
+      selection: {
+        ...settings.selection,
+        selected: [{ ...selected, binding: { ...selected.binding, conventions: ["generated"] } }],
+      },
+    };
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      baseCommit: baseCommit.value,
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: reading }),
+      records: vi
+        .fn<VersionTwoStages["records"]>()
+        .mockReturnValue({ outcome: "ok", value: { ...RECORDS, records: [placed] } }),
+      engines: vi
+        .fn<VersionTwoStages["engines"]>()
+        .mockResolvedValue({ outcome: "ok", value: [{ ...RUN, hits: [], measured: [] }] }),
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    expect(run).toMatchObject({
+      outcome: "ok",
+      value: {
+        report: { stale: [{ kind: "record", record: { placed, reason: "file-generated" } }] },
+      },
+    });
+  });
+
   it("judges the records at the paths git moved them to, refusing each where it is held, counts both paths as changed, and measures with the files as they are", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");

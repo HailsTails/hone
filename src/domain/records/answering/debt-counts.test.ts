@@ -6,7 +6,7 @@ import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { PlacedRecord, StatedDebt } from "../hone-records/hone-record.ts";
-import { measurementIndexOf } from "../measurement/measured-at.ts";
+import { createMeasurementIndex } from "../measurement/measured-at.ts";
 import { createDebtCounts, type DebtCount, mapDebtCountsToOverCounted } from "./debt-counts.ts";
 import { createFindingCounts } from "./finding-counts.ts";
 
@@ -48,12 +48,13 @@ describe("createDebtCounts", () => {
       holding: { held: "stated" },
     };
     const credited: PlacedRecord = { place: { file: ledger, index: 0 }, record: debt };
-    const measurements = measurementIndexOf({
+    const measurements = createMeasurementIndex({
       measurements: {
         runs: [
           {
             mechanism: "walker",
             selected: ["loop-keyword#for-of", "loop-keyword#while"],
+            generatedReaders: [],
             measured: [
               { check: "loop-keyword#for-of", file: order },
               { check: "loop-keyword#while", file: order },
@@ -62,6 +63,7 @@ describe("createDebtCounts", () => {
         ],
         tracked: [order],
         nestedRepositories: [],
+        generated: [],
         excluded: [],
       },
     });
@@ -95,17 +97,19 @@ describe("createDebtCounts", () => {
       findings: 4,
       holding: { held: "stated" },
     };
-    const measurements = measurementIndexOf({
+    const measurements = createMeasurementIndex({
       measurements: {
         runs: [
           {
             mechanism: "walker",
             selected: ["loop-keyword#for-of", "loop-keyword#while"],
+            generatedReaders: [],
             measured: [{ check: "loop-keyword#for-of", file: order }],
           },
         ],
         tracked: [order],
         nestedRepositories: [],
+        generated: [],
         excluded: [],
       },
     });
@@ -135,17 +139,19 @@ describe("createDebtCounts", () => {
         holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
       },
     };
-    const measurements = measurementIndexOf({
+    const measurements = createMeasurementIndex({
       measurements: {
         runs: [
           {
             mechanism: "walker",
             selected: ["loop-keyword#for-of"],
+            generatedReaders: [],
             measured: [{ check: "loop-keyword#for-of", file: order }],
           },
         ],
         tracked: [order],
         nestedRepositories: [],
+        generated: [],
         excluded: [],
       },
     });

@@ -16,8 +16,8 @@ import type { HoneRecord, PlacedRecord } from "../hone-records/hone-record.ts";
 import type { Unjudged, UnjudgedCause } from "../hone-records/unjudged.ts";
 import {
   type MeasurementIndex,
-  measurementIndexOf,
-  measurementOf,
+  createMeasurementIndex,
+  mapPlaceToMeasurement,
   type RunMeasurements,
 } from "../measurement/measured-at.ts";
 import {
@@ -76,6 +76,7 @@ export type StaleReason =
   | "credited-nothing"
   | "file-gone"
   | "file-excluded"
+  | "file-generated"
   | "file-in-nested-repository";
 
 export type UnansweringRecord = { readonly placed: PlacedRecord; readonly reason: StaleReason };
@@ -325,13 +326,16 @@ const createStaleJudgement = (request: {
 }): StaleJudgement => {
   const reached = placesReachedBy(request);
   const measurements = reached.map((place) =>
-    measurementOf({ measurements: request.measurements, reached: place }),
+    mapPlaceToMeasurement({ measurements: request.measurements, reached: place }),
   );
   if (measurements.includes("not-measured")) {
     return { judgement: "unjudged", cause: "file-not-measured" };
   }
   if (measurements.includes("excluded")) {
     return { judgement: "stale", reason: "file-excluded" };
+  }
+  if (measurements.includes("generated")) {
+    return { judgement: "stale", reason: "file-generated" };
   }
   if (measurements.includes("nested-repository")) {
     return { judgement: "stale", reason: "file-in-nested-repository" };
@@ -538,7 +542,7 @@ const createRecordStanding = (
   const { content, inForce } = request;
   const { credited } = request.credit;
   const paid = paidDebts({ ...request, holdings: request.credit.holdings, credited });
-  const measurements = measurementIndexOf({ measurements: request.measurements });
+  const measurements = createMeasurementIndex({ measurements: request.measurements });
   const staleness = createStaleness({
     inForce,
     credited,

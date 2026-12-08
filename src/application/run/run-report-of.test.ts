@@ -447,6 +447,7 @@ const REQUEST: RunReportRequest = {
   catalogue: REPORT_CATALOGUE,
   selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
   excluded: [],
+  generated: [],
   notes: [],
   records: NO_RECORDS,
   touched: MEASURED_NOTHING_TOUCHED,
@@ -1073,6 +1074,35 @@ describe("namedRunReportOf, findings and records", () => {
       ...EMPTY_REPORT,
       excluded: [FILE_A],
       stale: [{ kind: "record", record: { placed: debt, reason: "file-excluded" } }],
+    });
+  });
+
+  it("calls a record stale when generated holds its file and its check reads generated", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const cast = createCastSelection(firstEdition.value);
+    const debt = debtAt({ file: FILE_A, index: 0 });
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      selection: {
+        ...createSelectsCast(firstEdition.value),
+        selected: [{ ...cast, binding: { ...cast.binding, conventions: ["generated"] } }],
+      },
+      generated: [{ files: [FILE_A], outsideParty: "openapi" }],
+      tracked: [FILE_A, FILE_B],
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [
+        {
+          ...eslintRunOf({ hits: [], projection: "current" }),
+          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      stale: [{ kind: "record", record: { placed: debt, reason: "file-generated" } }],
     });
   });
 

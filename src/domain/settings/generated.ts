@@ -1,3 +1,5 @@
+import type { CheckAddressText } from "../language-layer/check-address-text.ts";
+import type { CheckBinding } from "../runner/check-binding.ts";
 import type { GeneratedFiles } from "./conventions.ts";
 
 const GLOB_TOKEN = /\*\*\/|\*\*|\*|\?|[^*?]+/g;
@@ -26,3 +28,23 @@ export const mapFileToGeneratedFiles = (request: {
   request.generated.find(({ files }) =>
     files.some((glob) => mapGlobToExpression(glob).test(request.file)),
   );
+
+export const createGeneratedReaders = (request: {
+  readonly checks: readonly Pick<CheckBinding, "address" | "conventions">[];
+}): ReadonlySet<CheckAddressText> =>
+  new Set(
+    request.checks
+      .filter(({ conventions }) => conventions?.includes("generated") === true)
+      .map(({ address }) => address),
+  );
+
+export const mapPairToGeneratedScope = (request: {
+  readonly readers: ReadonlySet<CheckAddressText>;
+  readonly generated: readonly GeneratedFiles[];
+  readonly check: CheckAddressText;
+  readonly file: string;
+}): "generated" | "authored" =>
+  request.readers.has(request.check) &&
+  mapFileToGeneratedFiles({ generated: request.generated, file: request.file }) !== undefined
+    ? "generated"
+    : "authored";

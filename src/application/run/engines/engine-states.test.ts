@@ -292,8 +292,11 @@ const FILE_A = repoPathOf("src/a.ts");
 
 const FILE_B = repoPathOf("src/b.ts");
 
-const eslintRun = (request: Pick<RunMeasurement, "selected" | "measured">): RunMeasurement => ({
+const createEslintRun = (
+  request: Pick<RunMeasurement, "selected" | "measured">,
+): RunMeasurement => ({
   mechanism: ESLINT,
+  generatedReaders: [],
   ...request,
 });
 
@@ -302,7 +305,7 @@ const IN_REACH = [FILE_A, FILE_B];
 describe("engineMeasurementOf", () => {
   it("says measured-nothing for a run with selected checks that reported no measured pair", () => {
     const engineMeasurement = engineMeasurementOf({
-      run: eslintRun({ selected: [CAST], measured: [] }),
+      run: createEslintRun({ selected: [CAST], measured: [] }),
       inReach: IN_REACH,
     });
 
@@ -311,7 +314,7 @@ describe("engineMeasurementOf", () => {
 
   it("says measured-something for a run that reported a measured pair", () => {
     const engineMeasurement = engineMeasurementOf({
-      run: eslintRun({ selected: [CAST], measured: [{ check: CAST, file: FILE_A }] }),
+      run: createEslintRun({ selected: [CAST], measured: [{ check: CAST, file: FILE_A }] }),
       inReach: IN_REACH,
     });
 
@@ -320,7 +323,7 @@ describe("engineMeasurementOf", () => {
 
   it("says nothing-to-measure for a run with selected checks when no file is in its reach", () => {
     const engineMeasurement = engineMeasurementOf({
-      run: eslintRun({ selected: [CAST], measured: [] }),
+      run: createEslintRun({ selected: [CAST], measured: [] }),
       inReach: [],
     });
 
@@ -329,7 +332,7 @@ describe("engineMeasurementOf", () => {
 
   it("says nothing-selected for a run with no selected clause", () => {
     const engineMeasurement = engineMeasurementOf({
-      run: eslintRun({ selected: [], measured: [] }),
+      run: createEslintRun({ selected: [], measured: [] }),
       inReach: IN_REACH,
     });
 
@@ -549,9 +552,10 @@ describe("refreshableProjectionOf", () => {
 });
 
 describe("createRunMeasurements", () => {
-  it("carries the folders with their own hone.config.json beside the tracked and excluded paths", () => {
+  it("carries the folders with their own hone.config.json beside the tracked, excluded and generated paths", () => {
     const tracked = [repoPathOf("src/a.ts")];
     const excluded = [repoPathOf("dist")];
+    const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
     const nestedRepositories = [repoPathOf("packages/web")];
 
     const measurements = createRunMeasurements({
@@ -559,9 +563,32 @@ describe("createRunMeasurements", () => {
       selected: [],
       tracked,
       excluded,
+      generated,
       nestedRepositories,
     });
 
-    expect(measurements).toEqual({ runs: [], tracked, excluded, nestedRepositories });
+    expect(measurements).toEqual({ runs: [], tracked, excluded, generated, nestedRepositories });
+  });
+
+  it("names the run's selected checks that read generated", () => {
+    const naming = "name-off-its-casing#naming-convention";
+
+    const measurements = createRunMeasurements({
+      runs: [ESLINT_RUN, WALKER_RUN],
+      selected: [
+        { address: naming, engine: ESLINT, conventions: ["generated"] },
+        { address: CAST, engine: ESLINT },
+        { address: CAST, engine: AUDIT, conventions: ["generated"] },
+      ],
+      tracked: [],
+      excluded: [],
+      generated: [],
+      nestedRepositories: [],
+    });
+
+    expect(measurements.runs).toEqual([
+      { mechanism: ESLINT, selected: [naming, CAST], generatedReaders: [naming], measured: [] },
+      { mechanism: AUDIT, selected: [CAST], generatedReaders: [CAST], measured: [] },
+    ]);
   });
 });

@@ -6,11 +6,14 @@ import { exclusionOf } from "../../repository/exclusion.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
+import type { GeneratedFiles } from "../../settings/conventions.ts";
+import { mapPairToGeneratedScope } from "../../settings/generated.ts";
 import type { ReachedPlace } from "../answering/record-reach.ts";
 
 export type RunMeasurement = {
   readonly mechanism: EngineId;
   readonly selected: readonly CheckAddressText[];
+  readonly generatedReaders: readonly CheckAddressText[];
   readonly measured: readonly CheckMeasurement[];
 };
 
@@ -18,6 +21,7 @@ export type RunMeasurements = {
   readonly runs: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
+  readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 };
 
@@ -27,11 +31,13 @@ export type Measurement =
   | "not-run"
   | "gone"
   | "excluded"
+  | "generated"
   | "nested-repository";
 
 type IndexedRun = {
   readonly mechanism: EngineId;
   readonly selected: ReadonlySet<CheckAddressText>;
+  readonly generatedReaders: ReadonlySet<CheckAddressText>;
   readonly measured: ReadonlyMap<CheckAddressText, ReadonlySet<string>>;
 };
 
@@ -39,12 +45,14 @@ export type MeasurementIndex = {
   readonly runs: readonly IndexedRun[];
   readonly tracked: ReadonlySet<string>;
   readonly excluded: readonly RepoPath[];
+  readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 };
 
-const indexedRunOf = (request: { readonly run: RunMeasurement }): IndexedRun => ({
+const createIndexedRun = (request: { readonly run: RunMeasurement }): IndexedRun => ({
   mechanism: request.run.mechanism,
   selected: new Set(request.run.selected),
+  generatedReaders: new Set(request.run.generatedReaders),
   measured: new Map(
     [...Map.groupBy(request.run.measured, ({ check }) => check)].map(([address, pairs]) => [
       address,
@@ -53,16 +61,17 @@ const indexedRunOf = (request: { readonly run: RunMeasurement }): IndexedRun => 
   ),
 });
 
-export const measurementIndexOf = (request: {
+export const createMeasurementIndex = (request: {
   readonly measurements: RunMeasurements;
 }): MeasurementIndex => ({
-  runs: request.measurements.runs.map((run) => indexedRunOf({ run })),
+  runs: request.measurements.runs.map((run) => createIndexedRun({ run })),
   tracked: new Set(request.measurements.tracked),
   excluded: request.measurements.excluded,
+  generated: request.measurements.generated,
   nestedRepositories: request.measurements.nestedRepositories,
 });
 
-export const measurementOf = (request: {
+export const mapPlaceToMeasurement = (request: {
   readonly measurements: MeasurementIndex;
   readonly reached: ReachedPlace;
 }): Measurement => {
@@ -83,6 +92,19 @@ export const measurementOf = (request: {
   }
   if (!measurements.tracked.has(file)) {
     return "gone";
+  }
+  if (
+    running.some(
+      (run) =>
+        mapPairToGeneratedScope({
+          readers: run.generatedReaders,
+          generated: measurements.generated,
+          check: named,
+          file,
+        }) === "generated",
+    )
+  ) {
+    return "generated";
   }
   return running.some((run) => run.measured.get(named)?.has(file) === true)
     ? "measured"
