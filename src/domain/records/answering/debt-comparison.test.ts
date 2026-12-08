@@ -923,25 +923,24 @@ it("fails a hone.config.json change whose debt count on a file it does not touch
   ]);
 });
 
-it("requires landing debt to be check-specific", () => {
+it("fails whole-symptom landing debt once on a file the change touched", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");
   const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
   assert(paths.outcome === "ok");
   const [order, receipt, ledger] = paths.value;
-  const debt: Debt = { ...UNCOUNTED_DEBT, file: order, findings: 2 };
-  const debtPlacement = { place: { file: ledger, index: 0 }, record: debt };
   const measuredInput = createMeasuredInput({
     landing: landingRevisionCommit.value,
     order,
     receipt,
     ledger,
   });
-  const whole: Debt = { ...debt, reach: { reaches: "whole-symptom" } };
+  const whole: Debt = { ...UNCOUNTED_DEBT, file: order, reach: { reaches: "whole-symptom" } };
+  const wholePlacement = { place: { file: ledger, index: 0 }, record: whole };
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
     ...measuredInput,
-    base: { measured: "yes", placements: [{ ...debtPlacement, record: whole }] },
-    records: [],
+    base: { measured: "yes", placements: [wholePlacement] },
+    records: [wholePlacement],
     findings: [],
     totals: [],
   };
@@ -949,7 +948,59 @@ it("requires landing debt to be check-specific", () => {
   const compared = compareWithoutAllowances(request);
 
   expect(compared.issues).toEqual([
-    { kind: "whole-symptom", file: order, symptom: "loop-keyword" },
+    { kind: "whole-symptom", file: order, symptom: "loop-keyword", held: "on-a-touched-file" },
+  ]);
+});
+
+it("passes whole-symptom landing debt left unchanged on a file the change does not touch", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const whole: Debt = { ...UNCOUNTED_DEBT, file: receipt, reach: { reaches: "whole-symptom" } };
+  const wholePlacement = { place: { file: ledger, index: 1 }, record: whole };
+  const countedDebt: Debt = { ...UNCOUNTED_DEBT, file: order, findings: 2 };
+  const counted = { place: { file: ledger, index: 0 }, record: countedDebt };
+  const request: Parameters<typeof compareWithoutAllowances>[0] = {
+    ...measuredInput,
+    base: { measured: "yes", placements: [counted, wholePlacement] },
+    records: [counted, wholePlacement],
+  };
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared.issues).toEqual([]);
+});
+
+it("fails whole-symptom debt added since landing on a file the change does not touch", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const whole: Debt = { ...UNCOUNTED_DEBT, file: receipt, reach: { reaches: "whole-symptom" } };
+  const request: Parameters<typeof compareWithoutAllowances>[0] = {
+    ...measuredInput,
+    records: [...measuredInput.records, { place: { file: ledger, index: 1 }, record: whole }],
+  };
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared.issues).toEqual([
+    { kind: "whole-symptom", file: receipt, symptom: "loop-keyword", held: "added-or-changed" },
   ]);
 });
 

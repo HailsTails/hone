@@ -973,3 +973,28 @@ it("explains how to restore the landing history when no-new-findings cannot use 
   expect(text).toMatch(/update your branch.*include the pinned landing commit/);
   expect(text).toMatch(/verdict: fail\s*$/);
 });
+
+it("names the prune-debt remedy once for whole-symptom debt on a file the change touched", () => {
+  const report: RunReport = {
+    ...EMPTY_REPORT,
+    judged: "counted-debt",
+    checkTotals: [],
+    debtComparison: {
+      revision: undefined,
+      issues: [
+        {
+          kind: "whole-symptom",
+          file: repoPathOf("src/cart.ts"),
+          symptom: "loop-keyword",
+          held: "on-a-touched-file",
+        },
+      ],
+    },
+  };
+
+  const text = renderReport({ report, output: "actionable" });
+
+  expect(text).toContain(
+    "debt comparison (1)\nsrc/cart.ts loop-keyword: its debt answers the whole symptom and holds no count per check, so a change cannot touch the file; in a change that does not touch it, run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to split it into counted <symptom>#<check> debt\n",
+  );
+});

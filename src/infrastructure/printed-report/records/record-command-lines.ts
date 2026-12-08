@@ -117,8 +117,13 @@ export const prunedDebtLine = (request: { readonly pruned: PrunableDebt }): stri
 export const prunedRecordLine = (request: { readonly stale: UnansweringRecord }): string =>
   `${recordSubjectText(request.stale.placed)} removed: ${PRUNED_REASON_TEXT[request.stale.reason]}`;
 
-export const recountedDebtLine = (request: { readonly recounted: RecountedDebt }): string =>
-  `${debtAddressOf({ debt: request.recounted.debt })} counted ${request.recounted.debt.file}: ${counted({ count: request.recounted.findings, noun: "finding" })}`;
+export const recountedDebtLine = (request: { readonly recounted: RecountedDebt }): string => {
+  const { recounted } = request;
+  const address = debtAddressOf({ debt: recounted.debt });
+  return "findings" in recounted
+    ? `${address} counted ${recounted.debt.file}: ${counted({ count: recounted.findings, noun: "finding" })}`
+    : `${address} split ${recounted.debt.file}: ${recounted.checks.map(({ check, findings }) => `${check} ${counted({ count: findings, noun: "finding" })}`).join(", ")}`;
+};
 
 const authorisingLines = (request: {
   readonly address: string;

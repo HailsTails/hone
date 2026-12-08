@@ -296,6 +296,19 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
       expect(line).toBe(expected);
     },
   );
+
+  it("names the whole-symptom debt, its file and each check it was split into, with its count", () => {
+    const checks = [
+      { check: "date-used-directly#clock-sources", findings: 2 },
+      { check: "date-used-directly#date-parsing", findings: 1 },
+    ] as const;
+
+    const line = recountedDebtLine({ recounted: { place: PLACE, debt: DEBT, checks } });
+
+    expect(line).toBe(
+      "date-used-directly split src/orders/charge-order.ts: date-used-directly#clock-sources 2 findings, date-used-directly#date-parsing 1 finding",
+    );
+  });
 });
 
 describe("the lines hone prune-debt prints", () => {

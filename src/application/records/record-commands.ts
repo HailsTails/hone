@@ -62,7 +62,10 @@ export type RecordDebtPorts = {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly recordsEditor: Pick<
     RecordsEditor,
-    "documentsWithAdded" | "documentsWithRepointed" | "documentsWithRecounted"
+    | "documentsWithAdded"
+    | "documentsWithRepointed"
+    | "documentsWithRecounted"
+    | "documentsWithRemoved"
   >;
 };
 
@@ -82,7 +85,10 @@ export type RecordDebtRequest = {
 export type PruneDebtPorts = {
   readonly source: Pick<RecordsSource, "read">;
   readonly store: RecordsStore;
-  readonly recordsEditor: Pick<RecordsEditor, "documentsWithRecounted" | "documentsWithRemoved">;
+  readonly recordsEditor: Pick<
+    RecordsEditor,
+    "documentsWithAdded" | "documentsWithRecounted" | "documentsWithRemoved"
+  >;
 };
 
 export type AuthorisePorts = AuthorisingPorts &
@@ -191,7 +197,31 @@ const additionsOf = (request: {
 const mapRecountedToRecounts = (request: {
   readonly recounted: readonly RecountedDebt[];
 }): readonly RecordRecount[] =>
-  request.recounted.map(({ place, findings }) => ({ place, findings }));
+  request.recounted.flatMap((recounted) =>
+    "findings" in recounted ? [{ place: recounted.place, findings: recounted.findings }] : [],
+  );
+
+const mapRecountedToSplitAdditions = (request: {
+  readonly recounted: readonly RecountedDebt[];
+}): readonly RecordAddition[] =>
+  request.recounted.flatMap((recounted) =>
+    "checks" in recounted
+      ? recounted.checks.map(({ check, findings }) => ({
+          file: recounted.place.file,
+          entry: {
+            answers: check,
+            file: recounted.debt.file,
+            findings,
+            ...(recounted.debt.note === undefined ? {} : { note: recounted.debt.note }),
+          },
+        }))
+      : [],
+  );
+
+const mapRecountedToSplitPlaces = (request: {
+  readonly recounted: readonly RecountedDebt[];
+}): readonly RecordPlace[] =>
+  request.recounted.flatMap((recounted) => ("checks" in recounted ? [recounted.place] : []));
 
 const mapDocumentsToEdit = (request: {
   readonly edited: Result<readonly RecordsDocument[], RecordsEditFailure>;
@@ -244,6 +274,22 @@ const createRemoveStep =
   ({ documents }) =>
     request.editor.documentsWithRemoved({ documents, places: request.places });
 
+const createSplitAddSteps = (request: {
+  readonly editor: Pick<RecordsEditor, "documentsWithAdded">;
+  readonly recounted: readonly RecountedDebt[];
+}): readonly RecordsEditStep[] => {
+  const additions = mapRecountedToSplitAdditions(request);
+  return additions.length === 0 ? [] : [createAddStep({ editor: request.editor, additions })];
+};
+
+const createSplitRemoveSteps = (request: {
+  readonly editor: Pick<RecordsEditor, "documentsWithRemoved">;
+  readonly recounted: readonly RecountedDebt[];
+}): readonly RecordsEditStep[] => {
+  const places = mapRecountedToSplitPlaces(request);
+  return places.length === 0 ? [] : [createRemoveStep({ editor: request.editor, places })];
+};
+
 const writeDebtEdits = (request: {
   readonly ports: Pick<RecordDebtPorts, "store" | "recordsEditor">;
   readonly documents: readonly RecordsDocument[];
@@ -264,7 +310,14 @@ const writeDebtEdits = (request: {
     steps: [
       createRepointStep({ editor, repointings: request.repointings }),
       createRecountStep({ editor, recounted: request.recounted }),
-      createAddStep({ editor, additions: request.additions }),
+      createAddStep({
+        editor,
+        additions: [
+          ...request.additions,
+          ...mapRecountedToSplitAdditions({ recounted: request.recounted }),
+        ],
+      }),
+      ...createSplitRemoveSteps({ editor, recounted: request.recounted }),
     ],
   });
   return edit.outcome === "failed" ? edit : request.ports.store.apply({ edit: edit.value });
@@ -370,10 +423,15 @@ export const pruneDebtOf = (request: {
   const places = [
     ...removed.map(({ place }) => place),
     ...records.map(({ placed }) => placed.place),
+    ...mapRecountedToSplitPlaces({ recounted }),
   ];
   const edit = createRecordsEdit({
     documents: documents.value,
-    steps: [createRecountStep({ editor, recounted }), createRemoveStep({ editor, places })],
+    steps: [
+      createRecountStep({ editor, recounted }),
+      ...createSplitAddSteps({ editor, recounted }),
+      createRemoveStep({ editor, places }),
+    ],
   });
   if (edit.outcome === "failed") {
     return edit;

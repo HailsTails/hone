@@ -19,6 +19,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { DebtCount } from "../../domain/records/answering/debt-counts.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type {
   PlacedRecord,
@@ -347,6 +348,20 @@ const HELD_CLOCK_DEBT: PlacedRecord = {
   },
 };
 
+const WHOLE_CLOCK_COUNT: DebtCount = {
+  place: { file: DEBT_FILE, index: 0 },
+  debt: {
+    kind: "debt",
+    symptom: DATE_USED_DIRECTLY,
+    reach: { reaches: "whole-symptom" },
+    file: ORDER_FILE,
+    note: "inherited",
+    holding: { held: "stated" },
+  },
+  answered: 1,
+  checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
+};
+
 const NOT_A_RECORDS_DOCUMENT: readonly RecordsDocumentRefusal[] = [
   {
     kind: "document-refused",
@@ -403,6 +418,7 @@ const editorAdding = (request: {
   | "documentsWithAdded"
   | "documentsWithRepointed"
   | "documentsWithRecounted"
+  | "documentsWithRemoved"
   | "placeOfAddition"
   | "replaceRecord"
 > => ({
@@ -415,6 +431,9 @@ const editorAdding = (request: {
   documentsWithRecounted: vi
     .fn<RecordsEditor["documentsWithRecounted"]>()
     .mockReturnValue({ outcome: "ok", value: [] }),
+  documentsWithRemoved: vi
+    .fn<RecordsEditor["documentsWithRemoved"]>()
+    .mockReturnValue({ outcome: "ok", value: { write: [], remove: [] } }),
   placeOfAddition: vi
     .fn<RecordsEditor["placeOfAddition"]>()
     .mockReturnValue({ file: AUTHORISED_FILE, index: 0 }),
@@ -426,7 +445,13 @@ const editorAdding = (request: {
 const editorRemoving = (request: {
   readonly edit: RecordsEdit;
   readonly recounted: readonly RecordsDocument[];
-}): Pick<RecordsEditor, "documentsWithRecounted" | "documentsWithRemoved"> => ({
+}): Pick<
+  RecordsEditor,
+  "documentsWithAdded" | "documentsWithRecounted" | "documentsWithRemoved"
+> => ({
+  documentsWithAdded: vi
+    .fn<RecordsEditor["documentsWithAdded"]>()
+    .mockReturnValue({ outcome: "ok", value: [] }),
   documentsWithRecounted: vi
     .fn<RecordsEditor["documentsWithRecounted"]>()
     .mockReturnValue({ outcome: "ok", value: request.recounted }),
@@ -1317,7 +1342,13 @@ describe("hone record-debt over a run's unanswered findings", () => {
               record: { reason: "over-counted", ...counted, recorded: 2, answered: 1 },
             },
           ],
-          debtCounts: [{ ...counted, answered: 1 }],
+          debtCounts: [
+            {
+              ...counted,
+              answered: 1,
+              checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
+            },
+          ],
           debtFindingCounts: createFindingCounts({ findings: [CLOCK_FINDING] }),
         },
         touched: UNMEASURED,
@@ -1330,6 +1361,54 @@ describe("hone record-debt over a run's unanswered findings", () => {
         value: { outcomes: [], recounted: [{ ...counted, findings: 1 }] },
       },
       stored: [[{ edit: { write: [recountedDocument], remove: [] } }]],
+    });
+  });
+
+  it("splits whole-symptom debt on an untouched file into counted debt per check under no-new-findings, adding them and removing it", () => {
+    const { store } = storeOf();
+    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landing.outcome === "ok");
+    const recordsEditor = editorAdding({ added: [DEBT_DOCUMENT] });
+
+    recordDebtOf({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: READER_HOLDING_NOTHING,
+        recordsEditor,
+        source: sourceOf({ documents: [DEBT_DOCUMENT] }),
+        store,
+      },
+      run: {
+        ...request,
+        report: { ...request.report, findings: [], debtCounts: [WHOLE_CLOCK_COUNT] },
+        touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: landing.value },
+      },
+    });
+
+    expect({
+      added: vi.mocked(recordsEditor.documentsWithAdded).mock.calls,
+      removed: vi.mocked(recordsEditor.documentsWithRemoved).mock.calls,
+    }).toEqual({
+      added: [
+        [
+          {
+            documents: [DEBT_DOCUMENT],
+            additions: [
+              {
+                file: DEBT_FILE,
+                entry: {
+                  answers: "date-used-directly#clock-sources",
+                  file: ORDER_FILE,
+                  findings: 1,
+                  note: "inherited",
+                },
+              },
+            ],
+          },
+        ],
+      ],
+      removed: [[{ documents: [DEBT_DOCUMENT], places: [WHOLE_CLOCK_COUNT.place] }]],
     });
   });
 
@@ -1630,7 +1709,13 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
             record: { reason: "over-counted", ...counted, recorded: 3, answered: 1 },
           },
         ],
-        debtCounts: [{ ...counted, answered: 1 }],
+        debtCounts: [
+          {
+            ...counted,
+            answered: 1,
+            checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
+          },
+        ],
       },
       touched: NEW_AND_WEBHOOK_CHANGED,
     });
@@ -1650,6 +1735,49 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       recounts: [{ place: counted.place, findings: 1 }],
     });
     expect(apply).toHaveBeenCalledWith({ edit: { write: [recountedDocument], remove: [] } });
+  });
+
+  it("splits whole-symptom debt on an untouched file under no-new-findings, adding the counted debt and removing the record", () => {
+    const { store } = storeOf();
+    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landing.outcome === "ok");
+    const recordsEditor = {
+      ...editorRemoving({ edit: { write: [DEBT_DOCUMENT], remove: [] }, recounted: [] }),
+      documentsWithAdded: vi
+        .fn<RecordsEditor["documentsWithAdded"]>()
+        .mockReturnValue({ outcome: "ok", value: [DEBT_DOCUMENT] }),
+    };
+
+    pruneDebtOf({
+      ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
+      report: { paid: [], forfeited: [], stale: [], debtCounts: [WHOLE_CLOCK_COUNT] },
+      touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: landing.value },
+    });
+
+    expect({
+      added: vi.mocked(recordsEditor.documentsWithAdded).mock.calls,
+      removed: vi.mocked(recordsEditor.documentsWithRemoved).mock.calls,
+    }).toEqual({
+      added: [
+        [
+          {
+            documents: [DEBT_DOCUMENT],
+            additions: [
+              {
+                file: DEBT_FILE,
+                entry: {
+                  answers: "date-used-directly#clock-sources",
+                  file: ORDER_FILE,
+                  findings: 1,
+                  note: "inherited",
+                },
+              },
+            ],
+          },
+        ],
+      ],
+      removed: [[{ documents: [DEBT_DOCUMENT], places: [WHOLE_CLOCK_COUNT.place] }]],
+    });
   });
 
   it("recounts before removing, handing the removal the recounted documents, and applies the edit once", () => {
@@ -1689,7 +1817,13 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
             record: { reason: "over-counted", ...counted, recorded: 3, answered: 1 },
           },
         ],
-        debtCounts: [{ ...counted, answered: 1 }],
+        debtCounts: [
+          {
+            ...counted,
+            answered: 1,
+            checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
+          },
+        ],
       },
       touched: NOTHING_CHANGED,
     });
