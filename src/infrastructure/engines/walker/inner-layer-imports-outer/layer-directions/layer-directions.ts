@@ -50,7 +50,7 @@ const mapNodeToHits = (
     readonly node: SyntaxNode;
     readonly file: RepoPath;
     readonly layer: Layer;
-    readonly anchorAt: (request: { readonly position: number }) => PieceHit["anchor"];
+    readonly createAnchor: (request: { readonly position: number }) => PieceHit["anchor"];
   },
 ): readonly PieceHit[] =>
   mapNodeToImportSpecifierSites(request).flatMap((site) => {
@@ -60,13 +60,13 @@ const mapNodeToHits = (
     const snippet = `${request.layer.name} imports ${wrongTarget}: ${site.text}`;
     return request.bindings.map((binding) => ({
       check: binding.address,
-      anchor: request.anchorAt({ position: site.start }),
+      anchor: request.createAnchor({ position: site.start }),
       snippet,
     }));
   });
 
 export const check: WalkerPiece = {
-  prepare: ({
+  createCheck: ({
     bindings,
     repository,
     syntaxApi,
@@ -78,7 +78,7 @@ export const check: WalkerPiece = {
     return {
       outcome: "ok",
       value: {
-        prepareFile: ({ file }) => {
+        createFileCheck: ({ file }) => {
           const layer = mapFileToLayer({ layers, file });
           if (
             layer === undefined ||
@@ -92,10 +92,10 @@ export const check: WalkerPiece = {
             outcome: "ok",
             value: {
               kind: "syntax",
-              begin: ({ sourceFile, anchorAt }) => {
+              createObservers: ({ sourceFile, createAnchor }) => {
                 const hits: PieceHit[] = [];
                 return {
-                  enter: ({ node }) => {
+                  readNode: ({ node }) => {
                     hits.push(
                       ...mapNodeToHits({
                         bindings,
@@ -107,17 +107,17 @@ export const check: WalkerPiece = {
                         layers,
                         generated,
                         files,
-                        anchorAt,
+                        createAnchor,
                       }),
                     );
                   },
-                  finish: () => hits,
+                  readHits: () => hits,
                 };
               },
             },
           };
         },
-        finish: () => ({ outcome: "ok", value: [] }),
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

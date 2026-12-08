@@ -107,11 +107,11 @@ describe("layer-directions", () => {
       { name: "application", role: "application", folders: [application], reaches: ["domain"] },
       { name: "infrastructure", role: "adapters", folders: [infrastructure], reaches: ["domain"] },
     ];
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath, targetPath],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
       },
@@ -119,28 +119,28 @@ describe("layer-directions", () => {
       layers,
     });
     assert(prepared.outcome === "ok");
-    const prepareFile = prepared.value.prepareFile({
+    const fileCheck = prepared.value.createFileCheck({
       file: filePath,
       readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(prepareFile.outcome === "ok");
-    assert(prepareFile.value.kind === "syntax");
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
     const sourceFile = parseSource({ file, source });
     const anchor: Anchor = { line: 1, column: 27 };
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue(anchor);
-    const observers = prepareFile.value.begin({ sourceFile, anchorAt });
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
-    const { enter } = observers;
-    assert(enter !== undefined);
+    const { readNode } = observers;
+    assert(readNode !== undefined);
 
-    enter({ node: statement });
-    const hits = observers.finish();
+    readNode({ node: statement });
+    const hits = observers.readHits();
 
     expect(hits).toEqual([{ check: BINDING.address, anchor, snippet }]);
-    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position });
+    expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position });
   });
 
   it.each([
@@ -182,11 +182,11 @@ describe("layer-directions", () => {
         reaches: ["domain"],
       },
     ];
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
       },
@@ -194,22 +194,22 @@ describe("layer-directions", () => {
       layers,
     });
     assert(prepared.outcome === "ok");
-    const prepareFile = prepared.value.prepareFile({
+    const fileCheck = prepared.value.createFileCheck({
       file: filePath.value,
       readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(prepareFile.outcome === "ok");
-    assert(prepareFile.value.kind === "syntax");
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
     const sourceFile = parseSource({ file, source });
-    const anchorAt = vi.fn<(request: { readonly position: number }) => Anchor>();
-    const observers = prepareFile.value.begin({ sourceFile, anchorAt });
+    const createAnchor = vi.fn<(request: { readonly position: number }) => Anchor>();
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
-    const { enter } = observers;
-    assert(enter !== undefined);
+    const { readNode } = observers;
+    assert(readNode !== undefined);
 
-    enter({ node: statement });
-    const hits = observers.finish();
+    readNode({ node: statement });
+    const hits = observers.readHits();
 
     expect(hits).toEqual([]);
   });
@@ -225,24 +225,28 @@ describe("layer-directions", () => {
     assert(order.outcome === "ok");
     const repository: WalkerRepository = {
       files: [script.value, order.value],
-      exists: () => "present",
+      readPresence: () => "present",
       disk: textsDisk({ root: "/repo", texts: {} }),
       testFiles: TEST_FILES,
     };
     const binding = { ...BINDING, edition: firstEdition.value };
     const readText = () => ({ outcome: "ok" as const, value: "" });
-    const withLayers = check.prepare({
+    const withLayers = check.createCheck({
       bindings: [binding],
       repository,
       syntaxApi: SYNTAX_API,
       layers: [{ name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] }],
     });
-    const withoutLayers = check.prepare({ bindings: [binding], repository, syntaxApi: SYNTAX_API });
+    const withoutLayers = check.createCheck({
+      bindings: [binding],
+      repository,
+      syntaxApi: SYNTAX_API,
+    });
     assert(withLayers.outcome === "ok");
     assert(withoutLayers.outcome === "ok");
 
-    const unplaced = withLayers.value.prepareFile({ file: script.value, readText });
-    const undeclared = withoutLayers.value.prepareFile({ file: order.value, readText });
+    const unplaced = withLayers.value.createFileCheck({ file: script.value, readText });
+    const undeclared = withoutLayers.value.createFileCheck({ file: order.value, readText });
 
     expect(unplaced).toEqual({ outcome: "ok", value: { kind: "skipped" } });
     expect(undeclared).toEqual({ outcome: "ok", value: { kind: "skipped" } });
@@ -257,11 +261,11 @@ describe("layer-directions", () => {
     const paths = everyOk({ entries: ["src/domain", file] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [domainFolder, filePath] = paths.value;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
       },
@@ -270,12 +274,12 @@ describe("layer-directions", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const prepareFile = prepared.value.prepareFile({
+    const fileCheck = prepared.value.createFileCheck({
       file: filePath,
       readText: () => ({ outcome: "ok", value: 'import "../infrastructure/orders-file.ts";\n' }),
     });
 
-    expect(prepareFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+    expect(fileCheck).toEqual({ outcome: "ok", value: { kind: "skipped" } });
   });
 
   it("finds an import once for each binding of the check", () => {
@@ -289,14 +293,14 @@ describe("layer-directions", () => {
     assert(paths.outcome === "ok");
     const [domainFolder, infrastructureFolder, order] = paths.value;
     const source = 'import "../infrastructure/orders-file.ts";\n';
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [
         { ...BINDING, edition: firstEdition },
         { ...BINDING, address: "team#layer-directions", edition: secondEdition },
       ],
       repository: {
         files: [order],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
       },
@@ -307,22 +311,22 @@ describe("layer-directions", () => {
       ],
     });
     assert(prepared.outcome === "ok");
-    const prepareFile = prepared.value.prepareFile({
+    const fileCheck = prepared.value.createFileCheck({
       file: order,
       readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(prepareFile.outcome === "ok");
-    assert(prepareFile.value.kind === "syntax");
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
     const sourceFile = parseSource({ file: "src/domain/order.ts", source });
     const anchor: Anchor = { line: 1, column: 8 };
-    const observers = prepareFile.value.begin({ sourceFile, anchorAt: () => anchor });
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: () => anchor });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
-    const { enter } = observers;
-    assert(enter !== undefined);
+    const { readNode } = observers;
+    assert(readNode !== undefined);
 
-    enter({ node: statement });
-    const hits = observers.finish();
+    readNode({ node: statement });
+    const hits = observers.readHits();
 
     expect(hits).toEqual([
       {
@@ -355,11 +359,11 @@ describe("layer-directions", () => {
     assert(paths.outcome === "ok");
     const [domainFolder, order, client, api] = paths.value;
     const source = 'import { readOrders } from "../../generated/api.ts";\n';
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [order, client, api],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
       },
@@ -368,22 +372,22 @@ describe("layer-directions", () => {
       generated: [{ files: ["generated/**", "src/domain/api/**"], outsideParty: "openapi" }],
     });
     assert(prepared.outcome === "ok");
-    const prepareFile = prepared.value.prepareFile({
+    const fileCheck = prepared.value.createFileCheck({
       file: order,
       readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(prepareFile.outcome === "ok");
-    assert(prepareFile.value.kind === "syntax");
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
     const sourceFile = parseSource({ file: "src/domain/order.ts", source });
-    const observers = prepareFile.value.begin({ sourceFile, anchorAt: vi.fn() });
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: vi.fn() });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
-    const { enter } = observers;
-    assert(enter !== undefined);
+    const { readNode } = observers;
+    assert(readNode !== undefined);
 
-    enter({ node: statement });
-    const hits = observers.finish();
-    const generatedFile = prepared.value.prepareFile({
+    readNode({ node: statement });
+    const hits = observers.readHits();
+    const generatedFile = prepared.value.createFileCheck({
       file: client,
       readText: () => ({ outcome: "ok", value: source }),
     });
@@ -402,11 +406,11 @@ describe("layer-directions", () => {
     assert(paths.outcome === "ok");
     const [domainFolder, order, proof] = paths.value;
     const source = 'import { readOrders } from "../../delivery/proof/orders.ts";\n';
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [order],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
       },
@@ -415,22 +419,22 @@ describe("layer-directions", () => {
       uncheckedFiles: [proof],
     });
     assert(prepared.outcome === "ok");
-    const prepareFile = prepared.value.prepareFile({
+    const fileCheck = prepared.value.createFileCheck({
       file: order,
       readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(prepareFile.outcome === "ok");
-    assert(prepareFile.value.kind === "syntax");
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
     const sourceFile = parseSource({ file: "src/domain/order.ts", source });
     const anchor: Anchor = { line: 1, column: 27 };
-    const observers = prepareFile.value.begin({ sourceFile, anchorAt: () => anchor });
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: () => anchor });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
-    const { enter } = observers;
-    assert(enter !== undefined);
+    const { readNode } = observers;
+    assert(readNode !== undefined);
 
-    enter({ node: statement });
-    const hits = observers.finish();
+    readNode({ node: statement });
+    const hits = observers.readHits();
 
     expect(hits).toEqual([
       {

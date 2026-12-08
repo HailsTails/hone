@@ -9,10 +9,10 @@ const sourceEligibility = (request: { readonly file: string }): "eligible" | "ex
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => ({
+  createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
@@ -20,27 +20,27 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile, anchorAt }) => {
+            createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
               return {
-                enter: ({ node }) => {
+                readNode: ({ node }) => {
                   const assertion = assertionOf({ node, syntaxApi });
                   if (assertion === undefined) return;
                   if (anyBearingOf({ typeNode: assertion.type, syntaxApi }) === "any-free") return;
                   const position = node.getStart(sourceFile);
                   const snippet = castSnippetAt({ sourceFile, position });
-                  const anchor = anchorAt({ position });
+                  const anchor = createAnchor({ position });
                   hits.push(
                     ...bindings.map((binding) => ({ check: binding.address, anchor, snippet })),
                   );
                 },
-                finish: () => hits,
+                readHits: () => hits,
               };
             },
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

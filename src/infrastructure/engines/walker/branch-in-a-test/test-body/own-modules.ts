@@ -27,7 +27,7 @@ const readPackageName = (request: {
   readonly file: string;
 }): string | undefined => {
   const { disk } = request.repository;
-  const text = disk.textAt({ path: `${disk.root}/${request.file}` });
+  const text = disk.readText({ path: `${disk.root}/${request.file}` });
   if (text.outcome !== "ok") return undefined;
   const parsed = jsonc.parse({ source: text.value });
   if (parsed.outcome !== "ok") return undefined;

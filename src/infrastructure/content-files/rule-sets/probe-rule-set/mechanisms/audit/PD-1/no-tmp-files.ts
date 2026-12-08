@@ -1,10 +1,10 @@
 import type { WalkerPiece } from "../../../../../../engines/walker/runner/pieces/walker-piece.ts";
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => ({
+  createCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => ({
+      createFileCheck: ({ file }) => ({
         outcome: "ok",
         value: {
           kind: "complete",
@@ -17,7 +17,7 @@ export const check: WalkerPiece = {
             : [],
         },
       }),
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

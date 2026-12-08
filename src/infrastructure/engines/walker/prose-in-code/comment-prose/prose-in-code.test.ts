@@ -38,11 +38,11 @@ describe("prose in code", () => {
   it("fails preparation when a tracker pattern is invalid", () => {
     assert(parsePort.outcome === "ok");
 
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...BINDING, checkSettings: { trackerPatterns: ["("] } }],
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -273,11 +273,11 @@ describe("prose in code", () => {
     },
   ])("$name", ({ bindings, file, source, expected }) => {
     assert(parsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings,
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],

@@ -33,21 +33,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/built-unit-called-in-place/call-of-a-call/call-of-a-call.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/walker/process-global-used-in-place/debugger-statement/debugger-statement.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/syntax-callee-root.test.ts",
       "findings": 2
     },

@@ -56,15 +56,15 @@ const functionSchema = <Callable extends (...observedArguments: never[]) => unkn
 const fileCheckSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("skipped") }),
   z.object({ kind: z.literal("complete"), hits: pieceHitsSchema }),
-  z.object({ kind: z.literal("syntax"), begin: callSchema }),
-  z.object({ kind: z.literal("code-lines"), finish: callSchema }),
+  z.object({ kind: z.literal("syntax"), createObservers: callSchema }),
+  z.object({ kind: z.literal("code-lines"), mapCodeLinesToHits: callSchema }),
 ]);
 const filePreparationSchema = runnerResultSchema({ value: fileCheckSchema });
 const sourceObserversSchema = z.object({
-  enter: functionSchema<PieceCall>().optional(),
-  leave: functionSchema<PieceCall>().optional(),
-  comment: functionSchema<PieceCall>().optional(),
-  finish: functionSchema<PieceFinish>(),
+  readNode: functionSchema<PieceCall>().optional(),
+  readNodeEnd: functionSchema<PieceCall>().optional(),
+  readComment: functionSchema<PieceCall>().optional(),
+  readHits: functionSchema<PieceFinish>(),
 });
 
 type LoadedFileCheck = z.infer<typeof fileCheckSchema>;
@@ -134,7 +134,9 @@ const prepareFile = (request: {
   readonly piece: PreparedWalkerPiece;
 }): Outcome<FilePiece> => {
   try {
-    const parsed = filePreparationSchema.safeParse(request.piece.check.prepareFile(request.file));
+    const parsed = filePreparationSchema.safeParse(
+      request.piece.check.createFileCheck(request.file),
+    );
     if (!parsed.success) return pieceInvalid({ ...request, detail: parsed.error.message });
     if (parsed.data.outcome === "failed") return parsed.data;
     return { outcome: "ok", value: { piece: request.piece, check: parsed.data.value } };
@@ -210,12 +212,16 @@ const beginFile = (request: {
   if (check.kind === "skipped")
     return pieceInvalid({ piece, detail: "a skipped file has no source observers" });
   if (check.kind === "code-lines")
-    return runCodeLinesCheck({ piece, finish: check.finish, readCodeLines: request.readCodeLines });
+    return runCodeLinesCheck({
+      piece,
+      finish: check.mapCodeLinesToHits,
+      readCodeLines: request.readCodeLines,
+    });
   try {
     const parsed = sourceObserversSchema.safeParse(
-      check.begin({
+      check.createObservers({
         sourceFile: request.tree,
-        anchorAt: (position: { readonly position: number }) =>
+        createAnchor: (position: { readonly position: number }) =>
           anchorAt({ tree: request.tree, ...position }),
       }),
     );
@@ -288,15 +294,15 @@ const observeSource = (request: {
     if (seenComments.has(range.pos)) return;
     seenComments.add(range.pos);
     comments.push(range);
-    notify((source) => source.observers.comment?.({ range }));
+    notify((source) => source.observers.readComment?.({ range }));
   };
   try {
     visitSyntax({
       tree: request.tree,
       parse: request.parse,
       nextNode: () => (failure === undefined ? "visit" : "stop"),
-      enter: (node) => notify((source) => source.observers.enter?.({ node })),
-      leave: (node) => notify((source) => source.observers.leave?.({ node })),
+      enter: (node) => notify((source) => source.observers.readNode?.({ node })),
+      leave: (node) => notify((source) => source.observers.readNodeEnd?.({ node })),
       comment,
     });
   } catch (thrown) {
@@ -337,7 +343,7 @@ const finishFile = (request: {
     return attributedHits({ piece: request.active.piece, hits: request.active.completion.hits });
   }
   try {
-    const parsed = pieceHitsSchema.safeParse(request.active.completion.observers.finish());
+    const parsed = pieceHitsSchema.safeParse(request.active.completion.observers.readHits());
     if (!parsed.success)
       return pieceInvalid({ piece: request.active.piece, detail: parsed.error.message });
     return attributedHits({ piece: request.active.piece, hits: parsed.data });

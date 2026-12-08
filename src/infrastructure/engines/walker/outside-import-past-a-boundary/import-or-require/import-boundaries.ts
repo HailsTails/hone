@@ -150,42 +150,42 @@ const confinedChecksOf = (request: {
   });
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => {
+  createCheck: ({ bindings, syntaxApi }) => {
     const settled = confinedChecksOf({ bindings });
     if (settled.outcome === "failed") return settled;
     const confined = settled.value;
     return {
       outcome: "ok",
       value: {
-        prepareFile: ({ file }) => {
+        createFileCheck: ({ file }) => {
           if (sourceEligibility({ file }) === "excluded")
             return { outcome: "ok", value: { kind: "skipped" } };
           return {
             outcome: "ok",
             value: {
               kind: "syntax",
-              begin: ({ sourceFile, anchorAt }) => {
+              createObservers: ({ sourceFile, createAnchor }) => {
                 const rawHits = confinedImportHits({ text: sourceFile.text, confined });
                 const nodeHits: PieceHit[] = [];
                 return {
-                  enter: ({ node }) => {
+                  readNode: ({ node }) => {
                     const imported = nodeSchemeImportOf({ node, syntaxApi, sourceFile });
                     if (imported === undefined) return;
                     nodeHits.push(
                       ...nodeSchemeHits({
                         bindings,
-                        anchor: anchorAt({ position: imported.position }),
+                        anchor: createAnchor({ position: imported.position }),
                         specifier: imported.specifier,
                       }),
                     );
                   },
-                  finish: () => [...rawHits, ...nodeHits],
+                  readHits: () => [...rawHits, ...nodeHits],
                 };
               },
             },
           };
         },
-        finish: () => ({ outcome: "ok", value: [] }),
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

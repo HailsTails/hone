@@ -3,10 +3,10 @@ import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository, syntaxApi }) => ({
+  createCheck: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
@@ -14,10 +14,10 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile, anchorAt }) => {
+            createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
               return {
-                enter: ({ node }) => {
+                readNode: ({ node }) => {
                   if (!syntaxApi.isCallExpression(node)) return;
                   const callee = node.expression;
                   if (!syntaxApi.isPropertyAccessExpression(callee)) return;
@@ -29,19 +29,19 @@ export const check: WalkerPiece = {
                   if (!isImplementationArgument && callee.name.text !== "mockImplementation")
                     return;
                   const position = node.getStart(sourceFile);
-                  const anchor = anchorAt({ position });
+                  const anchor = createAnchor({ position });
                   const snippet = sourceSnippetAt({ source: sourceFile.text, position });
                   hits.push(
                     ...bindings.map((binding) => ({ check: binding.address, anchor, snippet })),
                   );
                 },
-                finish: () => hits,
+                readHits: () => hits,
               };
             },
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

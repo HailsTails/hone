@@ -44,22 +44,22 @@ const untrackedChecks = (request: {
     (tracked) => request.tracking({ text: request.text, tracked }) === "untracked",
   );
 
-type AnchorAt = (request: { readonly position: number }) => Anchor;
+type CreateAnchor = (request: { readonly position: number }) => Anchor;
 
 type FileContext = {
   readonly sourceFile: SyntaxTree;
-  readonly anchorAt: AnchorAt;
+  readonly createAnchor: CreateAnchor;
   readonly trackedChecks: readonly TrackedCheck[];
 };
 
 const hitsFor = (request: {
   readonly untracked: readonly TrackedCheck[];
-  readonly anchorAt: AnchorAt;
+  readonly createAnchor: CreateAnchor;
   readonly position: number;
   readonly snippet: string;
 }): readonly PieceHit[] => {
   if (request.untracked.length === 0) return [];
-  const anchor = request.anchorAt({ position: request.position });
+  const anchor = request.createAnchor({ position: request.position });
   return request.untracked.map((tracked) => ({
     check: tracked.binding.address,
     anchor,
@@ -84,7 +84,7 @@ const taskHits = (request: FileContext & { readonly range: CommentRange }): read
           text: afterTodo,
           tracking: trackingAtStart,
         }),
-        anchorAt: request.anchorAt,
+        createAnchor: request.createAnchor,
         position,
         snippet: sourceFile.text.slice(position, sourceFile.getLineEndOfPosition(at)).trim(),
       });
@@ -95,7 +95,7 @@ const taskHits = (request: FileContext & { readonly range: CommentRange }): read
 const sourceObserversFor = (
   request: FileContext & { readonly syntaxApi: SyntaxApi },
 ): SourceObservers => {
-  const { sourceFile, anchorAt, trackedChecks, syntaxApi } = request;
+  const { sourceFile, createAnchor, trackedChecks, syntaxApi } = request;
   const typeDirectiveOf = typeDirectiveReaderFor({ sourceFile, syntaxApi });
   const todoHits: PieceHit[] = [];
   const directiveHits: PieceHit[] = [];
@@ -107,12 +107,12 @@ const sourceObserversFor = (
   }): readonly PieceHit[] =>
     hitsFor({
       untracked: untrackedChecks({ trackedChecks, text: comment.text, tracking: trackingAnywhere }),
-      anchorAt,
+      createAnchor,
       position: comment.position,
       snippet: comment.whole.trim(),
     });
   return {
-    comment: ({ range }) => {
+    readComment: ({ range }) => {
       todoHits.push(...taskHits({ ...request, range }));
       const whole = sourceFile.text.slice(range.pos, range.end);
       const typeDirective = typeDirectiveOf({ range });
@@ -125,7 +125,7 @@ const sourceObserversFor = (
       if (LINTER_DIRECTIVE_PATTERN.exec(whole)?.[1] === undefined) return;
       directiveHits.push(...commentHits({ text: whole, whole, position: range.pos }));
     },
-    finish: () => {
+    readHits: () => {
       const tasksByCheckAndLine = Map.groupBy(
         todoHits,
         ({ check, anchor }) => `${check}:${anchor.line}`,
@@ -137,14 +137,14 @@ const sourceObserversFor = (
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => {
+  createCheck: ({ bindings, syntaxApi }) => {
     const settled = trackedChecksOf({ bindings });
     if (settled.outcome === "failed") return settled;
     const trackedChecks = settled.value;
     return {
       outcome: "ok",
       value: {
-        prepareFile: ({ file }) => {
+        createFileCheck: ({ file }) => {
           if (sourceEligibility({ file }) === "excluded") {
             return { outcome: "ok", value: { kind: "skipped" } };
           }
@@ -152,12 +152,12 @@ export const check: WalkerPiece = {
             outcome: "ok",
             value: {
               kind: "syntax",
-              begin: ({ sourceFile, anchorAt }) =>
-                sourceObserversFor({ sourceFile, anchorAt, trackedChecks, syntaxApi }),
+              createObservers: ({ sourceFile, createAnchor }) =>
+                sourceObserversFor({ sourceFile, createAnchor, trackedChecks, syntaxApi }),
             },
           };
         },
-        finish: () => ({ outcome: "ok", value: [] }),
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

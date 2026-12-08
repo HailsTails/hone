@@ -215,7 +215,7 @@ const rowVerdictOf = (request: {
 };
 
 export const check: WalkerPiece = {
-  prepare: (request) => {
+  createCheck: (request) => {
     const importedNames = new WeakMap<SyntaxTree, ReadonlySet<string>>();
     const importedNamesIn = (
       visit: Pick<SyntaxVisit, "syntaxApi" | "sourceFile">,
@@ -245,6 +245,6 @@ export const check: WalkerPiece = {
         if (verdict === "spared") return undefined;
         return { at: node, snippet: node.name.getText(sourceFile) };
       },
-    }).prepare(request);
+    }).createCheck(request);
   },
 };

@@ -15,11 +15,11 @@ const scratchHits = (request: { readonly bindings: readonly CheckBinding[]; read
     .map((binding) => ({ check: binding.address, anchor: { line: 1, column: 0 }, snippet: request.file }));
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => ({
+  createCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => ({ outcome: "ok", value: { kind: "complete", hits: scratchHits({ bindings, file }) } }),
-      finish: () => ({ outcome: "ok", value: [] }),
+      createFileCheck: ({ file }) => ({ outcome: "ok", value: { kind: "complete", hits: scratchHits({ bindings, file }) } }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

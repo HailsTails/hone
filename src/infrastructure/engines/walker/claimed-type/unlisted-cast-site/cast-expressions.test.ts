@@ -42,7 +42,7 @@ const statementCast = (request: {
 
 const createRepository = (file: RepoPath): WalkerRepository => ({
   files: [file],
-  exists: vi.fn().mockReturnValue("present"),
+  readPresence: vi.fn().mockReturnValue("present"),
   disk: EMPTY_DISK,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 });
@@ -51,7 +51,7 @@ const prepareCheck = (request: {
   readonly file: RepoPath;
   readonly bindings: readonly CheckBinding[];
 }) =>
-  check.prepare({
+  check.createCheck({
     bindings: request.bindings,
     repository: createRepository(request.file),
     syntaxApi: SYNTAX_API,
@@ -62,7 +62,7 @@ const prepareSourceFile = (request: {
   readonly prepared: PreparedWalkerCheck;
   readonly source: string;
 }) =>
-  request.prepared.prepareFile({
+  request.prepared.createFileCheck({
     file: request.file,
     readText: vi.fn().mockReturnValue({ outcome: "ok", value: request.source }),
   });
@@ -93,11 +93,11 @@ describe("CD-2 existing cast capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -113,7 +113,7 @@ describe("CD-2 existing cast capability", () => {
       error: { kind: "file-unreadable", file, detail: "unexpected read" },
     });
 
-    const selected = prepared.value.prepareFile({ file, readText });
+    const selected = prepared.value.createFileCheck({ file, readText });
 
     expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
     expect(readText).not.toHaveBeenCalled();
@@ -135,14 +135,14 @@ describe("CD-2 existing cast capability", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
     const cast = statementCast({ tree, index: 0 });
 
-    enter({ node: cast });
+    readNode({ node: cast });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([
       {
@@ -152,7 +152,7 @@ describe("CD-2 existing cast capability", () => {
           "rawText as Category; const description = 'abcdefghijklmnopqrstuvwxyzabcdefghijkl…",
       },
     ]);
-    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 0 });
+    expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 0 });
   });
 
   it("returns every violating observation in its supplied order", () => {
@@ -170,19 +170,19 @@ describe("CD-2 existing cast capability", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
     const first = statementCast({ tree, index: 0 });
     const second = statementCast({ tree, index: 1 });
-    anchorAt
+    createAnchor
       .mockReturnValueOnce({ line: 1, column: 0 })
       .mockReturnValueOnce({ line: 2, column: 0 });
 
-    enter({ node: first });
-    enter({ node: second });
+    readNode({ node: first });
+    readNode({ node: second });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([
       {
@@ -192,7 +192,7 @@ describe("CD-2 existing cast capability", () => {
       },
       { check: ADDRESS, anchor: { line: 2, column: 0 }, snippet: "<Category>other; " },
     ]);
-    expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 21 }]]);
+    expect(createAnchor.mock.calls).toEqual([[{ position: 0 }], [{ position: 21 }]]);
   });
 
   it("retains the existing angle-bracket type assertion predicate", () => {
@@ -210,14 +210,14 @@ describe("CD-2 existing cast capability", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
     const cast = statementCast({ tree, index: 0 });
 
-    enter({ node: cast });
+    readNode({ node: cast });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([
       { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet: "<Category>rawText; " },
@@ -240,20 +240,20 @@ describe("CD-2 existing cast capability", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
 
-    enter({ node: statementCast({ tree, index: 0 }) });
-    enter({ node: statementCast({ tree, index: 1 }) });
-    enter({ node: statementCast({ tree, index: 2 }) });
-    enter({ node: statementCast({ tree, index: 3 }) });
-    enter({ node: statementCast({ tree, index: 4 }) });
+    readNode({ node: statementCast({ tree, index: 0 }) });
+    readNode({ node: statementCast({ tree, index: 1 }) });
+    readNode({ node: statementCast({ tree, index: 2 }) });
+    readNode({ node: statementCast({ tree, index: 3 }) });
+    readNode({ node: statementCast({ tree, index: 4 }) });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toHaveLength(4);
-    expect(anchorAt.mock.calls).toEqual([
+    expect(createAnchor.mock.calls).toEqual([
       [{ position: 0 }],
       [{ position: 44 }],
       [{ position: 62 }],
@@ -278,13 +278,13 @@ describe("CD-2 existing cast capability", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
 
-    enter({ node: statementCast({ tree, index: 0 }) });
+    readNode({ node: statementCast({ tree, index: 0 }) });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([]);
   });
@@ -314,13 +314,13 @@ describe("CD-2 existing cast capability", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
 
-    enter({ node: statementCast({ tree, index: 0 }) });
+    readNode({ node: statementCast({ tree, index: 0 }) });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([{ check: ADDRESS, anchor: { line: 3, column: 2 }, snippet }]);
   });
@@ -340,15 +340,15 @@ describe("CD-2 existing cast capability", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
     const outer = statementCast({ tree, index: 0 });
 
-    enter({ node: outer });
-    enter({ node: outer.getChildAt(0, tree) });
+    readNode({ node: outer });
+    readNode({ node: outer.getChildAt(0, tree) });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([
       {
@@ -380,19 +380,19 @@ describe("CD-2 existing cast capability", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
     const anyCast = statementCast({ tree, index: 0 });
     const genericCast = statementCast({ tree, index: 1 });
 
-    enter({ node: anyCast });
-    enter({ node: genericCast });
+    readNode({ node: anyCast });
+    readNode({ node: genericCast });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([]);
-    expect(anchorAt).not.toHaveBeenCalled();
+    expect(createAnchor).not.toHaveBeenCalled();
   });
 });
 
@@ -412,13 +412,13 @@ describe("unlisted-cast-site edition 2", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
 
-    enter({ node: statementCast({ tree, index: 0 }) });
+    readNode({ node: statementCast({ tree, index: 0 }) });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([
       {
@@ -445,15 +445,15 @@ describe("unlisted-cast-site edition 2", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
     const outer = statementCast({ tree, index: 0 });
 
-    enter({ node: outer });
-    enter({ node: outer.getChildAt(0, tree) });
+    readNode({ node: outer });
+    readNode({ node: outer.getChildAt(0, tree) });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([
       {
@@ -481,15 +481,15 @@ describe("unlisted-cast-site edition 2", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
     const outer = statementCast({ tree, index: 0 });
 
-    enter({ node: outer });
-    enter({ node: outer.getChildAt(0, tree) });
+    readNode({ node: outer });
+    readNode({ node: outer.getChildAt(0, tree) });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([]);
   });
@@ -508,13 +508,13 @@ describe("unlisted-cast-site edition 2", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
 
-    enter({ node: statementCast({ tree, index: 0 }) });
+    readNode({ node: statementCast({ tree, index: 0 }) });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([
       {
@@ -546,13 +546,13 @@ describe("unlisted-cast-site edition 2", () => {
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const { enter, finish } = file.value.begin({ sourceFile: tree, anchorAt });
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
 
-    enter({ node: statementCast({ tree, index: 0 }) });
+    readNode({ node: statementCast({ tree, index: 0 }) });
 
-    const observations = finish();
+    const observations = readHits();
 
     expect(observations).toEqual([
       { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet: "rawText as Category; " },

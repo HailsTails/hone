@@ -45,22 +45,22 @@ const mapLineToHits = (request: {
     }));
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => ({
+  createCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded")
           return { outcome: "ok", value: { kind: "skipped" } };
         return {
           outcome: "ok",
           value: {
             kind: "code-lines",
-            finish: ({ codeLines }) =>
+            mapCodeLinesToHits: ({ codeLines }) =>
               codeLines.flatMap((line, index) => mapLineToHits({ bindings, line, index })),
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

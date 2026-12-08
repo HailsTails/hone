@@ -84,11 +84,11 @@ const prepareCheck = ({
   readonly file: RepoPath;
   readonly clause: CheckBinding;
 }) =>
-  check.prepare({
+  check.createCheck({
     bindings: [clause],
     repository: {
       files: [file],
-      exists: vi.fn().mockReturnValue("present"),
+      readPresence: vi.fn().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
@@ -128,14 +128,14 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([
       bannedHit({ line: 1, specifier: "eslint" }),
@@ -145,7 +145,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
       bannedHit({ line: 4, specifier: "hono/client" }),
     ]);
     expect(readText).not.toHaveBeenCalled();
-    expect(anchorAt).not.toHaveBeenCalled();
+    expect(createAnchor).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -220,14 +220,14 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
       });
       assert(prepared.outcome === "ok");
       const readText = createUnreadableText(filePath.value);
-      const file = prepared.value.prepareFile({ file: filePath.value, readText });
+      const file = prepared.value.createFileCheck({ file: filePath.value, readText });
       assert(file.outcome === "ok");
       assert(file.value.kind === "syntax");
       const tree = parseSource(source);
-      const anchorAt = createAnchorAt();
-      const observers = file.value.begin({ sourceFile: tree, anchorAt });
+      const createAnchor = createAnchorAt();
+      const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
 
-      const finishedObservations = observers.finish();
+      const finishedObservations = observers.readHits();
 
       expect(finishedObservations).toEqual(hits);
     },
@@ -261,14 +261,14 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([bannedHit({ line: 1, specifier })]);
   });
@@ -285,34 +285,34 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const imported = statementAt({ tree, index: 0 });
     const exported = statementAt({ tree, index: 2 });
-    anchorAt
+    createAnchor
       .mockReturnValueOnce({ line: 1, column: 15 })
       .mockReturnValueOnce({ line: 3, column: 14 });
 
-    enter({ node: imported });
-    enter({ node: exported });
+    readNode({ node: imported });
+    readNode({ node: exported });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([
       bannedHit({ line: 2, specifier: "winston" }),
       confinedStdlibHit({ line: 1, column: 15, specifier: "node:fs" }),
       confinedStdlibHit({ line: 3, column: 14, specifier: "node:path" }),
     ]);
-    expect(anchorAt.mock.calls).toEqual([[{ position: 15 }], [{ position: 72 }]]);
+    expect(createAnchor.mock.calls).toEqual([[{ position: 15 }], [{ position: 72 }]]);
     expect(readText).not.toHaveBeenCalled();
 
-    const finished = prepared.value.finish();
+    const finished = prepared.value.readHits();
 
     expect(finished).toEqual({ outcome: "ok", value: [] });
   });
@@ -329,30 +329,30 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const importType = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(3, tree);
     const importEquals = statementAt({ tree, index: 1 });
     const dynamicImport = expressionAt({ tree, index: 2 });
     const required = expressionAt({ tree, index: 3 });
-    anchorAt
+    createAnchor
       .mockReturnValueOnce({ line: 1, column: 20 })
       .mockReturnValueOnce({ line: 2, column: 22 })
       .mockReturnValueOnce({ line: 3, column: 7 })
       .mockReturnValueOnce({ line: 4, column: 8 });
 
-    enter({ node: importType });
-    enter({ node: importEquals });
-    enter({ node: dynamicImport });
-    enter({ node: required });
+    readNode({ node: importType });
+    readNode({ node: importEquals });
+    readNode({ node: dynamicImport });
+    readNode({ node: required });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([
       confinedStdlibHit({ line: 1, column: 20, specifier: "node:fs" }),
@@ -360,7 +360,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
       confinedStdlibHit({ line: 3, column: 7, specifier: "node:url" }),
       confinedStdlibHit({ line: 4, column: 8, specifier: "node:crypto" }),
     ]);
-    expect(anchorAt.mock.calls).toEqual([
+    expect(createAnchor.mock.calls).toEqual([
       [{ position: 20 }],
       [{ position: 60 }],
       [{ position: 81 }],
@@ -380,33 +380,33 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const shadowedRequire = expressionAt({ tree, index: 1 });
     const propertyRequire = expressionAt({ tree, index: 2 });
     const computedRequire = expressionAt({ tree, index: 3 });
     const unprefixedRequire = expressionAt({ tree, index: 4 });
     const templateImport = expressionAt({ tree, index: 5 });
-    anchorAt.mockReturnValue({ line: 2, column: 8 });
+    createAnchor.mockReturnValue({ line: 2, column: 8 });
 
-    enter({ node: shadowedRequire });
-    enter({ node: propertyRequire });
-    enter({ node: computedRequire });
-    enter({ node: unprefixedRequire });
-    enter({ node: templateImport });
+    readNode({ node: shadowedRequire });
+    readNode({ node: propertyRequire });
+    readNode({ node: computedRequire });
+    readNode({ node: unprefixedRequire });
+    readNode({ node: templateImport });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([
       confinedStdlibHit({ line: 2, column: 8, specifier: "node:fs" }),
     ]);
-    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 32 });
+    expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 32 });
   });
 
   it.each([
@@ -430,7 +430,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     const prepared = prepareCheck({ file, clause: { ...CLAUSE, edition: firstEdition.value } });
     assert(prepared.outcome === "ok");
 
-    const selected = prepared.value.prepareFile({ file, readText });
+    const selected = prepared.value.createFileCheck({ file, readText });
 
     expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
     expect(readText).not.toHaveBeenCalled();
@@ -450,20 +450,20 @@ describe("CD-19 confined packages come from the clause settings", () => {
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const nodeImport = statementAt({ tree, index: 2 });
-    anchorAt.mockReturnValueOnce({ line: 3, column: 15 });
+    createAnchor.mockReturnValueOnce({ line: 3, column: 15 });
 
-    enter({ node: nodeImport });
+    readNode({ node: nodeImport });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([
       confinedStdlibHit({ line: 3, column: 15, specifier: "node:fs" }),
@@ -485,14 +485,14 @@ describe("CD-19 confined packages come from the clause settings", () => {
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([bannedHit({ line: 1, specifier: "@acme/payments" })]);
   });
@@ -516,14 +516,14 @@ describe("CD-19 names, as data on each hit, the import that raised it", () => {
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([
       bannedHit({ line: 1, specifier: "lodash/fp" }),
@@ -562,14 +562,14 @@ describe("CD-19 package matching", () => {
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([bannedHit({ line: 1, specifier })]);
   });
@@ -612,14 +612,14 @@ describe("CD-19 package matching", () => {
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([]);
   });
@@ -641,14 +641,14 @@ describe("CD-19 confined package settings", () => {
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = parseSource(source);
-    const anchorAt = createAnchorAt();
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
 
-    const finishedObservations = observers.finish();
+    const finishedObservations = observers.readHits();
 
     expect(finishedObservations).toEqual([bannedHit({ line: 1, specifier: "lib(x)+" })]);
   });
@@ -675,11 +675,11 @@ describe("CD-19 confined package settings", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...clause, edition: firstEdition.value }],
       repository: {
         files: [file.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
