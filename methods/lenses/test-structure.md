@@ -1,7 +1,7 @@
-# Test-discipline lens
+# Test-structure lens
 
 A reusable audit method, not a rule set. The rules it enforces are **data**: load
-every rule whose `lenses` fact names `test-discipline`
+every rule whose `lenses` fact names `test-structure`
 from the codebase under review and treat their text as authoritative. This file
 describes only *how* the lens reads code — the concept, the inspection
 procedure, and the output shape. It names no specific rule numbers, file paths,
@@ -41,9 +41,9 @@ they override any default intuition.
 ## Loading the rules
 
 1. Resolve the rules: the rule and principle items, `rules/rules/*.md` and `rules/principles/*.md`, in the Hone install (the folder holding `rules/` and `methods/`), and the same items under `rules/` in each team rule set folder the repository's `hone.config.json` names under `ruleSets`.
-2. Keep the items whose `lenses` fact names `test-discipline`. **If no rule items can be read at all, STOP and return CANNOT-REVIEW naming the paths you resolved** — an unloadable rule set is never a codebase without rules, and reviewing zero rules would emit a PASS that means nothing.
+2. Keep the items whose `lenses` fact names `test-structure`. **If no rule items can be read at all, STOP and return CANNOT-REVIEW naming the paths you resolved** — an unloadable rule set is never a codebase without rules, and reviewing zero rules would emit a PASS that means nothing.
 3. Read each kept item in full together with its check pages, `rules/typescript/symptoms/<symptom>/<check>.md` of each symptom that may indicate it (a team rule set's sit under its own folder's `rules/`), any exception the rule's own text states, and the repository's records under `hone-records/` (a team rule set's sit in its own folder there): the authorised locations, `authorised-locations/<symptom>.json`, the deviations, `deviations/<recipe>.json`, and the dependency records, `dependency-records.json`, each answering one direct outside dependency, are the closed list of answered sites in the change, and anything outside them is a finding. Debt, `debt/<symptom>.json`, answers a site only in a file the change leaves alone: a file the change touches forfeits it, so debt never answers a site in the change and never justifies new code. If a rule names exact allowed constructs, idioms, or excluded file kinds, those are the only ones permitted.
-4. If no item names this lens, report that the codebase declares no test-discipline rules and produce an empty finding set — do not invent rules.
+4. If no item names this lens, report that the codebase declares no test-structure rules and produce an empty finding set — do not invent rules.
 
 ## Inspection procedure
 

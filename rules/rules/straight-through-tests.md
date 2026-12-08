@@ -6,7 +6,7 @@
   "standing": "accepted",
   "lenses": [
     "errors-as-data",
-    "test-discipline"
+    "test-structure"
   ]
 }
 ```

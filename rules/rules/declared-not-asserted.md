@@ -5,8 +5,8 @@
   "principle": "the-type-checker-proves-it",
   "standing": "accepted",
   "lenses": [
-    "di-discipline",
     "naming",
+    "ports-handed-in",
     "type-soundness"
   ]
 }
