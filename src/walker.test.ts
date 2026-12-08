@@ -1,24 +1,50 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { DEFAULT_TEST_FILES, folderScope, isRuleSetName } from "./walker.ts";
+import {
+  DEFAULT_TEST_FILES,
+  isEdition,
+  isRuleSetName,
+  mapEditionToReach,
+  mapFileToFolderScope,
+} from "./walker.ts";
 
-describe("the walker entry's folderScope", () => {
+describe("the walker entry's mapFileToFolderScope", () => {
   it("calls a file under a generated folder generated", () => {
-    const scope = folderScope({ file: "packages/web/node_modules/astro/styles.css" });
+    const scope = mapFileToFolderScope({ file: "packages/web/node_modules/astro/styles.css" });
 
     expect(scope).toBe("generated");
   });
 
   it("calls a file under the root vendor folder generated", () => {
-    const scope = folderScope({ file: "vendor/lib/index.ts" });
+    const scope = mapFileToFolderScope({ file: "vendor/lib/index.ts" });
 
     expect(scope).toBe("generated");
   });
 
   it("calls any other file authored", () => {
-    const scope = folderScope({ file: "apps/storefront/src/theme.css" });
+    const scope = mapFileToFolderScope({ file: "apps/storefront/src/theme.css" });
 
     expect(scope).toBe("authored");
+  });
+});
+
+describe("the walker entry's mapEditionToReach", () => {
+  it("reaches a check introduced in an earlier edition", () => {
+    const edition = "3";
+    assert(isEdition(edition));
+
+    const reach = mapEditionToReach({ edition, introducedIn: "2" });
+
+    expect(reach).toBe("reached");
+  });
+
+  it("does not reach a check introduced in a later edition", () => {
+    const edition = "2";
+    assert(isEdition(edition));
+
+    const reach = mapEditionToReach({ edition, introducedIn: "3" });
+
+    expect(reach).toBe("not-reached");
   });
 });
 

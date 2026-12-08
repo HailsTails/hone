@@ -1,4 +1,4 @@
-import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
 import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
@@ -86,7 +86,7 @@ export const check: WalkerPiece = {
         }
         const globalPatchBindings = bindings.filter(
           ({ edition }) =>
-            editionReaches({ edition, introducedIn: GLOBAL_PATCH_EDITION }) === "reached",
+            mapEditionToReach({ edition, introducedIn: GLOBAL_PATCH_EDITION }) === "reached",
         );
         return {
           outcome: "ok",

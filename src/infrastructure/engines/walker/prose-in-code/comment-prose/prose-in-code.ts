@@ -1,4 +1,4 @@
-import { folderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
 import {
   type TrackedCheck,
@@ -63,7 +63,7 @@ export const check: WalkerPiece = {
       outcome: "ok",
       value: {
         prepareFile: ({ file }) => {
-          if (!TYPESCRIPT_FILE.test(file) || folderScope({ file }) === "generated") {
+          if (!TYPESCRIPT_FILE.test(file) || mapFileToFolderScope({ file }) === "generated") {
             return { outcome: "ok", value: { kind: "skipped" } };
           }
           return {

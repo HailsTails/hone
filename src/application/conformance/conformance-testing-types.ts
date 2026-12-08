@@ -45,14 +45,14 @@ export type CheckUnderTest = CheckRequest & {
   readonly examples: readonly CaseUnderTest[];
 };
 
-export type CheckConformanceOf = (
+export type RunCheckConformance = (
   request: CheckRequest,
 ) => Promise<Result<readonly CheckConformanceFailure[], ConformanceSetupFailure>>;
 
-export type CheckUnderTestOf = (
+export type ReadCheckUnderTest = (
   request: CheckRequest,
 ) => Result<CheckUnderTest, ConformanceSetupFailure>;
 
-export type RepoPathOf = (request: {
+export type CreateRepoPath = (request: {
   readonly file: string;
 }) => Result<RepoPath, ConformanceSetupFailure>;

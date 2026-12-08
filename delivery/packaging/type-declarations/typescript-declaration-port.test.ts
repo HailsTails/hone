@@ -283,7 +283,7 @@ describe("the TypeScript declaration port, emitting a public entry that exports 
         declarations: expect.arrayContaining([
           expect.objectContaining({
             path: "src/walker.d.ts",
-            text: expect.stringContaining("export declare const folderScope: (request: {"),
+            text: expect.stringContaining("export declare const mapFileToFolderScope: (request: {"),
             refusals: [],
           }),
           expect.objectContaining({

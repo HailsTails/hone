@@ -1,4 +1,4 @@
-import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { builtInImportOf } from "../../runner/pieces/node-built-in-import.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
@@ -106,7 +106,7 @@ export const check: WalkerPiece = {
   prepare: ({ bindings, syntaxApi }) => {
     const dialogBindings = bindings.filter(
       ({ edition }) =>
-        editionReaches({ edition, introducedIn: FIRST_DIALOG_EDITION }) === "reached",
+        mapEditionToReach({ edition, introducedIn: FIRST_DIALOG_EDITION }) === "reached",
     );
     return {
       outcome: "ok",

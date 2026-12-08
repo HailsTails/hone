@@ -1,6 +1,6 @@
 import type { EslintPieceSettings, Examples } from "@hailstails/hone/rule-set";
-import { checkConformanceOf, checkUnderTestOf, type TeamRuleSetUnderTest } from "@hailstails/hone/testing";
-import { folderScope } from "@hailstails/hone/walker";
+import { runCheckConformance, readCheckUnderTest, type TeamRuleSetUnderTest } from "@hailstails/hone/testing";
+import { mapFileToFolderScope } from "@hailstails/hone/walker";
 
 import consolePiece from "../engines/eslint/direct-console/console-calls/piece.json" with { type: "json" };
 import consoleExamples from "../engines/eslint/direct-console/console-calls/console-calls.examples.json" with { type: "json" };
@@ -44,12 +44,12 @@ const provedEqual = (request: { readonly proof: string; readonly actual: unknown
   }
 };
 
-provedEqual({ proof: "a dependency folder is generated", actual: folderScope({ file: "node_modules/acme/index.js" }), expected: "generated" });
-provedEqual({ proof: "a source file is authored", actual: folderScope({ file: "src/kept.ts" }), expected: "authored" });
+provedEqual({ proof: "a dependency folder is generated", actual: mapFileToFolderScope({ file: "node_modules/acme/index.js" }), expected: "generated" });
+provedEqual({ proof: "a source file is authored", actual: mapFileToFolderScope({ file: "src/kept.ts" }), expected: "authored" });
 
 provedEqual({
   proof: "acme's scratch-files examples are read from its own rule set, each at its edition",
-  actual: checkUnderTestOf({ ruleSet: ACME, check: "scratch-file#scratch-files", engine: "walker" }),
+  actual: readCheckUnderTest({ ruleSet: ACME, check: "scratch-file#scratch-files", engine: "walker" }),
   expected: {
     outcome: "ok",
     value: {
@@ -79,12 +79,12 @@ provedEqual({
 
 provedEqual({
   proof: "acme's walker piece meets its own examples",
-  actual: await checkConformanceOf({ ruleSet: ACME, check: "scratch-file#scratch-files", engine: "walker" }),
+  actual: await runCheckConformance({ ruleSet: ACME, check: "scratch-file#scratch-files", engine: "walker" }),
   expected: { outcome: "ok", value: [] },
 });
 
 provedEqual({
   proof: "acme's ESLint piece meets its own examples",
-  actual: await checkConformanceOf({ ruleSet: ACME, check: "direct-console#console-calls", engine: "eslint" }),
+  actual: await runCheckConformance({ ruleSet: ACME, check: "direct-console#console-calls", engine: "eslint" }),
   expected: { outcome: "ok", value: [] },
 });

@@ -1,4 +1,4 @@
-import { editionReaches } from "../../../../../domain/rule-set/edition-reach.ts";
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
@@ -974,7 +974,8 @@ export const check: WalkerPiece = {
                     const binding = bindings.find(
                       ({ address, forms, edition }) =>
                         forms?.[form.remedy.form] === address &&
-                        editionReaches({ edition, introducedIn: form.introducedIn }) === "reached",
+                        mapEditionToReach({ edition, introducedIn: form.introducedIn }) ===
+                          "reached",
                     );
                     if (binding === undefined) return;
                     const position = node.getStart(sourceFile);

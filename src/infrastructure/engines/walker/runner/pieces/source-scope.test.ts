@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../../domain/settings/test-files.ts";
 import {
   fileRoleOf,
-  folderScope,
+  mapFileToFolderScope,
   mapTestFileToKind,
   testFileEligibility,
   typeScriptSourceEligibility,
   typeScriptSourceKindOf,
 } from "./source-scope.ts";
 
-describe("folderScope", () => {
+describe("mapFileToFolderScope", () => {
   it.each([
     { name: "node_modules at root", file: "node_modules/a.ts", expected: "generated" },
     { name: "node_modules nested", file: "src/a/node_modules/b.ts", expected: "generated" },
@@ -29,7 +29,7 @@ describe("folderScope", () => {
     { name: "root file", file: "a.ts", expected: "authored" },
     { name: "file named like a generated folder", file: "src/dist.ts", expected: "authored" },
   ])("scopes $name as $expected", ({ file, expected }) => {
-    const scope = folderScope({ file });
+    const scope = mapFileToFolderScope({ file });
 
     expect(scope).toBe(expected);
   });

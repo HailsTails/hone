@@ -1,6 +1,6 @@
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
-import { fileRoleOf, folderScope } from "../../runner/pieces/source-scope.ts";
+import { fileRoleOf, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const TEST_EXTENSION = /\.(?:tsx?|mjs|js)$/;
@@ -9,7 +9,7 @@ const testFileEligibility = (request: {
   readonly file: string;
   readonly testFiles: TestFiles;
 }): "eligible" | "skipped" =>
-  folderScope(request) === "authored" &&
+  mapFileToFolderScope(request) === "authored" &&
   TEST_EXTENSION.test(request.file) &&
   fileRoleOf(request) === "test"
     ? "eligible"

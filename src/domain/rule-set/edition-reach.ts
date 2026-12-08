@@ -7,7 +7,7 @@ export const isEdition = (text: string): text is Edition => EDITION_PATTERN.test
 const mapEditionToOrdinal = (request: { readonly edition: Edition | WrittenEdition }): number =>
   Number(request.edition);
 
-export const editionReaches = (request: {
+export const mapEditionToReach = (request: {
   readonly edition: Edition;
   readonly introducedIn: Edition | WrittenEdition;
 }): EditionReach =>
@@ -16,7 +16,7 @@ export const editionReaches = (request: {
     ? "reached"
     : "not-reached";
 
-export const editionOrder = (request: {
+export const mapEditionsToOrder = (request: {
   readonly editions: readonly Edition[];
 }): "ascending" | "unordered" =>
   request.editions.every((edition, index) =>
