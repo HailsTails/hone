@@ -1,12 +1,13 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import {
   type BaseRequest,
   mapRemoteToDefaultBranch,
 } from "../../../domain/repository/base-request.ts";
 import type { Result } from "../../../domain/result.ts";
+import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { ForfeitureAssessment } from "../../../domain/settings/assessment.ts";
+import type { InstallRootUnresolvable } from "../installation/install-root.ts";
 import {
   BASE_REVISION_OPTION,
   FORFEITURE_OPTION,
@@ -56,7 +57,7 @@ const toolInvocationOf = (
     readonly subcommand: Subcommand;
     readonly options: readonly string[];
   },
-): Result<string, LoadFailure> => {
+): Result<string, InstallRootUnresolvable> => {
   const entry = request.path.fromFileUrl({ url: request.moduleUrl });
   if (entry.outcome === "failed") {
     return {
@@ -81,26 +82,25 @@ const toolInvocationOf = (
   };
 };
 
-export const projectCommandOf = (request: InvocationRequest): Result<string, LoadFailure> =>
+export const projectCommandOf = (
+  request: InvocationRequest,
+): Result<string, InstallRootUnresolvable> =>
   toolInvocationOf({ ...request, subcommand: "project", options: [] });
 
-export const upgradeInvocationOf = (request: InvocationRequest): Result<string, LoadFailure> =>
+export const upgradeInvocationOf = (
+  request: InvocationRequest,
+): Result<string, InstallRootUnresolvable> =>
   toolInvocationOf({ ...request, subcommand: "upgrade", options: [] });
 
-export const createPruneCommand = (
-  request: InvocationRequest & {
-    readonly base: BaseRequest;
-    readonly forfeiture: ForfeitureAssessment | undefined;
-  },
-): Result<string, LoadFailure> =>
-  toolInvocationOf({
-    ...request,
-    subcommand: PRUNE_DEBT_SUBCOMMAND,
-    options: [
-      ...mapBaseRequestToOptionWords(request),
-      ...optionWords({
-        name: FORFEITURE_OPTION.name,
-        value: request.forfeiture,
-      }),
-    ],
-  });
+export const createPruneCommand = (request: {
+  readonly base: BaseRequest;
+  readonly forfeiture: ForfeitureAssessment | undefined;
+}): string =>
+  [
+    TOOL_IDENTITY.command,
+    PRUNE_DEBT_SUBCOMMAND,
+    REPO_OPTION.name,
+    ".",
+    ...mapBaseRequestToOptionWords(request),
+    ...optionWords({ name: FORFEITURE_OPTION.name, value: request.forfeiture }),
+  ].join(" ");

@@ -745,7 +745,7 @@ describe("versionTwoCheckCommandOf", () => {
           {
             text: `base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with refs/remotes/upstream/HEAD)
 forfeited (1)
-claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --target refs/remotes/upstream/HEAD to remove it
+claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run hone prune-debt --repo . --target refs/remotes/upstream/HEAD to remove it
 verdict: fail
 `,
           },
@@ -799,7 +799,7 @@ verdict: fail
       [
         {
           text: `forfeited (1)
-claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --base-revision 1234567890abcdef1234567890abcdef12345678 to remove it
+claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run hone prune-debt --repo . --base-revision 1234567890abcdef1234567890abcdef12345678 to remove it
 verdict: fail
 `,
         },
@@ -1164,7 +1164,7 @@ describe("mapCheckRunToReportRequest", () => {
         located: { repoRoot, installRoot },
         commands: {
           projectCommand: "node /install/src/hone.ts project --repo /repo",
-          pruneCommand: "node /install/src/hone.ts prune-debt --repo /repo",
+          pruneCommand: "hone prune-debt --repo .",
         },
         run: {
           report: EMPTY_RUN_REPORT,
@@ -1191,7 +1191,7 @@ describe("mapCheckRunToReportRequest", () => {
       symptomPage: "/install/rules/typescript/symptoms.md",
       shownSymptomPage: "../install/rules/typescript/symptoms.md",
       projectCommand: "node /install/src/hone.ts project --repo /repo",
-      pruneCommand: "node /install/src/hone.ts prune-debt --repo /repo",
+      pruneCommand: "hone prune-debt --repo .",
     });
   });
 });

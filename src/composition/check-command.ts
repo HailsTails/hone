@@ -63,19 +63,13 @@ export const createCheckCommands = (request: {
   if (projectCommand.outcome === "failed") {
     return projectCommand;
   }
-  const pruneCommand = createPruneCommand({
-    path,
-    moduleUrl,
-    repoRoot,
-    base: request.arguments.base,
-    forfeiture: request.arguments.forfeiture,
-  });
-  return pruneCommand.outcome === "failed"
-    ? pruneCommand
-    : {
-        outcome: "ok",
-        value: { projectCommand: projectCommand.value, pruneCommand: pruneCommand.value },
-      };
+  return {
+    outcome: "ok",
+    value: {
+      projectCommand: projectCommand.value,
+      pruneCommand: createPruneCommand(request.arguments),
+    },
+  };
 };
 
 export const createReportPages = (request: {

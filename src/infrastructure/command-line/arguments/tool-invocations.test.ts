@@ -80,97 +80,49 @@ describe("projectCommandOf", () => {
 });
 
 describe("createPruneCommand", () => {
-  it("passes no-new-findings on to the suggested prune command", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
+  it("passes no-new-findings and its pinned base on to prune", () => {
     const command = createPruneCommand({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: shop.value,
       base: { kind: "commit", revision: "pinned" },
       forfeiture: "no-new-findings",
     });
 
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --base-revision pinned --forfeiture no-new-findings",
-    });
+    expect(command).toBe(
+      "hone prune-debt --repo . --base-revision pinned --forfeiture no-new-findings",
+    );
   });
 
-  it("passes on the --base-revision and --forfeiture the check was given, quoting a revision that holds a space", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
+  it("quotes a base revision that holds a space", () => {
     const command = createPruneCommand({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: shop.value,
       base: { kind: "commit", revision: "origin/main@{1 day ago}" },
       forfeiture: "this-run",
     });
 
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        'node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --base-revision "origin/main@{1 day ago}" --forfeiture this-run',
-    });
+    expect(command).toBe(
+      'hone prune-debt --repo . --base-revision "origin/main@{1 day ago}" --forfeiture this-run',
+    );
   });
 
-  it("passes on the target the run measured from", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
+  it("passes on the check's target and forfeiture", () => {
     const command = createPruneCommand({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: shop.value,
-      base: { kind: "target", target: "origin/main" },
-      forfeiture: undefined,
+      base: { kind: "target", target: "trial-landing" },
+      forfeiture: "this-run",
     });
 
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --target origin/main",
-    });
+    expect(command).toBe("hone prune-debt --repo . --target trial-landing --forfeiture this-run");
   });
 
-  it("passes on a remote's default branch the run measured from as its target", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
+  it("names the remote's default branch as its target", () => {
     const command = createPruneCommand({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: shop.value,
       base: { kind: "default-branch", remote: "upstream" },
       forfeiture: undefined,
     });
 
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --target refs/remotes/upstream/HEAD",
-    });
+    expect(command).toBe("hone prune-debt --repo . --target refs/remotes/upstream/HEAD");
   });
 
-  it("fails as install-root-unresolvable when the module URL is not a file URL", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
+  it("uses the repository root when no base or forfeiture was supplied", () => {
+    const command = createPruneCommand({ base: { kind: "none" }, forfeiture: undefined });
 
-    const command = createPruneCommand({
-      path: POSIX_PATH,
-      moduleUrl: "https://example.com/tool-command.js",
-      repoRoot: shop.value,
-      base: { kind: "none" },
-      forfeiture: undefined,
-    });
-
-    expect(command).toMatchObject({
-      outcome: "failed",
-      error: { kind: "install-root-unresolvable", url: "https://example.com/tool-command.js" },
-    });
+    expect(command).toBe("hone prune-debt --repo .");
   });
 });

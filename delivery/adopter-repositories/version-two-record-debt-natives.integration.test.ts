@@ -3,10 +3,7 @@ import { assert, describe, expect, it, onTestFinished } from "vitest";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
-import {
-  projectCommandOf,
-  createPruneCommand,
-} from "../../src/infrastructure/command-line/arguments/tool-invocations.ts";
+import { projectCommandOf } from "../../src/infrastructure/command-line/arguments/tool-invocations.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
@@ -157,15 +154,6 @@ const PATH = createDefaultPathPort({});
 
 const ENTRY_URL = new URL("../../src/hone.ts", import.meta.url).href;
 
-const createRepoPruneCommand = (request: { readonly repo: AbsolutePath }) =>
-  createPruneCommand({
-    path: PATH,
-    moduleUrl: ENTRY_URL,
-    repoRoot: request.repo,
-    base: { kind: "none" },
-    forfeiture: "elsewhere",
-  });
-
 const projectCommandIn = (request: { readonly repo: AbsolutePath }) =>
   projectCommandOf({
     path: PATH,
@@ -280,16 +268,17 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
       const paid = runHone({ repo, subcommand: "check", options: FORFEITURE_ELSEWHERE });
       const pruned = runHone({ repo, subcommand: "prune-debt", options: FORFEITURE_ELSEWHERE });
       const project = projectCommandIn({ repo });
-      const prune = createRepoPruneCommand({ repo });
 
       assert(project.outcome === "ok", "the project command is made");
-      assert(prune.outcome === "ok", "the prune command is made");
       expect({ inherited, recorded, projected, adopted, paid, pruned }).toEqual({
         inherited: exited(1, INHERITED_REPORT),
         recorded: exited(0, recordedText({ projectCommand: project.value })),
         projected: exited(0, "hone.eslint.mjs written\nhone.eslint.d.mts unchanged\n"),
         adopted: exited(0, ADOPTED_TEXT),
-        paid: exited(1, paidText({ pruneCommand: prune.value })),
+        paid: exited(
+          1,
+          paidText({ pruneCommand: "hone prune-debt --repo . --forfeiture elsewhere" }),
+        ),
         pruned: exited(0, PRUNED_TEXT),
       });
     },
