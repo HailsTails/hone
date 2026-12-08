@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RecordsAtBase } from "../../../domain/records/hone-records/hone-record.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import { createCarriedStanding } from "./carried-standing.ts";
+import { createCarriedDebtStanding, createCarriedStanding } from "./carried-standing.ts";
 
 const FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
 
@@ -171,5 +171,38 @@ describe("createCarriedStanding", () => {
     });
 
     expect(standing).toEqual({ outcome: "ok", value: { judgement: "established" } });
+  });
+
+  it("matches carried debt at base when only its findings count changes", () => {
+    const file = repoPathOf("hone-records/debt/claimed-type.json");
+    const carried = {
+      kind: "file-carve-out",
+      clause: "CD-2#cast-expressions",
+      file: "src/a.ts",
+      reason: "Kept.",
+    };
+    const entry = { answers: "claimed-type#cast-expressions", file: "src/a.ts", carried };
+    const base: RecordsAtBase = {
+      measured: "yes",
+      documents: [{ file, document: { version: 2, records: [entry] } }],
+      unmapped: [],
+    };
+
+    const counted = { ...entry, findings: 2 };
+    const changedCarry = { ...carried, reason: "Rewritten." };
+
+    const unchanged = createCarriedDebtStanding({ base, file, entry: counted, carried });
+    const changed = createCarriedDebtStanding({
+      base,
+      file,
+      entry: { ...counted, carried: changedCarry },
+      carried: changedCarry,
+    });
+
+    expect(unchanged).toEqual({ outcome: "ok", value: { judgement: "established" } });
+    expect(changed).toEqual({
+      outcome: "failed",
+      error: [{ kind: "carried-changed-since-base" }],
+    });
   });
 });

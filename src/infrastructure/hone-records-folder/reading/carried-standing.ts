@@ -1,3 +1,7 @@
+import {
+  type CarriedBaseMatch,
+  judgeCarriedBase,
+} from "../../../domain/records/hone-records/carried-base.ts";
 import type {
   CarriedStanding,
   RecordRefusal,
@@ -5,12 +9,9 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import {
-  type JsonSameness,
-  sameJsonValue,
-} from "../../../domain/settings/json-values/json-kind.ts";
+import { isJsonObject, sameJsonValue } from "../../../domain/settings/json-values/json-kind.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
-import { recordsDocumentSchema } from "../records-wire.ts";
+import { debtWireSchema, recordsDocumentSchema } from "../records-wire.ts";
 
 type MeasuredBase = Extract<RecordsAtBase, { readonly measured: "yes" }>;
 
@@ -35,37 +36,64 @@ const mapBaseToFileAtBase = (request: {
   };
 };
 
-const mapValuesToSameness = (request: {
-  readonly values: readonly ReadonlyJsonValue[];
-  readonly value: ReadonlyJsonValue;
-}): JsonSameness =>
-  request.values.some((each) => sameJsonValue({ left: request.value, right: each }) === "same")
-    ? "same"
-    : "different";
-
-export const createCarriedStanding = (request: {
+type Carrying = {
   readonly base: RecordsAtBase;
   readonly file: RepoPath;
   readonly entry: ReadonlyJsonValue;
   readonly carried: ReadonlyJsonValue;
-}): Result<CarriedStanding, readonly RecordRefusal[]> => {
+};
+
+const mapBaseToCarriedMatch = (
+  request: Pick<Carrying, "base" | "file" | "carried"> & {
+    readonly matchesBase: (entry: ReadonlyJsonValue) => boolean;
+  },
+): CarriedBaseMatch => {
   const { base } = request;
-  if (base.measured === "no") {
-    return { outcome: "ok", value: { judgement: "unjudged", cause: "base-not-measured" } };
-  }
-  const changed: Result<CarriedStanding, readonly RecordRefusal[]> = {
-    outcome: "failed",
-    error: [{ kind: "carried-changed-since-base" }],
-  };
+  if (base.measured === "no") return "not-measured";
+
   const fileAtBase = mapBaseToFileAtBase({ base, file: request.file });
   switch (fileAtBase.presence) {
     case "present-in-base":
-      return mapValuesToSameness({ values: fileAtBase.entries, value: request.entry }) === "same"
-        ? { outcome: "ok", value: { judgement: "established" } }
-        : changed;
+      return fileAtBase.entries.some(request.matchesBase) ? "same-record" : "different-record";
     case "absent-from-base":
-      return mapValuesToSameness({ values: base.unmapped, value: request.carried }) === "same"
-        ? { outcome: "ok", value: { judgement: "unjudged", cause: "base-entry-unmapped" } }
-        : changed;
+      return base.unmapped.some(
+        (entry) => sameJsonValue({ left: request.carried, right: entry }) === "same",
+      )
+        ? "unmapped-entry"
+        : "different-record";
   }
+};
+
+export const createCarriedStanding = (
+  request: Carrying,
+): Result<CarriedStanding, readonly RecordRefusal[]> =>
+  judgeCarriedBase(
+    mapBaseToCarriedMatch({
+      ...request,
+      matchesBase: (entry) => sameJsonValue({ left: request.entry, right: entry }) === "same",
+    }),
+  );
+
+const mapDebtToCarriedFields = (entry: ReadonlyJsonValue): ReadonlyJsonValue => {
+  if (
+    !isJsonObject(entry) ||
+    entry.findings === undefined ||
+    !debtWireSchema.shape.findings.safeParse(entry.findings).success
+  )
+    return entry;
+  const { findings: _findings, ...carriedFields } = entry;
+  return carriedFields;
+};
+
+export const createCarriedDebtStanding = (
+  request: Carrying,
+): Result<CarriedStanding, readonly RecordRefusal[]> => {
+  const carriedFields = mapDebtToCarriedFields(request.entry);
+  return judgeCarriedBase(
+    mapBaseToCarriedMatch({
+      ...request,
+      matchesBase: (entry) =>
+        sameJsonValue({ left: carriedFields, right: mapDebtToCarriedFields(entry) }) === "same",
+    }),
+  );
 };

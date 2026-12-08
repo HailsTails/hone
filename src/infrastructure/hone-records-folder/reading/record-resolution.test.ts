@@ -1510,12 +1510,23 @@ describe("createRecord, carried records", () => {
     });
   });
 
-  it("holds a carried debt record as lacking nothing", () => {
+  it("reads counted carried debt and preserves its unchanged provenance", () => {
     const entry = {
       kind: "file-carve-out",
       clause: "CD-27#test-body-logic",
       file: "src/orders/charge-order.test.ts",
       provenance: { kind: "inherited-debt", source: "legacy.json", decision: "#3" },
+    };
+
+    const carriedDebt = {
+      answers: "text-past-its-reader",
+      file: "src/orders/charge-order.test.ts",
+      carried: entry,
+    };
+    const base: RecordsAtBase = {
+      measured: "yes",
+      documents: [{ file: DEBT_FILE, document: { version: 2, records: [carriedDebt] } }],
+      unmapped: [],
     };
 
     const record = createRecord({
@@ -1525,14 +1536,10 @@ describe("createRecord, carried records", () => {
       cases: [],
       recordsFolder: RECORDS_FOLDER,
       namedBans: [],
-      base: UNMEASURED,
+      base,
       file: DEBT_FILE,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
-      entry: {
-        answers: "text-past-its-reader",
-        file: "src/orders/charge-order.test.ts",
-        carried: entry,
-      },
+      entry: { ...carriedDebt, findings: 2 },
     });
 
     expect(record).toEqual({
@@ -1542,11 +1549,12 @@ describe("createRecord, carried records", () => {
         symptom: { ruleSet: TOOL_RULE_SET, name: "text-past-its-reader" },
         reach: WHOLE_SYMPTOM,
         file: "src/orders/charge-order.test.ts",
+        findings: 2,
         holding: {
           held: "carried",
           entry,
           lacks: [],
-          standing: { judgement: "unjudged", cause: "base-not-measured" },
+          standing: { judgement: "established" },
         },
       },
     });

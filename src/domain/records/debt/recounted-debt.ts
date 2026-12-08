@@ -1,17 +1,17 @@
 import type { RunReport } from "../../report/run-report.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
-import type { RecordPlace, StatedDebt } from "../hone-records/hone-record.ts";
+import type { RecordPlace, Debt } from "../hone-records/hone-record.ts";
 
 export type RecountedDebt = {
   readonly place: RecordPlace;
-  readonly debt: StatedDebt;
+  readonly debt: Debt;
   readonly findings: number;
 };
 
 const mapDebtToTouch = (request: {
   readonly touched: TouchedSet;
-  readonly debt: StatedDebt;
+  readonly debt: Debt;
 }): "touched" | "untouched" | "unmeasured" => {
   const { touched } = request;
   if (!("paths" in touched)) {
