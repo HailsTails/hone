@@ -2,7 +2,11 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { projectCommandOf, createPruneCommand } from "./tool-invocations.ts";
+import {
+  PROJECT_REMEDY_COMMAND,
+  createPruneCommand,
+  upgradeInvocationOf,
+} from "./tool-invocations.ts";
 
 const POSIX_PATH = createPathPort({
   flavour: "posix",
@@ -11,28 +15,18 @@ const POSIX_PATH = createPathPort({
 
 const INSTALLED_ENTRY = "file:///work/shop/node_modules/@hailstails/hone/src/hone.js";
 
-describe("projectCommandOf", () => {
-  it("runs the installed entry file with node by its absolute path, with the repository root the check measured", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
-    const command = projectCommandOf({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: shop.value,
-    });
-
-    expect(command).toEqual({
-      outcome: "ok",
-      value: "node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop",
-    });
+describe("project remedy", () => {
+  it("names the installed Hone command from the repository root", () => {
+    expect(PROJECT_REMEDY_COMMAND).toBe("npm exec --no -- hone project --repo .");
   });
+});
 
+describe("upgradeInvocationOf", () => {
   it("quotes a path holding a space", () => {
     const myShop = createAbsoluteRoot("/work/my shop");
     assert(myShop.outcome === "ok");
 
-    const command = projectCommandOf({
+    const command = upgradeInvocationOf({
       path: POSIX_PATH,
       moduleUrl: INSTALLED_ENTRY,
       repoRoot: myShop.value,
@@ -41,7 +35,7 @@ describe("projectCommandOf", () => {
     expect(command).toEqual({
       outcome: "ok",
       value:
-        'node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo "/work/my shop"',
+        'node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo "/work/my shop"',
     });
   });
 
@@ -49,7 +43,7 @@ describe("projectCommandOf", () => {
     const shop = createAbsoluteRoot("C:\\work\\shop");
     assert(shop.outcome === "ok");
 
-    const command = projectCommandOf({
+    const command = upgradeInvocationOf({
       path: createPathPort({ flavour: "windows", workingDirectory: () => "D:\\elsewhere" }),
       moduleUrl: "file:///C:/work/shop/node_modules/@hailstails/hone/src/hone.js",
       repoRoot: shop.value,
@@ -58,7 +52,7 @@ describe("projectCommandOf", () => {
     expect(command).toEqual({
       outcome: "ok",
       value:
-        "node C:/work/shop/node_modules/@hailstails/hone/src/hone.js project --repo C:/work/shop",
+        "node C:/work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo C:/work/shop",
     });
   });
 
@@ -66,7 +60,7 @@ describe("projectCommandOf", () => {
     const shop = createAbsoluteRoot("/work/shop");
     assert(shop.outcome === "ok");
 
-    const command = projectCommandOf({
+    const command = upgradeInvocationOf({
       path: POSIX_PATH,
       moduleUrl: "https://example.com/tool-command.js",
       repoRoot: shop.value,
@@ -87,7 +81,7 @@ describe("createPruneCommand", () => {
     });
 
     expect(command).toBe(
-      "hone prune-debt --repo . --base-revision pinned --forfeiture no-new-findings",
+      "npm exec --no -- hone prune-debt --repo . --base-revision pinned --forfeiture no-new-findings",
     );
   });
 
@@ -98,7 +92,7 @@ describe("createPruneCommand", () => {
     });
 
     expect(command).toBe(
-      'hone prune-debt --repo . --base-revision "origin/main@{1 day ago}" --forfeiture this-run',
+      'npm exec --no -- hone prune-debt --repo . --base-revision "origin/main@{1 day ago}" --forfeiture this-run',
     );
   });
 
@@ -108,7 +102,9 @@ describe("createPruneCommand", () => {
       forfeiture: "this-run",
     });
 
-    expect(command).toBe("hone prune-debt --repo . --target trial-landing --forfeiture this-run");
+    expect(command).toBe(
+      "npm exec --no -- hone prune-debt --repo . --target trial-landing --forfeiture this-run",
+    );
   });
 
   it("names the remote's default branch as its target", () => {
@@ -117,12 +113,14 @@ describe("createPruneCommand", () => {
       forfeiture: undefined,
     });
 
-    expect(command).toBe("hone prune-debt --repo . --target refs/remotes/upstream/HEAD");
+    expect(command).toBe(
+      "npm exec --no -- hone prune-debt --repo . --target refs/remotes/upstream/HEAD",
+    );
   });
 
   it("uses the repository root when no base or forfeiture was supplied", () => {
     const command = createPruneCommand({ base: { kind: "none" }, forfeiture: undefined });
 
-    expect(command).toBe("hone prune-debt --repo .");
+    expect(command).toBe("npm exec --no -- hone prune-debt --repo .");
   });
 });

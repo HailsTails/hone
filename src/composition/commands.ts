@@ -33,7 +33,7 @@ import {
   parseRecordDebtArguments,
   parseSplitRecordsArguments,
 } from "../infrastructure/command-line/arguments/command-arguments.ts";
-import { projectCommandOf } from "../infrastructure/command-line/arguments/tool-invocations.ts";
+import { PROJECT_REMEDY_COMMAND } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import {
   type CommandOutcome,
@@ -266,14 +266,6 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       return loadFailed({ failure: located.error });
     }
     const { repoRoot } = located.value;
-    const projectCommand = projectCommandOf({
-      path: ports.path,
-      moduleUrl: command.moduleUrl,
-      repoRoot,
-    });
-    if (projectCommand.outcome === "failed") {
-      return loadFailed({ failure: projectCommand.error });
-    }
     const recorded = await runVersionTwoRecordDebt({
       ...createRecordInput({
         ports,
@@ -282,7 +274,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         options: parsed,
       }),
       leave: parsed.leave,
-      projectCommand: projectCommand.value,
+      projectCommand: PROJECT_REMEDY_COMMAND,
     });
     if (recorded.outcome === "failed") {
       return runFailed({ failure: recorded.error, repoRoot });
@@ -297,7 +289,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         projectCommand:
           recorded.value.moved.length > 0 ||
           recorded.value.outcomes.some((outcome) => outcome.effect === "recorded")
-            ? projectCommand.value
+            ? PROJECT_REMEDY_COMMAND
             : undefined,
       },
     };
@@ -333,14 +325,6 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     if (located.outcome === "failed") {
       return loadFailed({ failure: located.error });
     }
-    const projectCommand = projectCommandOf({
-      path: ports.path,
-      moduleUrl: command.moduleUrl,
-      repoRoot: located.value.repoRoot,
-    });
-    if (projectCommand.outcome === "failed") {
-      return loadFailed({ failure: projectCommand.error });
-    }
     const settingsFile = createWrittenRepoPath(SETTINGS_FILE_NAME);
     if (settingsFile.outcome === "failed") {
       return loadFailed({ failure: settingsFile.error });
@@ -353,7 +337,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         options: parsed,
       }),
       forfeiture: parsed.forfeiture,
-      projectCommand: projectCommand.value,
+      projectCommand: PROJECT_REMEDY_COMMAND,
       settingsText: createSettingsText({
         fileText: ports.fileText,
         path: ports.path,

@@ -836,7 +836,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nclaimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nclaimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo . to put the recorded debt into effect\n",
           },
         ],
       ],
@@ -859,7 +859,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+            text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo . to put the recorded debt into effect\n",
           },
         ],
       ],
@@ -909,7 +909,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "hone-records/debt/claimed-type.json records[0] repointed to src/cart.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+            text: "hone-records/debt/claimed-type.json records[0] repointed to src/cart.ts\nrun npm exec --no -- hone project --repo . to put the recorded debt into effect\n",
           },
         ],
       ],
@@ -998,7 +998,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+          text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo . to put the recorded debt into effect\n",
         },
       ],
     ]);
@@ -1067,7 +1067,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+            text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo . to put the recorded debt into effect\n",
           },
         ],
       ],
@@ -1105,7 +1105,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+          text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo . to put the recorded debt into effect\n",
         },
       ],
     ]);
@@ -1272,7 +1272,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       writes: [
         [
           {
-            text: "load failure: projection-stale eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /install/src/hone.ts project --repo /repo and commit every file it writes\n",
+            text: "load failure: projection-stale eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run npm exec --no -- hone project --repo . and commit every file it writes\n",
           },
         ],
       ],
@@ -1535,7 +1535,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: projection-stale eslint missing packages/a/hone.eslint.mjs: that slice is not written; run node /install/src/hone.ts project --repo /repo and commit every file it writes\n",
+            text: "load failure: projection-stale eslint missing packages/a/hone.eslint.mjs: that slice is not written; run npm exec --no -- hone project --repo . and commit every file it writes\n",
           },
         ],
       ],

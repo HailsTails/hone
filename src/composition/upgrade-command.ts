@@ -125,22 +125,11 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
 };
 
 export const createUpgradeReportPointers = (
-  request: Placed,
-): Result<CheckReportPointers, LoadFailure> => {
-  const { ports, command, located } = request;
-  const commands = createCheckCommands({
-    path: ports.path,
-    moduleUrl: command.moduleUrl,
-    repoRoot: located.repoRoot,
-    arguments: { base: { kind: "none" }, forfeiture: undefined },
-  });
-  return commands.outcome === "failed"
-    ? commands
-    : {
-        outcome: "ok",
-        value: { ...commands.value, ...createReportPages({ ports, located }) },
-      };
-};
+  request: Pick<Placed, "ports" | "located">,
+): CheckReportPointers => ({
+  ...createCheckCommands({ base: { kind: "none" }, forfeiture: undefined }),
+  ...createReportPages({ ports: request.ports, located: request.located }),
+});
 
 const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection => {
   const { ports, command, located } = request;
@@ -273,16 +262,11 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     }
     const placed = { ports, command, located: located.value };
     const pointers = createUpgradeReportPointers(placed);
-    if (pointers.outcome === "failed") {
-      return loadFailed({ failure: pointers.error });
-    }
     const files = createUpgradeFiles();
     if (files.outcome === "failed") {
       return loadFailed({ failure: files.error });
     }
-    const upgraded = await runUpgrade(
-      createUpgradeInput({ ...placed, pointers: pointers.value, ...files.value }),
-    );
+    const upgraded = await runUpgrade(createUpgradeInput({ ...placed, pointers, ...files.value }));
     if (upgraded.outcome === "ok") {
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };
     }

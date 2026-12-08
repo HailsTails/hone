@@ -316,11 +316,10 @@ describe("createUpgradeInput", () => {
     const ports = { ...command, ...PORTS, recordsFolder, versionOneSettingsFile };
     const placed = { ports, command, located: { repoRoot, installRoot } };
     const pointers = createUpgradeReportPointers(placed);
-    assert(pointers.outcome === "ok");
 
     const input = createUpgradeInput({
       ...placed,
-      pointers: pointers.value,
+      pointers: pointers,
       settingsFile,
       versionOneProjectionFile,
     });
@@ -363,13 +362,10 @@ describe("createUpgradeReportPointers", () => {
 
     const pointers = createUpgradeReportPointers({
       ports: { ...command, ...PORTS },
-      command,
       located,
     });
 
-    assert(pointers.outcome === "ok");
-
-    const page = pointers.value.showPage({ target: pointers.value.symptomPage });
+    const page = pointers.showPage({ target: pointers.symptomPage });
 
     expect(page).toBe("../install/rules/typescript/symptoms.md");
   });

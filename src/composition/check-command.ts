@@ -1,11 +1,9 @@
 import type { CheckArguments } from "../application/ports/command/command-arguments.ts";
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { GitPrePushPort, PrePushScope } from "../application/ports/git-port.ts";
-import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { VersionTwoRun } from "../application/run/version-two-run.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import { runVerdictOf } from "../domain/report/report-sections.ts";
-import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { BaseRequest } from "../domain/repository/base-request.ts";
 import type { Result } from "../domain/result.ts";
 import {
@@ -17,7 +15,7 @@ import {
   parseCheckArguments,
 } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import {
-  projectCommandOf,
+  PROJECT_REMEDY_COMMAND,
   createPruneCommand,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
@@ -52,25 +50,12 @@ export type VersionTwoCheckRun = {
   readonly run: VersionTwoRun;
 };
 
-export const createCheckCommands = (request: {
-  readonly path: PathPort;
-  readonly moduleUrl: string;
-  readonly repoRoot: AbsolutePath;
-  readonly arguments: Pick<CheckArguments<string>, "forfeiture"> & { readonly base: BaseRequest };
-}): Result<CheckCommands, LoadFailure> => {
-  const { path, moduleUrl, repoRoot } = request;
-  const projectCommand = projectCommandOf({ path, moduleUrl, repoRoot });
-  if (projectCommand.outcome === "failed") {
-    return projectCommand;
-  }
-  return {
-    outcome: "ok",
-    value: {
-      projectCommand: projectCommand.value,
-      pruneCommand: createPruneCommand(request.arguments),
-    },
-  };
-};
+export const createCheckCommands = (
+  request: Pick<CheckArguments<string>, "forfeiture"> & { readonly base: BaseRequest },
+): CheckCommands => ({
+  projectCommand: PROJECT_REMEDY_COMMAND,
+  pruneCommand: createPruneCommand(request),
+});
 
 export const createReportPages = (request: {
   readonly ports: Pick<ToolPorts, "path" | "fileText">;
@@ -112,22 +97,6 @@ const locateCheck = ({
 }: CheckRequest): Result<RepositoryLocated, LoadFailure> =>
   repositoryLocatedOf({ path: ports.path, moduleUrl: command.moduleUrl, repo: parsed.repo });
 
-const createCommands = (
-  request: CheckRequest & {
-    readonly located: RepositoryLocated;
-    readonly base: BaseRequest;
-  },
-): Result<CheckCommands, CommandFailure> => {
-  const { command, ports, parsed, located } = request;
-  const commands = createCheckCommands({
-    path: ports.path,
-    moduleUrl: command.moduleUrl,
-    repoRoot: located.repoRoot,
-    arguments: { base: request.base, forfeiture: parsed.forfeiture },
-  });
-  return commands.outcome === "failed" ? loadFailed({ failure: commands.error }) : commands;
-};
-
 type LocatedCheck = CheckRequest & { readonly located: RepositoryLocated };
 
 const runLocatedCheck = async (
@@ -142,10 +111,14 @@ const runLocatedCheck = async (
   if (run.outcome === "failed") {
     return runFailed({ failure: run.error, repoRoot: located.repoRoot });
   }
-  const commands = createCommands({ ...request, base: run.value.request });
-  return commands.outcome === "failed"
-    ? commands
-    : { outcome: "ok", value: { located, commands: commands.value, run: run.value } };
+  return {
+    outcome: "ok",
+    value: {
+      located,
+      commands: createCheckCommands({ base: run.value.request, forfeiture: parsed.forfeiture }),
+      run: run.value,
+    },
+  };
 };
 
 const parseVersionTwoCheck = ({ arguments: given }: { readonly arguments: readonly string[] }) =>

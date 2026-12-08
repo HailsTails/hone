@@ -12,7 +12,6 @@ import {
   BASE_REVISION_OPTION,
   FORFEITURE_OPTION,
   REPO_OPTION,
-  type Subcommand,
   TARGET_OPTION,
 } from "./command-line.ts";
 import { PRUNE_DEBT_SUBCOMMAND } from "./subcommand-names.ts";
@@ -52,11 +51,8 @@ const mapBaseRequestToOptionWords = (request: {
   }
 };
 
-const toolInvocationOf = (
-  request: InvocationRequest & {
-    readonly subcommand: Subcommand;
-    readonly options: readonly string[];
-  },
+export const upgradeInvocationOf = (
+  request: InvocationRequest,
 ): Result<string, InstallRootUnresolvable> => {
   const entry = request.path.fromFileUrl({ url: request.moduleUrl });
   if (entry.outcome === "failed") {
@@ -74,33 +70,42 @@ const toolInvocationOf = (
     value: [
       "node",
       shellWord({ path: entry.value }),
-      request.subcommand,
+      "upgrade",
       REPO_OPTION.name,
       shellWord({ path: request.repoRoot }),
-      ...request.options,
     ].join(" "),
   };
 };
 
-export const projectCommandOf = (
-  request: InvocationRequest,
-): Result<string, InstallRootUnresolvable> =>
-  toolInvocationOf({ ...request, subcommand: "project", options: [] });
+const createRepositoryCommand = (request: {
+  readonly subcommand: "project" | typeof PRUNE_DEBT_SUBCOMMAND;
+  readonly options: readonly string[];
+}): string =>
+  [
+    "npm",
+    "exec",
+    "--no",
+    "--",
+    TOOL_IDENTITY.command,
+    request.subcommand,
+    REPO_OPTION.name,
+    ".",
+    ...request.options,
+  ].join(" ");
 
-export const upgradeInvocationOf = (
-  request: InvocationRequest,
-): Result<string, InstallRootUnresolvable> =>
-  toolInvocationOf({ ...request, subcommand: "upgrade", options: [] });
+export const PROJECT_REMEDY_COMMAND = createRepositoryCommand({
+  subcommand: "project",
+  options: [],
+});
 
 export const createPruneCommand = (request: {
   readonly base: BaseRequest;
   readonly forfeiture: ForfeitureAssessment | undefined;
 }): string =>
-  [
-    TOOL_IDENTITY.command,
-    PRUNE_DEBT_SUBCOMMAND,
-    REPO_OPTION.name,
-    ".",
-    ...mapBaseRequestToOptionWords(request),
-    ...optionWords({ name: FORFEITURE_OPTION.name, value: request.forfeiture }),
-  ].join(" ");
+  createRepositoryCommand({
+    subcommand: PRUNE_DEBT_SUBCOMMAND,
+    options: [
+      ...mapBaseRequestToOptionWords(request),
+      ...optionWords({ name: FORFEITURE_OPTION.name, value: request.forfeiture }),
+    ],
+  });
