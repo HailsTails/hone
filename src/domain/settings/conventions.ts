@@ -3,9 +3,14 @@ import { DEFAULT_TEST_FILES, type TestFiles } from "./test-files.ts";
 
 export type GeneratedFiles = { readonly files: readonly string[]; readonly outsideParty: string };
 
-export const LAYER_ROLES = ["domain", "application", "adapters", "root"] as const;
+export type LayerRole = "domain" | "application" | "adapters" | "root";
 
-export type LayerRole = (typeof LAYER_ROLES)[number];
+export const LAYER_ROLES = [
+  "domain",
+  "application",
+  "adapters",
+  "root",
+] as const satisfies readonly LayerRole[];
 
 export type Layer = {
   readonly name: string;
@@ -21,6 +26,14 @@ export type Conventions = {
 };
 
 export type ConventionKey = "generated" | "layers" | "testFiles";
+
+export const CONVENTION_KEYS = [
+  "generated",
+  "layers",
+  "testFiles",
+] as const satisfies readonly ConventionKey[];
+
+export const CONVENTIONS_READ_ONLY_WHEN_DECLARED: readonly ConventionKey[] = ["layers"];
 
 export type ConventionsReading = {
   readonly conventions: Conventions;

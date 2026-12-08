@@ -13,7 +13,11 @@ import {
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { AuthoredExamples } from "../../../domain/rule-set/authored-rule-set-types.ts";
-import { checkPieceOf, readNamedPiece, type NamedPiece } from "../../engines/named-piece.ts";
+import {
+  mapNamedPieceToCheckPiece,
+  readNamedPiece,
+  type NamedPiece,
+} from "../../engines/named-piece.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 import { parsedJson } from "../parsed-json.ts";
 import { clauseCasesSchema, sourceCaseSchema } from "./rule-set-reader.ts";
@@ -131,7 +135,10 @@ const examplesForCheck = (request: {
     ({ edition }) => edition !== undefined && !declared.includes(edition),
   );
   return unsupported === undefined
-    ? { outcome: "ok", value: { piece: checkPieceOf(request.piece), examples: selected } }
+    ? {
+        outcome: "ok",
+        value: { piece: mapNamedPieceToCheckPiece(request.piece), examples: selected },
+      }
     : malformed({
         path,
         detail: `example ${unsupported.name} selects edition ${unsupported.edition} outside the declaration`,

@@ -13,6 +13,7 @@ import type { Result } from "../../domain/result.ts";
 import type { AuthoredPieceDeclaration } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { PieceSettings } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
+import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
 import { createNamedPieceFolderSegments } from "../content-files/rule-sets/piece-folder.ts";
 import { anchorKindSchema, pieceFileSchema } from "../content-files/rule-sets/rule-set-reader.ts";
@@ -37,6 +38,7 @@ export const namedPieceImplementationSchema = z.strictObject({
 export type NamedPiece = PieceClause & {
   readonly settings: PieceSettings;
   readonly forms: Readonly<Record<string, CheckNames>>;
+  readonly conventions: readonly ConventionKey[];
   readonly declarationPath: string;
   readonly implementation: CheckNames;
   readonly exampleOwner: CheckNames;
@@ -53,6 +55,7 @@ const implementationSchema = z.strictObject({
   ...checkDeclaration,
   anchor: anchorKindSchema,
   moduleScope: namedPieceModuleScopeSchema,
+  conventions: z.array(z.enum(CONVENTION_KEYS)).default([]),
   settings: z.record(z.string(), z.json()),
   forms: z.record(z.string(), namedPieceImplementationSchema).default({}),
   editions: legacyPieceEntry.editions,
@@ -251,6 +254,7 @@ export const readNamedPiece = (
       declarations: piece.checkSettings,
       editions: piece.editions ?? owner.editions,
       forms: owner.forms,
+      conventions: owner.conventions,
       declarationPath,
       implementation,
       exampleOwner,
@@ -260,13 +264,14 @@ export const readNamedPiece = (
   };
 };
 
-export const checkPieceOf = (piece: NamedPiece): CheckPiece => ({
+export const mapNamedPieceToCheckPiece = (piece: NamedPiece): CheckPiece => ({
   anchor: piece.anchor,
   exceptions: piece.exceptions,
   pieceRoot: piece.pieceRoot,
   settings: piece.settings,
   declarations: piece.declarations,
   editions: piece.editions,
+  conventions: piece.conventions,
   forms: Object.fromEntries(
     Object.entries(piece.forms).map(([form, name]) => [form, checkAddressOfNames(name)]),
   ),

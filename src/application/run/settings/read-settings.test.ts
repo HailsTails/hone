@@ -13,6 +13,7 @@ import type {
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -27,7 +28,7 @@ import type { ListedAddress } from "../../../domain/settings/listed-address.ts";
 import type { SettingsFileFault } from "../../../domain/settings/settings-file.ts";
 import type {
   CheckPieceSource,
-  PieceClause,
+  CheckPiece,
   SettingsSources,
 } from "../../ports/settings-sources.ts";
 import type {
@@ -160,13 +161,15 @@ const createLoopsPiece = ({
 }: {
   readonly first: Edition;
   readonly second: Edition;
-}): PieceClause => ({
+}): CheckPiece => ({
   exceptions: "allowed",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-15",
   settings: { keywords: ["for", "while"] },
   declarations: {},
   editions: { declared: [first, second], default: first, latest: second },
+  forms: {},
+  conventions: [],
 });
 
 const DOCUMENT = { version: 2 };
@@ -238,7 +241,7 @@ describe("readNamedSettings and the settings document", () => {
     const settingsRead = readNamedSettings({
       settingsFormat: SETTINGS_FORMAT,
       sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
-      readPiece: () => ({ outcome: "ok", value: { ...loopsPiece, forms: {} } }),
+      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
     });
 
     expect(settingsRead).toEqual<{ readonly outcome: "ok"; readonly value: NamedSettingsReading }>({
@@ -306,7 +309,7 @@ describe("readNamedSettings and the settings document", () => {
       sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...loopsPiece, forms: {} },
+        value: loopsPiece,
       }),
     });
 
@@ -324,7 +327,7 @@ describe("readNamedSettings and the settings document", () => {
     const sources = createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT });
     const readPiece = vi.fn<CheckPieceSource>().mockReturnValue({
       outcome: "ok",
-      value: { ...loopsPiece, forms: {} },
+      value: loopsPiece,
     });
 
     readNamedSettings({ settingsFormat: SETTINGS_FORMAT, sources, readPiece });
@@ -374,7 +377,7 @@ describe("readNamedSettings and the settings document", () => {
       sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...loopsPiece, forms: {} },
+        value: loopsPiece,
       }),
     });
 
@@ -393,6 +396,74 @@ describe("readNamedSettings and the settings document", () => {
           { kind: "declared-not-read", key: "layers" },
         ],
       },
+    });
+  });
+
+  it("stops noting layers once a selected check reads them", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
+    const settingsRead = readNamedSettings({
+      settingsFormat: formatGiving({
+        outcome: "ok",
+        value: {
+          ...SETTINGS_FILE,
+          conventions: {
+            conventions: {
+              ...DEFAULT_CONVENTIONS,
+              generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
+              layers: [
+                { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
+              ],
+            },
+            declared: ["generated", "layers"],
+          },
+        },
+      }),
+      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...loopsPiece, conventions: ["layers"] },
+      }),
+    });
+
+    expect(settingsRead).toMatchObject({
+      outcome: "ok",
+      value: {
+        selection: { selected: [{ binding: { conventions: ["layers"] } }] },
+        notes: [{ kind: "declared-not-read", key: "generated" }],
+      },
+    });
+  });
+
+  it("refuses a selected check that reads layers when none are declared, naming the check and the key", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
+    const settingsRead = readNamedSettings({
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...loopsPiece, conventions: ["layers"] },
+      }),
+    });
+
+    expect(settingsRead).toEqual({
+      outcome: "failed",
+      error: { kind: "convention-undeclared", address: "loop-keyword#loops", key: "layers" },
     });
   });
 
@@ -417,7 +488,7 @@ describe("readNamedSettings and the settings document", () => {
       sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...loopsPiece, forms: {} },
+        value: loopsPiece,
       }),
     });
 
@@ -478,7 +549,7 @@ describe("readNamedSettings and the settings document", () => {
       sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...loopsPiece, forms: {} },
+        value: loopsPiece,
       }),
     });
 
@@ -508,7 +579,7 @@ describe("readNamedSettings and the settings document", () => {
       sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...loopsPiece, forms: {} },
+        value: loopsPiece,
       }),
     });
 
@@ -558,7 +629,7 @@ describe("readNamedSettings", () => {
       sources,
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...loopsPiece, forms: {} },
+        value: loopsPiece,
       }),
     });
 
@@ -618,7 +689,7 @@ describe("readNamedSettings", () => {
       settingsFormat,
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
-        value: { ...loopsPiece, forms: {} },
+        value: loopsPiece,
       }),
     });
 
@@ -726,9 +797,7 @@ describe("readNamedSettings", () => {
       const read = readNamedSettings({
         sources,
         settingsFormat,
-        readPiece: vi
-          .fn<CheckPieceSource>()
-          .mockReturnValue({ outcome: "ok", value: { ...loopsPiece, forms: {} } }),
+        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({ outcome: "ok", value: loopsPiece }),
       });
 
       assert(read.outcome === "ok");
@@ -790,7 +859,7 @@ describe("readNamedSettings", () => {
     const settingsRead = readNamedSettings({
       sources,
       settingsFormat,
-      readPiece: () => ({ outcome: "ok", value: { ...loopsPiece, forms: {} } }),
+      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
     });
 
     expect(settingsRead).toMatchObject({
@@ -859,7 +928,7 @@ describe("readNamedSettings", () => {
     const settingsRead = readNamedSettings({
       sources,
       settingsFormat,
-      readPiece: () => ({ outcome: "ok", value: { ...loopsPiece, forms: {} } }),
+      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
     });
 
     expect(settingsRead).toEqual({
@@ -902,7 +971,7 @@ describe("readNamedSettings", () => {
     };
     const readPiece = vi
       .fn<CheckPieceSource>()
-      .mockReturnValue({ outcome: "ok", value: { ...loopsPiece, forms: {} } });
+      .mockReturnValue({ outcome: "ok", value: loopsPiece });
     const settingsFormat = formatGiving({
       outcome: "ok",
       value: {

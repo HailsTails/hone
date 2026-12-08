@@ -23,6 +23,7 @@ import {
   sameRuleSet,
 } from "../../../domain/settings/check-choices.ts";
 import { settledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
+import { mapConventionReadersToSettingsOutcome } from "../../../domain/settings/convention-readers.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ListedAddress } from "../../../domain/settings/listed-address.ts";
@@ -170,7 +171,7 @@ type NamedSettingsRequest = {
   readonly settingsFormat: Pick<SettingsFileFormat, "fileOf">;
 };
 
-const selectedCheckOf = (
+const createSelectedCheck = (
   request: SourcesRequest & {
     readonly chosen: ChosenCheck;
     readonly readPiece: CheckPieceSource;
@@ -228,6 +229,7 @@ const selectedCheckOf = (
           pieceRoot: piece.value.pieceRoot,
           settings: piece.value.settings,
           forms: piece.value.forms,
+          conventions: piece.value.conventions,
           checkSettings: settled.value.clauseSettings,
           edition: settled.value.edition,
         }),
@@ -281,9 +283,17 @@ const bindNamedSettings = (
   if (choices.outcome === "failed") return choices;
   const selected = everyOk({
     entries: choices.value.checks,
-    resolve: (chosen) => selectedCheckOf({ ...request, file, chosen, settingsPath: path }),
+    resolve: (chosen) => createSelectedCheck({ ...request, file, chosen, settingsPath: path }),
   });
   if (selected.outcome === "failed") return selected;
+  const notes = mapConventionReadersToSettingsOutcome({
+    declared: file.conventions.declared,
+    readers: selected.value.flat().map(({ binding }) => ({
+      address: binding.address,
+      conventions: binding.conventions ?? [],
+    })),
+  });
+  if (notes.outcome === "failed") return notes;
   const externalCatalogues = catalogues.value.filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET);
   return {
     outcome: "ok",
@@ -298,9 +308,7 @@ const bindNamedSettings = (
       runSettings: { reportOutput: file.reportOutput, assessment: { forfeiture: file.forfeiture } },
       eslintConfigLookup: file.eslintConfigLookup,
       conventions: file.conventions.conventions,
-      notes: file.conventions.declared.flatMap((key): readonly SettingsNote[] =>
-        key === "testFiles" ? [] : [{ kind: "declared-not-read", key }],
-      ),
+      notes: notes.value,
       available: choices.value.available,
       ...(externalCatalogues.length === 0 ? {} : { externalCatalogues }),
     },

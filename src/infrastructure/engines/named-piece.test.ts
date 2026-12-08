@@ -4,7 +4,7 @@ import type { FileTextPort } from "../../application/ports/file-system/file-text
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
-import { readNamedPiece } from "./named-piece.ts";
+import { mapNamedPieceToCheckPiece, readNamedPiece, type NamedPiece } from "./named-piece.ts";
 
 const PIECE_ROOT = "/install/src/infrastructure/engines/walker/ambient-randomness/direct-call";
 const EXAMPLES_PATH =
@@ -18,7 +18,7 @@ const SUBJECT = {
 };
 
 describe("readNamedPiece", () => {
-  it("binds an audit check directly from its named declaration", () => {
+  it("binds an audit check directly from its named declaration, with the conventions it reads", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -35,8 +35,9 @@ describe("readNamedPiece", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
       value:
-        '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"ambient-randomness.ts"},"checkSettings":{"limit":{"default":3}},"editions":["1","2"]}',
+        '{"version":2,"anchor":{"kind":"file"},"conventions":["layers"],"settings":{"module":"ambient-randomness.ts"},"checkSettings":{"limit":{"default":3}},"editions":["1","2"]}',
     });
+
     const piece = readNamedPiece({
       ...SUBJECT,
       symptom: ambientRandomness.value,
@@ -63,6 +64,7 @@ describe("readNamedPiece", () => {
         implementation: { symptom: "ambient-randomness", check: "direct-call" },
         exampleOwner: { symptom: "ambient-randomness", check: "direct-call" },
         forms: {},
+        conventions: ["layers"],
       },
     });
     expect(read).toHaveBeenCalledExactlyOnceWith({ path: PIECE_PATH });
@@ -379,6 +381,50 @@ describe("readNamedPiece", () => {
         path: PIECE_PATH,
         detail: expect.stringContaining("ambient-randomness#direct-call"),
       },
+    });
+  });
+});
+
+describe("mapNamedPieceToCheckPiece", () => {
+  it("hands settings load the conventions the check reads", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
+    const names = { symptom: ambientRandomness.value, check: directCall.value };
+    const editions = {
+      declared: [firstEdition.value],
+      default: firstEdition.value,
+      latest: firstEdition.value,
+    };
+    const namedPiece: NamedPiece = {
+      anchor: { kind: "file" },
+      exceptions: "allowed",
+      pieceRoot: PIECE_ROOT,
+      settings: { module: "ambient-randomness.ts" },
+      declarations: {},
+      editions,
+      forms: {},
+      conventions: ["layers"],
+      declarationPath: PIECE_PATH,
+      implementation: names,
+      exampleOwner: names,
+      examplesPath: EXAMPLES_PATH,
+    };
+
+    const piece = mapNamedPieceToCheckPiece(namedPiece);
+
+    expect(piece).toEqual({
+      anchor: { kind: "file" },
+      exceptions: "allowed",
+      pieceRoot: PIECE_ROOT,
+      settings: { module: "ambient-randomness.ts" },
+      declarations: {},
+      editions,
+      forms: {},
+      conventions: ["layers"],
     });
   });
 });

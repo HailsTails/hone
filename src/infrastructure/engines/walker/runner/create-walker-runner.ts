@@ -13,6 +13,7 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import type { Layer } from "../../../../domain/settings/conventions.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
 import type {
@@ -119,16 +120,18 @@ type PreparedPieces = {
   readonly escapes: readonly DirectiveEscape[];
 };
 
-const preparedPieces = (request: {
+const preparePieces = (request: {
   readonly ports: WalkerPorts;
   readonly bindings: readonly CheckBinding[];
   readonly repository: WalkerRepository;
+  readonly layers: readonly Layer[];
 }): Promise<Outcome<PreparedPieces>> => {
   const settled = settledBindings({ bindings: request.bindings, path: request.ports.path });
   if (settled.outcome === "failed") return Promise.resolve(settled);
   return prepareWalkerPieces({
     selected: settled.value.selected,
     repository: request.repository,
+    layers: request.layers,
     syntaxApi: request.ports.parse.syntaxApi,
     modules: request.ports.modules,
   }).then((pieces) =>
@@ -263,19 +266,22 @@ const runOverRepository = (request: {
     }),
     testFiles: request.run.testFiles,
   };
-  return preparedPieces({ ports: request.ports, bindings: request.run.bindings, repository }).then(
-    (prepared) => {
-      if (prepared.outcome === "failed") return prepared;
-      return walkedReport({
-        ports: request.ports,
-        prepared: prepared.value,
-        bindings: request.run.bindings,
-        files: request.run.trackedPaths.map((file) =>
-          repositoryFile({ ports: request.ports, repoRoot: request.run.repoRoot, file }),
-        ),
-      });
-    },
-  );
+  return preparePieces({
+    ports: request.ports,
+    bindings: request.run.bindings,
+    repository,
+    layers: request.run.layers,
+  }).then((prepared) => {
+    if (prepared.outcome === "failed") return prepared;
+    return walkedReport({
+      ports: request.ports,
+      prepared: prepared.value,
+      bindings: request.run.bindings,
+      files: request.run.trackedPaths.map((file) =>
+        repositoryFile({ ports: request.ports, repoRoot: request.run.repoRoot, file }),
+      ),
+    });
+  });
 };
 
 const caseFile = (request: { readonly sourceCase: SourceCase }): WalkerFile => ({
@@ -283,7 +289,7 @@ const caseFile = (request: { readonly sourceCase: SourceCase }): WalkerFile => (
   readText: () => ({ outcome: "ok", value: request.sourceCase.source }),
 });
 
-const caseVerdict = (request: {
+const createCaseVerdict = (request: {
   readonly ports: WalkerPorts;
   readonly binding: CheckBinding;
   readonly sourceCase: SourceCase;
@@ -297,27 +303,30 @@ const caseVerdict = (request: {
     }),
     testFiles: DEFAULT_TEST_FILES,
   };
-  return preparedPieces({ ports: request.ports, bindings: [request.binding], repository }).then(
-    (prepared) => {
-      if (prepared.outcome === "failed") return prepared;
-      const report = walkedReport({
-        ports: request.ports,
-        prepared: prepared.value,
-        bindings: [request.binding],
-        files: [caseFile(request)],
-      });
-      if (report.outcome === "failed") return report;
-      return {
-        outcome: "ok",
-        value: [
-          {
-            caseName: request.sourceCase.name,
-            flaggedLines: [...new Set(report.value.hits.map((hit) => hit.anchor.line))],
-          },
-        ],
-      };
-    },
-  );
+  return preparePieces({
+    ports: request.ports,
+    bindings: [request.binding],
+    repository,
+    layers: [],
+  }).then((prepared) => {
+    if (prepared.outcome === "failed") return prepared;
+    const report = walkedReport({
+      ports: request.ports,
+      prepared: prepared.value,
+      bindings: [request.binding],
+      files: [caseFile(request)],
+    });
+    if (report.outcome === "failed") return report;
+    return {
+      outcome: "ok",
+      value: [
+        {
+          caseName: request.sourceCase.name,
+          flaggedLines: [...new Set(report.value.hits.map((hit) => hit.anchor.line))],
+        },
+      ],
+    };
+  });
 };
 
 const conformCases = (request: {
@@ -330,7 +339,7 @@ const conformCases = (request: {
       pending.then((collected) =>
         collected.outcome === "failed"
           ? collected
-          : caseVerdict({ ports: request.ports, binding: request.binding, sourceCase }).then(
+          : createCaseVerdict({ ports: request.ports, binding: request.binding, sourceCase }).then(
               (next) => gatheredOutcomes({ outcomes: [collected, next] }),
             ),
       ),
