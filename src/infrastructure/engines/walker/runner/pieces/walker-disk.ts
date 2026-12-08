@@ -10,8 +10,8 @@ export const portsDisk = (request: {
   readonly fileText: FileTextPort;
 }): WalkerDisk => ({
   root: request.root.split("\\").join("/"),
-  kindAt: ({ path }) => request.entryKind.kindOf({ path }),
-  textAt: ({ path }) => {
+  readKind: ({ path }) => request.entryKind.kindOf({ path }),
+  readText: ({ path }) => {
     const text = request.fileText.read({ path });
     return text.outcome === "failed"
       ? { outcome: "failed", error: { detail: text.error.detail } }
@@ -37,13 +37,13 @@ export const textsDisk = (request: {
   ]);
   return {
     root: request.root,
-    kindAt: ({ path }) => {
+    readKind: ({ path }) => {
       if (files.has(path)) {
         return "file";
       }
       return folders.has(path) ? "directory" : "absent";
     },
-    textAt: ({ path }) => {
+    readText: ({ path }) => {
       const text = files.get(path);
       return text === undefined
         ? { outcome: "failed", error: { detail: `${path} is not a file` } }

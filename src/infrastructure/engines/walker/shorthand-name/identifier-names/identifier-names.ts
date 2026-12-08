@@ -81,7 +81,7 @@ type NameSource = {
   readonly bindings: readonly CheckBinding[];
   readonly syntaxApi: SyntaxApi;
   readonly sourceFile: SyntaxTree;
-  readonly anchorAt: (request: { readonly position: number }) => Anchor;
+  readonly createAnchor: (request: { readonly position: number }) => Anchor;
 };
 
 const mapNameToBan = (request: { readonly name: string }): "shorthand" | "filler" | "ok" => {
@@ -112,7 +112,7 @@ const createNameHits = (
 ): readonly DeclarationHit[] => {
   if (request.name.startsWith("_") || mapNameToBan(request) === "ok") return [];
   const snippet = sourceSnippetAt({ source: request.sourceFile.text, position: request.position });
-  const anchor = request.anchorAt({ position: request.position });
+  const anchor = request.createAnchor({ position: request.position });
   return request.bindings.map((binding) => ({
     owner: request.owner,
     hit: { check: binding.address, anchor, snippet },
@@ -124,7 +124,7 @@ const createNameObservers = (request: NameSource): SourceObservers => {
   const owners: number[] = [];
   const hits: DeclarationHit[] = [];
   return {
-    enter: ({ node }) => {
+    readNode: ({ node }) => {
       const declared = mapNodeToDeclaredName({ syntaxApi, node });
       if (declared.role === "unnamed") return;
       const start = node.getStart(sourceFile);
@@ -141,10 +141,10 @@ const createNameObservers = (request: NameSource): SourceObservers => {
         }),
       );
     },
-    leave: ({ node }) => {
+    readNodeEnd: ({ node }) => {
       if (syntaxApi.isVariableDeclaration(node) || syntaxApi.isParameter(node)) owners.pop();
     },
-    finish: () => [...hits].sort((left, right) => left.owner - right.owner).map(({ hit }) => hit),
+    readHits: () => [...hits].sort((left, right) => left.owner - right.owner).map(({ hit }) => hit),
   };
 };
 
@@ -159,22 +159,22 @@ const createPreparedFileCheck = (request: {
         outcome: "ok",
         value: {
           kind: "syntax",
-          begin: ({ sourceFile, anchorAt }) =>
+          createObservers: ({ sourceFile, createAnchor }) =>
             createNameObservers({
               bindings: request.bindings,
               syntaxApi: request.syntaxApi,
               sourceFile,
-              anchorAt,
+              createAnchor,
             }),
         },
       };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => ({
+  createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => createPreparedFileCheck({ bindings, syntaxApi, file }),
-      finish: () => ({ outcome: "ok", value: [] }),
+      createFileCheck: ({ file }) => createPreparedFileCheck({ bindings, syntaxApi, file }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

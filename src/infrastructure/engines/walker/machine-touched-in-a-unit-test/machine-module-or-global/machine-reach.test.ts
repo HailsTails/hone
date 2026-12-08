@@ -34,11 +34,11 @@ describe("machine reach in a unit test", () => {
     };
     const source =
       'import { Client } from "pg";\nimport { Pool } from "pg/lib";\nimport { pgTable } from "pgx";';
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [binding],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       },
@@ -96,11 +96,11 @@ describe("machine reach in a unit test", () => {
       edition: FIRST_EDITION,
       settings: { module: "machine-reach.ts" },
     };
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [binding],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["slow"] },
       },
@@ -108,7 +108,7 @@ describe("machine reach in a unit test", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const prepareFile = prepared.value.prepareFile({
+    const prepareFile = prepared.value.createFileCheck({
       file,
       readText: () => ({ outcome: "ok", value: 'import { readFileSync } from "node:fs";' }),
     });
@@ -129,11 +129,11 @@ describe("machine reach in a unit test", () => {
       settings: { module: "machine-reach.ts" },
     };
 
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [binding],
       repository: {
         files: [],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       },

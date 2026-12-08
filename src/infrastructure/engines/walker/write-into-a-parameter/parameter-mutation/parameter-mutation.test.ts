@@ -52,11 +52,11 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -69,7 +69,7 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const admitted = prepared.value.prepareFile({ file, readText });
+    const admitted = prepared.value.createFileCheck({ file, readText });
 
     expect(admitted).toMatchObject({ outcome: "ok", value: { kind: "syntax" } });
     expect(readText).not.toHaveBeenCalled();
@@ -84,11 +84,11 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -101,7 +101,7 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const excluded = prepared.value.prepareFile({ file, readText });
+    const excluded = prepared.value.createFileCheck({ file, readText });
 
     expect(excluded).toEqual({ outcome: "ok", value: { kind: "skipped" } });
     expect(readText).not.toHaveBeenCalled();
@@ -115,11 +115,11 @@ describe("CD44 existing parameter mutation capability", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const source = "function f(first = (later.x = 1), { later }) { later.y = 2; }";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [clause],
       repository: {
         files: [filePath.value],
-        exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -164,7 +164,7 @@ describe("CD44 existing parameter mutation capability", () => {
       },
     ]);
 
-    const finished = prepared.value.finish();
+    const finished = prepared.value.readHits();
 
     expect(finished).toEqual({ outcome: "ok", value: [] });
   });
@@ -178,11 +178,11 @@ describe("CD44 existing parameter mutation capability", () => {
     const source =
       "function f(outer) { const inner = (local) => { outer.x = 1; local.y = 2; }; outer.z = 3; local.z = 4; }";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [clause],
       repository: {
         files: [filePath.value],
-        exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -243,11 +243,11 @@ describe("CD44 existing parameter mutation capability", () => {
     const source =
       "function f({ key: { input } }, [, item, ...rest]) { input.x = 1; item.push(1); rest.sort(); key.x = 2; }";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [clause],
       repository: {
         files: [filePath.value],
-        exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -307,11 +307,11 @@ describe("CD44 existing parameter mutation capability", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const source = "function f(input) { input.deep[0].x = 1; delete input.deep[0].x; }";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [clause],
       repository: {
         files: [filePath.value],
-        exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -366,11 +366,11 @@ describe("CD44 existing parameter mutation capability", () => {
     const source =
       "function f(input) { input = other; input.x += 1; input.x++; delete input; input['push'](1); input.set('k', 1); const copy = input; copy.x = 2; (input).x = 3; }";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [clause],
       repository: {
         files: [filePath.value],
-        exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -412,11 +412,11 @@ describe("CD44 existing parameter mutation capability", () => {
     const source =
       "function f(input) { input.a = 1; }\n01234567890123456789012345678901234567890123456789012345678901234567890123456789";
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [clause],
       repository: {
         files: [filePath.value],
-        exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],

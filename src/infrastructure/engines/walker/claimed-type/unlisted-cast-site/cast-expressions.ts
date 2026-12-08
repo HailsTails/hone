@@ -43,7 +43,7 @@ const mapNodeToCast = (request: {
   readonly node: SyntaxNode;
   readonly sourceFile: SyntaxTree;
   readonly syntaxApi: SyntaxApi;
-  readonly anchorAt: (request: { readonly position: number }) => Anchor;
+  readonly createAnchor: (request: { readonly position: number }) => Anchor;
 }): Cast | undefined => {
   const { node, sourceFile, syntaxApi } = request;
   const assertion = assertionOf({ node, syntaxApi });
@@ -57,7 +57,7 @@ const mapNodeToCast = (request: {
   const position = node.getStart(sourceFile);
   return {
     hit: {
-      anchor: request.anchorAt({ position }),
+      anchor: request.createAnchor({ position }),
       snippet: reportedSnippet({ shape, snippet: castSnippetAt({ sourceFile, position }) }),
       target: mapTypeNodeToTargetText({ typeNode: assertion.type, sourceFile, syntaxApi }),
     },
@@ -94,10 +94,10 @@ const mapCastToPieceHits = (request: {
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, syntaxApi }) => ({
+  createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (sourceEligibility({ file }) === "excluded") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
@@ -105,24 +105,24 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile, anchorAt }) => {
+            createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
               const absorbed = new Set<SyntaxNode>();
               return {
-                enter: ({ node }) => {
-                  const cast = mapNodeToCast({ node, sourceFile, syntaxApi, anchorAt });
+                readNode: ({ node }) => {
+                  const cast = mapNodeToCast({ node, sourceFile, syntaxApi, createAnchor });
                   if (cast === undefined) return;
                   if (cast.unknownHalf !== undefined) absorbed.add(cast.unknownHalf);
                   const absorbing: Absorbing = absorbed.has(node) ? "absorbed" : "own-cast";
                   hits.push(...mapCastToPieceHits({ bindings, cast, absorbing }));
                 },
-                finish: () => hits,
+                readHits: () => hits,
               };
             },
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

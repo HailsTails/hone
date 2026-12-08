@@ -9,6 +9,8 @@ import {
 } from "../../runner/pieces/dependency-files.ts";
 import type { WalkerFile, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
+type Floating = "floating" | "fixed";
+
 type Version = { readonly anchor: Anchor; readonly snippet: string };
 type Versions = Result<readonly Version[] | undefined, PieceFailure>;
 
@@ -21,49 +23,56 @@ const DOCKER_DIGEST = /@sha256:[\da-f]{64}$/i;
 const WORKFLOW_VERSION =
   /^\s*(?:-\s+)?(uses|(?:node|python|go|ruby|java|dotnet|bun|pnpm)-version)\s*:\s*(\S.*?)\s*$/;
 
-const floatingSpecifier = (text: string): boolean => {
+const mapSpecifierToFloating = (text: string): Floating => {
   const specifier = text.trim();
-  if (LOCAL_SPECIFIER.test(specifier) || GIT_COMMIT.test(specifier)) return false;
+  if (LOCAL_SPECIFIER.test(specifier) || GIT_COMMIT.test(specifier)) return "fixed";
   const version = specifier.startsWith("npm:")
     ? specifier.slice(specifier.lastIndexOf("@") + 1)
     : specifier;
-  return !EXACT_VERSION.test(version);
+  return EXACT_VERSION.test(version) ? "fixed" : "floating";
 };
 
-const floatingWorkflowVersion = (line: string): boolean => {
+const mapWorkflowLineToFloating = (line: string): Floating => {
   const match = WORKFLOW_VERSION.exec(line.replace(/\s+#.*$/, ""));
-  const value = match?.[2]?.replace(/^(?:'|")|(?:'|")$/g, "");
-  if (value === undefined || value.includes("${{")) return false;
-  return match?.[1] === "uses"
-    ? !value.startsWith("./") && !ACTION_COMMIT.test(value) && !DOCKER_DIGEST.test(value)
-    : !EXACT_VERSION.test(value);
+  const versionText = match?.[2]?.replace(/^(?:'|")|(?:'|")$/g, "");
+  if (versionText === undefined || versionText.includes("${{")) return "fixed";
+  const isFloating =
+    match?.[1] === "uses"
+      ? !versionText.startsWith("./") &&
+        !ACTION_COMMIT.test(versionText) &&
+        !DOCKER_DIGEST.test(versionText)
+      : !EXACT_VERSION.test(versionText);
+  return isFloating ? "floating" : "fixed";
 };
 
-const manifestVersionsOf = (file: WalkerFile): Versions => {
+const mapManifestToFloatingVersions = (file: WalkerFile): Versions => {
   const manifest = locatedPackageManifestOf(file);
   if (manifest.outcome === "failed") return manifest;
-  const { value } = manifest;
-  if (value === undefined) return { outcome: "ok", value: undefined };
+  const { value: packageManifest } = manifest;
+  if (packageManifest === undefined) return { outcome: "ok", value: undefined };
   const sections =
-    value.get("private")?.value === true
+    packageManifest.get("private")?.value === true
       ? ["dependencies", "devDependencies", "optionalDependencies"]
       : ["devDependencies"];
   const floating = sections.flatMap((section) =>
-    Array.from(value.get(section)?.fields.values() ?? []).filter(
-      ({ value: version }) => typeof version === "string" && floatingSpecifier(version),
+    Array.from(packageManifest.get(section)?.fields.values() ?? []).filter(
+      ({ value: version }) =>
+        typeof version === "string" && mapSpecifierToFloating(version) === "floating",
     ),
   );
-  const packageManager = value.get("packageManager");
+  const packageManager = packageManifest.get("packageManager");
   if (
     typeof packageManager?.value === "string" &&
-    floatingSpecifier(packageManager.value.slice(packageManager.value.lastIndexOf("@") + 1))
+    mapSpecifierToFloating(
+      packageManager.value.slice(packageManager.value.lastIndexOf("@") + 1),
+    ) === "floating"
   ) {
     floating.push(packageManager);
   }
   return { outcome: "ok", value: floating };
 };
 
-const workflowVersionsOf = (file: WalkerFile): Versions => {
+const mapWorkflowToFloatingVersions = (file: WalkerFile): Versions => {
   const source = dependencySourceOf({ ...file, accepts: WORKFLOW });
   return source.outcome === "failed"
     ? source
@@ -72,7 +81,7 @@ const workflowVersionsOf = (file: WalkerFile): Versions => {
         value: source.value
           ?.split(/\r?\n/)
           .flatMap((line, index) =>
-            floatingWorkflowVersion(line)
+            mapWorkflowLineToFloating(line) === "floating"
               ? [{ anchor: { line: index + 1, column: 0 }, snippet: line.trim() }]
               : [],
           ),
@@ -80,13 +89,13 @@ const workflowVersionsOf = (file: WalkerFile): Versions => {
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings }) => ({
+  createCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
-      prepareFile: (file) => {
+      createFileCheck: (file) => {
         const versions = PACKAGE_MANIFEST.test(file.file)
-          ? manifestVersionsOf(file)
-          : workflowVersionsOf(file);
+          ? mapManifestToFloatingVersions(file)
+          : mapWorkflowToFloatingVersions(file);
         if (versions.outcome === "failed") return versions;
         if (versions.value === undefined) return { outcome: "ok", value: { kind: "skipped" } };
         const hits = versions.value.flatMap(({ anchor, snippet }) =>
@@ -94,7 +103,7 @@ export const check: WalkerPiece = {
         );
         return { outcome: "ok", value: { kind: "complete", hits } };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

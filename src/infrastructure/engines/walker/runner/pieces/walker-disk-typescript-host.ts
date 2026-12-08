@@ -14,10 +14,10 @@ export const mapWalkerDiskToTypeScriptHost = (request: {
   readonly disk: WalkerDisk;
 }): TypeScriptHost => ({
   useCaseSensitiveFileNames: request.syntaxApi.sys.useCaseSensitiveFileNames,
-  fileExists: (path) => request.disk.kindAt({ path }) === "file",
-  directoryExists: (path) => request.disk.kindAt({ path }) === "directory",
+  fileExists: (path) => request.disk.readKind({ path }) === "file",
+  directoryExists: (path) => request.disk.readKind({ path }) === "directory",
   readFile: (path) => {
-    const text = request.disk.textAt({ path });
+    const text = request.disk.readText({ path });
     return text.outcome === "ok" ? text.value : undefined;
   },
   readDirectory: () => [],

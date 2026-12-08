@@ -31,10 +31,10 @@ const mapLineToSpawnPlacement = (request: {
     : "outside-code";
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository }) => ({
+  createCheck: ({ bindings, repository }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
@@ -42,7 +42,7 @@ export const check: WalkerPiece = {
           outcome: "ok",
           value: {
             kind: "code-lines",
-            finish: ({ codeLines }) =>
+            mapCodeLinesToHits: ({ codeLines }) =>
               codeLines.flatMap((line, index) => {
                 if (mapLineToSpawnPlacement({ line }) === "outside-code") return [];
                 const span = codeLines.slice(index, index + 8).map((nearby) => nearby.code);
@@ -60,7 +60,7 @@ export const check: WalkerPiece = {
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

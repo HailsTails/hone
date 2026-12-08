@@ -39,11 +39,11 @@ describe("process globals", () => {
   ])("reports process under its canonical name in %s", (source) => {
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -83,11 +83,11 @@ describe("process globals", () => {
       'const require = injectedLoader;\nconst process = require("node:process");\nprocess.env.MODE;';
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -120,11 +120,11 @@ describe("process globals", () => {
       'import process from "node:process";\nimport * as console from "console";\nprocess.env.MODE;\nconsole.log("ready");';
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -169,11 +169,11 @@ describe("process globals", () => {
     const source = "process.env.MODE;\nprocess['argv'];";
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -220,11 +220,11 @@ describe("process globals", () => {
     const source = "process.exit(1);\nprocess.on('exit', finish);";
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -271,11 +271,11 @@ describe("process globals", () => {
     const source = "console.log('ready');\nconst runtime = globalThis;";
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -323,11 +323,11 @@ describe("process globals", () => {
       "const read = (process: Runtime) => process.env;\nconst notify = ({ console }: Runtime) => console.log('ready');\nprovided.process.env;\nprovided.globalThis;\ntype Runtime = typeof globalThis;";
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -359,11 +359,11 @@ describe("process globals", () => {
     const source = "const { env: environment } = process;\nenvironment.MODE;";
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -396,11 +396,11 @@ describe("process globals", () => {
       'import { console } from "./ports.ts";\nconsole.log("ready");\nfunction run() { const process = ports.process; return process.env.MODE; }\nfunction read() { const globalThis = ports.global; return { globalThis }; }';
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -433,11 +433,11 @@ describe("process globals", () => {
     const source = "const roots = { globalThis };\nprocess.env.MODE = 'test';";
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -473,11 +473,11 @@ describe("process globals", () => {
       'export {};\ndeclare const process: Runtime;\ndeclare global { var console: Console; }\nprocess.env.MODE;\nconsole.log("ready");';
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -525,11 +525,11 @@ describe("browser dialog calls by edition", () => {
   it("keeps unbound browser dialogs outside edition one", () => {
     const bindings = [{ ...BINDING, edition: FIRST_EDITION }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -562,11 +562,11 @@ describe("browser dialog calls by edition", () => {
     assert(secondEdition.outcome === "ok");
     const bindings = [{ ...BINDING, edition: secondEdition.value }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -620,11 +620,11 @@ describe("browser dialog calls by edition", () => {
       'notifier.confirm("a");\nthis.alert("b");\nwindow.open(url);\nwindow[name]("c");';
     const bindings = [{ ...BINDING, edition: secondEdition.value }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -663,11 +663,11 @@ describe("browser dialog calls by edition", () => {
     const source = "alert('check');\nconsole.log('ready');";
     const bindings = [BINDING, later];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],
@@ -716,11 +716,11 @@ describe("browser dialog calls by edition", () => {
       'import { alert } from "./notifications.ts";\nalert("a");\nconst confirm = (text: string) => true;\nconfirm("b");\nconst request = (window: DialogPort) => window.prompt("c");';
     const bindings = [{ ...BINDING, edition: secondEdition.value }];
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: bindings,
       repository: {
         files: [SOURCE_FILE],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["test", "spec"],

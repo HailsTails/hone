@@ -19,8 +19,8 @@ export type SelectedWalkerBinding = {
 };
 
 export type LoadedPreparedWalkerCheck = {
-  readonly prepareFile: (request: WalkerFile) => unknown;
-  readonly finish: () => unknown;
+  readonly createFileCheck: (request: WalkerFile) => unknown;
+  readonly readHits: () => unknown;
 };
 
 export type PreparedWalkerPiece = {
@@ -57,12 +57,12 @@ const preparationCallSchema = z.function({
 });
 
 const registeredWalkerPieceModuleSchema = z.object({
-  check: z.object({ prepare: preparationCallSchema }),
+  check: z.object({ createCheck: preparationCallSchema }),
 });
 
 const loadedPreparedWalkerCheckSchema = z.object({
-  prepareFile: z.function({ input: [z.unknown()], output: z.unknown() }),
-  finish: z.function({ input: [], output: z.unknown() }),
+  createFileCheck: z.function({ input: [z.unknown()], output: z.unknown() }),
+  readHits: z.function({ input: [], output: z.unknown() }),
 });
 
 const walkerPreparationResultSchema = runnerResultSchema({
@@ -166,7 +166,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
   }
   try {
     return mapReturnedToPreparedPiece({
-      returned: parsed.data.check.prepare({
+      returned: parsed.data.check.createCheck({
         bindings: request.bindings,
         repository: request.repository,
         syntaxApi: request.syntaxApi,

@@ -64,25 +64,25 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -111,24 +111,24 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
-    const finished = prepared.value.finish();
+    const finished = prepared.value.readHits();
 
     expect(hits).toEqual([
       { check: ADDRESS, anchor: { line: 3, column: 0 }, snippet: "default: first;" },
@@ -164,25 +164,25 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "default: final; }", code: "default: final; }" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -219,25 +219,25 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "default: still observed; }", code: "default: still observed; }" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -260,25 +260,25 @@ describe("CD-8 switch default arms on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -301,25 +301,25 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -336,25 +336,25 @@ describe("CD-8 switch default arms on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -371,25 +371,25 @@ describe("CD-8 switch default arms on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -406,25 +406,25 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -449,25 +449,25 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -496,25 +496,25 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -533,27 +533,42 @@ describe("CD-8 switch default arms on code text", () => {
     {
       name: "nested root-only directory",
       fileName: "src/vendor/state.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "TSX source",
       fileName: "src/state.tsx",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "test source",
       fileName: "src/state.test.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "declaration source",
       fileName: "src/state.d.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "physical script",
       fileName: "scripts/state.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "non-TypeScript candidate",
@@ -568,11 +583,11 @@ describe("CD-8 switch default arms on code text", () => {
       const file = repoPathSchema.parse(fileName);
       const readText = vi.fn<WalkerFile["readText"]>();
       assert(loadedParsePort.outcome === "ok");
-      const prepared = check.prepare({
+      const prepared = check.createCheck({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [file],
-          exists: vi.fn().mockReturnValue("present"),
+          readPresence: vi.fn().mockReturnValue("present"),
           disk: EMPTY_DISK,
           testFiles: TEST_FILES,
         },
@@ -580,7 +595,7 @@ describe("CD-8 switch default arms on code text", () => {
       });
       assert(prepared.outcome === "ok");
 
-      const selected = prepared.value.prepareFile({ file, readText });
+      const selected = prepared.value.createFileCheck({ file, readText });
 
       expect(selected).toEqual(expected);
       expect(readText).not.toHaveBeenCalled();

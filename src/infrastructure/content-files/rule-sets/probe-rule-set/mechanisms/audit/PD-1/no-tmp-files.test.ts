@@ -46,11 +46,11 @@ describe("probe PD-1 no-tmp-files path check", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const file = repoPathSchema.parse("src/scratch.tmp.ts");
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [clause],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -62,7 +62,7 @@ describe("probe PD-1 no-tmp-files path check", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const prepareFile = prepared.value.prepareFile({ file, readText: vi.fn() });
+    const prepareFile = prepared.value.createFileCheck({ file, readText: vi.fn() });
 
     expect(prepareFile).toEqual({
       outcome: "ok",
@@ -79,11 +79,11 @@ describe("probe PD-1 no-tmp-files path check", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const file = repoPathSchema.parse("src/kept.ts");
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [clause],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -95,7 +95,7 @@ describe("probe PD-1 no-tmp-files path check", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const prepareFile = prepared.value.prepareFile({ file, readText: vi.fn() });
+    const prepareFile = prepared.value.createFileCheck({ file, readText: vi.fn() });
 
     expect(prepareFile).toEqual({
       outcome: "ok",

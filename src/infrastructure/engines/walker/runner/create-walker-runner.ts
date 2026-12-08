@@ -193,7 +193,7 @@ const finishedPiece = (request: {
 }): Outcome<readonly CheckHit[]> => {
   const pieceRoot = request.piece.bindings[0]?.pieceRoot ?? request.piece.modulePath;
   try {
-    const parsed = finishedHitsSchema.safeParse(request.piece.check.finish());
+    const parsed = finishedHitsSchema.safeParse(request.piece.check.readHits());
     if (!parsed.success) return pieceInvalid({ pieceRoot, detail: parsed.error.message });
     return parsed.data;
   } catch (thrown) {
@@ -256,7 +256,7 @@ const runOverRepository = (request: {
 }): Promise<Outcome<WalkerRunReport>> => {
   const repository: WalkerRepository = {
     files: request.run.trackedPaths,
-    exists: ({ file }) =>
+    readPresence: ({ file }) =>
       request.ports.fileText.exists({
         path: request.ports.path.join({ segments: [request.run.repoRoot, file] }),
       }),
@@ -301,7 +301,7 @@ const createCaseVerdict = (request: {
 }): Promise<Outcome<readonly CaseVerdict[]>> => {
   const repository: WalkerRepository = {
     files: [request.sourceCase.fileName],
-    exists: ({ file }) => (file === request.sourceCase.fileName ? "present" : "absent"),
+    readPresence: ({ file }) => (file === request.sourceCase.fileName ? "present" : "absent"),
     disk: textsDisk({
       root: CASE_ROOT,
       texts: { [request.sourceCase.fileName]: request.sourceCase.source },

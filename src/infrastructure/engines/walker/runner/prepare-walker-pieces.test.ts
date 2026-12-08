@@ -30,7 +30,7 @@ const loadedParsePort = await loadParsePort({
 });
 
 const REPOSITORY = {
-  exists: () => "present",
+  readPresence: () => "present",
   disk: textsDisk({ root: "/repo", texts: {} }),
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 } satisfies Omit<WalkerRepository, "files">;
@@ -66,11 +66,11 @@ const THIRD_CLAUSE = {
 } satisfies Omit<CheckBinding, "edition">;
 
 const preparedCheck = (): PreparedWalkerCheck => ({
-  prepareFile: vi.fn<PreparedWalkerCheck["prepareFile"]>().mockReturnValue({
+  createFileCheck: vi.fn<PreparedWalkerCheck["createFileCheck"]>().mockReturnValue({
     outcome: "ok",
     value: { kind: "skipped" },
   }),
-  finish: vi.fn<PreparedWalkerCheck["finish"]>().mockReturnValue({
+  readHits: vi.fn<PreparedWalkerCheck["readHits"]>().mockReturnValue({
     outcome: "ok",
     value: [],
   }),
@@ -101,11 +101,11 @@ describe("prepareWalkerPieces", () => {
     assert(loadedParsePort.outcome === "ok");
     const firstCheck = preparedCheck();
     const secondCheck = preparedCheck();
-    const firstPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+    const firstPreparation = vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
       outcome: "ok",
       value: firstCheck,
     });
-    const secondPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+    const secondPreparation = vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
       outcome: "ok",
       value: secondCheck,
     });
@@ -113,11 +113,11 @@ describe("prepareWalkerPieces", () => {
       .fn<ModuleLoaderPort["load"]>()
       .mockResolvedValueOnce({
         outcome: "ok",
-        value: { check: { prepare: firstPreparation } },
+        value: { check: { createCheck: firstPreparation } },
       })
       .mockResolvedValueOnce({
         outcome: "ok",
-        value: { check: { prepare: secondPreparation } },
+        value: { check: { createCheck: secondPreparation } },
       });
 
     const preparation = await prepareWalkerPieces({
@@ -139,16 +139,16 @@ describe("prepareWalkerPieces", () => {
           modulePath: FIRST_MODULE,
           bindings: [firstClause, thirdClause],
           check: {
-            prepareFile: expect.any(Function),
-            finish: expect.any(Function),
+            createFileCheck: expect.any(Function),
+            readHits: expect.any(Function),
           },
         },
         {
           modulePath: SECOND_MODULE,
           bindings: [secondClause],
           check: {
-            prepareFile: expect.any(Function),
-            finish: expect.any(Function),
+            createFileCheck: expect.any(Function),
+            readHits: expect.any(Function),
           },
         },
       ],
@@ -167,11 +167,11 @@ describe("prepareWalkerPieces", () => {
     assert(loadedParsePort.outcome === "ok");
     const firstCheck = preparedCheck();
     const secondCheck = preparedCheck();
-    const firstPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+    const firstPreparation = vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
       outcome: "ok",
       value: firstCheck,
     });
-    const secondPreparation = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+    const secondPreparation = vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
       outcome: "ok",
       value: secondCheck,
     });
@@ -179,11 +179,11 @@ describe("prepareWalkerPieces", () => {
       .fn<ModuleLoaderPort["load"]>()
       .mockResolvedValueOnce({
         outcome: "ok",
-        value: { check: { prepare: firstPreparation } },
+        value: { check: { createCheck: firstPreparation } },
       })
       .mockResolvedValueOnce({
         outcome: "ok",
-        value: { check: { prepare: secondPreparation } },
+        value: { check: { createCheck: secondPreparation } },
       });
 
     const preparation = await prepareWalkerPieces({
@@ -218,20 +218,20 @@ describe("prepareWalkerPieces", () => {
     const thirdClause: CheckBinding = { ...THIRD_CLAUSE, edition: firstEdition.value };
     assert(loadedParsePort.outcome === "ok");
     const firstPreparation = vi
-      .fn<WalkerPiece["prepare"]>()
+      .fn<WalkerPiece["createCheck"]>()
       .mockReturnValue({ outcome: "ok", value: preparedCheck() });
     const secondPreparation = vi
-      .fn<WalkerPiece["prepare"]>()
+      .fn<WalkerPiece["createCheck"]>()
       .mockReturnValue({ outcome: "ok", value: preparedCheck() });
     const load = vi
       .fn<ModuleLoaderPort["load"]>()
       .mockResolvedValueOnce({
         outcome: "ok",
-        value: { check: { prepare: firstPreparation } },
+        value: { check: { createCheck: firstPreparation } },
       })
       .mockResolvedValueOnce({
         outcome: "ok",
-        value: { check: { prepare: secondPreparation } },
+        value: { check: { createCheck: secondPreparation } },
       });
 
     const preparation = await prepareWalkerPieces({
@@ -310,7 +310,7 @@ describe("prepareWalkerPieces", () => {
     { name: "missing check export", namespace: {} },
     {
       name: "non-callable preparation",
-      namespace: { check: { prepare: "prepare" } },
+      namespace: { check: { createCheck: "createCheck" } },
     },
   ])("reports a module with $name as piece-invalid", async ({ namespace }) => {
     const paths = everyOk({
@@ -365,10 +365,10 @@ describe("prepareWalkerPieces", () => {
         detail: "EACCES",
       },
     };
-    const prepare = vi.fn<WalkerPiece["prepare"]>().mockReturnValue(failedPreparation);
+    const createCheck = vi.fn<WalkerPiece["createCheck"]>().mockReturnValue(failedPreparation);
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: { check: { prepare } },
+      value: { check: { createCheck } },
     });
 
     const preparation = await prepareWalkerPieces({
@@ -405,9 +405,9 @@ describe("prepareWalkerPieces", () => {
       outcome: "ok",
       value: {
         check: {
-          prepare: () => ({
+          createCheck: () => ({
             outcome: "ok",
-            value: { prepareFile: "prepareFile", finish: () => [] },
+            value: { createFileCheck: "createFileCheck", readHits: () => [] },
           }),
         },
       },
@@ -441,7 +441,7 @@ describe("prepareWalkerPieces", () => {
     assert(loadedParsePort.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: { check: { prepare: () => assert.fail("preparation failed") } },
+      value: { check: { createCheck: () => assert.fail("preparation failed") } },
     });
 
     const preparation = await prepareWalkerPieces({
@@ -470,8 +470,8 @@ describe("prepareWalkerPieces", () => {
       { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
     ];
     const binding: CheckBinding = { ...FIRST_CLAUSE, edition: firstEdition.value };
-    const prepare = vi
-      .fn<WalkerPiece["prepare"]>()
+    const createCheck = vi
+      .fn<WalkerPiece["createCheck"]>()
       .mockReturnValue({ outcome: "ok", value: preparedCheck() });
     const mapBindingsToConventions = vi.fn<MapBindingsToConventions>().mockReturnValue({ layers });
 
@@ -483,13 +483,13 @@ describe("prepareWalkerPieces", () => {
       modules: {
         load: vi
           .fn<ModuleLoaderPort["load"]>()
-          .mockResolvedValue({ outcome: "ok", value: { check: { prepare } } }),
+          .mockResolvedValue({ outcome: "ok", value: { check: { createCheck } } }),
       },
     });
 
     expect(preparation.outcome).toBe("ok");
     expect(mapBindingsToConventions).toHaveBeenCalledExactlyOnceWith({ bindings: [binding] });
-    expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ layers }));
+    expect(createCheck).toHaveBeenCalledWith(expect.objectContaining({ layers }));
   });
 });
 

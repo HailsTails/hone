@@ -35,7 +35,7 @@ const CLAUSE = {
 } satisfies Omit<CheckBinding, "edition">;
 
 const REPOSITORY = {
-  exists: vi.fn<WalkerRepository["exists"]>().mockReturnValue("present"),
+  readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
   disk: EMPTY_DISK,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 } satisfies Omit<WalkerRepository, "files">;
@@ -62,11 +62,11 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -79,7 +79,7 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const preparedFile = prepared.value.prepareFile({ file, readText });
+    const preparedFile = prepared.value.createFileCheck({ file, readText });
 
     expect(preparedFile).toMatchObject({
       outcome: "ok",
@@ -97,11 +97,11 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -114,7 +114,7 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const preparedFile = prepared.value.prepareFile({ file, readText });
+    const preparedFile = prepared.value.createFileCheck({ file, readText });
 
     expect(preparedFile).toEqual({
       outcome: "ok",
@@ -132,7 +132,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const source = "function f(flag: boolean): boolean {}\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -141,27 +141,27 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValueOnce({ line: 1, column: 0 })
       .mockReturnValueOnce({ line: 1, column: 11 });
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const declaration = tree.statements[0];
     assert.isDefined(declaration);
     assert(syntaxApi.isFunctionDeclaration(declaration));
     const parameter = declaration.parameters[0];
     assert.isDefined(parameter);
 
-    enter({ node: declaration });
-    enter({ node: parameter });
+    readNode({ node: declaration });
+    readNode({ node: parameter });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(readText).not.toHaveBeenCalled();
     expect(hits).toEqual([
@@ -172,9 +172,9 @@ describe("CD43 existing authored boolean signatures", () => {
       },
       { check: ADDRESS, anchor: { line: 1, column: 11 }, snippet: "flag: boolean): boolean {} " },
     ]);
-    expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 11 }]]);
+    expect(createAnchor.mock.calls).toEqual([[{ position: 0 }], [{ position: 11 }]]);
 
-    const finished = prepared.value.finish();
+    const finished = prepared.value.readHits();
 
     expect(finished).toEqual({ outcome: "ok", value: [] });
   });
@@ -188,7 +188,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const source = "interface Input { enabled: boolean | null | undefined }";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -197,25 +197,25 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 3, column: 2 });
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const declaration = tree.statements[0];
     assert.isDefined(declaration);
     assert(syntaxApi.isInterfaceDeclaration(declaration));
     const property = declaration.members[0];
     assert.isDefined(property);
 
-    enter({ node: property });
+    readNode({ node: property });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(readText).not.toHaveBeenCalled();
     expect(hits).toEqual([
@@ -225,7 +225,7 @@ describe("CD43 existing authored boolean signatures", () => {
         snippet: "enabled: boolean | null | undefined }",
       },
     ]);
-    expect(anchorAt).toHaveBeenCalledExactlyOnceWith({ position: 18 });
+    expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 18 });
   });
 
   it("retains explicit method and call-signature returns with a nullish boolean member", () => {
@@ -237,7 +237,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const source = "interface Factory { enabled(): boolean; (value): boolean | undefined; }";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -246,16 +246,16 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 3, column: 2 });
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const declaration = tree.statements[0];
     assert.isDefined(declaration);
     assert(syntaxApi.isInterfaceDeclaration(declaration));
@@ -263,10 +263,10 @@ describe("CD43 existing authored boolean signatures", () => {
     assert.isDefined(method);
     assert.isDefined(callable);
 
-    enter({ node: method });
-    enter({ node: callable });
+    readNode({ node: method });
+    readNode({ node: callable });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(readText).not.toHaveBeenCalled();
     expect(hits).toEqual([
@@ -281,7 +281,7 @@ describe("CD43 existing authored boolean signatures", () => {
         snippet: "(value): boolean | undefined; }",
       },
     ]);
-    expect(anchorAt).toHaveBeenCalledTimes(2);
+    expect(createAnchor).toHaveBeenCalledTimes(2);
   });
 
   it.each([
@@ -298,7 +298,7 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(parsed.outcome === "ok");
     const repository = { ...REPOSITORY, files: [filePath.value] };
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -307,29 +307,29 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 3, column: 2 });
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const declaration = tree.statements[0];
     assert.isDefined(declaration);
     assert(syntaxApi.isFunctionDeclaration(declaration));
     const parameter = declaration.parameters[0];
     assert.isDefined(parameter);
 
-    enter({ node: parameter });
+    readNode({ node: parameter });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(readText).not.toHaveBeenCalled();
     expect(hits).toEqual([]);
-    expect(anchorAt).not.toHaveBeenCalled();
+    expect(createAnchor).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -349,7 +349,7 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(parsed.outcome === "ok");
     const repository = { ...REPOSITORY, files: [filePath.value] };
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -358,27 +358,27 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 3, column: 2 });
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const declaration = tree.statements[0];
     assert.isDefined(declaration);
     assert(syntaxApi.isFunctionDeclaration(declaration));
 
-    enter({ node: declaration });
+    readNode({ node: declaration });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(readText).not.toHaveBeenCalled();
     expect(hits).toEqual([]);
-    expect(anchorAt).not.toHaveBeenCalled();
+    expect(createAnchor).not.toHaveBeenCalled();
   });
 
   it("preserves the exact eighty-character newline and ellipsis policy", () => {
@@ -391,7 +391,7 @@ describe("CD43 existing authored boolean signatures", () => {
       "function f(): boolean {}\n0123456789012345678901234567890123456789012345678901234567890123456789";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -400,23 +400,23 @@ describe("CD43 existing authored boolean signatures", () => {
     const readText = vi
       .fn<WalkerFile["readText"]>()
       .mockReturnValue({ outcome: "ok", value: source });
-    const file = prepared.value.prepareFile({ file: filePath.value, readText });
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(file.outcome === "ok");
     assert(file.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 3, column: 2 });
-    const observers = file.value.begin({ sourceFile: tree, anchorAt });
-    const { enter } = observers;
-    assert.isDefined(enter);
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
     const declaration = tree.statements[0];
     assert.isDefined(declaration);
     assert(syntaxApi.isFunctionDeclaration(declaration));
 
-    enter({ node: declaration });
+    readNode({ node: declaration });
 
-    const hits = observers.finish();
+    const hits = observers.readHits();
 
     expect(readText).not.toHaveBeenCalled();
     expect(hits).toEqual([

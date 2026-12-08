@@ -45,39 +45,39 @@ const answerSetter = ({ syntaxApi, node }: SyntaxRequest): SyntaxNode | undefine
 };
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository, syntaxApi }) => ({
+  createCheck: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      prepareFile: ({ file }) => {
+      createFileCheck: ({ file }) => {
         if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped")
           return { outcome: "ok", value: { kind: "skipped" } };
         return {
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ sourceFile, anchorAt }) => {
+            createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
               return {
-                enter: ({ node }) => {
+                readNode: ({ node }) => {
                   const setter = answerSetter({ syntaxApi, node });
                   if (
                     setter === undefined ||
                     enclosingHook({ syntaxApi, node: setter.parent }) !== "hook"
                   )
                     return;
-                  const anchor = anchorAt({ position: setter.getStart(sourceFile) });
+                  const anchor = createAnchor({ position: setter.getStart(sourceFile) });
                   const snippet = sourceSnippetOf(setter.getText(sourceFile));
                   hits.push(
                     ...bindings.map(({ address }) => ({ check: address, anchor, snippet })),
                   );
                 },
-                finish: () => hits,
+                readHits: () => hits,
               };
             },
           },
         };
       },
-      finish: () => ({ outcome: "ok", value: [] }),
+      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

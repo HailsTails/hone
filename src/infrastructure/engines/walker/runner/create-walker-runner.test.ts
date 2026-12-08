@@ -87,29 +87,29 @@ const modulesOf = (request: { readonly check: unknown }): ModuleLoaderPort => ({
 const LET_POSITION = 13;
 
 const createLetKeywordPiece = (config: RepoPath): WalkerPiece => ({
-  prepare: () => ({
+  createCheck: () => ({
     outcome: "ok",
     value: {
-      prepareFile: vi
-        .fn<PreparedWalkerCheck["prepareFile"]>()
+      createFileCheck: vi
+        .fn<PreparedWalkerCheck["createFileCheck"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ anchorAt }) => ({
-              finish: () => [
+            createObservers: ({ createAnchor }) => ({
+              readHits: () => [
                 {
                   check: FIRST,
-                  anchor: anchorAt({ position: LET_POSITION }),
+                  anchor: createAnchor({ position: LET_POSITION }),
                   snippet: "let b = 2;",
                 },
-                { check: FIRST, anchor: anchorAt({ position: 0 }), snippet: "const a = 1;" },
+                { check: FIRST, anchor: createAnchor({ position: 0 }), snippet: "const a = 1;" },
                 {
                   check: SECOND,
-                  anchor: anchorAt({ position: LET_POSITION }),
+                  anchor: createAnchor({ position: LET_POSITION }),
                   snippet: "let b = 2;",
                 },
-                { check: SECOND, anchor: anchorAt({ position: 0 }), snippet: "const a = 1;" },
+                { check: SECOND, anchor: createAnchor({ position: 0 }), snippet: "const a = 1;" },
               ],
             }),
           },
@@ -122,7 +122,7 @@ const createLetKeywordPiece = (config: RepoPath): WalkerPiece => ({
           },
         })
         .mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
-      finish: () => ({
+      readHits: () => ({
         outcome: "ok",
         value: [
           {
@@ -138,23 +138,23 @@ const createLetKeywordPiece = (config: RepoPath): WalkerPiece => ({
 });
 
 const createFirstClauseLetKeywordPiece = (config: RepoPath): WalkerPiece => ({
-  prepare: () => ({
+  createCheck: () => ({
     outcome: "ok",
     value: {
-      prepareFile: vi
-        .fn<PreparedWalkerCheck["prepareFile"]>()
+      createFileCheck: vi
+        .fn<PreparedWalkerCheck["createFileCheck"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: {
             kind: "syntax",
-            begin: ({ anchorAt }) => ({
-              finish: () => [
+            createObservers: ({ createAnchor }) => ({
+              readHits: () => [
                 {
                   check: FIRST,
-                  anchor: anchorAt({ position: LET_POSITION }),
+                  anchor: createAnchor({ position: LET_POSITION }),
                   snippet: "let b = 2;",
                 },
-                { check: FIRST, anchor: anchorAt({ position: 0 }), snippet: "const a = 1;" },
+                { check: FIRST, anchor: createAnchor({ position: 0 }), snippet: "const a = 1;" },
               ],
             }),
           },
@@ -167,7 +167,7 @@ const createFirstClauseLetKeywordPiece = (config: RepoPath): WalkerPiece => ({
           },
         })
         .mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
-      finish: () => ({
+      readHits: () => ({
         outcome: "ok",
         value: [
           {
@@ -194,14 +194,16 @@ const runnerWith = (request: {
     entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("absent") },
   });
 
-const skippingPrepare = () =>
-  vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+const createSkippingCheck = () =>
+  vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
     outcome: "ok",
     value: {
-      prepareFile: vi
-        .fn<PreparedWalkerCheck["prepareFile"]>()
+      createFileCheck: vi
+        .fn<PreparedWalkerCheck["createFileCheck"]>()
         .mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
-      finish: vi.fn<PreparedWalkerCheck["finish"]>().mockReturnValue({ outcome: "ok", value: [] }),
+      readHits: vi
+        .fn<PreparedWalkerCheck["readHits"]>()
+        .mockReturnValue({ outcome: "ok", value: [] }),
     },
   });
 
@@ -317,7 +319,7 @@ describe("createWalkerRunner run", () => {
 
     const runOutcome = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { prepare: skippingPrepare() } }),
+      modules: modulesOf({ check: { createCheck: createSkippingCheck() } }),
     }).run({
       ...RUN,
       repoRoot,
@@ -411,18 +413,18 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const prepare = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+    const createCheck = vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
       outcome: "ok",
       value: {
-        prepareFile: vi
-          .fn<PreparedWalkerCheck["prepareFile"]>()
+        createFileCheck: vi
+          .fn<PreparedWalkerCheck["createFileCheck"]>()
           .mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
-        finish: vi
-          .fn<PreparedWalkerCheck["finish"]>()
+        readHits: vi
+          .fn<PreparedWalkerCheck["readHits"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
       },
     });
-    const modules = modulesOf({ check: { prepare } });
+    const modules = modulesOf({ check: { createCheck } });
 
     await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run({
       ...RUN,
@@ -437,7 +439,7 @@ describe("createWalkerRunner run", () => {
     expect(modules.load).toHaveBeenCalledExactlyOnceWith({
       path: "/install/mechanisms/audit/XX-1/shared.ts",
     });
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(
+    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         bindings: [firstClause, secondClause],
         repository: expect.objectContaining({ files: [ALPHA, CONFIG] }),
@@ -467,11 +469,11 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const prepare = skippingPrepare();
+    const createCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { prepare } }),
+      modules: modulesOf({ check: { createCheck } }),
     }).run({
       ...RUN,
       repoRoot,
@@ -482,7 +484,7 @@ describe("createWalkerRunner run", () => {
       bindings: [firstClause, secondClause],
     });
 
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(
+    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         repository: expect.objectContaining({ disk: expect.objectContaining({ root: "/repo" }) }),
       }),
@@ -502,11 +504,11 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const prepare = skippingPrepare();
+    const createCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { prepare } }),
+      modules: modulesOf({ check: { createCheck } }),
     }).run({
       repoRoot,
       installRoot,
@@ -526,7 +528,7 @@ describe("createWalkerRunner run", () => {
       bindings: [firstClause],
     });
 
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(
+    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         repository: expect.objectContaining({
           testFiles: {
@@ -560,11 +562,11 @@ describe("createWalkerRunner run", () => {
       conventions: ["generated", "layers"],
     } satisfies CheckBinding;
     const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
-    const prepare = skippingPrepare();
+    const createCheck = createSkippingCheck();
 
     const report = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { prepare } }),
+      modules: modulesOf({ check: { createCheck } }),
     }).run({
       ...RUN,
       repoRoot,
@@ -578,15 +580,15 @@ describe("createWalkerRunner run", () => {
     });
 
     expect(report.outcome).toBe("ok");
-    expect(prepare).toHaveBeenNthCalledWith(
+    expect(createCheck).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ bindings: [reading], layers, uncheckedFiles: [proof], generated }),
     );
-    expect(prepare).toHaveBeenNthCalledWith(
+    expect(createCheck).toHaveBeenNthCalledWith(
       2,
       expect.not.objectContaining({ layers: expect.anything() }),
     );
-    expect(prepare).toHaveBeenNthCalledWith(
+    expect(createCheck).toHaveBeenNthCalledWith(
       2,
       expect.not.objectContaining({ generated: expect.anything() }),
     );
@@ -671,7 +673,7 @@ describe("createWalkerRunner run", () => {
     });
   });
 
-  it("is piece-invalid when a piece's finish throws", async () => {
+  it("is piece-invalid when a piece's readHits throws", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -694,11 +696,11 @@ describe("createWalkerRunner run", () => {
       edition: firstEdition.value,
     });
     const throwingPiece: WalkerPiece = {
-      prepare: () => ({
+      createCheck: () => ({
         outcome: "ok",
         value: {
-          prepareFile: () => ({ outcome: "ok", value: { kind: "skipped" } }),
-          finish: () => assert.fail("finish broke"),
+          createFileCheck: () => ({ outcome: "ok", value: { kind: "skipped" } }),
+          readHits: () => assert.fail("readHits broke"),
         },
       }),
     };
@@ -718,7 +720,7 @@ describe("createWalkerRunner run", () => {
 
     expect(runOutcome).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "finish broke" },
+      error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "readHits broke" },
     });
   });
 });
@@ -734,7 +736,7 @@ const DIRECTIVE_SOURCE = `// ${NOCHECK}\n// ${EXPECTATION} legacy\nexport const 
 
 const SYNTAX_FILE: Result<PreparedFileCheck, PieceFailure> = {
   outcome: "ok",
-  value: { kind: "syntax", begin: () => ({ finish: () => [] }) },
+  value: { kind: "syntax", createObservers: () => ({ readHits: () => [] }) },
 };
 
 const SKIPPED_FILE: Result<PreparedFileCheck, PieceFailure> = {
@@ -743,15 +745,17 @@ const SKIPPED_FILE: Result<PreparedFileCheck, PieceFailure> = {
 };
 
 const pieceReadingAlphaThenBeta = (): WalkerPiece => ({
-  prepare: vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+  createCheck: vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
     outcome: "ok",
     value: {
-      prepareFile: vi
-        .fn<PreparedWalkerCheck["prepareFile"]>()
+      createFileCheck: vi
+        .fn<PreparedWalkerCheck["createFileCheck"]>()
         .mockReturnValueOnce(SYNTAX_FILE)
         .mockReturnValueOnce(SYNTAX_FILE)
         .mockReturnValue(SKIPPED_FILE),
-      finish: vi.fn<PreparedWalkerCheck["finish"]>().mockReturnValue({ outcome: "ok", value: [] }),
+      readHits: vi
+        .fn<PreparedWalkerCheck["readHits"]>()
+        .mockReturnValue({ outcome: "ok", value: [] }),
     },
   }),
 });
@@ -1067,17 +1071,17 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const prepare = skippingPrepare();
+    const createCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { prepare } }),
+      modules: modulesOf({ check: { createCheck } }),
     }).conform({
       binding: firstClause,
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(
+    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         repository: expect.objectContaining({ disk: expect.objectContaining({ root: CASE_ROOT }) }),
       }),
@@ -1099,11 +1103,11 @@ describe("createWalkerRunner conform", () => {
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
     ];
-    const prepare = skippingPrepare();
+    const createCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { prepare } }),
+      modules: modulesOf({ check: { createCheck } }),
     }).conform({
       binding: { ...firstClause, conventions: ["layers"] },
       cases: [
@@ -1111,7 +1115,7 @@ describe("createWalkerRunner conform", () => {
       ],
     });
 
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ layers }));
+    expect(createCheck).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ layers }));
   });
 
   it("prepares each case with the default test files, which count only .test files", async () => {
@@ -1124,17 +1128,17 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const prepare = skippingPrepare();
+    const createCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { prepare } }),
+      modules: modulesOf({ check: { createCheck } }),
     }).conform({
       binding: firstClause,
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(
+    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         repository: expect.objectContaining({
           testFiles: {
@@ -1157,27 +1161,27 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const prepare = vi.fn<WalkerPiece["prepare"]>().mockReturnValue({
+    const createCheck = vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
       outcome: "ok",
       value: {
-        prepareFile: vi
-          .fn<PreparedWalkerCheck["prepareFile"]>()
+        createFileCheck: vi
+          .fn<PreparedWalkerCheck["createFileCheck"]>()
           .mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
-        finish: vi
-          .fn<PreparedWalkerCheck["finish"]>()
+        readHits: vi
+          .fn<PreparedWalkerCheck["readHits"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
       },
     });
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { prepare } }),
+      modules: modulesOf({ check: { createCheck } }),
     }).conform({
       binding: firstClause,
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(prepare).toHaveBeenCalledExactlyOnceWith(
+    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         bindings: [firstClause],
         repository: expect.objectContaining({ files: [CONFIG] }),

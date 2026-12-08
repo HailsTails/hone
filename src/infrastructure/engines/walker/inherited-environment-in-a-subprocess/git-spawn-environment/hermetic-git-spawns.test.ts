@@ -32,11 +32,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -53,11 +53,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -80,11 +80,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -111,14 +111,14 @@ describe("CD-47 existing raw Git spawn guard", () => {
       { source: "env: repository.environment", code: "env: repository.environment" },
     ];
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       { check: ADDRESS, anchor: { line: 9, column: 0 }, snippet: 'spawnSync("git", []);' },
@@ -148,11 +148,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -163,14 +163,14 @@ describe("CD-47 existing raw Git spawn guard", () => {
       ...suffixLines,
     ];
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual(expected);
   });
@@ -180,11 +180,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -204,14 +204,14 @@ describe("CD-47 existing raw Git spawn guard", () => {
       { source: "execa(`git`, []);", code: "execa(`   `, []);" },
     ];
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       { check: ADDRESS, anchor: { line: 8, column: 0 }, snippet: "execa(`git`, []);" },
@@ -223,11 +223,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -240,14 +240,14 @@ describe("CD-47 existing raw Git spawn guard", () => {
       },
     ];
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -257,11 +257,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -273,14 +273,14 @@ describe("CD-47 existing raw Git spawn guard", () => {
       { source: "`;", code: "`;" },
     ];
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: filePath.value,
       readText: vi.fn<WalkerFile["readText"]>(),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -290,11 +290,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -305,11 +305,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
     expect(readText).not.toHaveBeenCalled();
@@ -324,12 +324,18 @@ describe("CD-47 existing raw Git spawn guard", () => {
     {
       name: "JavaScript test",
       fileName: "src/git.test.js",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "TSX test",
       fileName: "src/git.test.tsx",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "ordinary source",
@@ -339,7 +345,10 @@ describe("CD-47 existing raw Git spawn guard", () => {
     {
       name: "JavaScript spec",
       fileName: "src/git.spec.js",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "undeclared suffix",
@@ -350,11 +359,11 @@ describe("CD-47 existing raw Git spawn guard", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
       },
@@ -363,7 +372,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const selected = prepared.value.prepareFile({ file, readText });
+    const selected = prepared.value.createFileCheck({ file, readText });
 
     expect(selected).toEqual(expected);
     expect(readText).not.toHaveBeenCalled();
@@ -379,11 +388,11 @@ describe("the repository's declared test files", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["spec"],
@@ -396,7 +405,7 @@ describe("the repository's declared test files", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const selected = prepared.value.prepareFile({ file, readText });
+    const selected = prepared.value.createFileCheck({ file, readText });
 
     expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
   });

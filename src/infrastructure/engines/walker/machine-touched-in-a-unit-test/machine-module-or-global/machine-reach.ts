@@ -180,14 +180,14 @@ const createMachineChecks = (request: {
   });
 
 export const check: WalkerPiece = {
-  prepare: ({ bindings, repository, syntaxApi }) => {
+  createCheck: ({ bindings, repository, syntaxApi }) => {
     const settled = createMachineChecks({ bindings });
     if (settled.outcome === "failed") return settled;
     const checks = settled.value;
     return {
       outcome: "ok",
       value: {
-        prepareFile: ({ file }) => {
+        createFileCheck: ({ file }) => {
           const testFiles = repository.testFiles;
           if (
             testFileEligibility({ file, testFiles }) === "skipped" ||
@@ -198,20 +198,20 @@ export const check: WalkerPiece = {
             outcome: "ok",
             value: {
               kind: "syntax",
-              begin: ({ sourceFile, anchorAt }) => {
+              createObservers: ({ sourceFile, createAnchor }) => {
                 const readDeclarations = sourceValueLookupOf({ syntaxApi, sourceFile });
                 const sites: MachineSite[] = [];
                 const mocked = new Set<string>();
                 return {
-                  enter: ({ node }) => {
+                  readNode: ({ node }) => {
                     const mockedName = mapNodeToMockedModuleName({ syntaxApi, node });
                     if (mockedName !== undefined) mocked.add(mockedName);
                     const site = mapNodeToMachineSite({ syntaxApi, node, readDeclarations });
                     if (site !== undefined) sites.push(site);
                   },
-                  finish: () =>
+                  readHits: () =>
                     sites.flatMap((site): readonly PieceHit[] => {
-                      const anchor = anchorAt({ position: site.node.getStart(sourceFile) });
+                      const anchor = createAnchor({ position: site.node.getStart(sourceFile) });
                       const snippet = joinSnippetLines(site.node.getText(sourceFile));
                       return mapSiteToReachingChecks({ site, checks, mocked }).map(
                         ({ binding }) => ({
@@ -226,7 +226,7 @@ export const check: WalkerPiece = {
             },
           };
         },
-        finish: () => ({ outcome: "ok", value: [] }),
+        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

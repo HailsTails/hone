@@ -46,11 +46,11 @@ describe("CD-10 existing test throw observation", () => {
     const file = createRepoPath("src/example.test.tsx");
     assert(file.outcome === "ok");
     const source = "throw first;\nthrow second;\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -61,7 +61,7 @@ describe("CD-10 existing test throw observation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: file.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
@@ -73,26 +73,26 @@ describe("CD-10 existing test throw observation", () => {
       syntaxApi.ScriptTarget.Latest,
       true,
     );
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 5, column: 2 })
       .mockReturnValueOnce({ line: 5, column: 2 })
       .mockReturnValueOnce({ line: 6, column: 0 });
-    const observers = selected.value.begin({ sourceFile: tree, anchorAt });
+    const observers = selected.value.createObservers({ sourceFile: tree, createAnchor });
     const first = tree.getChildAt(0, tree).getChildAt(0, tree);
     const second = tree.getChildAt(0, tree).getChildAt(1, tree);
-    assert.isDefined(observers.enter);
+    assert.isDefined(observers.readNode);
 
-    observers.enter({ node: first });
-    observers.enter({ node: second });
+    observers.readNode({ node: first });
+    observers.readNode({ node: second });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       { check: ADDRESS, anchor: { line: 5, column: 2 }, snippet: "throw first;" },
       { check: ADDRESS, anchor: { line: 6, column: 0 }, snippet: "throw second;" },
     ]);
-    expect(anchorAt.mock.calls).toEqual([[{ position: 0 }], [{ position: 13 }]]);
+    expect(createAnchor.mock.calls).toEqual([[{ position: 0 }], [{ position: 13 }]]);
   });
 
   it("allows the corrected assertion call without adding a throw finding", () => {
@@ -103,11 +103,11 @@ describe("CD-10 existing test throw observation", () => {
     const file = createRepoPath("src/example.test.ts");
     assert(file.outcome === "ok");
     const source = "assert.fail('failure');\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -118,7 +118,7 @@ describe("CD-10 existing test throw observation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file: file.value,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
@@ -130,19 +130,19 @@ describe("CD-10 existing test throw observation", () => {
       syntaxApi.ScriptTarget.Latest,
       true,
     );
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 5, column: 2 });
-    const observers = selected.value.begin({ sourceFile: tree, anchorAt });
+    const observers = selected.value.createObservers({ sourceFile: tree, createAnchor });
     const statement = tree.getChildAt(0, tree).getChildAt(0, tree);
-    assert.isDefined(observers.enter);
+    assert.isDefined(observers.readNode);
 
-    observers.enter({ node: statement });
+    observers.readNode({ node: statement });
 
-    const findings = observers.finish();
+    const findings = observers.readHits();
 
     expect(findings).toEqual([]);
-    expect(anchorAt).not.toHaveBeenCalled();
+    expect(createAnchor).not.toHaveBeenCalled();
   });
 
   it.each(["src/example.test.ts", "src/example.test.tsx"])("observes a throw in %s", (fileName) => {
@@ -152,11 +152,11 @@ describe("CD-10 existing test throw observation", () => {
     const syntaxApi = parsed.value.syntaxApi;
     const file = repoPathSchema.parse(fileName);
     const source = "throw failure;\n";
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -167,22 +167,22 @@ describe("CD-10 existing test throw observation", () => {
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file,
       readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
     });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "syntax");
     const tree = syntaxApi.createSourceFile(file, source, syntaxApi.ScriptTarget.Latest, true);
-    const anchorAt = vi
+    const createAnchor = vi
       .fn<(request: { readonly position: number }) => Anchor>()
       .mockReturnValue({ line: 5, column: 2 });
-    const observers = selected.value.begin({ sourceFile: tree, anchorAt });
+    const observers = selected.value.createObservers({ sourceFile: tree, createAnchor });
     const statement = tree.getChildAt(0, tree).getChildAt(0, tree);
-    assert.isDefined(observers.enter);
+    assert.isDefined(observers.readNode);
 
-    observers.enter({ node: statement });
-    const findings = observers.finish();
+    observers.readNode({ node: statement });
+    const findings = observers.readHits();
 
     expect(findings).toEqual([
       { check: ADDRESS, anchor: { line: 5, column: 2 }, snippet: "throw failure;" },
@@ -202,11 +202,11 @@ describe("CD-10 existing test throw observation", () => {
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -219,7 +219,7 @@ describe("CD-10 existing test throw observation", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn().mockReturnValue({ outcome: "ok", value: "throw failure;\n" });
 
-    const selected = prepared.value.prepareFile({ file, readText });
+    const selected = prepared.value.createFileCheck({ file, readText });
 
     expect(selected).toEqual({ outcome: "ok", value: { kind: "skipped" } });
     expect(readText).not.toHaveBeenCalled();
@@ -231,11 +231,11 @@ describe("CD-10 existing test throw observation", () => {
     assert(parsed.outcome === "ok");
     const file = createRepoPath("src/vendor/example.test.ts");
     assert(file.outcome === "ok");
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
-        exists: vi.fn().mockReturnValue("present"),
+        readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -251,11 +251,11 @@ describe("CD-10 existing test throw observation", () => {
       error: { kind: "file-unreadable", file: file.value, detail: "unexpected read" },
     });
 
-    const selected = prepared.value.prepareFile({ file: file.value, readText });
+    const selected = prepared.value.createFileCheck({ file: file.value, readText });
 
     expect(selected).toMatchObject({
       outcome: "ok",
-      value: { kind: "syntax", begin: expect.any(Function) },
+      value: { kind: "syntax", createObservers: expect.any(Function) },
     });
     expect(readText).not.toHaveBeenCalled();
   });
@@ -271,11 +271,11 @@ describe("the repository's declared test files", () => {
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.prepare({
+    const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
-        exists: () => "present",
+        readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: {
           suffixes: ["spec"],
@@ -287,7 +287,7 @@ describe("the repository's declared test files", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const selected = prepared.value.prepareFile({
+    const selected = prepared.value.createFileCheck({
       file,
       readText: () => ({ outcome: "ok", value: "" }),
     });

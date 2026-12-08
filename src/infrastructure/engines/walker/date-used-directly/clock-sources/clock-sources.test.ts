@@ -32,11 +32,11 @@ const prepareCheck = (request: {
   readonly file: WalkerFile["file"];
   readonly binding: CheckBinding;
 }) =>
-  check.prepare({
+  check.createCheck({
     bindings: [request.binding],
     repository: {
       files: [request.file],
-      exists: vi.fn().mockReturnValue("present"),
+      readPresence: vi.fn().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     },
@@ -72,11 +72,11 @@ describe("CD-17 clock observations on code text", () => {
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -114,11 +114,11 @@ describe("CD-17 clock observations on code text", () => {
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -143,11 +143,11 @@ describe("CD-17 clock observations on code text", () => {
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -169,11 +169,11 @@ describe("CD-17 clock observations on code text", () => {
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -194,11 +194,11 @@ describe("CD-17 clock observations on code text", () => {
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -226,11 +226,11 @@ describe("CD-17 clock observations on code text", () => {
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -261,11 +261,11 @@ describe("CD-17 clock observations on code text", () => {
     ];
     const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -314,11 +314,11 @@ describe("CD-17 clock observations on code text", () => {
     ];
     const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -345,11 +345,11 @@ describe("CD-17 clock observations on code text", () => {
     ];
     const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([]);
   });
@@ -378,11 +378,11 @@ describe("CD-17 clock observations on code text", () => {
     ];
     const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       { check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: "const later = setTimeout;" },
@@ -430,11 +430,11 @@ describe("CD-17 clock observations on code text", () => {
       binding: { ...CLAUSE, edition: firstEdition.value },
     });
     assert(prepared.outcome === "ok");
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText: vi.fn() });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
     assert(selected.value.kind === "code-lines");
 
-    const hits = selected.value.finish({ codeLines });
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
 
     expect(hits).toEqual([
       {
@@ -457,11 +457,11 @@ describe("CD-17 clock observations on code text", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const selected = prepared.value.prepareFile({ file: filePath.value, readText });
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText });
 
     expect(selected).toEqual({
       outcome: "ok",
-      value: { kind: "code-lines", finish: expect.any(Function) },
+      value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
     });
     expect(readText).not.toHaveBeenCalled();
   });
@@ -480,27 +480,42 @@ describe("CD-17 clock observations on code text", () => {
     {
       name: "nested root-only directory",
       fileName: "src/vendor/clock.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "ordinary TSX source",
       fileName: "src/Clock.tsx",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "test source",
       fileName: "src/clock.test.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "declaration source",
       fileName: "src/clock.d.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "physical script member",
       fileName: "scripts/clock.ts",
-      expected: { outcome: "ok", value: { kind: "code-lines", finish: expect.any(Function) } },
+      expected: {
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits: expect.any(Function) },
+      },
     },
     {
       name: "non-TypeScript union input",
@@ -515,7 +530,7 @@ describe("CD-17 clock observations on code text", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 
-    const selected = prepared.value.prepareFile({ file, readText });
+    const selected = prepared.value.createFileCheck({ file, readText });
 
     expect(selected).toEqual(expected);
     expect(readText).not.toHaveBeenCalled();

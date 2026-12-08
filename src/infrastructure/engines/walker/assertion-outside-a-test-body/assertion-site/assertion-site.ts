@@ -22,10 +22,18 @@ import type {
 type NodeVisit = Pick<SyntaxVisit, "syntaxApi" | "node">;
 type TestContext = NodeVisit & { readonly bindingsOf: () => TypeChecker };
 type TestBinding = TestContext & { readonly visited: ReadonlySet<NodeVisit["node"]> };
+type TestKind = "test" | "other";
+type TestPlacement = "inside" | "outside";
+type AssertionKind = "assertion" | "other";
+type AssertionSite = { readonly at: Identifier; readonly snippet: string };
+type VitestAssertion = { readonly name: string; readonly declaration: ImportSpecifier };
+type VitestAssertions = ReadonlyMap<string, VitestAssertion>;
+type AssertionTarget = { readonly root: Identifier; readonly method: string | undefined };
+type TestFileEligibility = "eligible" | "skipped";
 
 const EXPECT_METHODS = new Set(["soft", "poll", "assertions", "hasAssertions", "unreachable"]);
 
-const targetOf = ({ syntaxApi, node }: NodeVisit) => {
+const mapCallToAssertionTarget = ({ syntaxApi, node }: NodeVisit): AssertionTarget | undefined => {
   if (!syntaxApi.isCallExpression(node)) return undefined;
   const callee = node.expression;
   if (syntaxApi.isIdentifier(callee)) return { root: callee, method: undefined };
@@ -35,7 +43,8 @@ const targetOf = ({ syntaxApi, node }: NodeVisit) => {
   return undefined;
 };
 
-const isTestName = (name: string | undefined): boolean => name === "it" || name === "test";
+const mapNameToTestKind = (name: string | undefined): TestKind =>
+  name === "it" || name === "test" ? "test" : "other";
 
 const firstMemberNameOf = (
   request: NodeVisit & { readonly root: Identifier },
@@ -54,39 +63,42 @@ const firstMemberNameOf = (
   return undefined;
 };
 
-const extendedTestOf = (request: TestBinding): "test" | "other" => {
+const mapBindingToExtendedTestKind = (request: TestBinding): TestKind => {
   const { syntaxApi, node, visited } = request;
   if (visited.has(node)) return "other";
   if (!syntaxApi.isVariableDeclaration(node) || node.initializer === undefined) return "other";
   if (!syntaxApi.isVariableDeclarationList(node.parent)) return "other";
   if ((node.parent.flags & syntaxApi.NodeFlags.Const) === 0) return "other";
-  const value = withoutParentheses({ syntaxApi, node: node.initializer });
-  if (!syntaxApi.isCallExpression(value) || !syntaxApi.isPropertyAccessExpression(value.expression))
+  const initializerCall = withoutParentheses({ syntaxApi, node: node.initializer });
+  if (
+    !syntaxApi.isCallExpression(initializerCall) ||
+    !syntaxApi.isPropertyAccessExpression(initializerCall.expression)
+  )
     return "other";
-  if (value.expression.name.text !== "extend") return "other";
-  const root = calleeRootOf({ syntaxApi, node: value.expression.expression });
+  if (initializerCall.expression.name.text !== "extend") return "other";
+  const root = calleeRootOf({ syntaxApi, node: initializerCall.expression.expression });
   return root === undefined
     ? "other"
-    : testBindingOf({ ...request, root, visited: new Set([...visited, node]) });
+    : mapBindingToTestKind({ ...request, root, visited: new Set([...visited, node]) });
 };
 
-const testBindingOf = (request: TestBinding & { readonly root: Identifier }): "test" | "other" => {
+const mapBindingToTestKind = (request: TestBinding & { readonly root: Identifier }): TestKind => {
   const { bindingsOf, root, syntaxApi } = request;
   const declarations = bindingsOf().getSymbolAtLocation(root)?.declarations ?? [];
-  if (declarations.length === 0) return isTestName(root.text) ? "test" : "other";
+  if (declarations.length === 0) return mapNameToTestKind(root.text);
   return declarations.some((node) => {
     const imported = vitestImportedNameOf({ syntaxApi, node });
     return (
-      isTestName(imported) ||
-      (imported === "*" && isTestName(firstMemberNameOf(request))) ||
-      extendedTestOf({ ...request, node }) === "test"
+      mapNameToTestKind(imported) === "test" ||
+      (imported === "*" && mapNameToTestKind(firstMemberNameOf(request)) === "test") ||
+      mapBindingToExtendedTestKind({ ...request, node }) === "test"
     );
   })
     ? "test"
     : "other";
 };
 
-const argumentOfTest = (request: TestContext): boolean => {
+const mapArgumentToTestKind = (request: TestContext): TestKind => {
   const { syntaxApi, node } = request;
   const callback = outermostParenthesesOf({ syntaxApi, node });
   const parent = callback.parent;
@@ -94,29 +106,30 @@ const argumentOfTest = (request: TestContext): boolean => {
     !syntaxApi.isCallExpression(parent) ||
     !parent.arguments.slice(1).some((argument) => argument === callback)
   )
-    return false;
+    return "other";
   const root = calleeRootOf({ syntaxApi, node: parent.expression });
-  return root !== undefined && testBindingOf({ ...request, root, visited: new Set() }) === "test";
+  return root === undefined
+    ? "other"
+    : mapBindingToTestKind({ ...request, root, visited: new Set() });
 };
 
-const insideTest = (request: TestContext): boolean => {
+const mapNodeToTestPlacement = (request: TestContext): TestPlacement => {
   const { syntaxApi, node } = request;
-  if (syntaxApi.isSourceFile(node)) return false;
-  return (
-    (syntaxApi.isFunctionLike(node) && argumentOfTest(request)) ||
-    insideTest({ ...request, node: node.parent })
-  );
+  if (syntaxApi.isSourceFile(node)) return "outside";
+  if (syntaxApi.isFunctionLike(node) && mapArgumentToTestKind(request) === "test") return "inside";
+  return mapNodeToTestPlacement({ ...request, node: node.parent });
 };
 
-const vitestAssertionsOf = ({ syntaxApi, sourceFile }: Omit<SyntaxVisit, "node">) =>
+const mapSourceToVitestAssertions = ({
+  syntaxApi,
+  sourceFile,
+}: Omit<SyntaxVisit, "node">): VitestAssertions =>
   new Map(
     sourceFile.statements.flatMap((statement) => {
       if (!syntaxApi.isImportDeclaration(statement)) return [];
       const bindings = statement.importClause?.namedBindings;
       if (bindings === undefined || !syntaxApi.isNamedImports(bindings)) return [];
-      return bindings.elements.flatMap<
-        readonly [string, { readonly name: string; readonly declaration: ImportSpecifier }]
-      >((declaration) => {
+      return bindings.elements.flatMap<readonly [string, VitestAssertion]>((declaration) => {
         const name = vitestImportedNameOf({ syntaxApi, node: declaration });
         return name === "expect" || name === "assert"
           ? [[declaration.name.text, { name, declaration }]]
@@ -125,51 +138,74 @@ const vitestAssertionsOf = ({ syntaxApi, sourceFile }: Omit<SyntaxVisit, "node">
     }),
   );
 
-const assertsAt = (request: {
+const mapCallToAssertionKind = (request: {
   readonly name: string | undefined;
   readonly method: string | undefined;
-}): boolean =>
-  request.name === "assert" ||
-  (request.name === "expect" &&
-    (request.method === undefined || EXPECT_METHODS.has(request.method)));
+}): AssertionKind => {
+  if (request.name === "assert") return "assertion";
+  if (request.name !== "expect") return "other";
+  return request.method === undefined || EXPECT_METHODS.has(request.method) ? "assertion" : "other";
+};
+
+const createSite = (root: Identifier): AssertionSite => ({ at: root, snippet: root.text });
+
+const mapRootToDeclarationCount = (request: TestContext & { readonly root: Identifier }): number =>
+  request.bindingsOf().getSymbolAtLocation(request.root)?.declarations?.length ?? 0;
+
+const mapTargetToGlobalSite = (
+  request: TestContext & AssertionTarget & { readonly eligibility: TestFileEligibility },
+): AssertionSite | undefined | "not-global" => {
+  const { root, method, eligibility } = request;
+  if (eligibility !== "eligible") return "not-global";
+  if (mapCallToAssertionKind({ name: root.text, method }) === "other") return "not-global";
+  if (mapRootToDeclarationCount(request) !== 0) return "not-global";
+  return mapNodeToTestPlacement(request) === "inside" ? undefined : createSite(root);
+};
+
+const mapTargetToImportedSite = (
+  request: TestContext & AssertionTarget & { readonly imports: VitestAssertions },
+): AssertionSite | undefined => {
+  const { root, method, imports, bindingsOf } = request;
+  const imported = imports.get(root.text);
+  if (imported === undefined) return undefined;
+  if (mapCallToAssertionKind({ name: imported.name, method }) === "other") return undefined;
+  if (mapNodeToTestPlacement(request) === "inside") return undefined;
+  const declarations = bindingsOf().getSymbolAtLocation(root)?.declarations ?? [];
+  return declarations.includes(imported.declaration) ? createSite(root) : undefined;
+};
 
 export const check: WalkerPiece = {
-  prepare: (request) => {
-    const sourceImports = new WeakMap<SyntaxTree, ReturnType<typeof vitestAssertionsOf>>();
+  createCheck: (request) => {
+    const sourceImports = new WeakMap<SyntaxTree, VitestAssertions>();
     const fileBindingsOf = sourceBindingsPerFile();
+    const mapVisitToVitestAssertions = ({
+      syntaxApi,
+      sourceFile,
+    }: Omit<SyntaxVisit, "node">): VitestAssertions => {
+      const imports =
+        sourceImports.get(sourceFile) ?? mapSourceToVitestAssertions({ syntaxApi, sourceFile });
+      sourceImports.set(sourceFile, imports);
+      return imports;
+    };
     return syntaxNodeCheck({
       eligibility: typeScriptSourceEligibility,
       found: (visit) => {
-        const target = targetOf(visit);
+        const target = mapCallToAssertionTarget(visit);
         if (target === undefined) return undefined;
-        const { root, method } = target;
         const { syntaxApi, sourceFile } = visit;
-        const bindingsOf = (): TypeChecker => fileBindingsOf({ syntaxApi, sourceFile });
-        const test =
-          testFileEligibility({
-            file: sourceFile.fileName,
-            testFiles: request.repository.testFiles,
-          }) === "eligible";
-        if (
-          test &&
-          assertsAt({ name: root.text, method }) &&
-          (bindingsOf().getSymbolAtLocation(root)?.declarations?.length ?? 0) === 0
-        ) {
-          return insideTest({ ...visit, bindingsOf })
-            ? undefined
-            : { at: root, snippet: root.text };
-        }
-
-        const imports =
-          sourceImports.get(sourceFile) ?? vitestAssertionsOf({ syntaxApi, sourceFile });
-        sourceImports.set(sourceFile, imports);
-        const imported = imports.get(root.text);
-        if (imported === undefined || !assertsAt({ name: imported.name, method })) return undefined;
-        if (insideTest({ ...visit, bindingsOf })) return undefined;
-        return bindingsOf().getSymbolAtLocation(root)?.declarations?.includes(imported.declaration)
-          ? { at: root, snippet: root.text }
-          : undefined;
+        const context = {
+          ...visit,
+          ...target,
+          bindingsOf: (): TypeChecker => fileBindingsOf({ syntaxApi, sourceFile }),
+        };
+        const eligibility = testFileEligibility({
+          file: sourceFile.fileName,
+          testFiles: request.repository.testFiles,
+        });
+        const globalSite = mapTargetToGlobalSite({ ...context, eligibility });
+        if (globalSite !== "not-global") return globalSite;
+        return mapTargetToImportedSite({ ...context, imports: mapVisitToVitestAssertions(visit) });
       },
-    }).prepare(request);
+    }).createCheck(request);
   },
 };
