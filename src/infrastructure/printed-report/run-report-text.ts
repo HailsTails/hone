@@ -25,11 +25,11 @@ import {
 import { misnamedLine } from "./misnamed-lines.ts";
 import { mapNestedRepositoryToLine } from "./nested-repository-lines.ts";
 import {
-  forfeitedLine,
-  lackingBindingLine,
+  mapForfeitedToLine,
+  mapLackingBindingToLine,
   type PruneCommand,
-  paidLine,
-  staleLine,
+  mapPaidToLine,
+  mapStaleToLine,
 } from "./records/debt-lines.ts";
 import { carriedLine, recordNoteLine, refusedLines } from "./records/record-lines.ts";
 import { mapUnjudgedToLines } from "./records/unjudged-lines.ts";
@@ -87,20 +87,23 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     request.report.stale.map((stale) => {
       switch (stale.kind) {
         case "record":
-          return staleLine({ stale: stale.record, pruneCommand: request.pruneCommand });
+          return mapStaleToLine({ stale: stale.record, pruneCommand: request.pruneCommand });
         case "exclude":
           return mapStaleExcludeToLine({
             exclude: stale.exclude,
             pruneCommand: request.pruneCommand,
           });
         case "lacking-binding":
-          return lackingBindingLine({ lacking: stale.lacking });
+          return mapLackingBindingToLine({
+            lacking: stale.lacking,
+            pruneCommand: request.pruneCommand,
+          });
       }
     }),
   unjudged: (request) => mapUnjudgedToLines({ unjudged: request.report.unjudged }),
   forfeited: (request) =>
     request.report.forfeited.map((placed) =>
-      forfeitedLine({ placed, pruneCommand: request.pruneCommand }),
+      mapForfeitedToLine({ placed, pruneCommand: request.pruneCommand }),
     ),
   unrecorded: (request) =>
     request.report.unrecorded.flatMap((exception) =>
@@ -108,7 +111,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     ),
   misnamed: (request) => request.report.misnamed.map((misnamed) => misnamedLine({ misnamed })),
   paid: (request) =>
-    request.report.paid.map((paid) => paidLine({ paid, pruneCommand: request.pruneCommand })),
+    request.report.paid.map((paid) => mapPaidToLine({ paid, pruneCommand: request.pruneCommand })),
   refused: (request) => request.report.refused.flatMap((refused) => refusedLines({ refused })),
   unmeasured: (request) =>
     request.report.unmeasured.map((unmeasured) =>
