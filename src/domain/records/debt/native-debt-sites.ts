@@ -2,7 +2,7 @@ import type { AttributedCheckException, NamedGovernedRun } from "../../finding/g
 import type { CheckEngines } from "../../language-layer/rule-content.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { nativeSitesOf } from "../answering/answering.ts";
-import { type DebtSite, debtSiteOf, inSiteOrder, type SiteCounts } from "./debt-sites.ts";
+import { type DebtSite, createDebtSite, inSiteOrder, type SiteCounts } from "./debt-sites.ts";
 import type { UnrecordableBecause, UnrecordableSite } from "./unrecordable-site.ts";
 
 export type NativeDebtSites = {
@@ -30,7 +30,7 @@ const unrecordableOf = (request: ExceptionRequest): UnrecordableSite => ({
   because: becauseOf(request),
 });
 
-const sitesOf = (
+const mapExceptionToDebtSites = (
   request: ExceptionRequest &
     SiteCounts & {
       readonly runs: readonly NamedGovernedRun[];
@@ -47,20 +47,22 @@ const sitesOf = (
     ? { recordable: [], unrecordable: [unrecordableOf({ exception })] }
     : {
         recordable: sites.map((site) =>
-          debtSiteOf({ ...request, site, origin: "native-exception", run }),
+          createDebtSite({ ...request, site, origin: "native-exception", run }),
         ),
         unrecordable: [],
       };
 };
 
-export const nativeDebtSitesOf = (
+export const createNativeDebtSites = (
   request: SiteCounts & {
     readonly engines: CheckEngines;
     readonly unrecorded: readonly AttributedCheckException[];
     readonly runs: readonly NamedGovernedRun[];
   },
 ): NativeDebtSites => {
-  const classified = request.unrecorded.map((exception) => sitesOf({ ...request, exception }));
+  const classified = request.unrecorded.map((exception) =>
+    mapExceptionToDebtSites({ ...request, exception }),
+  );
   return {
     recordable: inSiteOrder({ sites: classified.flatMap((entry) => entry.recordable) }),
     unrecordable: inSiteOrder({ sites: classified.flatMap((entry) => entry.unrecordable) }),

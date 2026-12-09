@@ -62,7 +62,7 @@ export const debtWireSchema = z.strictObject(
     file: repoPathSchema,
     note: textSchema.optional(),
     findings: z.int().nonnegative().optional(),
-    held: z.int().nonnegative().optional(),
+    held: z.int().positive().optional(),
     carried: carriedEntrySchema.optional(),
   },
   { error: addressFieldRetirement },

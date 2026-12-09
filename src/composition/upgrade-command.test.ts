@@ -54,7 +54,7 @@ const PORTS = {
     documentsWithAdded: vi.fn(),
     placeOfAddition: vi.fn(),
     documentsWithRepointed: vi.fn(),
-    documentsWithRecounted: vi.fn(),
+    mapRecountsToDocuments: vi.fn(),
     documentsWithRemoved: vi.fn(),
     replaceRecord: vi.fn(),
   },

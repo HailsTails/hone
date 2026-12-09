@@ -24,7 +24,7 @@ import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
-import { nativeDebtSitesOf } from "./native-debt-sites.ts";
+import { createNativeDebtSites } from "./native-debt-sites.ts";
 
 const AUDIT = "walker" as const;
 
@@ -351,12 +351,12 @@ const UNRUN_MECHANISM_EXCEPTION = {
   mechanism: AUDIT,
 } satisfies Omit<Extract<AttributedCheckException, { kind: "inline-disable" }>, "file">;
 
-describe("nativeDebtSitesOf", () => {
+describe("createNativeDebtSites", () => {
   it("names the check and file of each exception a run's records can hold, once each, as a debt that comes from a native exception", () => {
     const aFile = createRepoPath(FILE);
     assert(aFile.outcome === "ok");
 
-    const nativeDebtSites = nativeDebtSitesOf({
+    const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [
         { ...INLINE_DISABLE, file: aFile.value },
@@ -390,7 +390,7 @@ describe("nativeDebtSitesOf", () => {
     const counts = createFindingCounts({ findings: [disable, castLeftInTheFile] });
     const inlineExceptions = createFindingCounts({ findings: [disable] });
 
-    const sites = nativeDebtSitesOf({
+    const sites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [disable],
       runs: [ESLINT_RUN],
@@ -430,7 +430,7 @@ describe("nativeDebtSitesOf", () => {
     };
     const counts = createFindingCounts({ findings: [castLeftInTheFile] });
 
-    const sites = nativeDebtSitesOf({
+    const sites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded,
       runs: [ESLINT_RUN],
@@ -458,7 +458,7 @@ describe("nativeDebtSitesOf", () => {
     const aFile = createRepoPath(FILE);
     assert(aFile.outcome === "ok");
 
-    const nativeDebtSites = nativeDebtSitesOf({
+    const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [{ ...INLINE_DISABLE, file: aFile.value }],
       runs: [
@@ -490,7 +490,7 @@ describe("nativeDebtSitesOf", () => {
     const otherFile = createRepoPath(OTHER_FILE);
     assert(otherFile.outcome === "ok");
 
-    const nativeDebtSites = nativeDebtSitesOf({
+    const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [{ ...CONFIG_OVERRIDE, file: otherFile.value }],
       runs: [ESLINT_RUN],
@@ -520,7 +520,7 @@ describe("nativeDebtSitesOf", () => {
       cause: { kind: "wrapped", command: "eslint", wrapper: "env" },
     };
 
-    const sites = nativeDebtSitesOf({
+    const sites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [{ ...OPTION, location: packageFile.value }, wrapped],
       runs: [ESLINT_RUN],
@@ -553,7 +553,7 @@ describe("nativeDebtSitesOf", () => {
     const otherFile = createRepoPath(OTHER_FILE);
     assert(otherFile.outcome === "ok");
 
-    const nativeDebtSites = nativeDebtSitesOf({
+    const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [
         { ...OPTION, location: packageFile.value },
@@ -591,7 +591,7 @@ describe("nativeDebtSitesOf", () => {
     const aFile = createRepoPath(FILE);
     assert(aFile.outcome === "ok");
 
-    const nativeDebtSites = nativeDebtSitesOf({
+    const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [{ ...INLINE_DISABLE, file: aFile.value }],
       runs: [{ ...ESLINT_RUN, coverableKinds: [] }],
@@ -615,7 +615,7 @@ describe("nativeDebtSitesOf", () => {
     const aFile = createRepoPath(FILE);
     assert(aFile.outcome === "ok");
 
-    const nativeDebtSites = nativeDebtSitesOf({
+    const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [{ ...UNRUN_MECHANISM_EXCEPTION, file: aFile.value }],
       runs: [ESLINT_RUN],
@@ -636,7 +636,7 @@ describe("nativeDebtSitesOf", () => {
   });
 
   it("names nothing when no exception is unrecorded", () => {
-    const nativeDebtSites = nativeDebtSitesOf({
+    const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [],
       runs: [ESLINT_RUN],

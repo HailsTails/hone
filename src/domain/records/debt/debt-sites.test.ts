@@ -21,7 +21,7 @@ import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
-import { debtSitesOf, siteAddressText } from "./debt-sites.ts";
+import { createDebtSites, siteAddressText } from "./debt-sites.ts";
 
 const AUDIT = "walker" as const;
 
@@ -334,7 +334,7 @@ describe("the findings no debt can be written for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [
         { ...UNCATALOGUED_FINDING, file: orderFile.value },
@@ -359,7 +359,7 @@ describe("the findings no debt can be written for", () => {
     const webhookFile = createRepoPath(WEBHOOK_FILE);
     assert(webhookFile.outcome === "ok");
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [{ ...CAST_FINDING, file: webhookFile.value, check: "claimed-type#no-such-check" }],
       runs: [WALKER_RUN, ESLINT_RUN],
@@ -384,7 +384,7 @@ describe("the findings no debt can be written for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [
         {
@@ -412,7 +412,7 @@ describe("the findings no debt can be written for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [
         { ...UNCATALOGUED_FINDING, file: orderFile.value },
@@ -439,7 +439,7 @@ describe("the debt a run's unanswered findings call for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    const debtSites = debtSitesOf({
+    const debtSites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
       runs: [ESLINT_RUN],
@@ -463,7 +463,7 @@ describe("the debt a run's unanswered findings call for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
       runs: [WALKER_RUN],
@@ -490,7 +490,7 @@ describe("the debt a run's unanswered findings call for", () => {
 
     const teamSymptom: Symptom = { ...DATE_USED_DIRECTLY, ruleSet: acme };
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({
         catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }] }],
       }),
@@ -523,7 +523,7 @@ describe("the debt a run's unanswered findings call for", () => {
 
     const unprojected = { folder: adaptersFolder.value, selectionFolder: srcFolder.value };
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [
         { ...CAST_FINDING, file: webhookFile.value },
@@ -591,7 +591,7 @@ describe("the debt a run's unanswered findings call for", () => {
       check: "date-used-directly#clock-sources",
     };
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [finding],
       runs: [WALKER_RUN, ESLINT_RUN],
@@ -614,7 +614,7 @@ describe("the debt a run's unanswered findings call for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [{ checks: [] }] }),
       findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
       runs: [WALKER_RUN, ESLINT_RUN],
@@ -632,7 +632,7 @@ describe("the debt a run's unanswered findings call for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       runs: [WALKER_RUN, ESLINT_RUN],
       findings: [
@@ -677,7 +677,7 @@ describe("the debt a run's unanswered findings call for", () => {
     const counts = createFindingCounts({ findings: [...findings, disable] });
     const inlineExceptions = createFindingCounts({ findings: [disable] });
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings,
       runs: [WALKER_RUN],
@@ -714,7 +714,7 @@ describe("the debt a run's unanswered findings call for", () => {
       findings: [{ ...CLOCK_FINDING, file: orderFile.value }, answeredBesideDebt],
     });
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings,
       runs: [WALKER_RUN],
@@ -740,7 +740,7 @@ describe("the debt a run's unanswered findings call for", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    const sites = debtSitesOf({
+    const sites = createDebtSites({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       runs: [WALKER_RUN, ESLINT_RUN],
       findings: [

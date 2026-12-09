@@ -95,7 +95,7 @@ const createCatalogueFailingInput = (repoRoot: AbsolutePath): VersionTwoRecordIn
     documentsWithAdded: vi.fn(),
     documentsWithRepointed: vi.fn(),
     placeOfAddition: vi.fn(),
-    documentsWithRecounted: vi.fn(),
+    mapRecountsToDocuments: vi.fn(),
     documentsWithRemoved: vi.fn(),
     replaceRecord: vi.fn(),
   },
@@ -404,8 +404,8 @@ const createRenameAnsweringInput = (request: {
         .fn<RecordsEditor["documentsWithRepointed"]>()
         .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS }),
       documentsWithAdded: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
-      documentsWithRecounted: vi
-        .fn<RecordsEditor["documentsWithRecounted"]>()
+      mapRecountsToDocuments: vi
+        .fn<RecordsEditor["mapRecountsToDocuments"]>()
         .mockReturnValue({ outcome: "ok", value: [] }),
     },
   };
@@ -487,8 +487,8 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
       notes: [],
       base: { measured: "yes", placements: [counted] },
     };
-    const documentsWithRecounted = vi
-      .fn<RecordsEditor["documentsWithRecounted"]>()
+    const mapRecountsToDocuments = vi
+      .fn<RecordsEditor["mapRecountsToDocuments"]>()
       .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS });
 
     const recorded = await runVersionTwoRecordDebt({
@@ -507,12 +507,12 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
           .fn<RecordsReader["recordsReadingOf"]>()
           .mockReturnValue({ outcome: "ok", value: records }),
       },
-      recordsEditor: { ...input.recordsEditor, documentsWithRecounted },
+      recordsEditor: { ...input.recordsEditor, mapRecountsToDocuments },
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
 
-    expect({ recorded, recounts: documentsWithRecounted.mock.calls }).toEqual({
+    expect({ recorded, recounts: mapRecountsToDocuments.mock.calls }).toEqual({
       recorded: {
         outcome: "ok",
         value: {
@@ -550,8 +550,8 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
     const touched = vi
       .fn<VersionTwoStages["touched"]>()
       .mockReturnValue({ measured: "yes", paths: new Set() });
-    const documentsWithRecounted = vi
-      .fn<RecordsEditor["documentsWithRecounted"]>()
+    const mapRecountsToDocuments = vi
+      .fn<RecordsEditor["mapRecountsToDocuments"]>()
       .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS });
 
     const pruned = await runVersionTwoPruneDebt({
@@ -568,7 +568,7 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
       },
       recordsEditor: {
         ...input.recordsEditor,
-        documentsWithRecounted,
+        mapRecountsToDocuments,
         documentsWithRemoved: vi
           .fn<RecordsEditor["documentsWithRemoved"]>()
           .mockReturnValue({ outcome: "ok", value: { write: [], remove: [] } }),

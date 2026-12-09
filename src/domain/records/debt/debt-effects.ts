@@ -99,7 +99,7 @@ const mapSiteToForfeiture = (request: {
     : "forfeits";
 };
 
-const effectOf = (request: {
+const createEffect = (request: {
   readonly site: DebtSite;
   readonly held: HeldByFile;
   readonly rest: Omit<DebtEffectsRequest, "sites" | "unrecordable" | "records">;
@@ -132,7 +132,7 @@ export const debtOutcomesOf = (request: DebtEffectsRequest): readonly DebtOutcom
     ruleSet: site.ruleSet,
     address: site.address,
     file: site.file,
-    ...effectOf({ site, held, rest: request }),
+    ...createEffect({ site, held, rest: request }),
   }));
   const undecided = request.unrecordable.map((site): DebtOutcome => ({
     address: site.address,

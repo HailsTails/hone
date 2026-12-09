@@ -171,7 +171,7 @@ export const documentsWithRepointed = (request: {
     changes: request.repointings.map(({ place, file }) => ({ place, fields: { file } })),
   });
 
-export const documentsWithRecounted = (request: {
+export const mapRecountsToDocuments = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly recounts: readonly RecordRecount[];
 }): Edited =>
@@ -253,7 +253,7 @@ export const recordsEditor: RecordsEditor = {
   documentsWithAdded,
   placeOfAddition,
   documentsWithRepointed,
-  documentsWithRecounted,
+  mapRecountsToDocuments,
   documentsWithRemoved,
   replaceRecord,
 };

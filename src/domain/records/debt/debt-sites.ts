@@ -80,7 +80,7 @@ const mapSiteToFindingCount = (request: {
   });
 };
 
-export const debtSiteOf = (
+export const createDebtSite = (
   request: SiteCounts & {
     readonly site: Site;
     readonly origin: DebtOrigin;
@@ -127,12 +127,12 @@ const classifyFinding = (
     return { recordable: [], unrecordable: [{ ...place, because: { kind: "no-run" } }] };
   }
   return {
-    recordable: sites.map((site) => debtSiteOf({ ...request, site, origin: "finding", run })),
+    recordable: sites.map((site) => createDebtSite({ ...request, site, origin: "finding", run })),
     unrecordable: [],
   };
 };
 
-export const debtSitesOf = (
+export const createDebtSites = (
   request: SiteCounts & {
     readonly engines: CheckEngines;
     readonly findings: readonly CheckFinding[];

@@ -443,7 +443,7 @@ const createAddingEditor = (request: {
   RecordsEditor,
   | "documentsWithAdded"
   | "documentsWithRepointed"
-  | "documentsWithRecounted"
+  | "mapRecountsToDocuments"
   | "documentsWithRemoved"
   | "placeOfAddition"
   | "replaceRecord"
@@ -454,8 +454,8 @@ const createAddingEditor = (request: {
   documentsWithRepointed: vi
     .fn<RecordsEditor["documentsWithRepointed"]>()
     .mockReturnValue({ outcome: "ok", value: [] }),
-  documentsWithRecounted: vi
-    .fn<RecordsEditor["documentsWithRecounted"]>()
+  mapRecountsToDocuments: vi
+    .fn<RecordsEditor["mapRecountsToDocuments"]>()
     .mockReturnValue({ outcome: "ok", value: [] }),
   documentsWithRemoved: vi
     .fn<RecordsEditor["documentsWithRemoved"]>()
@@ -473,13 +473,13 @@ const createRemovingEditor = (request: {
   readonly recounted: readonly RecordsDocument[];
 }): Pick<
   RecordsEditor,
-  "documentsWithAdded" | "documentsWithRecounted" | "documentsWithRemoved"
+  "documentsWithAdded" | "mapRecountsToDocuments" | "documentsWithRemoved"
 > => ({
   documentsWithAdded: vi
     .fn<RecordsEditor["documentsWithAdded"]>()
     .mockReturnValue({ outcome: "ok", value: [] }),
-  documentsWithRecounted: vi
-    .fn<RecordsEditor["documentsWithRecounted"]>()
+  mapRecountsToDocuments: vi
+    .fn<RecordsEditor["mapRecountsToDocuments"]>()
     .mockReturnValue({ outcome: "ok", value: request.recounted }),
   documentsWithRemoved: vi
     .fn<RecordsEditor["documentsWithRemoved"]>()
@@ -637,7 +637,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect({
       recorded,
       repointed: recordsEditor.documentsWithRepointed.mock.calls,
-      recounts: vi.mocked(recordsEditor.documentsWithRecounted).mock.calls,
+      recounts: vi.mocked(recordsEditor.mapRecountsToDocuments).mock.calls,
       added: vi.mocked(recordsEditor.documentsWithAdded).mock.calls,
       stored: apply.mock.calls,
     }).toEqual({
@@ -676,8 +676,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
     };
     const recordsEditor = {
       ...createAddingEditor({ added: [] }),
-      documentsWithRecounted: vi
-        .fn<RecordsEditor["documentsWithRecounted"]>()
+      mapRecountsToDocuments: vi
+        .fn<RecordsEditor["mapRecountsToDocuments"]>()
         .mockReturnValue({ outcome: "ok", value: [recountedDocument] }),
     };
 
@@ -710,7 +710,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     expect({
       recorded,
-      recounts: recordsEditor.documentsWithRecounted.mock.calls,
+      recounts: recordsEditor.mapRecountsToDocuments.mock.calls,
       added: vi.mocked(recordsEditor.documentsWithAdded).mock.calls,
       stored: apply.mock.calls,
     }).toEqual({
@@ -737,8 +737,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
     };
     const recordsEditor = {
       ...createAddingEditor({ added: [] }),
-      documentsWithRecounted: vi
-        .fn<RecordsEditor["documentsWithRecounted"]>()
+      mapRecountsToDocuments: vi
+        .fn<RecordsEditor["mapRecountsToDocuments"]>()
         .mockReturnValue({ outcome: "ok", value: [DEBT_DOCUMENT] }),
     };
 
@@ -773,7 +773,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     expect({
       recorded,
-      recounts: recordsEditor.documentsWithRecounted.mock.calls,
+      recounts: recordsEditor.mapRecountsToDocuments.mock.calls,
       stored: apply.mock.calls.length,
     }).toEqual({
       recorded: {
@@ -898,6 +898,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes the run's count, which counts the inline disable the record will hold beside the finding, and says it holds it", () => {
     const { store } = storeOf();
     const recordsEditor = createAddingEditor({ added: [DEBT_DOCUMENT] });
+    const added = vi.mocked(recordsEditor.documentsWithAdded);
     const disable: AttributedCheckException = {
       ruleSet: TOOL_RULE_SET,
       kind: "inline-disable",
@@ -930,7 +931,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
     });
 
-    expect({ recorded, added: vi.mocked(recordsEditor.documentsWithAdded).mock.calls }).toEqual({
+    expect({ recorded, added: added.mock.calls }).toEqual({
       recorded: {
         outcome: "ok",
         value: {
@@ -1523,8 +1524,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
     };
     const recordsEditor = {
       ...createAddingEditor({ added: [] }),
-      documentsWithRecounted: vi
-        .fn<RecordsEditor["documentsWithRecounted"]>()
+      mapRecountsToDocuments: vi
+        .fn<RecordsEditor["mapRecountsToDocuments"]>()
         .mockReturnValue({ outcome: "ok", value: [recountedDocument] }),
     };
 
@@ -1934,7 +1935,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         records: [],
       },
     });
-    expect(recordsEditor.documentsWithRecounted).toHaveBeenCalledWith({
+    expect(recordsEditor.mapRecountsToDocuments).toHaveBeenCalledWith({
       documents: [DEBT_DOCUMENT],
       recounts: [{ place: counted.place, findings: 1 }],
     });
@@ -1961,6 +1962,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       edit: { write: [], remove: [] },
       recounted: [raisedDocument],
     });
+    const recount = vi.mocked(recordsEditor.mapRecountsToDocuments);
     const checks = [
       { check: "date-used-directly#clock-sources", answered: 1, inlineExceptions: 1 },
     ] as const;
@@ -1980,11 +1982,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       baselined: [],
     });
 
-    expect({
-      pruned,
-      recounts: vi.mocked(recordsEditor.documentsWithRecounted).mock.calls,
-      stored: apply.mock.calls,
-    }).toEqual({
+    expect({ pruned, recounts: recount.mock.calls, stored: apply.mock.calls }).toEqual({
       pruned: {
         outcome: "ok",
         value: {
@@ -2025,7 +2023,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       edit: { write: [], remove: [] },
       recounted: [DEBT_DOCUMENT],
     });
-    const documentsWithRecounted = vi.mocked(recordsEditor.documentsWithRecounted);
+    const mapRecountsToDocuments = vi.mocked(recordsEditor.mapRecountsToDocuments);
 
     const pruned = pruneDebt({
       ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
@@ -2049,7 +2047,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
 
     expect({
       pruned,
-      recounts: documentsWithRecounted.mock.calls,
+      recounts: mapRecountsToDocuments.mock.calls,
       stored: apply.mock.calls,
     }).toEqual({
       pruned: {

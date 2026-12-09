@@ -9,8 +9,8 @@ import {
 import { mapAnsweredToObservedDebt } from "../../domain/records/answering/debt-standing.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt-effects.ts";
-import { debtSitesOf, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
-import { nativeDebtSitesOf } from "../../domain/records/debt/native-debt-sites.ts";
+import { createDebtSites, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
+import { createNativeDebtSites } from "../../domain/records/debt/native-debt-sites.ts";
 import { prunableDebtOf } from "../../domain/records/debt/prunable-debt.ts";
 import { mapReportToPrunableRecords } from "../../domain/records/debt/prunable-records.ts";
 import type { PruneOutcome } from "../../domain/records/debt/prune-outcome.ts";
@@ -71,7 +71,7 @@ export type RecordDebtPorts = {
     RecordsEditor,
     | "documentsWithAdded"
     | "documentsWithRepointed"
-    | "documentsWithRecounted"
+    | "mapRecountsToDocuments"
     | "documentsWithRemoved"
   >;
 };
@@ -95,7 +95,7 @@ export type PruneDebtPorts = {
   readonly store: RecordsStore;
   readonly recordsEditor: Pick<
     RecordsEditor,
-    "documentsWithAdded" | "documentsWithRecounted" | "documentsWithRemoved"
+    "documentsWithAdded" | "mapRecountsToDocuments" | "documentsWithRemoved"
   >;
 };
 
@@ -158,7 +158,7 @@ const heldDebtOf = (request: {
     : reading;
 };
 
-const additionOf = (request: {
+const createAddition = (request: {
   readonly outcome: Extract<DebtOutcome, { readonly effect: "recorded" }>;
 }): Commanded<readonly RecordAddition[]> => {
   const { ruleSet } = request.outcome;
@@ -192,7 +192,7 @@ const additionsOf = (request: {
   readonly outcomes: readonly DebtOutcome[];
 }): Commanded<readonly RecordAddition[]> => {
   const additions = request.outcomes.flatMap((outcome) =>
-    outcome.effect === "recorded" ? [additionOf({ outcome })] : [],
+    outcome.effect === "recorded" ? [createAddition({ outcome })] : [],
   );
   const failed = additions.find((addition) => addition.outcome === "failed");
   return (
@@ -263,12 +263,12 @@ const createRepointStep =
 
 const createRecountStep =
   (request: {
-    readonly editor: Pick<RecordsEditor, "documentsWithRecounted">;
+    readonly editor: Pick<RecordsEditor, "mapRecountsToDocuments">;
     readonly recounted: readonly RecountedDebt[];
   }): RecordsEditStep =>
   ({ documents }) =>
     mapDocumentsToEdit({
-      edited: request.editor.documentsWithRecounted({
+      edited: request.editor.mapRecountsToDocuments({
         documents,
         recounts: mapRecountedToRecounts(request),
       }),
@@ -339,7 +339,7 @@ const listDebtFindings = (request: {
   ),
 ];
 
-const outcomesOf = (request: {
+const mapRunToOutcomes = (request: {
   readonly ports: RecordDebtPorts;
   readonly run: RecordDebtRequest;
   readonly documents: readonly RecordsDocument[];
@@ -359,13 +359,18 @@ const outcomesOf = (request: {
     counts: report.debtFindingCounts,
     inlineExceptions: createFindingCounts({ findings: filterInlineDisables(report.unrecorded) }),
   };
-  const natives = nativeDebtSitesOf({
+  const natives = createNativeDebtSites({
     ...siteCounts,
     engines,
     unrecorded: report.unrecorded,
     runs,
   });
-  const findings = debtSitesOf({ ...siteCounts, engines, findings: request.debtFindings, runs });
+  const findings = createDebtSites({
+    ...siteCounts,
+    engines,
+    findings: request.debtFindings,
+    runs,
+  });
   return {
     outcome: "ok",
     value: debtOutcomesOf({
@@ -398,7 +403,7 @@ export const recordDebt = (request: {
     return documents;
   }
   const outcomes = hasSites
-    ? outcomesOf({ ports, run, documents: documents.value, debtFindings })
+    ? mapRunToOutcomes({ ports, run, documents: documents.value, debtFindings })
     : NO_OUTCOMES;
   if (outcomes.outcome === "failed") {
     return outcomes;

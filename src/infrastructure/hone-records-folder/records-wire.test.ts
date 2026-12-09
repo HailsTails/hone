@@ -344,7 +344,7 @@ it.each([-1, 1.5, "2"])("refuses an invalid debt finding count %s", (findings) =
   expect(parsed.success).toBe(false);
 });
 
-it.each([0, 1])("accepts a whole held count of %s on a debt row", (held) => {
+it.each([1, 2])("accepts a positive held count of %s on a debt row", (held) => {
   const entry = {
     answers: "claimed-type#cast-expressions",
     file: "src/cart.ts",
@@ -354,10 +354,18 @@ it.each([0, 1])("accepts a whole held count of %s on a debt row", (held) => {
 
   const parsed = debtWireSchema.safeParse(entry);
 
-  expect(parsed).toMatchObject({ success: true, data: { findings: 2, held } });
+  expect(parsed).toEqual({
+    success: true,
+    data: {
+      answers: { reaches: "one-check", symptom: "claimed-type", check: "cast-expressions" },
+      file: "src/cart.ts",
+      findings: 2,
+      held,
+    },
+  });
 });
 
-it.each([-1, 0.5, "1"])("refuses an invalid held count %s", (held) => {
+it.each([-1, 0, 0.5, "1"])("refuses an invalid held count %s", (held) => {
   const entry = {
     answers: "claimed-type#cast-expressions",
     file: "src/cart.ts",
