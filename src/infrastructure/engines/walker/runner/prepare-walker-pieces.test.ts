@@ -471,6 +471,79 @@ describe("prepareWalkerPieces", () => {
     });
   });
 
+  it("names an old member a module's check holds beside createCheck", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        check: {
+          prepare: () => ({}),
+          createCheck: () => ({
+            outcome: "ok",
+            value: { createFileCheck: () => ({}), readHits: () => [] },
+          }),
+        },
+      },
+    });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+      ],
+      repository: { ...REPOSITORY, files: [] },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [{ pieceRoot: PIECE_ROOT, renamed: [{ old: "prepare", current: "createCheck" }] }],
+      },
+    });
+  });
+
+  it("names an old member a prepared check holds beside its version 3 members", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        check: {
+          createCheck: () => ({
+            outcome: "ok",
+            value: { prepareFile: () => ({}), createFileCheck: () => ({}), readHits: () => [] },
+          }),
+        },
+      },
+    });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+      ],
+      repository: { ...REPOSITORY, files: [] },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          { pieceRoot: PIECE_ROOT, renamed: [{ old: "prepareFile", current: "createFileCheck" }] },
+        ],
+      },
+    });
+  });
+
   it("names the old members of a prepared check that a renamed createCheck returns", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
