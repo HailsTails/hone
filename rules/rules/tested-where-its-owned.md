@@ -1,15 +1,5 @@
 # Tested where it's owned
 
-```json
-{
-  "principle": "tests-are-ours",
-  "standing": "accepted",
-  "lenses": [
-    "test-structure"
-  ]
-}
-```
-
 - **What must hold:** Every unit has a running test of its own in the file beside it, and no coverage figure stands in for it. Each behaviour is tested only at the level that owns it: a unit's logic in its own test, a binding to the outside in an integration test.
 - **Source:** This is Fowler's narrow integration test; Freeman and Pryce warn against mocks at boundary objects.
 

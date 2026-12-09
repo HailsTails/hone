@@ -1,0 +1,19 @@
+{
+  "group": "Tests",
+  "seen": "A call, awaited or not, written as the value an assertion reads.",
+  "mayIndicate": [
+    {
+      "case": "states-what-the-unit-gives-back-for-one-case-or-several",
+      "points": [
+        {
+          "rule": "arrange-act-assert-apart"
+        }
+      ]
+    }
+  ],
+  "breachUsuallySits": "in the test",
+  "seenBy": ["syntax"],
+  "reports": "seen",
+  "recipes": ["bound-result-asserted"],
+  "correctUses": []
+}

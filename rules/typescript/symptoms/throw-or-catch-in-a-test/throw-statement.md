@@ -1,12 +1,5 @@
 # throw-statement
 
-```json
-{
-  "misses": "`catch`.",
-  "settingsTracedTo": "none."
-}
-```
-
 A `throw` statement in a test file.
 
 ## Flags

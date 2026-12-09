@@ -1,0 +1,14 @@
+{
+  "standing": "accepted",
+  "owes": [
+    {
+      "principle": "tests-are-ours"
+    },
+    {
+      "principle": "the-type-checker-proves-it"
+    },
+    {
+      "rule": "straight-through-tests"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "flagsBeyondTheSymptom": "text in comments.",
+  "misses": "`Parameters<typeof>`, `typeof` alone.",
+  "settingsTracedTo": "none."
+}

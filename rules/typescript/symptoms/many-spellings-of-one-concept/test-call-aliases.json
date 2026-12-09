@@ -1,0 +1,4 @@
+{
+  "misses": "Calls through a different local alias or a Vitest namespace import.",
+  "settingsTracedTo": "None."
+}

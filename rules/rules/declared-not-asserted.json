@@ -1,0 +1,5 @@
+{
+  "principle": "the-type-checker-proves-it",
+  "standing": "accepted",
+  "lenses": ["naming", "ports-handed-in", "type-soundness"]
+}

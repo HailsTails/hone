@@ -1,0 +1,8 @@
+{
+  "standing": "accepted",
+  "owes": [
+    {
+      "principle": "the-type-checker-proves-it"
+    }
+  ]
+}

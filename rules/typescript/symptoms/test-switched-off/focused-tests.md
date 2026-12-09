@@ -1,12 +1,5 @@
 # focused-tests
 
-```json
-{
-  "misses": "`.todo`.",
-  "settingsTracedTo": "`.todo` not flagged: a miss."
-}
-```
-
 `.only` on a test or suite, or `fdescribe`, `fit`, `ftest`, `fsuite`.
 
 ## Flags

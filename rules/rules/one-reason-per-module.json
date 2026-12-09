@@ -1,0 +1,5 @@
+{
+  "principle": "one-place-decides",
+  "standing": "accepted",
+  "lenses": ["naming", "ports-handed-in", "test-structure"]
+}

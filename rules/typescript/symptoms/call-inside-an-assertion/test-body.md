@@ -1,13 +1,5 @@
 # test-body
 
-```json
-{
-  "flagsBeyondTheSymptom": "a query, such as `screen.getByRole(\"button\")`, and a double, such as `vi.fn()`: syntax cannot tell an act from a query.",
-  "misses": "a call passed to `assert`.",
-  "settingsTracedTo": "none."
-}
-```
-
 Calls passed to `expect` in a test file. See the other [test-body checks](../../../README.md#checks-the-test-body-checks).
 
 ## Flags

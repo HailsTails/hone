@@ -17,11 +17,30 @@ export type ItemIdentity = {
   readonly within: string | undefined;
 };
 
-export type FileRole = "item" | "other";
+export type FileRole = "page" | "facts" | "other";
+
+export type ItemFiles = {
+  readonly identity: ItemIdentity;
+  readonly page: string;
+  readonly facts: string;
+  readonly factsFile: "present" | "absent";
+};
+
+export type ItemFileRefusal = { readonly path: string; readonly refusal: string };
 
 type Placement = Result<ItemIdentity, { readonly refusal: string }>;
 
-const ITEM_EXTENSION = ".md";
+export const PAGE_EXTENSION = ".md";
+
+export const FACTS_EXTENSION = ".json";
+
+const ROLE_EXTENSIONS: ReadonlyMap<Exclude<FileRole, "other">, string> = new Map<
+  Exclude<FileRole, "other">,
+  string
+>([
+  ["page", PAGE_EXTENSION],
+  ["facts", FACTS_EXTENSION],
+]);
 
 const LIST_PAGE_FILE = "README.md";
 
@@ -109,17 +128,81 @@ const folderPlaceOf = (request: { readonly folders: readonly string[] }): Folder
   return underRootKind || underLanguageKind ? "under-a-kind-folder" : "elsewhere";
 };
 
-export const fileRoleOf = (request: { readonly path: string }): FileRole => {
-  const file = fileOf(request);
-  return file !== LIST_PAGE_FILE &&
-    file.endsWith(ITEM_EXTENSION) &&
-    folderPlaceOf({ folders: segmentsOf(request).slice(0, -1) }) === "under-a-kind-folder"
-    ? "item"
+const mapFileToRole = (request: { readonly file: string }): FileRole =>
+  request.file === LIST_PAGE_FILE
+    ? "other"
+    : ([...ROLE_EXTENSIONS].find(([, extension]) => request.file.endsWith(extension))?.[0] ??
+      "other");
+
+export const fileRoleOf = (request: { readonly path: string }): FileRole =>
+  folderPlaceOf({ folders: segmentsOf(request).slice(0, -1) }) === "under-a-kind-folder"
+    ? mapFileToRole({ file: fileOf(request) })
     : "other";
+
+const mapFileToStem = (request: { readonly file: string }): string => {
+  const extension = [...ROLE_EXTENSIONS.values()].find((each) => request.file.endsWith(each));
+  return extension === undefined ? request.file : request.file.slice(0, -extension.length);
 };
 
 export const identityOf = (request: { readonly path: string }): Placement =>
   placementOfFolders({
     folders: segmentsOf(request).slice(0, -1),
-    stem: fileOf(request).slice(0, -ITEM_EXTENSION.length),
+    stem: mapFileToStem({ file: fileOf(request) }),
   });
+
+const createFactsPath = (request: { readonly page: string }): string =>
+  `${request.page.slice(0, -PAGE_EXTENSION.length)}${FACTS_EXTENSION}`;
+
+const createPagePath = (request: { readonly facts: string }): string =>
+  `${request.facts.slice(0, -FACTS_EXTENSION.length)}${PAGE_EXTENSION}`;
+
+const mapPageToItemFiles = (request: {
+  readonly page: string;
+  readonly held: ReadonlySet<string>;
+}): Result<ItemFiles, ItemFileRefusal> => {
+  const identity = identityOf({ path: request.page });
+  if (identity.outcome === "failed") {
+    return { outcome: "failed", error: { path: request.page, refusal: identity.error.refusal } };
+  }
+  const facts = createFactsPath({ page: request.page });
+  return {
+    outcome: "ok",
+    value: {
+      identity: identity.value,
+      page: request.page,
+      facts,
+      factsFile: request.held.has(facts) ? "present" : "absent",
+    },
+  };
+};
+
+export const mapPathsToItemFiles = (request: {
+  readonly paths: readonly string[];
+}): Result<readonly ItemFiles[], ItemFileRefusal> => {
+  const held = new Set(request.paths);
+  const orphan = request.paths
+    .filter((path) => fileRoleOf({ path }) === "facts")
+    .find((facts) => !held.has(createPagePath({ facts })));
+  if (orphan !== undefined) {
+    return {
+      outcome: "failed",
+      error: {
+        path: orphan,
+        refusal: `has no ${fileOf({ path: createPagePath({ facts: orphan }) })} beside it to hold its title and prose`,
+      },
+    };
+  }
+  const paired = request.paths
+    .filter((path) => fileRoleOf({ path }) === "page")
+    .map((page) => mapPageToItemFiles({ page, held }));
+  const failure = paired.find((each) => each.outcome === "failed");
+  return failure?.outcome === "failed"
+    ? failure
+    : {
+        outcome: "ok",
+        value: paired.flatMap((each) => (each.outcome === "ok" ? [each.value] : [])),
+      };
+};
+
+export const createAbsentFactsRefusal = (request: { readonly files: ItemFiles }): string =>
+  `has no ${fileOf({ path: request.files.facts })} beside it to hold its facts`;

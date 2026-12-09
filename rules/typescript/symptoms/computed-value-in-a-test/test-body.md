@@ -1,12 +1,5 @@
 # test-body
 
-```json
-{
-  "flagsBeyondTheSymptom": "unit's own API (edition 1).",
-  "settingsTracedTo": "the edition: backwards compatibility for adopters since the npm release."
-}
-```
-
 Values computed, mutated or picked in a test file. See the other [test-body checks](../../../README.md#checks-the-test-body-checks).
 
 ## Flags

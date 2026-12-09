@@ -14,10 +14,10 @@ import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
 import { catalogueContentFromFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 import { catalogueFileOf, type HeldBesideItems, type PlacedItem } from "./item-document.ts";
-import { type ItemFacts, itemFactsOf } from "./item-facts.ts";
-import { fileRoleOf, identityOf } from "./item-identity.ts";
+import type { ItemFacts } from "./item-facts.ts";
+import { type ItemFiles, mapPathsToItemFiles } from "./item-identity.ts";
 import { filesUnder } from "./item-listing.ts";
-import { itemTextOf } from "./item-text.ts";
+import { createPlacedItem, type FactsText } from "./placed-item.ts";
 
 type ItemFolder = {
   readonly fileText: FileTextPort;
@@ -40,44 +40,77 @@ const malformed = (request: {
   detail: request.detail,
 });
 
-const placedItemAt = (request: ItemFolder & { readonly file: string }): ItemRead => {
-  const path = request.path.join({ segments: [request.root, request.file] });
-  const identity = identityOf({ path: request.file });
-  if (identity.outcome === "failed") {
-    return { outcome: "failed", error: malformed({ path, detail: identity.error.refusal }) };
+const readText = (request: {
+  readonly fileText: FileTextPort;
+  readonly path: string;
+}): Result<string, VersionTwoLoadFailure> => {
+  const text = request.fileText.read({ path: request.path });
+  return text.outcome === "failed"
+    ? {
+        outcome: "failed",
+        error: { kind: "file-unreadable", path: request.path, detail: text.error.detail },
+      }
+    : text;
+};
+
+const readFacts = (request: {
+  readonly fileText: FileTextPort;
+  readonly path: string;
+  readonly files: ItemFiles;
+}): Result<FactsText, VersionTwoLoadFailure> => {
+  if (request.files.factsFile === "absent") {
+    return { outcome: "ok", value: { file: "absent" } };
   }
-  const text = request.fileText.read({ path });
-  if (text.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-unreadable", path, detail: text.error.detail },
-    };
+  const text = readText(request);
+  return text.outcome === "failed"
+    ? text
+    : { outcome: "ok", value: { file: "present", text: text.value } };
+};
+
+const readPlacedItem = (request: ItemFolder & { readonly files: ItemFiles }): ItemRead => {
+  const join = (file: string): string => request.path.join({ segments: [request.root, file] });
+  const page = readText({ fileText: request.fileText, path: join(request.files.page) });
+  if (page.outcome === "failed") {
+    return page;
   }
-  const read = itemTextOf({ text: text.value });
-  if (read.outcome === "failed") {
-    return { outcome: "failed", error: malformed({ path, detail: read.error }) };
+  const facts = readFacts({
+    fileText: request.fileText,
+    path: join(request.files.facts),
+    files: request.files,
+  });
+  if (facts.outcome === "failed") {
+    return facts;
   }
-  const facts = itemFactsOf({ kind: identity.value.kind, facts: read.value.facts });
-  return facts.outcome === "failed"
-    ? { outcome: "failed", error: malformed({ path, detail: facts.error }) }
+  const prosedItem = createPlacedItem({
+    files: request.files,
+    page: page.value,
+    facts: facts.value,
+  });
+  return prosedItem.outcome === "failed"
+    ? {
+        outcome: "failed",
+        error: malformed({ path: join(prosedItem.error.path), detail: prosedItem.error.refusal }),
+      }
     : {
         outcome: "ok",
-        value: {
-          name: identity.value.name,
-          sourceFile: path,
-          within: identity.value.within,
-          title: read.value.title,
-          item: facts.value,
-        },
+        value: { ...prosedItem.value.placed, sourceFile: join(request.files.page) },
       };
 };
 
 const placedItemsOf = (
   request: ItemFolder & { readonly files: readonly string[] },
 ): Result<readonly PlacedItem[], VersionTwoLoadFailure> => {
-  const reads = request.files
-    .filter((file) => fileRoleOf({ path: file }) === "item")
-    .map((file) => placedItemAt({ ...request, file }));
+  const paired = mapPathsToItemFiles({ paths: request.files });
+  if (paired.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: malformed({
+        path: request.path.join({ segments: [request.root, paired.error.path] }),
+        detail: paired.error.refusal,
+      }),
+    };
+  }
+  const reads = paired.value.map((files) => readPlacedItem({ ...request, files }));
   const failure = reads.find((each) => each.outcome === "failed");
   return failure?.outcome === "failed"
     ? failure

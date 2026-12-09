@@ -12,7 +12,7 @@ import type { RuleSetLocation } from "../../../domain/settings/selection/selecti
 import type { PlanRefusal, TeamNameMissing } from "../../ports/upgrade/plan-refusal.ts";
 import type {
   ImportsRewrittenOf,
-  ItemTextOf,
+  CreateItemFileTexts,
   TeamDefinition,
   TeamDefinitionAddress,
   TeamDefinitionKind,
@@ -32,7 +32,7 @@ export type TeamLayoutPlan = {
 export type TeamLayoutPlanRequest = {
   readonly layouts: readonly VersionOneTeamLayout[];
   readonly toolChecks: readonly CheckAddressText[];
-  readonly itemTextOf: ItemTextOf;
+  readonly createItemFileTexts: CreateItemFileTexts;
   readonly importsRewrittenOf: ImportsRewrittenOf;
 };
 
@@ -43,7 +43,7 @@ type PlannedText = { readonly segments: readonly string[]; readonly text: string
 type LayoutTexts = {
   readonly layout: VersionOneTeamLayout;
   readonly clauses: readonly NamedClause[];
-  readonly itemTextOf: ItemTextOf;
+  readonly createItemFileTexts: CreateItemFileTexts;
 };
 
 const RULES_FOLDER = "rules";
@@ -53,8 +53,6 @@ const LANGUAGE_FOLDER = "typescript";
 const SYMPTOMS_FOLDER = "symptoms";
 
 const ENGINES_FOLDER = "engines";
-
-const ITEM_EXTENSION = ".md";
 
 const SUMMARY_SEPARATOR = "; ";
 
@@ -152,19 +150,10 @@ const missingNamesOf = (request: {
     ];
   });
 
-const itemSegmentsOf = (request: { readonly definition: TeamDefinition }): readonly string[] =>
+const createItemFolders = (request: { readonly definition: TeamDefinition }): readonly string[] =>
   request.definition.kind === "symptom"
-    ? [
-        RULES_FOLDER,
-        LANGUAGE_FOLDER,
-        SYMPTOMS_FOLDER,
-        `${request.definition.name}${ITEM_EXTENSION}`,
-      ]
-    : [
-        RULES_FOLDER,
-        DEFINITION_FOLDERS[request.definition.kind],
-        `${request.definition.name}${ITEM_EXTENSION}`,
-      ];
+    ? [RULES_FOLDER, LANGUAGE_FOLDER, SYMPTOMS_FOLDER]
+    : [RULES_FOLDER, DEFINITION_FOLDERS[request.definition.kind]];
 
 const seenOf = (request: {
   readonly clauses: readonly NamedClause[];
@@ -178,10 +167,25 @@ const seenOf = (request: {
     ),
   ].join(SUMMARY_SEPARATOR);
 
-const definitionTextsOf = (request: LayoutTexts): readonly PlannedText[] => [
-  ...request.layout.definitions.map((definition): PlannedText => ({
-    segments: itemSegmentsOf({ definition }),
-    text: request.itemTextOf({
+const createItemTexts = (request: {
+  readonly folders: readonly string[];
+  readonly name: string;
+  readonly title: string;
+  readonly facts: unknown;
+  readonly createItemFileTexts: CreateItemFileTexts;
+}): readonly PlannedText[] =>
+  request
+    .createItemFileTexts({ title: request.title, facts: request.facts })
+    .map(({ extension, text }) => ({
+      segments: [...request.folders, `${request.name}${extension}`],
+      text,
+    }));
+
+const definitionTextsOf = (request: LayoutTexts): readonly PlannedText[] =>
+  request.layout.definitions.flatMap((definition) =>
+    createItemTexts({
+      folders: createItemFolders({ definition }),
+      name: definition.name,
       title: definition.title,
       facts:
         definition.kind === "symptom"
@@ -190,21 +194,20 @@ const definitionTextsOf = (request: LayoutTexts): readonly PlannedText[] => [
               seen: seenOf({ clauses: request.clauses, symptom: definition.name }),
             }
           : definition.facts,
+      createItemFileTexts: request.createItemFileTexts,
     }),
-  })),
-];
+  );
 
 const checkTextsOf = (request: LayoutTexts): readonly PlannedText[] =>
-  request.clauses.map(({ check, title }) => ({
-    segments: [
-      RULES_FOLDER,
-      LANGUAGE_FOLDER,
-      SYMPTOMS_FOLDER,
-      check.symptom,
-      `${check.check}${ITEM_EXTENSION}`,
-    ],
-    text: request.itemTextOf({ title, facts: {} }),
-  }));
+  request.clauses.flatMap(({ check, title }) =>
+    createItemTexts({
+      folders: [RULES_FOLDER, LANGUAGE_FOLDER, SYMPTOMS_FOLDER, check.symptom],
+      name: check.check,
+      title,
+      facts: {},
+      createItemFileTexts: request.createItemFileTexts,
+    }),
+  );
 
 const createNamesText = (request: { readonly clauses: readonly NamedClause[] }): PlannedText => ({
   segments: RULE_SET_NAMES_SEGMENTS,
@@ -318,7 +321,7 @@ const pieceFilesRemovedOf = (request: {
 
 const plannedLayoutOf = (request: {
   readonly layout: VersionOneTeamLayout;
-  readonly itemTextOf: ItemTextOf;
+  readonly createItemFileTexts: CreateItemFileTexts;
   readonly importsRewrittenOf: ImportsRewrittenOf;
 }): Result<TeamLayoutPlan, PlanRefusal> => {
   const { location } = request.layout;
