@@ -14,6 +14,7 @@ Every release of Hone, newest first. `pnpm run release-pull-request` writes each
 - rename the di-discipline and test-discipline lenses to ports-handed-in and test-structure (#1057)
 - name Hone's five published walker and testing helpers with plain verbs (`folderScope` is now `mapFileToFolderScope` and `editionReaches` is now `mapEditionToReach` in `@hailstails/hone/walker`; `repoPathOf` is now `createRepoPath`, `checkUnderTestOf` is now `readCheckUnderTest` and `checkConformanceOf` is now `runCheckConformance` in `@hailstails/hone/testing`) (#1056)
 - name the walker contract's members with plain verbs (#1064)
+- a walker check's load failure names the engine `walker`, where version 2 named it `audit` (#679)
 
 ### Features
 
@@ -42,7 +43,6 @@ Every release of Hone, newest first. `pnpm run release-pull-request` writes each
 
 ### Fixes
 
-- name the walker engine walker in load failures (#679)
 - records: keep unmapped version 1 base entries and judge their carried records unjudged (#695)
 - test-body: read a paths alias from the tsconfig that governs the test file (#671)
 - walker: read literal and comment contents as non-code in line checks (#851)
