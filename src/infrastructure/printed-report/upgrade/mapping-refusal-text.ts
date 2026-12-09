@@ -10,13 +10,13 @@ export const mapMappingRefusalToLine = (request: { readonly refusal: UpgradeRefu
   const { refusal } = request;
   switch (refusal.kind) {
     case "clause-without-check":
-      return `${refusal.clause} has no version 2 check to run it, and version 2 does not carry the clauses of a version 1 team rule set. Remove it from disciplines.json to upgrade without it, or stay on version 1.`;
+      return `${refusal.clause} has no check in this version to run it, and this version does not carry the clauses of a version 1 team rule set. Remove it from disciplines.json to upgrade without it, or stay on version 1.`;
     case "no-engine-on-mechanism":
       return `${refusal.check} has no engine on the ${refusal.mechanism} mechanism. ${FAULT_IN_HONE}`;
     case "two-engines-on-mechanism":
       return `${refusal.check} could run on ${refusal.engines.join(" or ")} through the ${refusal.mechanism} mechanism; the upgrade cannot choose. ${FAULT_IN_HONE}`;
     case "records-name-refused":
-      return `${refusal.name} is not a name version 2 can file records under. ${FAULT_IN_HONE}`;
+      return `${refusal.name} is not a name this version can file records under. ${FAULT_IN_HONE}`;
     case "confined-packages-unreadable":
       return `confinedPackages for ${refusal.clause} in disciplines.json is not a list of package names. Correct it, then run the upgrade again.`;
     case "symptom-unheld":

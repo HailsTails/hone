@@ -113,54 +113,54 @@ describe("judgedStep", () => {
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:2:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n",
       error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:2:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: ÔÇª Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:2:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
     },
     {
       change: "a section header",
       output:
         "findings [1]\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n",
       error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings [1]\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: ÔÇª Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings [1]\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
     },
     {
       change: "an extra section",
       output: "excluded (1)\nvendor\nverdict: fail\n",
       error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "excluded (1)\\nvendor\\nverdict: fail\\n"',
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: ÔÇª Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "excluded (1)\\nvendor\\nverdict: fail\\n"',
     },
     {
       change: "only the verdict line",
       output: "verdict: fail\n",
       error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "verdict: fail\\n"',
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: ÔÇª Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "verdict: fail\\n"',
     },
     {
       change: "the page path a page-prose line closes on",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#other-symptom\nverdict: fail\n",
       error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#other-symptom\\nverdict: fail\\n"',
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: ÔÇª Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#other-symptom\\nverdict: fail\\n"',
     },
     {
       change: "the opening of a page-prose line",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nother-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n",
       error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nother-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: ÔÇª Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nother-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
     },
     {
       change: "a page-prose line with no page wording",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom:  Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail\n",
       error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom:  Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: ÔÇª Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom:  Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n"',
     },
     {
       change: "the final line feed",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\nverdict: fail",
       error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail"',
+        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: ÔÇª Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept-symptom\\nverdict: fail"',
     },
   ])("fails when $change differs, even with the verdict kept", ({ output, error }) => {
     const judged = judgedStep({
@@ -866,7 +866,7 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
     expectation: {
       exitCode: 0,
       output: [
-        { kind: "exact", text: "upgraded to version 2" },
+        { kind: "exact", text: "upgraded from version 1" },
         {
           kind: "exact",
           text: "wrote tools/disciplines/acme/rules/principles/repository-ready.md",
@@ -961,7 +961,7 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
         { kind: "exact", text: "carried scratch-file#scratch-files legacy.scratch.md" },
         {
           kind: "exact",
-          text: "keep tools/disciplines/acme/rules/version-one-names.json until your main branch is on version 2, then you can delete it: until then the check judges carried records by it",
+          text: "keep tools/disciplines/acme/rules/version-one-names.json until the upgrade is on your main branch, then you can delete it: until then the check judges carried records by it",
         },
         { kind: "exact", text: "acme/scratch-file#scratch-files recorded notes.scratch.md" },
         { kind: "exact", text: "acme/direct-console#console-calls recorded src/start-banner.ts" },
@@ -972,7 +972,7 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
         { kind: "exact", text: "projected hone.eslint.mjs" },
         {
           kind: "exact",
-          text: "upgrade: records written 2, carried records removed 0, debt recorded 2, debt pruned 0, debt recounted 1; version 2's check passes",
+          text: "upgrade: records written 2, carried records removed 0, debt recorded 2, debt pruned 0, debt recounted 1; this version's check passes",
         },
       ],
     },

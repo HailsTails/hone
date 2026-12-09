@@ -39,9 +39,9 @@ import { readSettingsDocument } from "../infrastructure/hone-config-file/setting
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
-  ALREADY_ON_VERSION_TWO,
+  NO_VERSION_ONE_FILES,
   LAYERS_LIST_WRITTEN,
-  upgradeSuccessOutcomeOf,
+  mapCarriedToUpgradeOutcome,
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
 import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
@@ -298,7 +298,7 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
         };
   },
   print: ({ ports, produced }) =>
-    upgradeSuccessOutcomeOf({
+    mapCarriedToUpgradeOutcome({
       carried: produced.carried,
       repoRoot: produced.located.repoRoot,
       path: ports.path,
@@ -372,5 +372,5 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
     );
   },
   print: ({ produced }) =>
-    produced.kind === "unchanged" ? ALREADY_ON_VERSION_TWO : LAYERS_LIST_WRITTEN,
+    produced.kind === "unchanged" ? NO_VERSION_ONE_FILES : LAYERS_LIST_WRITTEN,
 };
