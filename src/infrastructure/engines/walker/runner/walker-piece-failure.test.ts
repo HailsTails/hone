@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
-  createMemberFailure,
+  createOldNamesFailures,
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
 } from "./walker-piece-failure.ts";
@@ -53,39 +53,36 @@ it("names each piece root once, in first-seen order, with its renamed members un
   });
 });
 
-it("names a piece whose members still carry version 2 names", () => {
-  const members = { prepare: () => {} };
+it("names a piece whose members still carry version 2 names, beside version 3 names too", () => {
+  const members = { prepare: () => {}, createCheck: () => {} };
 
-  const failure = createMemberFailure({
+  const failures = createOldNamesFailures({
     pieceRoot: "/team/no-let",
-    detail: "invalid",
     members,
     contract: "module-check",
   });
 
-  expect(failure).toEqual({
-    outcome: "failed",
-    error: {
-      kind: "pieces-on-old-names",
-      pieces: [
-        { pieceRoot: "/team/no-let", renamed: [{ old: "prepare", current: "createCheck" }] },
-      ],
+  expect(failures).toEqual([
+    {
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          { pieceRoot: "/team/no-let", renamed: [{ old: "prepare", current: "createCheck" }] },
+        ],
+      },
     },
-  });
+  ]);
 });
 
-it("is piece-invalid for members with no version 2 name", () => {
-  const members = { other: () => {} };
+it("names no failure for members with no version 2 name", () => {
+  const members = { createCheck: () => {} };
 
-  const failure = createMemberFailure({
+  const failures = createOldNamesFailures({
     pieceRoot: "/team/no-let",
-    detail: "invalid",
     members,
     contract: "module-check",
   });
 
-  expect(failure).toEqual({
-    outcome: "failed",
-    error: { kind: "piece-invalid", pieceRoot: "/team/no-let", detail: "invalid" },
-  });
+  expect(failures).toEqual([]);
 });

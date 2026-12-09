@@ -31,14 +31,13 @@ export const createPiecesOnOldNamesFailure = (request: {
   },
 });
 
-export const createMemberFailure = (request: {
+export const createOldNamesFailures = (request: {
   readonly pieceRoot: string;
-  readonly detail: string;
   readonly members: unknown;
   readonly contract: WalkerContractMember;
-}): FailedPiece => {
+}): readonly FailedPiece[] => {
   const renamed = mapMembersToRenamed(request);
   return renamed.length === 0
-    ? createPieceInvalidFailure(request)
-    : createPiecesOnOldNamesFailure({ pieces: [{ pieceRoot: request.pieceRoot, renamed }] });
+    ? []
+    : [createPiecesOnOldNamesFailure({ pieces: [{ pieceRoot: request.pieceRoot, renamed }] })];
 };
