@@ -764,7 +764,14 @@ describe("namedRunReportOf, findings and records", () => {
     expect(report).toEqual({
       ...EMPTY_REPORT,
       answered: [{ finding: CAST_FINDING, by: [debt] }],
-      debtCounts: [{ place: debt.place, debt: debt.record, answered: 1 }],
+      debtCounts: [
+        {
+          place: debt.place,
+          debt: debt.record,
+          answered: 1,
+          checks: [{ check: "claimed-type#cast-expressions", answered: 1 }],
+        },
+      ],
       debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
     });
   });

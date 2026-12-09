@@ -38,7 +38,14 @@ import {
   type StaleReason,
   type StaleRecord,
 } from "./answering.ts";
+import type { CheckCount } from "./debt-counts.ts";
 import { createFindingCounts } from "./finding-counts.ts";
+
+const CLASS_SYNTAX_ADDRESS = "authored-class-or-this#class-syntax";
+
+const CLASS_SYNTAX_NONE: CheckCount = { check: CLASS_SYNTAX_ADDRESS, answered: 0 };
+
+const CLASS_SYNTAX_TWO: CheckCount = { check: CLASS_SYNTAX_ADDRESS, answered: 2 };
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -3403,7 +3410,14 @@ describe("answerFindings, debt counts", () => {
       }),
       answered: [{ finding: noClassInA, by: [counted] }],
       stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 3, answered: 1 }],
-      debtCounts: [{ place: counted.place, debt, answered: 1 }],
+      debtCounts: [
+        {
+          place: counted.place,
+          debt,
+          answered: 1,
+          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
+        },
+      ],
     });
   });
 
@@ -3457,7 +3471,7 @@ describe("answerFindings, debt counts", () => {
       checkTotals: [],
       held: [{ exception: { ...disableInA, mechanism: AUDIT }, by: [counted] }],
       stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 2, answered: 0 }],
-      debtCounts: [{ place: counted.place, debt, answered: 0 }],
+      debtCounts: [{ place: counted.place, debt, answered: 0, checks: [CLASS_SYNTAX_NONE] }],
       debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
     });
   });
@@ -3517,7 +3531,7 @@ describe("answerFindings, debt counts", () => {
         },
         { finding: secondClass, by: [carriedClassInA, counted] },
       ],
-      debtCounts: [{ place: counted.place, debt, answered: 2 }],
+      debtCounts: [{ place: counted.place, debt, answered: 2, checks: [CLASS_SYNTAX_TWO] }],
     });
   });
 
@@ -3571,7 +3585,7 @@ describe("answerFindings, debt counts", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
-      debtCounts: [{ place: uncounted.place, debt, answered: 0 }],
+      debtCounts: [{ place: uncounted.place, debt, answered: 0, checks: [CLASS_SYNTAX_NONE] }],
     });
   });
 
@@ -3761,7 +3775,7 @@ describe("answerCountedFindings, a count just written", () => {
         { finding: noClassInA, by: [carried, counted] },
         { finding: secondClass, by: [carried, counted] },
       ],
-      debtCounts: [{ place: counted.place, debt, answered: 2 }],
+      debtCounts: [{ place: counted.place, debt, answered: 2, checks: [CLASS_SYNTAX_TWO] }],
       debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
@@ -3819,7 +3833,7 @@ describe("answerCountedFindings, a count just written", () => {
         { finding: noClassInA, by: [counted] },
         { finding: secondClass, by: [counted] },
       ],
-      debtCounts: [{ place: counted.place, debt, answered: 2 }],
+      debtCounts: [{ place: counted.place, debt, answered: 2, checks: [CLASS_SYNTAX_TWO] }],
       checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [fileA] }],
       debtComparison: {
         revision: landingCommit.value,

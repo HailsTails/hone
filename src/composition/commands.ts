@@ -52,7 +52,7 @@ import {
   projectNextLine,
   prunedDebtLine,
   prunedRecordLine,
-  recountedDebtLine,
+  mapRecountedToLine,
 } from "../infrastructure/printed-report/records/record-command-lines.ts";
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
 import { versionTwoProjectedOf } from "../operations/project/version-two-project-command.ts";
@@ -307,7 +307,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       ...mapResolvedBaseToLines(produced),
       ...produced.moved.map((moved) => movedRecordLine({ moved })),
       ...produced.outcomes.map((outcome) => debtOutcomeLine({ outcome })),
-      ...produced.recounted.map((debt) => recountedDebtLine({ recounted: debt })),
+      ...produced.recounted.map((debt) => mapRecountedToLine({ recounted: debt })),
     ];
     return linesOutcome({
       lines:
@@ -372,7 +372,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         ...mapResolvedBaseToLines(produced),
         ...produced.debts.removed.map((debt) => prunedDebtLine({ pruned: debt })),
         ...produced.records.map((stale) => prunedRecordLine({ stale })),
-        ...produced.debts.recounted.map((debt) => recountedDebtLine({ recounted: debt })),
+        ...produced.debts.recounted.map((debt) => mapRecountedToLine({ recounted: debt })),
         ...produced.excludes.map((exclude) => mapRemovedExcludeToLine({ exclude })),
       ],
     }),

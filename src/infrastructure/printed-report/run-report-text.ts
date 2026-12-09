@@ -194,7 +194,10 @@ export const mapRunReportToFailingLines = (
     .filter((section) => section.lines.length > 0)
     .flatMap((section) => [headingOf({ section }), ...section.lines]);
 
-const mapDebtIssueToLine = (issue: DebtComparisonIssue): string => {
+const mapDebtIssueToLine = (
+  request: PruneCommand & { readonly issue: DebtComparisonIssue },
+): string => {
+  const { issue } = request;
   switch (issue.kind) {
     case "base-unavailable":
       return "landing records or changes could not be read. Fetch the landing history and update your branch to include the pinned landing commit.";
@@ -207,7 +210,9 @@ const mapDebtIssueToLine = (issue: DebtComparisonIssue): string => {
     case "no-checks":
       return "no checks selected";
     case "whole-symptom":
-      return `${issue.file} ${issue.symptom}: check-specific landing debt required`;
+      return issue.held === "on-a-touched-file"
+        ? `${issue.file} ${issue.symptom}: its debt answers the whole symptom and holds no count per check, so a change cannot touch the file; in a change that does not touch it, run ${request.pruneCommand} to replace it with counted <symptom>#<check> debt`
+        : `${issue.file} ${issue.symptom}: debt answering the whole symptom was added or changed and holds no count per check; run ${request.pruneCommand} to replace it with counted <symptom>#<check> debt`;
     case "base-count-missing":
       return `${issue.file} ${issue.check}: landing count is missing`;
     case "head-record-changed":
@@ -221,14 +226,14 @@ const mapDebtIssueToLine = (issue: DebtComparisonIssue): string => {
   }
 };
 
-const renderDebtComparison = ({ report, output }: RunReportRequest): string => {
+const renderDebtComparison = ({ report, output, pruneCommand }: RunReportRequest): string => {
   if (report.judged !== "counted-debt" || output === "verdict-only") return "";
   const { revision, issues } = report.debtComparison;
   const landing = revision === undefined ? "" : ` against ${revision}`;
   const heading = `debt comparison (${issues.length})${landing}\n`;
   return output === "counts"
     ? heading
-    : `${heading}${issues.map((issue) => `${mapDebtIssueToLine(issue)}\n`).join("")}`;
+    : `${heading}${issues.map((issue) => `${mapDebtIssueToLine({ issue, pruneCommand })}\n`).join("")}`;
 };
 
 export const renderRunReportText = (request: RunReportTextRequest): string => {

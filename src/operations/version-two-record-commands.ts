@@ -11,7 +11,7 @@ import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
 import {
   authoriseOf,
-  pruneDebtOf,
+  pruneDebt,
   type RecordCommandFailure,
   recordDebtOf,
 } from "../application/records/record-commands.ts";
@@ -196,7 +196,7 @@ export const runVersionTwoPruneDebt = async (
     return run;
   }
   const pruned = recordFailureOf({
-    recorded: pruneDebtOf({
+    recorded: pruneDebt({
       ports: {
         source: request.recordsSourceFor({ catalogue: run.value.catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),

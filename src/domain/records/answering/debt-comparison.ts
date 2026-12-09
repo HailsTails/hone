@@ -1,9 +1,13 @@
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
-import { basePathOf, type RenamedPaths } from "../../repository/renamed-path.ts";
+import {
+  basePathOf,
+  headPathByBasePathOf,
+  type RenamedPaths,
+} from "../../repository/renamed-path.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
-import type { OwnedName } from "../../rule-set/rule-set-identity.ts";
+import { type OwnedName, sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { CheckMeasurement, CheckNativeException } from "../../runner/check-observations.ts";
 import type { Debt, RecordsReading } from "../hone-records/hone-record.ts";
 import {
@@ -16,12 +20,19 @@ import { type FindingCounts, mapPairToKey, mapPlacesToFindingCount } from "./fin
 
 type ComparisonScope = "base-unavailable" | "base-refused" | "projection-unmeasured" | "no-checks";
 
+type WholeSymptomHeld = "on-a-touched-file" | "added-or-changed";
+
 type PairProblem = "base-count-missing" | "unmeasured" | "suppressed";
 
 export type DebtComparisonIssue =
   | { readonly kind: ComparisonScope }
   | { readonly kind: "coverage-unavailable"; readonly engines: readonly EngineId[] }
-  | { readonly kind: "whole-symptom"; readonly file: RepoPath; readonly symptom: string }
+  | {
+      readonly kind: "whole-symptom";
+      readonly file: RepoPath;
+      readonly symptom: string;
+      readonly held: WholeSymptomHeld;
+    }
   | (CheckMeasurement & { readonly kind: PairProblem })
   | (CheckMeasurement & {
       readonly kind: "head-record-changed";
@@ -100,10 +111,51 @@ const mapPairToCoverage = (request: {
   return reading.measured.has(address) ? "measured" : "unmeasured";
 };
 
-const listWholeSymptomDebt = (debt: Debt): readonly DebtComparisonIssue[] =>
-  debt.reach.reaches === "whole-symptom"
-    ? [{ kind: "whole-symptom", file: debt.file, symptom: debt.symptom.name }]
-    : [];
+const createWholeSymptomIssue = (request: {
+  readonly debt: Debt;
+  readonly held: WholeSymptomHeld;
+}): DebtComparisonIssue => ({
+  kind: "whole-symptom",
+  file: request.debt.file,
+  symptom: request.debt.symptom.name,
+  held: request.held,
+});
+
+const mapHeadDebtToLanding = (request: {
+  readonly landing: Debt;
+  readonly head: Debt;
+  readonly renamed: RenamedPaths;
+}): "unchanged" | "added-or-changed" =>
+  sameOwnedName({ left: request.landing.symptom, right: request.head.symptom }) === "same" &&
+  request.landing.file ===
+    basePathOf({ file: request.head.file, basePathOfRenamed: request.renamed }) &&
+  request.landing.findings === request.head.findings
+    ? "unchanged"
+    : "added-or-changed";
+
+const listWholeSymptomDebt = (request: {
+  readonly baseDebts: readonly Debt[];
+  readonly currentDebts: readonly Debt[];
+  readonly touched: ReadonlySet<RepoPath>;
+  readonly renamed: RenamedPaths;
+}): readonly DebtComparisonIssue[] => {
+  const landing = request.baseDebts.filter(({ reach }) => reach.reaches === "whole-symptom");
+  const headPaths = headPathByBasePathOf({ renamed: request.renamed });
+  return [
+    ...landing
+      .filter((debt) => request.touched.has(headPaths.get(debt.file) ?? debt.file))
+      .map((debt) => createWholeSymptomIssue({ debt, held: "on-a-touched-file" })),
+    ...request.currentDebts
+      .filter(({ reach }) => reach.reaches === "whole-symptom")
+      .filter((head) =>
+        landing.every(
+          (debt) =>
+            mapHeadDebtToLanding({ landing: debt, head, renamed: request.renamed }) !== "unchanged",
+        ),
+      )
+      .map((debt) => createWholeSymptomIssue({ debt, held: "added-or-changed" })),
+  ];
+};
 
 const compareChangedPair = (request: {
   readonly pair: CheckMeasurement;
@@ -163,6 +215,7 @@ const compareCheckTotal = (total: CheckTotal): readonly DebtComparisonIssue[] =>
 type MeasuredComparing = Comparing & {
   readonly base: Extract<Comparing["base"], { readonly measured: "yes" }>;
   readonly coverage: ScopedComparison;
+  readonly touchedPaths: ReadonlySet<RepoPath>;
 };
 
 const createPairReading = (
@@ -216,8 +269,12 @@ const compareMeasuredDebt = (request: MeasuredComparing): readonly DebtCompariso
   const headPlaces = currentDebts.flatMap(mapDebtToCountedPlace);
   const reading = createPairReading({ ...request, counted });
   return [
-    ...baseDebts.flatMap(listWholeSymptomDebt),
-    ...currentDebts.flatMap(listWholeSymptomDebt),
+    ...listWholeSymptomDebt({
+      baseDebts,
+      currentDebts,
+      touched: request.touchedPaths,
+      renamed: request.renamed,
+    }),
     ...headPlaces.flatMap((place) => compareHeadCount({ place, reading })),
     ...listChangedPairs({ ...request, places: [...basePlaces, ...headPlaces] }).flatMap((pair) =>
       compareChangedPair({ pair, reading }),
@@ -252,6 +309,9 @@ export const compareDebt = (request: Comparing): DebtComparison => {
   }
   return {
     revision,
-    issues: issues.length === 0 ? compareMeasuredDebt({ ...request, base, coverage }) : issues,
+    issues:
+      issues.length === 0
+        ? compareMeasuredDebt({ ...request, base, coverage, touchedPaths: touched.paths })
+        : issues,
   };
 };
