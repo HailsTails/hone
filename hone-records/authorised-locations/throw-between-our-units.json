@@ -35,7 +35,7 @@
           }
         ],
         "rootCause": "ECMAScript defines module evaluation so that top-level code which completes abruptly rejects the import, and that rejection is the only failure an imported plugin module can hand ESLint.",
-        "rootEvidence": "Read 9 Dec 2026 at 3a358f0b: the throw when built fails is src/eslint-plugin.ts's only throw, the projection imports the plugin module (the hone import in hone.eslint.checks.mjs), and Helen approved this location in the decision pack hone-eslint-plugin-entry-throw-authorised-location (4 Dec 2026).",
+        "rootEvidence": "Read 9 Dec 2026 in PR 1133 (base 17bbb3db): the throw when built fails is src/eslint-plugin.ts's only throw, the projection imports the plugin module (the hone import in hone.eslint.checks.mjs), and Helen approved this location in the decision pack hone-eslint-plugin-entry-throw-authorised-location (4 Dec 2026).",
         "readback": "ECMAScript makes top-level code that completes abruptly reject the import; therefore an imported module reports a failure only by rejecting; therefore ESLint's config loader, which takes the plugin as a module the config imports, hears a failure only as a rejected import; therefore the entry rejects its own import when it has no plugin; therefore eslint-plugin.ts throws at its top level.",
         "owner": "HailsTails"
       }
