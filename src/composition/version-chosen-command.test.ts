@@ -158,7 +158,7 @@ describe("namedSettingsCommandOf", () => {
     ]);
     expect(run).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run node /install/src/hone.ts upgrade --repo /repo, which rewrites every version 1 file as version 2, and commit what it writes\n",
+      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run node /install/src/hone.ts upgrade --repo /repo, which rewrites every version 1 file for this version, and commit what it writes\n",
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });

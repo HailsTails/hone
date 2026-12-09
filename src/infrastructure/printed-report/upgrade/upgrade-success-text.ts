@@ -15,9 +15,9 @@ import {
 } from "../records/record-command-lines.ts";
 import { recordSubjectText } from "../records/record-lines.ts";
 
-export const ALREADY_ON_VERSION_TWO: CommandOutcome = {
+export const NO_VERSION_ONE_FILES: CommandOutcome = {
   code: 0,
-  text: "already on version 2; nothing to upgrade\n",
+  text: "no version 1 files; nothing to upgrade\n",
 };
 
 export const LAYERS_LIST_WRITTEN: CommandOutcome = {
@@ -79,7 +79,7 @@ const mapCommandsDoneToLines = (request: {
     ...commandsDone.prunedRecords.map((stale) => prunedRecordLine({ stale })),
     ...commandsDone.recountedDebt.map((recounted) => mapRecountedToLine({ recounted })),
     ...commandsDone.projected.map((file) => `projected ${file}`),
-    `upgrade: records written ${countWrittenRecords({ records })}, carried records removed ${commandsDone.removedCarried.length}, debt recorded ${recordedDebt.length}, debt pruned ${commandsDone.prunedDebt.length}, debt recounted ${commandsDone.recountedDebt.length}; version 2's check passes`,
+    `upgrade: records written ${countWrittenRecords({ records })}, carried records removed ${commandsDone.removedCarried.length}, debt recorded ${recordedDebt.length}, debt pruned ${commandsDone.prunedDebt.length}, debt recounted ${commandsDone.recountedDebt.length}; this version's check passes`,
   ];
 };
 
@@ -90,10 +90,10 @@ const createNamesLines = (request: { readonly written: readonly RepoPath[] }): r
     .filter((file) => `/${file}`.endsWith(NAMES_FILE_END))
     .map(
       (file) =>
-        `keep ${file} until your main branch is on version 2, then you can delete it: until then the check judges carried records by it`,
+        `keep ${file} until the upgrade is on your main branch, then you can delete it: until then the check judges carried records by it`,
     );
 
-export const upgradeSuccessOutcomeOf = (request: {
+export const mapCarriedToUpgradeOutcome = (request: {
   readonly carried: UpgradeCarriedOver;
   readonly repoRoot: AbsolutePath;
   readonly path: Pick<PathPort, "relative">;
@@ -103,7 +103,7 @@ export const upgradeSuccessOutcomeOf = (request: {
   return {
     code: 0,
     text: [
-      "upgraded to version 2",
+      "upgraded from version 1",
       ...carried.written.map((file) => `wrote ${file}`),
       ...carried.replaced.map((file) => `rewrote ${file}`),
       ...removed.map((target) => `removed ${shownOf({ path, repoRoot, target })}`),

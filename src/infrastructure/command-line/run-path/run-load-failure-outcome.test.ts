@@ -30,7 +30,7 @@ describe("runLoadFailureOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 2,
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run node /tool/tool-command.js upgrade --repo /repo, which rewrites every version 1 file as version 2, and commit what it writes\n",
+      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run node /tool/tool-command.js upgrade --repo /repo, which rewrites every version 1 file for this version, and commit what it writes\n",
     });
   });
 });
