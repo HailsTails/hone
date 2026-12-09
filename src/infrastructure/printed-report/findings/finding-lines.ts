@@ -55,12 +55,12 @@ const mapCorrectUseToText = (request: { readonly use: CorrectUse }): string => {
   return at === undefined ? `${kind.name} (${situation})` : `${kind.name} (${situation}) ${at}`;
 };
 
-const correctUsesNote = (request: { readonly correctUses: readonly CorrectUse[] }): string =>
+const mapCorrectUsesToText = (request: { readonly correctUses: readonly CorrectUse[] }): string =>
   request.correctUses.length === 0
     ? ""
     : ` correct uses: ${request.correctUses.map((use) => mapCorrectUseToText({ use })).join("; ")}`;
 
-const symptomNote = (request: {
+const mapSiteToSymptomNote = (request: {
   readonly site: CheckSite<HeldCheck<"name" | "sourceFile" | "mayIndicate" | "correctUses">>;
   readonly symptomPage: string;
   readonly showPage: ShownPathOf;
@@ -77,7 +77,7 @@ const symptomNote = (request: {
   const indicated = mapPointsToNames({
     points: symptom.mayIndicate.flatMap(({ points }) => points),
   }).join(", ");
-  return ` symptom: ${symptom.name} (${source}) may indicate: ${indicated}${correctUsesNote({ correctUses: symptom.correctUses })}`;
+  return ` symptom: ${symptom.name} (${source}) may indicate: ${indicated}${mapCorrectUsesToText({ correctUses: symptom.correctUses })}`;
 };
 
 const RECIPE_PAGE_EXTENSION = ".md";
@@ -132,7 +132,7 @@ export const findingLine = (request: {
     finding: request.finding,
     engines: request.content,
   });
-  return `${locatedText({ site, finding: request.finding })}${symptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
+  return `${locatedText({ site, finding: request.finding })}${mapSiteToSymptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
 };
 
 export const answeredLine = (request: {

@@ -10,6 +10,7 @@ import {
 import type {
   Case,
   Check,
+  CorrectUse,
   CheckAddress,
   Engine,
   Pointed,
@@ -722,57 +723,18 @@ describe("findingLine", () => {
     );
   });
 
-  it("uses the team symptom's own page in its finding", () => {
-    const symptom: Symptom = {
-      name: "outside-import-past-a-boundary",
-      ruleSet: { name: ruleSetNameOf("acme") },
-      sourceFile: "rules/team/symptoms/outside-import-past-a-boundary.md",
-      title: "Outside import past a boundary",
-      seen: "A domain unit imports an outside dependency.",
-      mayIndicate: DATE_USED_DIRECTLY.mayIndicate,
-      breachUsuallySits: "at the boundary",
-      recipes: [],
+  it.each<{
+    readonly held: string;
+    readonly correctUses: readonly CorrectUse[];
+    readonly line: string;
+  }>([
+    {
+      held: "no correct use, and names none",
       correctUses: [],
-    };
-    const check: Check = {
-      name: "no-moment",
-      symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "outside-import-past-a-boundary" },
-      page: "rules/team/checks/no-moment.md",
-      engines: [ESLINT_ENGINE],
-      forms: [],
-      findingSpecifics: [],
-    };
-    const catalogue: SymptomCatalogue = {
-      ...REPORT_CATALOGUE,
-      checks: [check],
-      symptoms: [symptom],
-    };
-
-    const line = findingLine({
-      content: {
-        ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-        ...createCheckEngines({ catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }] }),
-      },
-      finding: { ...TEAM_FINDING, ruleSet: symptom.ruleSet },
-      symptomPage: SYMPTOM_PAGE,
-      showPage: ({ target }) => target,
-    });
-
-    expect(line).toBe(
-      "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator",
-    );
-  });
-
-  it("names each of a team symptom's correct uses after what it may indicate, by kind and situation, then where it sits when the use says", () => {
-    const symptom: Symptom = {
-      name: "outside-import-past-a-boundary",
-      ruleSet: { name: ruleSetNameOf("acme") },
-      sourceFile: "rules/team/symptoms/outside-import-past-a-boundary.md",
-      title: "Outside import past a boundary",
-      seen: "A domain unit imports an outside dependency.",
-      mayIndicate: DATE_USED_DIRECTLY.mayIndicate,
-      breachUsuallySits: "at the boundary",
-      recipes: [],
+      line: "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator",
+    },
+    {
+      held: "two correct uses, and names each by kind and situation, then where it sits when the use says",
       correctUses: [
         {
           situation: "correct use",
@@ -782,35 +744,49 @@ describe("findingLine", () => {
         },
         { situation: "a vendored copy", kind: AUTHORISED_LOCATION_KIND, binds: [] },
       ],
-    };
-    const check: Check = {
-      name: "no-moment",
-      symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "outside-import-past-a-boundary" },
-      page: "rules/team/checks/no-moment.md",
-      engines: [ESLINT_ENGINE],
-      forms: [],
-      findingSpecifics: [],
-    };
-    const catalogue: SymptomCatalogue = {
-      ...REPORT_CATALOGUE,
-      checks: [check],
-      symptoms: [symptom],
-    };
+      line: "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the adapter for dates; authorised-location (a vendored copy)",
+    },
+  ])(
+    "uses the team symptom's own page in its finding when the symptom holds $held",
+    ({ correctUses, line }) => {
+      const symptom: Symptom = {
+        name: "outside-import-past-a-boundary",
+        ruleSet: ACME_REMEDY_RULE_SET,
+        sourceFile: "rules/team/symptoms/outside-import-past-a-boundary.md",
+        title: "Outside import past a boundary",
+        seen: "A domain unit imports an outside dependency.",
+        mayIndicate: DATE_USED_DIRECTLY.mayIndicate,
+        breachUsuallySits: "at the boundary",
+        recipes: [],
+        correctUses,
+      };
+      const check: Check = {
+        name: "no-moment",
+        symptom: { ruleSet: ACME_REMEDY_RULE_SET, name: "outside-import-past-a-boundary" },
+        page: "rules/team/checks/no-moment.md",
+        engines: [ESLINT_ENGINE],
+        forms: [],
+        findingSpecifics: [],
+      };
+      const catalogue: SymptomCatalogue = {
+        ...REPORT_CATALOGUE,
+        checks: [check],
+        symptoms: [symptom],
+      };
 
-    const line = findingLine({
-      content: {
-        ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-        ...createCheckEngines({ catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }] }),
-      },
-      finding: { ...TEAM_FINDING, ruleSet: symptom.ruleSet },
-      symptomPage: SYMPTOM_PAGE,
-      showPage: ({ target }) => target,
-    });
+      const printed = findingLine({
+        content: {
+          ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+          ...createCheckEngines({ catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }] }),
+        },
+        finding: { ...TEAM_FINDING, ruleSet: ACME_REMEDY_RULE_SET },
+        symptomPage: SYMPTOM_PAGE,
+        showPage: ({ target }) => target,
+      });
 
-    expect(line).toBe(
-      "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the adapter for dates; authorised-location (a vendored copy)",
-    );
-  });
+      expect(printed).toBe(line);
+    },
+  );
 
   it("leads with the check address and mechanism when the catalogue has no check for the finding, and names no symptom", () => {
     const line = findingLine({
