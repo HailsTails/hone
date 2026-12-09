@@ -68,7 +68,7 @@ const versionTwoRecordDebtCommandOf =
       tool: VERSION_TWO_RECORD_DEBT,
       ports: { ...command, ...ports },
     });
-    return recordDebtCommand(command);
+    return recordDebtCommand({ ...command, remedyInvocation: "installed-hone" });
   };
 
 const versionTwoPruneDebtCommandOf =
@@ -77,13 +77,13 @@ const versionTwoPruneDebtCommandOf =
       tool: VERSION_TWO_PRUNE_DEBT,
       ports: { ...command, ...ports },
     });
-    return pruneDebtCommand(command);
+    return pruneDebtCommand({ ...command, remedyInvocation: "installed-hone" });
   };
 
 const versionTwoAuthoriseCommandOf =
   (ports: Omit<VersionTwoRecordPorts, keyof CommandRequest>) => (command: CommandRequest) => {
     const authoriseCommand = commandOf({ tool: AUTHORISE, ports: { ...command, ...ports } });
-    return authoriseCommand(command);
+    return authoriseCommand({ ...command, remedyInvocation: "installed-hone" });
   };
 
 const recordsFolderPorts = (request: {
@@ -836,7 +836,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nclaimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nclaimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
           },
         ],
       ],
@@ -859,7 +859,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+            text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
           },
         ],
       ],
@@ -909,7 +909,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "hone-records/debt/claimed-type.json records[0] repointed to src/cart.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+            text: "hone-records/debt/claimed-type.json records[0] repointed to src/cart.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
           },
         ],
       ],
@@ -998,7 +998,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+          text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
         },
       ],
     ]);
@@ -1067,7 +1067,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+            text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
           },
         ],
       ],
@@ -1105,7 +1105,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: "claimed-type#cast-expressions recorded src/a.ts\nrun node /install/src/hone.ts project --repo /repo to put the recorded debt into effect\n",
+          text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
         },
       ],
     ]);
@@ -1272,7 +1272,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       writes: [
         [
           {
-            text: "load failure: projection-stale eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /install/src/hone.ts project --repo /repo and commit every file it writes\n",
+            text: "load failure: projection-stale eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run npm exec --no -- hone project --repo ../repo and commit every file it writes\n",
           },
         ],
       ],
@@ -1593,7 +1593,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: projection-stale eslint missing packages/a/hone.eslint.mjs: that slice is not written; run node /install/src/hone.ts project --repo /repo and commit every file it writes\n",
+            text: "load failure: projection-stale eslint missing packages/a/hone.eslint.mjs: that slice is not written; run npm exec --no -- hone project --repo ../repo and commit every file it writes\n",
           },
         ],
       ],

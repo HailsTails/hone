@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RecordsAtBase } from "../../../domain/records/hone-records/hone-record.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import { createCarriedStanding } from "./carried-standing.ts";
+import { createCarriedDebtStanding, createCarriedStanding } from "./carried-standing.ts";
 
 const FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
 
@@ -171,5 +171,63 @@ describe("createCarriedStanding", () => {
     });
 
     expect(standing).toEqual({ outcome: "ok", value: { judgement: "established" } });
+  });
+
+  const debtFile = repoPathOf("hone-records/debt/claimed-type.json");
+  const carriedDebt = {
+    kind: "file-carve-out",
+    clause: "CD-2#cast-expressions",
+    file: "src/a.ts",
+    reason: "Kept.",
+  };
+  const debtEntry = {
+    answers: "claimed-type#cast-expressions",
+    file: "src/a.ts",
+    carried: carriedDebt,
+  };
+  const countedDebt = { ...debtEntry, findings: 2 };
+  const established = { outcome: "ok", value: { judgement: "established" } };
+  const refused = { outcome: "failed", error: [{ kind: "carried-changed-since-base" }] };
+
+  it.each([
+    {
+      description: "establishes carried debt whose missing count was filled",
+      baseEntry: debtEntry,
+      headEntry: countedDebt,
+      expected: established,
+    },
+    {
+      description: "establishes carried debt whose existing count was lowered",
+      baseEntry: { ...debtEntry, findings: 3 },
+      headEntry: countedDebt,
+      expected: established,
+    },
+    {
+      description: "refuses carried debt when the base count is invalid",
+      baseEntry: { ...debtEntry, findings: "three" },
+      headEntry: countedDebt,
+      expected: refused,
+    },
+    {
+      description: "refuses carried debt when the legacy entry changed",
+      baseEntry: debtEntry,
+      headEntry: { ...countedDebt, carried: { ...carriedDebt, reason: "Rewritten." } },
+      expected: refused,
+    },
+  ])("$description", ({ baseEntry, headEntry, expected }) => {
+    const base: RecordsAtBase = {
+      measured: "yes",
+      documents: [{ file: debtFile, document: { version: 2, records: [baseEntry] } }],
+      unmapped: [],
+    };
+
+    const standing = createCarriedDebtStanding({
+      base,
+      file: debtFile,
+      entry: headEntry,
+      carried: headEntry.carried,
+    });
+
+    expect(standing).toEqual(expected);
   });
 });

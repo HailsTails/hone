@@ -5,7 +5,7 @@ import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { everyOk } from "../../settings/every-ok.ts";
-import type { PlacedRecord, StatedDebt } from "../hone-records/hone-record.ts";
+import type { Debt, PlacedRecord, StatedDebt } from "../hone-records/hone-record.ts";
 import { createMeasurementIndex } from "../measurement/measured-at.ts";
 import { createDebtCounts, type DebtCount, mapDebtCountsToOverCounted } from "./debt-counts.ts";
 import { createFindingCounts } from "./finding-counts.ts";
@@ -95,17 +95,16 @@ describe("createDebtCounts", () => {
     ]);
   });
 
-  it("counts no debt with a reached check left unmeasured at its file", () => {
+  it("counts no carried debt with a reached check left unmeasured at its file", () => {
     const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(roots.outcome === "ok");
     const [order, ledger] = roots.value;
-    const debt: StatedDebt = {
+    const debt: Debt = {
       kind: "debt",
       symptom: LOOP_KEYWORD,
       reach: { reaches: "whole-symptom" },
       file: order,
-      findings: 4,
-      holding: { held: "stated" },
+      holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
     };
     const measurements = createMeasurementIndex({
       measurements: {
@@ -128,13 +127,13 @@ describe("createDebtCounts", () => {
       credited: [{ place: { file: ledger, index: 0 }, record: debt }],
       checks: CHECKS,
       measurements,
-      counts: createFindingCounts({ findings: [] }),
+      counts: createFindingCounts({ findings: [{ check: "loop-keyword#for-of", file: order }] }),
     });
 
     expect(debtCounts).toEqual([]);
   });
 
-  it("counts no debt carried from version 1, though every check it reaches was measured", () => {
+  it("counts the findings answered by established carried debt when its check measured the file", () => {
     const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(roots.outcome === "ok");
     const [order, ledger] = roots.value;
@@ -145,7 +144,6 @@ describe("createDebtCounts", () => {
         symptom: LOOP_KEYWORD,
         reach: { reaches: "one-check", check: FOR_OF },
         file: order,
-        findings: 4,
         holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
       },
     };
@@ -170,10 +168,73 @@ describe("createDebtCounts", () => {
       credited: [carried],
       checks: CHECKS,
       measurements,
-      counts: createFindingCounts({ findings: [] }),
+      counts: createFindingCounts({ findings: [{ check: "loop-keyword#for-of", file: order }] }),
     });
 
-    expect(debtCounts).toEqual([]);
+    expect(debtCounts).toEqual([
+      {
+        place: carried.place,
+        debt: carried.record,
+        answered: 1,
+        checks: [{ check: "loop-keyword#for-of", answered: 1 }],
+      },
+    ]);
+  });
+
+  it("reports a measured over-count when carried standing is unjudged", () => {
+    const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
+    assert(roots.outcome === "ok");
+    const [order, ledger] = roots.value;
+    const carried: PlacedRecord = {
+      place: { file: ledger, index: 0 },
+      record: {
+        kind: "debt",
+        symptom: LOOP_KEYWORD,
+        reach: { reaches: "one-check", check: FOR_OF },
+        file: order,
+        findings: 3,
+        holding: {
+          held: "carried",
+          entry: {},
+          lacks: [],
+          standing: { judgement: "unjudged", cause: "base-not-measured" },
+        },
+      },
+    };
+    const measurements = createMeasurementIndex({
+      measurements: {
+        runs: [
+          {
+            mechanism: "walker",
+            selected: ["loop-keyword#for-of"],
+            generatedReaders: [],
+            measured: [{ check: "loop-keyword#for-of", file: order }],
+          },
+        ],
+        tracked: [order],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+    });
+
+    const counts = createFindingCounts({
+      findings: [{ check: "loop-keyword#for-of", file: order }],
+    });
+
+    const overCounted = mapDebtCountsToOverCounted({
+      counts: createDebtCounts({ credited: [carried], checks: CHECKS, measurements, counts }),
+    });
+
+    expect(overCounted).toEqual([
+      {
+        place: carried.place,
+        debt: carried.record,
+        answered: 1,
+        recorded: 3,
+        reason: "over-counted",
+      },
+    ]);
   });
 });
 

@@ -4,15 +4,15 @@ import {
   mapCheckRunToReportRequest,
 } from "../../src/composition/check-command.ts";
 import {
-  type CommandHandler,
+  type ToolEntry,
   commandOf,
   type Subcommands,
   createStartUpFailedCommand,
-  toolCommandOf,
+  createToolCommand,
 } from "../../src/composition/composed-command.ts";
 import { INSTALLED_PORTS, toolSubcommandsOf } from "../../src/composition/run-tool-command.ts";
 import type { ToolPorts } from "../../src/composition/tool-ports.ts";
-import { namedSettingsCommandOf } from "../../src/composition/version-chosen-command.ts";
+import { createNamedSettingsCommand } from "../../src/composition/version-chosen-command.ts";
 import { summariseRunFailures } from "../../src/domain/report/report-sections.ts";
 import type { CommandOutcome } from "../../src/infrastructure/command-line/outcomes/command-outcome.ts";
 import {
@@ -42,7 +42,7 @@ export const versionTwoSelfCheckOutcomeOf = (request: {
 
 const selfCheckSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   ...toolSubcommandsOf(ports),
-  check: namedSettingsCommandOf({
+  check: createNamedSettingsCommand({
     ports,
     run: commandOf({
       tool: {
@@ -54,10 +54,11 @@ const selfCheckSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   }),
 });
 
-export const runSelfCheck: CommandHandler =
+export const runSelfCheck: ToolEntry =
   INSTALLED_PORTS.outcome === "ok"
-    ? toolCommandOf({
+    ? createToolCommand({
         subcommands: selfCheckSubcommandsOf(INSTALLED_PORTS.value),
         ports: INSTALLED_PORTS.value,
+        remedyInvocation: "hone-checkout",
       })
     : createStartUpFailedCommand({ failure: INSTALLED_PORTS.error });

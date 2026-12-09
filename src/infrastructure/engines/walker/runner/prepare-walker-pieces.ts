@@ -12,6 +12,11 @@ import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventi
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
+import {
+  createMemberFailure,
+  createPieceInvalidFailure,
+  createPiecesOnOldNamesFailure,
+} from "./walker-piece-failure.ts";
 
 export type SelectedWalkerBinding = {
   readonly modulePath: string;
@@ -60,6 +65,10 @@ const registeredWalkerPieceModuleSchema = z.object({
   check: z.object({ createCheck: preparationCallSchema }),
 });
 
+const moduleMembersSchema = z.object({ check: z.unknown() });
+
+const preparedMembersSchema = z.object({ value: z.unknown() });
+
 const loadedPreparedWalkerCheckSchema = z.object({
   createFileCheck: z.function({ input: [z.unknown()], output: z.unknown() }),
   readHits: z.function({ input: [], output: z.unknown() }),
@@ -67,18 +76,6 @@ const loadedPreparedWalkerCheckSchema = z.object({
 
 const walkerPreparationResultSchema = runnerResultSchema({
   value: loadedPreparedWalkerCheckSchema,
-});
-
-const createPieceInvalidFailure = (request: {
-  readonly pieceRoot: string;
-  readonly detail: string;
-}): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
-  outcome: "failed",
-  error: {
-    kind: "piece-invalid",
-    pieceRoot: request.pieceRoot,
-    detail: request.detail,
-  },
 });
 
 type ImplementationGroup = {
@@ -125,9 +122,12 @@ const mapReturnedToPreparedPiece = (request: {
 }): PreparedWalkerPieceResult => {
   const parsed = walkerPreparationResultSchema.safeParse(request.returned);
   if (!parsed.success) {
-    return createPieceInvalidFailure({
+    const returned = preparedMembersSchema.safeParse(request.returned);
+    return createMemberFailure({
       pieceRoot: request.selected.binding.pieceRoot,
       detail: parsed.error.message,
+      members: returned.success ? returned.data.value : undefined,
+      contract: "prepared-check",
     });
   }
   if (parsed.data.outcome === "failed") {
@@ -159,9 +159,12 @@ const mapLoadedModuleToPreparedPiece = (request: {
   }
   const parsed = registeredWalkerPieceModuleSchema.safeParse(request.loaded.value);
   if (!parsed.success) {
-    return createPieceInvalidFailure({
+    const loaded = moduleMembersSchema.safeParse(request.loaded.value);
+    return createMemberFailure({
       pieceRoot: request.selected.binding.pieceRoot,
       detail: parsed.error.message,
+      members: loaded.success ? loaded.data.check : undefined,
+      contract: "module-check",
     });
   }
   try {
@@ -202,19 +205,25 @@ const loadModule = (request: {
 
 const collectPreparations = (request: {
   readonly preparations: readonly PreparedWalkerPieceResult[];
-}): PrepareWalkerPiecesResult =>
-  request.preparations.reduce<PrepareWalkerPiecesResult>(
+}): PrepareWalkerPiecesResult => {
+  const pieces = request.preparations.flatMap((preparation) =>
+    preparation.outcome === "failed" && preparation.error.kind === "pieces-on-old-names"
+      ? preparation.error.pieces
+      : [],
+  );
+  if (pieces.length > 0) return createPiecesOnOldNamesFailure({ pieces });
+  return request.preparations.reduce<PrepareWalkerPiecesResult>(
     (gathered, next) => {
-      if (gathered.outcome === "failed") {
-        return gathered;
-      }
-      if (next.outcome === "failed") {
-        return next;
-      }
+      if (gathered.outcome === "failed") return gathered;
+      if (next.outcome === "failed") return next;
       return { outcome: "ok", value: [...gathered.value, next.value] };
     },
     { outcome: "ok", value: [] },
   );
+};
+
+export const mapPieceToRoot = (piece: PreparedWalkerPiece): string =>
+  piece.bindings[0]?.pieceRoot ?? piece.modulePath;
 
 export const prepareWalkerPieces = (
   request: PrepareWalkerPiecesRequest,

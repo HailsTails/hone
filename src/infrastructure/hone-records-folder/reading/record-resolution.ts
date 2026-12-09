@@ -51,7 +51,7 @@ import {
   deviationWireSchema,
   statedAuthorisedLocationWireSchema,
 } from "../records-wire.ts";
-import { createCarriedStanding } from "./carried-standing.ts";
+import { createCarriedDebtStanding, createCarriedStanding } from "./carried-standing.ts";
 import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
 
 type Resolution<Value> = Result<Value, readonly RecordRefusal[]>;
@@ -295,7 +295,7 @@ const debtHoldingOf = (
   if (request.carried === undefined) {
     return resolved({ held: "stated" });
   }
-  const standing = createCarriedStanding({ ...request, carried: request.carried });
+  const standing = createCarriedDebtStanding({ ...request, carried: request.carried });
   return standing.outcome === "failed"
     ? standing
     : resolved({ held: "carried", entry: request.carried, lacks: [], standing: standing.value });

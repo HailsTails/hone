@@ -12,17 +12,17 @@
           {
             "why": "Why does package-manifest-port.ts import createRequire from node:module?",
             "because": "It finds where a package's manifest is installed, starting the search at whichever folder the caller names.",
-            "evidence": "src/infrastructure/node/modules/package-manifest-port.ts:13"
+            "evidence": "src/infrastructure/node/modules/package-manifest-port.ts createPackageManifestPort"
           },
           {
             "why": "Why does the caller name the folder the manifest search starts at?",
             "because": "The speed baseline compares two Hone builds, so it checks that every sample copy loads its own side's build.",
-            "evidence": "delivery/speed-baseline/write-sample.ts:44 and delivery/speed-baseline/hone-install-check.ts:11"
+            "evidence": "the resolutions read in writeSampleContents, delivery/speed-baseline/write-sample.ts, and delivery/speed-baseline/hone-install-check.ts mapResolvedHoneToInstallCheck"
           },
           {
             "why": "Why might a sample copy load a build that is not its own side's?",
             "because": "Nothing is installed in a sample copy: it is a git worktree placed inside its side's install folder, so its packages are found in a folder above it.",
-            "evidence": "delivery/speed-baseline/write-sample.ts:76 and delivery/speed-baseline/speed-baseline-places.ts:27"
+            "evidence": "the copies write in writeSample, delivery/speed-baseline/write-sample.ts, and delivery/speed-baseline/speed-baseline-places.ts mapPlaceToSegments"
           },
           {
             "why": "Why does being placed below another folder settle which packages a copy finds?",
@@ -36,7 +36,7 @@
           }
         ],
         "rootCause": "Node owns the package lookup and offers it from a chosen path through module.createRequire.",
-        "rootEvidence": "Read 25 Nov 2026: src/infrastructure/node/modules/package-manifest-port.ts:43 calls createRequire(...).resolve, its only use of node:module.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: src/infrastructure/node/modules/package-manifest-port.ts createDefaultPackageManifestPort calls createRequire(...).resolve, the file's only use of node:module.",
         "readback": "Node owns the package lookup and offers it through createRequire; therefore the folders above a sample copy settle which packages it finds; therefore the baseline checks that each copy finds its own side's build; therefore the caller names the folder to search from; therefore package-manifest-port.ts imports createRequire from node:module.",
         "owner": "HailsTails"
       }
@@ -52,22 +52,22 @@
           {
             "why": "Why does eslint-instance.ts import types from eslint?",
             "because": "It constructs the ESLint class it is given and maps its results, and it hands AST, Rule and SourceCode to rules of Hone's own.",
-            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts:692"
+            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts createEslintOn"
           },
           {
             "why": "Why does it construct the class, map its results and hand out the rule types?",
             "because": "It adapts ESLint's engine to Hone's own port, and the rules that take those types fill ESLint's rule contract.",
-            "evidence": "src/infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.ts:10"
+            "evidence": "the Rule type import in src/infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.ts"
           },
           {
             "why": "Why must the engine be adapted and the rules fill ESLint's contract?",
             "because": "ESLint runs the rules and returns its results in shapes of its own.",
-            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts:648"
+            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts lintedFileOf"
           },
           {
             "why": "Why does Hone meet ESLint's own shapes?",
             "because": "Hone runs the ESLint the adopter installs over their config, loaded by its toolchain.",
-            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts:69"
+            "evidence": "the eslint member of defaultEslintToolchainModules in src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts"
           },
           {
             "why": "Why does the ESLint the adopter installs set those shapes?",
@@ -76,7 +76,7 @@
           }
         ],
         "rootCause": "ESLint publishes its Node.js API declarations outside Hone.",
-        "rootEvidence": "Read 25 Nov 2026: `eslint-instance.ts:2` and `:22` are its only imports from eslint, both types only.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: eslint-instance.ts's only imports from eslint are the type import of ESLint and the type re-export of AST, Rule and SourceCode, both types only.",
         "readback": "ESLint publishes its API declarations outside Hone; therefore the ESLint the adopter installs sets those shapes; therefore Hone meets them; therefore it adapts the engine and its rules fill the contract; therefore eslint-instance.ts constructs the class and hands out the rule types; therefore it imports types from eslint.",
         "owner": "HailsTails"
       }
@@ -92,12 +92,12 @@
           {
             "why": "Why does temporary-directory-port.ts import node:os?",
             "because": "Oxlint reads the measurement config through a file path in host scratch space.",
-            "evidence": "src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts:240-247"
+            "evidence": "src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts runConfiguredOxlint"
           },
           {
             "why": "Why place the measurement config in host scratch space?",
             "because": "The checkout stays read-only during Hone measurement while the adopter projection remains available for native runs.",
-            "evidence": "src/infrastructure/node/file-system/temporary-directory-port.ts:13-20 and src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts:157-174"
+            "evidence": "src/infrastructure/node/file-system/temporary-directory-port.ts readTemporaryRoot and src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts runBatch"
           },
           {
             "why": "Why does a read-only checkout leave the scratch location to the host?",
@@ -116,7 +116,7 @@
           }
         ],
         "rootCause": "The Node runtime owns the operating-system temporary directory API and its platform selection.",
-        "rootEvidence": "Read the Node 22.18.0 os.tmpdir contract and src/infrastructure/node/file-system/temporary-directory-port.ts:2,13. The contract gives platform-specific roots and the port delegates their selection to tmpdir.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: read the Node 22.18.0 os.tmpdir contract and src/infrastructure/node/file-system/temporary-directory-port.ts, whose tmpdir import is read only by readTemporaryRoot. The contract gives platform-specific roots and the port delegates their selection to tmpdir.",
         "readback": "Node owns operating-system temporary directory discovery, therefore its tmpdir supplies the platform precedence and fallback paths, therefore host scratch follows the runtime default, therefore the measurement can use an external path while the checkout stays read-only, therefore temporary-directory-port.ts imports node:os.",
         "owner": "HailsTails"
       }
@@ -132,22 +132,22 @@
           {
             "why": "Why does temporary-directory-port.ts import node:fs?",
             "because": "The host adapter canonicalizes paths, allocates a fresh scratch directory, and cleans it up after measurement.",
-            "evidence": "src/infrastructure/node/file-system/temporary-directory-port.ts:13-26"
+            "evidence": "src/infrastructure/node/file-system/temporary-directory-port.ts readTemporaryRoot, createTemporaryDirectoryOutside and withTemporaryDirectory"
           },
           {
             "why": "Why require canonical paths and one fresh scratch directory?",
             "because": "Link or junction aliases can point a lexical path into the checkout, and concurrent lint calls need independent directory lifetimes.",
-            "evidence": "src/infrastructure/node/file-system/temporary-directory-port.ts:13-22 and https://github.com/nodejs/node/blob/v22.18.0/doc/api/fs.md#fsrealpathsyncpath-options"
+            "evidence": "src/infrastructure/node/file-system/temporary-directory-port.ts readTemporaryRoot and https://github.com/nodejs/node/blob/v22.18.0/doc/api/fs.md#fsrealpathsyncpath-options"
           },
           {
             "why": "Why do checkout aliases and independent directory lifetimes matter to lint?",
             "because": "Each invocation writes one external JSON rules config while the adopter checkout stays read-only.",
-            "evidence": "src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts:240-248"
+            "evidence": "src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts runConfiguredOxlint"
           },
           {
             "why": "Why does each invocation write an external JSON rules config?",
             "because": "Generated debt switches in the developer configuration would withhold the findings Hone Answering needs to judge existing records.",
-            "evidence": "src/infrastructure/engines/oxlint/runner/projection/oxlint-projection.ts and src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts:235-248"
+            "evidence": "src/infrastructure/engines/oxlint/runner/projection/oxlint-projection.ts and src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts runConfiguredOxlint"
           },
           {
             "why": "Why can generated debt switches withhold the findings?",
@@ -156,7 +156,7 @@
           }
         ],
         "rootCause": "The pinned Oxlint CLI owns file-based configuration and per-file rule severity, which requires distinct configured evidence for recorded debt.",
-        "rootEvidence": "Read https://github.com/oxc-project/oxc/blob/oxlint_v1.95.0/crates/oxc_linter/src/config/config_builder.rs and src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts:157-183. The original configuration determines file reach, and the separate evidence invocation passes the selected rules by configuration pathname.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: read https://github.com/oxc-project/oxc/blob/oxlint_v1.95.0/crates/oxc_linter/src/config/config_builder.rs and src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts runBatch and createBatchPrefixes. The original configuration determines file reach, and the separate evidence invocation passes the selected rules by configuration pathname.",
         "readback": "The pinned Oxlint CLI owns file-based configuration and per-file rule severity, therefore generated debt switches stay in developer configuration, therefore the evidence invocation gets one external JSON config, therefore the adapter verifies physical paths and owns one scratch directory lifetime, therefore temporary-directory-port.ts imports node:fs.",
         "owner": "HailsTails"
       }
@@ -172,22 +172,22 @@
           {
             "why": "Why does execution-port.ts import spawnSync from node:child_process?",
             "because": "Its default port starts every child process the program runs through spawnSync.",
-            "evidence": "src/infrastructure/node/process/execution-port.ts:1-6 and :367-370"
+            "evidence": "the spawnSync import from node:child_process and its call in createHostExecutionPort, src/infrastructure/node/process/execution-port.ts"
           },
           {
             "why": "Why does one file start every child process?",
             "because": "The git port, child measurement, the Oxlint command, the speed baseline and the install proof each declare a policy and get their processes from it.",
-            "evidence": "src/infrastructure/git/git-port.ts:84-86, src/infrastructure/engines/protocol/child-measurement/child-measurement.ts:37 and :75, src/infrastructure/engines/oxlint/runner/toolchain/oxlint-command.ts:5-7, delivery/install-proof/command-run-port.ts:51-59"
+            "evidence": "src/infrastructure/git/git-port.ts GIT_EXECUTION_POLICY, src/infrastructure/engines/protocol/child-measurement/child-measurement.ts CHILD_MEASUREMENT_POLICY and createDefaultMeasurementExecutionPort, the execution in src/infrastructure/engines/oxlint/runner/toolchain/oxlint-command.ts, delivery/install-proof/command-run-port.ts createDefaultCommandRunPort"
           },
           {
             "why": "Why must how a process launches be decided in that one place, rather than by each caller that declares a policy?",
             "because": "npm and pnpm are command shims on Windows and start through the shell there but not elsewhere, so the launch depends on the platform as well as the caller's declaration.",
-            "evidence": "src/infrastructure/node/process/execution-port.ts:234-244 and :264-266, delivery/install-proof/command-run-port.ts:54-57"
+            "evidence": "src/infrastructure/node/process/execution-port.ts mapLaunchToSpawnRoute and createExecutionSpawn, delivery/install-proof/command-run-port.ts createDefaultCommandRunPort"
           },
           {
             "why": "Why does Windows need the shell for npm and pnpm?",
             "because": "Windows runs .bat and .cmd files only through a shell, and CI packs and proves the install on windows-2025-vs2026.",
-            "evidence": "https://nodejs.org/api/child_process.html#spawning-bat-and-cmd-files-on-windows and .github/workflows/ci.yml:68-98"
+            "evidence": "https://nodejs.org/api/child_process.html#spawning-bat-and-cmd-files-on-windows and the jobs.windows key in .github/workflows/ci.yml"
           },
           {
             "why": "Why ask Node to start the process, .cmd files included?",
@@ -196,7 +196,7 @@
           }
         ],
         "rootCause": "Node owns starting child processes and offers it through node:child_process.",
-        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: execution-port.ts:5 imports spawnSync and :369 is its only call, and git grep -l node:child_process -- src delivery lists no other non-test file.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: execution-port.ts imports spawnSync and createHostExecutionPort holds its only call, and git grep -l node:child_process -- src delivery lists no other non-test source file.",
         "readback": "Node owns starting child processes; therefore .cmd shims need its shell on Windows; therefore the launch is decided where platform and declaration meet; therefore every caller gets its processes from one port; therefore execution-port.ts imports spawnSync from node:child_process.",
         "owner": "HailsTails"
       }
@@ -212,22 +212,22 @@
           {
             "why": "Why does install-proof-ports.ts import node:fs?",
             "because": "Its scratch-files surface makes temporary and plain folders, copies trees, reads a file to digest it and resolves real paths.",
-            "evidence": "delivery/install-proof/install-proof-ports.ts:142-157"
+            "evidence": "delivery/install-proof/install-proof-ports.ts defaultScratchFilesSurface"
           },
           {
             "why": "Why does the scratch-files surface make folders, copy trees, digest files and resolve paths?",
             "because": "The install proof copies fixtures and the packed tarball into throwaway consumers under a temporary root and resolves where pnpm put the package, and packaging builds in a stage and checks two packs give the same tarball digest.",
-            "evidence": "delivery/install-proof/run-install-proof.ts:443, :454, :584, :591, :833 and :886, delivery/packaging/building/package-build.ts:38-39, delivery/packaging/packing/package-commands.ts:228, :248-250 and :288"
+            "evidence": "delivery/install-proof/run-install-proof.ts preparedConsumer, installedLocationOf, copiedTarball and provenWithin, delivery/packaging/building/package-build.ts createPublishedPackagePorts, delivery/packaging/packing/package-commands.ts runPack and checkDeterminism, and delivery/packaging/packing/packed-builds-comparison.ts readTarballDigest"
           },
           {
             "why": "Why does the install proof and packaging work go through a surface instead of reaching the disk itself?",
             "because": "The proof's and the packaging's steps take ScratchFilesPort, so their logic is proven with stubs and only the default surface touches the disk.",
-            "evidence": "delivery/install-proof/install-proof-ports.ts:22-38, :91-139 and :160-164"
+            "evidence": "delivery/install-proof/install-proof-ports.ts ScratchFilesPort, createScratchFilesPort and createDefaultScratchFilesPort"
           },
           {
             "why": "Why does the default surface that touches the disk sit in this file?",
             "because": "Hone's architecture guard names this file as install-proof's ports, allowed Node built-ins, and the 3 Dec ruling on hone#458 keeps the adapter here until the debt on its importing tests is paid.",
-            "evidence": "delivery/architecture/vendor-boundaries.ts:27 and :138-141, and hone#458 ruling 3"
+            "evidence": "delivery/architecture/vendor-boundaries.ts INSTALL_PROOF_PORTS and its entry in VENDOR_BOUNDARIES, and hone#458 ruling 3"
           },
           {
             "why": "Why does the surface reach node:fs for the built-ins this file is allowed?",
@@ -236,7 +236,7 @@
           }
         ],
         "rootCause": "Node owns the file system, the temporary root, hashing and platform path rules, and offers each through its own node: module.",
-        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: install-proof-ports.ts:1-4 are the file's only node: imports, and each is used only inside defaultScratchFilesSurface, :141-158.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: install-proof-ports.ts's imports from node:crypto, node:fs, node:os and node:path are the file's only node: imports, and each is used only inside defaultScratchFilesSurface.",
         "readback": "Node owns the party; therefore the scratch-files surface reaches it; therefore the proof and packaging steps stay stub-tested behind ScratchFilesPort; therefore throwaway consumers and stages get their folders, copies and digests; therefore install-proof-ports.ts imports the party.",
         "owner": "HailsTails"
       }
@@ -252,22 +252,22 @@
           {
             "why": "Why does install-proof-ports.ts import node:os?",
             "because": "It takes the scratch root from tmpdir.",
-            "evidence": "delivery/install-proof/install-proof-ports.ts:142"
+            "evidence": "makeTemporaryDirectory in delivery/install-proof/install-proof-ports.ts defaultScratchFilesSurface"
           },
           {
             "why": "Why does the scratch-files surface make folders, copy trees, digest files and resolve paths?",
             "because": "The install proof copies fixtures and the packed tarball into throwaway consumers under a temporary root and resolves where pnpm put the package, and packaging builds in a stage and checks two packs give the same tarball digest.",
-            "evidence": "delivery/install-proof/run-install-proof.ts:443, :454, :584, :591, :833 and :886, delivery/packaging/building/package-build.ts:38-39, delivery/packaging/packing/package-commands.ts:228, :248-250 and :288"
+            "evidence": "delivery/install-proof/run-install-proof.ts preparedConsumer, installedLocationOf, copiedTarball and provenWithin, delivery/packaging/building/package-build.ts createPublishedPackagePorts, delivery/packaging/packing/package-commands.ts runPack and checkDeterminism, and delivery/packaging/packing/packed-builds-comparison.ts readTarballDigest"
           },
           {
             "why": "Why does the install proof and packaging work go through a surface instead of reaching the disk itself?",
             "because": "The proof's and the packaging's steps take ScratchFilesPort, so their logic is proven with stubs and only the default surface touches the disk.",
-            "evidence": "delivery/install-proof/install-proof-ports.ts:22-38, :91-139 and :160-164"
+            "evidence": "delivery/install-proof/install-proof-ports.ts ScratchFilesPort, createScratchFilesPort and createDefaultScratchFilesPort"
           },
           {
             "why": "Why does the default surface that touches the disk sit in this file?",
             "because": "Hone's architecture guard names this file as install-proof's ports, allowed Node built-ins, and the 3 Dec ruling on hone#458 keeps the adapter here until the debt on its importing tests is paid.",
-            "evidence": "delivery/architecture/vendor-boundaries.ts:27 and :138-141, and hone#458 ruling 3"
+            "evidence": "delivery/architecture/vendor-boundaries.ts INSTALL_PROOF_PORTS and its entry in VENDOR_BOUNDARIES, and hone#458 ruling 3"
           },
           {
             "why": "Why does the surface reach node:os for the built-ins this file is allowed?",
@@ -276,7 +276,7 @@
           }
         ],
         "rootCause": "Node owns the file system, the temporary root, hashing and platform path rules, and offers each through its own node: module.",
-        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: install-proof-ports.ts:1-4 are the file's only node: imports, and each is used only inside defaultScratchFilesSurface, :141-158.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: install-proof-ports.ts's imports from node:crypto, node:fs, node:os and node:path are the file's only node: imports, and each is used only inside defaultScratchFilesSurface.",
         "readback": "Node owns the party; therefore the scratch-files surface reaches it; therefore the proof and packaging steps stay stub-tested behind ScratchFilesPort; therefore throwaway consumers and stages get their folders, copies and digests; therefore install-proof-ports.ts imports the party.",
         "owner": "HailsTails"
       }
@@ -292,22 +292,22 @@
           {
             "why": "Why does install-proof-ports.ts import node:crypto?",
             "because": "It digests a file with sha256.",
-            "evidence": "delivery/install-proof/install-proof-ports.ts:156"
+            "evidence": "digestOf in delivery/install-proof/install-proof-ports.ts defaultScratchFilesSurface"
           },
           {
             "why": "Why does the scratch-files surface make folders, copy trees, digest files and resolve paths?",
             "because": "The install proof copies fixtures and the packed tarball into throwaway consumers under a temporary root and resolves where pnpm put the package, and packaging builds in a stage and checks two packs give the same tarball digest.",
-            "evidence": "delivery/install-proof/run-install-proof.ts:443, :454, :584, :591, :833 and :886, delivery/packaging/building/package-build.ts:38-39, delivery/packaging/packing/package-commands.ts:228, :248-250 and :288"
+            "evidence": "delivery/install-proof/run-install-proof.ts preparedConsumer, installedLocationOf, copiedTarball and provenWithin, delivery/packaging/building/package-build.ts createPublishedPackagePorts, delivery/packaging/packing/package-commands.ts runPack and checkDeterminism, and delivery/packaging/packing/packed-builds-comparison.ts readTarballDigest"
           },
           {
             "why": "Why does the install proof and packaging work go through a surface instead of reaching the disk itself?",
             "because": "The proof's and the packaging's steps take ScratchFilesPort, so their logic is proven with stubs and only the default surface touches the disk.",
-            "evidence": "delivery/install-proof/install-proof-ports.ts:22-38, :91-139 and :160-164"
+            "evidence": "delivery/install-proof/install-proof-ports.ts ScratchFilesPort, createScratchFilesPort and createDefaultScratchFilesPort"
           },
           {
             "why": "Why does the default surface that touches the disk sit in this file?",
             "because": "Hone's architecture guard names this file as install-proof's ports, allowed Node built-ins, and the 3 Dec ruling on hone#458 keeps the adapter here until the debt on its importing tests is paid.",
-            "evidence": "delivery/architecture/vendor-boundaries.ts:27 and :138-141, and hone#458 ruling 3"
+            "evidence": "delivery/architecture/vendor-boundaries.ts INSTALL_PROOF_PORTS and its entry in VENDOR_BOUNDARIES, and hone#458 ruling 3"
           },
           {
             "why": "Why does the surface reach node:crypto for the built-ins this file is allowed?",
@@ -316,7 +316,7 @@
           }
         ],
         "rootCause": "Node owns the file system, the temporary root, hashing and platform path rules, and offers each through its own node: module.",
-        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: install-proof-ports.ts:1-4 are the file's only node: imports, and each is used only inside defaultScratchFilesSurface, :141-158.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: install-proof-ports.ts's imports from node:crypto, node:fs, node:os and node:path are the file's only node: imports, and each is used only inside defaultScratchFilesSurface.",
         "readback": "Node owns the party; therefore the scratch-files surface reaches it; therefore the proof and packaging steps stay stub-tested behind ScratchFilesPort; therefore throwaway consumers and stages get their folders, copies and digests; therefore install-proof-ports.ts imports the party.",
         "owner": "HailsTails"
       }
@@ -332,22 +332,22 @@
           {
             "why": "Why does install-proof-ports.ts import node:path?",
             "because": "It joins the scratch path under the temporary root and takes each copied entry's name.",
-            "evidence": "delivery/install-proof/install-proof-ports.ts:142 and :151"
+            "evidence": "makeTemporaryDirectory and copyTree in delivery/install-proof/install-proof-ports.ts defaultScratchFilesSurface"
           },
           {
             "why": "Why does the scratch-files surface make folders, copy trees, digest files and resolve paths?",
             "because": "The install proof copies fixtures and the packed tarball into throwaway consumers under a temporary root and resolves where pnpm put the package, and packaging builds in a stage and checks two packs give the same tarball digest.",
-            "evidence": "delivery/install-proof/run-install-proof.ts:443, :454, :584, :591, :833 and :886, delivery/packaging/building/package-build.ts:38-39, delivery/packaging/packing/package-commands.ts:228, :248-250 and :288"
+            "evidence": "delivery/install-proof/run-install-proof.ts preparedConsumer, installedLocationOf, copiedTarball and provenWithin, delivery/packaging/building/package-build.ts createPublishedPackagePorts, delivery/packaging/packing/package-commands.ts runPack and checkDeterminism, and delivery/packaging/packing/packed-builds-comparison.ts readTarballDigest"
           },
           {
             "why": "Why does the install proof and packaging work go through a surface instead of reaching the disk itself?",
             "because": "The proof's and the packaging's steps take ScratchFilesPort, so their logic is proven with stubs and only the default surface touches the disk.",
-            "evidence": "delivery/install-proof/install-proof-ports.ts:22-38, :91-139 and :160-164"
+            "evidence": "delivery/install-proof/install-proof-ports.ts ScratchFilesPort, createScratchFilesPort and createDefaultScratchFilesPort"
           },
           {
             "why": "Why does the default surface that touches the disk sit in this file?",
             "because": "Hone's architecture guard names this file as install-proof's ports, allowed Node built-ins, and the 3 Dec ruling on hone#458 keeps the adapter here until the debt on its importing tests is paid.",
-            "evidence": "delivery/architecture/vendor-boundaries.ts:27 and :138-141, and hone#458 ruling 3"
+            "evidence": "delivery/architecture/vendor-boundaries.ts INSTALL_PROOF_PORTS and its entry in VENDOR_BOUNDARIES, and hone#458 ruling 3"
           },
           {
             "why": "Why does the surface reach node:path for the built-ins this file is allowed?",
@@ -356,7 +356,7 @@
           }
         ],
         "rootCause": "Node owns the file system, the temporary root, hashing and platform path rules, and offers each through its own node: module.",
-        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: install-proof-ports.ts:1-4 are the file's only node: imports, and each is used only inside defaultScratchFilesSurface, :141-158.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: install-proof-ports.ts's imports from node:crypto, node:fs, node:os and node:path are the file's only node: imports, and each is used only inside defaultScratchFilesSurface.",
         "readback": "Node owns the party; therefore the scratch-files surface reaches it; therefore the proof and packaging steps stay stub-tested behind ScratchFilesPort; therefore throwaway consumers and stages get their folders, copies and digests; therefore install-proof-ports.ts imports the party.",
         "owner": "HailsTails"
       }
@@ -372,17 +372,17 @@
           {
             "why": "Why does reused-eslint-rules.ts import builtinRules from eslint?",
             "because": "It supplies ESLint's core rules as a plugin of Hone's own ReusedRulesPlugin type, and only that type leaves the file.",
-            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts:1-5 and src/infrastructure/engines/eslint/runner/toolchain/reused-rules-plugin.ts:1"
+            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts reusedEslintRules and src/infrastructure/engines/eslint/runner/toolchain/reused-rules-plugin.ts ReusedRulesPlugin"
           },
           {
             "why": "Why does Hone supply ESLint's core rules as a plugin of its own type?",
             "because": "Pieces and projections reuse ESLint's core rules: the toolchain loads the plugin at run time to fill the reused-rule port the checks runner reads, and the public entry re-exports it for projections.",
-            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts:49 and :54-61, src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts:380 and src/reused-eslint-rules.ts:1-6"
+            "evidence": "the eslintRules member of defaultEslintToolchainModules and readInstalledReusedRules in src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts, src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts createReusedPlugin and src/reused-eslint-rules.ts"
           },
           {
             "why": "Why are ESLint's core rules loaded from a file of their own, apart from the file that runs the engine?",
             "because": "Supplying ESLint's core rules is a different capability from running the engine, and one implementation per capability touches the outside party; the vendor guard confines this import to the reused-rules files and lets the engine's file import only types from eslint.",
-            "evidence": "delivery/architecture/vendor-boundaries.ts:45-46, :200-211 and :223-234, and rules/cases/uses-a-system-or-service-outside-the-program.md"
+            "evidence": "delivery/architecture/vendor-boundaries.ts REUSED_RULES and its entries in VENDOR_BOUNDARIES, and rules/cases/uses-a-system-or-service-outside-the-program.md"
           },
           {
             "why": "Why must the one implementation that touches the outside party be a recorded boundary?",
@@ -392,11 +392,11 @@
           {
             "why": "Why is ESLint's core rule set an outside dependency?",
             "because": "ESLint owns its core rules and publishes them, outside Hone, as builtinRules through its use-at-your-own-risk export.",
-            "evidence": "the eslint 10.15.0 package's exports map, ./use-at-your-own-risk (node_modules/eslint/package.json:22-25), and its declaration of builtinRules (node_modules/eslint/lib/types/use-at-your-own-risk.d.ts:31)"
+            "evidence": "the eslint 10.15.0 package's exports map, ./use-at-your-own-risk (the exports entry in node_modules/eslint/package.json), and its declaration of builtinRules (node_modules/eslint/lib/types/use-at-your-own-risk.d.ts)"
           }
         ],
         "rootCause": "ESLint owns its core rules and publishes them outside Hone as builtinRules in its use-at-your-own-risk export.",
-        "rootEvidence": "Read 4 Dec 2026 at 9a85cecf: reused-eslint-rules.ts:1 is the file's only import from eslint, and git grep for \"eslint/use-at-your-own-risk\" in src lists no other file.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: the builtinRules import is reused-eslint-rules.ts's only import from eslint, and git grep for \"eslint/use-at-your-own-risk\" in src lists no other file.",
         "readback": "ESLint owns its core rules and publishes them outside Hone as builtinRules; therefore they are an outside dependency used only inside a recorded boundary; therefore supplying them is one capability with one implementation, apart from running the engine; therefore the toolchain and projections take them as a plugin of Hone's own type; therefore reused-eslint-rules.ts imports builtinRules from eslint.",
         "owner": "HailsTails"
       }

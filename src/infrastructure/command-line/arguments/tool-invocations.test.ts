@@ -1,176 +1,88 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { createPathPort } from "../../node/path-port.ts";
-import { projectCommandOf, createPruneCommand } from "./tool-invocations.ts";
+import { createRepositoryCommand, createPruneCommand } from "./tool-invocations.ts";
 
-const POSIX_PATH = createPathPort({
-  flavour: "posix",
-  workingDirectory: () => "/work/shop/packages/web",
-});
+describe("repository remedies", () => {
+  it("uses the checkout script and keeps the installed package target", () => {
+    const remedies = [
+      createRepositoryCommand({ invocation: "hone-checkout", repo: ".", subcommand: "project" }),
+      createRepositoryCommand({
+        invocation: "installed-hone",
+        repo: "packages/service",
+        subcommand: "upgrade",
+      }),
+    ];
 
-const INSTALLED_ENTRY = "file:///work/shop/node_modules/@hailstails/hone/src/hone.js";
-
-describe("projectCommandOf", () => {
-  it("runs the installed entry file with node by its absolute path, with the repository root the check measured", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
-    const command = projectCommandOf({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: shop.value,
-    });
-
-    expect(command).toEqual({
-      outcome: "ok",
-      value: "node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop",
-    });
-  });
-
-  it("quotes a path holding a space", () => {
-    const myShop = createAbsoluteRoot("/work/my shop");
-    assert(myShop.outcome === "ok");
-
-    const command = projectCommandOf({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: myShop.value,
-    });
-
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        'node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo "/work/my shop"',
-    });
-  });
-
-  it("writes Windows paths with forward slashes", () => {
-    const shop = createAbsoluteRoot("C:\\work\\shop");
-    assert(shop.outcome === "ok");
-
-    const command = projectCommandOf({
-      path: createPathPort({ flavour: "windows", workingDirectory: () => "D:\\elsewhere" }),
-      moduleUrl: "file:///C:/work/shop/node_modules/@hailstails/hone/src/hone.js",
-      repoRoot: shop.value,
-    });
-
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        "node C:/work/shop/node_modules/@hailstails/hone/src/hone.js project --repo C:/work/shop",
-    });
-  });
-
-  it("fails as install-root-unresolvable when the module URL is not a file URL", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
-    const command = projectCommandOf({
-      path: POSIX_PATH,
-      moduleUrl: "https://example.com/tool-command.js",
-      repoRoot: shop.value,
-    });
-
-    expect(command).toMatchObject({
-      outcome: "failed",
-      error: { kind: "install-root-unresolvable", url: "https://example.com/tool-command.js" },
-    });
+    expect(remedies).toEqual([
+      "corepack pnpm run project",
+      "npm exec --no -- hone upgrade --repo packages/service",
+    ]);
   });
 });
 
 describe("createPruneCommand", () => {
-  it("passes no-new-findings on to the suggested prune command", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
+  it("passes no-new-findings and its pinned base on to prune", () => {
     const command = createPruneCommand({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: shop.value,
+      invocation: "installed-hone",
+      repo: ".",
       base: { kind: "commit", revision: "pinned" },
       forfeiture: "no-new-findings",
     });
 
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --base-revision pinned --forfeiture no-new-findings",
-    });
+    expect(command).toBe(
+      "npm exec --no -- hone prune-debt --repo . --base-revision pinned --forfeiture no-new-findings",
+    );
   });
 
-  it("passes on the --base-revision and --forfeiture the check was given, quoting a revision that holds a space", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
+  it("quotes a base revision that holds a space", () => {
     const command = createPruneCommand({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: shop.value,
+      invocation: "installed-hone",
+      repo: ".",
       base: { kind: "commit", revision: "origin/main@{1 day ago}" },
       forfeiture: "this-run",
     });
 
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        'node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --base-revision "origin/main@{1 day ago}" --forfeiture this-run',
-    });
+    expect(command).toBe(
+      'npm exec --no -- hone prune-debt --repo . --base-revision "origin/main@{1 day ago}" --forfeiture this-run',
+    );
   });
 
-  it("passes on the target the run measured from", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
+  it("passes on the check's target and forfeiture", () => {
     const command = createPruneCommand({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: shop.value,
-      base: { kind: "target", target: "origin/main" },
-      forfeiture: undefined,
+      invocation: "installed-hone",
+      repo: ".",
+      base: { kind: "target", target: "trial-landing" },
+      forfeiture: "this-run",
     });
 
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --target origin/main",
-    });
+    expect(command).toBe(
+      "npm exec --no -- hone prune-debt --repo . --target trial-landing --forfeiture this-run",
+    );
   });
 
-  it("passes on a remote's default branch the run measured from as its target", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
+  it("names the remote's default branch as its target", () => {
     const command = createPruneCommand({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: shop.value,
+      invocation: "installed-hone",
+      repo: ".",
       base: { kind: "default-branch", remote: "upstream" },
       forfeiture: undefined,
     });
 
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop --target refs/remotes/upstream/HEAD",
-    });
+    expect(command).toBe(
+      "npm exec --no -- hone prune-debt --repo . --target refs/remotes/upstream/HEAD",
+    );
   });
 
-  it("fails as install-root-unresolvable when the module URL is not a file URL", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
+  it("lets the checkout prune script supply its own repository argument", () => {
     const command = createPruneCommand({
-      path: POSIX_PATH,
-      moduleUrl: "https://example.com/tool-command.js",
-      repoRoot: shop.value,
-      base: { kind: "none" },
-      forfeiture: undefined,
+      invocation: "hone-checkout",
+      repo: ".",
+      base: { kind: "target", target: "trial-landing" },
+      forfeiture: "this-run",
     });
 
-    expect(command).toMatchObject({
-      outcome: "failed",
-      error: { kind: "install-root-unresolvable", url: "https://example.com/tool-command.js" },
-    });
+    expect(command).toBe(
+      "corepack pnpm run prune-debt --target trial-landing --forfeiture this-run",
+    );
   });
 });

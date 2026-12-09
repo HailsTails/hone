@@ -23,6 +23,7 @@ import {
   VERSION_ONE_PROJECTION_FILE_NAME,
 } from "../domain/settings/settings-file.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
+import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
 import { itemTextFrom } from "../infrastructure/content-files/item-folders/item-text.ts";
 import { shippedCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
@@ -56,7 +57,7 @@ import { createCheckCommands, createReportPages } from "./check-command.ts";
 import {
   type CommandFailure,
   loadFailed,
-  runFailed,
+  createCommandRunFailure,
   type ToolCommand,
 } from "./composed-command.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
@@ -125,22 +126,19 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
 };
 
 export const createUpgradeReportPointers = (
-  request: Placed,
-): Result<CheckReportPointers, LoadFailure> => {
-  const { ports, command, located } = request;
-  const commands = createCheckCommands({
-    path: ports.path,
-    moduleUrl: command.moduleUrl,
-    repoRoot: located.repoRoot,
-    arguments: { base: { kind: "none" }, forfeiture: undefined },
-  });
-  return commands.outcome === "failed"
-    ? commands
-    : {
-        outcome: "ok",
-        value: { ...commands.value, ...createReportPages({ ports, located }) },
-      };
-};
+  request: Pick<Placed, "ports" | "located" | "command">,
+): CheckReportPointers => ({
+  ...createCheckCommands({
+    ...createRemedyLocation({
+      path: request.ports.path,
+      repo: request.located.repoRoot,
+      invocation: request.command.remedyInvocation,
+    }),
+    base: { kind: "none" },
+    forfeiture: undefined,
+  }),
+  ...createReportPages({ ports: request.ports, located: request.located }),
+});
 
 const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection => {
   const { ports, command, located } = request;
@@ -273,16 +271,11 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     }
     const placed = { ports, command, located: located.value };
     const pointers = createUpgradeReportPointers(placed);
-    if (pointers.outcome === "failed") {
-      return loadFailed({ failure: pointers.error });
-    }
     const files = createUpgradeFiles();
     if (files.outcome === "failed") {
       return loadFailed({ failure: files.error });
     }
-    const upgraded = await runUpgrade(
-      createUpgradeInput({ ...placed, pointers: pointers.value, ...files.value }),
-    );
+    const upgraded = await runUpgrade(createUpgradeInput({ ...placed, pointers, ...files.value }));
     if (upgraded.outcome === "ok") {
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };
     }
@@ -310,9 +303,8 @@ type SettingsFormatUpgradePorts = Pick<ToolPorts, "fileText" | "path" | "setting
 const mapSettingsFaultToFailure = (request: {
   readonly fault: SettingsFileFault;
   readonly path: string;
-  readonly repoRoot: AbsolutePath;
 }): Result<never, CommandFailure> => {
-  const { fault, path, repoRoot } = request;
+  const { fault, path } = request;
   switch (fault.kind) {
     case "malformed":
       return loadFailed({ failure: { kind: "file-malformed", path, detail: fault.detail } });
@@ -320,12 +312,11 @@ const mapSettingsFaultToFailure = (request: {
     case "rule-set-name-collision":
       return loadFailed({ failure: fault });
     case "layers-object-form":
-      return runFailed({
+      return createCommandRunFailure({
         failure: {
           context: "shared",
           failure: { kind: "upgrade-needed", path, outdated: "layers-object-form" },
         },
-        repoRoot,
       });
   }
 };
@@ -355,7 +346,7 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
     });
     if (upgraded.outcome === "failed")
       return Promise.resolve(
-        mapSettingsFaultToFailure({ fault: upgraded.error, path: settings.value.path, repoRoot }),
+        mapSettingsFaultToFailure({ fault: upgraded.error, path: settings.value.path }),
       );
     if (upgraded.value.kind === "unchanged") return Promise.resolve(upgraded);
     const written = ports.fileText.write({ path: settings.value.path, text: upgraded.value.text });
