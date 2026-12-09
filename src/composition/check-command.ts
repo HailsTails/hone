@@ -32,7 +32,7 @@ import { createRequestedBase } from "./base-request.ts";
 import {
   type CommandFailure,
   loadFailed,
-  createRunFailure,
+  createCommandRunFailure,
   type ToolCommand,
 } from "./composed-command.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
@@ -112,7 +112,7 @@ const runLocatedCheck = async (
     arguments: parsed,
   });
   if (run.outcome === "failed") {
-    return createRunFailure({ failure: run.error });
+    return createCommandRunFailure({ failure: run.error });
   }
   return {
     outcome: "ok",

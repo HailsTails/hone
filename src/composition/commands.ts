@@ -72,7 +72,7 @@ import { createRequestedBase } from "./base-request.ts";
 import {
   loadFailed,
   loadResultOf,
-  createRunFailure,
+  createCommandRunFailure,
   type ToolCommand,
 } from "./composed-command.ts";
 import { withShownPaths } from "./shown-command-paths.ts";
@@ -210,7 +210,7 @@ export const VERSION_TWO_NEEDED: ToolCommand<
         path: ports.path.join({ segments: [repoRoot.value, VERSION_ONE_SETTINGS_FILE_NAME] }),
       }) === "present";
     return Promise.resolve(
-      createRunFailure({
+      createCommandRunFailure({
         failure: versionOnePresent
           ? {
               context: "shared",
@@ -254,7 +254,7 @@ export const VERSION_TWO_PROJECT: ToolCommand<
       repoRoot: located.value.repoRoot,
     });
     return projected.outcome === "failed"
-      ? createRunFailure({ failure: projected.error })
+      ? createCommandRunFailure({ failure: projected.error })
       : projected;
   },
   print: ({ produced }) => projectCommandOutcome({ result: { outcome: "ok", value: produced } }),
@@ -294,7 +294,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       projectCommand,
     });
     if (recorded.outcome === "failed") {
-      return createRunFailure({ failure: recorded.error });
+      return createCommandRunFailure({ failure: recorded.error });
     }
     return {
       outcome: "ok",
@@ -372,7 +372,9 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
       }),
       excludeEntriesEditor,
     });
-    return pruned.outcome === "failed" ? createRunFailure({ failure: pruned.error }) : pruned;
+    return pruned.outcome === "failed"
+      ? createCommandRunFailure({ failure: pruned.error })
+      : pruned;
   },
   print: ({ produced }) =>
     linesOutcome({
@@ -409,7 +411,7 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTw
     });
     return Promise.resolve(
       authorised.outcome === "failed"
-        ? createRunFailure({ failure: authorised.error })
+        ? createCommandRunFailure({ failure: authorised.error })
         : authorised,
     );
   },

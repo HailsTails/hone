@@ -9,7 +9,7 @@ import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-p
 import {
   commandOf,
   loadFailed,
-  createRunFailure,
+  createCommandRunFailure,
   createStartUpFailedCommand,
   type ToolCommand,
 } from "./composed-command.ts";
@@ -164,7 +164,7 @@ describe("commandOf", () => {
         .mockReturnValue({ outcome: "ok", value: "shop" }),
       run: vi
         .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
-        .mockResolvedValue(createRunFailure({ failure: NOT_READY })),
+        .mockResolvedValue(createCommandRunFailure({ failure: NOT_READY })),
       print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
     };
 

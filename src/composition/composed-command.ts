@@ -80,7 +80,7 @@ export const loadResultOf = <Value>(request: {
     ? loadFailed({ failure: request.result.error })
     : request.result;
 
-export const createRunFailure = (request: {
+export const createCommandRunFailure = (request: {
   readonly failure: RunLoadFailure;
 }): Result<never, CommandFailure> => ({
   outcome: "failed",
