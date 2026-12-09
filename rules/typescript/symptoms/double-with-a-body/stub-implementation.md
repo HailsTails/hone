@@ -27,7 +27,7 @@ const clock = { now: vi.fn(() => 1) };
 ## Fix
 
 ```ts
-const clock = { now: jest.fn().mockReturnValue(1) };
+const clock = { now: vi.fn().mockReturnValue(1) };
 ```
 
 Return a canned value: that double is a stub. If the double needs logic, the seam is probably too wide.

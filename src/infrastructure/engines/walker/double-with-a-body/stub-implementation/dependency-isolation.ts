@@ -14,7 +14,7 @@ type StubCall = {
   readonly argumentCount: number;
 };
 
-const readFactoryReceiver = (request: {
+const mapCallToFactoryReceiver = (request: {
   readonly call: StubCall;
   readonly syntaxApi: SyntaxApi;
 }): string | undefined => {
@@ -35,7 +35,7 @@ const createStubBindingSelector = (request: {
   );
   return (call: StubCall) => {
     if (call.name === "mockImplementation") return bindings;
-    const factory = readFactoryReceiver({ call, syntaxApi });
+    const factory = mapCallToFactoryReceiver({ call, syntaxApi });
     if (factory === "vi") return bindings;
     return factory === "jest" ? jestBindings : [];
   };

@@ -514,3 +514,50 @@ jest.spyOn(globalThis, 'fetch').mockImplementation(() => response);`;
 
   expect(findings).toMatchObject(hits);
 });
+
+it("reports a Jest module mock only for the edition 3 binding in a mixed selection", () => {
+  const earlier = createEdition("2");
+  const later = createEdition("3");
+  assert(earlier.outcome === "ok");
+  assert(later.outcome === "ok");
+  assert(parsed.outcome === "ok");
+  const file = repoPathSchema.parse(FILE);
+  const { syntaxApi } = parsed.value;
+  const source = "jest.mock('./store');";
+  const prepared = check.createCheck({
+    bindings: [
+      {
+        ...BINDING,
+        address: "module-or-global-patched#older-module-mock-call",
+        edition: earlier.value,
+      },
+      { ...BINDING, edition: later.value },
+    ],
+    repository: {
+      files: [file],
+      readPresence: () => "present",
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    },
+    syntaxApi,
+  });
+  assert(prepared.outcome === "ok");
+  const selected = prepared.value.createFileCheck({
+    file,
+    readText: () => ({ outcome: "ok", value: source }),
+  });
+  assert(selected.outcome === "ok");
+  assert(selected.value.kind === "syntax");
+  const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+  const observers = selected.value.createObservers({
+    sourceFile: tree,
+    createAnchor: () => ({ line: 1, column: 0 }),
+  });
+  const { readNode } = observers;
+  assert.isDefined(readNode);
+
+  readNode({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(0, tree) });
+  const hits = observers.readHits();
+
+  expect(hits).toEqual([{ check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: source }]);
+});
