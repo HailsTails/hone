@@ -43,6 +43,60 @@ describe("mapDisabledChecks", () => {
         text,
         check: "untyped-value#explicit-any",
         reach: "one-check",
+        extent: "lines",
+      },
+    ]);
+  });
+
+  it.each([
+    {
+      text: "/* eslint-disable typescript/no-explicit-any */",
+      reach: "one-check",
+      extent: "to-end-of-file",
+    },
+    { text: "/* oxlint-disable */", reach: "every-selected-check", extent: "to-end-of-file" },
+    {
+      text: "// oxlint-disable-line typescript/no-explicit-any",
+      reach: "one-check",
+      extent: "lines",
+    },
+  ])("reads $text as reaching $extent", ({ text, reach, extent }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const file = createRepoPath("index.ts");
+    assert(file.outcome === "ok");
+
+    const observed = mapDisabledChecks({
+      text,
+      file: file.value,
+      line: 1,
+      rules: [
+        {
+          rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
+          binding: {
+            ruleSet: TOOL_RULE_SET,
+            engine: "oxlint",
+            checkOptions: { kind: "none" },
+            address: "untyped-value#explicit-any",
+            pieceRoot: "/install/explicit-any",
+            anchor: { kind: "keyword", keyword: "any" },
+            settings: { rule: "typescript/no-explicit-any" },
+            checkSettings: {},
+            edition: firstEdition.value,
+          },
+        },
+      ],
+    });
+
+    expect(observed).toEqual([
+      {
+        kind: "inline-disable",
+        file: file.value,
+        line: 1,
+        text,
+        check: "untyped-value#explicit-any",
+        reach,
+        extent,
       },
     ]);
   });

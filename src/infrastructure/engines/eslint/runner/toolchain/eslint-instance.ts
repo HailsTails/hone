@@ -39,7 +39,7 @@ const GOVERNED_FILES: readonly string[] = ["**/*.{ts,tsx,mts,cts}"];
 
 const PLUGIN_REDEFINITION_MESSAGE = "Cannot redefine plugin";
 
-type InlineConfigMessageId = "inline-disable" | "inline-rule-config";
+type InlineConfigMessageId = "inline-disable" | "inline-enable" | "inline-rule-config";
 
 const INLINE_CONFIG_UNREADABLE = "inline-config-unreadable";
 
@@ -221,7 +221,7 @@ const selectionReach = (request: {
     ? "names-selected-rule"
     : "names-no-selected-rule";
 
-const inlineConfigMessageId = (request: {
+export const mapCommentToMessageId = (request: {
   readonly text: string;
   readonly ruleIds: readonly string[];
 }): InlineConfigMessageId | "not-reported" => {
@@ -237,6 +237,12 @@ const inlineConfigMessageId = (request: {
       }
       return "inline-disable";
     }
+    case "enable":
+      return parsed.ruleIds.length === 0 ||
+        selectionReach({ named: parsed.ruleIds, ruleIds: request.ruleIds }) ===
+          "names-selected-rule"
+        ? "inline-enable"
+        : "not-reported";
     case "rule-config": {
       if (
         selectionReach({ named: parsed.ruleIds, ruleIds: request.ruleIds }) ===
@@ -258,7 +264,7 @@ const reportedComment = (request: {
   readonly comment: InlineConfigNode;
   readonly ruleIds: readonly string[];
 }): void => {
-  const messageId = inlineConfigMessageId({
+  const messageId = mapCommentToMessageId({
     text: request.comment.value,
     ruleIds: request.ruleIds,
   });
@@ -289,7 +295,7 @@ const reportedProgram = (request: {
   });
 };
 
-const inlineConfigPlugin = (request: {
+const createInlineConfigPlugin = (request: {
   readonly ruleIds: readonly string[];
 }): InlineConfigPlugin => ({
   rules: {
@@ -299,6 +305,7 @@ const inlineConfigPlugin = (request: {
         schema: [],
         messages: {
           "inline-disable": "{{text}}",
+          "inline-enable": "{{text}}",
           "inline-rule-config": "{{text}}",
           [INLINE_CONFIG_UNREADABLE]: "inline configuration comments could not be read",
         },
@@ -323,7 +330,7 @@ export const governanceConfig = (request: {
   languageOptions: { parser: request.parser },
   plugins: {
     ...request.plugins,
-    [reservedNamespace]: inlineConfigPlugin({
+    [reservedNamespace]: createInlineConfigPlugin({
       ruleIds: request.rules.map((governed) => governed.ruleId),
     }),
   },

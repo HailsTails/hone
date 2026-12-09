@@ -106,7 +106,7 @@ describe("named runner messages", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("holds an inline exception by named check", () => {
+  it("reads an inline exception that does not say how far it reaches as reaching the end of its file", () => {
     const exception = {
       kind: "inline-disable",
       check: "rebinding#test-body",
@@ -118,9 +118,25 @@ describe("named runner messages", () => {
 
     const parsed = checkNativeExceptionSchema.safeParse(exception);
 
+    expect(parsed).toEqual({ success: true, data: { ...exception, extent: "to-end-of-file" } });
+  });
+
+  it("holds an inline exception by named check", () => {
+    const exception = {
+      kind: "inline-disable",
+      check: "rebinding#test-body",
+      file: "src/a.test.ts",
+      line: 1,
+      text: "disabled",
+      reach: "one-check",
+      extent: "to-end-of-file",
+    };
+
+    const parsed = checkNativeExceptionSchema.safeParse(exception);
+
     expect(parsed).toMatchObject({
       success: true,
-      data: { check: "rebinding#test-body", reach: "one-check" },
+      data: { check: "rebinding#test-body", reach: "one-check", extent: "to-end-of-file" },
     });
   });
 });

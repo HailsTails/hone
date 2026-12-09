@@ -121,6 +121,7 @@ type FindingAnswers = {
   readonly unrecorded: readonly AttributedCheckException[];
   readonly debtCounts: readonly DebtCount[];
   readonly debtFindingCounts: FindingCounts;
+  readonly heldExceptionCounts: FindingCounts;
 };
 
 type TouchedFileAnswering = FindingAnswers & {
@@ -447,6 +448,21 @@ const mapAnsweringToDebtFindings = (request: {
   ...mapAnsweredToObservedDebt({ answered: request.answered }).map(({ finding }) => finding),
 ];
 
+const mapHeldToDebtExceptions = (request: {
+  readonly held: readonly HeldException[];
+}): readonly HeldException["exception"][] =>
+  mapAnsweredToObservedDebt({ answered: request.held }).map(({ exception }) => exception);
+
+const mapAnsweringToDebtExceptions = (request: {
+  readonly held: readonly HeldException[];
+  readonly unrecorded: readonly AttributedCheckException[];
+}): readonly HeldException["exception"][] => [
+  ...mapHeldToDebtExceptions(request),
+  ...request.unrecorded.flatMap((exception) =>
+    exception.kind === "inline-disable" ? [exception] : [],
+  ),
+];
+
 export const filterFindingsForDebtComparison = (
   request: Catalogued & {
     readonly findings: readonly CheckFinding[];
@@ -537,10 +553,18 @@ const createRecordStanding = (
     readonly measurements: RunMeasurements;
     readonly findings: readonly CheckFinding[];
     readonly answered: readonly AnsweredFinding[];
+    readonly held: readonly HeldException[];
+    readonly unrecorded: readonly AttributedCheckException[];
   },
 ): Pick<
   FindingAnswers,
-  "paid" | "stale" | "lacking" | "unjudged" | "debtCounts" | "debtFindingCounts"
+  | "paid"
+  | "stale"
+  | "lacking"
+  | "unjudged"
+  | "debtCounts"
+  | "debtFindingCounts"
+  | "heldExceptionCounts"
 > => {
   const { content, inForce } = request;
   const { credited } = request.credit;
@@ -555,13 +579,15 @@ const createRecordStanding = (
     measurements,
   });
   const debtFindingCounts = createFindingCounts({
-    findings: mapAnsweringToDebtFindings(request),
+    findings: [...mapAnsweringToDebtFindings(request), ...mapAnsweringToDebtExceptions(request)],
   });
+  const heldExceptionCounts = createFindingCounts({ findings: mapHeldToDebtExceptions(request) });
   const debtCounts = createDebtCounts({
     credited: inForce.filter((placed) => credited.has(placed)),
     checks: content.checks,
     measurements,
     counts: debtFindingCounts,
+    held: heldExceptionCounts,
   });
   return {
     paid,
@@ -570,6 +596,7 @@ const createRecordStanding = (
     unjudged: [...createStandingUnjudged({ inForce }), ...staleness.unjudged],
     debtCounts,
     debtFindingCounts,
+    heldExceptionCounts,
   };
 };
 
@@ -584,6 +611,10 @@ const judgeFindings = (
   const { judged, natives } = credit;
   const findings = judged.flatMap((entry) => (entry.by.length === 0 ? [entry.finding] : []));
   const answered = judged.filter((entry) => entry.by.length > 0);
+  const held = heldExceptions({ natives });
+  const unrecorded = natives.flatMap((native) =>
+    native.holders.length === 0 ? [native.exception] : [],
+  );
   return {
     ...createRecordStanding({
       content,
@@ -593,14 +624,14 @@ const judgeFindings = (
       measurements: request.measurements,
       findings,
       answered,
+      held,
+      unrecorded,
     }),
     findings,
     answered,
-    held: heldExceptions({ natives }),
+    held,
     forfeited,
-    unrecorded: natives.flatMap((native) =>
-      native.holders.length === 0 ? [native.exception] : [],
-    ),
+    unrecorded,
   };
 };
 
@@ -625,7 +656,7 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
           landing: base.placements.flatMap(({ record }) =>
             record.kind === "debt" ? [record] : [],
           ),
-          observed: debtFindings,
+          observed: [...debtFindings, ...mapAnsweringToDebtExceptions(judged)],
           changed: comparison.changed,
         })
       : [];
@@ -640,6 +671,7 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
       touched: request.touched,
       findings: request.findings,
       answered: judged.debtFindingCounts,
+      held: judged.heldExceptionCounts,
       totals: checkTotals,
     }),
   };

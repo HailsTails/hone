@@ -13,6 +13,7 @@ import type {
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
 import { createCommit } from "../../repository/commit.ts";
+import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
@@ -46,6 +47,16 @@ const CLASS_SYNTAX_ADDRESS = "authored-class-or-this#class-syntax";
 const CLASS_SYNTAX_NONE: CheckCount = { check: CLASS_SYNTAX_ADDRESS, answered: 0 };
 
 const CLASS_SYNTAX_TWO: CheckCount = { check: CLASS_SYNTAX_ADDRESS, answered: 2 };
+
+const TWO_ANSWERED = { answered: 2, inlineExceptions: 0, checks: [CLASS_SYNTAX_TWO] };
+
+const ONE_HELD_ANSWERED = {
+  answered: 1,
+  inlineExceptions: 1,
+  checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
+};
+
+const NONE_ANSWERED = { answered: 0, inlineExceptions: 0, checks: [CLASS_SYNTAX_NONE] };
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -585,6 +596,7 @@ const createDisableInA = (paths: { readonly fileA: RepoPath }) =>
     line: 4,
     text: "// eslint-disable-next-line",
     reach: "one-check",
+    extent: "lines",
   }) satisfies BoundCheckException;
 
 const createScriptRuleOff = (paths: { readonly packageJson: RepoPath }): BoundCheckException => ({
@@ -629,6 +641,7 @@ const NOTHING_ANSWERED = {
   unrecorded: [],
   debtCounts: [],
   debtFindingCounts: createFindingCounts({ findings: [] }),
+  heldExceptionCounts: createFindingCounts({ findings: [] }),
 };
 
 describe("answerFindings with no records", () => {
@@ -1395,6 +1408,9 @@ describe("answerFindings, a record naming one check", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+      }),
       stale: [creditedNothing(locatedThisKeywordInA)],
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
     });
@@ -2061,6 +2077,12 @@ describe("answerFindings, natives held", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+      }),
+      heldExceptionCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+      }),
       held: [
         {
           exception: { ...disableInA, mechanism: AUDIT },
@@ -2158,6 +2180,9 @@ describe("answerFindings, natives held", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA.value }],
+      }),
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
     });
   });
@@ -2184,6 +2209,9 @@ describe("answerFindings, natives held", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+      }),
       stale: [creditedNothing(debtOnClassInB)],
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
     });
@@ -2216,6 +2244,9 @@ describe("answerFindings, natives held", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+      }),
       stale: [creditedNothing(debtOnClassInA)],
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
     });
@@ -2240,6 +2271,9 @@ describe("answerFindings, natives held", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+      }),
       forfeited: [debtOnClassInA],
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
     });
@@ -2278,6 +2312,7 @@ describe("answerFindings, natives held", () => {
       line: 1,
       text: "// eslint-disable-next-line",
       reach: "one-check",
+      extent: "lines",
     };
 
     const answering = answerFindings({
@@ -2292,6 +2327,9 @@ describe("answerFindings, natives held", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: idsAdapter }],
+      }),
       stale: [creditedNothing(uuidLocationInIds)],
       unrecorded: [{ ...disableInIds, mechanism: AUDIT }],
     });
@@ -2309,6 +2347,7 @@ describe("answerFindings, natives held", () => {
       line: 1,
       text: "// eslint-disable-next-line",
       reach: "one-check",
+      extent: "lines",
     };
     const adapterDeviationInA = createAdapterDeviationInA({ fileA, deviationsFile });
 
@@ -2324,6 +2363,9 @@ describe("answerFindings, natives held", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "outside-import-past-a-boundary#import-or-require", file: fileA }],
+      }),
       stale: [creditedNothing(adapterDeviationInA)],
       unrecorded: [{ ...disableInA, mechanism: AUDIT }],
     });
@@ -2377,6 +2419,9 @@ describe("answerFindings, natives held", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
+      }),
       stale: [creditedNothing(debtOnClassInA)],
       unrecorded: [{ ...disableInA, mechanism: ESLINT }],
     });
@@ -2416,6 +2461,12 @@ describe("answerFindings, natives held", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [
+          { check: "authored-class-or-this#class-syntax", file: fileB },
+          { check: "authored-class-or-this#class-syntax", file: fileA },
+        ],
+      }),
       unrecorded: [
         { ...disableInB, mechanism: ESLINT },
         { ...disableInA, mechanism: AUDIT },
@@ -2599,6 +2650,9 @@ describe("answerFindings, a finding or exception that names its check", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "authored-class-or-this#class-heritage", file: fileA }],
+      }),
       stale: [creditedNothing(locatedClassSyntaxInA)],
       unrecorded: [{ ...heritageDisableInA, mechanism: AUDIT }],
     });
@@ -3415,6 +3469,7 @@ describe("answerFindings, debt counts", () => {
           place: counted.place,
           debt,
           answered: 1,
+          inlineExceptions: 0,
           checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
         },
       ],
@@ -3470,8 +3525,10 @@ describe("answerFindings, debt counts", () => {
       judged: "counted-debt",
       checkTotals: [],
       held: [{ exception: { ...disableInA, mechanism: AUDIT }, by: [counted] }],
-      stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 2, answered: 0 }],
-      debtCounts: [{ place: counted.place, debt, answered: 0, checks: [CLASS_SYNTAX_NONE] }],
+      stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 2, answered: 1 }],
+      debtCounts: [{ place: counted.place, debt, ...ONE_HELD_ANSWERED }],
+      debtFindingCounts: createFindingCounts({ findings: [disableInA] }),
+      heldExceptionCounts: createFindingCounts({ findings: [disableInA] }),
       debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
     });
   });
@@ -3531,7 +3588,7 @@ describe("answerFindings, debt counts", () => {
         },
         { finding: secondClass, by: [carriedClassInA, counted] },
       ],
-      debtCounts: [{ place: counted.place, debt, answered: 2, checks: [CLASS_SYNTAX_TWO] }],
+      debtCounts: [{ place: counted.place, debt, ...TWO_ANSWERED }],
     });
   });
 
@@ -3585,7 +3642,7 @@ describe("answerFindings, debt counts", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
-      debtCounts: [{ place: uncounted.place, debt, answered: 0, checks: [CLASS_SYNTAX_NONE] }],
+      debtCounts: [{ place: uncounted.place, debt, ...NONE_ANSWERED }],
     });
   });
 
@@ -3710,6 +3767,7 @@ describe("answerFindings, debt counts", () => {
           place: counted.place,
           debt,
           answered: 1,
+          inlineExceptions: 0,
           checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
         },
       ],
@@ -3782,7 +3840,7 @@ describe("answerCountedFindings, a count just written", () => {
         { finding: noClassInA, by: [carried, counted] },
         { finding: secondClass, by: [carried, counted] },
       ],
-      debtCounts: [{ place: counted.place, debt, answered: 2, checks: [CLASS_SYNTAX_TWO] }],
+      debtCounts: [{ place: counted.place, debt, ...TWO_ANSWERED }],
       debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
@@ -3840,7 +3898,7 @@ describe("answerCountedFindings, a count just written", () => {
         { finding: noClassInA, by: [counted] },
         { finding: secondClass, by: [counted] },
       ],
-      debtCounts: [{ place: counted.place, debt, answered: 2, checks: [CLASS_SYNTAX_TWO] }],
+      debtCounts: [{ place: counted.place, debt, ...TWO_ANSWERED }],
       checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [fileA] }],
       debtComparison: {
         revision: landingCommit.value,
@@ -3908,5 +3966,81 @@ describe("answerCountedFindings, a count just written", () => {
       checkTotals: [],
       debtComparison: { revision: landingCommit.value, issues: [] },
     });
+  });
+});
+
+const HELD_FILE = repoPathOf("src/a.ts");
+
+const HELD_DIRECTIVE = createDisableInA({ fileA: HELD_FILE });
+
+const SECOND_DIRECTIVE = { ...HELD_DIRECTIVE, line: 9 };
+
+const INCREASED_TO_TWO = {
+  kind: "increased",
+  check: CLASS_SYNTAX_ADDRESS,
+  files: [HELD_FILE],
+  ceiling: 1,
+  observed: 2,
+};
+
+describe("answerCountedFindings, debt holding an inline exception on a touched file", () => {
+  it.each([
+    { change: "a neutral edit", exceptions: [HELD_DIRECTIVE], findings: [], issues: [] },
+    {
+      change: "a second inline exception",
+      exceptions: [HELD_DIRECTIVE, SECOND_DIRECTIVE],
+      findings: [],
+      issues: [INCREASED_TO_TWO],
+    },
+    {
+      change: "a finding",
+      exceptions: [HELD_DIRECTIVE],
+      findings: [createNoClassInA({ fileA: HELD_FILE })],
+      issues: [INCREASED_TO_TWO],
+    },
+  ])("counts each inline exception as one finding, holding the file to it after $change", (row) => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileB, idsAdapter, debtFile] = built.value;
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: HELD_FILE, findings: 1 };
+    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+    const pair: CheckMeasurement = { check: CLASS_SYNTAX_ADDRESS, file: HELD_FILE };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: MIXED_CHECK_ENGINES,
+      records: [counted],
+      findings: row.findings,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([HELD_FILE]),
+        landingRevision: landingCommit.value,
+      },
+      runs: [inlineRun({ nativeExceptions: row.exceptions })],
+      measurements: {
+        runs: [createWalkerRun({ file: HELD_FILE })],
+        tracked: createTracked({ fileA: HELD_FILE, fileB, idsAdapter }),
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [counted] },
+        ruleSets: [TOOL_RULE_SET],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        exceptions: row.exceptions,
+        projection: "current",
+        changed: new Set([HELD_FILE]),
+        renamed: new Map(),
+      }),
+    });
+
+    expect(answering.debtComparison.issues).toEqual(row.issues);
   });
 });

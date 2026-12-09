@@ -300,6 +300,7 @@ describe.each<EslintLineRow>([
             line: 1,
             text: "// eslint-disable-next-line hone/authored-class-or-this#class-keyword -- inherited from the billing module",
             reach: "one-check",
+            extent: "lines",
             check: "authored-class-or-this#class-keyword",
           },
         ],

@@ -30,7 +30,7 @@ import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogu
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
-import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
+import type { RecountedDebt, UnraisedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import { type RunLoadFailure, createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
@@ -48,6 +48,7 @@ export type RecordedDebt = {
   readonly outcomes: readonly DebtOutcome[];
   readonly moved: readonly RecordRepointing[];
   readonly recounted: readonly RecountedDebt[];
+  readonly unraised: readonly UnraisedDebt[];
   readonly increased: readonly IncreasedTotal[];
   readonly base: ResolvedBase;
 };

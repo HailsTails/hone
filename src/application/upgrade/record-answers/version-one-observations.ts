@@ -131,7 +131,7 @@ const versionOneFinding = (request: {
       };
 };
 
-const versionOneException = (request: {
+const createVersionOneException = (request: {
   readonly names: VersionOneNames;
   readonly mechanism: EngineId;
   readonly native: CheckNativeException;
@@ -144,7 +144,10 @@ const versionOneException = (request: {
     value:
       native.kind === "inline-disable"
         ? {
-            ...native,
+            kind: native.kind,
+            file: native.file,
+            line: native.line,
+            text: native.text,
             clause: clause.value,
             reach: native.reach === "one-check" ? "one-clause" : "every-selected-clause",
           }
@@ -168,7 +171,7 @@ const versionOneRun = (request: {
   if (findings.outcome === "failed") return findings;
   const exceptions = everyOk({
     entries: run.nativeExceptions,
-    resolve: (native) => versionOneException({ names, mechanism, native }),
+    resolve: (native) => createVersionOneException({ names, mechanism, native }),
   });
   return exceptions.outcome === "failed"
     ? exceptions

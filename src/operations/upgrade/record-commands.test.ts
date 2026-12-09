@@ -492,6 +492,7 @@ describe("createRecordCommands", () => {
           debts: {
             removed: [{ place: debt.place, debt: debt.record, reason: "credited-nothing" }],
             recounted: [],
+            unraised: [],
           },
           records: [],
           excludes: [],
@@ -556,7 +557,7 @@ describe("createRecordCommands", () => {
           remove: [],
         },
         done: {
-          debts: { removed: [], recounted: [] },
+          debts: { removed: [], recounted: [], unraised: [] },
           records: [],
           excludes: [repoPathOf("dist")],
         },

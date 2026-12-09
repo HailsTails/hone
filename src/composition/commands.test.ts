@@ -583,6 +583,7 @@ const INLINE_DISABLE: BoundCheckException = {
   line: 3,
   text: "// eslint-disable-next-line hone/claimed-type#cast-expressions",
   reach: "one-check",
+  extent: "lines",
 };
 
 const IGNORE: BoundCheckException = {
@@ -765,8 +766,8 @@ const DEBT_DOCUMENT =
 const ONE_FINDING_DEBT_DOCUMENT =
   '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n';
 
-const NO_FINDING_DEBT_DOCUMENT =
-  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 0\n    }\n  ]\n}\n';
+const INLINE_DISABLE_DEBT_DOCUMENT =
+  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n';
 
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
@@ -1049,7 +1050,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
-  it("writes the debt an inline disable needs on its check and file with no findings counted when no finding is on that site, printing it recorded", async () => {
+  it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding, printing it recorded", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1074,7 +1075,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       exits: [[{ code: 0 }]],
     });
     expect(ran.written).toEqual([
-      [{ path: "/repo/hone-records/debt/claimed-type.json", text: NO_FINDING_DEBT_DOCUMENT }],
+      [{ path: "/repo/hone-records/debt/claimed-type.json", text: INLINE_DISABLE_DEBT_DOCUMENT }],
     ]);
   });
 
@@ -1531,6 +1532,57 @@ describe("versionTwoPruneDebtCommandOf", () => {
           },
         ],
       ],
+    });
+  });
+
+  it("raises a count written as 0 by the inline exception its debt holds on an untouched file, printing it raised", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const counted: PlacedRecord = {
+      place: HELD_DEBT.place,
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: WHOLE_SYMPTOM,
+        file: FILE_A,
+        holding: { held: "stated" },
+        findings: 0,
+      },
+    };
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      records: vi
+        .fn<VersionTwoStages["records"]>()
+        .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [counted] } }),
+      engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [
+          {
+            ...runHoldingNatives({ nativeExceptions: [INLINE_DISABLE] }),
+            measured: [{ check: INLINE_DISABLE.check, file: FILE_A }],
+          },
+        ],
+      }),
+    });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages,
+      held: debtHeld({
+        text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts",\n      "findings": 0\n    }\n  ]\n}\n',
+      }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type raised src/a.ts: from 0 to 1 finding, counting each inline exception it holds\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 0 }]],
     });
   });
 

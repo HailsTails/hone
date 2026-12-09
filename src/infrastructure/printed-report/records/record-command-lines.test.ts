@@ -24,6 +24,7 @@ import {
   prunedRecordLine,
   mapIncreasedToRecordDebtLine,
   mapRecountedToLine,
+  mapUnraisedToLine,
 } from "./record-command-lines.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -298,6 +299,16 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
     },
   );
 
+  it("names a count raised by the inline exceptions the debt holds, from its old count", () => {
+    const recounted = { place: PLACE, debt: DEBT, findings: 1, raisedFrom: 0 };
+
+    const line = mapRecountedToLine({ recounted });
+
+    expect(line).toBe(
+      "date-used-directly raised src/orders/charge-order.ts: from 0 to 1 finding, counting each inline exception it holds",
+    );
+  });
+
   it("names the whole-symptom debt, its file and each check whose counted debt replaces it, with its count", () => {
     const checks = [
       { check: "date-used-directly#clock-sources", findings: 2 },
@@ -498,4 +509,35 @@ describe("the line hone record-debt prints for a check that grew past landing", 
       "date-used-directly#clock-sources in src/orders/charge-order.ts: landing 4, observed 5; remove 1; under no-new-findings no debt is recorded past the landing total",
     );
   });
+});
+
+describe("the line both debt commands print for a count they leave", () => {
+  it.each([
+    {
+      because: "touched",
+      expected:
+        "date-used-directly left src/orders/charge-order.ts: counts 0, this run answers 1 with it, 1 inline exception included; this change touches the file; raise the count with prune-debt in a change that touches nothing else",
+    },
+    {
+      because: "beyond-inline-exceptions",
+      expected:
+        "date-used-directly left src/orders/charge-order.ts: counts 0, this run answers 1 with it, 1 inline exception included; the inline exceptions it holds do not explain the difference, so the count is not raised; fix the findings that grew",
+    },
+  ] as const)(
+    "names the count, what the run answers and why it is left $because",
+    ({ because, expected }) => {
+      const unraised = {
+        place: PLACE,
+        debt: DEBT,
+        answered: 1,
+        inlineExceptions: 1,
+        recorded: 0,
+        because,
+      };
+
+      const line = mapUnraisedToLine({ unraised });
+
+      expect(line).toBe(expected);
+    },
+  );
 });

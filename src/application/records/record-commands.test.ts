@@ -21,6 +21,7 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { DebtCount } from "../../domain/records/answering/debt-counts.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
+import type { RecordedDebtEffects } from "../../domain/records/debt/recorded-debt-effects.ts";
 import type {
   PlacedRecord,
   RecordPlace,
@@ -343,6 +344,19 @@ const HELD_CLOCK_DEBT: PlacedRecord = {
   },
 };
 
+const CLOCK_ANSWERED_ONCE: Pick<DebtCount, "answered" | "inlineExceptions" | "checks"> = {
+  answered: 1,
+  inlineExceptions: 0,
+  checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
+};
+
+const NO_EFFECTS: RecordedDebtEffects = {
+  outcomes: [],
+  recounted: [],
+  unraised: [],
+  increased: [],
+};
+
 const WHOLE_CLOCK_COUNT: DebtCount = {
   place: { file: DEBT_FILE, index: 0 },
   debt: {
@@ -354,6 +368,7 @@ const WHOLE_CLOCK_COUNT: DebtCount = {
     holding: { held: "stated" },
   },
   answered: 1,
+  inlineExceptions: 0,
   checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
 };
 
@@ -538,6 +553,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
@@ -574,6 +590,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
@@ -623,7 +640,10 @@ describe("hone record-debt over a run's unanswered findings", () => {
       added: vi.mocked(recordsEditor.documentsWithAdded).mock.calls,
       stored: apply.mock.calls,
     }).toEqual({
-      recorded: { outcome: "ok", value: { outcomes: [], recounted: [], increased: [] } },
+      recorded: {
+        outcome: "ok",
+        value: NO_EFFECTS,
+      },
       repointed: [
         [
           {
@@ -695,7 +715,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     }).toEqual({
       recorded: {
         outcome: "ok",
-        value: { outcomes: [], recounted: [{ place, debt, findings: 1 }], increased: [] },
+        value: { ...NO_EFFECTS, recounted: [{ place, debt, findings: 1 }] },
       },
       added: [[{ documents: [recountedDocument], additions: [] }]],
       recounts: [[{ documents: [DEBT_DOCUMENT], recounts: [{ place, findings: 1 }] }]],
@@ -740,6 +760,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
             },
           ],
           recounted: [],
+          unraised: [],
           increased: [],
         },
       },
@@ -806,12 +827,13 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
   });
 
-  it("writes the findings' count, not the inline disable's, when a finding and an inline disable share a check and file", () => {
+  it("writes the run's count, which counts the inline disable the record will hold beside the finding", () => {
     const { store } = storeOf();
     const recordsEditor = createAddingEditor({ added: [DEBT_DOCUMENT] });
     const disable: AttributedCheckException = {
@@ -823,6 +845,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       line: 20,
       text: "// hone-disable-next-line date-used-directly#clock-sources",
       reach: "one-check",
+      extent: "lines",
     };
 
     const recorded = recordDebt({
@@ -836,7 +859,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
       run: {
         ...request,
-        report: { ...request.report, unrecorded: [disable] },
+        report: {
+          ...request.report,
+          unrecorded: [disable],
+          debtFindingCounts: createFindingCounts({ findings: [CLOCK_FINDING, disable] }),
+        },
         runs: [{ ...walkerRun, coverableKinds: ["inline-disable"] }],
       },
     });
@@ -850,10 +877,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
             address: "date-used-directly#clock-sources",
             file: ORDER_FILE,
             effect: "recorded",
-            findings: 1,
+            findings: 2,
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
@@ -942,6 +970,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
@@ -996,6 +1025,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
@@ -1053,6 +1083,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
@@ -1102,6 +1133,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
@@ -1147,6 +1179,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect(recorded).toEqual({
       outcome: "ok",
       value: {
+        ...NO_EFFECTS,
         outcomes: [
           {
             ruleSet: TOOL_RULE_SET,
@@ -1163,7 +1196,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
             of: "finding",
           },
         ],
-        recounted: [],
         increased: [{ check: NEW_FILE_FINDING.check, files: [NEW_FILE], ceiling: 0, observed: 1 }],
       },
     });
@@ -1212,6 +1244,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         value: {
           outcomes: [],
           recounted: [],
+          unraised: [],
           increased: [
             {
               check: "date-used-directly#clock-sources",
@@ -1263,6 +1296,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
@@ -1319,6 +1353,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
@@ -1366,6 +1401,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           },
         ],
         recounted: [],
+        unraised: [],
         increased: [],
       },
     });
@@ -1391,7 +1427,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     expect(recorded).toEqual({
       outcome: "ok",
-      value: { outcomes: [], recounted: [], increased: [] },
+      value: NO_EFFECTS,
     });
     expect(source.read).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
@@ -1442,13 +1478,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
               record: { reason: "over-counted", ...counted, recorded: 2, answered: 1 },
             },
           ],
-          debtCounts: [
-            {
-              ...counted,
-              answered: 1,
-              checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
-            },
-          ],
+          debtCounts: [{ ...counted, ...CLOCK_ANSWERED_ONCE }],
           debtFindingCounts: createFindingCounts({ findings: [CLOCK_FINDING] }),
         },
         touched: UNMEASURED,
@@ -1458,7 +1488,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect({ recorded, stored: apply.mock.calls }).toEqual({
       recorded: {
         outcome: "ok",
-        value: { outcomes: [], recounted: [{ ...counted, findings: 1 }], increased: [] },
+        value: { ...NO_EFFECTS, recounted: [{ ...counted, findings: 1 }] },
       },
       stored: [[{ edit: { write: [recountedDocument], remove: [] } }]],
     });
@@ -1496,7 +1526,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect({ recorded, added, removed, stored: apply.mock.calls }).toEqual({
       recorded: {
         outcome: "ok",
-        value: { outcomes: [], recounted: [WHOLE_CLOCK_REPLACED], increased: [] },
+        value: { ...NO_EFFECTS, recounted: [WHOLE_CLOCK_REPLACED] },
       },
       added: [[{ documents: [DEBT_DOCUMENT], additions: [CLOCK_SOURCES_ADDITION] }]],
       removed: [[{ documents: [DEBT_DOCUMENT], places: [WHOLE_CLOCK_COUNT.place] }]],
@@ -1706,6 +1736,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         debts: {
           removed: [{ place: { file: DEBT_FILE, index: 0 }, reason: "paid" }],
           recounted: [],
+          unraised: [],
         },
         records: [],
       },
@@ -1746,6 +1777,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
           debts: {
             removed: [{ place: PAID_DEBT.place, debt: PAID_DEBT.record, reason: "paid" }],
             recounted: [],
+            unraised: [],
           },
           records: [{ placed: STALE_LOCATION, reason: "file-gone" }],
         },
@@ -1759,7 +1791,10 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
 
   it("writes nothing when the report lists nothing to remove", () => {
     const { apply, store } = storeOf();
-    const recordsEditor = createRemovingEditor({ edit: { write: [], remove: [] }, recounted: [] });
+    const recordsEditor = createRemovingEditor({
+      edit: { write: [], remove: [] },
+      recounted: [],
+    });
 
     const pruned = pruneDebt({
       ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
@@ -1769,7 +1804,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
 
     expect(pruned).toEqual({
       outcome: "ok",
-      value: { debts: { removed: [], recounted: [] }, records: [] },
+      value: { debts: { removed: [], recounted: [], unraised: [] }, records: [] },
     });
     expect(recordsEditor.documentsWithRemoved).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
@@ -1808,13 +1843,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
             record: { reason: "over-counted", ...counted, recorded: 3, answered: 1 },
           },
         ],
-        debtCounts: [
-          {
-            ...counted,
-            answered: 1,
-            checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
-          },
-        ],
+        debtCounts: [{ ...counted, ...CLOCK_ANSWERED_ONCE }],
       },
       touched: NEW_AND_WEBHOOK_CHANGED,
     });
@@ -1825,6 +1854,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         debts: {
           removed: [],
           recounted: [{ place: counted.place, debt: counted.debt, findings: 1 }],
+          unraised: [],
         },
         records: [],
       },
@@ -1836,12 +1866,67 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     expect(apply).toHaveBeenCalledWith({ edit: { write: [recountedDocument], remove: [] } });
   });
 
+  it("raises a count of 0 by the inline exception its debt holds on an untouched file, and gives back the one it leaves on a touched file", () => {
+    const { apply, store } = storeOf();
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: DATE_USED_DIRECTLY,
+      reach: { reaches: "one-check", check: CLOCK_CHECK },
+      file: ORDER_FILE,
+      holding: { held: "stated" },
+      findings: 0,
+    };
+    const untouched = { place: { file: DEBT_FILE, index: 0 }, debt };
+    const touched = { place: { file: DEBT_FILE, index: 1 }, debt: { ...debt, file: TOUCHED_FILE } };
+    const raisedDocument: RecordsDocument = {
+      file: DEBT_FILE,
+      document: { version: 2, records: [CLOCK_DEBT_ENTRY] },
+    };
+    const recordsEditor = createRemovingEditor({
+      edit: { write: [], remove: [] },
+      recounted: [raisedDocument],
+    });
+    const checks = [{ check: "date-used-directly#clock-sources", answered: 1 }] as const;
+
+    const pruned = pruneDebt({
+      ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
+      report: {
+        paid: [],
+        forfeited: [],
+        stale: [],
+        debtCounts: [
+          { ...untouched, answered: 1, inlineExceptions: 1, checks },
+          { ...touched, answered: 1, inlineExceptions: 1, checks },
+        ],
+      },
+      touched: NEW_AND_WEBHOOK_CHANGED,
+    });
+
+    expect(pruned).toEqual({
+      outcome: "ok",
+      value: {
+        debts: {
+          removed: [],
+          recounted: [{ ...untouched, findings: 1, raisedFrom: 0 }],
+          unraised: [
+            { ...touched, answered: 1, inlineExceptions: 1, recorded: 0, because: "touched" },
+          ],
+        },
+        records: [],
+      },
+    });
+    expect(apply).toHaveBeenCalledWith({ edit: { write: [raisedDocument], remove: [] } });
+  });
+
   it("replaces whole-symptom debt on an untouched file under no-new-findings, adding the counted debt and removing the record", () => {
     const { apply, store } = storeOf();
     const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landing.outcome === "ok");
     const recordsEditor = {
-      ...createRemovingEditor({ edit: { write: [DEBT_DOCUMENT], remove: [] }, recounted: [] }),
+      ...createRemovingEditor({
+        edit: { write: [DEBT_DOCUMENT], remove: [] },
+        recounted: [],
+      }),
       documentsWithAdded: vi
         .fn<RecordsEditor["documentsWithAdded"]>()
         .mockReturnValue({ outcome: "ok", value: [DEBT_DOCUMENT] }),
@@ -1858,7 +1943,10 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     expect({ pruned, added, removed, stored: apply.mock.calls }).toEqual({
       pruned: {
         outcome: "ok",
-        value: { debts: { removed: [], recounted: [WHOLE_CLOCK_REPLACED] }, records: [] },
+        value: {
+          debts: { removed: [], recounted: [WHOLE_CLOCK_REPLACED], unraised: [] },
+          records: [],
+        },
       },
       added: [[{ documents: [DEBT_DOCUMENT], additions: [CLOCK_SOURCES_ADDITION] }]],
       removed: [[{ documents: [DEBT_DOCUMENT], places: [WHOLE_CLOCK_COUNT.place] }]],
@@ -1903,13 +1991,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
             record: { reason: "over-counted", ...counted, recorded: 3, answered: 1 },
           },
         ],
-        debtCounts: [
-          {
-            ...counted,
-            answered: 1,
-            checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
-          },
-        ],
+        debtCounts: [{ ...counted, ...CLOCK_ANSWERED_ONCE }],
       },
       touched: NOTHING_CHANGED,
     });
@@ -1925,6 +2007,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
           debts: {
             removed: [{ place: PAID_DEBT.place, debt: PAID_DEBT.record, reason: "paid" }],
             recounted: [{ place: counted.place, debt: counted.debt, findings: 1 }],
+            unraised: [],
           },
           records: [],
         },

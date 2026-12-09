@@ -293,7 +293,7 @@ pnpm run --silent hone:check --base-revision <base-commit>
 
 A team that assesses forfeiture in CI leaves `forfeiture` unset and runs `npm run --silent hone:check -- --target origin/main` there, or `pnpm run --silent hone:check --target origin/main`, or sets `"target": "origin/main"` in `hone.config.json`; the check then needs that branch and the history back to where the branch left it, for example `fetch-depth: 0` with `actions/checkout`.
 
-A team that wants CI to block new debt before it pays debt on touched files sets `"forfeiture": "no-new-findings"` and gives every run the branch the change lands on, with `--target` or the `target` key. In GitHub Actions, with `fetch-depth: 0` on `actions/checkout`:
+A team that wants CI to block new debt before it pays debt on touched files sets `"forfeiture": "no-new-findings"` and gives every run the branch the change lands on, with `--target` or the `target` key. Each inline exception debt holds counts as one of its findings, so run `hone prune-debt --target origin/main` in a change that touches nothing else to raise counts written before that. In GitHub Actions, with `fetch-depth: 0` on `actions/checkout`:
 
 ```bash
 npm run --silent hone:check -- --target "origin/${{ github.base_ref }}"
@@ -420,7 +420,7 @@ A repository with existing code usually has more findings than the change that a
 
 1. **Decide the permanent exceptions first.** List each file or folder that breaks a check on purpose and always will, such as the one adapter that reads the real clock. Those are not debt. They get an authorised location with its `whyChain`, written by a person, so keep them out of the generated records with `--leave`.
 2. **Leave `hone.config.json` as it is.** Debt needs no why-chain and no case, so the command needs no setting and never sets one. The same command records debt a later change uncovers, such as a newly listed check or a newer edition: run it again against the branch's base.
-3. **Finish every source file this change edits.** Forfeiture is assessed against the branch's base, the revision your pre-push hook and CI pass to the check (step 5), such as `origin/main`, not against the commit you run from. A file the adopting change edits has changed since that base, so a record for it is forfeited there, even after you commit the edit; the command writes none for such a file and says so. In each file this change edits, fix every finding of each check, or take the edit out of this change and make it later in a change that fixes the file. A file this change adds has no record to lose: point 4 reports it `touched`.
+3. **Finish every source file this change edits.** Forfeiture is assessed against the branch's base, the revision your pre-push hook and CI pass to the check (step 5), such as `origin/main`, not against the commit you run from. A file the adopting change edits has changed since that base, so a record for it is forfeited there, even after you commit the edit; the command writes none for such a file when the run assesses forfeiture, and says so; under `elsewhere` it writes one, and step 5 forfeits it. In each file this change edits, fix every finding of each check, or take the edit out of this change and make it later in a change that fixes the file. A file this change adds has no record to lose: point 4 reports it `touched`.
 4. **Run it once, with the branch's base as `--target`**, one `--leave` for each path from point 1. Fetch the base first, so the revision is current:
 
    ```bash

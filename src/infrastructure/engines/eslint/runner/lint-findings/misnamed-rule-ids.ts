@@ -5,7 +5,7 @@ import type { LintedMessage } from "../toolchain/eslint-instance.ts";
 import { commentValueOf } from "./checks-comment-value.ts";
 import {
   MISNAMED_DISABLE_RULE_ID,
-  namedRuleIdsOf,
+  mapCommentToRuleIds,
   OWN_RULE_ID_PREFIX,
 } from "./misnamed-disable-rule.ts";
 
@@ -44,22 +44,24 @@ export const misnamedRuleIdsIn = (request: {
   request.messages
     .filter((message) => message.ruleId === MISNAMED_DISABLE_RULE_ID)
     .flatMap((message) =>
-      namedRuleIdsOf({ value: commentValueOf({ text: message.message }) }).flatMap((ruleId) => {
-        const misnaming = misnamingOf({
-          ruleId,
-          checkRuleIds: request.checkRuleIds,
-          versionOneRuleIds: request.versionOneRuleIds,
-        });
-        return misnaming === "named-right"
-          ? []
-          : [
-              {
-                ...misnaming,
-                ruleId,
-                file: request.file,
-                line: message.line,
-                text: message.message,
-              },
-            ];
-      }),
+      mapCommentToRuleIds({ value: commentValueOf({ text: message.message }) }).flatMap(
+        (ruleId) => {
+          const misnaming = misnamingOf({
+            ruleId,
+            checkRuleIds: request.checkRuleIds,
+            versionOneRuleIds: request.versionOneRuleIds,
+          });
+          return misnaming === "named-right"
+            ? []
+            : [
+                {
+                  ...misnaming,
+                  ruleId,
+                  file: request.file,
+                  line: message.line,
+                  text: message.message,
+                },
+              ];
+        },
+      ),
     );

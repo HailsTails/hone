@@ -284,12 +284,32 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
   });
 
   it.each([
+    { form: "an enable comment", text: "/* eslint-enable */" },
+    { form: "an enable comment naming the selected rule", text: "/* eslint-enable cd/no-class */" },
+  ])(
+    "reports $form as inline-enable, so a disable it closes is read as line-scoped",
+    async ({ text }) => {
+      const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
+      assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
+
+      const linted = await lintsGovernanceText({ code: `${text}\n`, toolchain: toolchain.value });
+
+      expect(linted).toMatchObject([
+        {
+          messages: [
+            { ruleId: "hone-core/inline-config", messageId: "inline-enable", message: text },
+          ],
+        },
+      ]);
+    },
+  );
+
+  it.each([
     { form: "a disable naming only another rule", code: "/* eslint-disable no-console */\n" },
     { form: "a rule-config comment for another rule", code: '/* eslint no-console: "off" */\n' },
-    { form: "an enable comment", code: "/* eslint-enable */\n" },
     {
-      form: "an enable comment naming the selected rule",
-      code: "/* eslint-enable cd/no-class */\n",
+      form: "an enable comment naming only another rule",
+      code: "/* eslint-enable no-console */\n",
     },
     { form: "a global comment", code: "/* global foo */\n" },
     { form: "an exported comment", code: "/* exported foo */\n" },

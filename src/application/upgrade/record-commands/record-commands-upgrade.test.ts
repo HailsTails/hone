@@ -19,7 +19,7 @@ import { runRecordCommands } from "./record-commands-upgrade.ts";
 
 const EMPTY_CHANGES = { write: [], remove: [] };
 
-const commandsWith = (overrides: Partial<RecordCommands>): RecordCommands => ({
+const createFakeRecordCommands = (overrides: Partial<RecordCommands>): RecordCommands => ({
   project: vi
     .fn<RecordCommands["project"]>()
     .mockResolvedValue({ outcome: "ok", value: EMPTY_CHANGES }),
@@ -28,13 +28,16 @@ const commandsWith = (overrides: Partial<RecordCommands>): RecordCommands => ({
     .mockResolvedValue({ outcome: "ok", value: { changes: EMPTY_CHANGES, done: [] } }),
   recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
     outcome: "ok",
-    value: { changes: EMPTY_CHANGES, done: { outcomes: [], recounted: [], increased: [] } },
+    value: {
+      changes: EMPTY_CHANGES,
+      done: { outcomes: [], recounted: [], unraised: [], increased: [] },
+    },
   }),
   pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
     outcome: "ok",
     value: {
       changes: EMPTY_CHANGES,
-      done: { debts: { removed: [], recounted: [] }, records: [], excludes: [] },
+      done: { debts: { removed: [], recounted: [], unraised: [] }, records: [], excludes: [] },
     },
   }),
   ...overrides,
@@ -124,7 +127,7 @@ describe("runRecordCommands", () => {
     const firstProjected = repoPathOf("a.mjs");
     const secondProjected = repoPathOf("b.mjs");
     const thirdProjected = repoPathOf("c.mjs");
-    const commands = commandsWith({
+    const commands = createFakeRecordCommands({
       project: vi
         .fn<RecordCommands["project"]>()
         .mockResolvedValueOnce(projectionWriting(firstProjected, "a"))
@@ -174,7 +177,7 @@ describe("runRecordCommands", () => {
     const firstProjected = repoPathOf("a.mjs");
     const secondProjected = repoPathOf("b.mjs");
     const thirdProjected = repoPathOf("c.mjs");
-    const commands = commandsWith({
+    const commands = createFakeRecordCommands({
       project: vi
         .fn<RecordCommands["project"]>()
         .mockResolvedValueOnce(projectionWriting(firstProjected, "a"))
@@ -231,12 +234,12 @@ describe("runRecordCommands", () => {
       effect: "recorded",
       findings: 1,
     } as const;
-    const commands = commandsWith({
+    const commands = createFakeRecordCommands({
       recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
         outcome: "ok",
         value: {
           changes: { write: [{ file: debtFile, text: "the debt" }], remove: [] },
-          done: { outcomes: [recorded], recounted: [], increased: [] },
+          done: { outcomes: [recorded], recounted: [], unraised: [], increased: [] },
         },
       }),
     });
@@ -300,13 +303,13 @@ describe("runRecordCommands", () => {
       },
       reason: "file-gone",
     };
-    const commands = commandsWith({
+    const commands = createFakeRecordCommands({
       pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
         outcome: "ok",
         value: {
           changes: EMPTY_CHANGES,
           done: {
-            debts: { removed: [], recounted: [] },
+            debts: { removed: [], recounted: [], unraised: [] },
             records: [staleLocation],
             excludes: [],
           },
@@ -356,12 +359,12 @@ describe("runRecordCommands", () => {
       place: { file: debtFile, index: 1 },
       findings: 0,
     };
-    const commands = commandsWith({
+    const commands = createFakeRecordCommands({
       recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
         outcome: "ok",
         value: {
           changes: EMPTY_CHANGES,
-          done: { outcomes: [], recounted: [loweredByRecording], increased: [] },
+          done: { outcomes: [], recounted: [loweredByRecording], unraised: [], increased: [] },
         },
       }),
       pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
@@ -369,7 +372,7 @@ describe("runRecordCommands", () => {
         value: {
           changes: EMPTY_CHANGES,
           done: {
-            debts: { removed: [], recounted: [loweredByPruning] },
+            debts: { removed: [], recounted: [loweredByPruning], unraised: [] },
             records: [],
             excludes: [],
           },
@@ -404,7 +407,7 @@ describe("runRecordCommands", () => {
     });
     assert(roots.outcome === "ok");
     const [configJson, records, repoRoot] = roots.value;
-    const commands = commandsWith({
+    const commands = createFakeRecordCommands({
       pruneDebt: vi
         .fn<RecordCommands["pruneDebt"]>()
         .mockResolvedValue({ outcome: "failed", error: STALE_PROJECTION_RUN }),
@@ -522,7 +525,7 @@ describe("runRecordCommands", () => {
     ] satisfies readonly Unrestored[];
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
     const apply = vi.fn<ProofEffects["apply"]>();
-    const commands = commandsWith({
+    const commands = createFakeRecordCommands({
       project: vi
         .fn<RecordCommands["project"]>()
         .mockResolvedValue(projectionWriting(file, "projection")),
@@ -555,7 +558,7 @@ describe("runRecordCommands", () => {
     });
     assert(roots.outcome === "ok");
     const [debtPath, repoRoot, configJson] = roots.value;
-    const commands = commandsWith({
+    const commands = createFakeRecordCommands({
       project: vi
         .fn<RecordCommands["project"]>()
         .mockResolvedValue(
