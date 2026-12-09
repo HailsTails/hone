@@ -1,3 +1,11 @@
+import { readChains } from "./composition/chain-reading.ts";
+import type { Chain, ChainReadingFailure } from "./domain/language-layer/rule-chain.ts";
+import type { Result } from "./domain/result.ts";
+import { createSettingsSources } from "./infrastructure/hone-config-file/settings-sources.ts";
+import { createDefaultDirectoryPort } from "./infrastructure/node/file-system/file-system-port.ts";
+import { createDefaultFileTextPort } from "./infrastructure/node/file-system/file-text-port.ts";
+import { createDefaultPathPort } from "./infrastructure/node/path-port.ts";
+
 export type {
   AuthoredExample as Example,
   AuthoredExamples as Examples,
@@ -23,3 +31,28 @@ export type { AnchorKind } from "./domain/finding/anchor.ts";
 export type { JsonValue, ReadonlyJsonValue } from "./domain/settings/json-values/json-value.ts";
 export type { EslintPieceSettings } from "./infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-types.ts";
 export type { RuleOptions } from "./infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-types.ts";
+
+export type {
+  CaseChain,
+  Chain,
+  ChainNotRead,
+  ChainReadingFailure,
+  ChainUnheld,
+  CheckChain,
+  PrincipleChain,
+  RuleChain,
+  SymptomChain,
+} from "./domain/language-layer/rule-chain.ts";
+
+const PORTS = {
+  fileText: createDefaultFileTextPort({}),
+  path: createDefaultPathPort({}),
+  directory: createDefaultDirectoryPort({}),
+  settingsSourcesOf: createSettingsSources,
+};
+
+export const readRuleChains = (request: {
+  readonly repo: string;
+  readonly name: string;
+}): Result<readonly Chain[], ChainReadingFailure> =>
+  readChains({ ports: PORTS, moduleUrl: import.meta.url, ...request });

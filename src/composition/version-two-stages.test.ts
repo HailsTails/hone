@@ -47,6 +47,7 @@ import {
   mapEngineStageToEnginesRequest,
   type VersionTwoLocations,
   type VersionTwoPorts,
+  createCatalogueStages,
   createVersionTwoStages,
 } from "./version-two-stages.ts";
 
@@ -469,6 +470,40 @@ describe("mapEngineStageToEnginesRequest", () => {
       answered: [
         { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: repoPathOf("src/clock.ts") },
       ],
+    });
+  });
+});
+
+describe("createCatalogueStages", () => {
+  it("reads the catalogue with only the file, path, directory and settings ports, and fails as not read when the install holds nothing", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const stages = createCatalogueStages({
+      ports: {
+        fileText: { ...NOTHING_PRESENT, write: vi.fn<FileTextPort["write"]>() },
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+        directory: {
+          list: vi.fn<DirectoryPort["list"]>(),
+          create: vi.fn<DirectoryPort["create"]>(),
+        },
+        settingsSourcesOf: createSettingsSources,
+      },
+      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
+    });
+
+    const catalogue = stages.catalogue();
+
+    expect(catalogue).toEqual({
+      outcome: "failed",
+      error: {
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path: "/install/rules",
+          reason: { reason: "absent" },
+        },
+      },
     });
   });
 });
