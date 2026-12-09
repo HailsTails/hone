@@ -2,6 +2,29 @@
 
 Every release of Hone, newest first. `pnpm run release-pull-request` writes each new section from the commits merged to `main` since the previous release tag, whose subjects are the squash-merged pull request titles; README.md's Compatibility section says what each kind of release may change. The sections below were written by hand from the merged pull requests when the changelog started.
 
+## 3.0.0-pre.2
+
+### Features
+
+- authorised-location evidence names what it means, not a line (#1125)
+
+### Fixes
+
+- compare a hone.config.json change under no-new-findings like any other change (#1112)
+- compare team rule set checks under no-new-findings like Hone's own (#1113)
+- judge whole-symptom debt under no-new-findings only where it must be a ceiling, and replace it with counted debt per check (#1114)
+- record-debt names each check that grew past its landing total under no-new-findings (#1115)
+- name the installed version, not version 2, in the upgrade's output (#1118)
+- name every walker piece on version 2 contract names in one run (#1116)
+- print portable prune-debt remedies (#1107)
+- count measured findings on carried debt (#1108)
+
+### Other changes
+
+- say what Hone aims for and does not aim for in contributions (#1075)
+- give the pre-push hook line for no-new-findings and say touched debt is held to its count (#1111)
+- say a walker check's load failure names walker, not audit, in 3.0 (#1119)
+
 ## 3.0.0-pre.1
 
 ### Breaking changes
