@@ -968,7 +968,34 @@ it("names line-scoped inline exceptions as the remedy for one that reaches the e
   const text = renderReport({ report, output: "actionable" });
 
   expect(text).toContain(
-    "src/order.ts claimed-type#unlisted-cast-site: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, in a change that also fixes what it hid",
+    "src/order.ts claimed-type#unlisted-cast-site: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, then run hone record-debt to write the count",
+  );
+});
+
+it("names record-debt as the remedy for a count below what the run answers once a file-wide inline exception is replaced", () => {
+  const report: RunReport = {
+    ...EMPTY_REPORT,
+    judged: "counted-debt",
+    checkTotals: [],
+    baselined: [],
+    debtComparison: {
+      revision: "pinned",
+      issues: [
+        {
+          kind: "baselined-under-counted",
+          check: "claimed-type#unlisted-cast-site",
+          file: repoPathOf("src/order.ts"),
+          recorded: 5,
+          answered: 6,
+        },
+      ],
+    },
+  };
+
+  const text = renderReport({ report, output: "actionable" });
+
+  expect(text).toContain(
+    "debt comparison (1) against pinned\nsrc/order.ts claimed-type#unlisted-cast-site: debt count 5 is below the 6 findings this run answers with it, as the file no longer holds the inline exception that reached its end; run hone record-debt to write 6\n",
   );
 });
 

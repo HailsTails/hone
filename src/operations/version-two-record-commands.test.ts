@@ -1143,3 +1143,63 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
     ]);
   });
 });
+
+describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new-findings", () => {
+  it("raises the count to what the run answers, which the comparison baselined", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+    });
+    const counted: PlacedRecord = {
+      place: DEBT_ON_BASKET.place,
+      record: { ...DEBT_ON_BASKET.record, file: MOVED_BASKET, findings: 0 },
+    };
+    const records: RecordsReading = { ...RENAME_RECORDS, records: [counted] };
+
+    const pruned = await runVersionTwoPruneDebt({
+      ...input,
+      stages: {
+        ...input.stages,
+        reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+          records: vi.fn<BaseReads["records"]>(),
+          renamed: vi.fn<BaseReads["renamed"]>(),
+          changes: vi.fn<BaseReads["changes"]>(),
+          comparability: vi.fn<BaseReads["comparability"]>(),
+          landing: vi
+            .fn()
+            .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
+        }),
+        records: vi
+          .fn<VersionTwoStages["records"]>()
+          .mockReturnValue({ outcome: "ok", value: records }),
+        touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
+          measured: "pinned-ancestor",
+          paths: new Set([MOVED_BASKET]),
+          landingRevision: landingRevisionCommit.value,
+        }),
+      },
+      recordsEditor: {
+        ...input.recordsEditor,
+        documentsWithRemoved: vi
+          .fn<RecordsEditor["documentsWithRemoved"]>()
+          .mockReturnValue({ outcome: "ok", value: { write: [], remove: [] } }),
+      },
+      requested: { kind: "given", base: { kind: "target", target: "origin/main" } },
+      forfeiture: "no-new-findings",
+      projectCommand: PROJECT_COMMAND,
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+    });
+    assert(pruned.outcome === "ok", "prune-debt completes");
+
+    expect(pruned.value.debts.recounted).toEqual([
+      { place: counted.place, debt: counted.record, findings: 1 },
+    ]);
+  });
+});

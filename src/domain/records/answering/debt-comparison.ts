@@ -42,6 +42,11 @@ export type DebtComparisonIssue =
       readonly recorded: number | undefined;
       readonly answered: number;
     })
+  | (CheckMeasurement & {
+      readonly kind: "baselined-under-counted";
+      readonly recorded: number;
+      readonly answered: number;
+    })
   | (IncreasedTotal & { readonly kind: "increased" });
 
 export type DebtComparison = {
@@ -233,9 +238,16 @@ const compareHeadCount = (request: {
   ) {
     return reading.changed.has(pair.file) ? [] : [{ ...pair, kind: coverage }];
   }
-  return place.findings === answered &&
+  if (
+    place.findings === answered &&
     mapHeadCountToLanding({ place, landing, reading }) === "within"
-    ? []
+  ) {
+    return [];
+  }
+  return reading.baselined.has(mapPairToKey(pair)) &&
+    place.findings !== undefined &&
+    place.findings < answered
+    ? [{ ...pair, kind: "baselined-under-counted", recorded: place.findings, answered }]
     : [{ ...pair, kind: "head-record-changed", recorded: place.findings, answered }];
 };
 
