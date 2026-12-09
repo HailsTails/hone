@@ -184,7 +184,7 @@ const dispatched = (
   }
 };
 
-export const toolCommandOf =
+export const createToolCommand =
   (request: {
     readonly subcommands: Subcommands;
     readonly ports: DispatchPorts;

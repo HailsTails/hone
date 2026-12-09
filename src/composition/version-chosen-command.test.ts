@@ -7,7 +7,7 @@ import { createPathPort } from "../infrastructure/node/path-port.ts";
 import type { CommandHandler } from "./composed-command.ts";
 import type { ToolInvocation } from "./tool-ports.ts";
 import {
-  namedSettingsCommandOf,
+  createNamedSettingsCommand,
   createNotReadyCommand,
   settingsRequiringCommandOf,
 } from "./version-chosen-command.ts";
@@ -18,7 +18,7 @@ type NamedRoutingRow = {
   readonly versionTwo: FilePresence;
 };
 
-describe("namedSettingsCommandOf", () => {
+describe("createNamedSettingsCommand", () => {
   it.each<NamedRoutingRow>([
     { repo: "versionTwo", versionOne: "absent", versionTwo: "present" },
     { repo: "neither", versionOne: "absent", versionTwo: "absent" },
@@ -48,7 +48,7 @@ describe("namedSettingsCommandOf", () => {
         moduleUrl: "file:///install/src/hone.ts",
         remedyInvocation: "installed-hone",
       };
-      const handler = namedSettingsCommandOf({ ports, run });
+      const handler = createNamedSettingsCommand({ ports, run });
 
       await handler(command);
 
@@ -81,7 +81,7 @@ describe("namedSettingsCommandOf", () => {
       moduleUrl: "file:///install/src/hone.ts",
       remedyInvocation: "installed-hone",
     };
-    const handler = namedSettingsCommandOf({ ports, run });
+    const handler = createNamedSettingsCommand({ ports, run });
 
     await handler(command);
 
@@ -112,7 +112,7 @@ describe("namedSettingsCommandOf", () => {
       moduleUrl: "file:///install/src/hone.ts",
       remedyInvocation: "installed-hone",
     };
-    const handler = namedSettingsCommandOf({ ports, run });
+    const handler = createNamedSettingsCommand({ ports, run });
 
     await handler(command);
 
@@ -153,7 +153,7 @@ describe("namedSettingsCommandOf", () => {
       moduleUrl: "file:///install/src/hone.ts",
       remedyInvocation: "installed-hone",
     };
-    const handler = namedSettingsCommandOf({ ports, run });
+    const handler = createNamedSettingsCommand({ ports, run });
 
     await handler(command);
 

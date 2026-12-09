@@ -70,7 +70,7 @@ const chosenCommandOf =
     }
   };
 
-export const namedSettingsCommandOf = (request: {
+export const createNamedSettingsCommand = (request: {
   readonly ports: RunPathPorts;
   readonly run: CommandHandler;
 }): CommandHandler =>

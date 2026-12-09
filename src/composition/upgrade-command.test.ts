@@ -100,7 +100,7 @@ const GIT_FAILED = {
   error: { kind: "git-failed", command: "git ls-files", detail: "not a git repository" },
 } as const;
 
-const commandWith = (request: {
+const createCommandRequest = (request: {
   readonly arguments: readonly string[];
   readonly git: GitPort;
 }): VersionOneCommandRequest & ToolInvocation => ({
@@ -139,7 +139,7 @@ const createGitListing = (listed: ReturnType<GitPort["trackedPaths"]>): GitPort 
 
 describe("the upgrade command", () => {
   it("exits 2 with an arguments-invalid line, reading nothing, when --repo is not given", async () => {
-    const command = commandWith({ arguments: [], git: createGitListing(GIT_FAILED) });
+    const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
     const upgrade = commandOf({ tool: UPGRADE, ports: { ...command, ...PORTS } });
     await upgrade(command);
     expect(vi.mocked(command.process.writeOut).mock.calls).toEqual([
@@ -153,7 +153,7 @@ describe("the upgrade command", () => {
   });
 
   it("exits 2 with a git-failed line when the tracked files cannot be listed", async () => {
-    const command = commandWith({
+    const command = createCommandRequest({
       arguments: ["--repo", "/repo"],
       git: createGitListing(GIT_FAILED),
     });
@@ -172,7 +172,10 @@ describe("the upgrade command on a version 2 repository", () => {
   it("says the repository holds no version 1 files, writing nothing, when layers are not in the object form", async () => {
     const write = vi.fn<FileTextPort["write"]>();
     const command = {
-      ...commandWith({ arguments: ["--repo", "/repo"], git: createGitListing(GIT_FAILED) }),
+      ...createCommandRequest({
+        arguments: ["--repo", "/repo"],
+        git: createGitListing(GIT_FAILED),
+      }),
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "ok",
@@ -205,7 +208,10 @@ describe("the upgrade command on a version 2 repository", () => {
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
     const command = {
-      ...commandWith({ arguments: ["--repo", "/repo"], git: createGitListing(GIT_FAILED) }),
+      ...createCommandRequest({
+        arguments: ["--repo", "/repo"],
+        git: createGitListing(GIT_FAILED),
+      }),
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "ok",
@@ -249,7 +255,10 @@ describe("the upgrade command on a version 2 repository", () => {
 
   it("exits 2 naming the file when the object form holds a layer it never had", async () => {
     const command = {
-      ...commandWith({ arguments: ["--repo", "/repo"], git: createGitListing(GIT_FAILED) }),
+      ...createCommandRequest({
+        arguments: ["--repo", "/repo"],
+        git: createGitListing(GIT_FAILED),
+      }),
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "ok",
@@ -314,7 +323,7 @@ describe("createUpgradeInput", () => {
     assert(files.outcome === "ok");
     const [settingsFile, versionOneProjectionFile, recordsFolder, versionOneSettingsFile] =
       files.value;
-    const command = commandWith({ arguments: [], git: createGitListing(GIT_FAILED) });
+    const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
     const ports = { ...command, ...PORTS, recordsFolder, versionOneSettingsFile };
     const placed = { ports, command, located: { repoRoot, installRoot } };
     const pointers = createUpgradeReportPointers(placed);
@@ -359,7 +368,7 @@ describe("createUpgradeReportPointers", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const command = commandWith({ arguments: [], git: createGitListing(GIT_FAILED) });
+    const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
     const located = { repoRoot, installRoot };
 
     const pointers = createUpgradeReportPointers({
@@ -379,7 +388,7 @@ describe("createFoundTreeReach", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const command = commandWith({
+    const command = createCommandRequest({
       arguments: [],
       git: createGitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
     });
@@ -410,7 +419,7 @@ describe("createFoundTreeReach", () => {
       read: () => ({ outcome: "ok", value: [] }),
       readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
     };
-    const command = commandWith({
+    const command = createCommandRequest({
       arguments: [],
       git: createGitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
     });
@@ -465,7 +474,7 @@ describe("createFoundTreeReach", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const command = commandWith({
+    const command = createCommandRequest({
       arguments: [],
       git: createGitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
     });

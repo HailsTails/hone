@@ -17,7 +17,7 @@ import type {
 } from "../infrastructure/command-line/arguments/command-line.ts";
 import { runHelpText } from "../infrastructure/command-line/arguments/run-help.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { type CommandHandler, type Subcommands, toolCommandOf } from "./composed-command.ts";
+import { type CommandHandler, type Subcommands, createToolCommand } from "./composed-command.ts";
 import { INSTALLED_PORTS, toolSubcommandsOf } from "./run-tool-command.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 
@@ -25,7 +25,7 @@ const dispatchedOver = (request: {
   readonly subcommands: Subcommands;
   readonly command: VersionOneCommandRequest;
 }): Promise<void> => {
-  const command = toolCommandOf({
+  const command = createToolCommand({
     subcommands: request.subcommands,
     ports: request.command,
     remedyInvocation: "installed-hone",
@@ -195,7 +195,7 @@ const outputOf = (request: { readonly process: ProcessPort }) => ({
   exits: vi.mocked(request.process.exitWith).mock.calls,
 });
 
-describe("toolCommandOf", () => {
+describe("createToolCommand", () => {
   it("runs the check subcommand with the same ports and the arguments after it", async () => {
     const subcommands = subcommandsSpied();
     const request = commandRequest({
@@ -295,7 +295,7 @@ describe("toolCommandOf", () => {
   });
 });
 
-describe("toolCommandOf refusing an invocation it cannot read", () => {
+describe("createToolCommand refusing an invocation it cannot read", () => {
   it.each([
     {
       given: [],
@@ -336,7 +336,7 @@ const helpRequest = (request: {
   fileText: { ...UNUSED_FILE_TEXT, exists: request.exists },
 });
 
-describe("toolCommandOf printing help", () => {
+describe("createToolCommand printing help", () => {
   it.each([
     { given: ["--help"], topic: "tool" },
     { given: ["check", "--repo", "/repo", "--help"], topic: "check" },
@@ -464,7 +464,7 @@ const versionRequest = (request: {
   },
 });
 
-describe("toolCommandOf printing the version", () => {
+describe("createToolCommand printing the version", () => {
   it("prints the installed version and exits 0, running nothing", async () => {
     const subcommands = subcommandsSpied();
     const processPort = processWith({ arguments: ["--version"] });
@@ -517,7 +517,7 @@ const rejecting: CommandHandler = () =>
 
 const throwing: CommandHandler = () => Promise.resolve(BigInt("one")).then(() => undefined);
 
-describe("toolCommandOf when a command fails unexpectedly", () => {
+describe("createToolCommand when a command fails unexpectedly", () => {
   it.each([
     {
       handler: rejecting,

@@ -36,7 +36,7 @@ import {
   commandOf,
   createStartUpFailedCommand,
   type Subcommands,
-  toolCommandOf,
+  createToolCommand,
 } from "./composed-command.ts";
 import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 import type { ToolPorts } from "./tool-ports.ts";
@@ -44,7 +44,7 @@ import { UPGRADE, VERSION_TWO_UPGRADE } from "./upgrade-command.ts";
 import {
   createNotReadyCommand,
   settingsRequiringCommandOf,
-  namedSettingsCommandOf,
+  createNamedSettingsCommand,
 } from "./version-chosen-command.ts";
 import { createWrittenRepoPath, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
@@ -91,13 +91,16 @@ const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
 export const INSTALLED_PORTS: Result<ToolPorts, WrittenRepoPathRefused> = createInstalledPorts();
 
 export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
-  check: namedSettingsCommandOf({ ports, run: commandOf({ tool: CHECK_COMMAND, ports }) }),
-  project: namedSettingsCommandOf({ ports, run: commandOf({ tool: VERSION_TWO_PROJECT, ports }) }),
-  "record-debt": namedSettingsCommandOf({
+  check: createNamedSettingsCommand({ ports, run: commandOf({ tool: CHECK_COMMAND, ports }) }),
+  project: createNamedSettingsCommand({
+    ports,
+    run: commandOf({ tool: VERSION_TWO_PROJECT, ports }),
+  }),
+  "record-debt": createNamedSettingsCommand({
     ports,
     run: commandOf({ tool: VERSION_TWO_RECORD_DEBT, ports }),
   }),
-  "prune-debt": namedSettingsCommandOf({
+  "prune-debt": createNamedSettingsCommand({
     ports,
     run: commandOf({ tool: VERSION_TWO_PRUNE_DEBT, ports }),
   }),
@@ -118,8 +121,8 @@ export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   }),
 });
 
-export const toolCommandOver = (ports: ToolPorts): ToolEntry =>
-  toolCommandOf({
+export const createInstalledToolCommand = (ports: ToolPorts): ToolEntry =>
+  createToolCommand({
     subcommands: toolSubcommandsOf(ports),
     ports,
     remedyInvocation: "installed-hone",
@@ -127,5 +130,5 @@ export const toolCommandOver = (ports: ToolPorts): ToolEntry =>
 
 export const runToolCommand: ToolEntry =
   INSTALLED_PORTS.outcome === "ok"
-    ? toolCommandOver(INSTALLED_PORTS.value)
+    ? createInstalledToolCommand(INSTALLED_PORTS.value)
     : createStartUpFailedCommand({ failure: INSTALLED_PORTS.error });

@@ -60,7 +60,7 @@ import type { ToolInvocation } from "./tool-ports.ts";
 import type { VersionTwoRepositoryPorts } from "./version-two-repository.ts";
 import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
 
-const ranVersionTwoCheck = (request: {
+const runVersionTwoCheck = (request: {
   readonly ports: Omit<VersionTwoRepositoryPorts, keyof CommandRequest>;
   readonly command: CommandRequest & ToolInvocation;
 }) => {
@@ -516,7 +516,7 @@ const runCheckCommand = async (request: {
     outcome: "failed",
     error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
   });
-  await ranVersionTwoCheck({
+  await runVersionTwoCheck({
     ports: {
       namedEngine: { load: vi.fn() },
       recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
@@ -948,11 +948,13 @@ verdict: fail
         .fn<VersionTwoStages["engines"]>()
         .mockResolvedValue({ outcome: "ok", value: [SLICES_RUN] }),
     });
+
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       stagesOver: createStagesOverReturning({ stages }),
     });
+
     expect(ran).toEqual({
       readCommit: [],
       writes: [
