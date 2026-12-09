@@ -3,7 +3,7 @@ import {
   checkAddressTextOf,
 } from "../../language-layer/check-address-text.ts";
 import type { HeldCheck } from "../../language-layer/rule-content.ts";
-import type { PlacedRecord, RecordPlace, StatedDebt } from "../hone-records/hone-record.ts";
+import type { Debt, PlacedRecord, RecordPlace } from "../hone-records/hone-record.ts";
 import { type MeasurementIndex, mapPlaceToMeasurement } from "../measurement/measured-at.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
 import { placesReachedBy } from "./record-reach.ts";
@@ -12,7 +12,7 @@ export type CheckCount = { readonly check: CheckAddressText; readonly answered: 
 
 export type DebtCount = {
   readonly place: RecordPlace;
-  readonly debt: StatedDebt;
+  readonly debt: Debt;
   readonly answered: number;
   readonly checks: readonly CheckCount[];
 };
@@ -22,13 +22,10 @@ export type OverCountedDebt = Omit<DebtCount, "checks"> & {
   readonly recorded: number;
 };
 
-type CreditedDebt = { readonly place: RecordPlace; readonly debt: StatedDebt };
+type CreditedDebt = { readonly place: RecordPlace; readonly debt: Debt };
 
-const mapPlacedToStatedDebt = ({ place, record }: PlacedRecord): readonly CreditedDebt[] => {
-  if (record.kind !== "debt") return [];
-  const { holding } = record;
-  return holding.held === "stated" ? [{ place, debt: { ...record, holding } }] : [];
-};
+const mapPlacedToCreditedDebt = ({ place, record }: PlacedRecord): readonly CreditedDebt[] =>
+  record.kind === "debt" ? [{ place, debt: record }] : [];
 
 type CountedChecks = {
   readonly checks: readonly HeldCheck<"recipes">[];
@@ -60,7 +57,7 @@ export const createDebtCounts = (
   request: CountedChecks & { readonly credited: readonly PlacedRecord[] },
 ): readonly DebtCount[] =>
   request.credited
-    .flatMap(mapPlacedToStatedDebt)
+    .flatMap(mapPlacedToCreditedDebt)
     .flatMap((credited) => createDebtCount({ ...request, credited }));
 
 export const mapDebtCountsToOverCounted = (request: {
