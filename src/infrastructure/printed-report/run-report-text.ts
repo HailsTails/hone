@@ -200,8 +200,6 @@ const mapDebtIssueToLine = (issue: DebtComparisonIssue): string => {
       return "landing records or changes could not be read. Fetch the landing history and update your branch to include the pinned landing commit.";
     case "base-refused":
       return "landing records could not be validated";
-    case "settings-changed":
-      return "hone.config.json changed since the landing commit";
     case "projection-unmeasured":
       return "refresh the projection and restore measured coverage";
     case "coverage-unavailable":

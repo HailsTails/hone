@@ -319,9 +319,9 @@ With pnpm:
 pnpm run --silent hone:check --pre-push "$1"
 ```
 
-Before switching it on, land `findings` counts on your debt records in a change run under `this-run` or `elsewhere`: `hone record-debt` writes them on new records, `hone prune-debt --forfeiture this-run --target origin/main`, run on a branch that changes nothing else, writes them on every record it can count, and a record without one fails as `base-count-missing`.
+In the change that switches it on, set the value and run `hone prune-debt --target origin/main` in that same change, which edits no source file: it writes a `findings` count on every debt record it can count, and a record on a touched file without one fails as `base-count-missing`. `hone record-debt` writes counts on the records it writes.
 
-A change that adds a check or upgrades Hone baselines it by running `hone record-debt` in the same change and committing the counts it writes on untouched files. A count edited by hand fails as `head-record-changed`. The known limits: a change to `hone.config.json` is refused as `settings-changed`, so it runs under `this-run` or `elsewhere`; growth a change causes only in files it does not touch, through a check that reads across files, is not charged and shows as a debt record diff; and a finding fixed in one touched file pays for one added in another, since each check's total across the touched files is what is held.
+A change that adds a check or upgrades Hone baselines it by running `hone record-debt` in the same change and committing the counts it writes on untouched files. A count edited by hand fails as `head-record-changed`. A change to `hone.config.json` is compared like any other, under the settings it brings. The known limits: growth a change causes only in files it does not touch, through a check that reads across files, is not charged and shows as a debt record diff; and a finding fixed in one touched file pays for one added in another, since each check's total across the touched files is what is held.
 
 The trade: a push that bypasses the hook, for example with `git push --no-verify`, leaves no later gate, so debt can stop being forfeited unnoticed. Every run that leaves forfeiture to another run says so in its report (step 6). With `eslint` checks, the repository's own `eslint` run also reports them in the editor, from the projection.
 
