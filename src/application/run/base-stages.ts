@@ -1,4 +1,5 @@
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import type { LandingDirectivesPort } from "../ports/engine/landing-directives-port.ts";
 import type { GitCommitPort } from "../ports/git-commit-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import { createBaseReads } from "./base/base-reads.ts";
@@ -16,6 +17,7 @@ export const createBaseStage =
 export const createReadsStage =
   (reading: {
     readonly git: Pick<GitPort, "changedSince" | "renamedSince" | "textInBase">;
+    readonly directives: LandingDirectivesPort;
     readonly repoRoot: AbsolutePath;
   }): VersionTwoStages["reads"] =>
   (stage) =>

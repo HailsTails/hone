@@ -17,7 +17,9 @@ import {
   mapDebtToCountedPlace,
   mapTotalsToIncreased,
 } from "./check-totals.ts";
+import { filterFileWideExceptions } from "./file-wide-exceptions.ts";
 import { type FindingCounts, mapPairToKey, mapPlacesToFindingCount } from "./finding-counts.ts";
+import type { LandingEscape } from "./landing-escapes.ts";
 
 type ComparisonScope = "base-unavailable" | "base-refused" | "projection-unmeasured" | "no-checks";
 
@@ -62,6 +64,7 @@ export type DebtComparisonEvidence = Pick<RecordsReading, "base"> & {
   readonly coverage: ComparisonCoverage;
   readonly measured: readonly CheckMeasurement[];
   readonly exceptions: readonly CheckNativeException[];
+  readonly landing: readonly LandingEscape[];
   readonly projection: "current" | "unmeasured";
   readonly changed: ReadonlySet<RepoPath>;
   readonly renamed: RenamedPaths;
@@ -74,6 +77,7 @@ type Comparing = DebtComparisonEvidence &
     readonly answered: FindingCounts;
     readonly held: FindingCounts;
     readonly totals: readonly CheckTotal[];
+    readonly baselined: readonly CheckMeasurement[];
   };
 
 type PairCoverage =
@@ -91,6 +95,8 @@ type PairReading = {
   readonly inapplicable: ReadonlySet<string>;
   readonly found: ReadonlySet<string>;
   readonly fileWide: ReadonlySet<string>;
+  readonly baselined: ReadonlySet<string>;
+  readonly unread: ReadonlySet<string>;
   readonly suppressed: ReadonlySet<string>;
   readonly suppressedChecks: ReadonlySet<CheckAddressText>;
   readonly changed: ReadonlySet<RepoPath>;
@@ -104,7 +110,11 @@ const mapPairToCoverage = (request: {
   const { pair, reading } = request;
   const address = mapPairToKey(pair);
   if (reading.fileWide.has(address)) return "file-wide-directive";
-  if (reading.suppressed.has(address) || reading.suppressedChecks.has(pair.check)) {
+  if (
+    reading.unread.has(address) ||
+    reading.suppressed.has(address) ||
+    reading.suppressedChecks.has(pair.check)
+  ) {
     return "suppressed";
   }
   if (reading.inapplicable.has(address)) {
@@ -183,7 +193,9 @@ const mapHeadCountToLanding = (request: {
   readonly reading: PairReading;
 }): "within" | "beyond" => {
   const { place, landing, reading } = request;
-  if (landing?.findings === undefined) return "within";
+  if (landing?.findings === undefined || reading.baselined.has(mapPairToKey(place))) {
+    return "within";
+  }
   if (place.findings === undefined) return "beyond";
   if (place.findings <= landing.findings) return "within";
   const held = mapPlacesToFindingCount({ counts: reading.held, places: [place] });
@@ -204,7 +216,15 @@ const compareHeadCount = (request: {
       file: basePathOf({ file: place.file, basePathOfRenamed: reading.renamed }),
     }),
   );
-  if (landing !== undefined && landing.findings === place.findings) return [];
+  const answered = mapPlacesToFindingCount({ counts: reading.answered, places: [pair] });
+  if (
+    landing !== undefined &&
+    landing.findings === place.findings &&
+    (!reading.baselined.has(mapPairToKey(pair)) ||
+      (landing.findings !== undefined && answered <= landing.findings))
+  ) {
+    return [];
+  }
   const coverage = mapPairToCoverage({ pair, reading });
   if (
     coverage === "suppressed" ||
@@ -213,7 +233,6 @@ const compareHeadCount = (request: {
   ) {
     return reading.changed.has(pair.file) ? [] : [{ ...pair, kind: coverage }];
   }
-  const answered = mapPlacesToFindingCount({ counts: reading.answered, places: [pair] });
   return place.findings === answered &&
     mapHeadCountToLanding({ place, landing, reading }) === "within"
     ? []
@@ -235,14 +254,10 @@ const createPairReading = (
   measured: new Set(request.measured.map(mapPairToKey)),
   inapplicable: new Set(request.coverage.inapplicable.map(mapPairToKey)),
   found: new Set(request.findings.map(mapPairToKey)),
-  fileWide: new Set(
-    request.exceptions
-      .flatMap((exception) =>
-        exception.kind === "inline-disable" && exception.extent === "to-end-of-file"
-          ? [exception]
-          : [],
-      )
-      .map(mapPairToKey),
+  fileWide: new Set(filterFileWideExceptions(request.exceptions).map(mapPairToKey)),
+  baselined: new Set(request.baselined.map(mapPairToKey)),
+  unread: new Set(
+    request.landing.flatMap((pair) => (pair.landing === "unread" ? [mapPairToKey(pair)] : [])),
   ),
   suppressed: new Set(
     request.exceptions

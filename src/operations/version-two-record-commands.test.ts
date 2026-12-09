@@ -75,6 +75,7 @@ const createCatalogueFailingInput = (repoRoot: AbsolutePath): VersionTwoRecordIn
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
       comparability: vi.fn<BaseReads["comparability"]>(),
+      landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     }),
     records: vi.fn<VersionTwoStages["records"]>(),
     tree: vi.fn<VersionTwoStages["tree"]>(),
@@ -198,6 +199,7 @@ const createOutOfDateProjectionInput = (repoRoot: AbsolutePath): VersionTwoRecor
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
       comparability: vi.fn<BaseReads["comparability"]>(),
+      landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     }),
     records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
       outcome: "ok",
@@ -612,6 +614,7 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
       comparability: vi.fn<BaseReads["comparability"]>(),
+      landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     };
     const stages: VersionTwoStages = {
       ...input.stages,
@@ -698,6 +701,7 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
       comparability: vi.fn<BaseReads["comparability"]>(),
+      landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     };
     const stages: VersionTwoStages = {
       ...input.stages,
@@ -1074,4 +1078,68 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
       });
     },
   );
+});
+
+describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-new-findings", () => {
+  it("writes the count the run answers, which the comparison baselined", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+    });
+    const counted: PlacedRecord = {
+      place: DEBT_ON_BASKET.place,
+      record: { ...DEBT_ON_BASKET.record, file: MOVED_BASKET, findings: 0 },
+    };
+    const records: RecordsReading = { ...RENAME_RECORDS, records: [counted] };
+    const settings: NamedSettingsReading = {
+      ...createRenameSettings(firstEdition.value),
+      runSettings: { reportOutput: "actionable", assessment: { forfeiture: "no-new-findings" } },
+    };
+
+    const recorded = await runVersionTwoRecordDebt({
+      ...input,
+      stages: {
+        ...input.stages,
+        settings: vi
+          .fn<VersionTwoStages["settings"]>()
+          .mockReturnValue({ outcome: "ok", value: settings }),
+        reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+          records: vi.fn<BaseReads["records"]>(),
+          renamed: vi.fn<BaseReads["renamed"]>(),
+          changes: vi.fn<BaseReads["changes"]>(),
+          comparability: vi.fn<BaseReads["comparability"]>(),
+          landing: vi
+            .fn()
+            .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
+        }),
+        records: vi
+          .fn<VersionTwoStages["records"]>()
+          .mockReturnValue({ outcome: "ok", value: records }),
+        touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
+          measured: "pinned-ancestor",
+          paths: new Set([MOVED_BASKET]),
+          landingRevision: landingRevisionCommit.value,
+        }),
+      },
+      recordsReader: {
+        recordsReadingOf: vi
+          .fn<RecordsReader["recordsReadingOf"]>()
+          .mockReturnValue({ outcome: "ok", value: records }),
+      },
+      requested: { kind: "given", base: { kind: "target", target: "origin/main" } },
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+    assert(recorded.outcome === "ok", "record-debt completes");
+
+    expect(recorded.value.recounted).toEqual([
+      { place: counted.place, debt: counted.record, findings: 1 },
+    ]);
+  });
 });

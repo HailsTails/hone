@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
+import type { LandingDirectivesPort } from "../ports/engine/landing-directives-port.ts";
 import type { GitCommitPort } from "../ports/git-commit-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import { createBaseStage, createReadsStage } from "./base-stages.ts";
@@ -64,6 +65,7 @@ describe("createReadsStage", () => {
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
         textInBase: vi.fn<GitPort["textInBase"]>(),
       },
+      directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
       repoRoot: repoRoot.value,
     });
 

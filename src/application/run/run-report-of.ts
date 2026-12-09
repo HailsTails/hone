@@ -8,6 +8,7 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
+import type { LandingEscape } from "../../domain/records/answering/landing-escapes.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunMeasurements } from "../../domain/records/measurement/measured-at.ts";
@@ -159,6 +160,7 @@ const createRunReport = (
           judged: answering.judged,
           debtComparison: answering.debtComparison,
           checkTotals: answering.checkTotals,
+          baselined: answering.baselined,
         }
       : { judged: answering.judged }),
     assessment: createRunAssessments(request),
@@ -173,6 +175,7 @@ export type RunReportRequest = ReportInputs & {
   readonly selection: NamedSettingsReading["selection"];
   readonly answer: FindingAssessment;
   readonly runs: readonly NamedEngineRun[];
+  readonly landing: readonly LandingEscape[];
 };
 
 const createComparisonCoverage = (request: {
@@ -219,6 +222,7 @@ const createComparisonEvidence = (
     return measured.filter(({ check }) => chosen.has(check));
   }),
   exceptions: request.runs.flatMap(({ nativeExceptions }) => nativeExceptions),
+  landing: request.landing,
   changed: request.changed,
   renamed: request.renamed,
   projection:

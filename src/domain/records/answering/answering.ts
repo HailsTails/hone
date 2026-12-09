@@ -11,7 +11,7 @@ import { exclusionOf } from "../../repository/exclusion.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
-import type { BoundCheckException } from "../../runner/check-observations.ts";
+import type { BoundCheckException, CheckMeasurement } from "../../runner/check-observations.ts";
 import type { HoneRecord, PlacedRecord } from "../hone-records/hone-record.ts";
 import type { Unjudged, UnjudgedCause } from "../hone-records/unjudged.ts";
 import {
@@ -43,6 +43,7 @@ import {
   mapRecordToDebtStanding,
 } from "./debt-standing.ts";
 import { createFindingCounts, type FindingCounts } from "./finding-counts.ts";
+import { createBaselinedPairs } from "./landing-escapes.ts";
 import {
   createResolvedSite,
   holdsAt,
@@ -134,13 +135,14 @@ type CountedAnswering = FindingAnswers & {
   readonly unmeasured: readonly RecordsUnmeasured[];
   readonly debtComparison: DebtComparison;
   readonly checkTotals: readonly CheckTotal[];
+  readonly baselined: readonly CheckMeasurement[];
 };
 
 export type Answering = TouchedFileAnswering | CountedAnswering;
 
 export type ForfeitureJudgement =
   | Pick<TouchedFileAnswering, "judged">
-  | Pick<CountedAnswering, "judged" | "debtComparison" | "checkTotals">;
+  | Pick<CountedAnswering, "judged" | "debtComparison" | "checkTotals" | "baselined">;
 
 type Holders = {
   readonly holders: readonly PlacedRecord[];
@@ -645,6 +647,7 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
   const judged = judgeFindings({ ...request, forfeited: [] });
   const comparison = request.readComparison();
   const { base } = comparison;
+  const baselined = createBaselinedPairs(comparison);
   const debtFindings = filterFindingsForDebtComparison({
     ...request,
     answered: judged.answered,
@@ -658,6 +661,7 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
           ),
           observed: [...debtFindings, ...mapAnsweringToDebtExceptions(judged)],
           changed: comparison.changed,
+          baselined,
         })
       : [];
   return {
@@ -665,6 +669,7 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
     judged: "counted-debt",
     unmeasured: [],
     checkTotals,
+    baselined,
     debtComparison: compareDebt({
       ...comparison,
       records: request.records,
@@ -673,6 +678,7 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
       answered: judged.debtFindingCounts,
       held: judged.heldExceptionCounts,
       totals: checkTotals,
+      baselined,
     }),
   };
 };

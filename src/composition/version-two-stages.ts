@@ -35,6 +35,8 @@ import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
 import type { Result } from "../domain/result.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
+import { createLandingDirectivesPort } from "../infrastructure/engines/landing-directives.ts";
+import { createLandingReaders } from "../infrastructure/engines/protocol/landing/landing-readers.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createCheckPieceSource } from "../infrastructure/hone-config-file/settings-sources.ts";
 
@@ -171,7 +173,19 @@ export const createVersionTwoStages = (request: StagesRequest): RepositoryStages
       boundCatalogueOf: createBoundCatalogueOf({ directory: request.ports.directory }),
     }),
   settings: (stage) => settingsStage({ ...request, ...stage }),
-  reads: createReadsStage({ git: request.ports.git, repoRoot: request.locations.repoRoot }),
+  reads: createReadsStage({
+    git: request.ports.git,
+    directives: createLandingDirectivesPort({
+      git: request.ports.git,
+      readers: createLandingReaders({
+        modules: request.ports.modules,
+        path: request.ports.path,
+        installRoot: request.locations.installRoot,
+        moduleExtension: request.locations.moduleExtension,
+      }),
+    }),
+    repoRoot: request.locations.repoRoot,
+  }),
   records: (stage) => createRecordsStage({ ...request, ...stage }),
   tree: (stage) => treeStage({ ...request, ...stage }),
   engines: async (stage) =>

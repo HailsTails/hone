@@ -96,6 +96,7 @@ const BASE_READS: BaseReads = {
   renamed: vi.fn<BaseReads["renamed"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
   comparability: vi.fn<BaseReads["comparability"]>(),
+  landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
 };
 
 const createStubStages = (request: Partial<VersionTwoStages>): VersionTwoStages => ({

@@ -292,6 +292,7 @@ it("fails a run when the measured debt comparison refuses a pair", () => {
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
+    baselined: [],
     debtComparison: { revision: "pinned", issues: [{ kind: "base-unavailable" }] },
   };
 

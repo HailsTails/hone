@@ -454,6 +454,7 @@ const REQUEST: RunReportRequest = {
   changed: new Set(),
   renamed: new Map(),
   runs: [],
+  landing: [],
   tracked: [FILE_A, FILE_B],
   nestedRepositories: [],
   unmatchedExcludes: [],
@@ -1644,5 +1645,36 @@ it("refuses a counted report when a child run did not report candidate scope", (
   expect(report).toMatchObject({
     judged: "counted-debt",
     debtComparison: { issues: [{ kind: "coverage-unavailable", engines: [ESLINT] }] },
+  });
+});
+
+it("hands the landing's file-wide directives to the comparison, which baselines the pair and leaves it out of the totals", () => {
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const countedCastInA = createCountedCastInA(firstEdition.value);
+  const request: RunReportRequest = {
+    ...countedCastInA,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([FILE_A]),
+      landingRevision: landingCommit.value,
+    },
+    records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
+    landing: [{ check: CAST_HIT.check, file: FILE_A, landing: "file-wide" }],
+  };
+
+  const report = namedRunReportOf(request);
+  assert(report.judged === "counted-debt", "the report compares counts");
+
+  expect({
+    checkTotals: report.checkTotals,
+    baselined: report.baselined,
+    debtComparison: report.debtComparison,
+  }).toEqual({
+    checkTotals: [],
+    baselined: [{ check: CAST_HIT.check, file: FILE_A }],
+    debtComparison: { revision: landingCommit.value, issues: [] },
   });
 });

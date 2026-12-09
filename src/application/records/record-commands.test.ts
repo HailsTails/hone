@@ -521,6 +521,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     touched: NOTHING_CHANGED,
     changed: new Set(),
     totals: [],
+    baselined: [],
     moved: [],
     leave: [],
   };
@@ -720,6 +721,67 @@ describe("hone record-debt over a run's unanswered findings", () => {
       added: [[{ documents: [recountedDocument], additions: [] }]],
       recounts: [[{ documents: [DEBT_DOCUMENT], recounts: [{ place, findings: 1 }] }]],
       stored: [[{ edit: { write: [recountedDocument], remove: [] } }]],
+    });
+  });
+
+  it("writes what the run answers for a pair the comparison baselined on a touched file", () => {
+    const { apply, store } = storeOf();
+    const place: RecordPlace = { file: DEBT_FILE, index: 0 };
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: DATE_USED_DIRECTLY,
+      reach: { reaches: "one-check", check: CLOCK_CHECK },
+      file: ORDER_FILE,
+      findings: 1,
+      holding: { held: "stated" },
+    };
+    const recordsEditor = {
+      ...createAddingEditor({ added: [] }),
+      documentsWithRecounted: vi
+        .fn<RecordsEditor["documentsWithRecounted"]>()
+        .mockReturnValue({ outcome: "ok", value: [DEBT_DOCUMENT] }),
+    };
+
+    const recorded = recordDebt({
+      ports: {
+        catalogue: REPORT_CATALOGUE,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsReader: readerHolding({ records: [{ place, record: debt }] }),
+        recordsEditor,
+        source: sourceOf({ documents: [DEBT_DOCUMENT] }),
+        store,
+      },
+      run: {
+        ...request,
+        report: {
+          ...request.report,
+          findings: [],
+          debtCounts: [
+            {
+              place,
+              debt,
+              answered: 4,
+              inlineExceptions: 2,
+              checks: [{ check: CLOCK_FINDING.check, answered: 4 }],
+            },
+          ],
+        },
+        touched: { measured: "yes", paths: new Set([ORDER_FILE]) },
+        baselined: [{ check: CLOCK_FINDING.check, file: ORDER_FILE }],
+      },
+    });
+
+    expect({
+      recorded,
+      recounts: recordsEditor.documentsWithRecounted.mock.calls,
+      stored: apply.mock.calls.length,
+    }).toEqual({
+      recorded: {
+        outcome: "ok",
+        value: { ...NO_EFFECTS, recounted: [{ place, debt, findings: 4 }] },
+      },
+      recounts: [[{ documents: [DEBT_DOCUMENT], recounts: [{ place, findings: 4 }] }]],
+      stored: 1,
     });
   });
 
@@ -1728,6 +1790,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         debtCounts: [],
       },
       touched: NOTHING_CHANGED,
+      baselined: [],
     });
 
     expect(pruned).toMatchObject({
@@ -1764,6 +1827,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         debtCounts: [],
       },
       touched: NOTHING_CHANGED,
+      baselined: [],
     });
 
     expect({
@@ -1800,6 +1864,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
       report: { paid: [], stale: [], forfeited: [], debtCounts: [] },
       touched: NOTHING_CHANGED,
+      baselined: [],
     });
 
     expect(pruned).toEqual({
@@ -1846,6 +1911,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         debtCounts: [{ ...counted, ...CLOCK_ANSWERED_ONCE }],
       },
       touched: NEW_AND_WEBHOOK_CHANGED,
+      baselined: [],
     });
 
     expect(pruned).toEqual({
@@ -1900,6 +1966,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         ],
       },
       touched: NEW_AND_WEBHOOK_CHANGED,
+      baselined: [],
     });
 
     expect(pruned).toEqual({
@@ -1936,6 +2003,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
       report: { paid: [], forfeited: [], stale: [], debtCounts: [WHOLE_CLOCK_COUNT] },
       touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: landing.value },
+      baselined: [],
     });
     const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
     const removed = vi.mocked(recordsEditor.documentsWithRemoved).mock.calls;
@@ -1994,6 +2062,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         debtCounts: [{ ...counted, ...CLOCK_ANSWERED_ONCE }],
       },
       touched: NOTHING_CHANGED,
+      baselined: [],
     });
 
     expect({

@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
-import { loadImportSpecifierSites, namedChecksRunner } from "./runner.ts";
+import { loadImportSpecifierSites, loadLandingDirectives, namedChecksRunner } from "./runner.ts";
 
 describe("runner", () => {
   it("hands the upgrade the import specifier sites of a file over the TypeScript it loads", async () => {
@@ -20,6 +20,24 @@ describe("runner", () => {
     expect(sites).toStrictEqual([
       { site: "literal", text: "./names.ts", start: 23, end: 33, line: 1 },
     ]);
+  });
+
+  it("hands the landing read the comments of a landing text over the TypeScript it loads", async () => {
+    const srcOrder = createRepoPath("src/order.ts");
+    assert(srcOrder.outcome === "ok");
+    const readLanding = await loadLandingDirectives();
+    assert(readLanding.outcome === "ok");
+
+    const read = readLanding.value({
+      file: srcOrder.value,
+      text: "// first\nconst a = 1;\n",
+      bindings: [],
+    });
+
+    expect(read).toStrictEqual({
+      comments: [{ text: "// first", line: 1, column: 1 }],
+      exceptions: [],
+    });
   });
 
   it("is a named runner module core accepts", () => {

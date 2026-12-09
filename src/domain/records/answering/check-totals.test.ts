@@ -46,6 +46,7 @@ it("sums one check's landing counts and findings across the changed paths", () =
       { check: LOOP, file: ledger.value },
     ],
     changed: new Set([order.value, receipt.value]),
+    baselined: [],
   };
 
   const totals = createCheckTotals(request);
@@ -53,6 +54,31 @@ it("sums one check's landing counts and findings across the changed paths", () =
   expect(totals).toEqual([
     { check: LOOP, landing: 3, observed: 3, files: [order.value, receipt.value] },
   ]);
+});
+
+it("leaves a baselined pair out of both sides of its check's total", () => {
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const request: Parameters<typeof createCheckTotals>[0] = {
+    landing: [
+      { ...LOOP_DEBT, file: order.value, findings: 1 },
+      { ...LOOP_DEBT, file: receipt.value, findings: 2 },
+    ],
+    observed: [
+      { check: LOOP, file: order.value },
+      { check: LOOP, file: order.value },
+      { check: LOOP, file: order.value },
+      { check: LOOP, file: receipt.value },
+    ],
+    changed: new Set([order.value, receipt.value]),
+    baselined: [{ check: LOOP, file: order.value }],
+  };
+
+  const totals = createCheckTotals(request);
+
+  expect(totals).toEqual([{ check: LOOP, landing: 2, observed: 1, files: [receipt.value] }]);
 });
 
 it("leaves the landing total unknown when a changed path's landing count is missing", () => {
@@ -66,6 +92,7 @@ it("leaves the landing total unknown when a changed path's landing count is miss
     landing: [uncounted, { ...LOOP_DEBT, file: receipt.value }],
     observed: [],
     changed: new Set([order.value, receipt.value]),
+    baselined: [],
   };
 
   const totals = createCheckTotals(request);
@@ -82,6 +109,7 @@ it("gives a check found only at head a landing total of zero and skips whole-sym
     landing: [whole],
     observed: [{ check: "line-count#file-lines", file: order.value }],
     changed: new Set([order.value]),
+    baselined: [],
   };
 
   const totals = createCheckTotals(request);

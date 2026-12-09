@@ -42,6 +42,7 @@ import type { BaseRevisionAvailability } from "../../domain/repository/base-revi
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
+import type { CheckMeasurement } from "../../domain/runner/check-observations.ts";
 import type { AuthoriseIntent, AuthoriseOutcome, AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
@@ -82,6 +83,7 @@ export type RecordDebtRequest = {
   readonly touched: TouchedSet;
   readonly changed: ReadonlySet<RepoPath>;
   readonly totals: readonly CheckTotal[];
+  readonly baselined: readonly CheckMeasurement[];
   readonly moved: readonly RecordRepointing[];
   readonly leave: readonly RepoPath[];
 };
@@ -401,6 +403,7 @@ export const pruneDebt = (request: {
   readonly ports: PruneDebtPorts;
   readonly report: Pick<RunReport, "paid" | "stale" | "forfeited" | "debtCounts">;
   readonly touched: TouchedSet;
+  readonly baselined: readonly CheckMeasurement[];
 }): Commanded<Pick<PruneOutcome, "debts" | "records">> => {
   const { ports } = request;
   const removed = prunableDebtOf(request);

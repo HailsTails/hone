@@ -208,7 +208,13 @@ const UNMATCHED_EXCLUDE_REACH = {
       },
     }),
     base: () => ({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
-    reads: () => ({ records: vi.fn(), renamed: vi.fn(), changes: vi.fn(), comparability: vi.fn() }),
+    reads: () => ({
+      records: vi.fn(),
+      renamed: vi.fn(),
+      changes: vi.fn(),
+      comparability: vi.fn(),
+      landing: vi.fn(),
+    }),
     records: () => ({
       outcome: "ok",
       value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },

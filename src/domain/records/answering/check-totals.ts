@@ -4,6 +4,7 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import { codePointOrder } from "../code-point-order.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
+import { mapPairToKey } from "./finding-counts.ts";
 
 export type CountedPlace = CheckMeasurement & { readonly findings: number | undefined };
 
@@ -67,18 +68,33 @@ const createLandingTotal = (places: readonly CountedPlace[]): number | undefined
     0,
   );
 
+const filterComparedPairs = <Pair extends CheckMeasurement>(request: {
+  readonly pairs: readonly Pair[];
+  readonly changed: ReadonlySet<RepoPath>;
+  readonly baselined: ReadonlySet<string>;
+}): readonly Pair[] =>
+  request.pairs.filter(
+    (pair) => request.changed.has(pair.file) && !request.baselined.has(mapPairToKey(pair)),
+  );
+
 export const createCheckTotals = (request: {
   readonly landing: readonly Debt[];
   readonly observed: readonly CheckMeasurement[];
   readonly changed: ReadonlySet<RepoPath>;
+  readonly baselined: readonly CheckMeasurement[];
 }): readonly CheckTotal[] => {
   const { changed } = request;
+  const baselined = new Set(request.baselined.map(mapPairToKey));
   const landing = Map.groupBy(
-    request.landing.flatMap(mapDebtToCountedPlace).filter(({ file }) => changed.has(file)),
+    filterComparedPairs({
+      pairs: request.landing.flatMap(mapDebtToCountedPlace),
+      changed,
+      baselined,
+    }),
     ({ check }) => check,
   );
   const observed = Map.groupBy(
-    request.observed.filter(({ file }) => changed.has(file)),
+    filterComparedPairs({ pairs: request.observed, changed, baselined }),
     ({ check }) => check,
   );
   return [...new Set([...landing.keys(), ...observed.keys()])]

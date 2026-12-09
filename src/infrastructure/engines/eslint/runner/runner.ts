@@ -42,3 +42,5 @@ export const { namedChecksRunner, namedConfigurationRun, versionOneProjectionOve
       moduleExtension: moduleExtensionOf({ moduleUrl: import.meta.url }),
     },
   });
+
+export { mapLandingToEslintDirectives } from "./lint-findings/landing-directives.ts";
