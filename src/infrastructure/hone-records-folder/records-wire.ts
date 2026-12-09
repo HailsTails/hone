@@ -62,6 +62,7 @@ export const debtWireSchema = z.strictObject(
     file: repoPathSchema,
     note: textSchema.optional(),
     findings: z.int().nonnegative().optional(),
+    held: z.int().positive().optional(),
     carried: carriedEntrySchema.optional(),
   },
   { error: addressFieldRetirement },
@@ -95,7 +96,7 @@ type Assert<Condition extends true> = Condition;
 export type WrittenRecordMatchesWire = Assert<
   Equal<
     DeepReadonly<
-      | Omit<z.input<typeof debtWireSchema>, "findings">
+      | Omit<z.input<typeof debtWireSchema>, "findings" | "held">
       | z.input<typeof carriedAuthorisedLocationWireSchema>
     >,
     WrittenRecord

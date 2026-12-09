@@ -38,10 +38,9 @@ const mapBaseToFileAtBase = (request: {
 
 const mapEntryToCarriedDebtFields = (entry: ReadonlyJsonValue): ReadonlyJsonValue | undefined => {
   if (!isJsonObject(entry)) return undefined;
-  if (entry.findings === undefined) return entry;
-  if (!debtWireSchema.shape.findings.safeParse(entry.findings).success) return undefined;
-  const { findings: _findings, ...carried } = entry;
-  return carried;
+  const { findings, held, ...carried } = entry;
+  const counts = debtWireSchema.pick({ findings: true, held: true }).safeParse({ findings, held });
+  return counts.success ? carried : undefined;
 };
 
 const mapValuesToSameness = (request: {

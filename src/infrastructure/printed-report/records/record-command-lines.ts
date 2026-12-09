@@ -139,6 +139,8 @@ const UNRAISED_DETAIL: Readonly<Record<UnraisedBecause, string>> = {
     "this change touches the file; raise the count with prune-debt in a change that touches nothing else",
   "beyond-inline-exceptions":
     "the inline exceptions it holds do not explain the difference, so the count is not raised; fix the findings that grew",
+  "inline-exceptions-counted":
+    "its held count says the count already includes the inline exceptions it holds, so the count is not raised; fix the findings that grew",
 };
 
 export const mapUnraisedToLine = (request: { readonly unraised: UnraisedDebt }): string => {

@@ -8,6 +8,7 @@ import { gatheredOutcomes, listedOutcome } from "../../../domain/gathered-outcom
 import type {
   RecordPlace,
   RecordsDocument,
+  WrittenCount,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import {
   createRecordsDocument,
@@ -82,7 +83,19 @@ const entryFieldsSchema = z.record(z.string(), z.json());
 
 type RecordFieldChange = {
   readonly place: RecordPlace;
-  readonly fields: { readonly file: RepoPath } | { readonly findings: number };
+  readonly fields: { readonly file: RepoPath } | WrittenCount;
+};
+
+type EntryFields = z.infer<typeof entryFieldsSchema>;
+
+const mapFieldsToChanged = (request: {
+  readonly entry: EntryFields;
+  readonly fields: RecordFieldChange["fields"];
+}): EntryFields => {
+  const { fields } = request;
+  if ("file" in fields || fields.held !== undefined) return { ...request.entry, ...fields };
+  const { held: _held, ...kept } = request.entry;
+  return { ...kept, ...fields };
 };
 
 const mapEntryToChanged = (request: {
@@ -95,7 +108,7 @@ const mapEntryToChanged = (request: {
   if (change === undefined) return { outcome: "ok", value: request.entry };
   const fields = entryFieldsSchema.safeParse(request.entry);
   return fields.success
-    ? { outcome: "ok", value: { ...fields.data, ...change.fields } }
+    ? { outcome: "ok", value: mapFieldsToChanged({ entry: fields.data, fields: change.fields }) }
     : {
         outcome: "failed",
         error: {
@@ -158,13 +171,13 @@ export const documentsWithRepointed = (request: {
     changes: request.repointings.map(({ place, file }) => ({ place, fields: { file } })),
   });
 
-export const documentsWithRecounted = (request: {
+export const mapRecountsToDocuments = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly recounts: readonly RecordRecount[];
 }): Edited =>
   mapDocumentsToChanged({
     documents: request.documents,
-    changes: request.recounts.map(({ place, findings }) => ({ place, fields: { findings } })),
+    changes: request.recounts.map(({ place, ...fields }) => ({ place, fields })),
   });
 
 const placesIn = (request: {
@@ -240,7 +253,7 @@ export const recordsEditor: RecordsEditor = {
   documentsWithAdded,
   placeOfAddition,
   documentsWithRepointed,
-  documentsWithRecounted,
+  mapRecountsToDocuments,
   documentsWithRemoved,
   replaceRecord,
 };

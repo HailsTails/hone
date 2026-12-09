@@ -11,6 +11,7 @@ import { findingSitesOf } from "../answering/answering.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "../answering/finding-counts.ts";
 import type { Site } from "../answering/record-reach.ts";
 import { codePointOrder } from "../code-point-order.ts";
+import { createWrittenCount, type WrittenCount } from "../hone-records/hone-record.ts";
 import type { UnrecordableSite } from "./unrecordable-site.ts";
 
 export type DebtOrigin = "finding" | "native-exception";
@@ -23,10 +24,15 @@ export type UnprojectedDebtSite = UnprojectedFolderReport & {
   readonly mechanism: EngineId;
 };
 
-export type DebtSite = OwnedSitePlace & {
-  readonly origin: DebtOrigin;
-  readonly findings: number;
-  readonly unprojected?: UnprojectedDebtSite;
+export type DebtSite = OwnedSitePlace &
+  WrittenCount & {
+    readonly origin: DebtOrigin;
+    readonly unprojected?: UnprojectedDebtSite;
+  };
+
+export type SiteCounts = {
+  readonly counts: FindingCounts;
+  readonly inlineExceptions: FindingCounts;
 };
 
 type FindingDebtSites = {
@@ -74,12 +80,13 @@ const mapSiteToFindingCount = (request: {
   });
 };
 
-export const debtSiteOf = (request: {
-  readonly site: Site;
-  readonly origin: DebtOrigin;
-  readonly counts: FindingCounts;
-  readonly run: NamedGovernedRun;
-}): DebtSite => {
+export const createDebtSite = (
+  request: SiteCounts & {
+    readonly site: Site;
+    readonly origin: DebtOrigin;
+    readonly run: NamedGovernedRun;
+  },
+): DebtSite => {
   const { site, run } = request;
   const outside = run.unprojectedFolders.find(
     ({ folder }) => exclusionOf({ path: site.file, excluded: [folder] }) === "excluded",
@@ -89,7 +96,10 @@ export const debtSiteOf = (request: {
     address: addressOf(request),
     file: site.file,
     origin: request.origin,
-    findings: mapSiteToFindingCount(request),
+    ...createWrittenCount({
+      findings: mapSiteToFindingCount(request),
+      inlineExceptions: mapSiteToFindingCount({ site, counts: request.inlineExceptions }),
+    }),
     ...(outside === undefined ? {} : { unprojected: { ...outside, mechanism: run.mechanism } }),
   };
 };
@@ -99,12 +109,13 @@ export const sitesOfFinding = (request: {
   readonly finding: CheckFinding;
 }): readonly Site[] => findingSitesOf(request);
 
-const classifyFinding = (request: {
-  readonly engines: CheckEngines;
-  readonly finding: CheckFinding;
-  readonly runs: readonly NamedGovernedRun[];
-  readonly counts: FindingCounts;
-}): FindingDebtSites => {
+const classifyFinding = (
+  request: SiteCounts & {
+    readonly engines: CheckEngines;
+    readonly finding: CheckFinding;
+    readonly runs: readonly NamedGovernedRun[];
+  },
+): FindingDebtSites => {
   const { finding, runs } = request;
   const sites = sitesOfFinding(request);
   const place = { address: finding.check, file: finding.file };
@@ -116,19 +127,18 @@ const classifyFinding = (request: {
     return { recordable: [], unrecordable: [{ ...place, because: { kind: "no-run" } }] };
   }
   return {
-    recordable: sites.map((site) =>
-      debtSiteOf({ site, origin: "finding", counts: request.counts, run }),
-    ),
+    recordable: sites.map((site) => createDebtSite({ ...request, site, origin: "finding", run })),
     unrecordable: [],
   };
 };
 
-export const debtSitesOf = (request: {
-  readonly engines: CheckEngines;
-  readonly findings: readonly CheckFinding[];
-  readonly runs: readonly NamedGovernedRun[];
-  readonly counts: FindingCounts;
-}): FindingDebtSites => {
+export const createDebtSites = (
+  request: SiteCounts & {
+    readonly engines: CheckEngines;
+    readonly findings: readonly CheckFinding[];
+    readonly runs: readonly NamedGovernedRun[];
+  },
+): FindingDebtSites => {
   const classified = request.findings.map((finding) => classifyFinding({ ...request, finding }));
   return {
     recordable: inSiteOrder({ sites: classified.flatMap((entry) => entry.recordable) }),

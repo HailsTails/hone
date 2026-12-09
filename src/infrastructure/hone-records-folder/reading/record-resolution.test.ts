@@ -1041,6 +1041,45 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
   });
 
+  it("reads a counted debt on <symptom>#<check> with the inline exceptions its count holds", () => {
+    const record = createRecord({
+      symptoms: [CLAIMED_TYPE],
+      checks: [CAST_CHECK],
+      recipes: [],
+      cases: [],
+      recordsFolder: RECORDS_FOLDER,
+      namedBans: [],
+      base: UNMEASURED,
+      file: DEBT_ON_CLAIMED_TYPE_FILE,
+      filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
+      entry: {
+        answers: "claimed-type#cast-expressions",
+        file: "src/adapters/stripe-webhook.ts",
+        findings: 2,
+        held: 1,
+      },
+    });
+
+    expect(record).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: {
+          reaches: "one-check",
+          check: {
+            name: "cast-expressions",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+          },
+        },
+        file: "src/adapters/stripe-webhook.ts",
+        findings: 2,
+        held: 1,
+        holding: { held: "stated" },
+      },
+    });
+  });
+
   it("reads an authorised location on <symptom>#<check> as reaching that check, filed in its symptom's file", () => {
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],

@@ -203,6 +203,19 @@ describe("createCarriedStanding", () => {
       expected: established,
     },
     {
+      description:
+        "establishes carried debt whose count was raised by the inline exceptions it holds",
+      baseEntry: { ...debtEntry, findings: 1 },
+      headEntry: { ...countedDebt, held: 1 },
+      expected: established,
+    },
+    {
+      description: "refuses carried debt when the base held count is invalid",
+      baseEntry: { ...countedDebt, held: "one" },
+      headEntry: { ...countedDebt, held: 1 },
+      expected: refused,
+    },
+    {
       description: "refuses carried debt when the base count is invalid",
       baseEntry: { ...debtEntry, findings: "three" },
       headEntry: countedDebt,

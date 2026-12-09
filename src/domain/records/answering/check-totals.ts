@@ -6,7 +6,7 @@ import { codePointOrder } from "../code-point-order.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import { mapPairToKey } from "./finding-counts.ts";
 
-export type CountedPlace = CheckMeasurement & { readonly findings: number | undefined };
+export type CountedPlace = CheckMeasurement & Pick<Debt, "findings" | "held">;
 
 export type CheckTotal = {
   readonly check: CheckAddressText;
@@ -57,6 +57,7 @@ export const mapDebtToCountedPlace = (debt: Debt): readonly CountedPlace[] =>
           check: checkAddressOf({ check: debt.reach.check }),
           file: debt.file,
           findings: debt.findings,
+          held: debt.held,
         },
       ]
     : [];

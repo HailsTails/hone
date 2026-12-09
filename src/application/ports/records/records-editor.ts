@@ -30,7 +30,7 @@ export type RecordsEditor = {
     readonly documents: readonly RecordsDocument[];
     readonly repointings: readonly RecordRepointing[];
   }) => Result<readonly RecordsDocument[], RecordsEditFailure>;
-  readonly documentsWithRecounted: (request: {
+  readonly mapRecountsToDocuments: (request: {
     readonly documents: readonly RecordsDocument[];
     readonly recounts: readonly RecordRecount[];
   }) => Result<readonly RecordsDocument[], RecordsEditFailure>;

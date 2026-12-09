@@ -8,7 +8,11 @@ import { type MeasurementIndex, mapPlaceToMeasurement } from "../measurement/mea
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
 import { placesReachedBy } from "./record-reach.ts";
 
-export type CheckCount = { readonly check: CheckAddressText; readonly answered: number };
+export type CheckCount = {
+  readonly check: CheckAddressText;
+  readonly answered: number;
+  readonly inlineExceptions: number;
+};
 
 export type DebtCount = {
   readonly place: RecordPlace;
@@ -18,7 +22,7 @@ export type DebtCount = {
   readonly checks: readonly CheckCount[];
 };
 
-export type OverCountedDebt = Omit<DebtCount, "checks" | "inlineExceptions"> & {
+export type OverCountedDebt = Omit<DebtCount, "checks"> & {
   readonly reason: "over-counted";
   readonly recorded: number;
 };
@@ -51,6 +55,7 @@ const createDebtCount = (
     ([check, reachedByCheck]): CheckCount => ({
       check,
       answered: mapPlacesToFindingCount({ counts: request.counts, places: reachedByCheck }),
+      inlineExceptions: mapPlacesToFindingCount({ counts: request.held, places: reachedByCheck }),
     }),
   );
   return [{ ...credited, answered, inlineExceptions, checks }];
@@ -68,8 +73,8 @@ export const mapDebtCountsToOverCounted = (request: {
 }): readonly OverCountedDebt[] =>
   request.counts.flatMap((count) => {
     const recorded = count.debt.findings;
-    const { place, debt, answered } = count;
+    const { place, debt, answered, inlineExceptions } = count;
     return recorded !== undefined && answered < recorded
-      ? [{ place, debt, answered, reason: "over-counted", recorded }]
+      ? [{ place, debt, answered, inlineExceptions, reason: "over-counted", recorded }]
       : [];
   });

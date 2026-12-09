@@ -9,7 +9,11 @@ import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import { type OwnedName, sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { CheckMeasurement, CheckNativeException } from "../../runner/check-observations.ts";
-import type { Debt, RecordsReading } from "../hone-records/hone-record.ts";
+import {
+  type Debt,
+  mapDebtToInlineExceptionCounting,
+  type RecordsReading,
+} from "../hone-records/hone-record.ts";
 import {
   type CheckTotal,
   type CountedPlace,
@@ -220,13 +224,16 @@ const mapHeadCountToLanding = (request: {
   readonly reading: PairReading;
 }): "within" | "beyond" => {
   const { place, landing, reading } = request;
+  const held = mapPlacesToFindingCount({ counts: reading.held, places: [place] });
+  if ((place.held ?? 0) !== held) return "beyond";
   if (landing?.findings === undefined || reading.baselined.has(mapPairToKey(place))) {
     return "within";
   }
   if (place.findings === undefined) return "beyond";
   if (place.findings <= landing.findings) return "within";
-  const held = mapPlacesToFindingCount({ counts: reading.held, places: [place] });
-  return !reading.changed.has(place.file) && place.findings === landing.findings + held
+  return !reading.changed.has(place.file) &&
+    mapDebtToInlineExceptionCounting(landing) === "inline-exceptions-uncounted" &&
+    place.findings === landing.findings + held
     ? "within"
     : "beyond";
 };
@@ -247,6 +254,7 @@ const compareHeadCount = (request: {
   if (
     landing !== undefined &&
     landing.findings === place.findings &&
+    landing.held === place.held &&
     (!reading.baselined.has(mapPairToKey(pair)) ||
       (landing.findings !== undefined && answered <= landing.findings))
   ) {

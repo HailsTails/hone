@@ -4,7 +4,7 @@ import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import {
   documentsWithAdded,
   documentsWithRemoved,
-  documentsWithRecounted,
+  mapRecountsToDocuments,
   documentsWithRepointed,
   placeOfAddition,
   replaceRecord,
@@ -270,7 +270,7 @@ describe("recounting debt in the documents hone-records holds", () => {
     const counted = { ...SECOND, findings: 3, note: "kept" };
     const documents = [{ file: DEBT_FILE, document: { version: 2, records: [FIRST, counted] } }];
 
-    const recounted = documentsWithRecounted({
+    const recounted = mapRecountsToDocuments({
       documents,
       recounts: [{ place: { file: DEBT_FILE, index: 1 }, findings: 1 }],
     });
@@ -286,10 +286,43 @@ describe("recounting debt in the documents hone-records holds", () => {
     });
   });
 
+  it.each([
+    {
+      recorded: { ...SECOND, findings: 1, note: "kept" },
+      recount: { findings: 2, held: 1 },
+      written: { ...SECOND, findings: 2, note: "kept", held: 1 },
+    },
+    {
+      recorded: { ...SECOND, findings: 1, held: 1, note: "kept" },
+      recount: { findings: 3, held: 2 },
+      written: { ...SECOND, findings: 3, held: 2, note: "kept" },
+    },
+    {
+      recorded: { ...SECOND, findings: 3, held: 2, note: "kept" },
+      recount: { findings: 1 },
+      written: { ...SECOND, findings: 1, note: "kept" },
+    },
+  ])(
+    "writes $recount over $recorded, dropping held when the count holds no inline exception",
+    ({ recorded, recount, written }) => {
+      const documents = [{ file: DEBT_FILE, document: { version: 2, records: [recorded] } }];
+
+      const recounted = mapRecountsToDocuments({
+        documents,
+        recounts: [{ place: { file: DEBT_FILE, index: 0 }, ...recount }],
+      });
+
+      expect(recounted).toEqual({
+        outcome: "ok",
+        value: [{ file: DEBT_FILE, document: { version: 2, records: [written] } }],
+      });
+    },
+  );
+
   it("writes only the documents that hold a recounted place", () => {
     const documents = [HELD, { file: OTHER_FILE, document: { version: 2, records: [THIRD] } }];
 
-    const recounted = documentsWithRecounted({
+    const recounted = mapRecountsToDocuments({
       documents,
       recounts: [{ place: { file: DEBT_FILE, index: 0 }, findings: 0 }],
     });
@@ -305,7 +338,7 @@ describe("recounting debt in the documents hone-records holds", () => {
   it("refuses to recount an entry it cannot read as fields, naming its place, rather than leave it as it was", () => {
     const documents = [{ file: DEBT_FILE, document: { version: 2, records: [FIRST, "debt"] } }];
 
-    const recounted = documentsWithRecounted({
+    const recounted = mapRecountsToDocuments({
       documents,
       recounts: [{ place: { file: DEBT_FILE, index: 1 }, findings: 1 }],
     });

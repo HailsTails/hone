@@ -1223,31 +1223,79 @@ it.each([
 it.each([
   {
     raisedAt: RECEIPT_LOOP,
+    recorded: 2,
+    landingHeld: undefined,
+    headHeld: 1,
     held: [RECEIPT_LOOP],
     answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
     issues: [],
   },
   {
     raisedAt: RECEIPT_LOOP,
+    recorded: 2,
+    landingHeld: undefined,
+    headHeld: 1,
     held: [RECEIPT_LOOP],
     answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
     issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 4, answered: 4 }],
   },
   {
     raisedAt: RECEIPT_LOOP,
+    recorded: 2,
+    landingHeld: undefined,
+    headHeld: 2,
     held: [RECEIPT_LOOP, RECEIPT_LOOP],
     answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
     issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 3, answered: 3 }],
   },
   {
     raisedAt: ORDER_LOOP,
+    recorded: 2,
+    landingHeld: undefined,
+    headHeld: 1,
     held: [ORDER_LOOP],
     answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
     issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 3, answered: 3 }],
   },
+  {
+    raisedAt: RECEIPT_LOOP,
+    recorded: 1,
+    landingHeld: undefined,
+    headHeld: 1,
+    held: [RECEIPT_LOOP],
+    answered: [RECEIPT_LOOP, RECEIPT_LOOP],
+    issues: [],
+  },
+  {
+    raisedAt: RECEIPT_LOOP,
+    recorded: 1,
+    landingHeld: 1,
+    headHeld: 1,
+    held: [RECEIPT_LOOP],
+    answered: [RECEIPT_LOOP, RECEIPT_LOOP],
+    issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 2, answered: 2 }],
+  },
+  {
+    raisedAt: RECEIPT_LOOP,
+    recorded: 1,
+    landingHeld: undefined,
+    headHeld: 2,
+    held: [RECEIPT_LOOP],
+    answered: [RECEIPT_LOOP, RECEIPT_LOOP],
+    issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 2, answered: 2 }],
+  },
+  {
+    raisedAt: RECEIPT_LOOP,
+    recorded: 1,
+    landingHeld: undefined,
+    headHeld: undefined,
+    held: [RECEIPT_LOOP],
+    answered: [RECEIPT_LOOP, RECEIPT_LOOP],
+    issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 2, answered: 2 }],
+  },
 ])(
-  "passes a count of 2 raised to $answered.length on $raisedAt.file holding $held.length inline exceptions only where the change leaves the file untouched and the raise is exactly what it holds",
-  ({ raisedAt, held, answered, issues }) => {
+  "passes a count of $recorded with held $landingHeld raised to $answered.length with held $headHeld on $raisedAt.file holding $held.length inline exceptions only where the change leaves the file untouched, the landing does not say what it holds, and the raise is exactly what it holds and now says",
+  ({ raisedAt, recorded, landingHeld, headHeld, held, answered, issues }) => {
     const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingRevisionCommit.outcome === "ok");
     const ledger = createRepoPath(LEDGER);
@@ -1260,13 +1308,14 @@ it.each([
     });
     const landing = {
       place: { file: ledger.value, index: 0 },
-      record: { ...UNCOUNTED_DEBT, file: raisedAt.file, findings: 2 },
+      record: { ...UNCOUNTED_DEBT, file: raisedAt.file, findings: recorded, held: landingHeld },
     };
+    const head = { ...landing.record, findings: answered.length, held: headHeld };
 
     const compared = compareDebt({
       ...measuredInput,
       base: { measured: "yes", placements: [landing] },
-      records: [{ ...landing, record: { ...landing.record, findings: answered.length } }],
+      records: [{ ...landing, record: head }],
       findings: [raisedAt, raisedAt],
       totals: [],
       answered: createFindingCounts({ findings: answered }),
@@ -1276,6 +1325,38 @@ it.each([
     expect(compared.issues).toEqual(issues);
   },
 );
+
+it("fails a head record whose count stays but whose held no longer says the inline exceptions it holds", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order: ORDER_LOOP.file,
+    receipt: RECEIPT_LOOP.file,
+    ledger: ledger.value,
+  });
+  const landing = {
+    place: { file: ledger.value, index: 0 },
+    record: { ...UNCOUNTED_DEBT, file: RECEIPT_LOOP.file, findings: 2, held: 1 },
+  };
+  const head = { ...UNCOUNTED_DEBT, file: RECEIPT_LOOP.file, findings: 2 };
+
+  const compared = compareDebt({
+    ...measuredInput,
+    base: { measured: "yes", placements: [landing] },
+    records: [{ ...landing, record: head }],
+    findings: [RECEIPT_LOOP],
+    totals: [],
+    answered: createFindingCounts({ findings: [RECEIPT_LOOP, RECEIPT_LOOP] }),
+    held: createFindingCounts({ findings: [RECEIPT_LOOP] }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 2, answered: 2 },
+  ]);
+});
 
 const LINE_SCOPED = {
   ...ORDER_LOOP,

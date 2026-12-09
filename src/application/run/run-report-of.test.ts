@@ -771,7 +771,7 @@ describe("namedRunReportOf, findings and records", () => {
           debt: debt.record,
           answered: 1,
           inlineExceptions: 0,
-          checks: [{ check: "claimed-type#cast-expressions", answered: 1 }],
+          checks: [{ check: "claimed-type#cast-expressions", answered: 1, inlineExceptions: 0 }],
         },
       ],
       debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),

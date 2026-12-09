@@ -100,6 +100,7 @@ describe("mapReportToPrunableRecords", () => {
           kind: "record",
           record: {
             reason: "over-counted",
+            inlineExceptions: 0,
             place: { file: debtFile.value, index: 0 },
             debt: { ...HELD_DEBT, file: orderFile.value, findings: 3 },
             recorded: 3,
