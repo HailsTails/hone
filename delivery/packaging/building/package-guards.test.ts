@@ -181,7 +181,7 @@ describe("bundledPackageCodeOf", () => {
 describe("deadLinksOf", () => {
   it("accepts links to shipped files and folders, anchors, and absolute URLs", () => {
     const deadLinks = deadLinksOf({
-      files: [
+      pages: [
         {
           path: "README.md",
           text: "[a](ADOPTING.md#2-install) [b](methods/) [c](https://example.com) [d](#runtime)",
@@ -190,6 +190,7 @@ describe("deadLinksOf", () => {
         { path: "methods/README.md", text: "" },
         { path: "rules/CD-1/README.md", text: "[up](../../ADOPTING.md#9-apply)" },
       ],
+      paths: ["README.md", "ADOPTING.md", "methods/README.md", "rules/CD-1/README.md"],
     });
 
     expect(deadLinks).toEqual([]);
@@ -197,11 +198,12 @@ describe("deadLinksOf", () => {
 
   it("names each page link to a file the package does not ship", () => {
     const deadLinks = deadLinksOf({
-      files: [
+      pages: [
         { path: "README.md", text: "[a](tests/test-fixtures/walkthrough/) [b](MIGRATING.md)" },
         { path: "rules/CD-1/README.md", text: "[piece](../../mechanisms/eslint/CD-1/README.md)" },
         { path: "src/hone.js", text: "[not](a-link.md)" },
       ],
+      paths: ["README.md", "rules/CD-1/README.md", "src/hone.js"],
     });
 
     expect(deadLinks).toEqual([
@@ -215,9 +217,21 @@ describe("deadLinksOf", () => {
     const page =
       'Spelt through a computed key, `rows["map"](f)`, or ``calls[0](a)``.\n\n```ts\nconst mapped = rows["map"](f);\n```\n\n~~~\n[guide](missing-guide.md)\n~~~\n\nSee [the walkthrough](walkthrough.md).\n';
 
-    const dead = deadLinksOf({ files: [{ path: "rules/README.md", text: page }] });
+    const dead = deadLinksOf({
+      pages: [{ path: "rules/README.md", text: page }],
+      paths: ["rules/README.md"],
+    });
 
     expect(dead).toEqual(["rules/README.md links to rules/walkthrough.md"]);
+  });
+
+  it("accepts a link to a listed file whose text it was not given", () => {
+    const pages = [{ path: "README.md", text: "[entry](src/hone.ts) [folder](rules/)" }];
+    const paths = ["README.md", "src/hone.ts", "rules/rules/guard-first.md"];
+
+    const dead = deadLinksOf({ pages, paths });
+
+    expect(dead).toEqual([]);
   });
 });
 

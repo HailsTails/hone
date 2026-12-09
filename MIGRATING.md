@@ -18,7 +18,7 @@ Look for each of these and write down what you find:
 | Debt records | repository root | `.constitution-carve-outs/cd-<id>.json` |
 | Structural records | repository root | `.constitution-authorised-locations/cd-<id>.json` |
 | Hand-written linter rules | `biome.json`, `eslint.config.*`, `.oxlintrc.json` | `noExplicitAny`, `@typescript-eslint/no-explicit-any`, `typescript/no-explicit-any` |
-| Compiler flags | every `tsconfig*.json` | the seven strict flags behind [Strictness weakened](rules/typescript/symptoms.md#strictness-weakened) |
+| Compiler flags | every `tsconfig*.json` | the seven strict flags behind [Strictness weakened](rules/typescript/symptoms/strictness-weakened.md) |
 | Scripts and hooks | `package.json` scripts, CI workflow, pre-push hook | `bun .cursor/tools/rin-harness-constitution-audit.ts`, `rin-harness-carve-out-decay.ts`, `rin-harness-hermetic-git-guard.ts` |
 | Agent instructions | `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`, an adoption record | "read the selected discipline files before editing" |
 
@@ -26,7 +26,7 @@ The chosen disciplines are the `cd-NNN-*.md` files that were copied (the old qui
 
 An old rule that a record file names but whose rule file was not copied is expected: select it in step 2 like the others. Stop and ask the human only if [Every numbered discipline](rules/numbers.md#every-numbered-discipline) has no row for it.
 
-Old code often holds `any` ([Untyped value](rules/typescript/symptoms.md#untyped-value)) the old route never checked. Hone flags it in step 3; it is new debt, so fix it or record it only after the human approves (step 3), and any further `any` still fails.
+Old code often holds `any` ([Untyped value](rules/typescript/symptoms/untyped-value.md)) the old route never checked. Hone flags it in step 3; it is new debt, so fix it or record it only after the human approves (step 3), and any further `any` still fails.
 
 ## 2. Install Hone and select the clauses
 
@@ -36,7 +36,7 @@ Map each chosen discipline to its clauses with this table. A discipline is adopt
 
 Find each old rule's number in [Every numbered discipline](rules/numbers.md#every-numbered-discipline), the one page that maps old numbers to names, and select every mechanical clause its row lists, each with a mechanism its check page lists. Four kinds of row need more:
 
-- The compiler strictness discipline ([Strictness weakened](rules/typescript/symptoms.md#strictness-weakened)): select all seven of its clauses through `audit`, then move the flags out of `tsconfig.json` (step 4).
+- The compiler strictness discipline ([Strictness weakened](rules/typescript/symptoms/strictness-weakened.md)): select all seven of its clauses through `audit`, then move the flags out of `tsconfig.json` (step 4).
 - The debt decay discipline (touching a carved-out file revokes its carve-out): nothing to select. [Forfeiture](rules/records.md#debt) applies to every file carve-out once the check runs with a base, from `--target` or `--base-revision`.
 - A row whose clauses say "see" another discipline: select that discipline's clauses.
 - An old rule with no row: it is not in Hone; keep its current handling.
@@ -66,7 +66,7 @@ Do step 2a first. Then run the check once with no exceptions file, to see what H
 npm run --silent hone:check
 ```
 
-Findings of the strict-flag checks ([Strictness weakened](rules/typescript/symptoms.md#strictness-weakened)) on `tsconfig.json` are fixed in step 4, not recorded. Then write `discipline-exceptions.json` from the old records, using the format in [README.md](README.md#hone-records):
+Findings of the strict-flag checks ([Strictness weakened](rules/typescript/symptoms/strictness-weakened.md)) on `tsconfig.json` are fixed in step 4, not recorded. Then write `discipline-exceptions.json` from the old records, using the format in [README.md](README.md#hone-records):
 
 An old record file is a JSON array of entries, each listing one or more files:
 
@@ -122,7 +122,7 @@ The ESLint projection from step 2 now carries every `eslint` clause. Remove only
 - `biome.json`: remove `suspicious.noExplicitAny` and `suspicious.noImplicitAnyLet`. If nothing else in the file was added for the trial, remove the file, the `@biomejs/biome` dev dependency the old quick start installed and the `package.json` script that ran `biome lint` (step 6 replaces it); otherwise keep it for its other rules.
 - `eslint.config.*`: remove `@typescript-eslint/no-explicit-any` (and any other rule the old route added for a CD), and spread the projection last as [ADOPTING.md](ADOPTING.md#4a-set-up-eslint-for-eslint-checks) shows.
 - `.oxlintrc.json`: remove `typescript/no-explicit-any`; remove the file if it held nothing else.
-- Compiler strictness ([Strictness weakened](rules/typescript/symptoms.md#strictness-weakened)): Hone flags any of the seven strict flags written in a file named `tsconfig.json`, even when it is `true`, because the flags must be inherited, never set per project. Move them from every `tsconfig.json` into one shared base file with another name, for example `tsconfig.base.json`, and make each `tsconfig.json` extend it (`"extends": "./tsconfig.base.json"`). Keep every other compiler option where it is. Then run the repository's own typecheck, which must still pass.
+- Compiler strictness ([Strictness weakened](rules/typescript/symptoms/strictness-weakened.md)): Hone flags any of the seven strict flags written in a file named `tsconfig.json`, even when it is `true`, because the flags must be inherited, never set per project. Move them from every `tsconfig.json` into one shared base file with another name, for example `tsconfig.base.json`, and make each `tsconfig.json` extend it (`"extends": "./tsconfig.base.json"`). Keep every other compiler option where it is. Then run the repository's own typecheck, which must still pass.
 
 Then re-run `hone:project` and the check. With any `file-carve-out` recorded, pass `--base-revision`: without it Hone cannot tell whether a carved file was touched, reports `forfeiture-unmeasured` and fails. Locally, `HEAD` measures what is already committed:
 
@@ -193,14 +193,14 @@ Stop and ask the human if anything outside the old trial uses the copied tools o
 | What is installed | rule text only; checks were the repository's own linters, plus an optional copied tools tree | one package that runs every selected check |
 | Selection | whole CD files, read by an agent; a check ran only if wired by hand | clauses in `disciplines.json`; every mechanical clause of an adopted discipline must be selected |
 | First-adoption debt | inherited debt could be recorded without a why-chain | imported with `provenance` and no `whyChain`, accepted only while unchanged since `--base-revision`; a `file-carve-out` is debt and needs only its clause and file; a new or edited `authorised-location` or `clause-wide-carve-out` needs a causal five-step `whyChain` ([contract](docs/why-chain-contract.md)) |
-| `any` ([Untyped value](rules/typescript/symptoms.md#untyped-value)) | no exemptions | exempted like every other discipline, so existing `any` debt can be recorded |
+| `any` ([Untyped value](rules/typescript/symptoms/untyped-value.md)) | no exemptions | exempted like every other discipline, so existing `any` debt can be recorded |
 | Strict compiler flags | merged into the shared `compilerOptions`, wherever they were | set only in a base file not named `tsconfig.json`; any of the seven in a `tsconfig.json` is a finding |
 | Running with debt | the decay check needed a base ref | every run with a file carve-out needs a base, from `--target` or `--base-revision`, unless it sets forfeiture `elsewhere`; every run with imported or legacy-chain records needs one either way |
 | Debt decay ([forfeiture](rules/records.md#debt)) | optional `rin-harness-carve-out-decay.ts` run | built into every check run with a base, from `--target` or `--base-revision` |
 | Stale and unrecorded exceptions | not checked | fail the run, including linter ignores, `eslint-disable` comments and `@ts-expect-error`, `@ts-ignore` and `@ts-nocheck` directives with no record; an inline disable or directive is held by a file record on its clause and file, never by a clause-wide carve-out, and a lint-script option that weakens the run cannot be recorded at all |
 | Path matching | old tools matched records by path suffix | exact repository paths |
 | Linter | Biome, ESLint or oxlint for explicit `any` only | ESLint through the generated projection, or Oxlint for supported checks |
-| Exhaustive switch ([Default on a closed union](rules/typescript/symptoms.md#default-on-a-closed-union)) | typed ESLint `switch-exhaustiveness-check` suggested | the audit's `switch-defaults` clause only; type-aware linting is not supported |
+| Exhaustive switch ([Default on a closed union](rules/typescript/symptoms/default-on-a-closed-union.md)) | typed ESLint `switch-exhaustiveness-check` suggested | the audit's `switch-defaults` clause only; type-aware linting is not supported |
 | Judgement rules | read by an agent on request | each rule item names its review lenses, methods in `methods/lenses/`; ADOPTING step 9 is the procedure |
 
 ## 8. Moving to causal why-chains
@@ -221,7 +221,7 @@ The copy is an older release, so the package checks more than it did. Read these
 - [Section 8](#8-moving-to-causal-why-chains), if any exception's `whyChain` has no `rootCheck` and no `readback`: give every check a base revision first.
 - [Section 10](#10-moving-from-the-discipline-core-names-to-hone) step 4: rule ids written by hand, such as in an `eslint-disable` comment, change from `discipline/...` to `hone/...`.
 - [Section 14](#14-moving-to-recorded-inline-exceptions): each `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck` and `eslint-disable` is listed under `unrecorded` until it is removed or a file record holds it.
-- [Section 15](#15-adopting-the-non-null-assertions-clause), if any clause of the cast discipline ([Claimed type](rules/typescript/symptoms.md#claimed-type)) is selected: it has a new clause to list.
+- [Section 15](#15-adopting-the-non-null-assertions-clause), if any clause of the cast discipline ([Claimed type](rules/typescript/symptoms/claimed-type.md)) is selected: it has a new clause to list.
 - [Step 2a](#2a-carry-over-the-old-routes-settings), if the repository also ran rin's walker or another tool with settings of its own.
 
 To move:
@@ -251,7 +251,7 @@ Before `0.1.0-pre.1` the tool was called discipline core, with provisional names
 | command `discipline-core-project --repo .` | `hone project --repo .` |
 | scripts `discipline:check`, `discipline:project` | scripts `hone:check`, `hone:project` |
 | source entries `core/check/check-command.ts`, `core/check/project-command.ts` | `core/check/tool-command.ts check`, `core/check/tool-command.ts project` |
-| ESLint rule ids `discipline/<rule>` ([Authored class or this](rules/typescript/symptoms.md#authored-class-or-this)) | `hone/<rule>` |
+| ESLint rule ids `discipline/<rule>` ([Authored class or this](rules/typescript/symptoms/authored-class-or-this.md)) | `hone/<rule>` |
 | ESLint rule ids `discipline-cd<N>/<rule>` | `hone-cd<N>/<rule>` |
 | reserved ESLint namespace `discipline-core` (projection block names, `discipline-core/inline-config`) | `hone-core` (`hone-core/piece/...`, `hone-core/inline-config`) |
 | rule pages under `node_modules/discipline-core/rules/` | `node_modules/@hailstails/hone/rules/` |

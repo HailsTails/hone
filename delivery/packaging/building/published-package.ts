@@ -480,7 +480,10 @@ const linkedFiles = (request: {
 }): Built<readonly OutputFile[]> => {
   const linked = failedOnProblems({
     label: "a shipped page links to a file the package does not ship",
-    problems: deadLinksOf({ files: request.files }),
+    problems: deadLinksOf({
+      pages: request.files,
+      paths: request.files.map((file) => file.path),
+    }),
   });
   if (linked.outcome === "failed") {
     return linked;

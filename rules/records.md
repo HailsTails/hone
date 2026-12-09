@@ -10,7 +10,7 @@ Hone has four record kinds.
 
 ### Authorised location
 
-- **Answers:** A symptom whose correct use a case makes right at one place. Each symptom's correct uses are on [the symptoms page](typescript/symptoms.md).
+- **Answers:** A symptom whose correct use a case makes right at one place. Each symptom's correct uses are on [its page](typescript/symptoms/).
 - **States:** The symptom and check; the site; where the correct use binds an outside party, that party; the case that makes it correct here and the rule or principle that case owes; a why-chain whose root, if it changed, would remove the need; an owner. It is refused on a symptom with no authorised-location correct use. Otherwise what it lacks is [noted](#what-is-noted-never-refused), and a note changes no verdict. A why that only restates the symptom is [refused](#what-is-refused).
 - **Scope:** One check of one symptom in one file.
 - **Stale or paid when:** Stale when the symptom is no longer at the site. A vendored edit is also re-tested when the vendored version moves. A person removes it.
@@ -102,7 +102,7 @@ An authorised location answers a check that is wrong at that place, so the form 
 
 ## Which kind answers which method
 
-Which kind answers each symptom is on [the symptoms page](typescript/symptoms.md), as that symptom's correct uses.
+Which kind answers each symptom is on [that symptom's page](typescript/symptoms/), as its correct uses.
 
 | Method | Kind |
 |---|---|

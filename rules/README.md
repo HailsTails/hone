@@ -4,7 +4,7 @@ A finding names a symptom. Read it along the chain:
 
 **symptom → case → why → reason to change**
 
-A [symptom](typescript/symptoms.md) is what was seen in the code. It points at the [cases](cases.md) it may indicate: what the code was trying to do. Each case owes one or more whys, its [principles](principles.md), and each principle names its reason to change. The [rules](rules.md) under a principle say what must hold, and the [recipes](typescript/recipes.md) are the known methods that make a rule hold.
+A [symptom](typescript/symptoms/) is what was seen in the code. It points at the [cases](cases/) it may indicate: what the code was trying to do. Each case owes one or more whys, its [principles](principles/), and each principle names its reason to change. The [rules](rules/) under a principle say what must hold, and the [recipes](typescript/recipes/) are the known methods that make a rule hold.
 
 ## Why these rules are strict
 
@@ -16,19 +16,19 @@ So no principle or rule leaves a trade-off or a judgement call to the reader. It
 
 | Kind | What it is | Industry name |
 |---|---|---|
-| [Principle](principles.md) | A why. What it protects and its reason to change. | Rationale |
-| [Case](cases.md) | What the code is trying to do ("this needs the current time"). Where the why is owed. | Problem in context |
-| [Rule](rules.md) | What must hold. Carries no exceptions. | Requirement |
-| [Recipe](typescript/recipes.md) | A known method that makes a rule hold, with the reason it was chosen. "It's as binding as it's reasoning. The proof of burden is on the deviation to show that the reason it was chosen no longer holds." | Acceptable means of compliance; pattern |
-| [Symptom](typescript/symptoms.md) | Something seen in code. Suspect by default. May point at several rules. | Code smell |
-| [Check](typescript/checks.md) | How a symptom is found. Imperfect by design. | Enforcement; fitness function |
+| [Principle](principles/) | A why. What it protects and its reason to change. | Rationale |
+| [Case](cases/) | What the code is trying to do ("this needs the current time"). Where the why is owed. | Problem in context |
+| [Rule](rules/) | What must hold. Carries no exceptions. | Requirement |
+| [Recipe](typescript/recipes/) | A known method that makes a rule hold, with the reason it was chosen. "It's as binding as it's reasoning. The proof of burden is on the deviation to show that the reason it was chosen no longer holds." | Acceptable means of compliance; pattern |
+| [Symptom](typescript/symptoms/) | Something seen in code. Suspect by default. May point at several rules. | Code smell |
+| [Check](typescript/symptoms/) | How a symptom is found. Imperfect by design. | Enforcement; fitness function |
 | [Record](records.md) | A thought-through use, known debt, or a design decision. | Deviation record; ADR |
 
 "Reasons to change" is not on the list. It is the test used to place a boundary and to decide whether two things are one.
 
 ## The language boundary
 
-Principles, cases and rules are cross-language. Recipes, symptoms and checks are written for one language; TypeScript is the one today, under [typescript](typescript/symptoms.md).
+Principles, cases and rules are cross-language. Recipes, symptoms and checks are written for one language; TypeScript is the one today, under [typescript](typescript/symptoms/).
 
 Two tests for a rule:
 1. It names no language feature. If it only makes sense because of a quirk of the language, it is a symptom or a recipe for that language.
@@ -52,14 +52,14 @@ Rules, principles, cases, recipes, symptoms and checks use hyphenated names. Eac
 
 | Page | What it holds |
 |---|---|
-| [principles.md](principles.md) | The principles, each with what must hold, what it protects, its reason to change and where a breach sits |
-| [cases.md](cases.md) | The cases under each principle, the whys each owes, and what to do |
-| [rules.md](rules.md) | The named rules |
+| [principles](principles/) | The principles, each with what must hold, what it protects, its reason to change and where a breach sits |
+| [cases](cases/) | The cases under each principle, the whys each owes, and what to do |
+| [rules](rules/) | The named rules |
 | [records.md](records.md) | The record kinds and their formats |
 | [sources.md](sources.md) | The sources behind each principle, rule, recipe and record kind |
-| [typescript/recipes.md](typescript/recipes.md) | The recipes for TypeScript |
-| [typescript/symptoms.md](typescript/symptoms.md) | The symptoms in TypeScript, and how near today's checks come |
-| [typescript/checks.md](typescript/checks.md) | Each check, its margin and its settings |
+| [typescript/recipes](typescript/recipes/) | The recipes for TypeScript |
+| [typescript/symptoms](typescript/symptoms/) | The symptoms in TypeScript, and how near today's checks come |
+| [typescript/symptoms/&lt;symptom&gt;/](typescript/symptoms/) | Each check, its margin and its settings |
 | [numbers.md](numbers.md) | The version 1 crosswalk |
 
 ## Selecting checks
@@ -74,7 +74,7 @@ A principle is a why: what it protects and its reason to change. Each is stated 
 
 The principles hold in combination, not one at a time. "The principles are not to hold my rulings on their own but in combination."
 
-Principles name no language, tool or library. [Cases](cases.md) say what to do for each thing code is trying to do, and [rules](rules.md) say what must hold under each principle.
+Principles name no language, tool or library. [Cases](cases/) say what to do for each thing code is trying to do, and [rules](rules/) say what must hold under each principle.
 
 ## Not principles
 
@@ -105,7 +105,7 @@ No rule. The principle, now covering data and failures, plus One reason per modu
 
 A case is what the code is trying to do. It is where the why is owed. A case may owe more than one why. "Owes" lists principles by short name; the first one decides what to do.
 
-Short names: Tests ([Tests are ours](principles.md#tests-are-ours)), One place ([One place decides](principles.md#one-place-decides)), Effects ([No hidden effects](principles.md#no-hidden-effects)), Boundary ([External behaviour sits at a boundary](principles.md#external-behaviour-sits-at-a-boundary)), Leak ([No leak across a boundary](principles.md#no-leak-across-a-boundary)), Checker ([The type checker proves it](principles.md#the-type-checker-proves-it)), Language ([Our code reads in the common language](principles.md#our-code-reads-in-the-common-language)), Outside risk ([Outside risk is carried on purpose](principles.md#outside-risk-is-carried-on-purpose)).
+Short names: Tests ([Tests are ours](principles/tests-are-ours.md)), One place ([One place decides](principles/one-place-decides.md)), Effects ([No hidden effects](principles/no-hidden-effects.md)), Boundary ([External behaviour sits at a boundary](principles/external-behaviour-sits-at-a-boundary.md)), Leak ([No leak across a boundary](principles/no-leak-across-a-boundary.md)), Checker ([The type checker proves it](principles/the-type-checker-proves-it.md)), Language ([Our code reads in the common language](principles/our-code-reads-in-the-common-language.md)), Outside risk ([Outside risk is carried on purpose](principles/outside-risk-is-carried-on-purpose.md)).
 
 Cases name no language, tool or library.
 
@@ -157,7 +157,7 @@ Outside dependency: what was called a package. An internal package is our own co
 
 ## Recipes
 
-A recipe is a known method that makes a [rule](rules.md) hold, with the reason it was chosen. Recipes name the tool, the feature and the method. Rules stay as they are.
+A recipe is a known method that makes a [rule](rules/) hold, with the reason it was chosen. Recipes name the tool, the feature and the method. Rules stay as they are.
 
 A recipe is "as binding as it's reasoning. The proof of burden is on the deviation to show that the reason it was chosen no longer holds."
 
@@ -181,7 +181,7 @@ The principle decides.
 
 ## Recipes: Shipped risk declared
 
-Proposed, not accepted: the rule, its case [Ships code for others](cases.md#proposed-cases), and this recipe.
+Proposed, not accepted: the rule, its case [Ships code for others](cases/), and this recipe.
 
 ## Symptoms
 
@@ -202,7 +202,7 @@ Where the thing seen is correct use, a [record](records.md) covers it. The recor
 - **history:** needs the change history;
 - **person:** only a person sees it.
 
-**Check today** is how near today's checks come, from the [checks page](typescript/checks.md): reuse, partial, review (only review covers it), new (nothing covers it), or only review (a person sees it).
+**Check today** is how near today's checks come, from each [check's page](typescript/symptoms/): reuse, partial, review (only review covers it), new (nothing covers it), or only review (a person sees it).
 
 Outside dependency: what was called a package. An internal package is our own code.
 
@@ -212,13 +212,13 @@ Outside dependency: what was called a package. An internal package is our own co
 
 ## Checks
 
-A check is how a [symptom](typescript/symptoms.md) is found. It is imperfect by design. "We aim for a check to find that. But we assess ways to narrow the margin of error and start with the 80/20 rule and reuse what we have where it is sufficient for first cut of mechanical ways to check what we are looking for."
+A check is how a [symptom](typescript/symptoms/) is found. It is imperfect by design. "We aim for a check to find that. But we assess ways to narrow the margin of error and start with the 80/20 rule and reuse what we have where it is sufficient for first cut of mechanical ways to check what we are looking for."
 
 So the symptom states exactly what is seen; a check aims at it and states its margin: what it flags that is not the symptom, and what it misses. An existing check that is sufficient for a first cut is reused.
 
 Correct use at an authorised location is never margin: "it flagging the one allowed location is not a fault. It's what authorised locations are for".
 
-Use `<symptom>#<check>` for a Hone check and `<ruleSet>/<symptom>#<check>` for a team check. The [checks page](typescript/checks.md) lists Hone's addresses.
+Use `<symptom>#<check>` for a Hone check and `<ruleSet>/<symptom>#<check>` for a team check. [Hone's check pages](typescript/symptoms/) are named by those addresses.
 
 Outside dependency: what was called a package. An internal package is our own code. Telling an outside dependency from an internal package needs the workspace layout, which is files and config Hone can read.
 

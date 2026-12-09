@@ -52,7 +52,7 @@ const listEntryFiles = (
     ? { outcome: "ok", value: [request.entry.name] }
     : listFolderFiles({ ...request, folder: request.entry.name });
 
-export const listSourceFiles = (request: SourceTree): Result<readonly string[], string> => {
+export const listRepositoryFiles = (request: SourceTree): Result<readonly string[], string> => {
   const root = request.directory.list({ path: request.repoRoot });
   if (root.outcome === "failed") {
     return { outcome: "failed", error: `${root.error.path}: ${root.error.detail}` };
@@ -64,11 +64,17 @@ export const listSourceFiles = (request: SourceTree): Result<readonly string[], 
   });
   return files.outcome === "failed"
     ? files
+    : { outcome: "ok", value: files.value.filter((file) => !UNREAD_PATH.test(file)) };
+};
+
+export const listSourceFiles = (request: SourceTree): Result<readonly string[], string> => {
+  const files = listRepositoryFiles(request);
+  return files.outcome === "failed"
+    ? files
     : {
         outcome: "ok",
         value: files.value.filter(
-          (file) =>
-            SOURCE_FILE.test(file) && !UNREAD_PATH.test(file) && !PROJECTED_FILES.includes(file),
+          (file) => SOURCE_FILE.test(file) && !PROJECTED_FILES.includes(file),
         ),
       };
 };
