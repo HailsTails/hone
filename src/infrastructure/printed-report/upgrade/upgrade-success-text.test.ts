@@ -9,7 +9,7 @@ import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { upgradeSuccessOutcomeOf } from "./upgrade-success-text.ts";
+import { mapCarriedToUpgradeOutcome } from "./upgrade-success-text.ts";
 
 const REPO = "/repo";
 
@@ -31,7 +31,7 @@ const LOOP_KEYWORD_LOOPS: Check = {
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
-describe("upgradeSuccessOutcomeOf", () => {
+describe("mapCarriedToUpgradeOutcome", () => {
   it("lists what was written, rewritten and removed, relative to the repository, then each record line, counting the records written", () => {
     const roots = everyOk({
       entries: [
@@ -45,7 +45,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     assert(roots.outcome === "ok");
     const [repo, recordsFile, disciplinesJson, exceptions] = roots.value;
 
-    const outcome = upgradeSuccessOutcomeOf({
+    const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo,
       path: PATH,
       carried: {
@@ -99,7 +99,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
-    const outcome = upgradeSuccessOutcomeOf({
+    const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
       path: PATH,
       carried: {
@@ -144,7 +144,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
-    const outcome = upgradeSuccessOutcomeOf({
+    const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
       path: PATH,
       carried: {
@@ -195,7 +195,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
-    const outcome = upgradeSuccessOutcomeOf({
+    const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
       path: PATH,
       carried: {
@@ -241,7 +241,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
-    const outcome = upgradeSuccessOutcomeOf({
+    const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
       path: PATH,
       carried: {
@@ -297,7 +297,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
-    const outcome = upgradeSuccessOutcomeOf({
+    const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
       path: PATH,
       carried: {
@@ -355,7 +355,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     assert(roots.outcome === "ok");
     const [repo, disciplinesJson] = roots.value;
 
-    const outcome = upgradeSuccessOutcomeOf({
+    const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo,
       path: PATH,
       carried: {
@@ -396,7 +396,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
-    const outcome = upgradeSuccessOutcomeOf({
+    const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
       path: PATH,
       carried: {
@@ -419,7 +419,7 @@ describe("upgradeSuccessOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote acme/rules/version-one-names.json\nwrote hone.config.json\nkeep acme/rules/version-one-names.json until your main branch is upgraded from version 1, then you can delete it: until then the check judges carried records by it\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: "upgraded from version 1\nwrote acme/rules/version-one-names.json\nwrote hone.config.json\nkeep acme/rules/version-one-names.json until the upgrade is on your main branch, then you can delete it: until then the check judges carried records by it\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
     });
   });
 
@@ -431,7 +431,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     assert(roots.outcome === "ok");
     const [repo, disciplinesJson] = roots.value;
 
-    const upgradeSuccessOutcome = upgradeSuccessOutcomeOf({
+    const upgradeSuccessOutcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo,
       path: PATH,
       carried: {
@@ -466,7 +466,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     assert(roots.outcome === "ok");
     const [repo, disciplinesJson] = roots.value;
 
-    const outcome = upgradeSuccessOutcomeOf({
+    const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo,
       path: PATH,
       carried: {
@@ -509,7 +509,7 @@ describe("upgradeSuccessOutcomeOf", () => {
     assert(roots.outcome === "ok");
     const [repo, disciplinesJson] = roots.value;
 
-    const upgradeSuccessOutcome = upgradeSuccessOutcomeOf({
+    const upgradeSuccessOutcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo,
       path: PATH,
       carried: {

@@ -732,7 +732,7 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
         { kind: "exact", text: "carried scratch-file#scratch-files legacy.scratch.md" },
         {
           kind: "exact",
-          text: "keep tools/disciplines/acme/rules/version-one-names.json until your main branch is upgraded from version 1, then you can delete it: until then the check judges carried records by it",
+          text: "keep tools/disciplines/acme/rules/version-one-names.json until the upgrade is on your main branch, then you can delete it: until then the check judges carried records by it",
         },
         { kind: "exact", text: "acme/scratch-file#scratch-files recorded notes.scratch.md" },
         { kind: "exact", text: "acme/direct-console#console-calls recorded src/start-banner.ts" },

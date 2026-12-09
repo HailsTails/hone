@@ -15,9 +15,9 @@ import {
 } from "../records/record-command-lines.ts";
 import { recordSubjectText } from "../records/record-lines.ts";
 
-export const ALREADY_ON_VERSION_TWO: CommandOutcome = {
+export const NO_VERSION_ONE_FILES: CommandOutcome = {
   code: 0,
-  text: "already upgraded from version 1; nothing to upgrade\n",
+  text: "no version 1 files; nothing to upgrade\n",
 };
 
 export const LAYERS_LIST_WRITTEN: CommandOutcome = {
@@ -90,10 +90,10 @@ const createNamesLines = (request: { readonly written: readonly RepoPath[] }): r
     .filter((file) => `/${file}`.endsWith(NAMES_FILE_END))
     .map(
       (file) =>
-        `keep ${file} until your main branch is upgraded from version 1, then you can delete it: until then the check judges carried records by it`,
+        `keep ${file} until the upgrade is on your main branch, then you can delete it: until then the check judges carried records by it`,
     );
 
-export const upgradeSuccessOutcomeOf = (request: {
+export const mapCarriedToUpgradeOutcome = (request: {
   readonly carried: UpgradeCarriedOver;
   readonly repoRoot: AbsolutePath;
   readonly path: Pick<PathPort, "relative">;

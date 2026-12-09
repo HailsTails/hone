@@ -698,7 +698,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
 });
 
 describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
-  it("says the repository is already on version 2 and writes nothing when asked to upgrade", async () => {
+  it("says the repository holds no version 1 files and writes nothing when asked to upgrade", async () => {
     assert(INSTALLED_PORTS.outcome === "ok");
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
     const write = vi.fn<FileTextPort["write"]>();
@@ -724,7 +724,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
 
     expect([outputOf({ process: processPort }), write.mock.calls]).toEqual([
       {
-        writes: [[{ text: "already upgraded from version 1; nothing to upgrade\n" }]],
+        writes: [[{ text: "no version 1 files; nothing to upgrade\n" }]],
         exits: [[{ code: 0 }]],
       },
       [],

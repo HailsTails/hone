@@ -101,7 +101,7 @@ const folderTextOf = (request: { readonly folder: string }): string =>
 const folderOf = (request: { readonly file: RepoPath }): string =>
   request.file.slice(0, Math.max(request.file.lastIndexOf("/"), 0));
 
-const oracleLineOf = (request: { readonly failure: OracleFailure }): string => {
+const mapOracleFailureToLine = (request: { readonly failure: OracleFailure }): string => {
   const { failure } = request;
   switch (failure.kind) {
     case "version-one-run-failed":
@@ -118,7 +118,7 @@ const oracleLineOf = (request: { readonly failure: OracleFailure }): string => {
 const specifierOf = (request: { readonly projection: string }): string =>
   `./${request.projection.slice(request.projection.lastIndexOf("/") + 1)}`;
 
-const configLineOf = (request: { readonly refusal: ConfigImportRefusal }): string => {
+const mapConfigRefusalToLine = (request: { readonly refusal: ConfigImportRefusal }): string => {
   const { refusal } = request;
   switch (refusal.kind) {
     case "no-projection-import":
@@ -130,12 +130,12 @@ const configLineOf = (request: { readonly refusal: ConfigImportRefusal }): strin
   }
 };
 
-const projectionFailureLineOf = (request: { readonly failure: RunLoadFailure }): string => {
+const mapProjectionFailureToLine = (request: { readonly failure: RunLoadFailure }): string => {
   const line = runLoadFailureLine({ failure: request.failure, upgradeCommand: undefined });
   return `this version's projection could not be made (${line}). Fix what it names, then run the upgrade again.`;
 };
 
-const pairingLineOf = (request: { readonly refusal: PairingRefusal }): string => {
+const mapPairingRefusalToLine = (request: { readonly refusal: PairingRefusal }): string => {
   const { refusal } = request;
   switch (refusal.kind) {
     case "version-one-projection-unpaired":
@@ -152,7 +152,7 @@ const DEFINITION_LISTINGS: Readonly<Record<TeamDefinitionKind, string>> = {
   symptom: "symptoms",
 };
 
-const teamNameMissingLineOf = (request: { readonly missing: TeamNameMissing }): string => {
+const mapTeamNameMissingToLine = (request: { readonly missing: TeamNameMissing }): string => {
   const { missing } = request;
   switch (missing.missing) {
     case "clause":
@@ -164,7 +164,7 @@ const teamNameMissingLineOf = (request: { readonly missing: TeamNameMissing }): 
   }
 };
 
-const pieceFolderSplitLineOf = (request: {
+const mapPieceFolderSplitToLine = (request: {
   readonly folder: RepoPath;
   readonly split: PieceFolderSplitFault;
 }): string => {
@@ -179,7 +179,7 @@ const pieceFolderSplitLineOf = (request: {
   }
 };
 
-const planLinesOf = (request: { readonly refusal: PlanRefusal }): readonly string[] => {
+const mapPlanRefusalToLines = (request: { readonly refusal: PlanRefusal }): readonly string[] => {
   const { refusal } = request;
   switch (refusal.kind) {
     case "carve-out-unanswered":
@@ -191,9 +191,9 @@ const planLinesOf = (request: { readonly refusal: PlanRefusal }): readonly strin
         `the authorised location for ${refusal.clause} in ${refusal.file} was given no answer. ${FAULT_IN_HONE}`,
       ];
     case "projection-failed":
-      return [projectionFailureLineOf({ failure: refusal.failure })];
+      return [mapProjectionFailureToLine({ failure: refusal.failure })];
     case "projections-unpaired":
-      return [pairingLineOf({ refusal: refusal.refusal })];
+      return [mapPairingRefusalToLine({ refusal: refusal.refusal })];
     case "team-config-refused":
       return teamConfigLinesOf({ refusal: refusal.refusal });
     case "slice-left-in-place":
@@ -204,11 +204,11 @@ const planLinesOf = (request: { readonly refusal: PlanRefusal }): readonly strin
     case "team-names-missing":
       return [
         "this version's layout needs names and definitions your team has not written, and these are judgements your team makes, so the upgrade does not write them:",
-        ...refusal.missing.map((missing) => `  ${teamNameMissingLineOf({ missing })}`),
+        ...refusal.missing.map((missing) => `  ${mapTeamNameMissingToLine({ missing })}`),
         `Write each in the names file, with the facts docs/extending.md gives each kind, then run the upgrade again.`,
       ];
     case "piece-folder-unsplittable":
-      return [pieceFolderSplitLineOf({ folder: refusal.folder, split: refusal.split })];
+      return [mapPieceFolderSplitToLine({ folder: refusal.folder, split: refusal.split })];
     case "rule-set-path-unplaceable":
       return [
         `the upgrade would write ${refusal.path}, which is not a path inside the repository. ${FAULT_IN_HONE}`,
@@ -221,7 +221,7 @@ const planLinesOf = (request: { readonly refusal: PlanRefusal }): readonly strin
         FAULT_IN_HONE,
       ];
     case "config-import-refused":
-      return [configLineOf({ refusal: refusal.refusal })];
+      return [mapConfigRefusalToLine({ refusal: refusal.refusal })];
   }
 };
 
@@ -302,7 +302,7 @@ const blockOfDirectives = <Directive>(request: DirectiveBlock<Directive>): reado
     ? []
     : [request.header, ...request.directives.map(request.lineOf), request.action];
 
-const directiveLinesOf = (request: {
+const mapDirectivesToLines = (request: {
   readonly directives: readonly MisnamedRuleId[];
 }): readonly string[] => [
   ...blockOfDirectives({
@@ -387,9 +387,9 @@ const mapVersionOneRunRefusalToLines = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "oracle-failed":
-      return [oracleLineOf({ failure: failure.failure })];
+      return [mapOracleFailureToLine({ failure: failure.failure })];
     case "plan-refused":
-      return planLinesOf({ refusal: failure.refusal });
+      return mapPlanRefusalToLines({ refusal: failure.refusal });
     case "version-one-run-failed":
       return [
         `version 1's run failed (${failure.failure.detail}). Fix what it names, then run the upgrade again.`,
@@ -411,7 +411,7 @@ const mapVersionTwoRefusalToLines = (request: {
     case "version-two-run-failed":
       return [`this version's run failed (${failure.failure.detail}). ${FAULT_IN_HONE}`];
     case "directives-name-no-check":
-      return directiveLinesOf({ directives: failure.directives });
+      return mapDirectivesToLines({ directives: failure.directives });
     case "record-command-failed":
       return mapCommandRunFailureToLines({ command: failure.command, failure: failure.failure });
     case "check-failed":

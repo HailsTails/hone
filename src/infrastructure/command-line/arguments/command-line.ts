@@ -303,7 +303,7 @@ export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>
       "move a version 1 repository to this version: write hone.config.json, the hone-records folder and the projection, check that this version reports what version 1 reported, then remove the version 1 files",
     options: [VERSION_ONE_REPO_OPTION],
     exits: [
-      { code: 0, meaning: "the repository was upgraded, or was already upgraded from version 1" },
+      { code: 0, meaning: "the repository was upgraded, or holds no version 1 files" },
       {
         code: 1,
         meaning:
