@@ -12,9 +12,20 @@ const loadedParse = await loadParsePort({
 
 describe("mapNodeToModuleMock", () => {
   it.each([
-    { text: 'vi.mock("node:fs");', mocked: 'vi.mock("node:fs")' },
-    { text: 'vi.mock("./order.ts", () => ({}));', mocked: 'vi.mock("./order.ts", () => ({}))' },
-  ])("reads $text as mocking $mocked", ({ text, mocked }) => {
+    { receiver: "vi", text: 'vi.mock("node:fs");', mocked: 'vi.mock("node:fs")' },
+    {
+      receiver: "vi",
+      text: 'vi.mock("./order.ts", () => ({}));',
+      mocked: 'vi.mock("./order.ts", () => ({}))',
+    },
+    { receiver: "jest", text: 'jest.mock("./store");', mocked: 'jest.mock("./store")' },
+    { receiver: "jest", text: 'jest.doMock("./store");', mocked: 'jest.doMock("./store")' },
+    {
+      receiver: "jest",
+      text: 'jest.unstable_mockModule("./store", () => ({}));',
+      mocked: 'jest.unstable_mockModule("./store", () => ({}))',
+    },
+  ] as const)("$receiver reads $text as mocking $mocked", ({ receiver, text, mocked }) => {
     assert(loadedParse.outcome === "ok");
     const { syntaxApi } = loadedParse.value;
     const source = syntaxApi.createSourceFile(
@@ -27,7 +38,7 @@ describe("mapNodeToModuleMock", () => {
     assert.isDefined(statement);
     assert(syntaxApi.isExpressionStatement(statement));
 
-    const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression });
+    const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression, receiver });
 
     assert.isDefined(mock);
 
@@ -37,10 +48,12 @@ describe("mapNodeToModuleMock", () => {
   });
 
   it.each([
-    { text: 'vi.spyOn(files, "read");' },
-    { text: 'jest.mock("node:fs");' },
-    { text: "mock();" },
-  ])("reads $text as mocking no module", ({ text }) => {
+    { receiver: "vi", text: 'vi.spyOn(files, "read");' },
+    { receiver: "vi", text: 'jest.mock("node:fs");' },
+    { receiver: "vi", text: "mock();" },
+    { receiver: "jest", text: 'vi.mock("node:fs");' },
+    { receiver: "jest", text: "jest.fn();" },
+  ] as const)("$receiver reads $text as mocking no module", ({ receiver, text }) => {
     assert(loadedParse.outcome === "ok");
     const { syntaxApi } = loadedParse.value;
     const source = syntaxApi.createSourceFile(
@@ -53,7 +66,7 @@ describe("mapNodeToModuleMock", () => {
     assert.isDefined(statement);
     assert(syntaxApi.isExpressionStatement(statement));
 
-    const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression });
+    const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression, receiver });
 
     expect(mock).toBeUndefined();
   });

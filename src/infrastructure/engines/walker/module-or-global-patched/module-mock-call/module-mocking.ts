@@ -9,8 +9,8 @@ import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-pa
 type SyntaxRequest = { readonly syntaxApi: SyntaxApi; readonly node: SyntaxNode };
 
 const GLOBAL_PATCH_EDITION: WrittenEdition = "2";
+const JEST_MODULE_MOCK_EDITION: WrittenEdition = "3";
 const VITEST_GLOBAL_STUBS = new Set(["stubGlobal", "stubEnv"]);
-
 const memberOf = ({
   syntaxApi,
   node,
@@ -88,21 +88,32 @@ export const check: WalkerPiece = {
           ({ edition }) =>
             mapEditionToReach({ edition, introducedIn: GLOBAL_PATCH_EDITION }) === "reached",
         );
+        const jestModuleMockBindings = bindings.filter(
+          ({ edition }) =>
+            mapEditionToReach({ edition, introducedIn: JEST_MODULE_MOCK_EDITION }) === "reached",
+        );
         return {
           outcome: "ok",
           value: {
             kind: "syntax",
             createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
+              const selectBindings = (node: SyntaxNode) => {
+                const request = { syntaxApi, node };
+                if (mapNodeToModuleMock({ ...request, receiver: "vi" }) !== undefined)
+                  return bindings;
+                if (
+                  jestModuleMockBindings.length > 0 &&
+                  mapNodeToModuleMock({ ...request, receiver: "jest" }) !== undefined
+                )
+                  return jestModuleMockBindings;
+                if (globalPatchBindings.length > 0 && globalPatchOf(request) !== undefined)
+                  return globalPatchBindings;
+                return [];
+              };
               return {
                 readNode: ({ node }) => {
-                  const findingBindings =
-                    mapNodeToModuleMock({ syntaxApi, node }) !== undefined
-                      ? bindings
-                      : globalPatchBindings.length > 0 &&
-                          globalPatchOf({ syntaxApi, node }) !== undefined
-                        ? globalPatchBindings
-                        : [];
+                  const findingBindings = selectBindings(node);
                   if (findingBindings.length === 0) return;
                   const position = node.getStart(sourceFile);
                   const anchor = createAnchor({ position });

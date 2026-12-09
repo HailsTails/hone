@@ -77,7 +77,7 @@ const mapNodeToLoadedSpecifier = (request: SiteRequest): SyntaxNode | undefined 
   const callee = node.expression;
   const loads =
     (callee.kind === syntaxApi.SyntaxKind.ImportKeyword &&
-      mapNodeToModuleMock({ syntaxApi, node: node.parent }) === undefined) ||
+      mapNodeToModuleMock({ syntaxApi, node: node.parent, receiver: "vi" }) === undefined) ||
     (syntaxApi.isIdentifier(callee) &&
       callee.text === "require" &&
       readDeclarations(callee).length === 0);
@@ -157,7 +157,7 @@ const mapNodeToMockedModuleName = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
 }): string | undefined => {
-  const [target] = mapNodeToModuleMock(request)?.arguments ?? [];
+  const [target] = mapNodeToModuleMock({ ...request, receiver: "vi" })?.arguments ?? [];
   if (target === undefined) return undefined;
   const specifier = mapMockTargetToSpecifier({ syntaxApi: request.syntaxApi, target });
   return specifier !== undefined && request.syntaxApi.isStringLiteralLike(specifier)
