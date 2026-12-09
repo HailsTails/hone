@@ -71,7 +71,7 @@ const BECAUSE_MISSING = "carries no real `because` answer: a placeholder is an a
 const EVIDENCE_MISSING =
   "carries no real `evidence`: cite a command, path, record id, PR, or named ruling";
 const EVIDENCE_UNLOCATED =
-  "carries no checkable `evidence`: cite a path, a line, a record or PR number, a measurement or a link";
+  "carries no checkable `evidence`: cite a path and the function, type or key it means, a record or PR number, a measurement or a link";
 const ROOT_CAUSE_REQUIRED =
   "`whyChain.rootCause` is required: the fifth why names the cause, not another symptom";
 const ROOT_EVIDENCE_REQUIRED =

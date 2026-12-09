@@ -34,7 +34,10 @@ import {
   parseRecordDebtArguments,
   parseSplitRecordsArguments,
 } from "../infrastructure/command-line/arguments/command-arguments.ts";
-import { projectCommandOf } from "../infrastructure/command-line/arguments/tool-invocations.ts";
+import {
+  createRemedyLocation,
+  createRepositoryCommand,
+} from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import {
   type CommandOutcome,
@@ -66,7 +69,12 @@ import {
   runVersionTwoRecordDebt,
 } from "../operations/version-two-record-commands.ts";
 import { createRequestedBase } from "./base-request.ts";
-import { loadFailed, loadResultOf, runFailed, type ToolCommand } from "./composed-command.ts";
+import {
+  loadFailed,
+  loadResultOf,
+  createCommandRunFailure,
+  type ToolCommand,
+} from "./composed-command.ts";
 import { withShownPaths } from "./shown-command-paths.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 import {
@@ -202,7 +210,7 @@ export const VERSION_TWO_NEEDED: ToolCommand<
         path: ports.path.join({ segments: [repoRoot.value, VERSION_ONE_SETTINGS_FILE_NAME] }),
       }) === "present";
     return Promise.resolve(
-      runFailed({
+      createCommandRunFailure({
         failure: versionOnePresent
           ? {
               context: "shared",
@@ -213,7 +221,6 @@ export const VERSION_TWO_NEEDED: ToolCommand<
               },
             }
           : { context: "shared", failure: { kind: "config-absent", repo: repoRoot.value } },
-        repoRoot: repoRoot.value,
       }),
     );
   },
@@ -247,7 +254,7 @@ export const VERSION_TWO_PROJECT: ToolCommand<
       repoRoot: located.value.repoRoot,
     });
     return projected.outcome === "failed"
-      ? runFailed({ failure: projected.error, repoRoot: located.value.repoRoot })
+      ? createCommandRunFailure({ failure: projected.error })
       : projected;
   },
   print: ({ produced }) => projectCommandOutcome({ result: { outcome: "ok", value: produced } }),
@@ -268,15 +275,14 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
     if (located.outcome === "failed") {
       return loadFailed({ failure: located.error });
     }
-    const { repoRoot } = located.value;
-    const projectCommand = projectCommandOf({
-      path: ports.path,
-      moduleUrl: command.moduleUrl,
-      repoRoot,
+    const projectCommand = createRepositoryCommand({
+      ...createRemedyLocation({
+        path: ports.path,
+        repo: parsed.repo,
+        invocation: command.remedyInvocation,
+      }),
+      subcommand: "project",
     });
-    if (projectCommand.outcome === "failed") {
-      return loadFailed({ failure: projectCommand.error });
-    }
     const recorded = await runVersionTwoRecordDebt({
       ...createRecordInput({
         ports,
@@ -285,10 +291,10 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         options: parsed,
       }),
       leave: parsed.leave,
-      projectCommand: projectCommand.value,
+      projectCommand,
     });
     if (recorded.outcome === "failed") {
-      return runFailed({ failure: recorded.error, repoRoot });
+      return createCommandRunFailure({ failure: recorded.error });
     }
     return {
       outcome: "ok",
@@ -301,7 +307,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         projectCommand:
           recorded.value.moved.length > 0 ||
           recorded.value.outcomes.some((outcome) => outcome.effect === "recorded")
-            ? projectCommand.value
+            ? projectCommand
             : undefined,
       },
     };
@@ -338,14 +344,6 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     if (located.outcome === "failed") {
       return loadFailed({ failure: located.error });
     }
-    const projectCommand = projectCommandOf({
-      path: ports.path,
-      moduleUrl: command.moduleUrl,
-      repoRoot: located.value.repoRoot,
-    });
-    if (projectCommand.outcome === "failed") {
-      return loadFailed({ failure: projectCommand.error });
-    }
     const settingsFile = createWrittenRepoPath(SETTINGS_FILE_NAME);
     if (settingsFile.outcome === "failed") {
       return loadFailed({ failure: settingsFile.error });
@@ -358,7 +356,14 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         options: parsed,
       }),
       forfeiture: parsed.forfeiture,
-      projectCommand: projectCommand.value,
+      projectCommand: createRepositoryCommand({
+        ...createRemedyLocation({
+          path: ports.path,
+          repo: parsed.repo,
+          invocation: command.remedyInvocation,
+        }),
+        subcommand: "project",
+      }),
       settingsText: createSettingsText({
         fileText: ports.fileText,
         path: ports.path,
@@ -368,7 +373,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
       excludeEntriesEditor,
     });
     return pruned.outcome === "failed"
-      ? runFailed({ failure: pruned.error, repoRoot: located.value.repoRoot })
+      ? createCommandRunFailure({ failure: pruned.error })
       : pruned;
   },
   print: ({ produced }) =>
@@ -406,7 +411,7 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTw
     });
     return Promise.resolve(
       authorised.outcome === "failed"
-        ? runFailed({ failure: authorised.error, repoRoot: located.value.repoRoot })
+        ? createCommandRunFailure({ failure: authorised.error })
         : authorised,
     );
   },

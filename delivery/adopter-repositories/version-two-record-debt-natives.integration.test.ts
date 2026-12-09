@@ -3,10 +3,6 @@ import { assert, describe, expect, it, onTestFinished } from "vitest";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
-import {
-  projectCommandOf,
-  createPruneCommand,
-} from "../../src/infrastructure/command-line/arguments/tool-invocations.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
@@ -155,24 +151,6 @@ const FORFEITURE_ELSEWHERE = ["--forfeiture", "elsewhere"];
 
 const PATH = createDefaultPathPort({});
 
-const ENTRY_URL = new URL("../../src/hone.ts", import.meta.url).href;
-
-const createRepoPruneCommand = (request: { readonly repo: AbsolutePath }) =>
-  createPruneCommand({
-    path: PATH,
-    moduleUrl: ENTRY_URL,
-    repoRoot: request.repo,
-    base: { kind: "none" },
-    forfeiture: "elsewhere",
-  });
-
-const projectCommandIn = (request: { readonly repo: AbsolutePath }) =>
-  projectCommandOf({
-    path: PATH,
-    moduleUrl: ENTRY_URL,
-    repoRoot: request.repo,
-  });
-
 const NOT_ADOPTED =
   "not-adopted (3)\nauthored-class-or-this#static-members-only\nclaimed-type#cast-to-any\nclaimed-type#non-null-assertions\neditions (1)\nclaimed-type#unlisted-cast-site walker edition 1 of 2\n";
 
@@ -279,17 +257,21 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
       assert.include(runGit({ repo, arguments: GIT_ADD }), SUCCEEDED, `stage fixes at ${repo}`);
       const paid = runHone({ repo, subcommand: "check", options: FORFEITURE_ELSEWHERE });
       const pruned = runHone({ repo, subcommand: "prune-debt", options: FORFEITURE_ELSEWHERE });
-      const project = projectCommandIn({ repo });
-      const prune = createRepoPruneCommand({ repo });
 
-      assert(project.outcome === "ok", "the project command is made");
-      assert(prune.outcome === "ok", "the prune command is made");
       expect({ inherited, recorded, projected, adopted, paid, pruned }).toEqual({
         inherited: exited(1, INHERITED_REPORT),
-        recorded: exited(0, recordedText({ projectCommand: project.value })),
+        recorded: exited(
+          0,
+          recordedText({ projectCommand: "npm exec --no -- hone project --repo ." }),
+        ),
         projected: exited(0, "hone.eslint.mjs written\nhone.eslint.d.mts unchanged\n"),
         adopted: exited(0, ADOPTED_TEXT),
-        paid: exited(1, paidText({ pruneCommand: prune.value })),
+        paid: exited(
+          1,
+          paidText({
+            pruneCommand: "npm exec --no -- hone prune-debt --repo . --forfeiture elsewhere",
+          }),
+        ),
         pruned: exited(0, PRUNED_TEXT),
       });
     },
@@ -410,12 +392,13 @@ describe("hone over a repository whose ESLint configuration ignores files that H
 
       const checked = runHone({ repo, subcommand: "check", options: [] });
       const recorded = runHone({ repo, subcommand: "record-debt", options: AT_HEAD });
-      const project = projectCommandIn({ repo });
 
-      assert(project.outcome === "ok", "the project command is made");
       expect({ checked, recorded }).toEqual({
         checked: exited(1, EXCLUDED_CHECK_REPORT),
-        recorded: exited(0, excludedRecordedText({ projectCommand: project.value })),
+        recorded: exited(
+          0,
+          excludedRecordedText({ projectCommand: "npm exec --no -- hone project --repo ." }),
+        ),
       });
     },
     EACH_STEP_IS_A_PROCESS_MILLISECONDS,
@@ -462,12 +445,13 @@ describe("hone record-debt over a repository whose ESLint configuration ignores 
         `stage projection at ${repo}`,
       );
       const adopted = runHone({ repo, subcommand: "check", options: AT_HEAD });
-      const project = projectCommandIn({ repo });
 
-      assert(project.outcome === "ok", "the project command is made");
       expect({ inherited, recorded, projected, stillHidden, reprojected, adopted }).toEqual({
         inherited: exited(1, HIDDEN_INHERITED_REPORT),
-        recorded: exited(0, hiddenRecordedText({ projectCommand: project.value })),
+        recorded: exited(
+          0,
+          hiddenRecordedText({ projectCommand: "npm exec --no -- hone project --repo ." }),
+        ),
         projected: exited(0, "hone.eslint.mjs written\nhone.eslint.d.mts unchanged\n"),
         stillHidden: exited(1, STILL_HIDDEN_TEXT),
         reprojected: exited(0, "hone.eslint.mjs unchanged\nhone.eslint.d.mts unchanged\n"),

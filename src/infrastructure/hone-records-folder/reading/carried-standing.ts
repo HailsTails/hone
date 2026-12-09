@@ -6,11 +6,12 @@ import type {
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import {
+  isJsonObject,
   type JsonSameness,
   sameJsonValue,
 } from "../../../domain/settings/json-values/json-kind.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
-import { recordsDocumentSchema } from "../records-wire.ts";
+import { debtWireSchema, recordsDocumentSchema } from "../records-wire.ts";
 
 type MeasuredBase = Extract<RecordsAtBase, { readonly measured: "yes" }>;
 
@@ -35,6 +36,14 @@ const mapBaseToFileAtBase = (request: {
   };
 };
 
+const mapEntryToCarriedDebtFields = (entry: ReadonlyJsonValue): ReadonlyJsonValue | undefined => {
+  if (!isJsonObject(entry)) return undefined;
+  if (entry.findings === undefined) return entry;
+  if (!debtWireSchema.shape.findings.safeParse(entry.findings).success) return undefined;
+  const { findings: _findings, ...carried } = entry;
+  return carried;
+};
+
 const mapValuesToSameness = (request: {
   readonly values: readonly ReadonlyJsonValue[];
   readonly value: ReadonlyJsonValue;
@@ -43,12 +52,18 @@ const mapValuesToSameness = (request: {
     ? "same"
     : "different";
 
-export const createCarriedStanding = (request: {
+type CarriedEntry = {
   readonly base: RecordsAtBase;
   readonly file: RepoPath;
   readonly entry: ReadonlyJsonValue;
   readonly carried: ReadonlyJsonValue;
-}): Result<CarriedStanding, readonly RecordRefusal[]> => {
+};
+
+const readCarriedStanding = (
+  request: CarriedEntry & {
+    readonly mapEntry: (entry: ReadonlyJsonValue) => ReadonlyJsonValue | undefined;
+  },
+): Result<CarriedStanding, readonly RecordRefusal[]> => {
   const { base } = request;
   if (base.measured === "no") {
     return { outcome: "ok", value: { judgement: "unjudged", cause: "base-not-measured" } };
@@ -59,13 +74,23 @@ export const createCarriedStanding = (request: {
   };
   const fileAtBase = mapBaseToFileAtBase({ base, file: request.file });
   switch (fileAtBase.presence) {
-    case "present-in-base":
-      return mapValuesToSameness({ values: fileAtBase.entries, value: request.entry }) === "same"
-        ? { outcome: "ok", value: { judgement: "established" } }
-        : changed;
+    case "present-in-base": {
+      const entry = request.mapEntry(request.entry);
+      if (entry === undefined) return changed;
+      const matches = fileAtBase.entries.some(
+        (each) => sameJsonValue({ left: entry, right: request.mapEntry(each) }) === "same",
+      );
+      return matches ? { outcome: "ok", value: { judgement: "established" } } : changed;
+    }
     case "absent-from-base":
       return mapValuesToSameness({ values: base.unmapped, value: request.carried }) === "same"
         ? { outcome: "ok", value: { judgement: "unjudged", cause: "base-entry-unmapped" } }
         : changed;
   }
 };
+
+export const createCarriedStanding = (request: CarriedEntry) =>
+  readCarriedStanding({ ...request, mapEntry: (entry) => entry });
+
+export const createCarriedDebtStanding = (request: CarriedEntry) =>
+  readCarriedStanding({ ...request, mapEntry: mapEntryToCarriedDebtFields });

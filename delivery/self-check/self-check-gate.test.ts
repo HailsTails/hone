@@ -11,6 +11,7 @@ import type { ExceptionRepositoryOf } from "../../src/application/ports/records/
 import type { SelectionRepositoryOf } from "../../src/application/ports/selection/selection-repository.ts";
 import type { VersionOneCommandRequest } from "../../src/application/ports/version-one-command-request.ts";
 import type { VersionTwoCheckRun } from "../../src/composition/check-command.ts";
+import { INSTALLED_PORTS } from "../../src/composition/run-tool-command.ts";
 import type {
   AttributedCheckException,
   CheckFinding,
@@ -36,10 +37,6 @@ import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { VersionTwoReportOutput } from "../../src/domain/settings/report-output.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { runSelfCheck, versionTwoSelfCheckOutcomeOf } from "./self-check-gate.ts";
-
-const PROJECT_COMMAND = "node src/hone.ts project --repo .";
-
-const PRUNE_COMMAND = "node src/hone.ts prune-debt --repo .";
 
 const EMPTY_RUN_REPORT: RunReport = {
   judged: "touched-debt",
@@ -141,7 +138,10 @@ const createCheckRun = (request: {
     repoRoot: request.repoRoot,
     installRoot: request.installRoot,
   },
-  commands: { projectCommand: PROJECT_COMMAND, pruneCommand: PRUNE_COMMAND },
+  commands: {
+    projectCommand: "corepack pnpm run project",
+    pruneCommand: "corepack pnpm run prune-debt",
+  },
   run: {
     report: request.report,
     catalogue: EMPTY_CATALOGUE,
@@ -175,35 +175,6 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
     expect(outcome).toEqual({
       code: 0,
       text: "self-check: pass, no failing section holds an entry\n",
-    });
-  });
-
-  it("fails and names the missing TypeScript projection when the repository selects it", () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const produced = createCheckRun({
-      report: {
-        ...EMPTY_RUN_REPORT,
-        unmeasured: [
-          {
-            kind: "engine-not-run",
-            engine: { name: "eslint" },
-            projection: "missing",
-            file: repoPathOf("hone.eslint.ts"),
-          },
-        ],
-      },
-      output: "full",
-      repoRoot,
-      installRoot,
-    });
-
-    const outcome = versionTwoSelfCheckOutcomeOf({ ports: SELF_CHECK_PORTS, produced });
-
-    expect(outcome).toEqual({
-      code: 1,
-      text: "unmeasured (1)\nengine-not-run eslint missing: hone.eslint.ts is not written; run node src/hone.ts project --repo . and commit every file it writes\nself-check: fail, failing sections hold entries: unmeasured (1)\n",
     });
   });
 
@@ -366,6 +337,23 @@ const createVersionOneRequest = (request: {
 });
 
 describe("runSelfCheck", () => {
+  it("prints the checkout upgrade remedy when check finds a version 1 repository", async () => {
+    assert(INSTALLED_PORTS.outcome === "ok");
+    const exists = vi
+      .spyOn(INSTALLED_PORTS.value.fileText, "exists")
+      .mockReturnValueOnce("present")
+      .mockReturnValueOnce("absent");
+    const processPort = processWith({ arguments: ["check", "--repo", "."] });
+
+    await runSelfCheck({ process: processPort, moduleUrl: "file:///install/src/hone.ts" });
+    exists.mockRestore();
+
+    expect(processPort.writeOut).toHaveBeenCalledExactlyOnceWith({
+      text: expect.stringContaining("node src/hone.ts upgrade --repo .,"),
+    });
+    expect(processPort.exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
+  });
+
   it("takes the hone subcommands, so a missing one exits 2 with the arguments-invalid line and reads nothing", async () => {
     const processPort = processWith({ arguments: ["--repo", "."] });
     const request = createVersionOneRequest({ process: processPort });

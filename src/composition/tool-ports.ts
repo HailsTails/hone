@@ -23,12 +23,15 @@ import type { BoundCatalogueOf } from "../application/ports/symptom-catalogue-re
 import type { VersionOneProjectionPortOf } from "../application/ports/upgrade/version-one-projection-port.ts";
 import type { VersionOneCommandPorts } from "../application/ports/version-one-command-request.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
+import type { RemedyInvocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import type { StagesOver } from "./version-two-stages.ts";
 
-export type ToolInvocation = {
+export type ToolInput = {
   readonly process: ProcessPort;
   readonly moduleUrl: string;
 };
+
+export type ToolInvocation = ToolInput & { readonly remedyInvocation: RemedyInvocation };
 
 export type VersionOneToolPorts = Omit<VersionOneCommandPorts, "moduleUrl">;
 

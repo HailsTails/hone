@@ -5,7 +5,7 @@ import { createCommit } from "../../repository/commit.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
-import type { StatedDebt } from "../hone-records/hone-record.ts";
+import type { Debt, StatedDebt } from "../hone-records/hone-record.ts";
 import { createRecountedDebt } from "./recounted-debt.ts";
 
 const ORDER = "src/order.ts";
@@ -143,16 +143,21 @@ describe("createRecountedDebt", () => {
     expect(recounted).toEqual([]);
   });
 
-  it("writes a missing count on a file the change left alone, the findings the run judged it answers", () => {
+  it("writes the measured count on untouched carried debt without changing its holding", () => {
     const order = createRepoPath(ORDER);
     assert(order.outcome === "ok");
     const ledger = createRepoPath(LEDGER);
     assert(ledger.outcome === "ok");
 
+    const debt: Debt = {
+      ...UNCOUNTED_DEBT,
+      file: order.value,
+      holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+    };
     const debtCounts: readonly DebtCount[] = [
       {
         place: { file: ledger.value, index: 2 },
-        debt: { ...UNCOUNTED_DEBT, file: order.value },
+        debt,
         answered: 2,
         checks: [{ check: "loop-keyword#loop-statement", answered: 2 }],
       },
@@ -166,7 +171,7 @@ describe("createRecountedDebt", () => {
     expect(recounted).toEqual([
       {
         place: { file: ledger.value, index: 2 },
-        debt: { ...UNCOUNTED_DEBT, file: order.value },
+        debt,
         findings: 2,
       },
     ]);

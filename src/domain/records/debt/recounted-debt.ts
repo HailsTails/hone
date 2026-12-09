@@ -2,21 +2,21 @@ import type { CheckAddressText } from "../../language-layer/check-address-text.t
 import type { RunReport } from "../../report/run-report.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
-import type { RecordPlace, StatedDebt } from "../hone-records/hone-record.ts";
+import type { Debt, RecordPlace } from "../hone-records/hone-record.ts";
 
 export type CheckFindings = { readonly check: CheckAddressText; readonly findings: number };
 
 export type RecountedDebt =
-  | { readonly place: RecordPlace; readonly debt: StatedDebt; readonly findings: number }
+  | { readonly place: RecordPlace; readonly debt: Debt; readonly findings: number }
   | {
       readonly place: RecordPlace;
-      readonly debt: StatedDebt;
+      readonly debt: Debt;
       readonly checks: readonly CheckFindings[];
     };
 
 const mapDebtToTouch = (request: {
   readonly touched: TouchedSet;
-  readonly debt: StatedDebt;
+  readonly debt: Debt;
 }): "touched" | "untouched" | "unmeasured" => {
   const { touched } = request;
   if (!("paths" in touched)) {

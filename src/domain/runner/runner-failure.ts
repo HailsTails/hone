@@ -2,6 +2,8 @@ import type { RunnerFailure } from "./runner-failure-types.ts";
 
 export type {
   PeerKind,
+  PieceOnOldNames,
+  RenamedMember,
   RunnerFailure,
   UnavailablePeer,
   UnavailablePeers,

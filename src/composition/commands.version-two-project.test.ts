@@ -52,7 +52,7 @@ const ranVersionTwoProject = (request: {
     tool: VERSION_TWO_PROJECT,
     ports: { fileRemoval: { remove: vi.fn() }, ...request.command, ...request.ports },
   });
-  return handler(request.command);
+  return handler({ ...request.command, remedyInvocation: "installed-hone" });
 };
 
 const WALKER: Engine = { name: "walker" };
