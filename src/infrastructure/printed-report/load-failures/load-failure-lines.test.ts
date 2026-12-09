@@ -66,7 +66,7 @@ describe("runLoadFailureLine", () => {
         context: "shared",
         failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
       },
-      line: `load failure: upgrade-needed disciplines.json: this is a version 1 file; run ${UPGRADE_COMMAND}, which rewrites every version 1 file as version 2, and commit what it writes`,
+      line: `load failure: upgrade-needed disciplines.json: this is a version 1 file; run ${UPGRADE_COMMAND}, which rewrites every version 1 file as version 2, and commit what it writes. Run it from the folder you passed to --repo.`,
     },
   ])("prints $name", ({ failure, line }) => {
     const printed = runLoadFailureLine({ failure, upgradeCommand: UPGRADE_COMMAND });

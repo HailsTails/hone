@@ -109,7 +109,7 @@ export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   "split-records": settingsRequiringCommandOf({
     ports,
     versionOne: commandOf({ tool: SPLIT_RECORDS, ports }),
-    versionTwo: notReadyCommandOf({ ports, command: "split-records" }),
+    versionTwo: notReadyCommandOf({ command: "split-records" }),
   }),
   upgrade: settingsRequiringCommandOf({
     ports,

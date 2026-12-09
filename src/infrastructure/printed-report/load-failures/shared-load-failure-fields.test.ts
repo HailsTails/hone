@@ -239,7 +239,7 @@ describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade"
     expect(worded).toEqual([
       "upgrade-needed",
       "disciplines.json:",
-      "this is a version 1 file; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which rewrites every version 1 file as version 2, and commit what it writes",
+      "this is a version 1 file; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which rewrites every version 1 file as version 2, and commit what it writes. Run it from the folder you passed to --repo.",
     ]);
   });
 

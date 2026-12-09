@@ -294,9 +294,8 @@ type SettingsFormatUpgradePorts = Pick<ToolPorts, "fileText" | "path" | "setting
 const mapSettingsFaultToFailure = (request: {
   readonly fault: SettingsFileFault;
   readonly path: string;
-  readonly repoRoot: AbsolutePath;
 }): Result<never, CommandFailure> => {
-  const { fault, path, repoRoot } = request;
+  const { fault, path } = request;
   switch (fault.kind) {
     case "malformed":
       return loadFailed({ failure: { kind: "file-malformed", path, detail: fault.detail } });
@@ -309,7 +308,6 @@ const mapSettingsFaultToFailure = (request: {
           context: "shared",
           failure: { kind: "upgrade-needed", path, outdated: "layers-object-form" },
         },
-        repoRoot,
       });
   }
 };
@@ -339,7 +337,7 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
     });
     if (upgraded.outcome === "failed")
       return Promise.resolve(
-        mapSettingsFaultToFailure({ fault: upgraded.error, path: settings.value.path, repoRoot }),
+        mapSettingsFaultToFailure({ fault: upgraded.error, path: settings.value.path }),
       );
     if (upgraded.value.kind === "unchanged") return Promise.resolve(upgraded);
     const written = ports.fileText.write({ path: settings.value.path, text: upgraded.value.text });

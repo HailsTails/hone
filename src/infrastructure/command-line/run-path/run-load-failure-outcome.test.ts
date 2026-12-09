@@ -6,7 +6,6 @@ describe("runLoadFailureOutcomeOf", () => {
   it("prints the load failure as one line and exits 2, whatever the failure", () => {
     const outcome = runLoadFailureOutcomeOf({
       failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
-      upgradeCommand: undefined,
     });
 
     expect(outcome).toEqual({
@@ -15,7 +14,7 @@ describe("runLoadFailureOutcomeOf", () => {
     });
   });
 
-  it("names the upgrade command it is given on the line it prints for a version 1 file", () => {
+  it("names the installed upgrade command on the line it prints for a version 1 file", () => {
     const outcome = runLoadFailureOutcomeOf({
       failure: {
         context: "shared",
@@ -25,12 +24,11 @@ describe("runLoadFailureOutcomeOf", () => {
           outdated: "version-one-file",
         },
       },
-      upgradeCommand: "node /tool/tool-command.js upgrade --repo /repo",
     });
 
     expect(outcome).toEqual({
       code: 2,
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run node /tool/tool-command.js upgrade --repo /repo, which rewrites every version 1 file as version 2, and commit what it writes\n",
+      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ., which rewrites every version 1 file as version 2, and commit what it writes. Run it from the folder you passed to --repo.\n",
     });
   });
 });

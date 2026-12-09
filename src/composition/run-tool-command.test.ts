@@ -551,7 +551,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: ["--repo", "/repo"],
-      line: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run node /install/src/hone.ts upgrade --repo /repo, which rewrites every version 1 file as version 2, and commit what it writes\n",
+      line: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ., which rewrites every version 1 file as version 2, and commit what it writes. Run it from the folder you passed to --repo.\n",
     },
     {
       case: "a folder holding neither settings file",

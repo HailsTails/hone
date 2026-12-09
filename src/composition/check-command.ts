@@ -109,7 +109,7 @@ const runLocatedCheck = async (
     arguments: parsed,
   });
   if (run.outcome === "failed") {
-    return runFailed({ failure: run.error, repoRoot: located.repoRoot });
+    return runFailed({ failure: run.error });
   }
   return {
     outcome: "ok",

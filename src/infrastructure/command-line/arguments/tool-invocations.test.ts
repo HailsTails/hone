@@ -1,75 +1,19 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { createPathPort } from "../../node/path-port.ts";
 import {
   PROJECT_REMEDY_COMMAND,
+  UPGRADE_REMEDY_COMMAND,
   createPruneCommand,
-  upgradeInvocationOf,
 } from "./tool-invocations.ts";
 
-const POSIX_PATH = createPathPort({
-  flavour: "posix",
-  workingDirectory: () => "/work/shop/packages/web",
-});
+describe("repository remedies", () => {
+  it("names the installed commands from the Hone root", () => {
+    const remedies = [PROJECT_REMEDY_COMMAND, UPGRADE_REMEDY_COMMAND];
 
-const INSTALLED_ENTRY = "file:///work/shop/node_modules/@hailstails/hone/src/hone.js";
-
-describe("project remedy", () => {
-  it("names the installed Hone command from the repository root", () => {
-    expect(PROJECT_REMEDY_COMMAND).toBe("npm exec --no -- hone project --repo .");
-  });
-});
-
-describe("upgradeInvocationOf", () => {
-  it("quotes a path holding a space", () => {
-    const myShop = createAbsoluteRoot("/work/my shop");
-    assert(myShop.outcome === "ok");
-
-    const command = upgradeInvocationOf({
-      path: POSIX_PATH,
-      moduleUrl: INSTALLED_ENTRY,
-      repoRoot: myShop.value,
-    });
-
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        'node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo "/work/my shop"',
-    });
-  });
-
-  it("writes Windows paths with forward slashes", () => {
-    const shop = createAbsoluteRoot("C:\\work\\shop");
-    assert(shop.outcome === "ok");
-
-    const command = upgradeInvocationOf({
-      path: createPathPort({ flavour: "windows", workingDirectory: () => "D:\\elsewhere" }),
-      moduleUrl: "file:///C:/work/shop/node_modules/@hailstails/hone/src/hone.js",
-      repoRoot: shop.value,
-    });
-
-    expect(command).toEqual({
-      outcome: "ok",
-      value:
-        "node C:/work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo C:/work/shop",
-    });
-  });
-
-  it("fails as install-root-unresolvable when the module URL is not a file URL", () => {
-    const shop = createAbsoluteRoot("/work/shop");
-    assert(shop.outcome === "ok");
-
-    const command = upgradeInvocationOf({
-      path: POSIX_PATH,
-      moduleUrl: "https://example.com/tool-command.js",
-      repoRoot: shop.value,
-    });
-
-    expect(command).toMatchObject({
-      outcome: "failed",
-      error: { kind: "install-root-unresolvable", url: "https://example.com/tool-command.js" },
-    });
+    expect(remedies).toEqual([
+      "npm exec --no -- hone project --repo .",
+      "npm exec --no -- hone upgrade --repo .",
+    ]);
   });
 });
 

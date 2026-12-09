@@ -210,7 +210,6 @@ export const VERSION_TWO_NEEDED: ToolCommand<
               },
             }
           : { context: "shared", failure: { kind: "config-absent", repo: repoRoot.value } },
-        repoRoot: repoRoot.value,
       }),
     );
   },
@@ -243,9 +242,7 @@ export const VERSION_TWO_PROJECT: ToolCommand<
       path: ports.path,
       repoRoot: located.value.repoRoot,
     });
-    return projected.outcome === "failed"
-      ? runFailed({ failure: projected.error, repoRoot: located.value.repoRoot })
-      : projected;
+    return projected.outcome === "failed" ? runFailed({ failure: projected.error }) : projected;
   },
   print: ({ produced }) => projectCommandOutcome({ result: { outcome: "ok", value: produced } }),
 };
@@ -265,7 +262,6 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
     if (located.outcome === "failed") {
       return loadFailed({ failure: located.error });
     }
-    const { repoRoot } = located.value;
     const recorded = await runVersionTwoRecordDebt({
       ...createRecordInput({
         ports,
@@ -277,7 +273,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       projectCommand: PROJECT_REMEDY_COMMAND,
     });
     if (recorded.outcome === "failed") {
-      return runFailed({ failure: recorded.error, repoRoot });
+      return runFailed({ failure: recorded.error });
     }
     return {
       outcome: "ok",
@@ -346,9 +342,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
       }),
       excludeEntriesEditor,
     });
-    return pruned.outcome === "failed"
-      ? runFailed({ failure: pruned.error, repoRoot: located.value.repoRoot })
-      : pruned;
+    return pruned.outcome === "failed" ? runFailed({ failure: pruned.error }) : pruned;
   },
   print: ({ produced }) =>
     linesOutcome({
@@ -384,9 +378,7 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTw
       authorising: parsed.authorising,
     });
     return Promise.resolve(
-      authorised.outcome === "failed"
-        ? runFailed({ failure: authorised.error, repoRoot: located.value.repoRoot })
-        : authorised,
+      authorised.outcome === "failed" ? runFailed({ failure: authorised.error }) : authorised,
     );
   },
   print: ({ parsed, produced }) =>

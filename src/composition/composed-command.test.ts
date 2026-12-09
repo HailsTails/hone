@@ -164,7 +164,7 @@ describe("commandOf", () => {
         .mockReturnValue({ outcome: "ok", value: "shop" }),
       run: vi
         .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
-        .mockResolvedValue(runFailed({ failure: NOT_READY, repoRoot: undefined })),
+        .mockResolvedValue(runFailed({ failure: NOT_READY })),
       print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
     };
 
@@ -176,9 +176,7 @@ describe("commandOf", () => {
       writes: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
     }).toEqual({
-      writes: [
-        [{ text: runLoadFailureOutcomeOf({ failure: NOT_READY, upgradeCommand: undefined }).text }],
-      ],
+      writes: [[{ text: runLoadFailureOutcomeOf({ failure: NOT_READY }).text }]],
       exits: [[{ code: 2 }]],
     });
   });

@@ -4,7 +4,8 @@ import { VERSION_ONE_SETTINGS_FILE_NAME } from "../domain/settings/settings-file
 import type { Subcommand } from "../infrastructure/command-line/arguments/command-line.ts";
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
 import { commandRunPathOf } from "../infrastructure/command-line/run-path/command-run-path.ts";
-import { type CommandHandler, failureOutcomeOf } from "./composed-command.ts";
+import { runLoadFailureOutcomeOf } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
+import type { CommandHandler } from "./composed-command.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 
 type RunPathPorts = Pick<ToolPorts, "path" | "fileText">;
@@ -16,19 +17,12 @@ export type VersionChoice = {
 };
 
 const printedFailure = (request: {
-  readonly ports: RunPathPorts;
   readonly command: ToolInvocation;
   readonly failure: RunLoadFailure;
-  readonly repoRoot: AbsolutePath | undefined;
 }): Promise<void> => {
-  const { command, failure, repoRoot } = request;
   printOutcome({
-    process: command.process,
-    outcome: failureOutcomeOf({
-      command,
-      path: request.ports.path,
-      failure: { failed: "run", failure, repoRoot },
-    }),
+    process: request.command.process,
+    outcome: runLoadFailureOutcomeOf({ failure: request.failure }),
   });
   return Promise.resolve();
 };
@@ -59,10 +53,8 @@ const chosenCommandOf =
     }
     if (located.chosen.outcome === "failed") {
       return printedFailure({
-        ports: request.ports,
         command,
         failure: located.chosen.error,
-        repoRoot: located.repoRoot,
       });
     }
     switch (located.chosen.value) {
@@ -84,9 +76,8 @@ export const namedSettingsCommandOf = (request: {
     unlocated: request.run,
     versionTwo: request.run,
     noSettings: ({ command }) => request.run(command),
-    versionOne: ({ command, repoRoot }) =>
+    versionOne: ({ command }) =>
       printedFailure({
-        ports: request.ports,
         command,
         failure: {
           context: "shared",
@@ -96,7 +87,6 @@ export const namedSettingsCommandOf = (request: {
             outdated: "version-one-file",
           },
         },
-        repoRoot,
       }),
   });
 
@@ -108,22 +98,18 @@ export const settingsRequiringCommandOf = (request: VersionChoice): CommandHandl
     versionTwo: request.versionTwo,
     noSettings: ({ command, repoRoot }) =>
       printedFailure({
-        ports: request.ports,
         command,
         failure: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
-        repoRoot,
       }),
   });
 
 export const notReadyCommandOf =
-  (request: { readonly ports: RunPathPorts; readonly command: Subcommand }): CommandHandler =>
+  (request: { readonly command: Subcommand }): CommandHandler =>
   (command) =>
     printedFailure({
-      ports: request.ports,
       command,
       failure: {
         context: "shared",
         failure: { kind: "not-ready-yet", what: { thing: "command", command: request.command } },
       },
-      repoRoot: undefined,
     });
