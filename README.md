@@ -47,7 +47,7 @@ It never writes anything that needs an owner's reason: no authorised location, n
 
 - a symptom and file that already hold debt;
 - a file under a `--leave` path. `--leave` takes an exact file or folder, as `exclude` does, and may be given once for each path. It names the deliberate, permanent exceptions, which a person records as an authorised location with a why chain;
-- a file this change created or changed, when the run assesses forfeiture, since a finding there is the change's own breach: fix it there. With `forfeiture` set to `elsewhere` the check forfeits nothing, so the command writes debt on such a file like any other;
+- a finding skipped under the forfeiture mode above;
 - a finding the catalogue gives no symptom or check to record against, such as one of a team rule set's clauses;
 - a native exception no debt record can hold. A `config-override` is never recorded, since debt holds what is owed and an override on a clean file owes nothing: a file under it that breaks the check gets its debt from the finding, because Hone's own run does not read the override, so remove the override or narrow it. An `ignore` and a `suppression-entry` hide nothing from Hone's run, which has already recorded what it finds in the file, so remove them; a generated or vendored file under an `ignore` can instead be listed in `exclude`, which Hone's run then honours too, so no `ignore` line is printed for it. An inline rule configuration changes what the rule checks: remove the comment. A lint-script option gets the advice for why Hone could not judge it, the same as its `unrecorded` line.
 
@@ -55,7 +55,7 @@ Each line it prints says what to do next.
 
 It adds each record to its symptom's file, writing the file when there is none yet, and leaves every record already there as written. It stages and commits nothing: the diff of `hone-records` is the review, and nothing takes effect until a person commits it. It never removes a record, and rewrites one only to lower its `findings` count or write a missing one, as [Pruning paid debt](#pruning-paid-debt) says, so running it again writes nothing the second time. A record whose debt is paid is removed by `hone prune-debt`, below. Run `hone project` after it when any listed check runs on `eslint`, so the projection carries the new records.
 
-When you run the command again later, `this-run` leaves findings on new or changed files unrecorded, and `no-new-findings` leaves them unrecorded when the check's total across changed files is above the landing counts. With `elsewhere`, the command can record eligible findings on those files. A later check that assesses forfeiture applies its own mode to those records.
+A later `hone check` that assesses forfeiture applies its own mode to these records.
 
 ### Pruning paid debt
 
