@@ -3,17 +3,42 @@ import { settledCatalogueOf, type VersionTwoStages } from "../application/run/ve
 import {
   type Chain,
   type ChainReadingFailure,
+  type ChainUnheld,
   mapNameToChains,
 } from "../domain/language-layer/rule-chain.ts";
+import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
+import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { Result } from "../domain/result.ts";
 import { runLoadFailureLine } from "../infrastructure/printed-report/load-failures/load-failure-lines.ts";
 import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { createRepositoryLocated, mapLocatedToLocations } from "./version-two-repository.ts";
 import type { VersionTwoLocations } from "./version-two-stages.ts";
 
+export type CatalogueStages = Pick<VersionTwoStages, "catalogue" | "settings">;
+
 export type CatalogueStagesOver = (request: {
   readonly locations: VersionTwoLocations;
-}) => Pick<VersionTwoStages, "catalogue" | "settings">;
+}) => CatalogueStages;
+
+export type CatalogueChains = {
+  readonly catalogue: SymptomCatalogue;
+  readonly chains: Result<readonly Chain[], ChainUnheld>;
+};
+
+export const readCatalogueChains = (request: {
+  readonly stages: CatalogueStages;
+  readonly name: string;
+}): Result<CatalogueChains, RunLoadFailure> => {
+  const settled = settledCatalogueOf(request);
+  if (settled.outcome === "failed") {
+    return settled;
+  }
+  const { catalogue } = settled.value;
+  return {
+    outcome: "ok",
+    value: { catalogue, chains: mapNameToChains({ catalogue, name: request.name }) },
+  };
+};
 
 export const readChains = (request: {
   readonly path: PathPort;
@@ -34,19 +59,19 @@ export const readChains = (request: {
       error: { kind: "chain-not-read", detail: loadFailureDetail({ failure: located.error }) },
     };
   }
-  const settled = settledCatalogueOf({
+  const read = readCatalogueChains({
     stages: request.catalogueStagesOver({
       locations: mapLocatedToLocations({ located: located.value, moduleUrl: request.moduleUrl }),
     }),
+    name: request.name,
   });
-  if (settled.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "chain-not-read",
-        detail: runLoadFailureLine({ failure: settled.error, upgradeCommand: undefined }),
-      },
-    };
-  }
-  return mapNameToChains({ catalogue: settled.value.catalogue, name: request.name });
+  return read.outcome === "failed"
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "chain-not-read",
+          detail: runLoadFailureLine({ failure: read.error, upgradeCommand: undefined }),
+        },
+      }
+    : read.value.chains;
 };

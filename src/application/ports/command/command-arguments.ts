@@ -43,6 +43,12 @@ export type AuthoriseArguments = {
   readonly intent: AuthoriseIntent;
 };
 
+export type ExplainArguments = {
+  readonly repo: string;
+  readonly name: string;
+  readonly printed: "lines" | "json";
+};
+
 export type CheckLocations = {
   readonly arguments: CheckArguments<ReportOutput>;
   readonly repoRoot: AbsolutePath;

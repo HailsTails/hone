@@ -38,6 +38,7 @@ import {
   type Subcommands,
   createToolCommand,
 } from "./composed-command.ts";
+import { EXPLAIN } from "./explain-command.ts";
 import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 import { UPGRADE, VERSION_TWO_UPGRADE } from "./upgrade-command.ts";
@@ -90,7 +91,7 @@ const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
 
 export const INSTALLED_PORTS: Result<ToolPorts, WrittenRepoPathRefused> = createInstalledPorts();
 
-export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
+export const createToolSubcommands = (ports: ToolPorts): Subcommands => ({
   check: createNamedSettingsCommand({ ports, run: commandOf({ tool: CHECK_COMMAND, ports }) }),
   project: createNamedSettingsCommand({
     ports,
@@ -109,6 +110,7 @@ export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
     versionOne: commandOf({ tool: VERSION_TWO_NEEDED, ports }),
     versionTwo: commandOf({ tool: AUTHORISE, ports }),
   }),
+  explain: createNamedSettingsCommand({ ports, run: commandOf({ tool: EXPLAIN, ports }) }),
   "split-records": settingsRequiringCommandOf({
     ports,
     versionOne: commandOf({ tool: SPLIT_RECORDS, ports }),
@@ -123,7 +125,7 @@ export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
 
 export const createInstalledToolCommand = (ports: ToolPorts): ToolEntry =>
   createToolCommand({
-    subcommands: toolSubcommandsOf(ports),
+    subcommands: createToolSubcommands(ports),
     ports,
     remedyInvocation: "installed-hone",
   });

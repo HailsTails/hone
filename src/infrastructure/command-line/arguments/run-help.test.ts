@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { RUN_SYNOPSIS, RUN_SUBCOMMANDS, runHelpText } from "./run-help.ts";
 
 describe("the version 2 commands", () => {
-  it("are check, project, record-debt, prune-debt, authorise and upgrade, with split-records gone", () => {
+  it("are check, project, record-debt, prune-debt, authorise, explain and upgrade, with split-records gone", () => {
     expect(RUN_SUBCOMMANDS).toEqual([
       "check",
       "project",
       "record-debt",
       "prune-debt",
       "authorise",
+      "explain",
       "upgrade",
     ]);
   });
@@ -21,6 +22,7 @@ hone project --repo <dir>
 hone record-debt --repo <dir> [--base-revision <revision>] [--target <ref>] [--leave <path>]...
 hone prune-debt --repo <dir> [--base-revision <revision>] [--target <ref>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 hone authorise --repo <dir> --answers <address> --file <path> [--outside-party <party>] [--target-type <type>] --case <case> --owes <principle> --why <question>... --because <answer>... --evidence <evidence>... --root-cause <text> --root-evidence <text> --readback <text> --owner <owner> [--repoint]
+hone explain --repo <dir> --name <name> [--json]
 hone upgrade --repo <dir>
 hone --help
 hone --version
@@ -42,6 +44,7 @@ commands:
   record-debt  add debt to hone-records for each symptom and file the check finds, printing each and what was done
   prune-debt   remove from hone-records the debt a run shows is paid or forfeited and every record it shows is stale, printing each record removed
   authorise    write one authorised location to hone-records from the arguments given, with the why chain given, or with --repoint replace the held location's evidence, printing what was done
+  explain      print the chain of a check address, symptom, rule, case or principle in the catalogue the check reads for the repository, Hone's rule set and those hone.config.json names, one line for each link with its page
   upgrade      move a version 1 repository to this version: write hone.config.json, the hone-records folder and the projection, check that this version reports what version 1 reported, then remove the version 1 files
 
 options:
@@ -101,6 +104,30 @@ exit codes:
   1  the upgrade was refused; it changed nothing, or named each file it could not put back
   2  a load failure: an input could not be loaded, or Hone failed unexpectedly
   3  this version is in place, but some version 1 files could not be removed; delete the files printed, then commit
+`);
+  });
+
+  it("prints explain's help with --name, the --json switch and its three exit codes", () => {
+    const help = runHelpText({ topic: "explain" });
+
+    expect(help).toBe(`usage: hone explain --repo <dir> --name <name> [--json]
+
+print the chain of a check address, symptom, rule, case or principle in the catalogue the check reads for the repository, Hone's rule set and those hone.config.json names, one line for each link with its page
+
+options:
+  --repo <dir>
+      the folder that holds hone.config.json, usually the repository root
+  --name <name>
+      a check address as a finding names it, such as date-used-directly#clock-sources, or the name of a symptom, rule, case or principle
+  --json
+      print the chain as JSON instead of one line for each link
+  --help, -h
+      print this help
+
+exit codes:
+  0  the name is held and its chain was printed
+  1  no check, symptom, rule, case or principle has the name; the closest names held are printed
+  2  a load failure: hone.config.json or a rule set could not be read, or Hone failed unexpectedly
 `);
   });
 

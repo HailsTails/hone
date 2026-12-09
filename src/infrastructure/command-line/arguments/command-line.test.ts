@@ -15,6 +15,7 @@ describe("subcommandOf", () => {
   it.each([
     { given: "check", expected: "check" },
     { given: "project", expected: "project" },
+    { given: "explain", expected: "explain" },
     { given: "lint", expected: undefined },
     { given: undefined, expected: undefined },
   ])("reads $given as $expected", ({ given, expected }) => {
@@ -66,6 +67,16 @@ describe("COMMANDS", () => {
     expect(options).toContainEqual(
       expect.objectContaining({ takes: "nothing", name: "--repoint" }),
     );
+  });
+
+  it("gives explain --repo and --name once and always, and --json taking no value", () => {
+    const options = COMMANDS.explain.options;
+
+    expect(options).toMatchObject([
+      { name: "--repo", takes: "value", need: "required", occurrence: "once" },
+      { name: "--name", takes: "value", need: "required", occurrence: "once" },
+      { name: "--json", takes: "nothing" },
+    ]);
   });
 
   it("gives project only --repo", () => {
