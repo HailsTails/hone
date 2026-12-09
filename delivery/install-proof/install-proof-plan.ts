@@ -904,7 +904,7 @@ const mapExpectedLineToText = (request: { readonly line: ExpectedLine }): string
     case "exact":
       return request.line.text;
     case "page-prose":
-      return `${request.line.opens}ÔÇª${request.line.closes}`;
+      return `${request.line.opens}…${request.line.closes}`;
   }
 };
 
