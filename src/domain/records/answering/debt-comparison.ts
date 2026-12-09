@@ -25,7 +25,9 @@ type ComparisonScope = "base-unavailable" | "base-refused" | "projection-unmeasu
 
 type WholeSymptomHeld = "on-a-touched-file" | "added-or-changed";
 
-type PairProblem = "base-count-missing" | "unmeasured" | "suppressed" | "file-wide-directive";
+type PairProblem = "base-count-missing" | "unmeasured" | "suppressed";
+
+export type FileWideLanding = LandingEscape["landing"] | "not-file-wide";
 
 export type DebtComparisonIssue =
   | { readonly kind: ComparisonScope }
@@ -37,6 +39,10 @@ export type DebtComparisonIssue =
       readonly held: WholeSymptomHeld;
     }
   | (CheckMeasurement & { readonly kind: PairProblem })
+  | (CheckMeasurement & {
+      readonly kind: "file-wide-directive";
+      readonly landing: FileWideLanding;
+    })
   | (CheckMeasurement & {
       readonly kind: "head-record-changed";
       readonly recorded: number | undefined;
@@ -100,6 +106,7 @@ type PairReading = {
   readonly inapplicable: ReadonlySet<string>;
   readonly found: ReadonlySet<string>;
   readonly fileWide: ReadonlySet<string>;
+  readonly fileWideAtLanding: ReadonlySet<string>;
   readonly baselined: ReadonlySet<string>;
   readonly unread: ReadonlySet<string>;
   readonly suppressed: ReadonlySet<string>;
@@ -128,6 +135,22 @@ const mapPairToCoverage = (request: {
       : "inapplicable";
   }
   return reading.measured.has(address) ? "measured" : "unmeasured";
+};
+
+const createFileWideDirectiveIssue = (request: {
+  readonly pair: CheckMeasurement;
+  readonly reading: PairReading;
+}): DebtComparisonIssue => {
+  const { pair, reading } = request;
+  const address = mapPairToKey(pair);
+  if (reading.fileWideAtLanding.has(address)) {
+    return { ...pair, kind: "file-wide-directive", landing: "file-wide" };
+  }
+  return {
+    ...pair,
+    kind: "file-wide-directive",
+    landing: reading.unread.has(address) ? "unread" : "not-file-wide",
+  };
 };
 
 const createWholeSymptomIssue = (request: {
@@ -182,9 +205,8 @@ const compareChangedPair = (request: {
 }): readonly DebtComparisonIssue[] => {
   const { pair, reading } = request;
   const coverage = mapPairToCoverage(request);
-  if (coverage === "suppressed" || coverage === "file-wide-directive") {
-    return [{ ...pair, kind: coverage }];
-  }
+  if (coverage === "file-wide-directive") return [createFileWideDirectiveIssue(request)];
+  if (coverage === "suppressed") return [{ ...pair, kind: coverage }];
   const recorded = reading.counted.get(mapPairToKey(pair));
   if (recorded !== undefined && recorded.findings === undefined) {
     return [{ ...pair, kind: "base-count-missing" }];
@@ -236,7 +258,10 @@ const compareHeadCount = (request: {
     coverage === "unmeasured" ||
     coverage === "file-wide-directive"
   ) {
-    return reading.changed.has(pair.file) ? [] : [{ ...pair, kind: coverage }];
+    if (reading.changed.has(pair.file)) return [];
+    return coverage === "file-wide-directive"
+      ? [createFileWideDirectiveIssue({ pair, reading })]
+      : [{ ...pair, kind: coverage }];
   }
   if (
     place.findings === answered &&
@@ -267,6 +292,9 @@ const createPairReading = (
   inapplicable: new Set(request.coverage.inapplicable.map(mapPairToKey)),
   found: new Set(request.findings.map(mapPairToKey)),
   fileWide: new Set(filterFileWideExceptions(request.exceptions).map(mapPairToKey)),
+  fileWideAtLanding: new Set(
+    request.landing.flatMap((pair) => (pair.landing === "file-wide" ? [mapPairToKey(pair)] : [])),
+  ),
   baselined: new Set(request.baselined.map(mapPairToKey)),
   unread: new Set(
     request.landing.flatMap((pair) => (pair.landing === "unread" ? [mapPairToKey(pair)] : [])),

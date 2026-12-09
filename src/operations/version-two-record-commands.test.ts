@@ -1115,7 +1115,7 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
           changes: vi.fn<BaseReads["changes"]>(),
           comparability: vi.fn<BaseReads["comparability"]>(),
           landing: vi
-            .fn()
+            .fn<BaseReads["landing"]>()
             .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
         }),
         records: vi
@@ -1172,7 +1172,7 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
           changes: vi.fn<BaseReads["changes"]>(),
           comparability: vi.fn<BaseReads["comparability"]>(),
           landing: vi
-            .fn()
+            .fn<BaseReads["landing"]>()
             .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
         }),
         records: vi

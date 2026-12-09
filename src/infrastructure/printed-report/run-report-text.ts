@@ -226,7 +226,9 @@ const mapDebtIssueToLine = (
     case "suppressed":
       return `${issue.file} ${issue.check}: suppressed coverage`;
     case "file-wide-directive":
-      return `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, then run ${TOOL_IDENTITY.command} record-debt to write the count`;
+      return issue.landing === "file-wide"
+        ? `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, then run ${TOOL_IDENTITY.command} record-debt to write the count`
+        : `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, in a change that also fixes what it hid`;
     case "increased":
       return mapIncreasedToLine({ increased: issue });
   }
