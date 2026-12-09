@@ -762,6 +762,86 @@ describe("observeWalkerFile", () => {
     });
   });
 
+  it("names a version 2 observer member a piece returns beside its version 3 members", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: {
+          kind: "syntax",
+          createObservers: () => ({ enter: () => {}, readNode: () => {}, readHits: () => [] }),
+        },
+      }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: SOURCE });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText },
+      pieces: [first],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          { pieceRoot: FIRST_CLAUSE.pieceRoot, renamed: [{ old: "enter", current: "readNode" }] },
+        ],
+      },
+    });
+  });
+
+  it("names a version 2 file check member a piece returns beside its version 3 member", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: {
+          kind: "syntax",
+          begin: () => ({}),
+          createObservers: () => ({ readHits: () => [] }),
+        },
+      }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: SOURCE });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText },
+      pieces: [first],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          {
+            pieceRoot: FIRST_CLAUSE.pieceRoot,
+            renamed: [{ old: "begin", current: "createObservers" }],
+          },
+        ],
+      },
+    });
+  });
+
   it("names the version 2 member of a code-lines file check a piece still returns", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");

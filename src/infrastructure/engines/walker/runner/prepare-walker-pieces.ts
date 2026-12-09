@@ -13,7 +13,7 @@ import { runnerResultSchema } from "../../protocol/runner-module/runner-result-s
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
 import {
-  createMemberFailure,
+  createOldNamesFailures,
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
 } from "./walker-piece-failure.ts";
@@ -120,15 +120,17 @@ const mapReturnedToPreparedPiece = (request: {
   readonly selected: SelectedWalkerBinding;
   readonly bindings: readonly CheckBinding[];
 }): PreparedWalkerPieceResult => {
+  const pieceRoot = request.selected.binding.pieceRoot;
+  const returned = preparedMembersSchema.safeParse(request.returned);
+  const [onOldNames] = createOldNamesFailures({
+    pieceRoot,
+    members: returned.success ? returned.data.value : undefined,
+    contract: "prepared-check",
+  });
+  if (onOldNames !== undefined) return onOldNames;
   const parsed = walkerPreparationResultSchema.safeParse(request.returned);
   if (!parsed.success) {
-    const returned = preparedMembersSchema.safeParse(request.returned);
-    return createMemberFailure({
-      pieceRoot: request.selected.binding.pieceRoot,
-      detail: parsed.error.message,
-      members: returned.success ? returned.data.value : undefined,
-      contract: "prepared-check",
-    });
+    return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
   }
   if (parsed.data.outcome === "failed") {
     return parsed.data;
@@ -157,15 +159,17 @@ const mapLoadedModuleToPreparedPiece = (request: {
       detail: request.loaded.error.detail,
     });
   }
+  const pieceRoot = request.selected.binding.pieceRoot;
+  const loaded = moduleMembersSchema.safeParse(request.loaded.value);
+  const [onOldNames] = createOldNamesFailures({
+    pieceRoot,
+    members: loaded.success ? loaded.data.check : undefined,
+    contract: "module-check",
+  });
+  if (onOldNames !== undefined) return onOldNames;
   const parsed = registeredWalkerPieceModuleSchema.safeParse(request.loaded.value);
   if (!parsed.success) {
-    const loaded = moduleMembersSchema.safeParse(request.loaded.value);
-    return createMemberFailure({
-      pieceRoot: request.selected.binding.pieceRoot,
-      detail: parsed.error.message,
-      members: loaded.success ? loaded.data.check : undefined,
-      contract: "module-check",
-    });
+    return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
   }
   try {
     return mapReturnedToPreparedPiece({

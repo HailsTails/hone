@@ -41,12 +41,12 @@ it.each<{
   expect(renamed).toEqual(row.renamed);
 });
 
-it("names no member that also has its version 3 name", () => {
+it("names a version 2 member beside its version 3 name", () => {
   const members = { finish: () => {}, readHits: () => {} };
 
   const renamed = mapMembersToRenamed({ members, contract: "prepared-check" });
 
-  expect(renamed).toEqual([]);
+  expect(renamed).toEqual([{ old: "finish", current: "readHits" }]);
 });
 
 it("names nothing for a value with no members", () => {

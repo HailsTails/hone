@@ -22,7 +22,7 @@ import type {
   TypeScriptParsePort,
 } from "./toolchain/typescript-parse.ts";
 import {
-  createMemberFailure,
+  createOldNamesFailures,
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
 } from "./walker-piece-failure.ts";
@@ -181,16 +181,17 @@ const prepareFile = (request: {
 }): Outcome<FilePiece> => {
   try {
     const returned = request.piece.check.createFileCheck(request.file);
+    const pieceRoot = mapPieceToRoot(request.piece);
+    const members = fileCheckMembersSchema.safeParse(returned);
+    const [onOldNames] = createOldNamesFailures({
+      pieceRoot,
+      members: members.success ? members.data.value : undefined,
+      contract: "file-check",
+    });
+    if (onOldNames !== undefined) return onOldNames;
     const parsed = filePreparationSchema.safeParse(returned);
-    if (!parsed.success) {
-      const members = fileCheckMembersSchema.safeParse(returned);
-      return createMemberFailure({
-        pieceRoot: mapPieceToRoot(request.piece),
-        detail: parsed.error.message,
-        members: members.success ? members.data.value : undefined,
-        contract: "file-check",
-      });
-    }
+    if (!parsed.success)
+      return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
     if (parsed.data.outcome === "failed") return parsed.data;
     return { outcome: "ok", value: { piece: request.piece, check: parsed.data.value } };
   } catch (thrown) {
@@ -289,15 +290,16 @@ const beginFile = (request: {
       createAnchor: (position: { readonly position: number }) =>
         anchorAt({ tree: request.tree, ...position }),
     });
+    const pieceRoot = mapPieceToRoot(piece);
+    const [onOldNames] = createOldNamesFailures({
+      pieceRoot,
+      members: observers,
+      contract: "observers",
+    });
+    if (onOldNames !== undefined) return onOldNames;
     const parsed = sourceObserversSchema.safeParse(observers);
-    if (!parsed.success) {
-      return createMemberFailure({
-        pieceRoot: mapPieceToRoot(piece),
-        detail: parsed.error.message,
-        members: observers,
-        contract: "observers",
-      });
-    }
+    if (!parsed.success)
+      return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
     return {
       outcome: "ok",
       value: { piece, completion: { kind: "syntax", observers: parsed.data } },
