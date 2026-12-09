@@ -189,9 +189,9 @@ const mapRowToNextRow = (request: {
     (row, right) => [
       ...row,
       Math.min(
-        (request.previous[right.index + 1] ?? 0) + 1,
-        (row[right.index] ?? 0) + 1,
-        (request.previous[right.index] ?? 0) + (request.left.character === right.character ? 0 : 1),
+        request.previous[right.index + 1] + 1,
+        row[right.index] + 1,
+        request.previous[right.index] + (request.left.character === right.character ? 0 : 1),
       ),
     ],
     [request.left.index + 1],
@@ -203,7 +203,7 @@ const mapNamesToDistance = (request: { readonly left: string; readonly right: st
     (previous, left) => mapRowToNextRow({ previous, left, right }),
     Array.from({ length: right.length + 1 }, (_, index) => index),
   );
-  return last[right.length] ?? 0;
+  return last[right.length];
 };
 
 const mapNameToClosestNames = (request: {

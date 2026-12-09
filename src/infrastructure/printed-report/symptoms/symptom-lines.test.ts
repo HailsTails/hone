@@ -18,6 +18,7 @@ import type {
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { symptomLine, symptomUnheldText } from "./symptom-lines.ts";
 
 const WALKER: Engine = { name: "walker" };
@@ -302,26 +303,26 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
 
 describe("symptomLine", () => {
   it("names a symptom's title, what it may indicate, where the breach sits, its recipe and its page", () => {
-    expect(
-      symptomLine({
-        symptom: DATE_USED_DIRECTLY,
-        page: SYMPTOM_PAGE,
-        showPage: ({ target }) => target,
-      }),
-    ).toBe(
-      `date-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read ${SYMPTOM_PAGE}#date-used-directly`,
+    const line = symptomLine({
+      symptom: DATE_USED_DIRECTLY,
+      page: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
+      "date-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly",
     );
   });
 
   it("names several recipes when the symptom has them", () => {
-    expect(
-      symptomLine({
-        symptom: BRANCH_IN_A_TEST,
-        page: SYMPTOM_PAGE,
-        showPage: ({ target }) => target,
-      }),
-    ).toBe(
-      `branch-in-a-test: Branch in a test. May indicate: checks a value that may be one of several outcomes → Straight-through tests, No hidden effects. The breach usually sits in the unit's output type, where optional or loose shapes force the test to branch. Recipes: Assert to narrow; it.each over typed rows. Read ${SYMPTOM_PAGE}#branch-in-a-test`,
+    const line = symptomLine({
+      symptom: BRANCH_IN_A_TEST,
+      page: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
+      "branch-in-a-test: Branch in a test. May indicate: checks a value that may be one of several outcomes → Straight-through tests, No hidden effects. The breach usually sits in the unit's output type, where optional or loose shapes force the test to branch. Recipes: Assert to narrow; it.each over typed rows. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#branch-in-a-test",
     );
   });
 
@@ -332,6 +333,7 @@ describe("symptomLine", () => {
     const line = symptomLine({
       symptom: {
         ...CLAIMED_TYPE,
+        ruleSet: { name: ruleSetNameOf("acme") },
         sourceFile: "/repo/team-rules/rules/typescript/symptoms/claimed-type.md",
       },
       page: SYMPTOM_PAGE,
@@ -345,18 +347,31 @@ describe("symptomLine", () => {
       `claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read team-rules/rules/typescript/symptoms/claimed-type.md`,
     );
   });
+
+  it("shows the tool's own symptom on the symptoms page, though it is read from its own file", () => {
+    const symptom: Symptom = {
+      ...CLAIMED_TYPE,
+      sourceFile: "/install/rules/typescript/symptoms/claimed-type.md",
+    };
+
+    const line = symptomLine({ symptom, page: SYMPTOM_PAGE, showPage: ({ target }) => target });
+
+    expect(line).toBe(
+      "claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#claimed-type",
+    );
+  });
 });
 
 describe("symptomUnheldText", () => {
   it("names the symptom no catalogue holds", () => {
-    expect(
-      symptomUnheldText({
-        failure: {
-          kind: "symptom-unheld",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "console-output" },
-        },
-      }),
-    ).toBe(
+    const text = symptomUnheldText({
+      failure: {
+        kind: "symptom-unheld",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "console-output" },
+      },
+    });
+
+    expect(text).toBe(
       "console-output: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it",
     );
   });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
-import { mapNameToChains } from "./rule-chain.ts";
+import { mapNameToChains, type PrincipleChain } from "./rule-chain.ts";
 import type {
   Case,
   Check,
@@ -177,24 +177,35 @@ describe("mapNameToChains", () => {
     });
   });
 
-  it("gives a principle its rules, the cases that owe it and the symptoms that point at it", () => {
-    const name = "one-place-decides";
+  it.each<{ readonly name: string; readonly chain: PrincipleChain }>([
+    {
+      name: "one-place-decides",
+      chain: {
+        kind: "principle",
+        principle: ONE_PLACE_DECIDES,
+        rules: [DOER_OR_ORCHESTRATOR, GUARD_FIRST],
+        cases: [DOES_ONE_JOB],
+        symptoms: [],
+      },
+    },
+    {
+      name: "no-hidden-effects",
+      chain: {
+        kind: "principle",
+        principle: NO_HIDDEN_EFFECTS,
+        rules: [],
+        cases: [CAUSES_AN_EFFECT],
+        symptoms: [HIDDEN_WRITE],
+      },
+    },
+  ])(
+    "gives the principle $name its rules, the cases that owe it and the symptoms that point at it",
+    ({ name, chain }) => {
+      const chains = mapNameToChains({ catalogue: CATALOGUE, name });
 
-    const chains = mapNameToChains({ catalogue: CATALOGUE, name });
-
-    expect(chains).toEqual({
-      outcome: "ok",
-      value: [
-        {
-          kind: "principle",
-          principle: ONE_PLACE_DECIDES,
-          rules: [DOER_OR_ORCHESTRATOR, GUARD_FIRST],
-          cases: [DOES_ONE_JOB],
-          symptoms: [],
-        },
-      ],
-    });
-  });
+      expect(chains).toEqual({ outcome: "ok", value: [chain] });
+    },
+  );
 
   it("names the closest held names, nearest first, for a name it does not hold", () => {
     const name = "guard-frst";

@@ -128,7 +128,6 @@ const readSymptomCatalogue = (
     ruleSet: request.ruleSet,
     beside,
     inheritedRecordKinds: request.inheritedRecordKinds,
-    symptomPages: request.ruleSetRoot === request.installRoot ? "index" : "individual",
   }).read({});
   return holding.outcome === "failed"
     ? holding

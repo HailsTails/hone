@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readRuleChains } from "./rule-set.ts";
 
 describe("rule-set.ts, the chain lookup wired over the default ports", () => {
-  it("gives a check address its symptom with that symptom's correct uses, read from this repository", () => {
+  it("gives a check address its check and symptom, each with its file, and the symptom's correct uses, read from this repository", () => {
     const name = "ambient-randomness#random-call";
 
     const chains = readRuleChains({ repo: ".", name });
@@ -13,9 +13,17 @@ describe("rule-set.ts, the chain lookup wired over the default ports", () => {
       value: [
         {
           kind: "check",
-          check: { name: "random-call" },
+          check: {
+            name: "random-call",
+            page: expect.stringMatching(
+              /rules\/typescript\/symptoms\/ambient-randomness\/random-call\.md$/,
+            ),
+          },
           symptom: {
             name: "ambient-randomness",
+            sourceFile: expect.stringMatching(
+              /rules\/typescript\/symptoms\/ambient-randomness\.md$/,
+            ),
             correctUses: [{ kind: { name: "authorised-location" } }],
           },
         },
@@ -23,7 +31,7 @@ describe("rule-set.ts, the chain lookup wired over the default ports", () => {
     });
   });
 
-  it("gives a rule the symptoms that may indicate it", () => {
+  it("gives a rule its file and the symptoms that may indicate it", () => {
     const name = "doer-or-orchestrator";
 
     const chains = readRuleChains({ repo: ".", name });
@@ -33,7 +41,10 @@ describe("rule-set.ts, the chain lookup wired over the default ports", () => {
       value: [
         {
           kind: "rule",
-          rule: { name: "doer-or-orchestrator" },
+          rule: {
+            name: "doer-or-orchestrator",
+            sourceFile: expect.stringMatching(/rules\/rules\/doer-or-orchestrator\.md$/),
+          },
           symptoms: expect.arrayContaining([expect.objectContaining({ name: "tangled-function" })]),
         },
       ],

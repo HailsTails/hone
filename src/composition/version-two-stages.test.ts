@@ -475,35 +475,45 @@ describe("mapEngineStageToEnginesRequest", () => {
 });
 
 describe("createCatalogueStages", () => {
-  it("reads the catalogue with only the file, path, directory and settings ports, and fails as not read when the install holds nothing", () => {
+  it("reads the settings through the settings sources it is handed, with only the file, path, directory and settings ports", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const stages = createCatalogueStages({
-      ports: {
-        fileText: { ...NOTHING_PRESENT, write: vi.fn<FileTextPort["write"]>() },
-        path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
-        directory: {
-          list: vi.fn<DirectoryPort["list"]>(),
-          create: vi.fn<DirectoryPort["create"]>(),
-        },
-        settingsSourcesOf: createSettingsSources,
+    const ports = {
+      fileText: { ...NOTHING_PRESENT, write: vi.fn<FileTextPort["write"]>() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      directory: {
+        list: vi.fn<DirectoryPort["list"]>(),
+        create: vi.fn<DirectoryPort["create"]>(),
       },
-      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
+      settingsSourcesOf: vi.fn<SettingsSourcesOf>().mockReturnValue({
+        settingsFile: vi.fn<SettingsSources["settingsFile"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "selection-absent", repo: "/repo" },
+        }),
+        ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
+        catalogue: vi.fn<SettingsSources["catalogue"]>(),
+      }),
+    };
+    const stages = createCatalogueStages({
+      ports,
+      locations: { repoRoot, installRoot, moduleExtension: ".js" },
     });
 
-    const catalogue = stages.catalogue();
+    const settings = stages.settings({ catalogue: REPORT_CATALOGUE });
 
-    expect(catalogue).toEqual({
+    expect(settings).toEqual({
       outcome: "failed",
-      error: {
-        context: "shared",
-        failure: {
-          kind: "catalogue-not-read",
-          path: "/install/rules",
-          reason: { reason: "absent" },
-        },
-      },
+      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+    });
+    expect(ports.settingsSourcesOf).toHaveBeenCalledExactlyOnceWith({
+      fileText: ports.fileText,
+      directory: ports.directory,
+      path: ports.path,
+      repoRoot,
+      installRoot,
+      moduleExtension: ".js",
+      toolRecordKinds: REPORT_CATALOGUE.recordKinds,
     });
   });
 });

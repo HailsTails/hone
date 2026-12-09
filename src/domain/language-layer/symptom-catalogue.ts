@@ -8,10 +8,15 @@ import type { RecordKindName, Specific, Standing } from "./authored-item-types.t
 
 export type TodaysRecordFormat = "authorised-location" | "file-carve-out" | "none-yet";
 
-export type Principle = { readonly name: string; readonly title: string };
+export type Principle = {
+  readonly name: string;
+  readonly sourceFile?: string;
+  readonly title: string;
+};
 
 export type Rule = {
   readonly name: string;
+  readonly sourceFile?: string;
   readonly title: string;
   readonly principle: Principle;
   readonly standing: Standing;
@@ -59,6 +64,7 @@ export type Pointed =
 
 export type Case = {
   readonly name: string;
+  readonly sourceFile?: string;
   readonly title: string;
   readonly standing: Standing;
   readonly owes: readonly Pointed[];

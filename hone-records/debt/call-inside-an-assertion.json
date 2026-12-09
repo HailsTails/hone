@@ -533,11 +533,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/symptoms/symptom-lines.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
       "findings": 9
     },

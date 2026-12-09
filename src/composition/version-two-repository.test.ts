@@ -15,9 +15,10 @@ import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
-  repoRootOf,
-  repositoryLocatedOf,
+  createRepositoryLocated,
   createRepositoryStages,
+  mapLocatedToLocations,
+  repoRootOf,
 } from "./version-two-repository.ts";
 import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
 
@@ -75,26 +76,52 @@ describe("repoRootOf", () => {
   });
 });
 
-describe("repositoryLocatedOf", () => {
-  it("gives the repository root and the install the command runs from", () => {
-    const located = repositoryLocatedOf({ path: PATH, moduleUrl: MODULE_URL, repo: "/repo" });
+describe("createRepositoryLocated", () => {
+  it.each<{ readonly entry: "command" | "api"; readonly moduleUrl: string }>([
+    { entry: "command", moduleUrl: MODULE_URL },
+    { entry: "api", moduleUrl: "file:///install/src/rule-set.ts" },
+  ])(
+    "gives the repository root and the install the $entry entry runs from",
+    ({ entry, moduleUrl }) => {
+      const located = createRepositoryLocated({ path: PATH, moduleUrl, repo: "/repo", entry });
 
-    expect(located).toEqual({
-      outcome: "ok",
-      value: { repoRoot: "/repo", installRoot: "/install" },
-    });
-  });
+      expect(located).toEqual({
+        outcome: "ok",
+        value: { repoRoot: "/repo", installRoot: "/install" },
+      });
+    },
+  );
 
   it("fails as the install-root failure when the command was not started from a file", () => {
-    const located = repositoryLocatedOf({
+    const located = createRepositoryLocated({
       path: PATH,
       moduleUrl: "https://example.com/tool-command.js",
       repo: "/repo",
+      entry: "command",
     });
 
     expect(located).toMatchObject({
       outcome: "failed",
       error: { kind: "install-root-unresolvable" },
+    });
+  });
+});
+
+describe("mapLocatedToLocations", () => {
+  it("gives the located roots with the module extension of the entry's own file", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+
+    const locations = mapLocatedToLocations({
+      located: { repoRoot, installRoot },
+      moduleUrl: "file:///install/dist/rule-set.js",
+    });
+
+    expect(locations).toEqual({
+      repoRoot: "/repo",
+      installRoot: "/install",
+      moduleExtension: ".js",
     });
   });
 });

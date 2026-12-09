@@ -76,7 +76,7 @@ type CatalogueStagesRequest = {
   readonly locations: VersionTwoLocations;
 };
 
-const settingsStage = (
+const readSettingsStage = (
   request: CatalogueStagesRequest & { readonly catalogue: SymptomCatalogue },
 ): Result<NamedSettingsReading, RunLoadFailure> => {
   const { fileText, path } = request.ports;
@@ -184,7 +184,7 @@ export const createCatalogueStages = (
       installRoot: request.locations.installRoot,
       boundCatalogueOf: createBoundCatalogueOf({ directory: request.ports.directory }),
     }),
-  settings: (stage) => settingsStage({ ...request, ...stage }),
+  settings: (stage) => readSettingsStage({ ...request, ...stage }),
 });
 
 export const createVersionTwoStages = (request: StagesRequest): RepositoryStages => ({

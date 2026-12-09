@@ -1,4 +1,5 @@
 import { readChains } from "./composition/chain-reading.ts";
+import { createCatalogueStages } from "./composition/version-two-stages.ts";
 import type { Chain, ChainReadingFailure } from "./domain/language-layer/rule-chain.ts";
 import type { Result } from "./domain/result.ts";
 import { createSettingsSources } from "./infrastructure/hone-config-file/settings-sources.ts";
@@ -55,4 +56,9 @@ export const readRuleChains = (request: {
   readonly repo: string;
   readonly name: string;
 }): Result<readonly Chain[], ChainReadingFailure> =>
-  readChains({ ports: PORTS, moduleUrl: import.meta.url, ...request });
+  readChains({
+    path: PORTS.path,
+    catalogueStagesOver: ({ locations }) => createCatalogueStages({ ports: PORTS, locations }),
+    moduleUrl: import.meta.url,
+    ...request,
+  });

@@ -31,7 +31,7 @@ import type { ScriptOptionCause } from "../../../domain/runner/runner-result-typ
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
 import { scriptOptionAdviceOf } from "../records/script-option-advice.ts";
-import { symptomSourceOf } from "../symptoms/symptom-lines.ts";
+import { mapSymptomToSource } from "../symptoms/symptom-lines.ts";
 
 type CatalogueRequest = { readonly catalogue: SymptomCatalogue };
 
@@ -47,10 +47,10 @@ const locatedText = (request: {
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
 
 export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe"> &
-  CheckEngines<HeldCheck<"name" | "sourceFile" | "mayIndicate">>;
+  CheckEngines<HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate">>;
 
 const symptomNote = (request: {
-  readonly site: CheckSite<HeldCheck<"name" | "sourceFile" | "mayIndicate">>;
+  readonly site: CheckSite<HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate">>;
   readonly symptomPage: string;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
@@ -58,7 +58,7 @@ const symptomNote = (request: {
   if (request.site.sited !== "check") return "";
   const { check } = request.site;
   const symptom = check.heldSymptom;
-  const source = symptomSourceOf({
+  const source = mapSymptomToSource({
     symptom,
     page: request.symptomPage,
     showPage: request.showPage,
