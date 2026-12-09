@@ -554,6 +554,8 @@ const PRUNED_DEBT: PrunableDebt = {
   reason: "file-gone",
 };
 
+const PRUNED_DEBTS = { removed: [PRUNED_DEBT], recounted: [], unraised: [] };
+
 const ROOT_PROJECTION_FILES: Awaited<ReturnType<ProjectionFilesOf>> = {
   outcome: "ok",
   value: {
@@ -608,13 +610,16 @@ const createVersionOneRepository = (
       .mockResolvedValue({ outcome: "ok", value: { changes: NOTHING_CHANGED, done: [] } }),
     recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
       outcome: "ok",
-      value: { changes: NOTHING_CHANGED, done: { outcomes: [], recounted: [], increased: [] } },
+      value: {
+        changes: NOTHING_CHANGED,
+        done: { outcomes: [], recounted: [], unraised: [], increased: [] },
+      },
     }),
     pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
       outcome: "ok",
       value: {
         changes: NOTHING_CHANGED,
-        done: { debts: { removed: [], recounted: [] }, records: [], excludes: [] },
+        done: { debts: { removed: [], recounted: [], unraised: [] }, records: [], excludes: [] },
       },
     }),
   },
@@ -1453,7 +1458,7 @@ describe("upgradeProof", () => {
       outcome: "ok",
       value: {
         changes: { write: [], remove: [] },
-        done: { debts: { removed: [PRUNED_DEBT], recounted: [] }, records: [], excludes: [] },
+        done: { debts: PRUNED_DEBTS, records: [], excludes: [] },
       },
     });
 

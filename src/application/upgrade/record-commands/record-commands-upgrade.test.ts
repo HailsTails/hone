@@ -28,13 +28,16 @@ const commandsWith = (overrides: Partial<RecordCommands>): RecordCommands => ({
     .mockResolvedValue({ outcome: "ok", value: { changes: EMPTY_CHANGES, done: [] } }),
   recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
     outcome: "ok",
-    value: { changes: EMPTY_CHANGES, done: { outcomes: [], recounted: [], increased: [] } },
+    value: {
+      changes: EMPTY_CHANGES,
+      done: { outcomes: [], recounted: [], unraised: [], increased: [] },
+    },
   }),
   pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
     outcome: "ok",
     value: {
       changes: EMPTY_CHANGES,
-      done: { debts: { removed: [], recounted: [] }, records: [], excludes: [] },
+      done: { debts: { removed: [], recounted: [], unraised: [] }, records: [], excludes: [] },
     },
   }),
   ...overrides,
@@ -236,7 +239,7 @@ describe("runRecordCommands", () => {
         outcome: "ok",
         value: {
           changes: { write: [{ file: debtFile, text: "the debt" }], remove: [] },
-          done: { outcomes: [recorded], recounted: [], increased: [] },
+          done: { outcomes: [recorded], recounted: [], unraised: [], increased: [] },
         },
       }),
     });
@@ -306,7 +309,7 @@ describe("runRecordCommands", () => {
         value: {
           changes: EMPTY_CHANGES,
           done: {
-            debts: { removed: [], recounted: [] },
+            debts: { removed: [], recounted: [], unraised: [] },
             records: [staleLocation],
             excludes: [],
           },
@@ -361,7 +364,7 @@ describe("runRecordCommands", () => {
         outcome: "ok",
         value: {
           changes: EMPTY_CHANGES,
-          done: { outcomes: [], recounted: [loweredByRecording], increased: [] },
+          done: { outcomes: [], recounted: [loweredByRecording], unraised: [], increased: [] },
         },
       }),
       pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
@@ -369,7 +372,7 @@ describe("runRecordCommands", () => {
         value: {
           changes: EMPTY_CHANGES,
           done: {
-            debts: { removed: [], recounted: [loweredByPruning] },
+            debts: { removed: [], recounted: [loweredByPruning], unraised: [] },
             records: [],
             excludes: [],
           },

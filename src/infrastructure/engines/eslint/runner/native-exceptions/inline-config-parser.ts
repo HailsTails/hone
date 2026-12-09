@@ -1,29 +1,31 @@
 import { ConfigCommentParser } from "@eslint/plugin-kit";
 
+export type DisableClosing = "on-its-lines" | "by-enable";
+
 export type InlineConfigComment =
-  | { readonly kind: "disable"; readonly ruleIds: readonly string[] }
+  | {
+      readonly kind: "disable";
+      readonly ruleIds: readonly string[];
+      readonly closing: DisableClosing;
+    }
+  | { readonly kind: "enable"; readonly ruleIds: readonly string[] }
   | { readonly kind: "rule-config"; readonly ruleIds: readonly string[] }
   | { readonly kind: "unparseable-rule-config" }
   | { readonly kind: "not-an-exception" };
 
-const DISABLE_LABELS: readonly string[] = [
-  "eslint-disable",
-  "eslint-disable-line",
-  "eslint-disable-next-line",
-];
+type DirectiveLabelKind =
+  | { readonly kind: "disable"; readonly closing: DisableClosing }
+  | { readonly kind: "enable" | "rule-config" | "other" };
 
-const RULE_CONFIG_LABEL = "eslint";
+const DIRECTIVE_LABELS: ReadonlyMap<string, DirectiveLabelKind> = new Map([
+  ["eslint-disable", { kind: "disable", closing: "by-enable" }],
+  ["eslint-disable-line", { kind: "disable", closing: "on-its-lines" }],
+  ["eslint-disable-next-line", { kind: "disable", closing: "on-its-lines" }],
+  ["eslint-enable", { kind: "enable" }],
+  ["eslint", { kind: "rule-config" }],
+]);
 
 const commentParser = new ConfigCommentParser();
-
-type DirectiveLabelKind = "disable" | "rule-config" | "other";
-
-const directiveLabelKindOf = (request: { readonly label: string }): DirectiveLabelKind => {
-  if (DISABLE_LABELS.includes(request.label)) {
-    return "disable";
-  }
-  return request.label === RULE_CONFIG_LABEL ? "rule-config" : "other";
-};
 
 const ruleConfigComment = (request: { readonly value: string }): InlineConfigComment => {
   const ruleConfig = commentParser.parseJSONLikeConfig(request.value);
@@ -40,13 +42,19 @@ export const parseInlineConfigComment = (request: {
   if (directive === undefined) {
     return { kind: "not-an-exception" };
   }
-  const labelKind = directiveLabelKindOf({ label: directive.label });
-  switch (labelKind) {
+  const labelKind = DIRECTIVE_LABELS.get(directive.label) ?? { kind: "other" };
+  switch (labelKind.kind) {
     case "other":
       return { kind: "not-an-exception" };
     case "disable":
       return {
         kind: "disable",
+        ruleIds: Object.keys(commentParser.parseListConfig(directive.value)),
+        closing: labelKind.closing,
+      };
+    case "enable":
+      return {
+        kind: "enable",
         ruleIds: Object.keys(commentParser.parseListConfig(directive.value)),
       };
     case "rule-config":

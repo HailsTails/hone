@@ -769,6 +769,7 @@ describe("namedRunReportOf, findings and records", () => {
           place: debt.place,
           debt: debt.record,
           answered: 1,
+          inlineExceptions: 0,
           checks: [{ check: "claimed-type#cast-expressions", answered: 1 }],
         },
       ],
@@ -786,6 +787,7 @@ describe("namedRunReportOf, findings and records", () => {
       line: 3,
       text: "// eslint-disable-next-line",
       reach: "one-check",
+      extent: "lines",
     };
 
     const report = namedRunReportOf({
@@ -802,6 +804,7 @@ describe("namedRunReportOf, findings and records", () => {
     expect(report).toEqual({
       ...EMPTY_REPORT,
       held: [{ exception: { ...disable, mechanism: ESLINT }, by: [location] }],
+      debtFindingCounts: createFindingCounts({ findings: [disable] }),
       unjudged: [{ placed: location, cause: "base-not-measured" }],
       carried: [
         {
@@ -867,6 +870,7 @@ describe("namedRunReportOf, findings and records", () => {
       unrecorded: [],
       debtCounts: [],
       debtFindingCounts: createFindingCounts({ findings: [] }),
+      heldExceptionCounts: createFindingCounts({ findings: [] }),
     });
 
     const report = namedRunReportOf({

@@ -314,6 +314,7 @@ const INLINE_DISABLE = {
   line: 3,
   text: "// eslint-disable-next-line x",
   reach: "one-check",
+  extent: "lines",
 } satisfies Omit<Extract<AttributedCheckException, { kind: "inline-disable" }>, "file">;
 
 const CONFIG_OVERRIDE = {

@@ -26,35 +26,36 @@ const NAMES = new Map([[WALKER, new Map([[CHECK, CLAUSE]])]]);
 
 describe("versionOneObservationsOf", () => {
   it("restores a clause finding and the version one reach of an inline exception", () => {
-    expect(
-      versionOneObservationsOf({
-        names: NAMES,
-        runs: [
-          {
-            mechanism: "walker",
-            hits: [
-              {
-                check: CHECK,
-                file: PATH,
-                anchor: { line: 2, column: 0 },
-                snippet: "let sample = 1",
-              },
-            ],
-            nativeExceptions: [
-              {
-                kind: "inline-disable",
-                check: CHECK,
-                file: PATH,
-                line: 1,
-                text: "// @ts-ignore",
-                reach: "one-check",
-              },
-            ],
-            coverableKinds: [],
-          },
-        ],
-      }),
-    ).toEqual({
+    const observed = versionOneObservationsOf({
+      names: NAMES,
+      runs: [
+        {
+          mechanism: "walker",
+          hits: [
+            {
+              check: CHECK,
+              file: PATH,
+              anchor: { line: 2, column: 0 },
+              snippet: "let sample = 1",
+            },
+          ],
+          nativeExceptions: [
+            {
+              kind: "inline-disable",
+              check: CHECK,
+              file: PATH,
+              line: 1,
+              text: "// @ts-ignore",
+              reach: "one-check",
+              extent: "lines",
+            },
+          ],
+          coverableKinds: [],
+        },
+      ],
+    });
+
+    expect(observed).toEqual({
       outcome: "ok",
       value: {
         findings: [
@@ -87,26 +88,26 @@ describe("versionOneObservationsOf", () => {
   });
 
   it("refuses an observation whose check has no selected clause on the reporting engine", () => {
-    expect(
-      versionOneObservationsOf({
-        names: NAMES,
-        runs: [
-          {
-            mechanism: "eslint",
-            hits: [
-              {
-                check: CHECK,
-                file: PATH,
-                anchor: { line: 2, column: 0 },
-                snippet: "let sample = 1",
-              },
-            ],
-            nativeExceptions: [],
-            coverableKinds: [],
-          },
-        ],
-      }),
-    ).toEqual({
+    const observed = versionOneObservationsOf({
+      names: NAMES,
+      runs: [
+        {
+          mechanism: "eslint",
+          hits: [
+            {
+              check: CHECK,
+              file: PATH,
+              anchor: { line: 2, column: 0 },
+              snippet: "let sample = 1",
+            },
+          ],
+          nativeExceptions: [],
+          coverableKinds: [],
+        },
+      ],
+    });
+
+    expect(observed).toEqual({
       outcome: "failed",
       error: {
         kind: "version-one-run-failed",
@@ -119,12 +120,12 @@ describe("versionOneObservationsOf", () => {
 describe("versionOneAnsweredFilesOf", () => {
   it("answers a carve-out's file with each check of its clause, owned by the clause's rule set", () => {
     const teamClause: ClauseAddress = { ...CLAUSE, ruleSet: { name: ruleSetNameOf("acme") } };
-    expect(
-      versionOneAnsweredFilesOf({
-        names: new Map([[WALKER, new Map([[CHECK, teamClause]])]]),
-        records: [{ kind: "file-carve-out", clause: teamClause, mechanism: WALKER, file: PATH }],
-      }),
-    ).toEqual([
+    const answered = versionOneAnsweredFilesOf({
+      names: new Map([[WALKER, new Map([[CHECK, teamClause]])]]),
+      records: [{ kind: "file-carve-out", clause: teamClause, mechanism: WALKER, file: PATH }],
+    });
+
+    expect(answered).toEqual([
       { ruleSet: { name: "acme" }, symptom: "rebinding", check: "test-body", file: PATH },
     ]);
   });

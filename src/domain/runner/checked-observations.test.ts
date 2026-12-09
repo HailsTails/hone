@@ -40,6 +40,7 @@ describe("checkedObservations", () => {
       line: 2,
       text: "// eslint-disable-next-line acme/rule",
       reach: "one-check",
+      extent: "lines",
     };
     const report = {
       hits: [hit],

@@ -2,6 +2,7 @@ import { assert, expect, it } from "vitest";
 
 import type { Commit } from "../../repository/commit-types.ts";
 import { createCommit } from "../../repository/commit.ts";
+import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
@@ -59,6 +60,7 @@ const createMeasuredInput = (request: {
     measured: [orderLoop, receiptLoop],
     exceptions: [],
     projection: "current",
+    held: new Map(),
     totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 2, files: [request.order] }],
   };
 };
@@ -1177,3 +1179,82 @@ it("passes a head count of 2 against a landing of 3 when the record answers 2 of
 
   expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
 });
+
+const ORDER_LOOP: CheckMeasurement = { check: LOOP_STATEMENT, file: repoPathOf(ORDER) };
+
+const RECEIPT_LOOP: CheckMeasurement = { check: LOOP_STATEMENT, file: repoPathOf(RECEIPT) };
+
+it.each([
+  { extent: "lines", issues: [] },
+  { extent: "to-end-of-file", issues: [{ ...ORDER_LOOP, kind: "file-wide-directive" }] },
+] as const)(
+  "measures a changed file beside an inline exception reaching $extent, failing only one that reaches the end of the file",
+  ({ extent, issues }) => {
+    const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingRevisionCommit.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const measuredInput = createMeasuredInput({
+      landing: landingRevisionCommit.value,
+      order: ORDER_LOOP.file,
+      receipt: RECEIPT_LOOP.file,
+      ledger: ledger.value,
+    });
+    const directive = {
+      ...ORDER_LOOP,
+      kind: "inline-disable",
+      line: 1,
+      text: "// @ts-expect-error legacy shape",
+      reach: "one-check",
+      extent,
+    } as const;
+
+    const compared = compareWithoutAllowances({ ...measuredInput, exceptions: [directive] });
+
+    expect(compared.issues).toEqual(issues);
+  },
+);
+
+it.each([
+  { raisedAt: RECEIPT_LOOP, answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP], issues: [] },
+  {
+    raisedAt: RECEIPT_LOOP,
+    answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
+    issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 4, answered: 4 }],
+  },
+  {
+    raisedAt: ORDER_LOOP,
+    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
+    issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 3, answered: 3 }],
+  },
+])(
+  "passes a count of 2 raised to $answered.length on $raisedAt.file only where the change leaves the file untouched and its one held inline exception explains the raise",
+  ({ raisedAt, answered, issues }) => {
+    const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingRevisionCommit.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const measuredInput = createMeasuredInput({
+      landing: landingRevisionCommit.value,
+      order: ORDER_LOOP.file,
+      receipt: RECEIPT_LOOP.file,
+      ledger: ledger.value,
+    });
+    const landing = {
+      place: { file: ledger.value, index: 0 },
+      record: { ...UNCOUNTED_DEBT, file: raisedAt.file, findings: 2 },
+    };
+
+    const compared = compareDebt({
+      ...measuredInput,
+      base: { measured: "yes", placements: [landing] },
+      records: [{ ...landing, record: { ...landing.record, findings: answered.length } }],
+      findings: [raisedAt, raisedAt],
+      totals: [],
+      answered: createFindingCounts({ findings: answered }),
+      held: createFindingCounts({ findings: [raisedAt] }),
+    });
+
+    expect(compared.issues).toEqual(issues);
+  },
+);

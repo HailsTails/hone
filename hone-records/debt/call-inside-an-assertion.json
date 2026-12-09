@@ -43,11 +43,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/version-one-observations.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/record-answers/version-one-proof-report.test.ts",
       "findings": 1
     },
@@ -308,11 +303,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/inline-config-parser.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
       "findings": 6
     },
@@ -430,11 +420,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/type-directives.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",

@@ -37,6 +37,7 @@ export const namedRuleIdsOf = (request: { readonly value: string }): readonly st
     case "disable":
     case "rule-config":
       return parsed.ruleIds;
+    case "enable":
     case "unparseable-rule-config":
     case "not-an-exception":
       return [];

@@ -280,6 +280,8 @@ const COUNTED_DEBT: PlacedRecord = {
   },
 };
 
+const COUNTED_DEBT_LOWERED = { place: COUNTED_DEBT.place, debt: COUNTED_DEBT.record, findings: 1 };
+
 const CAST_ADDRESS = "claimed-type#cast-expressions";
 
 const MOVED_BASKET_MEASUREMENT: CheckMeasurement = { check: CAST_ADDRESS, file: MOVED_BASKET };
@@ -435,6 +437,7 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
           outcomes: [],
           moved: [{ place: DEBT_ON_BASKET.place, file: MOVED_BASKET }],
           increased: [],
+          unraised: [],
           recounted: [
             {
               place: DEBT_ON_BASKET.place,
@@ -515,6 +518,7 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
           outcomes: [],
           moved: [],
           recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+          unraised: [],
           increased: [],
         },
       },
@@ -577,10 +581,7 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
       outcome: "ok",
       value: {
         base: { measured: "no", base: { state: "not-given" } },
-        debts: {
-          removed: [],
-          recounted: [{ place: COUNTED_DEBT.place, debt: COUNTED_DEBT.record, findings: 1 }],
-        },
+        debts: { removed: [], recounted: [COUNTED_DEBT_LOWERED], unraised: [] },
         records: [],
         excludes: [],
       },
@@ -873,7 +874,7 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
     expect(pruned).toEqual({
       outcome: "ok",
       value: {
-        debts: { removed: [], recounted: [] },
+        debts: { removed: [], recounted: [], unraised: [] },
         records: [],
         excludes: [repoPathOf("dist")],
         base: { measured: "no", base: { state: "not-given" } },

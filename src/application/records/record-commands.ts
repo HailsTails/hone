@@ -15,6 +15,7 @@ import type { PruneOutcome } from "../../domain/records/debt/prune-outcome.ts";
 import type { RecordedDebtEffects } from "../../domain/records/debt/recorded-debt-effects.ts";
 import {
   createRecountedDebt,
+  createUnraisedDebt,
   type RecountedDebt,
 } from "../../domain/records/debt/recounted-debt.ts";
 import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
@@ -363,11 +364,12 @@ export const recordDebt = (request: {
 }): Commanded<RecordedDebtEffects> => {
   const { ports, run } = request;
   const recounted = createRecountedDebt(run);
+  const unraised = createUnraisedDebt(run);
   const increased = mapTotalsToIncreased(run.totals);
   const debtFindings = listDebtFindings({ report: run.report });
   const hasSites = debtFindings.length > 0 || run.report.unrecorded.length > 0;
   if (!hasSites && run.moved.length === 0 && recounted.length === 0) {
-    return { outcome: "ok", value: { outcomes: [], recounted, increased } };
+    return { outcome: "ok", value: { outcomes: [], recounted, unraised, increased } };
   }
   const documents = documentsOf(ports);
   if (documents.outcome === "failed") {
@@ -392,7 +394,7 @@ export const recordDebt = (request: {
   });
   return stored.outcome === "failed"
     ? stored
-    : { outcome: "ok", value: { outcomes: outcomes.value, recounted, increased } };
+    : { outcome: "ok", value: { outcomes: outcomes.value, recounted, unraised, increased } };
 };
 
 export const pruneDebt = (request: {
@@ -404,7 +406,8 @@ export const pruneDebt = (request: {
   const removed = prunableDebtOf(request);
   const records = mapReportToPrunableRecords(request);
   const recounted = createRecountedDebt(request);
-  const pruned = { debts: { removed, recounted }, records };
+  const unraised = createUnraisedDebt(request);
+  const pruned = { debts: { removed, recounted, unraised }, records };
   if (removed.length === 0 && recounted.length === 0 && records.length === 0) {
     return { outcome: "ok", value: pruned };
   }

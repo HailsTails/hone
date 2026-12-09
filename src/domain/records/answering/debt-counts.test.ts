@@ -33,6 +33,66 @@ const CHECKS: readonly HeldCheck<"recipes">[] = [
 ];
 
 describe("createDebtCounts", () => {
+  it("gives each count the inline exceptions it holds at the checks it reaches on its file, beside what it answers", () => {
+    const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
+    assert(roots.outcome === "ok");
+    const [order, ledger] = roots.value;
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: LOOP_KEYWORD,
+      reach: { reaches: "whole-symptom" },
+      file: order,
+      findings: 1,
+      holding: { held: "stated" },
+    };
+    const credited: PlacedRecord = { place: { file: ledger, index: 0 }, record: debt };
+    const measurements = createMeasurementIndex({
+      measurements: {
+        runs: [
+          {
+            mechanism: "walker",
+            selected: ["loop-keyword#for-of", "loop-keyword#while"],
+            generatedReaders: [],
+            measured: [
+              { check: "loop-keyword#for-of", file: order },
+              { check: "loop-keyword#while", file: order },
+            ],
+          },
+        ],
+        tracked: [order],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+    });
+    const directive = { check: "loop-keyword#while", file: order } as const;
+    const counts = createFindingCounts({
+      findings: [{ check: "loop-keyword#for-of", file: order }, directive],
+    });
+    const held = createFindingCounts({ findings: [directive] });
+
+    const debtCounts = createDebtCounts({
+      credited: [credited],
+      checks: CHECKS,
+      measurements,
+      counts,
+      held,
+    });
+
+    expect(debtCounts).toEqual([
+      {
+        place: credited.place,
+        debt,
+        answered: 2,
+        inlineExceptions: 1,
+        checks: [
+          { check: "loop-keyword#for-of", answered: 1 },
+          { check: "loop-keyword#while", answered: 1 },
+        ],
+      },
+    ]);
+  });
+
   it("counts a credited debt by the findings at every check it reaches on its file, in total and per check, once each was measured there", () => {
     const roots = everyOk({
       entries: [ORDER, LEDGER, "src/other.ts"] as const,
@@ -80,6 +140,7 @@ describe("createDebtCounts", () => {
       checks: CHECKS,
       measurements,
       counts,
+      held: new Map(),
     });
 
     expect(debtCounts).toEqual([
@@ -87,6 +148,7 @@ describe("createDebtCounts", () => {
         place: credited.place,
         debt,
         answered: 2,
+        inlineExceptions: 0,
         checks: [
           { check: "loop-keyword#for-of", answered: 1 },
           { check: "loop-keyword#while", answered: 1 },
@@ -128,6 +190,7 @@ describe("createDebtCounts", () => {
       checks: CHECKS,
       measurements,
       counts: createFindingCounts({ findings: [{ check: "loop-keyword#for-of", file: order }] }),
+      held: new Map(),
     });
 
     expect(debtCounts).toEqual([]);
@@ -169,6 +232,7 @@ describe("createDebtCounts", () => {
       checks: CHECKS,
       measurements,
       counts: createFindingCounts({ findings: [{ check: "loop-keyword#for-of", file: order }] }),
+      held: new Map(),
     });
 
     expect(debtCounts).toEqual([
@@ -176,6 +240,7 @@ describe("createDebtCounts", () => {
         place: carried.place,
         debt: carried.record,
         answered: 1,
+        inlineExceptions: 0,
         checks: [{ check: "loop-keyword#for-of", answered: 1 }],
       },
     ]);
@@ -223,7 +288,13 @@ describe("createDebtCounts", () => {
     });
 
     const overCounted = mapDebtCountsToOverCounted({
-      counts: createDebtCounts({ credited: [carried], checks: CHECKS, measurements, counts }),
+      counts: createDebtCounts({
+        credited: [carried],
+        checks: CHECKS,
+        measurements,
+        counts,
+        held: new Map(),
+      }),
     });
 
     expect(overCounted).toEqual([
@@ -255,24 +326,28 @@ describe("mapDebtCountsToOverCounted", () => {
         place: { file: ledger, index: 0 },
         debt: { ...debt, findings: 3 },
         answered: 1,
+        inlineExceptions: 0,
         checks: [{ check: "loop-keyword#for-of", answered: 1 }],
       },
       {
         place: { file: ledger, index: 1 },
         debt: { ...debt, findings: 1 },
         answered: 1,
+        inlineExceptions: 0,
         checks: [{ check: "loop-keyword#for-of", answered: 1 }],
       },
       {
         place: { file: ledger, index: 2 },
         debt: { ...debt, findings: 1 },
         answered: 2,
+        inlineExceptions: 0,
         checks: [{ check: "loop-keyword#for-of", answered: 2 }],
       },
       {
         place: { file: ledger, index: 3 },
         debt,
         answered: 0,
+        inlineExceptions: 0,
         checks: [{ check: "loop-keyword#for-of", answered: 0 }],
       },
     ];

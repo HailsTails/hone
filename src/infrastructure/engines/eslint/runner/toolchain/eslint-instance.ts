@@ -39,7 +39,7 @@ const GOVERNED_FILES: readonly string[] = ["**/*.{ts,tsx,mts,cts}"];
 
 const PLUGIN_REDEFINITION_MESSAGE = "Cannot redefine plugin";
 
-type InlineConfigMessageId = "inline-disable" | "inline-rule-config";
+type InlineConfigMessageId = "inline-disable" | "inline-enable" | "inline-rule-config";
 
 const INLINE_CONFIG_UNREADABLE = "inline-config-unreadable";
 
@@ -237,6 +237,12 @@ const inlineConfigMessageId = (request: {
       }
       return "inline-disable";
     }
+    case "enable":
+      return parsed.ruleIds.length === 0 ||
+        selectionReach({ named: parsed.ruleIds, ruleIds: request.ruleIds }) ===
+          "names-selected-rule"
+        ? "inline-enable"
+        : "not-reported";
     case "rule-config": {
       if (
         selectionReach({ named: parsed.ruleIds, ruleIds: request.ruleIds }) ===
@@ -299,6 +305,7 @@ const inlineConfigPlugin = (request: {
         schema: [],
         messages: {
           "inline-disable": "{{text}}",
+          "inline-enable": "{{text}}",
           "inline-rule-config": "{{text}}",
           [INLINE_CONFIG_UNREADABLE]: "inline configuration comments could not be read",
         },

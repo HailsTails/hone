@@ -87,6 +87,7 @@ const checkExceptionWith = <Shape extends z.ZodRawShape>(identity: Shape) =>
         ...identity,
         ...inline,
         reach: z.enum(["one-check", "every-selected-check"]),
+        extent: z.enum(["lines", "to-end-of-file"]),
       }),
       z.strictObject({
         kind: z.literal("inline-rule-config"),

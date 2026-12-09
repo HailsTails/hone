@@ -2,7 +2,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
 import type { ProjectionRule } from "./oxlint-projection.ts";
 
-const DISABLE = /^\s*(?:\/\/|\/\*)\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?\b/u;
+const DISABLE = /^\s*(?:\/\/|\/\*)\s*(?:oxlint|eslint)-disable(-next-line|-line)?\b/u;
 
 export const mapDisabledChecks = (request: {
   readonly text: string;
@@ -12,6 +12,7 @@ export const mapDisabledChecks = (request: {
 }): readonly CheckNativeException[] => {
   const match = DISABLE.exec(request.text);
   if (match === null) return [];
+  const extent = match[1] === undefined ? "to-end-of-file" : "lines";
   const selectors = request.text
     .slice(match[0].length)
     .replace(/\*\/$/u, "")
@@ -37,6 +38,7 @@ export const mapDisabledChecks = (request: {
             text: request.text,
             check: binding.address,
             reach: selectors.length === 0 ? "every-selected-check" : "one-check",
+            extent,
           },
         ]
       : [];

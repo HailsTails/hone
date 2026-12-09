@@ -293,7 +293,7 @@ pnpm run --silent hone:check --base-revision <base-commit>
 
 A team that assesses forfeiture in CI leaves `forfeiture` unset and runs `npm run --silent hone:check -- --target origin/main` there, or `pnpm run --silent hone:check --target origin/main`, or sets `"target": "origin/main"` in `hone.config.json`; the check then needs that branch and the history back to where the branch left it, for example `fetch-depth: 0` with `actions/checkout`.
 
-A team that wants CI to block new debt before it pays debt on touched files sets `"forfeiture": "no-new-findings"` and gives every run the branch the change lands on, with `--target` or the `target` key. In GitHub Actions, with `fetch-depth: 0` on `actions/checkout`:
+A team that wants CI to block new debt before it pays debt on touched files sets `"forfeiture": "no-new-findings"` and gives every run the branch the change lands on, with `--target` or the `target` key. Each inline exception debt holds counts as one of its findings, so run `hone prune-debt --target origin/main` in a change that touches nothing else to raise counts written before that. In GitHub Actions, with `fetch-depth: 0` on `actions/checkout`:
 
 ```bash
 npm run --silent hone:check -- --target "origin/${{ github.base_ref }}"

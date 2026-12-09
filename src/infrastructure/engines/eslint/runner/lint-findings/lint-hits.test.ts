@@ -8,7 +8,7 @@ import {
   hitsCutFrom,
   type LintedClause,
   lineSnippet,
-  messageReadingOf,
+  mapMessagesToReading,
   namedHitsCutFrom,
   namedMessageReadingOf,
 } from "./lint-hits.ts";
@@ -46,12 +46,12 @@ const SAME_RULE_ON_ABSTRACT_SYNTAX: LintedClause = {
   clause: { address: abstractSyntax },
 };
 
-describe("messageReadingOf", () => {
+describe("mapMessagesToReading", () => {
   it("reads a selected rule's message as a rule hit at its line and column", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const messageReading = messageReadingOf({
+    const messageReading = mapMessagesToReading({
       file: filePath.value,
       messages: [
         {
@@ -74,7 +74,7 @@ describe("messageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const messageReading = messageReadingOf({
+    const messageReading = mapMessagesToReading({
       file: filePath.value,
       messages: [{ ruleId: "no-unused-vars", line: 1, column: 1, message: "unused" }],
       selected: [CLASS_SYNTAX],
@@ -90,7 +90,7 @@ describe("messageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const messageReading = messageReadingOf({
+    const messageReading = mapMessagesToReading({
       file: filePath.value,
       messages: [
         {
@@ -113,7 +113,7 @@ describe("messageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const messageReading = messageReadingOf({
+    const messageReading = mapMessagesToReading({
       file: filePath.value,
       messages: [
         {
@@ -149,7 +149,7 @@ describe("messageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const messageReading = messageReadingOf({
+    const messageReading = mapMessagesToReading({
       file: filePath.value,
       messages: [
         {
@@ -193,7 +193,7 @@ describe("messageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const messageReading = messageReadingOf({
+    const messageReading = mapMessagesToReading({
       file: filePath.value,
       messages: [
         {
@@ -228,7 +228,7 @@ describe("messageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const messageReading = messageReadingOf({
+    const messageReading = mapMessagesToReading({
       file: filePath.value,
       messages: [
         {
@@ -255,7 +255,7 @@ describe("messageReadingOf", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
-    const messageReading = messageReadingOf({
+    const messageReading = mapMessagesToReading({
       file: filePath.value,
       messages: [
         { ruleId: "hone/no-abstract-authoring", line: 1, column: 1, message: "abstract" },
@@ -376,6 +376,74 @@ describe("namedMessageReadingOf", () => {
         ruleHits: [{ check: "authored-class-or-this#class-keyword", line: 2, column: 5 }],
         nativeExceptions: [],
       },
+    });
+  });
+});
+
+const INLINE_CONFIG = "hone-core/inline-config";
+
+const OPEN_DISABLE = {
+  ruleId: INLINE_CONFIG,
+  messageId: "inline-disable",
+  line: 2,
+  column: 1,
+  message: "/* eslint-disable */",
+};
+
+const BARE_ENABLE = {
+  ruleId: INLINE_CONFIG,
+  messageId: "inline-enable",
+  line: 9,
+  column: 1,
+  message: "/* eslint-enable */",
+};
+
+describe("namedMessageReadingOf, how far an inline disable reaches", () => {
+  it.each([
+    {
+      form: "a next-line disable",
+      messages: [
+        { ...OPEN_DISABLE, message: "// eslint-disable-next-line hone/no-class-authoring" },
+      ],
+      extent: "lines",
+    },
+    { form: "an unclosed disable", messages: [OPEN_DISABLE], extent: "to-end-of-file" },
+    {
+      form: "a disable closed by a bare enable",
+      messages: [OPEN_DISABLE, BARE_ENABLE],
+      extent: "lines",
+    },
+    {
+      form: "a disable closed by an enable naming its rule",
+      messages: [
+        OPEN_DISABLE,
+        { ...BARE_ENABLE, message: "/* eslint-enable hone/no-class-authoring */" },
+      ],
+      extent: "lines",
+    },
+    {
+      form: "a disable an enable names another rule for",
+      messages: [OPEN_DISABLE, { ...BARE_ENABLE, message: "/* eslint-enable no-console */" }],
+      extent: "to-end-of-file",
+    },
+    {
+      form: "a disable after a bare enable",
+      messages: [{ ...BARE_ENABLE, line: 1 }, OPEN_DISABLE],
+      extent: "to-end-of-file",
+    },
+  ])("reads $form as reaching $extent", ({ messages, extent }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+
+    const namedMessageReading = namedMessageReadingOf({
+      file: filePath.value,
+      messages,
+      selected: [{ ruleId: CLASS_SYNTAX.ruleId, check: "authored-class-or-this#class-keyword" }],
+    });
+
+    expect(namedMessageReading).toMatchObject({
+      outcome: "ok",
+      value: { ruleHits: [], nativeExceptions: [{ kind: "inline-disable", line: 2, extent }] },
     });
   });
 });

@@ -891,6 +891,12 @@ const createDisable = (request: {
   kind: "inline-disable",
   ...request,
   reach: "one-check",
+  extent: "lines",
+});
+
+const createFileWideDisable = (request: Parameters<typeof createDisable>[0]) => ({
+  ...createDisable(request),
+  extent: "to-end-of-file",
 });
 
 const BOTH_CLAUSES_ON_ALPHA_AND_BETA = [
@@ -934,10 +940,10 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
       value: {
         ...NOTHING_HIT,
         nativeExceptions: [
-          createDisable({ check: FIRST, file: ALPHA, line: 1, text: `// ${NOCHECK}` }),
+          createFileWideDisable({ check: FIRST, file: ALPHA, line: 1, text: `// ${NOCHECK}` }),
           createDisable({ check: FIRST, file: ALPHA, line: 2, text: `// ${EXPECTATION} legacy` }),
           createDisable({ check: FIRST, file: ALPHA, line: 4, text: `// ${IGNORE} reason (#42)` }),
-          createDisable({ check: FIRST, file: BETA, line: 1, text: `// ${NOCHECK}` }),
+          createFileWideDisable({ check: FIRST, file: BETA, line: 1, text: `// ${NOCHECK}` }),
           createDisable({ check: FIRST, file: BETA, line: 2, text: `// ${EXPECTATION} legacy` }),
           createDisable({ check: FIRST, file: BETA, line: 4, text: `// ${IGNORE} reason (#42)` }),
         ],

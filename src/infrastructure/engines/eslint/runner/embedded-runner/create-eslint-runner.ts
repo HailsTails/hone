@@ -73,7 +73,7 @@ import {
   pluginOf,
 } from "../conformance/eslint-conform.ts";
 import { measuredOn, parseableFile } from "../lint-findings/checks-lint-findings.ts";
-import { hitsCutFrom, messageReadingOf } from "../lint-findings/lint-hits.ts";
+import { hitsCutFrom, mapMessagesToReading } from "../lint-findings/lint-hits.ts";
 import { type LinesReader, sourceLinesFor } from "../lint-findings/source-lines.ts";
 import {
   type ConfigLocation,
@@ -526,7 +526,7 @@ const lintedFindings = (request: {
   if (file.outcome === "failed") {
     return file;
   }
-  const reading = messageReadingOf({
+  const reading = mapMessagesToReading({
     file: file.value,
     messages: request.linted.messages,
     selected: request.selected,

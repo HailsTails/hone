@@ -470,6 +470,7 @@ const EVERY_SECTION = {
         line: 8,
         text: "// eslint-disable-next-line @typescript-eslint/consistent-type-assertions",
         reach: "one-check",
+        extent: "lines",
         mechanism: ESLINT,
       },
       by: [NOTED_LOCATION],
@@ -944,6 +945,30 @@ it("names a changed debt count beside the findings the run answers with it", () 
   expect(text).toContain("src/cart.ts claimed-type#cast-expressions: debt count 3");
   expect(text).toContain("the 2 findings this run answers");
 });
+it("names line-scoped inline exceptions as the remedy for one that reaches the end of a touched file", () => {
+  const report: RunReport = {
+    ...EMPTY_REPORT,
+    judged: "counted-debt",
+    checkTotals: [],
+    debtComparison: {
+      revision: "pinned",
+      issues: [
+        {
+          kind: "file-wide-directive",
+          check: "claimed-type#unlisted-cast-site",
+          file: repoPathOf("src/order.ts"),
+        },
+      ],
+    },
+  };
+
+  const text = renderReport({ report, output: "actionable" });
+
+  expect(text).toContain(
+    "src/order.ts claimed-type#unlisted-cast-site: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones",
+  );
+});
+
 it("includes the comparison count or just the verdict at the requested detail", () => {
   const report: RunReport = {
     ...EMPTY_REPORT,

@@ -17,6 +17,8 @@ export type CheckHit = CheckMeasurement & {
   readonly specifics?: ReportedSpecifics;
 };
 
+export type DirectiveExtent = "lines" | "to-end-of-file";
+
 type CheckInlineDirective = CheckMeasurement & {
   readonly line: number;
   readonly text: string;
@@ -29,6 +31,7 @@ export type CheckNativeException =
   | (CheckInlineDirective & {
       readonly kind: "inline-disable";
       readonly reach: "one-check" | "every-selected-check";
+      readonly extent: DirectiveExtent;
     })
   | (CheckInlineDirective & { readonly kind: "inline-rule-config" })
   | {

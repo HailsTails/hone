@@ -1,7 +1,10 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
+import type {
+  CheckNativeException,
+  DirectiveExtent,
+} from "../../../../../domain/runner/check-observations.ts";
 import type {
   CommentRange,
   SyntaxApi,
@@ -12,6 +15,12 @@ import type {
 export const TYPE_DIRECTIVES = ["@ts-expect-error", "@ts-ignore", "@ts-nocheck"] as const;
 
 export type TypeDirective = (typeof TYPE_DIRECTIVES)[number];
+
+const DIRECTIVE_EXTENT: Readonly<Record<TypeDirective, DirectiveExtent>> = {
+  "@ts-expect-error": "lines",
+  "@ts-ignore": "lines",
+  "@ts-nocheck": "to-end-of-file",
+};
 
 export type TypeDirectiveReading = { readonly directive: TypeDirective; readonly tail: string };
 
@@ -175,6 +184,7 @@ export const directiveEscapesIn = (request: {
           line,
           text,
           reach: "one-check",
+          extent: DIRECTIVE_EXTENT[reading.directive],
         }));
     });
 };

@@ -144,7 +144,10 @@ const versionOneException = (request: {
     value:
       native.kind === "inline-disable"
         ? {
-            ...native,
+            kind: native.kind,
+            file: native.file,
+            line: native.line,
+            text: native.text,
             clause: clause.value,
             reach: native.reach === "one-check" ? "one-clause" : "every-selected-clause",
           }

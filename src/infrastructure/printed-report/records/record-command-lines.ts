@@ -12,7 +12,11 @@ import {
 } from "../../../domain/records/debt/debt-effects.ts";
 import { siteAddressText } from "../../../domain/records/debt/debt-sites.ts";
 import type { PrunableDebt, PrunedReason } from "../../../domain/records/debt/prunable-debt.ts";
-import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
+import type {
+  RecountedDebt,
+  UnraisedBecause,
+  UnraisedDebt,
+} from "../../../domain/records/debt/recounted-debt.ts";
 import type { UnrecordableBecause } from "../../../domain/records/debt/unrecordable-site.ts";
 import type { RecordRepointing } from "../../../domain/records/hone-records/records-edit.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -122,9 +126,24 @@ export const prunedRecordLine = (request: { readonly stale: UnansweringRecord })
 export const mapRecountedToLine = (request: { readonly recounted: RecountedDebt }): string => {
   const { recounted } = request;
   const address = debtAddressOf({ debt: recounted.debt });
+  if ("raisedFrom" in recounted) {
+    return `${address} raised ${recounted.debt.file}: from ${recounted.raisedFrom} to ${counted({ count: recounted.findings, noun: "finding" })}, counting each inline exception it holds`;
+  }
   return "findings" in recounted
     ? `${address} counted ${recounted.debt.file}: ${counted({ count: recounted.findings, noun: "finding" })}`
     : `${address} replaced in ${recounted.debt.file} by ${recounted.checks.map(({ check, findings }) => `${check} ${counted({ count: findings, noun: "finding" })}`).join(", ")}`;
+};
+
+const UNRAISED_DETAIL: Readonly<Record<UnraisedBecause, string>> = {
+  touched:
+    "this change touches the file; raise the count with prune-debt in a change that touches nothing else",
+  "beyond-inline-exceptions":
+    "the inline exceptions it holds do not explain the difference, so the count is not raised; fix the findings that grew",
+};
+
+export const mapUnraisedToLine = (request: { readonly unraised: UnraisedDebt }): string => {
+  const { unraised } = request;
+  return `${debtAddressOf({ debt: unraised.debt })} left ${unraised.debt.file}: counts ${unraised.recorded}, this run answers ${unraised.answered} with it, ${counted({ count: unraised.inlineExceptions, noun: "inline exception" })} included; ${UNRAISED_DETAIL[unraised.because]}`;
 };
 
 const authorisingLines = (request: {
