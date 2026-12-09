@@ -1,28 +1,21 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { DirectoryPort } from "../../src/application/ports/file-system/directory-port.ts";
-import type { DirectoryTreePort } from "../../src/application/ports/file-system/directory-tree-port.ts";
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
+import type { GitPort } from "../../src/application/ports/git-port.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { readRepositoryPages } from "./repository-pages.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 describe("readRepositoryPages", () => {
-  it("reads the text of each markdown page and lists every file's path", () => {
+  it("reads the text of each page Git tracks and lists every tracked path", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
+    const trackedPaths = vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
       outcome: "ok",
-      value: [
-        { name: "README.md", kind: "file" },
-        { name: "src", kind: "directory" },
-      ],
-    });
-    const listTree = vi.fn<DirectoryTreePort["list"]>().mockReturnValue({
-      outcome: "ok",
-      value: [{ path: "hone.ts", name: "hone.ts", kind: "file" }],
+      value: [repoPathOf("README.md"), repoPathOf("src/hone.ts")],
     });
     const read = vi
       .fn<FileTextPort["read"]>()
@@ -30,10 +23,9 @@ describe("readRepositoryPages", () => {
 
     const pages = readRepositoryPages({
       repoRoot: repoRoot.value,
-      directory: { list },
-      directoryTree: { list: listTree },
-      path: PATH,
+      git: { trackedPaths },
       fileText: { read },
+      path: PATH,
     });
 
     expect(pages).toEqual({
@@ -49,11 +41,9 @@ describe("readRepositoryPages", () => {
   it("names the page it could not read", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
-      outcome: "ok",
-      value: [{ name: "README.md", kind: "file" }],
-    });
-    const listTree = vi.fn<DirectoryTreePort["list"]>();
+    const trackedPaths = vi
+      .fn<GitPort["trackedPaths"]>()
+      .mockReturnValue({ outcome: "ok", value: [repoPathOf("README.md")] });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "unreadable", path: "/repo/README.md", detail: "EACCES" },
@@ -61,12 +51,33 @@ describe("readRepositoryPages", () => {
 
     const pages = readRepositoryPages({
       repoRoot: repoRoot.value,
-      directory: { list },
-      directoryTree: { list: listTree },
-      path: PATH,
+      git: { trackedPaths },
       fileText: { read },
+      path: PATH,
     });
 
     expect(pages).toEqual({ outcome: "failed", error: "README.md: EACCES" });
+  });
+
+  it("names the Git command that failed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const trackedPaths = vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "git-failed", command: "git ls-files -z", detail: "not a git repository" },
+    });
+    const read = vi.fn<FileTextPort["read"]>();
+
+    const pages = readRepositoryPages({
+      repoRoot: repoRoot.value,
+      git: { trackedPaths },
+      fileText: { read },
+      path: PATH,
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: "git ls-files -z: not a git repository",
+    });
   });
 });

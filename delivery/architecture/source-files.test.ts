@@ -6,7 +6,7 @@ import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
-import { listRepositoryFiles, listSourceFiles } from "./source-files.ts";
+import { listSourceFiles } from "./source-files.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -155,45 +155,5 @@ describe("listSourceFiles", () => {
     });
 
     expect(files).toEqual({ outcome: "failed", error: "src: working-directory-unusable" });
-  });
-});
-
-describe("listRepositoryFiles", () => {
-  it("lists every file at the root and in its folders, pages and projected files too, reading no hidden, installed or built folder", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
-      outcome: "ok",
-      value: [
-        { name: ".github", kind: "directory" },
-        { name: "README.md", kind: "file" },
-        { name: "artefacts", kind: "directory" },
-        { name: "hone.eslint.mjs", kind: "file" },
-        { name: "node_modules", kind: "directory" },
-        { name: "rules", kind: "directory" },
-      ],
-    });
-    const listTree = vi.fn<DirectoryTreePort["list"]>().mockReturnValue({
-      outcome: "ok",
-      value: [
-        { path: ".cache/a.md", name: "a.md", kind: "file" },
-        { path: "cases", name: "cases", kind: "directory" },
-        { path: "cases/does-one-job.md", name: "does-one-job.md", kind: "file" },
-        { path: "cases/node_modules/x.md", name: "x.md", kind: "file" },
-      ],
-    });
-
-    const files = listRepositoryFiles({
-      repoRoot: repoRoot.value,
-      directory: { list },
-      directoryTree: { list: listTree },
-      path: PATH,
-    });
-
-    expect(files).toEqual({
-      outcome: "ok",
-      value: ["README.md", "hone.eslint.mjs", "rules/cases/does-one-job.md"],
-    });
-    expect(listTree.mock.calls).toEqual([[{ path: "/repo/rules" }]]);
   });
 });

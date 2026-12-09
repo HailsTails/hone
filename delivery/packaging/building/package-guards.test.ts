@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
 import {
   bundledPackageCodeOf,
-  deadLinksOf,
+  listDeadLinks,
   misplacedEntriesOf,
   undeclaredImportsOf,
   mapPinsToLockProblems,
@@ -178,9 +178,9 @@ describe("bundledPackageCodeOf", () => {
   });
 });
 
-describe("deadLinksOf", () => {
+describe("listDeadLinks", () => {
   it("accepts links to shipped files and folders, anchors, and absolute URLs", () => {
-    const deadLinks = deadLinksOf({
+    const deadLinks = listDeadLinks({
       pages: [
         {
           path: "README.md",
@@ -197,7 +197,7 @@ describe("deadLinksOf", () => {
   });
 
   it("names each page link to a file the package does not ship", () => {
-    const deadLinks = deadLinksOf({
+    const deadLinks = listDeadLinks({
       pages: [
         { path: "README.md", text: "[a](tests/test-fixtures/walkthrough/) [b](MIGRATING.md)" },
         { path: "rules/CD-1/README.md", text: "[piece](../../mechanisms/eslint/CD-1/README.md)" },
@@ -217,7 +217,7 @@ describe("deadLinksOf", () => {
     const page =
       'Spelt through a computed key, `rows["map"](f)`, or ``calls[0](a)``.\n\n```ts\nconst mapped = rows["map"](f);\n```\n\n~~~\n[guide](missing-guide.md)\n~~~\n\nSee [the walkthrough](walkthrough.md).\n';
 
-    const dead = deadLinksOf({
+    const dead = listDeadLinks({
       pages: [{ path: "rules/README.md", text: page }],
       paths: ["rules/README.md"],
     });
@@ -229,7 +229,7 @@ describe("deadLinksOf", () => {
     const pages = [{ path: "README.md", text: "[entry](src/hone.ts) [folder](rules/)" }];
     const paths = ["README.md", "src/hone.ts", "rules/rules/guard-first.md"];
 
-    const dead = deadLinksOf({ pages, paths });
+    const dead = listDeadLinks({ pages, paths });
 
     expect(dead).toEqual([]);
   });

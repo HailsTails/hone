@@ -181,7 +181,7 @@ The principle decides.
 
 ## Recipes: Shipped risk declared
 
-Proposed, not accepted: the rule, its case [Ships code for others](cases/), and this recipe.
+Proposed, not accepted: the rule, its case [Ships code for others](cases/ships-code-for-others.md), and this recipe.
 
 ## Symptoms
 

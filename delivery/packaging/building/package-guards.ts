@@ -123,7 +123,7 @@ const linkTargetOf = (request: {
 const mapPageToProse = (request: { readonly text: string }): string =>
   request.text.replace(CODE_BLOCK, "").replace(CODE_SPAN, "");
 
-export const deadLinksOf = (request: {
+export const listDeadLinks = (request: {
   readonly pages: readonly ShippedText[];
   readonly paths: readonly string[];
 }): readonly string[] =>

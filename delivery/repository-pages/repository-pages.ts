@@ -1,7 +1,9 @@
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
+import type { GitPort } from "../../src/application/ports/git-port.ts";
+import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../src/domain/gathered-outcomes.ts";
+import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
-import { listRepositoryFiles, type SourceTree } from "../architecture/source-files.ts";
 import type { ShippedText } from "../packaging/building/package-guards.ts";
 
 export type RepositoryPages = {
@@ -9,7 +11,12 @@ export type RepositoryPages = {
   readonly paths: readonly string[];
 };
 
-type PageReading = SourceTree & { readonly fileText: Pick<FileTextPort, "read"> };
+type PageReading = {
+  readonly repoRoot: AbsolutePath;
+  readonly git: Pick<GitPort, "trackedPaths">;
+  readonly fileText: Pick<FileTextPort, "read">;
+  readonly path: Pick<PathPort, "join">;
+};
 
 const PAGE = /\.md$/;
 
@@ -26,16 +33,16 @@ const readPage = (
 };
 
 export const readRepositoryPages = (request: PageReading): Result<RepositoryPages, string> => {
-  const paths = listRepositoryFiles(request);
-  if (paths.outcome === "failed") {
-    return paths;
+  const tracked = request.git.trackedPaths({ repoRoot: request.repoRoot });
+  if (tracked.outcome === "failed") {
+    return { outcome: "failed", error: `${tracked.error.command}: ${tracked.error.detail}` };
   }
   const pages = gatheredOutcomes({
-    outcomes: paths.value
+    outcomes: tracked.value
       .filter((file) => PAGE.test(file))
       .map((file) => readPage({ ...request, file })),
   });
   return pages.outcome === "failed"
     ? pages
-    : { outcome: "ok", value: { pages: pages.value, paths: paths.value } };
+    : { outcome: "ok", value: { pages: pages.value, paths: tracked.value } };
 };

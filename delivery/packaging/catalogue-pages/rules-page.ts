@@ -28,7 +28,7 @@ const casesServedOf = (request: { readonly file: CatalogueFile; readonly rule: R
     : `- **Cases served:** ${served.map((entry) => caseTitleOf({ served: entry })).join("; ")}.`;
 };
 
-const ruleBlockOf = (request: PageSource & { readonly rule: Rule }): string =>
+const createRuleBlock = (request: PageSource & { readonly rule: Rule }): string =>
   blocksOf({
     blocks: [
       `### ${request.rule.title}`,
@@ -52,7 +52,7 @@ const principleBlockOf = (
     : blocksOf({
         blocks: [
           `## ${request.principle.title}`,
-          ...rules.map((rule) => ruleBlockOf({ ...request, rule })),
+          ...rules.map((rule) => createRuleBlock({ ...request, rule })),
         ],
       });
 };

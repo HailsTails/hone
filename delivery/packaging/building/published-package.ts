@@ -27,7 +27,7 @@ import {
 import type { Bundle, BundlerPort } from "./esbuild-bundler-port.ts";
 import {
   bundledPackageCodeOf,
-  deadLinksOf,
+  listDeadLinks,
   misplacedEntriesOf,
   undeclaredImportsOf,
   mapPinsToLockProblems,
@@ -474,13 +474,13 @@ const withManifest = (request: {
     : { outcome: "ok", value: [{ path: MANIFEST, text: manifest.value }, ...request.files] };
 };
 
-const linkedFiles = (request: {
+const createLinkedFiles = (request: {
   readonly files: readonly OutputFile[];
   readonly version: string;
 }): Built<readonly OutputFile[]> => {
   const linked = failedOnProblems({
     label: "a shipped page links to a file the package does not ship",
-    problems: deadLinksOf({
+    problems: listDeadLinks({
       pages: request.files,
       paths: request.files.map((file) => file.path),
     }),
@@ -618,7 +618,7 @@ const packageFilesOf = async (request: {
   });
   return manifested.outcome === "failed"
     ? manifested
-    : linkedFiles({ files: manifested.value, version: version.value });
+    : createLinkedFiles({ files: manifested.value, version: version.value });
 };
 
 export const writePublishedPackage = async (request: {
