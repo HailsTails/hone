@@ -2000,6 +2000,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       edit: { write: [], remove: [] },
       recounted: [DEBT_DOCUMENT],
     });
+    const documentsWithRecounted = vi.mocked(recordsEditor.documentsWithRecounted);
 
     const pruned = pruneDebt({
       ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
@@ -2023,7 +2024,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
 
     expect({
       pruned,
-      recounts: vi.mocked(recordsEditor.documentsWithRecounted).mock.calls,
+      recounts: documentsWithRecounted.mock.calls,
       stored: apply.mock.calls,
     }).toEqual({
       pruned: {
