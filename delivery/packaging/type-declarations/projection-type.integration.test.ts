@@ -2,7 +2,10 @@ import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../../src/domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
-import { checksProjectionText } from "../../../src/infrastructure/engines/eslint/runner/projection/checks-projection.ts";
+import {
+  createChecksModuleText,
+  createChecksProjectionText,
+} from "../../../src/infrastructure/engines/eslint/runner/projection/checks-projection.ts";
 import { eslintBoundaryFor } from "../../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import {
   defaultTypeScriptPeers,
@@ -47,20 +50,25 @@ const CHECKS = [
   { ruleSet: TOOL_RULE_SET, symptom: "S-2", check: "C-2", ruleId: "hone/S-2-C-2", options: [] },
 ];
 
-const ROOT_PROJECTION = checksProjectionText({
+const CHECKS_FILE = createChecksModuleText({
   kind: "mjs",
   pluginImport: PLUGIN_SPECIFIER,
   namespacePluginImport: "@hailstails/hone/namespace-plugin",
+  checks: CHECKS,
+});
+
+const ROOT_PROJECTION = createChecksProjectionText({
+  kind: "mjs",
+  checksImport: "./hone.eslint.checks.mjs",
   checks: CHECKS,
   answered: [
     { ruleSet: TOOL_RULE_SET, symptom: "S-1", check: "C-1", file: repoPathOf("src/old.ts") },
   ],
 });
 
-const PACKAGE_PROJECTION = checksProjectionText({
+const PACKAGE_PROJECTION = createChecksProjectionText({
   kind: "mjs",
-  pluginImport: PLUGIN_SPECIFIER,
-  namespacePluginImport: "@hailstails/hone/namespace-plugin",
+  checksImport: "../../hone.eslint.checks.mjs",
   checks: CHECKS,
   answered: [],
 });
@@ -161,8 +169,10 @@ describe.each(ESLINT_LINES)(
             { path: "eslint.config.ts", text: ROOT_CONFIG },
             { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
+            { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
             { path: "hone.eslint.d.mts", text: boundary.value.declarationText },
             { path: "packages/a/hone.eslint.d.mts", text: boundary.value.declarationText },
+            { path: "hone.eslint.checks.d.mts", text: boundary.value.declarationText },
           ],
           packages: [
             { kind: "installed", name: "eslint", nodeModules: NODE_MODULES, folder },
@@ -194,8 +204,10 @@ describe.each(ESLINT_LINES)(
             { path: "packages/a/eslint.config.ts", text: PACKAGE_CONFIG },
             { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
+            { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
             { path: "hone.eslint.d.mts", text: boundary.value.declarationText },
             { path: "packages/a/hone.eslint.d.mts", text: boundary.value.declarationText },
+            { path: "hone.eslint.checks.d.mts", text: boundary.value.declarationText },
           ],
           packages: [
             { kind: "installed", name: "eslint", nodeModules: NODE_MODULES, folder },
@@ -227,8 +239,10 @@ describe.each(ESLINT_LINES)(
             { path: "eslint.config.mjs", text: ROOT_CONFIG },
             { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
+            { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
             { path: "hone.eslint.d.mts", text: boundary.value.declarationText },
             { path: "packages/a/hone.eslint.d.mts", text: boundary.value.declarationText },
+            { path: "hone.eslint.checks.d.mts", text: boundary.value.declarationText },
           ],
           packages: [
             { kind: "installed", name: "eslint", nodeModules: NODE_MODULES, folder },
@@ -260,8 +274,10 @@ describe.each(ESLINT_LINES)(
             { path: "packages/a/eslint.config.mjs", text: PACKAGE_CONFIG },
             { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
+            { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
             { path: "hone.eslint.d.mts", text: boundary.value.declarationText },
             { path: "packages/a/hone.eslint.d.mts", text: boundary.value.declarationText },
+            { path: "hone.eslint.checks.d.mts", text: boundary.value.declarationText },
           ],
           packages: [
             { kind: "installed", name: "eslint", nodeModules: NODE_MODULES, folder },
@@ -293,8 +309,10 @@ describe.each(ESLINT_LINES)(
             { path: "misuse.ts", text: MISUSE },
             { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
+            { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
             { path: "hone.eslint.d.mts", text: boundary.value.declarationText },
             { path: "packages/a/hone.eslint.d.mts", text: boundary.value.declarationText },
+            { path: "hone.eslint.checks.d.mts", text: boundary.value.declarationText },
           ],
           packages: [
             { kind: "installed", name: "eslint", nodeModules: NODE_MODULES, folder },
@@ -339,6 +357,7 @@ describe.each(ESLINT_LINES)(
             { path: "eslint.config.ts", text: ROOT_CONFIG },
             { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
+            { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
           ],
           packages: [
             { kind: "installed", name: "eslint", nodeModules: NODE_MODULES, folder },
@@ -378,6 +397,7 @@ describe.each(ESLINT_LINES)(
             { path: "eslint.config.mjs", text: ROOT_CONFIG },
             { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
+            { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
           ],
           packages: [
             { kind: "installed", name: "eslint", nodeModules: NODE_MODULES, folder },
@@ -470,10 +490,16 @@ import hone from "./hone.eslint.js";
 export default defineConfig([...hone, { files: ["**/*.ts"], rules: {} }]);
 `;
 
-const TS_ROOT_PROJECTION = checksProjectionText({
+const TS_CHECKS_FILE = createChecksModuleText({
   kind: "ts",
   pluginImport: PLUGIN_SPECIFIER,
   namespacePluginImport: "@hailstails/hone/namespace-plugin",
+  checks: CHECKS,
+});
+
+const TS_ROOT_PROJECTION = createChecksProjectionText({
+  kind: "ts",
+  checksImport: "./hone.eslint.checks.js",
   checks: CHECKS,
   answered: [
     { ruleSet: TOOL_RULE_SET, symptom: "S-1", check: "C-1", file: repoPathOf("src/old.ts") },
@@ -497,6 +523,8 @@ describe.each(ESLINT_LINES)(
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
             { path: "hone.eslint.ts", text: TS_ROOT_PROJECTION },
+            { path: "hone.eslint.checks.ts", text: TS_CHECKS_FILE },
+            { path: "hone.eslint.checks.ts", text: TS_CHECKS_FILE },
             { path: "eslint.config.ts", text: TS_ROOT_CONFIG },
           ],
           packages: [
@@ -538,6 +566,7 @@ describe("a ts kind projection imported as ./hone.eslint.js on the TypeScript fl
           text: 'import hone from "./hone.eslint.js";\n\nexport default [...hone];\n',
         },
         { path: "hone.eslint.ts", text: TS_ROOT_PROJECTION },
+        { path: "hone.eslint.checks.ts", text: TS_CHECKS_FILE },
       ],
       packages: [
         {

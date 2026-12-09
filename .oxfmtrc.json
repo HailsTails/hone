@@ -17,6 +17,8 @@
     "disciplines.eslint.mjs",
     "hone.eslint.mjs",
     "hone.eslint.d.mts",
+    "hone.eslint.checks.mjs",
+    "hone.eslint.checks.d.mts",
     "/.constitution-*",
     "/discipline-exceptions",
     "/hone-records",

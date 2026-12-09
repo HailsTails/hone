@@ -4,6 +4,18 @@ import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { type WriteSpeedSidesStages, writeSpeedSides } from "./write-speed-sides.ts";
 
+const ADOPTION_FILES = [
+  "hone-records",
+  ":(glob)**/hone.config.json",
+  ":(glob)**/hone.oxlint.json",
+  ":(glob)**/hone.eslint.mjs",
+  ":(glob)**/hone.eslint.d.mts",
+  ":(glob)**/hone.eslint.checks.mjs",
+  ":(glob)**/hone.eslint.checks.d.mts",
+  ":(glob)**/hone.eslint.ts",
+  ":(glob)**/hone.eslint.checks.ts",
+];
+
 describe("writeSpeedSides", () => {
   it("hands each side's tarball and the target tree to the installs", () => {
     const roots = everyOk({
@@ -486,14 +498,7 @@ describe("writeSpeedSides", () => {
         [
           {
             repo: "/work/large-repo",
-            excluded: [
-              "hone-records",
-              ":(glob)**/hone.config.json",
-              ":(glob)**/hone.oxlint.json",
-              ":(glob)**/hone.eslint.mjs",
-              ":(glob)**/hone.eslint.d.mts",
-              ":(glob)**/hone.eslint.ts",
-            ],
+            excluded: ADOPTION_FILES,
           },
         ],
       ],

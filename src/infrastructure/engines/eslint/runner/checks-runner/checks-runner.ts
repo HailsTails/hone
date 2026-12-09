@@ -49,6 +49,7 @@ import {
   type ChecksSlice,
   type ChecksSlices,
   declarationPathOf,
+  mapSliceToRootSpecifier,
   slicesOf,
 } from "../config-roots/checks-slices.ts";
 import {
@@ -97,7 +98,8 @@ import {
 import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
-  checksProjectionText,
+  createChecksModuleText,
+  createChecksProjectionText,
   type ProjectedCheck,
   type ProjectedPlugin,
 } from "../projection/checks-projection.ts";
@@ -460,6 +462,7 @@ type SliceRequest = {
 
 type ExpectedFiles = {
   readonly root: ProjectedFile;
+  readonly checks: ProjectedFile;
   readonly packages: readonly ProjectedFile[];
   readonly declarations: readonly ProjectedFile[];
 };
@@ -484,25 +487,6 @@ const reportProjection = (request: {
     case "out-of-date":
       return { projection, projectionFile };
   }
-};
-
-const importingDirectoryOf = (request: {
-  readonly run: NamedEngineRunRequest;
-  readonly ports: ChecksRunnerPorts;
-  readonly slice: ChecksSlice;
-}): Result<AbsolutePath, RunnerFailure> => {
-  const { directory } = request.slice;
-  if (directory === undefined) {
-    return { outcome: "ok", value: request.run.repoRoot };
-  }
-  const resolved = request.ports.path.resolve({
-    path: request.ports.path.join({ segments: [request.run.repoRoot, directory] }),
-  });
-  return resolved.outcome === "ok"
-    ? resolved
-    : toolFailed({
-        detail: `${directory} does not resolve to a folder of ${request.run.repoRoot}`,
-      });
 };
 
 type SliceImporting = {
@@ -558,17 +542,15 @@ const createProjectedPlugins = (
   });
 };
 
-const expectedSliceOf = (
-  request: Omit<SliceRequest, "slices"> & { readonly slice: ChecksSlice },
+const createExpectedChecks = (
+  request: Omit<SliceRequest, "slices"> & { readonly outputs: ChecksProjectionOutputs },
 ): Result<ProjectedFile, RunnerFailure> => {
-  const { installRoot } = request.run;
+  const { installRoot, repoRoot } = request.run;
   const install = request.ports.coreInstall({ installRoot });
   if (install.outcome === "failed") return install;
-  const importing = importingDirectoryOf(request);
-  if (importing.outcome === "failed") return importing;
   const importingRequest = {
     path: request.ports.path,
-    importingDirectory: importing.value,
+    importingDirectory: repoRoot,
     installRoot,
     install: install.value,
   };
@@ -580,30 +562,46 @@ const expectedSliceOf = (
   if (plugins.outcome === "failed") return plugins;
   const pluginImport = checksPluginImportOf(importingRequest);
   if (pluginImport.placement !== "importable") {
-    return toolFailed({ detail: `the Hone plugin cannot be imported from ${importing.value}` });
+    return toolFailed({ detail: `the Hone plugin cannot be imported from ${repoRoot}` });
   }
   const namespacePluginImport = createNamespacePluginImport(importingRequest);
   if (namespacePluginImport.placement !== "importable") {
-    return toolFailed({
-      detail: `the namespace plugin cannot be imported from ${importing.value}`,
-    });
+    return toolFailed({ detail: `the namespace plugin cannot be imported from ${repoRoot}` });
   }
   return {
     outcome: "ok",
     value: {
       kind: "write",
-      file: request.slice.file,
-      text: checksProjectionText({
+      file: request.outputs.checks,
+      text: createChecksModuleText({
         kind: request.run.projectionKind,
         pluginImport: pluginImport.specifier,
         namespacePluginImport: namespacePluginImport.specifier,
         plugins: plugins.value,
         checks: request.projected,
-        answered: answeredWithin({ answered: request.run.answered, slice: request.slice }),
       }),
     },
   };
 };
+
+const createExpectedSlice = (request: {
+  readonly run: NamedEslintRunRequest;
+  readonly projected: readonly ProjectedCheck[];
+  readonly outputs: ChecksProjectionOutputs;
+  readonly slice: ChecksSlice;
+}): ProjectedFile => ({
+  kind: "write",
+  file: request.slice.file,
+  text: createChecksProjectionText({
+    kind: request.run.projectionKind,
+    checksImport: mapSliceToRootSpecifier({
+      slice: request.slice,
+      name: request.outputs.checksImport,
+    }),
+    checks: request.projected,
+    answered: answeredWithin({ answered: request.run.answered, slice: request.slice }),
+  }),
+});
 
 const buildExpectedDeclarations = (request: {
   readonly slices: ChecksSlices;
@@ -613,35 +611,36 @@ const buildExpectedDeclarations = (request: {
   if (request.outputs.kind === "ts") {
     return [];
   }
-  const { declaration } = request.outputs;
+  const { declaration, checksDeclaration } = request.outputs;
   const { declarationText } = request.boundary;
-  return [request.slices.root, ...request.slices.packages].map((slice) => ({
+  const createDeclaration = (slice: ChecksSlice): ProjectedFile => ({
     kind: "write",
     file: declarationPathOf({ slice, declaration }),
     text: declarationText,
-  }));
+  });
+  return [
+    createDeclaration(request.slices.root),
+    { kind: "write", file: checksDeclaration, text: declarationText },
+    ...request.slices.packages.map(createDeclaration),
+  ];
 };
 
 const expectedFilesOf = (request: SliceRequest): Result<ExpectedFiles, RunnerFailure> => {
-  const root = expectedSliceOf({ ...request, slice: request.slices.root });
-  if (root.outcome === "failed") {
-    return root;
-  }
-  const packages = gatheredOutcomes({
-    outcomes: request.slices.packages.map((slice) =>
-      listedOutcome({ outcome: expectedSliceOf({ ...request, slice }) }),
-    ),
-  });
-  return packages.outcome === "failed"
-    ? packages
+  const outputs = createChecksProjectionOutputs({ kind: request.run.projectionKind });
+  const checks = createExpectedChecks({ ...request, outputs });
+  return checks.outcome === "failed"
+    ? checks
     : {
         outcome: "ok",
         value: {
-          root: root.value,
-          packages: packages.value,
+          root: createExpectedSlice({ ...request, outputs, slice: request.slices.root }),
+          checks: checks.value,
+          packages: request.slices.packages.map((slice) =>
+            createExpectedSlice({ ...request, outputs, slice }),
+          ),
           declarations: buildExpectedDeclarations({
             slices: request.slices,
-            outputs: createChecksProjectionOutputs({ kind: request.run.projectionKind }),
+            outputs,
             boundary: request.ports.eslint.boundary,
           }),
         },
@@ -684,10 +683,10 @@ const currentProjectionStatus = (
   if (expected.outcome === "failed") {
     return expected;
   }
-  const { root, packages, declarations } = expected.value;
+  const { root, checks, packages, declarations } = expected.value;
   const repository = request.ports.repositoryAt({ repoRoot: request.run.repoRoot });
   const states = repository.projectionFiles.currentOf({
-    files: [root, ...packages, ...declarations].map(({ file }) => file),
+    files: [root, checks, ...packages, ...declarations].map(({ file }) => file),
   });
   if (states.outcome === "failed") {
     return states;
@@ -697,7 +696,7 @@ const currentProjectionStatus = (
     return rootState;
   }
   const problems = gatheredOutcomes({
-    outcomes: [...packages, ...declarations].map((file) =>
+    outcomes: [checks, ...packages, ...declarations].map((file) =>
       packageProblemOf({ states: states.value, expected: file }),
     ),
   });
@@ -1132,11 +1131,11 @@ const projectedFilesOf = (request: {
   });
   const expected = expectedFilesOf({ ...request, projected: projected.value, slices });
   if (expected.outcome === "failed") return expected;
-  const { root, packages, declarations } = expected.value;
+  const { root, checks, packages, declarations } = expected.value;
   const removals = findLeftOverProjectionFiles({ ...request.platform, ...request.run, slices }).map(
     (file): ProjectionEntry => ({ kind: "remove", file }),
   );
-  return { outcome: "ok", value: [root, ...packages, ...declarations, ...removals] };
+  return { outcome: "ok", value: [root, checks, ...packages, ...declarations, ...removals] };
 };
 
 export type ProjectedRun = (

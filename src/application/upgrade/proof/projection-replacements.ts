@@ -57,13 +57,17 @@ const pairsOf = (request: {
   );
 };
 
-const unpairedProjectedOf = (request: {
+const findProjectedInUnpairedFolder = (request: {
   readonly pairs: readonly Pair[];
   readonly projected: readonly PlannedRepoFile[];
-}): PlannedRepoFile | undefined =>
-  request.projected.find(
-    (candidate) => !request.pairs.some((pair) => pair.projected.file === candidate.file),
+}): PlannedRepoFile | undefined => {
+  const paired = new Set(
+    request.pairs.map((pair) => mapFileToFolder({ file: pair.projected.file })),
   );
+  return request.projected.find(
+    (candidate) => !paired.has(mapFileToFolder({ file: candidate.file })),
+  );
+};
 
 const rewrittenConfigIn = (request: {
   readonly config: PlannedRepoFile;
@@ -105,7 +109,7 @@ export const replacementsOf = (request: {
   if (pairs.outcome === "failed") {
     return pairs;
   }
-  const alone = unpairedProjectedOf({ pairs: pairs.value, projected: request.projected });
+  const alone = findProjectedInUnpairedFolder({ pairs: pairs.value, projected: request.projected });
   if (alone !== undefined) {
     return {
       outcome: "failed",

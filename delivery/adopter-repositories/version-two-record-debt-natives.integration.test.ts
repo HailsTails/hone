@@ -38,6 +38,12 @@ const CONFIG = `{
 }
 `;
 
+const RECORDS_PROJECTED_TEXT =
+  "hone.eslint.mjs written\nhone.eslint.checks.mjs unchanged\nhone.eslint.d.mts unchanged\nhone.eslint.checks.d.mts unchanged\n";
+
+const NOTHING_PROJECTED_TEXT =
+  "hone.eslint.mjs unchanged\nhone.eslint.checks.mjs unchanged\nhone.eslint.d.mts unchanged\nhone.eslint.checks.d.mts unchanged\n";
+
 const ESLINT_CONFIG = `import hone from "./hone.eslint.mjs";
 export default [...hone];
 `;
@@ -264,7 +270,7 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
           0,
           recordedText({ projectCommand: "npm exec --no -- hone project --repo ." }),
         ),
-        projected: exited(0, "hone.eslint.mjs written\nhone.eslint.d.mts unchanged\n"),
+        projected: exited(0, RECORDS_PROJECTED_TEXT),
         adopted: exited(0, ADOPTED_TEXT),
         paid: exited(
           1,
@@ -452,9 +458,9 @@ describe("hone record-debt over a repository whose ESLint configuration ignores 
           0,
           hiddenRecordedText({ projectCommand: "npm exec --no -- hone project --repo ." }),
         ),
-        projected: exited(0, "hone.eslint.mjs written\nhone.eslint.d.mts unchanged\n"),
+        projected: exited(0, RECORDS_PROJECTED_TEXT),
         stillHidden: exited(1, STILL_HIDDEN_TEXT),
-        reprojected: exited(0, "hone.eslint.mjs unchanged\nhone.eslint.d.mts unchanged\n"),
+        reprojected: exited(0, NOTHING_PROJECTED_TEXT),
         adopted: exited(0, HIDDEN_ADOPTED_TEXT),
       });
     },

@@ -26,7 +26,11 @@ import {
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
 } from "../toolchain/eslint-toolchain.ts";
-import { checksProjectionText } from "./checks-projection.ts";
+import {
+  createChecksModuleText,
+  createChecksProjectionText,
+  type ProjectedCheck,
+} from "./checks-projection.ts";
 import { projectedNamedChecksOf } from "./projected-checks.ts";
 
 const ESLINT_LINES = ["eslint-10", "eslint-9"] as const;
@@ -112,12 +116,27 @@ const directoryTree = createDefaultDirectoryTreePort({});
 
 const writeConfigurations = (request: {
   readonly scratch: AbsolutePath;
-  readonly text: string;
+  readonly checks: readonly ProjectedCheck[];
+  readonly answered: readonly AnsweredFile[];
 }) => [
   directory.create({ path: request.scratch }),
   fileText.write({
+    path: path.join({ segments: [request.scratch, "hone.eslint.checks.mjs"] }),
+    text: createChecksModuleText({
+      kind: "mjs",
+      pluginImport: import.meta.resolve("../../../../../eslint-plugin.ts"),
+      namespacePluginImport: import.meta.resolve("../../../../../namespace-plugin.ts"),
+      checks: request.checks,
+    }),
+  }),
+  fileText.write({
     path: path.join({ segments: [request.scratch, "version-two.eslint.mjs"] }),
-    text: request.text,
+    text: createChecksProjectionText({
+      kind: "mjs",
+      checksImport: "./hone.eslint.checks.mjs",
+      checks: request.checks,
+      answered: request.answered,
+    }),
   }),
   fileText.write({
     path: path.join({ segments: [request.scratch, "adopter.eslint.mjs"] }),
@@ -261,18 +280,14 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
     assert(projected.outcome === "ok");
     const written = writeConfigurations({
       scratch,
-      text: checksProjectionText({
-        kind: "mjs",
-        pluginImport: import.meta.resolve("../../../../../eslint-plugin.ts"),
-        namespacePluginImport: import.meta.resolve("../../../../../namespace-plugin.ts"),
-        checks: projected.value,
-        answered: createVersionTwoAnswered(answeredPaths.value),
-      }),
+      checks: projected.value,
+      answered: createVersionTwoAnswered(answeredPaths.value),
     });
 
     const reported = await act({ line, scratch, file });
 
     expect(written).toEqual([
+      { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
