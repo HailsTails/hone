@@ -7,7 +7,7 @@ import { createPathPort } from "../infrastructure/node/path-port.ts";
 import type { CommandHandler } from "./composed-command.ts";
 import {
   namedSettingsCommandOf,
-  notReadyCommandOf,
+  createNotReadyCommand,
   settingsRequiringCommandOf,
 } from "./version-chosen-command.ts";
 
@@ -277,7 +277,7 @@ describe("settingsRequiringCommandOf", () => {
   });
 });
 
-describe("notReadyCommandOf", () => {
+describe("createNotReadyCommand", () => {
   it("prints one not-ready-yet line naming the command, and exits 2", async () => {
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
@@ -290,7 +290,7 @@ describe("notReadyCommandOf", () => {
       },
       moduleUrl: "file:///install/src/hone.ts",
     };
-    const handler = notReadyCommandOf({ command: "prune-debt" });
+    const handler = createNotReadyCommand({ command: "prune-debt" });
 
     await handler(command);
 

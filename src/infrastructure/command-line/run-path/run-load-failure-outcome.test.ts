@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { runLoadFailureOutcomeOf } from "./run-load-failure-outcome.ts";
+import { mapRunLoadFailureToOutcome } from "./run-load-failure-outcome.ts";
 
-describe("runLoadFailureOutcomeOf", () => {
+describe("mapRunLoadFailureToOutcome", () => {
   it("prints the load failure as one line and exits 2, whatever the failure", () => {
-    const outcome = runLoadFailureOutcomeOf({
+    const outcome = mapRunLoadFailureToOutcome({
       failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
     });
 
@@ -15,7 +15,7 @@ describe("runLoadFailureOutcomeOf", () => {
   });
 
   it("names the installed upgrade command on the line it prints for a version 1 file", () => {
-    const outcome = runLoadFailureOutcomeOf({
+    const outcome = mapRunLoadFailureToOutcome({
       failure: {
         context: "shared",
         failure: {

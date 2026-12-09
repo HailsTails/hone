@@ -56,7 +56,7 @@ import { createCheckCommands, createReportPages } from "./check-command.ts";
 import {
   type CommandFailure,
   loadFailed,
-  runFailed,
+  createRunFailure,
   type ToolCommand,
 } from "./composed-command.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
@@ -303,7 +303,7 @@ const mapSettingsFaultToFailure = (request: {
     case "rule-set-name-collision":
       return loadFailed({ failure: fault });
     case "layers-object-form":
-      return runFailed({
+      return createRunFailure({
         failure: {
           context: "shared",
           failure: { kind: "upgrade-needed", path, outdated: "layers-object-form" },

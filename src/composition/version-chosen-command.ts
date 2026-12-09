@@ -4,7 +4,7 @@ import { VERSION_ONE_SETTINGS_FILE_NAME } from "../domain/settings/settings-file
 import type { Subcommand } from "../infrastructure/command-line/arguments/command-line.ts";
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
 import { commandRunPathOf } from "../infrastructure/command-line/run-path/command-run-path.ts";
-import { runLoadFailureOutcomeOf } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
+import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import type { CommandHandler } from "./composed-command.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 
@@ -16,13 +16,13 @@ export type VersionChoice = {
   readonly versionTwo: CommandHandler;
 };
 
-const printedFailure = (request: {
+const printRunLoadFailure = (request: {
   readonly command: ToolInvocation;
   readonly failure: RunLoadFailure;
 }): Promise<void> => {
   printOutcome({
     process: request.command.process,
-    outcome: runLoadFailureOutcomeOf({ failure: request.failure }),
+    outcome: mapRunLoadFailureToOutcome({ failure: request.failure }),
   });
   return Promise.resolve();
 };
@@ -52,7 +52,7 @@ const chosenCommandOf =
       return request.unlocated(command);
     }
     if (located.chosen.outcome === "failed") {
-      return printedFailure({
+      return printRunLoadFailure({
         command,
         failure: located.chosen.error,
       });
@@ -77,7 +77,7 @@ export const namedSettingsCommandOf = (request: {
     versionTwo: request.run,
     noSettings: ({ command }) => request.run(command),
     versionOne: ({ command }) =>
-      printedFailure({
+      printRunLoadFailure({
         command,
         failure: {
           context: "shared",
@@ -97,16 +97,16 @@ export const settingsRequiringCommandOf = (request: VersionChoice): CommandHandl
     versionOne: ({ command }) => request.versionOne(command),
     versionTwo: request.versionTwo,
     noSettings: ({ command, repoRoot }) =>
-      printedFailure({
+      printRunLoadFailure({
         command,
         failure: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
       }),
   });
 
-export const notReadyCommandOf =
+export const createNotReadyCommand =
   (request: { readonly command: Subcommand }): CommandHandler =>
   (command) =>
-    printedFailure({
+    printRunLoadFailure({
       command,
       failure: {
         context: "shared",

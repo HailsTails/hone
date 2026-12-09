@@ -15,7 +15,7 @@ import {
   versionCommandOutcome,
 } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
-import { runLoadFailureOutcomeOf } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
+import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import { upgradeFailureOutcomeOf } from "../infrastructure/printed-report/upgrade/upgrade-refusal-text.ts";
 import type { ToolInvocation } from "./tool-ports.ts";
 
@@ -73,20 +73,20 @@ export const loadResultOf = <Value>(request: {
     ? loadFailed({ failure: request.result.error })
     : request.result;
 
-export const runFailed = (request: {
+export const createRunFailure = (request: {
   readonly failure: RunLoadFailure;
 }): Result<never, CommandFailure> => ({
   outcome: "failed",
   error: { failed: "run", ...request },
 });
 
-const failureOutcomeOf = (request: FailurePrinting): CommandOutcome => {
+const mapFailureToOutcome = (request: FailurePrinting): CommandOutcome => {
   const { path, failure } = request;
   switch (failure.failed) {
     case "load":
       return loadFailureOutcome({ failure: failure.failure });
     case "run":
-      return runLoadFailureOutcomeOf({ failure: failure.failure });
+      return mapRunLoadFailureToOutcome({ failure: failure.failure });
     case "upgrade":
       return upgradeFailureOutcomeOf({
         failure: failure.failure,
@@ -115,7 +115,7 @@ export const commandOf =
       process: command.process,
       outcome:
         ran.outcome === "failed"
-          ? failureOutcomeOf({ path: ports.path, failure: ran.error })
+          ? mapFailureToOutcome({ path: ports.path, failure: ran.error })
           : tool.print({ command, ports, parsed: parsed.value, produced: ran.value }),
     });
   };

@@ -5,7 +5,7 @@ import type { CommandOutcome } from "../outcomes/command-outcome.ts";
 
 const LOAD_FAILURE_CODE = 2;
 
-export const runLoadFailureOutcomeOf = (request: {
+export const mapRunLoadFailureToOutcome = (request: {
   readonly failure: RunLoadFailure;
 }): CommandOutcome => ({
   code: LOAD_FAILURE_CODE,

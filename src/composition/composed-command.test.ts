@@ -5,11 +5,11 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { loadFailureOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
-import { runLoadFailureOutcomeOf } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
+import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import {
   commandOf,
   loadFailed,
-  runFailed,
+  createRunFailure,
   createStartUpFailedCommand,
   type ToolCommand,
 } from "./composed-command.ts";
@@ -164,7 +164,7 @@ describe("commandOf", () => {
         .mockReturnValue({ outcome: "ok", value: "shop" }),
       run: vi
         .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
-        .mockResolvedValue(runFailed({ failure: NOT_READY })),
+        .mockResolvedValue(createRunFailure({ failure: NOT_READY })),
       print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
     };
 
@@ -176,7 +176,7 @@ describe("commandOf", () => {
       writes: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
     }).toEqual({
-      writes: [[{ text: runLoadFailureOutcomeOf({ failure: NOT_READY }).text }]],
+      writes: [[{ text: mapRunLoadFailureToOutcome({ failure: NOT_READY }).text }]],
       exits: [[{ code: 2 }]],
     });
   });

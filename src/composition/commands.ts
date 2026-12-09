@@ -64,7 +64,12 @@ import {
   runVersionTwoRecordDebt,
 } from "../operations/version-two-record-commands.ts";
 import { createRequestedBase } from "./base-request.ts";
-import { loadFailed, loadResultOf, runFailed, type ToolCommand } from "./composed-command.ts";
+import {
+  loadFailed,
+  loadResultOf,
+  createRunFailure,
+  type ToolCommand,
+} from "./composed-command.ts";
 import { withShownPaths } from "./shown-command-paths.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 import {
@@ -199,7 +204,7 @@ export const VERSION_TWO_NEEDED: ToolCommand<
         path: ports.path.join({ segments: [repoRoot.value, VERSION_ONE_SETTINGS_FILE_NAME] }),
       }) === "present";
     return Promise.resolve(
-      runFailed({
+      createRunFailure({
         failure: versionOnePresent
           ? {
               context: "shared",
@@ -242,7 +247,9 @@ export const VERSION_TWO_PROJECT: ToolCommand<
       path: ports.path,
       repoRoot: located.value.repoRoot,
     });
-    return projected.outcome === "failed" ? runFailed({ failure: projected.error }) : projected;
+    return projected.outcome === "failed"
+      ? createRunFailure({ failure: projected.error })
+      : projected;
   },
   print: ({ produced }) => projectCommandOutcome({ result: { outcome: "ok", value: produced } }),
 };
@@ -273,7 +280,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       projectCommand: PROJECT_REMEDY_COMMAND,
     });
     if (recorded.outcome === "failed") {
-      return runFailed({ failure: recorded.error });
+      return createRunFailure({ failure: recorded.error });
     }
     return {
       outcome: "ok",
@@ -342,7 +349,7 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
       }),
       excludeEntriesEditor,
     });
-    return pruned.outcome === "failed" ? runFailed({ failure: pruned.error }) : pruned;
+    return pruned.outcome === "failed" ? createRunFailure({ failure: pruned.error }) : pruned;
   },
   print: ({ produced }) =>
     linesOutcome({
@@ -378,7 +385,9 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTw
       authorising: parsed.authorising,
     });
     return Promise.resolve(
-      authorised.outcome === "failed" ? runFailed({ failure: authorised.error }) : authorised,
+      authorised.outcome === "failed"
+        ? createRunFailure({ failure: authorised.error })
+        : authorised,
     );
   },
   print: ({ parsed, produced }) =>

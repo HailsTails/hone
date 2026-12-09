@@ -42,7 +42,7 @@ import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 import { UPGRADE, VERSION_TWO_UPGRADE } from "./upgrade-command.ts";
 import {
-  notReadyCommandOf,
+  createNotReadyCommand,
   settingsRequiringCommandOf,
   namedSettingsCommandOf,
 } from "./version-chosen-command.ts";
@@ -109,7 +109,7 @@ export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   "split-records": settingsRequiringCommandOf({
     ports,
     versionOne: commandOf({ tool: SPLIT_RECORDS, ports }),
-    versionTwo: notReadyCommandOf({ command: "split-records" }),
+    versionTwo: createNotReadyCommand({ command: "split-records" }),
   }),
   upgrade: settingsRequiringCommandOf({
     ports,
