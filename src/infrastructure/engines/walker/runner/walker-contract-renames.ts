@@ -30,8 +30,6 @@ export const mapMembersToRenamed = (request: {
 }): readonly RenamedMember[] => {
   const members = membersSchema.safeParse(request.members);
   return members.success
-    ? WALKER_CONTRACT_RENAMES[request.contract].filter(
-        ({ old, current }) => old in members.data && !(current in members.data),
-      )
+    ? WALKER_CONTRACT_RENAMES[request.contract].filter(({ old }) => old in members.data)
     : [];
 };
