@@ -42,6 +42,12 @@ for package in packages/web packages/api; do
 done
 ```
 
+In a repository whose packages set `"forfeiture": "no-new-findings"`, the loop's line drops `--forfeiture this-run`, which would override that setting and forfeit touched debt at every push:
+
+```bash
+  printf '%s\n' "$updates" | pnpm --dir "$package" run --silent hone:check --pre-push "$1" || exit 1
+```
+
 In CI, run the package script the way other package scripts run, such as `pnpm -r --filter <package> run hone:check` or `nx run-many -t hone:check`.
 
 To move from package installs to one root install, root Hone at the repository root as this guide says, then for each package:
@@ -301,9 +307,21 @@ pnpm run --silent hone:check --target "origin/${{ github.base_ref }}"
 
 On a `push` event `github.base_ref` is empty. A workflow that also runs on pushes to the default branch gives those runs the commit the push replaced instead: `--base-revision "${{ github.event.before }}"`. When that commit is all zeros, on a push that creates the branch, or was rewritten by a force push, give `--target "origin/${{ github.event.repository.default_branch }}"` instead.
 
-The pre-push hook's branch point serves the same way. Before switching it on, land `findings` counts on your debt records in a change run under `this-run` or `elsewhere`: `hone record-debt` writes them on new records, `hone prune-debt --forfeiture this-run --target origin/main`, run on a branch that changes nothing else, writes them on every record it can count, and a record without one fails as `base-count-missing`.
+The pre-push hook's branch point serves the same way, with no `--forfeiture` flag, since the flag overrides `forfeiture` for its run and `--forfeiture this-run` would forfeit touched debt at every push:
 
-A change that adds a check or upgrades Hone baselines it by running `hone record-debt` in the same change and committing the counts it writes on untouched files. A count edited by hand fails as `head-record-changed`. The known limits: a change to `hone.config.json` is refused as `settings-changed`, so it runs under `this-run` or `elsewhere`; growth a change causes only in files it does not touch, through a check that reads across files, is not charged and shows as a debt record diff; and a finding fixed in one touched file pays for one added in another, since each check's total across the touched files is what is held.
+```bash
+npm run --silent hone:check -- --pre-push "$1"
+```
+
+With pnpm:
+
+```bash
+pnpm run --silent hone:check --pre-push "$1"
+```
+
+In the change that switches it on, set the value and run `hone prune-debt --target origin/main` in that same change, which edits no source file: it writes a `findings` count on every debt record it can count and replaces debt that answers a whole symptom with counted `<symptom>#<check>` records, one for each check with findings in its file. A record on a touched file without a count fails as `base-count-missing`, and whole-symptom debt on a touched file fails as `whole-symptom`. `hone record-debt` writes counts on the records it writes.
+
+A change that adds a check or upgrades Hone baselines it by running `hone record-debt` in the same change and committing the counts it writes on untouched files. A count edited by hand fails as `head-record-changed`. A change to `hone.config.json` is compared like any other, under the settings it brings. The known limits: growth a change causes only in files it does not touch, through a check that reads across files, is not charged and shows as a debt record diff; and a finding fixed in one touched file pays for one added in another, since each check's total across the touched files is what is held.
 
 The trade: a push that bypasses the hook, for example with `git push --no-verify`, leaves no later gate, so debt can stop being forfeited unnoticed. Every run that leaves forfeiture to another run says so in its report (step 6). With `eslint` checks, the repository's own `eslint` run also reports them in the editor, from the projection.
 

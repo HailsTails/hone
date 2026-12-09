@@ -33,7 +33,7 @@ const CHECKS: readonly HeldCheck<"recipes">[] = [
 ];
 
 describe("createDebtCounts", () => {
-  it("counts a credited debt by the findings at every check it reaches on its file, once each was measured there", () => {
+  it("counts a credited debt by the findings at every check it reaches on its file, in total and per check, once each was measured there", () => {
     const roots = everyOk({
       entries: [ORDER, LEDGER, "src/other.ts"] as const,
       resolve: createRepoPath,
@@ -82,7 +82,17 @@ describe("createDebtCounts", () => {
       counts,
     });
 
-    expect(debtCounts).toEqual([{ place: credited.place, debt, answered: 2 }]);
+    expect(debtCounts).toEqual([
+      {
+        place: credited.place,
+        debt,
+        answered: 2,
+        checks: [
+          { check: "loop-keyword#for-of", answered: 1 },
+          { check: "loop-keyword#while", answered: 1 },
+        ],
+      },
+    ]);
   });
 
   it("counts no carried debt with a reached check left unmeasured at its file", () => {
@@ -161,7 +171,14 @@ describe("createDebtCounts", () => {
       counts: createFindingCounts({ findings: [{ check: "loop-keyword#for-of", file: order }] }),
     });
 
-    expect(debtCounts).toEqual([{ place: carried.place, debt: carried.record, answered: 1 }]);
+    expect(debtCounts).toEqual([
+      {
+        place: carried.place,
+        debt: carried.record,
+        answered: 1,
+        checks: [{ check: "loop-keyword#for-of", answered: 1 }],
+      },
+    ]);
   });
 
   it("reports a measured over-count when carried standing is unjudged", () => {
@@ -234,10 +251,30 @@ describe("mapDebtCountsToOverCounted", () => {
       holding: { held: "stated" },
     };
     const counts: readonly DebtCount[] = [
-      { place: { file: ledger, index: 0 }, debt: { ...debt, findings: 3 }, answered: 1 },
-      { place: { file: ledger, index: 1 }, debt: { ...debt, findings: 1 }, answered: 1 },
-      { place: { file: ledger, index: 2 }, debt: { ...debt, findings: 1 }, answered: 2 },
-      { place: { file: ledger, index: 3 }, debt, answered: 0 },
+      {
+        place: { file: ledger, index: 0 },
+        debt: { ...debt, findings: 3 },
+        answered: 1,
+        checks: [{ check: "loop-keyword#for-of", answered: 1 }],
+      },
+      {
+        place: { file: ledger, index: 1 },
+        debt: { ...debt, findings: 1 },
+        answered: 1,
+        checks: [{ check: "loop-keyword#for-of", answered: 1 }],
+      },
+      {
+        place: { file: ledger, index: 2 },
+        debt: { ...debt, findings: 1 },
+        answered: 2,
+        checks: [{ check: "loop-keyword#for-of", answered: 2 }],
+      },
+      {
+        place: { file: ledger, index: 3 },
+        debt,
+        answered: 0,
+        checks: [{ check: "loop-keyword#for-of", answered: 0 }],
+      },
     ];
 
     const overCounted = mapDebtCountsToOverCounted({ counts });

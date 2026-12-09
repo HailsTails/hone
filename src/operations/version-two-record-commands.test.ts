@@ -434,6 +434,7 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
           base: { measured: "no", base: { state: "not-given" } },
           outcomes: [],
           moved: [{ place: DEBT_ON_BASKET.place, file: MOVED_BASKET }],
+          increased: [],
           recounted: [
             {
               place: DEBT_ON_BASKET.place,
@@ -514,6 +515,7 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
           outcomes: [],
           moved: [],
           recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+          increased: [],
         },
       },
       recounts: [

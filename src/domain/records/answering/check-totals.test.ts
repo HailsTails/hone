@@ -6,6 +6,7 @@ import type { Debt } from "../hone-records/hone-record.ts";
 import {
   type CheckTotal,
   createCheckTotals,
+  mapTotalsToIncreased,
   mapTotalToStanding,
   type TotalStanding,
 } from "./check-totals.ts";
@@ -111,4 +112,21 @@ it.each<{
   const standing = mapTotalToStanding(total);
 
   expect(standing).toEqual(expected);
+});
+
+it("keeps only the totals above their landing, with the landing as the ceiling", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const receipt = createRepoPath(RECEIPT);
+  assert(receipt.outcome === "ok");
+  const files = [order.value, receipt.value];
+  const totals: readonly CheckTotal[] = [
+    { check: LOOP, landing: 2, observed: 3, files },
+    { check: "loop-keyword#for-each", landing: 2, observed: 2, files: [order.value] },
+    { check: "loop-keyword#while", landing: undefined, observed: 4, files: [order.value] },
+  ];
+
+  const increased = mapTotalsToIncreased(totals);
+
+  expect(increased).toEqual([{ check: LOOP, files, ceiling: 2, observed: 3 }]);
 });

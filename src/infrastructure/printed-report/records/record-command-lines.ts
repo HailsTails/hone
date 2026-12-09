@@ -4,6 +4,7 @@ import type {
   EvidenceRepointing,
 } from "../../../application/ports/authorising.ts";
 import type { UnansweringRecord } from "../../../domain/records/answering/answering.ts";
+import type { IncreasedTotal } from "../../../domain/records/answering/check-totals.ts";
 import {
   type DebtEffect,
   type DebtOutcome,
@@ -19,6 +20,7 @@ import type { ScriptOptionCause } from "../../../domain/runner/runner-result-typ
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { NESTED_CONFIGURATION_ISSUE } from "../../command-line/nested-configuration-issue.ts";
 import { counted } from "../printed-text.ts";
+import { mapIncreasedToLine } from "./debt-lines.ts";
 import {
   recordPlaceText,
   recordsFileText,
@@ -117,8 +119,13 @@ export const prunedDebtLine = (request: { readonly pruned: PrunableDebt }): stri
 export const prunedRecordLine = (request: { readonly stale: UnansweringRecord }): string =>
   `${recordSubjectText(request.stale.placed)} removed: ${PRUNED_REASON_TEXT[request.stale.reason]}`;
 
-export const recountedDebtLine = (request: { readonly recounted: RecountedDebt }): string =>
-  `${debtAddressOf({ debt: request.recounted.debt })} counted ${request.recounted.debt.file}: ${counted({ count: request.recounted.findings, noun: "finding" })}`;
+export const mapRecountedToLine = (request: { readonly recounted: RecountedDebt }): string => {
+  const { recounted } = request;
+  const address = debtAddressOf({ debt: recounted.debt });
+  return "findings" in recounted
+    ? `${address} counted ${recounted.debt.file}: ${counted({ count: recounted.findings, noun: "finding" })}`
+    : `${address} replaced in ${recounted.debt.file} by ${recounted.checks.map(({ check, findings }) => `${check} ${counted({ count: findings, noun: "finding" })}`).join(", ")}`;
+};
 
 const authorisingLines = (request: {
   readonly address: string;
@@ -179,3 +186,8 @@ export const mapAuthoriseOutcomeToLines = (request: {
       return evidenceRepointingLines({ address, file, repointing: outcome.repointing });
   }
 };
+
+export const mapIncreasedToRecordDebtLine = (request: {
+  readonly increased: IncreasedTotal;
+}): string =>
+  `${mapIncreasedToLine(request)}; under no-new-findings no debt is recorded past the landing total`;

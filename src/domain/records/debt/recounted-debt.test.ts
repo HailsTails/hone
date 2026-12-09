@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { StaleEntry } from "../../report/run-report.ts";
+import { createCommit } from "../../repository/commit.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
@@ -130,6 +131,7 @@ describe("createRecountedDebt", () => {
         place: { file: ledger.value, index: 0 },
         debt: { ...UNCOUNTED_DEBT, file: order.value, findings: 1 },
         answered: 1,
+        checks: [{ check: "loop-keyword#loop-statement", answered: 1 }],
       },
     ];
 
@@ -157,6 +159,7 @@ describe("createRecountedDebt", () => {
         place: { file: ledger.value, index: 2 },
         debt,
         answered: 2,
+        checks: [{ check: "loop-keyword#loop-statement", answered: 2 }],
       },
     ];
 
@@ -185,6 +188,7 @@ describe("createRecountedDebt", () => {
         place: { file: ledger.value, index: 0 },
         debt: { ...UNCOUNTED_DEBT, file: order.value },
         answered: 1,
+        checks: [{ check: "loop-keyword#loop-statement", answered: 1 }],
       },
     ];
 
@@ -208,11 +212,183 @@ describe("createRecountedDebt", () => {
         place: { file: ledger.value, index: 0 },
         debt: { ...UNCOUNTED_DEBT, file: order.value },
         answered: 1,
+        checks: [{ check: "loop-keyword#loop-statement", answered: 1 }],
       },
     ];
 
     const recounted = createRecountedDebt({ report: { stale: [], debtCounts }, touched });
 
     expect(recounted).toEqual([]);
+  });
+
+  it("replaces whole-symptom debt on a file the change left alone with counted debt for each check with findings there, under no-new-findings", () => {
+    const order = createRepoPath(ORDER);
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landing.outcome === "ok");
+    const touched: TouchedSet = {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: landing.value,
+    };
+    const whole: StatedDebt = {
+      ...UNCOUNTED_DEBT,
+      reach: { reaches: "whole-symptom" },
+      file: order.value,
+      note: "inherited",
+    };
+    const place = { file: ledger.value, index: 1 };
+    const debtCounts: readonly DebtCount[] = [
+      {
+        place,
+        debt: whole,
+        answered: 3,
+        checks: [
+          { check: "loop-keyword#loop-statement", answered: 3 },
+          { check: "loop-keyword#for-each-call", answered: 0 },
+        ],
+      },
+    ];
+
+    const recounted = createRecountedDebt({ report: { stale: [], debtCounts }, touched });
+
+    expect(recounted).toEqual([
+      { place, debt: whole, checks: [{ check: "loop-keyword#loop-statement", findings: 3 }] },
+    ]);
+  });
+
+  it("replaces no whole-symptom debt on a file the change touched", () => {
+    const order = createRepoPath(ORDER);
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landing.outcome === "ok");
+    const touched: TouchedSet = {
+      measured: "pinned-ancestor",
+      paths: new Set([order.value]),
+      landingRevision: landing.value,
+    };
+    const whole: StatedDebt = {
+      ...UNCOUNTED_DEBT,
+      reach: { reaches: "whole-symptom" },
+      file: order.value,
+      findings: 3,
+    };
+    const debtCounts: readonly DebtCount[] = [
+      {
+        place: { file: ledger.value, index: 1 },
+        debt: whole,
+        answered: 3,
+        checks: [{ check: "loop-keyword#loop-statement", answered: 3 }],
+      },
+    ];
+
+    const recounted = createRecountedDebt({ report: { stale: [], debtCounts }, touched });
+
+    expect(recounted).toEqual([]);
+  });
+
+  it("leaves whole-symptom debt whole and only writes its missing count under this-run", () => {
+    const order = createRepoPath(ORDER);
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const whole: StatedDebt = {
+      ...UNCOUNTED_DEBT,
+      reach: { reaches: "whole-symptom" },
+      file: order.value,
+    };
+    const place = { file: ledger.value, index: 1 };
+    const debtCounts: readonly DebtCount[] = [
+      {
+        place,
+        debt: whole,
+        answered: 3,
+        checks: [{ check: "loop-keyword#loop-statement", answered: 3 }],
+      },
+    ];
+
+    const recounted = createRecountedDebt({
+      report: { stale: [], debtCounts },
+      touched: UNTOUCHED,
+    });
+
+    expect(recounted).toEqual([{ place, debt: whole, findings: 3 }]);
+  });
+
+  it("keeps whole-symptom debt whole on a file the change left alone when no check has findings there", () => {
+    const order = createRepoPath(ORDER);
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landing.outcome === "ok");
+    const touched: TouchedSet = {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: landing.value,
+    };
+    const whole: StatedDebt = {
+      ...UNCOUNTED_DEBT,
+      reach: { reaches: "whole-symptom" },
+      file: order.value,
+      findings: 2,
+    };
+    const debtCounts: readonly DebtCount[] = [
+      {
+        place: { file: ledger.value, index: 1 },
+        debt: whole,
+        answered: 0,
+        checks: [{ check: "loop-keyword#loop-statement", answered: 0 }],
+      },
+    ];
+
+    const recounted = createRecountedDebt({ report: { stale: [], debtCounts }, touched });
+
+    expect(recounted).toEqual([]);
+  });
+
+  it("replaces an over-counted whole-symptom debt with counted debt instead of lowering its count, under no-new-findings", () => {
+    const order = createRepoPath(ORDER);
+    assert(order.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landing.outcome === "ok");
+    const touched: TouchedSet = {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: landing.value,
+    };
+    const whole: StatedDebt = {
+      ...UNCOUNTED_DEBT,
+      reach: { reaches: "whole-symptom" },
+      file: order.value,
+      findings: 5,
+    };
+    const place = { file: ledger.value, index: 0 };
+    const stale: readonly StaleEntry[] = [
+      {
+        kind: "record",
+        record: { reason: "over-counted", place, debt: whole, recorded: 5, answered: 2 },
+      },
+    ];
+    const debtCounts: readonly DebtCount[] = [
+      {
+        place,
+        debt: whole,
+        answered: 2,
+        checks: [{ check: "loop-keyword#loop-statement", answered: 2 }],
+      },
+    ];
+
+    const recounted = createRecountedDebt({ report: { stale, debtCounts }, touched });
+
+    expect(recounted).toEqual([
+      { place, debt: whole, checks: [{ check: "loop-keyword#loop-statement", findings: 2 }] },
+    ]);
   });
 });
