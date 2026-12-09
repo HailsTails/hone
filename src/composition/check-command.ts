@@ -15,8 +15,10 @@ import {
   parseCheckArguments,
 } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import {
-  PROJECT_REMEDY_COMMAND,
   createPruneCommand,
+  createRemedyLocation,
+  createRepositoryCommand,
+  type RemedyLocation,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createDefaultGitPrePushPort } from "../infrastructure/git/git-port.ts";
@@ -51,9 +53,10 @@ export type VersionTwoCheckRun = {
 };
 
 export const createCheckCommands = (
-  request: Pick<CheckArguments<string>, "forfeiture"> & { readonly base: BaseRequest },
+  request: RemedyLocation &
+    Pick<CheckArguments<string>, "forfeiture"> & { readonly base: BaseRequest },
 ): CheckCommands => ({
-  projectCommand: PROJECT_REMEDY_COMMAND,
+  projectCommand: createRepositoryCommand({ ...request, subcommand: "project" }),
   pruneCommand: createPruneCommand(request),
 });
 
@@ -115,7 +118,15 @@ const runLocatedCheck = async (
     outcome: "ok",
     value: {
       located,
-      commands: createCheckCommands({ base: run.value.request, forfeiture: parsed.forfeiture }),
+      commands: createCheckCommands({
+        ...createRemedyLocation({
+          path: ports.path,
+          repo: parsed.repo,
+          invocation: command.remedyInvocation,
+        }),
+        base: run.value.request,
+        forfeiture: parsed.forfeiture,
+      }),
       run: run.value,
     },
   };

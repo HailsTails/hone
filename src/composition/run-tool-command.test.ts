@@ -25,7 +25,11 @@ const dispatchedOver = (request: {
   readonly subcommands: Subcommands;
   readonly command: VersionOneCommandRequest;
 }): Promise<void> => {
-  const command = toolCommandOf({ subcommands: request.subcommands, ports: request.command });
+  const command = toolCommandOf({
+    subcommands: request.subcommands,
+    ports: request.command,
+    remedyInvocation: "installed-hone",
+  });
   return command(request.command);
 };
 
@@ -34,9 +38,10 @@ const runSubcommand = (request: {
   readonly subcommand: Subcommand;
   readonly command: VersionOneCommandRequest;
 }): Promise<void> =>
-  toolSubcommandsOf({ ...request.installed, ...request.command })[request.subcommand](
-    request.command,
-  );
+  toolSubcommandsOf({ ...request.installed, ...request.command })[request.subcommand]({
+    ...request.command,
+    remedyInvocation: "installed-hone",
+  });
 
 const runSubcommandInDirectory = (request: {
   readonly installed: ToolPorts;
@@ -46,7 +51,7 @@ const runSubcommandInDirectory = (request: {
 }): Promise<void> =>
   toolSubcommandsOf({ ...request.installed, ...request.command, directory: request.directory })[
     request.subcommand
-  ](request.command);
+  ]({ ...request.command, remedyInvocation: "installed-hone" });
 
 const ENTRY_URL = "file:///install/src/hone.ts";
 
@@ -200,7 +205,13 @@ describe("toolCommandOf", () => {
     await dispatchedOver({ subcommands, command: request });
 
     expect(vi.mocked(subcommands.check).mock.calls).toEqual([
-      [{ ...request, process: { ...request.process, arguments: ["--repo", "/repo"] } }],
+      [
+        {
+          ...request,
+          remedyInvocation: "installed-hone",
+          process: { ...request.process, arguments: ["--repo", "/repo"] },
+        },
+      ],
     ]);
     expect(subcommands.project).not.toHaveBeenCalled();
     expect(subcommands["record-debt"]).not.toHaveBeenCalled();
@@ -217,7 +228,13 @@ describe("toolCommandOf", () => {
 
     expect(subcommands.check).not.toHaveBeenCalled();
     expect(vi.mocked(subcommands.project).mock.calls).toEqual([
-      [{ ...request, process: { ...request.process, arguments: ["--repo", "/repo"] } }],
+      [
+        {
+          ...request,
+          remedyInvocation: "installed-hone",
+          process: { ...request.process, arguments: ["--repo", "/repo"] },
+        },
+      ],
     ]);
     expect(subcommands["record-debt"]).not.toHaveBeenCalled();
     expect(subcommands["prune-debt"]).not.toHaveBeenCalled();
@@ -239,6 +256,7 @@ describe("toolCommandOf", () => {
       [
         {
           ...request,
+          remedyInvocation: "installed-hone",
           process: {
             ...request.process,
             arguments: ["--repo", "/repo", "--base-revision", "HEAD"],
@@ -266,6 +284,7 @@ describe("toolCommandOf", () => {
       [
         {
           ...request,
+          remedyInvocation: "installed-hone",
           process: {
             ...request.process,
             arguments: ["--repo", "/repo", "--base-revision", "origin/main"],
@@ -551,7 +570,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: ["--repo", "/repo"],
-      line: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ., which rewrites every version 1 file for this version, and commit what it writes. Run it from the folder you passed to --repo.\n",
+      line: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ../repo, which rewrites every version 1 file for this version, and commit what it writes\n",
     },
     {
       case: "a folder holding neither settings file",

@@ -31,11 +31,12 @@ describe("VERSION_TWO_NEEDED", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     });
 
     expect(exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.json" });
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ., which rewrites every version 1 file for this version, and commit what it writes. Run it from the folder you passed to --repo.\n",
+      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ../repo, which rewrites every version 1 file for this version, and commit what it writes\n",
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -64,6 +65,7 @@ describe("VERSION_TWO_NEEDED", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     });
 
     expect(exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.json" });
@@ -97,6 +99,7 @@ describe("VERSION_TWO_NEEDED", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     });
 
     expect(exists).not.toHaveBeenCalled();

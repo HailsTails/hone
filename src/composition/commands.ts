@@ -34,7 +34,10 @@ import {
   parseRecordDebtArguments,
   parseSplitRecordsArguments,
 } from "../infrastructure/command-line/arguments/command-arguments.ts";
-import { PROJECT_REMEDY_COMMAND } from "../infrastructure/command-line/arguments/tool-invocations.ts";
+import {
+  createRemedyLocation,
+  createRepositoryCommand,
+} from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import {
   type CommandOutcome,
@@ -272,6 +275,14 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
     if (located.outcome === "failed") {
       return loadFailed({ failure: located.error });
     }
+    const projectCommand = createRepositoryCommand({
+      ...createRemedyLocation({
+        path: ports.path,
+        repo: parsed.repo,
+        invocation: command.remedyInvocation,
+      }),
+      subcommand: "project",
+    });
     const recorded = await runVersionTwoRecordDebt({
       ...createRecordInput({
         ports,
@@ -280,7 +291,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         options: parsed,
       }),
       leave: parsed.leave,
-      projectCommand: PROJECT_REMEDY_COMMAND,
+      projectCommand,
     });
     if (recorded.outcome === "failed") {
       return createRunFailure({ failure: recorded.error });
@@ -296,7 +307,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         projectCommand:
           recorded.value.moved.length > 0 ||
           recorded.value.outcomes.some((outcome) => outcome.effect === "recorded")
-            ? PROJECT_REMEDY_COMMAND
+            ? projectCommand
             : undefined,
       },
     };
@@ -345,7 +356,14 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         options: parsed,
       }),
       forfeiture: parsed.forfeiture,
-      projectCommand: PROJECT_REMEDY_COMMAND,
+      projectCommand: createRepositoryCommand({
+        ...createRemedyLocation({
+          path: ports.path,
+          repo: parsed.repo,
+          invocation: command.remedyInvocation,
+        }),
+        subcommand: "project",
+      }),
       settingsText: createSettingsText({
         fileText: ports.fileText,
         path: ports.path,

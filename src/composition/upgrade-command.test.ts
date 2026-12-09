@@ -22,6 +22,7 @@ import type { SelectionReading } from "../domain/settings/selection/selection.ts
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { commandOf } from "./composed-command.ts";
+import type { ToolInvocation } from "./tool-ports.ts";
 import {
   createFoundTreeReach,
   createUpgradeFiles,
@@ -102,7 +103,7 @@ const GIT_FAILED = {
 const commandWith = (request: {
   readonly arguments: readonly string[];
   readonly git: GitPort;
-}): VersionOneCommandRequest => ({
+}): VersionOneCommandRequest & ToolInvocation => ({
   process: {
     arguments: request.arguments,
     writeOut: vi.fn<ProcessPort["writeOut"]>(),
@@ -126,6 +127,7 @@ const commandWith = (request: {
   selectionRepositoryOf: vi.fn(),
   shownPathOfRepository: vi.fn(),
   moduleUrl: "file:///install/src/hone.ts",
+  remedyInvocation: "installed-hone",
 });
 
 const createGitListing = (listed: ReturnType<GitPort["trackedPaths"]>): GitPort => ({
@@ -361,6 +363,7 @@ describe("createUpgradeReportPointers", () => {
     const located = { repoRoot, installRoot };
 
     const pointers = createUpgradeReportPointers({
+      command,
       ports: { ...command, ...PORTS },
       located,
     });

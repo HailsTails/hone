@@ -32,7 +32,7 @@ import {
   VERSION_TWO_RECORD_DEBT,
 } from "./commands.ts";
 import {
-  type CommandHandler,
+  type ToolEntry,
   commandOf,
   createStartUpFailedCommand,
   type Subcommands,
@@ -118,10 +118,14 @@ export const toolSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   }),
 });
 
-export const toolCommandOver = (ports: ToolPorts): CommandHandler =>
-  toolCommandOf({ subcommands: toolSubcommandsOf(ports), ports });
+export const toolCommandOver = (ports: ToolPorts): ToolEntry =>
+  toolCommandOf({
+    subcommands: toolSubcommandsOf(ports),
+    ports,
+    remedyInvocation: "installed-hone",
+  });
 
-export const runToolCommand: CommandHandler =
+export const runToolCommand: ToolEntry =
   INSTALLED_PORTS.outcome === "ok"
     ? toolCommandOver(INSTALLED_PORTS.value)
     : createStartUpFailedCommand({ failure: INSTALLED_PORTS.error });

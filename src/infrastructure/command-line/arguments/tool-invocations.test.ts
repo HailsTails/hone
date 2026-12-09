@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  PROJECT_REMEDY_COMMAND,
-  UPGRADE_REMEDY_COMMAND,
-  createPruneCommand,
-} from "./tool-invocations.ts";
+import { createRepositoryCommand, createPruneCommand } from "./tool-invocations.ts";
 
 describe("repository remedies", () => {
-  it("names the installed commands from the Hone root", () => {
-    const remedies = [PROJECT_REMEDY_COMMAND, UPGRADE_REMEDY_COMMAND];
+  it("uses the checkout script and keeps the installed package target", () => {
+    const remedies = [
+      createRepositoryCommand({ invocation: "hone-checkout", repo: ".", subcommand: "project" }),
+      createRepositoryCommand({
+        invocation: "installed-hone",
+        repo: "packages/service",
+        subcommand: "upgrade",
+      }),
+    ];
 
     expect(remedies).toEqual([
-      "npm exec --no -- hone project --repo .",
-      "npm exec --no -- hone upgrade --repo .",
+      "corepack pnpm run project",
+      "npm exec --no -- hone upgrade --repo packages/service",
     ]);
   });
 });
@@ -20,6 +23,8 @@ describe("repository remedies", () => {
 describe("createPruneCommand", () => {
   it("passes no-new-findings and its pinned base on to prune", () => {
     const command = createPruneCommand({
+      invocation: "installed-hone",
+      repo: ".",
       base: { kind: "commit", revision: "pinned" },
       forfeiture: "no-new-findings",
     });
@@ -31,6 +36,8 @@ describe("createPruneCommand", () => {
 
   it("quotes a base revision that holds a space", () => {
     const command = createPruneCommand({
+      invocation: "installed-hone",
+      repo: ".",
       base: { kind: "commit", revision: "origin/main@{1 day ago}" },
       forfeiture: "this-run",
     });
@@ -42,6 +49,8 @@ describe("createPruneCommand", () => {
 
   it("passes on the check's target and forfeiture", () => {
     const command = createPruneCommand({
+      invocation: "installed-hone",
+      repo: ".",
       base: { kind: "target", target: "trial-landing" },
       forfeiture: "this-run",
     });
@@ -53,6 +62,8 @@ describe("createPruneCommand", () => {
 
   it("names the remote's default branch as its target", () => {
     const command = createPruneCommand({
+      invocation: "installed-hone",
+      repo: ".",
       base: { kind: "default-branch", remote: "upstream" },
       forfeiture: undefined,
     });
@@ -62,9 +73,16 @@ describe("createPruneCommand", () => {
     );
   });
 
-  it("uses the repository root when no base or forfeiture was supplied", () => {
-    const command = createPruneCommand({ base: { kind: "none" }, forfeiture: undefined });
+  it("lets the checkout prune script supply its own repository argument", () => {
+    const command = createPruneCommand({
+      invocation: "hone-checkout",
+      repo: ".",
+      base: { kind: "target", target: "trial-landing" },
+      forfeiture: "this-run",
+    });
 
-    expect(command).toBe("npm exec --no -- hone prune-debt --repo .");
+    expect(command).toBe(
+      "corepack pnpm run prune-debt --target trial-landing --forfeiture this-run",
+    );
   });
 });

@@ -8,6 +8,10 @@ import type { Result } from "../domain/result.ts";
 import { parseInvocation } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import type { Subcommand } from "../infrastructure/command-line/arguments/command-line.ts";
 import { runHelpText } from "../infrastructure/command-line/arguments/run-help.ts";
+import {
+  createUpgradeRemedy,
+  type RemedyInvocation,
+} from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { installedVersionOf } from "../infrastructure/command-line/installation/installed-version.ts";
 import {
   type CommandOutcome,
@@ -17,7 +21,7 @@ import {
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import { upgradeFailureOutcomeOf } from "../infrastructure/printed-report/upgrade/upgrade-refusal-text.ts";
-import type { ToolInvocation } from "./tool-ports.ts";
+import type { ToolInput, ToolInvocation } from "./tool-ports.ts";
 
 export type CommandFailure =
   | { readonly failed: "load"; readonly failure: LoadFailure }
@@ -50,6 +54,8 @@ export type ToolCommand<Parsed, Produced, Ports> = {
 
 export type CommandHandler = (command: ToolInvocation) => Promise<void>;
 
+export type ToolEntry = (command: ToolInput) => Promise<void>;
+
 export type Subcommands = Readonly<Record<Subcommand, CommandHandler>>;
 
 type DispatchPorts = { readonly path: PathPort; readonly fileText: FileTextPort };
@@ -57,6 +63,7 @@ type DispatchPorts = { readonly path: PathPort; readonly fileText: FileTextPort 
 type FailurePrinting = {
   readonly path: PathPort;
   readonly failure: CommandFailure;
+  readonly command: ToolInvocation;
 };
 
 export const loadFailed = (request: {
@@ -86,7 +93,14 @@ const mapFailureToOutcome = (request: FailurePrinting): CommandOutcome => {
     case "load":
       return loadFailureOutcome({ failure: failure.failure });
     case "run":
-      return mapRunLoadFailureToOutcome({ failure: failure.failure });
+      return mapRunLoadFailureToOutcome({
+        failure: failure.failure,
+        upgradeCommand: createUpgradeRemedy({
+          path,
+          invocation: request.command.remedyInvocation,
+          arguments: request.command.process.arguments,
+        }),
+      });
     case "upgrade":
       return upgradeFailureOutcomeOf({
         failure: failure.failure,
@@ -115,13 +129,13 @@ export const commandOf =
       process: command.process,
       outcome:
         ran.outcome === "failed"
-          ? mapFailureToOutcome({ path: ports.path, failure: ran.error })
+          ? mapFailureToOutcome({ path: ports.path, failure: ran.error, command })
           : tool.print({ command, ports, parsed: parsed.value, produced: ran.value }),
     });
   };
 
 export const createStartUpFailedCommand =
-  (request: { readonly failure: LoadFailure }): CommandHandler =>
+  (request: { readonly failure: LoadFailure }): ToolEntry =>
   (command) => {
     printOutcome({
       process: command.process,
@@ -171,10 +185,19 @@ const dispatched = (
 };
 
 export const toolCommandOf =
-  (request: { readonly subcommands: Subcommands; readonly ports: DispatchPorts }): CommandHandler =>
+  (request: {
+    readonly subcommands: Subcommands;
+    readonly ports: DispatchPorts;
+    readonly remedyInvocation: RemedyInvocation;
+  }): ToolEntry =>
   (command) =>
     Promise.resolve()
-      .then(() => dispatched({ ...request, command }))
+      .then(() =>
+        dispatched({
+          ...request,
+          command: { ...command, remedyInvocation: request.remedyInvocation },
+        }),
+      )
       .catch((thrown: unknown) => {
         printOutcome({
           process: command.process,

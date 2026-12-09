@@ -23,6 +23,7 @@ import {
   VERSION_ONE_PROJECTION_FILE_NAME,
 } from "../domain/settings/settings-file.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
+import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
 import { itemTextFrom } from "../infrastructure/content-files/item-folders/item-text.ts";
 import { shippedCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
@@ -125,9 +126,17 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
 };
 
 export const createUpgradeReportPointers = (
-  request: Pick<Placed, "ports" | "located">,
+  request: Pick<Placed, "ports" | "located" | "command">,
 ): CheckReportPointers => ({
-  ...createCheckCommands({ base: { kind: "none" }, forfeiture: undefined }),
+  ...createCheckCommands({
+    ...createRemedyLocation({
+      path: request.ports.path,
+      repo: request.located.repoRoot,
+      invocation: request.command.remedyInvocation,
+    }),
+    base: { kind: "none" },
+    forfeiture: undefined,
+  }),
   ...createReportPages({ ports: request.ports, located: request.located }),
 });
 

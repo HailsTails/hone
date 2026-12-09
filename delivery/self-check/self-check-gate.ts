@@ -4,7 +4,7 @@ import {
   mapCheckRunToReportRequest,
 } from "../../src/composition/check-command.ts";
 import {
-  type CommandHandler,
+  type ToolEntry,
   commandOf,
   type Subcommands,
   createStartUpFailedCommand,
@@ -54,10 +54,11 @@ const selfCheckSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   }),
 });
 
-export const runSelfCheck: CommandHandler =
+export const runSelfCheck: ToolEntry =
   INSTALLED_PORTS.outcome === "ok"
     ? toolCommandOf({
         subcommands: selfCheckSubcommandsOf(INSTALLED_PORTS.value),
         ports: INSTALLED_PORTS.value,
+        remedyInvocation: "hone-checkout",
       })
     : createStartUpFailedCommand({ failure: INSTALLED_PORTS.error });

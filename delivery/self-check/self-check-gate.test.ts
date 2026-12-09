@@ -11,6 +11,7 @@ import type { ExceptionRepositoryOf } from "../../src/application/ports/records/
 import type { SelectionRepositoryOf } from "../../src/application/ports/selection/selection-repository.ts";
 import type { VersionOneCommandRequest } from "../../src/application/ports/version-one-command-request.ts";
 import type { VersionTwoCheckRun } from "../../src/composition/check-command.ts";
+import { createCheckCommands } from "../../src/composition/check-command.ts";
 import type {
   AttributedCheckException,
   CheckFinding,
@@ -36,10 +37,6 @@ import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { VersionTwoReportOutput } from "../../src/domain/settings/report-output.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { runSelfCheck, versionTwoSelfCheckOutcomeOf } from "./self-check-gate.ts";
-
-const PROJECT_COMMAND = "node src/hone.ts project --repo .";
-
-const PRUNE_COMMAND = "node src/hone.ts prune-debt --repo .";
 
 const EMPTY_RUN_REPORT: RunReport = {
   judged: "touched-debt",
@@ -141,7 +138,12 @@ const createCheckRun = (request: {
     repoRoot: request.repoRoot,
     installRoot: request.installRoot,
   },
-  commands: { projectCommand: PROJECT_COMMAND, pruneCommand: PRUNE_COMMAND },
+  commands: createCheckCommands({
+    invocation: "hone-checkout",
+    repo: ".",
+    base: { kind: "none" },
+    forfeiture: undefined,
+  }),
   run: {
     report: request.report,
     catalogue: EMPTY_CATALOGUE,
@@ -203,7 +205,7 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 1,
-      text: "unmeasured (1)\nengine-not-run eslint missing: hone.eslint.ts is not written; run node src/hone.ts project --repo . and commit every file it writes\nself-check: fail, failing sections hold entries: unmeasured (1)\n",
+      text: "unmeasured (1)\nengine-not-run eslint missing: hone.eslint.ts is not written; run corepack pnpm run project and commit every file it writes\nself-check: fail, failing sections hold entries: unmeasured (1)\n",
     });
   });
 

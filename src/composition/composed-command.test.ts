@@ -83,7 +83,7 @@ describe("commandOf", () => {
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
@@ -108,7 +108,7 @@ describe("commandOf", () => {
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
@@ -140,7 +140,7 @@ describe("commandOf", () => {
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
@@ -170,13 +170,20 @@ describe("commandOf", () => {
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
     }).toEqual({
-      writes: [[{ text: mapRunLoadFailureToOutcome({ failure: NOT_READY }).text }]],
+      writes: [
+        [
+          {
+            text: mapRunLoadFailureToOutcome({ failure: NOT_READY, upgradeCommand: undefined })
+              .text,
+          },
+        ],
+      ],
       exits: [[{ code: 2 }]],
     });
   });

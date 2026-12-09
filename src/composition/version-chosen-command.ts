@@ -2,6 +2,7 @@ import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { VERSION_ONE_SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
 import type { Subcommand } from "../infrastructure/command-line/arguments/command-line.ts";
+import { createUpgradeRemedy } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
 import { commandRunPathOf } from "../infrastructure/command-line/run-path/command-run-path.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
@@ -18,11 +19,12 @@ export type VersionChoice = {
 
 const printRunLoadFailure = (request: {
   readonly command: ToolInvocation;
+  readonly upgradeCommand: string | undefined;
   readonly failure: RunLoadFailure;
 }): Promise<void> => {
   printOutcome({
     process: request.command.process,
-    outcome: mapRunLoadFailureToOutcome({ failure: request.failure }),
+    outcome: mapRunLoadFailureToOutcome(request),
   });
   return Promise.resolve();
 };
@@ -55,6 +57,7 @@ const chosenCommandOf =
       return printRunLoadFailure({
         command,
         failure: located.chosen.error,
+        upgradeCommand: undefined,
       });
     }
     switch (located.chosen.value) {
@@ -79,6 +82,11 @@ export const namedSettingsCommandOf = (request: {
     versionOne: ({ command }) =>
       printRunLoadFailure({
         command,
+        upgradeCommand: createUpgradeRemedy({
+          path: request.ports.path,
+          invocation: command.remedyInvocation,
+          arguments: command.process.arguments,
+        }),
         failure: {
           context: "shared",
           failure: {
@@ -100,6 +108,7 @@ export const settingsRequiringCommandOf = (request: VersionChoice): CommandHandl
       printRunLoadFailure({
         command,
         failure: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
+        upgradeCommand: undefined,
       }),
   });
 
@@ -108,6 +117,7 @@ export const createNotReadyCommand =
   (command) =>
     printRunLoadFailure({
       command,
+      upgradeCommand: undefined,
       failure: {
         context: "shared",
         failure: { kind: "not-ready-yet", what: { thing: "command", command: request.command } },
