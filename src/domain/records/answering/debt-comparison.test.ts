@@ -788,14 +788,12 @@ it("names a base that shares no history with HEAD while its base is unavailable"
   expect(compared).toEqual({ revision: "origin/main", issues: [{ kind: "base-unavailable" }] });
 });
 
-it("refuses an external rule set or changed settings", () => {
+it("compares a selection from a team rule set like Hone's own", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");
   const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
   assert(paths.outcome === "ok");
   const [order, receipt, ledger] = paths.value;
-  const settingsFile = createRepoPath("hone.config.json");
-  assert(settingsFile.outcome === "ok");
   const measuredInput = createMeasuredInput({
     landing: landingRevisionCommit.value,
     order,
@@ -805,15 +803,124 @@ it("refuses an external rule set or changed settings", () => {
 
   const compared = compareWithoutAllowances({
     ...measuredInput,
-    touched: {
-      measured: "pinned-ancestor",
-      paths: new Set([settingsFile.value]),
-      landingRevision: landingRevisionCommit.value,
-    },
     ruleSets: [{ name: ruleSetNameOf("acme") }],
   });
 
-  expect(compared.issues).toEqual([{ kind: "settings-changed" }, { kind: "external-checks" }]);
+  expect(compared.issues).toEqual([]);
+});
+
+it("passes the change that switches no-new-findings on in hone.config.json and writes the counts of debt on files it does not touch", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({
+    entries: [ORDER, RECEIPT, LEDGER, "hone.config.json"] as const,
+    resolve: createRepoPath,
+  });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger, settingsFile] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const uncounted: Debt = { ...UNCOUNTED_DEBT, file: order };
+  const counted: Debt = { ...uncounted, findings: 2 };
+  const request: Parameters<typeof compareWithoutAllowances>[0] = {
+    ...measuredInput,
+    base: {
+      measured: "yes",
+      placements: [{ place: { file: ledger, index: 0 }, record: uncounted }],
+    },
+    records: [{ place: { file: ledger, index: 0 }, record: counted }],
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([settingsFile, ledger]),
+      landingRevision: landingRevisionCommit.value,
+    },
+    changed: new Set([settingsFile, ledger]),
+    findings: [orderLoop, orderLoop],
+    totals: [],
+  };
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
+});
+
+it("passes a change that selects a check in hone.config.json and records its counted debt on files it does not touch", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({
+    entries: [ORDER, RECEIPT, LEDGER, "hone.config.json"] as const,
+    resolve: createRepoPath,
+  });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger, settingsFile] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const recorded: Debt = { ...UNCOUNTED_DEBT, file: order, findings: 2 };
+  const request: Parameters<typeof compareWithoutAllowances>[0] = {
+    ...measuredInput,
+    base: { measured: "yes", placements: [] },
+    records: [{ place: { file: ledger, index: 0 }, record: recorded }],
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([settingsFile, ledger]),
+      landingRevision: landingRevisionCommit.value,
+    },
+    changed: new Set([settingsFile, ledger]),
+    findings: [orderLoop, orderLoop],
+    totals: [],
+  };
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
+});
+
+it("fails a hone.config.json change whose debt count on a file it does not touch differs from what the record answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({
+    entries: [ORDER, RECEIPT, LEDGER, "hone.config.json"] as const,
+    resolve: createRepoPath,
+  });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger, settingsFile] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const recorded: Debt = { ...UNCOUNTED_DEBT, file: order, findings: 5 };
+  const request: Parameters<typeof compareWithoutAllowances>[0] = {
+    ...measuredInput,
+    base: { measured: "yes", placements: [] },
+    records: [{ place: { file: ledger, index: 0 }, record: recorded }],
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([settingsFile, ledger]),
+      landingRevision: landingRevisionCommit.value,
+    },
+    changed: new Set([settingsFile, ledger]),
+    findings: [orderLoop, orderLoop],
+    totals: [],
+  };
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared.issues).toEqual([
+    { kind: "head-record-changed", check: LOOP_STATEMENT, file: order, recorded: 5, answered: 2 },
+  ]);
 });
 
 it("requires landing debt to be check-specific", () => {

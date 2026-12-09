@@ -200,16 +200,12 @@ const mapDebtIssueToLine = (issue: DebtComparisonIssue): string => {
       return "landing records or changes could not be read. Fetch the landing history and update your branch to include the pinned landing commit.";
     case "base-refused":
       return "landing records could not be validated";
-    case "settings-changed":
-      return "hone.config.json changed since the landing commit";
     case "projection-unmeasured":
       return "refresh the projection and restore measured coverage";
     case "coverage-unavailable":
       return `no verified file scope for ${issue.engines.join(", ")}. Run the check with its engine coverage available.`;
     case "no-checks":
       return "no checks selected";
-    case "external-checks":
-      return "the preview requires checks shipped with Hone";
     case "whole-symptom":
       return `${issue.file} ${issue.symptom}: check-specific landing debt required`;
     case "base-count-missing":

@@ -5,7 +5,6 @@ import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { OwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { CheckMeasurement, CheckNativeException } from "../../runner/check-observations.ts";
-import { SETTINGS_FILE_NAME } from "../../settings/settings-file.ts";
 import type { Debt, RecordsReading } from "../hone-records/hone-record.ts";
 import {
   type CheckTotal,
@@ -15,13 +14,7 @@ import {
 } from "./check-totals.ts";
 import { type FindingCounts, mapPairToKey, mapPlacesToFindingCount } from "./finding-counts.ts";
 
-type ComparisonScope =
-  | "base-unavailable"
-  | "base-refused"
-  | "settings-changed"
-  | "projection-unmeasured"
-  | "no-checks"
-  | "external-checks";
+type ComparisonScope = "base-unavailable" | "base-refused" | "projection-unmeasured" | "no-checks";
 
 type PairProblem = "base-count-missing" | "unmeasured" | "suppressed";
 
@@ -245,12 +238,8 @@ export const compareDebt = (request: Comparing): DebtComparison => {
   const revision = touched.landingRevision;
   if (base.measured === "no") return { revision, issues: [{ kind: "base-unavailable" }] };
   const issues: DebtComparisonIssue[] = [];
-  const touchedPaths: ReadonlySet<string> = touched.paths;
-  if (touchedPaths.has(SETTINGS_FILE_NAME)) issues.push({ kind: "settings-changed" });
   if (request.projection === "unmeasured") issues.push({ kind: "projection-unmeasured" });
   if (request.ruleSets.length === 0) issues.push({ kind: "no-checks" });
-  if (request.ruleSets.some((ruleSet) => typeof ruleSet === "object"))
-    issues.push({ kind: "external-checks" });
   if (base.measured === "partial") {
     return { revision, issues: [{ kind: "base-refused" }, ...issues] };
   }
