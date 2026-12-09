@@ -341,6 +341,7 @@ describe("the findings no debt can be written for", () => {
         { ...CLOCK_FINDING, file: orderFile.value },
       ],
       runs: [WALKER_RUN, ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({
         findings: [
           { ...UNCATALOGUED_FINDING, file: orderFile.value },
@@ -362,6 +363,7 @@ describe("the findings no debt can be written for", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [{ ...CAST_FINDING, file: webhookFile.value, check: "claimed-type#no-such-check" }],
       runs: [WALKER_RUN, ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({
         findings: [
           { ...CAST_FINDING, file: webhookFile.value, check: "claimed-type#no-such-check" },
@@ -393,6 +395,7 @@ describe("the findings no debt can be written for", () => {
         },
       ],
       runs: [WALKER_RUN, ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
     });
 
@@ -416,6 +419,7 @@ describe("the findings no debt can be written for", () => {
         { ...UNCATALOGUED_FINDING, file: orderFile.value, anchor: { line: 9, column: 1 } },
       ],
       runs: [WALKER_RUN, ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({
         findings: [
           { ...UNCATALOGUED_FINDING, file: orderFile.value },
@@ -439,6 +443,7 @@ describe("the debt a run's unanswered findings call for", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
       runs: [ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
     });
 
@@ -462,6 +467,7 @@ describe("the debt a run's unanswered findings call for", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
       runs: [WALKER_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
     });
 
@@ -490,6 +496,7 @@ describe("the debt a run's unanswered findings call for", () => {
       }),
       findings: [{ ...CLOCK_FINDING, file: orderFile.value, ruleSet: acme }],
       runs: [WALKER_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
     });
 
@@ -532,6 +539,7 @@ describe("the debt a run's unanswered findings call for", () => {
           unprojectedFolders: [unprojected],
         },
       ],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({
         findings: [
           { ...CAST_FINDING, file: webhookFile.value },
@@ -587,6 +595,7 @@ describe("the debt a run's unanswered findings call for", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [finding],
       runs: [WALKER_RUN, ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [finding] }),
     });
 
@@ -609,6 +618,7 @@ describe("the debt a run's unanswered findings call for", () => {
       engines: createCheckEngines({ catalogues: [{ checks: [] }] }),
       findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
       runs: [WALKER_RUN, ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
     });
 
@@ -630,6 +640,7 @@ describe("the debt a run's unanswered findings call for", () => {
         { ...CAST_FINDING, file: webhookFile.value },
         { ...CLOCK_FINDING, file: orderFile.value, anchor: { line: 20, column: 4 } },
       ],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({
         findings: [
           { ...CLOCK_FINDING, file: orderFile.value },
@@ -657,6 +668,38 @@ describe("the debt a run's unanswered findings call for", () => {
     ]);
   });
 
+  it("says how many inline exceptions a site's count includes, beside the count", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+
+    const findings: readonly CheckFinding[] = [{ ...CLOCK_FINDING, file: orderFile.value }];
+    const disable = { check: CLOCK_FINDING.check, file: orderFile.value };
+    const counts = createFindingCounts({ findings: [...findings, disable] });
+    const inlineExceptions = createFindingCounts({ findings: [disable] });
+
+    const sites = debtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      findings,
+      runs: [WALKER_RUN],
+      inlineExceptions,
+      counts,
+    });
+
+    expect(sites).toEqual({
+      recordable: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: "date-used-directly#clock-sources",
+          file: orderFile.value,
+          origin: "finding",
+          findings: 2,
+          held: 1,
+        },
+      ],
+      unrecordable: [],
+    });
+  });
+
   it("counts a site by the findings debt there would answer, among them findings another record answers beside debt", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
@@ -675,6 +718,7 @@ describe("the debt a run's unanswered findings call for", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings,
       runs: [WALKER_RUN],
+      inlineExceptions: new Map(),
       counts,
     });
 
@@ -703,6 +747,7 @@ describe("the debt a run's unanswered findings call for", () => {
         { ...UNCATALOGUED_FINDING, file: orderFile.value },
         { ...CLOCK_FINDING, file: orderFile.value, check: "branch-in-a-test#unregistered" },
       ],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({
         findings: [
           { ...UNCATALOGUED_FINDING, file: orderFile.value },

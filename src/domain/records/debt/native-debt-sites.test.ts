@@ -363,6 +363,7 @@ describe("nativeDebtSitesOf", () => {
         { ...INLINE_DISABLE, file: aFile.value },
       ],
       runs: [ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [] }),
     });
 
@@ -374,6 +375,38 @@ describe("nativeDebtSitesOf", () => {
           file: aFile.value,
           origin: "native-exception",
           findings: 0,
+        },
+      ],
+      unrecordable: [],
+    });
+  });
+
+  it("says the inline exception an exception's debt count includes, beside the count", () => {
+    const aFile = createRepoPath(FILE);
+    assert(aFile.outcome === "ok");
+
+    const disable: AttributedCheckException = { ...INLINE_DISABLE, file: aFile.value };
+    const castLeftInTheFile = { check: INLINE_DISABLE.check, file: aFile.value };
+    const counts = createFindingCounts({ findings: [disable, castLeftInTheFile] });
+    const inlineExceptions = createFindingCounts({ findings: [disable] });
+
+    const sites = nativeDebtSitesOf({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      unrecorded: [disable],
+      runs: [ESLINT_RUN],
+      inlineExceptions,
+      counts,
+    });
+
+    expect(sites).toEqual({
+      recordable: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          address: "claimed-type#cast-expressions",
+          file: aFile.value,
+          origin: "native-exception",
+          findings: 2,
+          held: 1,
         },
       ],
       unrecordable: [],
@@ -401,6 +434,7 @@ describe("nativeDebtSitesOf", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded,
       runs: [ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts,
     });
 
@@ -433,6 +467,7 @@ describe("nativeDebtSitesOf", () => {
           unprojectedFolders: [{ folder: folder.value, selectionFolder: folder.value }],
         },
       ],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [] }),
     });
 
@@ -459,6 +494,7 @@ describe("nativeDebtSitesOf", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [{ ...CONFIG_OVERRIDE, file: otherFile.value }],
       runs: [ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [] }),
     });
 
@@ -488,6 +524,7 @@ describe("nativeDebtSitesOf", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [{ ...OPTION, location: packageFile.value }, wrapped],
       runs: [ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [] }),
     });
 
@@ -524,6 +561,7 @@ describe("nativeDebtSitesOf", () => {
         { ...IGNORE, file: aFile.value },
       ],
       runs: [ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [] }),
     });
 
@@ -557,6 +595,7 @@ describe("nativeDebtSitesOf", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [{ ...INLINE_DISABLE, file: aFile.value }],
       runs: [{ ...ESLINT_RUN, coverableKinds: [] }],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [] }),
     });
 
@@ -580,6 +619,7 @@ describe("nativeDebtSitesOf", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [{ ...UNRUN_MECHANISM_EXCEPTION, file: aFile.value }],
       runs: [ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [] }),
     });
 
@@ -600,6 +640,7 @@ describe("nativeDebtSitesOf", () => {
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       unrecorded: [],
       runs: [ESLINT_RUN],
+      inlineExceptions: new Map(),
       counts: createFindingCounts({ findings: [] }),
     });
 

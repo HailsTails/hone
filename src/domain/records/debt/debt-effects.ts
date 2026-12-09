@@ -7,7 +7,7 @@ import {
   type DebtForfeiture,
   mapTouchedSetToDebtForfeiture,
 } from "../answering/debt-forfeiture.ts";
-import type { Debt, PlacedRecord } from "../hone-records/hone-record.ts";
+import type { Debt, PlacedRecord, WrittenCount } from "../hone-records/hone-record.ts";
 import {
   type DebtOrigin,
   type DebtSite,
@@ -20,7 +20,7 @@ import {
 import type { UnrecordableBecause, UnrecordableSite } from "./unrecordable-site.ts";
 
 export type DebtEffect =
-  | { readonly effect: "recorded"; readonly findings: number }
+  | (WrittenCount & { readonly effect: "recorded" })
   | { readonly effect: "already-recorded"; readonly heldIn: RepoPath }
   | { readonly effect: "left"; readonly under: RepoPath }
   | { readonly effect: "touched"; readonly of: DebtOrigin }
@@ -119,7 +119,11 @@ const effectOf = (request: {
   if (mapSiteToForfeiture({ site, rest }) === "forfeits") {
     return { effect: "touched", of: site.origin };
   }
-  return { effect: "recorded", findings: site.findings };
+  return {
+    effect: "recorded",
+    findings: site.findings,
+    ...(site.held === undefined ? {} : { held: site.held }),
+  };
 };
 
 export const debtOutcomesOf = (request: DebtEffectsRequest): readonly DebtOutcome[] => {

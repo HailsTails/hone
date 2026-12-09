@@ -5,18 +5,23 @@ import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import { mapDebtToCountedPlace } from "../answering/check-totals.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
 import { mapPairToKey } from "../answering/finding-counts.ts";
-import type { Debt, RecordPlace } from "../hone-records/hone-record.ts";
+import {
+  createWrittenCount,
+  type Debt,
+  mapDebtToInlineExceptionCounting,
+  type RecordPlace,
+  type WrittenCount,
+} from "../hone-records/hone-record.ts";
 
-export type CheckFindings = { readonly check: CheckAddressText; readonly findings: number };
+export type CheckFindings = WrittenCount & { readonly check: CheckAddressText };
 
 export type RecountedDebt =
-  | { readonly place: RecordPlace; readonly debt: Debt; readonly findings: number }
-  | {
+  | (WrittenCount & { readonly place: RecordPlace; readonly debt: Debt })
+  | (WrittenCount & {
       readonly place: RecordPlace;
       readonly debt: Debt;
-      readonly findings: number;
       readonly raisedFrom: number;
-    }
+    })
   | {
       readonly place: RecordPlace;
       readonly debt: Debt;
@@ -38,10 +43,10 @@ const mapCountToFill = (request: {
   readonly count: DebtCount;
   readonly touched: TouchedSet;
 }): readonly RecountedDebt[] => {
-  const { place, debt, answered } = request.count;
+  const { place, debt, answered, inlineExceptions } = request.count;
   return debt.findings === undefined &&
     mapDebtToTouch({ touched: request.touched, debt }) === "untouched"
-    ? [{ place, debt, findings: answered }]
+    ? [{ place, debt, ...createWrittenCount({ findings: answered, inlineExceptions }) }]
     : [];
 };
 
@@ -51,7 +56,7 @@ type CountRaise =
   | { readonly raise: "left"; readonly recorded: number; readonly because: UnraisedBecause }
   | { readonly raise: "not-owed" };
 
-export type UnraisedBecause = "touched" | "beyond-inline-exceptions";
+export type UnraisedBecause = "touched" | "beyond-inline-exceptions" | "inline-exceptions-counted";
 
 export type UnraisedDebt = Omit<DebtCount, "checks"> & {
   readonly recorded: number;
@@ -72,6 +77,9 @@ const createCountRaise = (request: CountRequest): CountRaise => {
     return { raise: "baselined" };
   }
   if (inlineExceptions === 0) return { raise: "not-owed" };
+  if (mapDebtToInlineExceptionCounting(debt) === "inline-exceptions-counted") {
+    return { raise: "left", recorded, because: "inline-exceptions-counted" };
+  }
   if (answered - recorded !== inlineExceptions) {
     return { raise: "left", recorded, because: "beyond-inline-exceptions" };
   }
@@ -86,13 +94,14 @@ const createCountRaise = (request: CountRequest): CountRaise => {
 };
 
 const mapCountToRaised = (request: CountRequest): readonly RecountedDebt[] => {
-  const { place, debt, answered } = request.count;
+  const { place, debt, answered, inlineExceptions } = request.count;
   const raise = createCountRaise(request);
+  const written = createWrittenCount({ findings: answered, inlineExceptions });
   switch (raise.raise) {
     case "raised":
-      return [{ place, debt, findings: answered, raisedFrom: raise.recorded }];
+      return [{ place, debt, ...written, raisedFrom: raise.recorded }];
     case "baselined":
-      return [{ place, debt, findings: answered }];
+      return [{ place, debt, ...written }];
     case "left":
     case "not-owed":
       return [];
@@ -134,8 +143,11 @@ const mapCountToCheckRecords = (request: {
   readonly touched: TouchedSet;
 }): readonly RecountedDebt[] => {
   const { place, debt } = request.count;
-  const checks = request.count.checks.flatMap(({ check, answered }): readonly CheckFindings[] =>
-    answered > 0 ? [{ check, findings: answered }] : [],
+  const checks = request.count.checks.flatMap(
+    ({ check, answered, inlineExceptions }): readonly CheckFindings[] =>
+      answered > 0
+        ? [{ check, ...createWrittenCount({ findings: answered, inlineExceptions }) }]
+        : [],
   );
   return request.touched.measured === "pinned-ancestor" &&
     debt.reach.reaches === "whole-symptom" &&
@@ -155,10 +167,22 @@ export const createRecountedDebt = (
     mapCountToCheckRecords({ count, touched: request.touched }),
   );
   const replaced = new Set(checkRecords.map(({ place }) => mapPlaceToKey(place)));
+  const inlineExceptions = new Map(
+    request.report.debtCounts.map((count) => [mapPlaceToKey(count.place), count.inlineExceptions]),
+  );
   const recounted = [
     ...request.report.stale.flatMap((stale): readonly RecountedDebt[] =>
       stale.kind === "record" && stale.record.reason === "over-counted"
-        ? [{ place: stale.record.place, debt: stale.record.debt, findings: stale.record.answered }]
+        ? [
+            {
+              place: stale.record.place,
+              debt: stale.record.debt,
+              ...createWrittenCount({
+                findings: stale.record.answered,
+                inlineExceptions: inlineExceptions.get(mapPlaceToKey(stale.record.place)) ?? 0,
+              }),
+            },
+          ]
         : [],
     ),
     ...request.report.debtCounts.flatMap((count) =>

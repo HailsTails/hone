@@ -463,11 +463,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/records-wire.test.ts",
-      "findings": 12
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-records-folder/repo-path.test.ts",
       "findings": 1
     },

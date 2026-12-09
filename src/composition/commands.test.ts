@@ -768,7 +768,7 @@ const ONE_FINDING_DEBT_DOCUMENT =
   '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n';
 
 const INLINE_DISABLE_DEBT_DOCUMENT =
-  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n';
+  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1,\n      "held": 1\n    }\n  ]\n}\n';
 
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
@@ -1051,7 +1051,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
-  it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding, printing it recorded", async () => {
+  it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding held, printing it recorded", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 

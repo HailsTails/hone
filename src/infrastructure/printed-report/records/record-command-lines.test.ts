@@ -523,6 +523,11 @@ describe("the line both debt commands print for a count they leave", () => {
       expected:
         "date-used-directly left src/orders/charge-order.ts: counts 0, this run answers 1 with it, 1 inline exception included; the inline exceptions it holds do not explain the difference, so the count is not raised; fix the findings that grew",
     },
+    {
+      because: "inline-exceptions-counted",
+      expected:
+        "date-used-directly left src/orders/charge-order.ts: counts 0, this run answers 1 with it, 1 inline exception included; its held count says the count already includes the inline exceptions it holds, so the count is not raised; fix the findings that grew",
+    },
   ] as const)(
     "names the count, what the run answers and why it is left $because",
     ({ because, expected }) => {

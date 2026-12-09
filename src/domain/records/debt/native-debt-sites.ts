@@ -2,8 +2,7 @@ import type { AttributedCheckException, NamedGovernedRun } from "../../finding/g
 import type { CheckEngines } from "../../language-layer/rule-content.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { nativeSitesOf } from "../answering/answering.ts";
-import type { FindingCounts } from "../answering/finding-counts.ts";
-import { type DebtSite, debtSiteOf, inSiteOrder } from "./debt-sites.ts";
+import { type DebtSite, debtSiteOf, inSiteOrder, type SiteCounts } from "./debt-sites.ts";
 import type { UnrecordableBecause, UnrecordableSite } from "./unrecordable-site.ts";
 
 export type NativeDebtSites = {
@@ -32,11 +31,11 @@ const unrecordableOf = (request: ExceptionRequest): UnrecordableSite => ({
 });
 
 const sitesOf = (
-  request: ExceptionRequest & {
-    readonly runs: readonly NamedGovernedRun[];
-    readonly engines: CheckEngines;
-    readonly counts: FindingCounts;
-  },
+  request: ExceptionRequest &
+    SiteCounts & {
+      readonly runs: readonly NamedGovernedRun[];
+      readonly engines: CheckEngines;
+    },
 ): NativeDebtSites => {
   const { exception, engines } = request;
   const run = request.runs.find((candidate) => candidate.mechanism === exception.mechanism);
@@ -48,18 +47,19 @@ const sitesOf = (
     ? { recordable: [], unrecordable: [unrecordableOf({ exception })] }
     : {
         recordable: sites.map((site) =>
-          debtSiteOf({ site, origin: "native-exception", counts: request.counts, run }),
+          debtSiteOf({ ...request, site, origin: "native-exception", run }),
         ),
         unrecordable: [],
       };
 };
 
-export const nativeDebtSitesOf = (request: {
-  readonly engines: CheckEngines;
-  readonly unrecorded: readonly AttributedCheckException[];
-  readonly runs: readonly NamedGovernedRun[];
-  readonly counts: FindingCounts;
-}): NativeDebtSites => {
+export const nativeDebtSitesOf = (
+  request: SiteCounts & {
+    readonly engines: CheckEngines;
+    readonly unrecorded: readonly AttributedCheckException[];
+    readonly runs: readonly NamedGovernedRun[];
+  },
+): NativeDebtSites => {
   const classified = request.unrecorded.map((exception) => sitesOf({ ...request, exception }));
   return {
     recordable: inSiteOrder({ sites: classified.flatMap((entry) => entry.recordable) }),

@@ -33,7 +33,7 @@ const CHECKS: readonly HeldCheck<"recipes">[] = [
 ];
 
 describe("createDebtCounts", () => {
-  it("gives each count the inline exceptions it holds at the checks it reaches on its file, beside what it answers", () => {
+  it("gives each count the inline exceptions it holds at the checks it reaches on its file, in total and at each check, beside what it answers", () => {
     const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(roots.outcome === "ok");
     const [order, ledger] = roots.value;
@@ -86,8 +86,8 @@ describe("createDebtCounts", () => {
         answered: 2,
         inlineExceptions: 1,
         checks: [
-          { check: "loop-keyword#for-of", answered: 1 },
-          { check: "loop-keyword#while", answered: 1 },
+          { check: "loop-keyword#for-of", answered: 1, inlineExceptions: 0 },
+          { check: "loop-keyword#while", answered: 1, inlineExceptions: 1 },
         ],
       },
     ]);
@@ -150,8 +150,8 @@ describe("createDebtCounts", () => {
         answered: 2,
         inlineExceptions: 0,
         checks: [
-          { check: "loop-keyword#for-of", answered: 1 },
-          { check: "loop-keyword#while", answered: 1 },
+          { check: "loop-keyword#for-of", answered: 1, inlineExceptions: 0 },
+          { check: "loop-keyword#while", answered: 1, inlineExceptions: 0 },
         ],
       },
     ]);
@@ -241,7 +241,7 @@ describe("createDebtCounts", () => {
         debt: carried.record,
         answered: 1,
         inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#for-of", answered: 1 }],
+        checks: [{ check: "loop-keyword#for-of", answered: 1, inlineExceptions: 0 }],
       },
     ]);
   });
@@ -327,28 +327,28 @@ describe("mapDebtCountsToOverCounted", () => {
         debt: { ...debt, findings: 3 },
         answered: 1,
         inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#for-of", answered: 1 }],
+        checks: [{ check: "loop-keyword#for-of", answered: 1, inlineExceptions: 0 }],
       },
       {
         place: { file: ledger, index: 1 },
         debt: { ...debt, findings: 1 },
         answered: 1,
         inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#for-of", answered: 1 }],
+        checks: [{ check: "loop-keyword#for-of", answered: 1, inlineExceptions: 0 }],
       },
       {
         place: { file: ledger, index: 2 },
         debt: { ...debt, findings: 1 },
         answered: 2,
         inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#for-of", answered: 2 }],
+        checks: [{ check: "loop-keyword#for-of", answered: 2, inlineExceptions: 0 }],
       },
       {
         place: { file: ledger, index: 3 },
         debt,
         answered: 0,
         inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#for-of", answered: 0 }],
+        checks: [{ check: "loop-keyword#for-of", answered: 0, inlineExceptions: 0 }],
       },
     ];
 

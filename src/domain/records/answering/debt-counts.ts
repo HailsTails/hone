@@ -8,7 +8,11 @@ import { type MeasurementIndex, mapPlaceToMeasurement } from "../measurement/mea
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
 import { placesReachedBy } from "./record-reach.ts";
 
-export type CheckCount = { readonly check: CheckAddressText; readonly answered: number };
+export type CheckCount = {
+  readonly check: CheckAddressText;
+  readonly answered: number;
+  readonly inlineExceptions: number;
+};
 
 export type DebtCount = {
   readonly place: RecordPlace;
@@ -51,6 +55,7 @@ const createDebtCount = (
     ([check, reachedByCheck]): CheckCount => ({
       check,
       answered: mapPlacesToFindingCount({ counts: request.counts, places: reachedByCheck }),
+      inlineExceptions: mapPlacesToFindingCount({ counts: request.held, places: reachedByCheck }),
     }),
   );
   return [{ ...credited, answered, inlineExceptions, checks }];

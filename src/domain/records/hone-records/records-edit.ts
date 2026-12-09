@@ -1,13 +1,13 @@
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
-import type { RecordPlace, RecordsDocument } from "./hone-record.ts";
+import type { RecordPlace, RecordsDocument, WrittenCount } from "./hone-record.ts";
 import { RECORDS_VERSION } from "./records-layout.ts";
 
 export type RecordAddition = { readonly file: RepoPath; readonly entry: ReadonlyJsonValue };
 
 export type RecordRepointing = { readonly place: RecordPlace; readonly file: RepoPath };
 
-export type RecordRecount = { readonly place: RecordPlace; readonly findings: number };
+export type RecordRecount = WrittenCount & { readonly place: RecordPlace };
 export type RecordReplacement = { readonly place: RecordPlace; readonly entry: ReadonlyJsonValue };
 
 export type RecordsEdit = {

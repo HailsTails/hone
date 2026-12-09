@@ -44,16 +44,24 @@ import { createFindingCounts } from "./finding-counts.ts";
 
 const CLASS_SYNTAX_ADDRESS = "authored-class-or-this#class-syntax";
 
-const CLASS_SYNTAX_NONE: CheckCount = { check: CLASS_SYNTAX_ADDRESS, answered: 0 };
+const CLASS_SYNTAX_NONE: CheckCount = {
+  check: CLASS_SYNTAX_ADDRESS,
+  answered: 0,
+  inlineExceptions: 0,
+};
 
-const CLASS_SYNTAX_TWO: CheckCount = { check: CLASS_SYNTAX_ADDRESS, answered: 2 };
+const CLASS_SYNTAX_TWO: CheckCount = {
+  check: CLASS_SYNTAX_ADDRESS,
+  answered: 2,
+  inlineExceptions: 0,
+};
 
 const TWO_ANSWERED = { answered: 2, inlineExceptions: 0, checks: [CLASS_SYNTAX_TWO] };
 
 const ONE_HELD_ANSWERED = {
   answered: 1,
   inlineExceptions: 1,
-  checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
+  checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1, inlineExceptions: 1 }],
 };
 
 const NONE_ANSWERED = { answered: 0, inlineExceptions: 0, checks: [CLASS_SYNTAX_NONE] };
@@ -3473,7 +3481,7 @@ describe("answerFindings, debt counts", () => {
           debt,
           answered: 1,
           inlineExceptions: 0,
-          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
+          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1, inlineExceptions: 0 }],
         },
       ],
     });
@@ -3773,7 +3781,7 @@ describe("answerFindings, debt counts", () => {
           debt,
           answered: 1,
           inlineExceptions: 0,
-          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
+          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1, inlineExceptions: 0 }],
         },
       ],
       stale: [{ place: counted.place, debt, answered: 1, recorded: 3, reason: "over-counted" }],

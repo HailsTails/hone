@@ -455,14 +455,17 @@ const mapHeldToDebtExceptions = (request: {
 }): readonly HeldException["exception"][] =>
   mapAnsweredToObservedDebt({ answered: request.held }).map(({ exception }) => exception);
 
+export const filterInlineDisables = (
+  exceptions: readonly AttributedCheckException[],
+): readonly HeldException["exception"][] =>
+  exceptions.flatMap((exception) => (exception.kind === "inline-disable" ? [exception] : []));
+
 const mapAnsweringToDebtExceptions = (request: {
   readonly held: readonly HeldException[];
   readonly unrecorded: readonly AttributedCheckException[];
 }): readonly HeldException["exception"][] => [
   ...mapHeldToDebtExceptions(request),
-  ...request.unrecorded.flatMap((exception) =>
-    exception.kind === "inline-disable" ? [exception] : [],
-  ),
+  ...filterInlineDisables(request.unrecorded),
 ];
 
 export const filterFindingsForDebtComparison = (
