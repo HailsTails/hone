@@ -15,10 +15,7 @@ import {
   versionCommandOutcome,
 } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { printOutcome } from "../infrastructure/command-line/outcomes/print-outcome.ts";
-import {
-  runLoadFailureOutcomeOf,
-  upgradeCommandFor,
-} from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
+import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import { upgradeFailureOutcomeOf } from "../infrastructure/printed-report/upgrade/upgrade-refusal-text.ts";
 import type { ToolInvocation } from "./tool-ports.ts";
 
@@ -27,7 +24,6 @@ export type CommandFailure =
   | {
       readonly failed: "run";
       readonly failure: RunLoadFailure;
-      readonly repoRoot: AbsolutePath | undefined;
     }
   | {
       readonly failed: "upgrade";
@@ -59,7 +55,6 @@ export type Subcommands = Readonly<Record<Subcommand, CommandHandler>>;
 type DispatchPorts = { readonly path: PathPort; readonly fileText: FileTextPort };
 
 type FailurePrinting = {
-  readonly command: ToolInvocation;
   readonly path: PathPort;
   readonly failure: CommandFailure;
 };
@@ -78,27 +73,20 @@ export const loadResultOf = <Value>(request: {
     ? loadFailed({ failure: request.result.error })
     : request.result;
 
-export const runFailed = (request: {
+export const createRunFailure = (request: {
   readonly failure: RunLoadFailure;
-  readonly repoRoot: AbsolutePath | undefined;
 }): Result<never, CommandFailure> => ({
   outcome: "failed",
   error: { failed: "run", ...request },
 });
 
-export const failureOutcomeOf = (request: FailurePrinting): CommandOutcome => {
-  const { command, path, failure } = request;
+const mapFailureToOutcome = (request: FailurePrinting): CommandOutcome => {
+  const { path, failure } = request;
   switch (failure.failed) {
     case "load":
       return loadFailureOutcome({ failure: failure.failure });
     case "run":
-      return runLoadFailureOutcomeOf({
-        failure: failure.failure,
-        upgradeCommand:
-          failure.repoRoot === undefined
-            ? undefined
-            : upgradeCommandFor({ path, moduleUrl: command.moduleUrl, repoRoot: failure.repoRoot }),
-      });
+      return mapRunLoadFailureToOutcome({ failure: failure.failure });
     case "upgrade":
       return upgradeFailureOutcomeOf({
         failure: failure.failure,
@@ -127,7 +115,7 @@ export const commandOf =
       process: command.process,
       outcome:
         ran.outcome === "failed"
-          ? failureOutcomeOf({ command, path: ports.path, failure: ran.error })
+          ? mapFailureToOutcome({ path: ports.path, failure: ran.error })
           : tool.print({ command, ports, parsed: parsed.value, produced: ran.value }),
     });
   };

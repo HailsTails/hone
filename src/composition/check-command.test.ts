@@ -745,7 +745,7 @@ describe("versionTwoCheckCommandOf", () => {
           {
             text: `base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with refs/remotes/upstream/HEAD)
 forfeited (1)
-claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --target refs/remotes/upstream/HEAD to remove it
+claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run npm exec --no -- hone prune-debt --repo . --target refs/remotes/upstream/HEAD to remove it
 verdict: fail
 `,
           },
@@ -799,7 +799,7 @@ verdict: fail
       [
         {
           text: `forfeited (1)
-claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run node /install/src/hone.ts prune-debt --repo /repo --base-revision 1234567890abcdef1234567890abcdef12345678 to remove it
+claimed-type debt src/a.ts; this change touched its file, so it no longer answers: fix what it held, then run npm exec --no -- hone prune-debt --repo . --base-revision 1234567890abcdef1234567890abcdef12345678 to remove it
 verdict: fail
 `,
         },
@@ -951,8 +951,8 @@ verdict: fail
         [
           {
             text: `projection-problems (2)
-eslint missing packages/a/hone.eslint.mjs: that slice is not written; run node /install/src/hone.ts project --repo /repo and commit every file it writes
-eslint out-of-date packages/b/hone.eslint.mjs: that slice differs from what hone project writes now; run node /install/src/hone.ts project --repo /repo and commit every file it writes
+eslint missing packages/a/hone.eslint.mjs: that slice is not written; run npm exec --no -- hone project --repo . and commit every file it writes
+eslint out-of-date packages/b/hone.eslint.mjs: that slice differs from what hone project writes now; run npm exec --no -- hone project --repo . and commit every file it writes
 verdict: fail
 `,
           },
@@ -1047,7 +1047,7 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run node /install/src/hone.ts upgrade --repo /repo, which rewrites every version 1 file for this version, and commit what it writes\n",
+            text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ., which rewrites every version 1 file for this version, and commit what it writes. Run it from the folder you passed to --repo.\n",
           },
         ],
       ],
@@ -1163,8 +1163,8 @@ describe("mapCheckRunToReportRequest", () => {
       produced: {
         located: { repoRoot, installRoot },
         commands: {
-          projectCommand: "node /install/src/hone.ts project --repo /repo",
-          pruneCommand: "node /install/src/hone.ts prune-debt --repo /repo",
+          projectCommand: "npm exec --no -- hone project --repo .",
+          pruneCommand: "npm exec --no -- hone prune-debt --repo .",
         },
         run: {
           report: EMPTY_RUN_REPORT,
@@ -1190,8 +1190,8 @@ describe("mapCheckRunToReportRequest", () => {
       output: "counts",
       symptomPage: "/install/rules/typescript/symptoms.md",
       shownSymptomPage: "../install/rules/typescript/symptoms.md",
-      projectCommand: "node /install/src/hone.ts project --repo /repo",
-      pruneCommand: "node /install/src/hone.ts prune-debt --repo /repo",
+      projectCommand: "npm exec --no -- hone project --repo .",
+      pruneCommand: "npm exec --no -- hone prune-debt --repo .",
     });
   });
 });

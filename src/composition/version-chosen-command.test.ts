@@ -7,7 +7,7 @@ import { createPathPort } from "../infrastructure/node/path-port.ts";
 import type { CommandHandler } from "./composed-command.ts";
 import {
   namedSettingsCommandOf,
-  notReadyCommandOf,
+  createNotReadyCommand,
   settingsRequiringCommandOf,
 } from "./version-chosen-command.ts";
 
@@ -158,7 +158,7 @@ describe("namedSettingsCommandOf", () => {
     ]);
     expect(run).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run node /install/src/hone.ts upgrade --repo /repo, which rewrites every version 1 file for this version, and commit what it writes\n",
+      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ., which rewrites every version 1 file for this version, and commit what it writes. Run it from the folder you passed to --repo.\n",
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -277,17 +277,8 @@ describe("settingsRequiringCommandOf", () => {
   });
 });
 
-describe("notReadyCommandOf", () => {
+describe("createNotReadyCommand", () => {
   it("prints one not-ready-yet line naming the command, and exits 2", async () => {
-    const exists = vi.fn<FileTextPort["exists"]>();
-    const ports = {
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      fileText: {
-        exists,
-        read: vi.fn<FileTextPort["read"]>(),
-        write: vi.fn<FileTextPort["write"]>(),
-      },
-    };
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
     const command = {
@@ -299,11 +290,10 @@ describe("notReadyCommandOf", () => {
       },
       moduleUrl: "file:///install/src/hone.ts",
     };
-    const handler = notReadyCommandOf({ ports, command: "prune-debt" });
+    const handler = createNotReadyCommand({ command: "prune-debt" });
 
     await handler(command);
 
-    expect(exists).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
       text: "load failure: not-ready-yet prune-debt: this release runs prune-debt on version 1 files only, and this repository holds hone.config.json\n",
     });

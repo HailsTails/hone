@@ -39,6 +39,11 @@ const mapCatalogueNotReadToFields = (request: {
 const upgradeCommandText = (request: UpgradeWording): string =>
   request.upgradeCommand ?? "hone upgrade";
 
+const mapAdviceToUpgradeText = (request: UpgradeWording & { readonly advice: string }): string =>
+  request.upgradeCommand === undefined
+    ? request.advice
+    : `${request.advice}. Run it from the folder you passed to --repo.`;
+
 const mapOutdatedFormToText = (
   request: UpgradeWording & { readonly outdated: OutdatedForm },
 ): string => {
@@ -130,12 +135,18 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
   "upgrade-needed": (request) => [
     request.failure.kind,
     `${request.failure.path}:`,
-    mapOutdatedFormToText({ ...request, outdated: request.failure.outdated }),
+    mapAdviceToUpgradeText({
+      upgradeCommand: request.upgradeCommand,
+      advice: mapOutdatedFormToText({ ...request, outdated: request.failure.outdated }),
+    }),
   ],
   "rule-set-not-upgraded": (request) => [
     request.failure.kind,
     `${request.failure.path}:`,
-    `this rule set is in the version 1 layout; run ${upgradeCommandText(request)}, which rewrites it for this version, and commit what it writes`,
+    mapAdviceToUpgradeText({
+      upgradeCommand: request.upgradeCommand,
+      advice: `this rule set is in the version 1 layout; run ${upgradeCommandText(request)}, which rewrites it for this version, and commit what it writes`,
+    }),
   ],
   "rule-set-half-upgraded": ({ failure }) => [
     failure.kind,
