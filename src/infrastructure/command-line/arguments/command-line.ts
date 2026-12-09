@@ -241,7 +241,8 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
   repeatedRequired({
     name: "--evidence",
     value: "<evidence>",
-    summary: "what shows the answer, for the why in the same place",
+    summary:
+      "what shows the answer, for the why in the same place: a path and the function, type or key it means, not a line number",
   }),
   onceRequired({ name: "--root-cause", value: "<text>", summary: "the cause the fifth why names" }),
   onceRequired({
