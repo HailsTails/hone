@@ -9,7 +9,7 @@ import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-p
 import {
   commandOf,
   loadFailed,
-  createRunFailure,
+  createCommandRunFailure,
   createStartUpFailedCommand,
   type ToolCommand,
 } from "./composed-command.ts";
@@ -83,7 +83,7 @@ describe("commandOf", () => {
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
@@ -108,7 +108,7 @@ describe("commandOf", () => {
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
@@ -140,7 +140,7 @@ describe("commandOf", () => {
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
@@ -164,19 +164,26 @@ describe("commandOf", () => {
         .mockReturnValue({ outcome: "ok", value: "shop" }),
       run: vi
         .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
-        .mockResolvedValue(createRunFailure({ failure: NOT_READY })),
+        .mockResolvedValue(createCommandRunFailure({ failure: NOT_READY })),
       print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
     };
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
     }).toEqual({
-      writes: [[{ text: mapRunLoadFailureToOutcome({ failure: NOT_READY }).text }]],
+      writes: [
+        [
+          {
+            text: mapRunLoadFailureToOutcome({ failure: NOT_READY, upgradeCommand: undefined })
+              .text,
+          },
+        ],
+      ],
       exits: [[{ code: 2 }]],
     });
   });

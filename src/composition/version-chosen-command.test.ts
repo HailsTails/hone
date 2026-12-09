@@ -5,8 +5,9 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { FilePresence } from "../domain/repository/file-presence.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import type { CommandHandler } from "./composed-command.ts";
+import type { ToolInvocation } from "./tool-ports.ts";
 import {
-  namedSettingsCommandOf,
+  createNamedSettingsCommand,
   createNotReadyCommand,
   settingsRequiringCommandOf,
 } from "./version-chosen-command.ts";
@@ -17,7 +18,7 @@ type NamedRoutingRow = {
   readonly versionTwo: FilePresence;
 };
 
-describe("namedSettingsCommandOf", () => {
+describe("createNamedSettingsCommand", () => {
   it.each<NamedRoutingRow>([
     { repo: "versionTwo", versionOne: "absent", versionTwo: "present" },
     { repo: "neither", versionOne: "absent", versionTwo: "absent" },
@@ -37,7 +38,7 @@ describe("namedSettingsCommandOf", () => {
           write: vi.fn<FileTextPort["write"]>(),
         },
       };
-      const command = {
+      const command: ToolInvocation = {
         process: {
           arguments: ["--repo", "/repo"],
           writeOut: vi.fn<ProcessPort["writeOut"]>(),
@@ -45,8 +46,9 @@ describe("namedSettingsCommandOf", () => {
           exitWith: vi.fn<ProcessPort["exitWith"]>(),
         },
         moduleUrl: "file:///install/src/hone.ts",
+        remedyInvocation: "installed-hone",
       };
-      const handler = namedSettingsCommandOf({ ports, run });
+      const handler = createNamedSettingsCommand({ ports, run });
 
       await handler(command);
 
@@ -69,7 +71,7 @@ describe("namedSettingsCommandOf", () => {
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
-    const command = {
+    const command: ToolInvocation = {
       process: {
         arguments: [],
         writeOut: vi.fn<ProcessPort["writeOut"]>(),
@@ -77,8 +79,9 @@ describe("namedSettingsCommandOf", () => {
         exitWith: vi.fn<ProcessPort["exitWith"]>(),
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     };
-    const handler = namedSettingsCommandOf({ ports, run });
+    const handler = createNamedSettingsCommand({ ports, run });
 
     await handler(command);
 
@@ -99,7 +102,7 @@ describe("namedSettingsCommandOf", () => {
     };
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const command = {
+    const command: ToolInvocation = {
       process: {
         arguments: ["--repo", "/repo"],
         writeOut,
@@ -107,8 +110,9 @@ describe("namedSettingsCommandOf", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     };
-    const handler = namedSettingsCommandOf({ ports, run });
+    const handler = createNamedSettingsCommand({ ports, run });
 
     await handler(command);
 
@@ -139,7 +143,7 @@ describe("namedSettingsCommandOf", () => {
     };
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const command = {
+    const command: ToolInvocation = {
       process: {
         arguments: ["--repo", "/repo"],
         writeOut,
@@ -147,8 +151,9 @@ describe("namedSettingsCommandOf", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     };
-    const handler = namedSettingsCommandOf({ ports, run });
+    const handler = createNamedSettingsCommand({ ports, run });
 
     await handler(command);
 
@@ -158,7 +163,7 @@ describe("namedSettingsCommandOf", () => {
     ]);
     expect(run).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ., which rewrites every version 1 file for this version, and commit what it writes. Run it from the folder you passed to --repo.\n",
+      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ../repo, which rewrites every version 1 file for this version, and commit what it writes\n",
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -180,7 +185,7 @@ describe("settingsRequiringCommandOf", () => {
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
-    const command = {
+    const command: ToolInvocation = {
       process: {
         arguments: ["--repo", "/repo"],
         writeOut: vi.fn<ProcessPort["writeOut"]>(),
@@ -188,6 +193,7 @@ describe("settingsRequiringCommandOf", () => {
         exitWith: vi.fn<ProcessPort["exitWith"]>(),
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     };
     const handler = settingsRequiringCommandOf({ ports, versionOne, versionTwo });
 
@@ -216,7 +222,7 @@ describe("settingsRequiringCommandOf", () => {
         write: vi.fn<FileTextPort["write"]>(),
       },
     };
-    const command = {
+    const command: ToolInvocation = {
       process: {
         arguments: ["--repo", "/repo"],
         writeOut: vi.fn<ProcessPort["writeOut"]>(),
@@ -224,6 +230,7 @@ describe("settingsRequiringCommandOf", () => {
         exitWith: vi.fn<ProcessPort["exitWith"]>(),
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     };
     const handler = settingsRequiringCommandOf({ ports, versionOne, versionTwo });
 
@@ -251,7 +258,7 @@ describe("settingsRequiringCommandOf", () => {
     };
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const command = {
+    const command: ToolInvocation = {
       process: {
         arguments: ["--repo", "/repo"],
         writeOut,
@@ -259,6 +266,7 @@ describe("settingsRequiringCommandOf", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     };
     const handler = settingsRequiringCommandOf({ ports, versionOne, versionTwo });
 
@@ -281,7 +289,7 @@ describe("createNotReadyCommand", () => {
   it("prints one not-ready-yet line naming the command, and exits 2", async () => {
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const command = {
+    const command: ToolInvocation = {
       process: {
         arguments: ["--repo", "/repo"],
         writeOut,
@@ -289,6 +297,7 @@ describe("createNotReadyCommand", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     };
     const handler = createNotReadyCommand({ command: "prune-debt" });
 

@@ -23,6 +23,7 @@ import {
   VERSION_ONE_PROJECTION_FILE_NAME,
 } from "../domain/settings/settings-file.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
+import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
 import { itemTextFrom } from "../infrastructure/content-files/item-folders/item-text.ts";
 import { shippedCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
@@ -56,7 +57,7 @@ import { createCheckCommands, createReportPages } from "./check-command.ts";
 import {
   type CommandFailure,
   loadFailed,
-  createRunFailure,
+  createCommandRunFailure,
   type ToolCommand,
 } from "./composed-command.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
@@ -125,9 +126,17 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
 };
 
 export const createUpgradeReportPointers = (
-  request: Pick<Placed, "ports" | "located">,
+  request: Pick<Placed, "ports" | "located" | "command">,
 ): CheckReportPointers => ({
-  ...createCheckCommands({ base: { kind: "none" }, forfeiture: undefined }),
+  ...createCheckCommands({
+    ...createRemedyLocation({
+      path: request.ports.path,
+      repo: request.located.repoRoot,
+      invocation: request.command.remedyInvocation,
+    }),
+    base: { kind: "none" },
+    forfeiture: undefined,
+  }),
   ...createReportPages({ ports: request.ports, located: request.located }),
 });
 
@@ -303,7 +312,7 @@ const mapSettingsFaultToFailure = (request: {
     case "rule-set-name-collision":
       return loadFailed({ failure: fault });
     case "layers-object-form":
-      return createRunFailure({
+      return createCommandRunFailure({
         failure: {
           context: "shared",
           failure: { kind: "upgrade-needed", path, outdated: "layers-object-form" },
