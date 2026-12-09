@@ -19,6 +19,11 @@ export type {
   Standing,
   SymptomItem,
 } from "./domain/language-layer/authored-item-types.ts";
+export type {
+  PrincipleItem,
+  ReviewLens,
+  RuleItem,
+} from "./domain/language-layer/lensed-item-types.ts";
 export type { AnchorKind } from "./domain/finding/anchor.ts";
 export type { JsonValue, ReadonlyJsonValue } from "./domain/settings/json-values/json-value.ts";
 export type { EslintPieceSettings } from "./infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-types.ts";

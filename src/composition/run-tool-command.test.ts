@@ -640,15 +640,19 @@ const VERSION_ONE_NAMES_READ = {
   value: '{ "version": 1, "clauses": [], "recordKinds": {} }',
 } as const;
 
-const AUTHORISED_LOCATION_KIND_READ = {
+const AUTHORISED_LOCATION_KIND_PAGE_READ = {
   outcome: "ok",
-  value: '# Authorised location\n\n```json\n{ "phrase": "an authorised location" }\n```\n',
+  value: "# Authorised location\n",
 } as const;
 
-const DEBT_KIND_READ = {
+const AUTHORISED_LOCATION_KIND_FACTS_READ = {
   outcome: "ok",
-  value: '# Debt\n\n```json\n{ "phrase": "debt" }\n```\n',
+  value: '{ "phrase": "an authorised location" }\n',
 } as const;
+
+const DEBT_KIND_PAGE_READ = { outcome: "ok", value: "# Debt\n" } as const;
+
+const DEBT_KIND_FACTS_READ = { outcome: "ok", value: '{ "phrase": "debt" }\n' } as const;
 
 describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
   it.each([
@@ -678,8 +682,10 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
           read: vi
             .fn<FileTextPort["read"]>()
             .mockReturnValueOnce(VERSION_ONE_NAMES_READ)
-            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_READ)
-            .mockReturnValueOnce(DEBT_KIND_READ),
+            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_PAGE_READ)
+            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_FACTS_READ)
+            .mockReturnValueOnce(DEBT_KIND_PAGE_READ)
+            .mockReturnValueOnce(DEBT_KIND_FACTS_READ),
         },
       });
       const directory: DirectoryPort = {
@@ -692,7 +698,9 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
           .mockReturnValueOnce({
             outcome: "ok",
             value: [
+              { name: "authorised-location.json", kind: "file" },
               { name: "authorised-location.md", kind: "file" },
+              { name: "debt.json", kind: "file" },
               { name: "debt.md", kind: "file" },
             ],
           }),

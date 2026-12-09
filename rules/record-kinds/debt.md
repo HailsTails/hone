@@ -1,11 +1,5 @@
 # Debt
 
-```json
-{
-  "phrase": "debt"
-}
-```
-
 - **Recorded in:** **Debt** is in `hone-records/debt/<symptom>.json`: `answers`, `file`, an optional `findings` count, an optional `held` count of the inline exceptions `findings` includes, and an optional `note`, a note to future developers on what the debt signals, which nothing reads. It says a finding in one file is owed. It needs no case and no why-chain; forfeiture is what holds it: it is forfeited once its file is touched, or, under `"forfeiture": "no-new-findings"`, kept on a touched file and held to its `findings` count. Each file is a document `{ "version": 2, "records": [...] }`; `answers` names the symptom, or `<symptom>#<check>` to reach one check of it.
 - **Rule:** A suppression or exemption is inherited debt held at rest, not a standing licence: it buys "leave this file alone", nothing more. The moment a change edits an exempt file, that file forfeits its exemption — the change must bring the whole file into compliance for the exempted rule (the new lines and the pre-existing ones the exemption was masking) and remove the exemption entry, in the same change. There is no partial credit and no extracting the touched code into a clean helper while the exempt file stays dirty. If full compliance is out of scope, the move is to not touch the file. This rule governs how every other exemption decays and can never itself be exempted.
 - **Spirit:**

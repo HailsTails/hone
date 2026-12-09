@@ -1,13 +1,5 @@
 # clock-sources
 
-```json
-{
-  "flagsBeyondTheSymptom": "Clock reads in comments and strings. Edition 1 also flags `new Date(value)`.",
-  "misses": "Edition 1 misses `performance.now()`, `process.hrtime` and the timers. Edition 2 misses timers reached through a receiver, such as `globalThis.setTimeout`.",
-  "settingsTracedTo": "The edition preserves compatibility for existing selections."
-}
-```
-
 Reads of and waits on the current time.
 
 ## Flags

@@ -1,0 +1,50 @@
+{
+  "serves": [
+    {
+      "rule": "written-out-answers"
+    }
+  ],
+  "standing": "accepted",
+  "reason": {
+    "text": "\"these should be vi.fn, with mockResolvedValue, not custom async functions\"; \"Agents take fake to mean whatever they want it to mean right now.\" The framework's double has no body of ours to hold logic.",
+    "standing": "accepted"
+  },
+  "examples": [
+    {
+      "anchor": "an-optional-chain-on-a-mock-call",
+      "answers": [
+        {
+          "check": "branch-in-a-test#test-body",
+          "form": "an-optional-chain-on-a-mock-call"
+        }
+      ]
+    },
+    {
+      "anchor": "an-optional-chain-on-a-mock-result",
+      "answers": [
+        {
+          "check": "branch-in-a-test#test-body",
+          "form": "an-optional-chain-on-a-mock-result"
+        }
+      ]
+    },
+    {
+      "anchor": "logic-inside-a-function-the-test-passes-on",
+      "answers": [
+        {
+          "check": "double-with-a-body#logic-in-a-passed-function",
+          "form": "logic-inside-a-function-the-test-passes-on"
+        }
+      ]
+    },
+    {
+      "anchor": "a-let",
+      "answers": [
+        {
+          "check": "rebinding#test-body",
+          "form": "a-let"
+        }
+      ]
+    }
+  ]
+}

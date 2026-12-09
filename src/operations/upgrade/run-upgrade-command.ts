@@ -35,7 +35,7 @@ import type { VersionOneProjectionPortOf } from "../../application/ports/upgrade
 import type {
   ImportsRewrittenOf,
   ImportsRewriterOf,
-  ItemTextOf,
+  CreateItemFileTexts,
   TeamRuleSetsRequest,
   VersionOneTeamLayoutsOf,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
@@ -110,7 +110,7 @@ export type UpgradeInput = {
     request: TeamRuleSetsRequest,
   ) => Result<readonly RuleSetCatalogue[], LoadFailure>;
   readonly versionOneTeamLayoutsOf: VersionOneTeamLayoutsOf;
-  readonly itemTextOf: ItemTextOf;
+  readonly createItemFileTexts: CreateItemFileTexts;
   readonly importsRewriterOf: ImportsRewriterOf;
   readonly recordsOnDiskOf: RecordsOnDiskOf;
   readonly versionOneReadOf: VersionOneReadOf;
@@ -448,7 +448,7 @@ const teamLayoutPlanFor = async (
     toolChecks: request.prepared.catalogues
       .filter(({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in")
       .flatMap(({ catalogue }) => catalogue.checks.map((check) => checkAddressOf({ check }))),
-    itemTextOf: request.itemTextOf,
+    createItemFileTexts: request.createItemFileTexts,
     importsRewrittenOf: importsRewrittenOf.value,
   });
   return plan.outcome === "failed"

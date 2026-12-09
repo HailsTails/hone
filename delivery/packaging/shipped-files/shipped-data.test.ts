@@ -9,6 +9,12 @@ describe("dataShippingOf", () => {
     { path: "rules/CD-14/discipline.json", shipping: "shipped" },
     { path: "src/infrastructure/disciplines-file/version-one-names.json", shipping: "shipped" },
     { path: "rules/typescript/symptoms/date-used-directly/clock-sources.md", shipping: "shipped" },
+    {
+      path: "rules/typescript/symptoms/date-used-directly/clock-sources.json",
+      shipping: "shipped",
+    },
+    { path: "rules/principles/tests-are-ours.json", shipping: "shipped" },
+    { path: "principles/tests-are-ours.json", shipping: "not-shipped" },
     { path: "rules/README.md", shipping: "shipped" },
     { path: "rules/CD-14/CHECKS.md", shipping: "shipped" },
     { path: "methods/lenses/naming.md", shipping: "shipped" },

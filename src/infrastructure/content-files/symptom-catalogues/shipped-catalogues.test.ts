@@ -19,35 +19,51 @@ const UNLISTED: DirectoryPort = {
 const NAMES_TEXT =
   '{ "version": 1, "clauses": [], "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" } }';
 
-const MAKES_A_NEW_VALUE_TEXT =
-  '# Makes a new value from what it has\n\n```json\n{ "standing": "accepted", "owes": [{ "principle": "no-hidden-effects" }] }\n```\n';
+const MAKES_A_NEW_VALUE_PAGE_TEXT = "# Makes a new value from what it has\n";
 
-const NO_HIDDEN_EFFECTS_TEXT = "# No hidden effects\n\n```json\n{}\n```\n";
+const MAKES_A_NEW_VALUE_FACTS_TEXT =
+  '{ "standing": "accepted", "owes": [{ "principle": "no-hidden-effects" }] }';
 
-const AUTHORISED_LOCATION_TEXT =
-  '# Authorised location\n\n```json\n{ "phrase": "an authorised location" }\n```\n';
+const NO_HIDDEN_EFFECTS_PAGE_TEXT = "# No hidden effects\n";
 
-const DEBT_TEXT = '# Debt\n\n```json\n{ "phrase": "debt" }\n```\n';
+const NO_HIDDEN_EFFECTS_FACTS_TEXT = "{}";
 
-const REBINDING_TEXT =
-  '# Rebinding\n\n```json\n{ "group": "Effects and state", "seen": "A `let` assigned again.", "mayIndicate": [{ "case": "makes-a-new-value-from-what-it-has", "points": [{ "principle": "no-hidden-effects" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": [], "correctUses": [] }\n```\n';
+const AUTHORISED_LOCATION_PAGE_TEXT = "# Authorised location\n";
+
+const AUTHORISED_LOCATION_FACTS_TEXT = '{ "phrase": "an authorised location" }';
+
+const DEBT_PAGE_TEXT = "# Debt\n";
+
+const DEBT_FACTS_TEXT = '{ "phrase": "debt" }';
+
+const REBINDING_PAGE_TEXT = "# Rebinding\n";
+
+const REBINDING_FACTS_TEXT =
+  '{ "group": "Effects and state", "seen": "A `let` assigned again.", "mayIndicate": [{ "case": "makes-a-new-value-from-what-it-has", "points": [{ "principle": "no-hidden-effects" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": [], "correctUses": [] }';
+
+const INSTALL_FILE_TEXT: FileTextPort = {
+  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+  read: vi
+    .fn<FileTextPort["read"]>()
+    .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT }),
+  write: vi.fn<FileTextPort["write"]>(),
+};
 
 describe("shippedCataloguesOf", () => {
   it("reads the install's catalogue as Hone's own, its symptom owned by Hone", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const fileText: FileTextPort = {
-      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-      read: vi
-        .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: DEBT_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_TEXT }),
-      write: vi.fn<FileTextPort["write"]>(),
-    };
+    const fileText = INSTALL_FILE_TEXT;
     const directory: DirectoryPort = {
       list: vi
         .fn<DirectoryPort["list"]>()
@@ -62,21 +78,35 @@ describe("shippedCataloguesOf", () => {
         })
         .mockReturnValueOnce({
           outcome: "ok",
-          value: [{ name: "makes-a-new-value-from-what-it-has.md", kind: "file" }],
+          value: [
+            { name: "makes-a-new-value-from-what-it-has.md", kind: "file" },
+            { name: "makes-a-new-value-from-what-it-has.json", kind: "file" },
+          ],
         })
         .mockReturnValueOnce({
           outcome: "ok",
-          value: [{ name: "no-hidden-effects.md", kind: "file" }],
+          value: [
+            { name: "no-hidden-effects.md", kind: "file" },
+            { name: "no-hidden-effects.json", kind: "file" },
+          ],
         })
         .mockReturnValueOnce({
           outcome: "ok",
           value: [
             { name: "authorised-location.md", kind: "file" },
+            { name: "authorised-location.json", kind: "file" },
             { name: "debt.md", kind: "file" },
+            { name: "debt.json", kind: "file" },
           ],
         })
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "symptoms", kind: "directory" }] })
-        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "rebinding.md", kind: "file" }] }),
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [
+            { name: "rebinding.md", kind: "file" },
+            { name: "rebinding.json", kind: "file" },
+          ],
+        }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
 

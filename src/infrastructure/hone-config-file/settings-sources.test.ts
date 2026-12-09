@@ -33,7 +33,9 @@ const createRecordKindSources = (request: {
         .mockReturnValueOnce({
           outcome: "ok",
           value: [
+            { name: "authorised-location.json", kind: "file" },
             { name: "authorised-location.md", kind: "file" },
+            { name: "debt.json", kind: "file" },
             { name: "debt.md", kind: "file" },
           ],
         }),
@@ -53,14 +55,10 @@ const createRecordKindSources = (request: {
     fileText: {
       read: vi
         .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: '# Authorised location\n\n```json\n{ "phrase": "an authorised location" }\n```\n',
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: '# Debt\n\n```json\n{ "phrase": "debt" }\n```\n',
-        }),
+        .mockReturnValueOnce({ outcome: "ok", value: "# Authorised location\n" })
+        .mockReturnValueOnce({ outcome: "ok", value: '{ "phrase": "an authorised location" }\n' })
+        .mockReturnValueOnce({ outcome: "ok", value: "# Debt\n" })
+        .mockReturnValueOnce({ outcome: "ok", value: '{ "phrase": "debt" }\n' }),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       write: vi.fn<FileTextPort["write"]>(),
     },

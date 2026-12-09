@@ -1,11 +1,5 @@
 # layer-directions
 
-```json
-{
-  "misses": "Imports through a package name, a `paths` alias, a `#` subpath import or a computed specifier; imports made by files in no listed folder, and imports of files git does not track."
-}
-```
-
 An import from a file in one of the declared `layers` to a file in a layer it does not reach, or to a tracked file in no layer.
 
 ## Flags

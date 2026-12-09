@@ -1,0 +1,5 @@
+{
+  "principle": "our-code-reads-in-the-common-language",
+  "standing": "accepted",
+  "lenses": ["function-first", "naming"]
+}

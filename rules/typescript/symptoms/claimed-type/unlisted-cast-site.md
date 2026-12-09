@@ -1,13 +1,5 @@
 # unlisted-cast-site
 
-```json
-{
-  "findingSpecifics": ["target-type"],
-  "misses": "`any` reached through an outside dependency's types.",
-  "settingsTracedTo": "`as const` allowed: Declared, not asserted."
-}
-```
-
 A type assertion that is not on the permitted list.
 
 ## Flags

@@ -1,0 +1,23 @@
+{
+  "serves": [
+    {
+      "rule": "straight-through-tests"
+    }
+  ],
+  "standing": "accepted",
+  "reason": {
+    "text": "A runtime value cannot be written out, but it is not worked out either: what a template works out is the text around it, and that is the building unit's job.",
+    "standing": "proposed"
+  },
+  "examples": [
+    {
+      "anchor": "building-an-expected-value-from-a-template",
+      "answers": [
+        {
+          "check": "computed-value-in-a-test#test-body",
+          "form": "building-an-expected-value-from-a-template"
+        }
+      ]
+    }
+  ]
+}

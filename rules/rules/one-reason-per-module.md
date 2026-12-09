@@ -1,17 +1,5 @@
 # One reason per module
 
-```json
-{
-  "principle": "one-place-decides",
-  "standing": "accepted",
-  "lenses": [
-    "naming",
-    "ports-handed-in",
-    "test-structure"
-  ]
-}
-```
-
 - **What must hold:** A module holds exactly the code that changes for one reason.
 - **Source:** This is Martin's Single Responsibility Principle: one reason to change.
 

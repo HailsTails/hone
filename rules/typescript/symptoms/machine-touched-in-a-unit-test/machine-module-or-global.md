@@ -1,12 +1,5 @@
 # machine-module-or-global
 
-```json
-{
-  "misses": "A unit test that reaches the machine through a module of ours, a machine global used without being called or reached by element access (`globalThis[\"fetch\"]`), and a `require` made with `createRequire`.",
-  "settingsTracedTo": "Test files and integration tests are what `testFiles` declares: the adopter's convention. `machinePackages`, empty by default, adds outside packages to the machine set; it can only widen it."
-}
-```
-
 Imports of the file system, subprocesses, the network, sockets or the OS in a unit test, and calls of the network globals.
 
 ## Flags

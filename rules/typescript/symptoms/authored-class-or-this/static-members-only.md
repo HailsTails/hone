@@ -1,12 +1,5 @@
 # static-members-only
 
-```json
-{
-  "misses": "`this` outside a class.",
-  "settingsTracedTo": "none."
-}
-```
-
 A class whose members are all static.
 
 ## Flags

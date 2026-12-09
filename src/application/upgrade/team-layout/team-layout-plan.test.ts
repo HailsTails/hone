@@ -9,14 +9,22 @@ import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import type {
   ImportsRewrittenOf,
-  ItemTextOf,
+  CreateItemFileTexts,
   TeamDefinition,
   VersionOneTeamClause,
   VersionOneTeamLayout,
 } from "../../ports/upgrade/version-one-team-layout.ts";
 import { teamLayoutPlanOf } from "./team-layout-plan.ts";
 
-const mapTitleToItemText: ItemTextOf = ({ title }) => title;
+const mapTitleToItemFileTexts: CreateItemFileTexts = ({ title }) => [
+  { extension: ".md", text: title },
+  { extension: ".json", text: "{}\n" },
+];
+
+const ITEM_FILE_TEXTS = [
+  { extension: ".md", text: "item text" },
+  { extension: ".json", text: "{}\n" },
+];
 
 const importsRewritten = vi
   .fn<ImportsRewrittenOf>()
@@ -186,7 +194,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [layout],
       toolChecks: [],
-      itemTextOf: mapTitleToItemText,
+      createItemFileTexts: mapTitleToItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
 
@@ -195,22 +203,24 @@ describe("teamLayoutPlanOf", () => {
       value: {
         files: [
           { file: "acme/rules/principles/repository-ready.md", text: "Repository ready" },
-          {
-            file: "acme/rules/cases/changes-a-repository.md",
-            text: "Changes a repository",
-          },
-          {
-            file: "acme/rules/typescript/symptoms/direct-console.md",
-            text: "Direct console",
-          },
+          { file: "acme/rules/principles/repository-ready.json", text: "{}\n" },
+          { file: "acme/rules/cases/changes-a-repository.md", text: "Changes a repository" },
+          { file: "acme/rules/cases/changes-a-repository.json", text: "{}\n" },
+          { file: "acme/rules/typescript/symptoms/direct-console.md", text: "Direct console" },
+          { file: "acme/rules/typescript/symptoms/direct-console.json", text: "{}\n" },
           {
             file: "acme/rules/typescript/symptoms/direct-console/console-calls.md",
             text: "Console calls",
           },
           {
+            file: "acme/rules/typescript/symptoms/direct-console/console-calls.json",
+            text: "{}\n",
+          },
+          {
             file: "acme/rules/typescript/symptoms/direct-console/draft-calls.md",
             text: "Draft calls",
           },
+          { file: "acme/rules/typescript/symptoms/direct-console/draft-calls.json", text: "{}\n" },
           {
             file: "acme/rules/version-one-names.json",
             text: '{\n  "version": 1,\n  "clauses": [\n    {\n      "clause": "acme/ACME-1#console-calls",\n      "sight": {\n        "kind": "one-symptom",\n        "symptom": "direct-console"\n      },\n      "checks": [\n        "direct-console#console-calls"\n      ],\n      "anchor": {\n        "kind": "keyword",\n        "keyword": "console"\n      }\n    },\n    {\n      "clause": "acme/ACME-1#draft-calls",\n      "sight": {\n        "kind": "one-symptom",\n        "symptom": "direct-console"\n      },\n      "checks": [\n        "direct-console#draft-calls"\n      ],\n      "anchor": {\n        "kind": "file"\n      }\n    }\n  ],\n  "recordKinds": {}\n}\n',
@@ -240,7 +250,7 @@ describe("teamLayoutPlanOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const console = createConsole(firstEdition.value);
-    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
@@ -260,7 +270,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [layout],
       toolChecks: [],
-      itemTextOf,
+      createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
 
@@ -290,7 +300,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [{ ...LAYOUT, location: { location: "repo-root" }, clauses: [] }],
       toolChecks: [],
-      itemTextOf: mapTitleToItemText,
+      createItemFileTexts: mapTitleToItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
 
@@ -299,8 +309,11 @@ describe("teamLayoutPlanOf", () => {
       value: {
         files: [
           { file: "rules/principles/repository-ready.md", text: "Repository ready" },
+          { file: "rules/principles/repository-ready.json", text: "{}\n" },
           { file: "rules/cases/changes-a-repository.md" },
+          { file: "rules/cases/changes-a-repository.json" },
           { file: "rules/typescript/symptoms/direct-console.md" },
+          { file: "rules/typescript/symptoms/direct-console.json" },
           {
             file: "rules/version-one-names.json",
             text: '{\n  "version": 1,\n  "clauses": [],\n  "recordKinds": {}\n}\n',
@@ -314,7 +327,7 @@ describe("teamLayoutPlanOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const console = createConsole(firstEdition.value);
-    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const draftCalls = createCatalogueName("draft-calls");
@@ -341,7 +354,7 @@ describe("teamLayoutPlanOf", () => {
         },
       ],
       toolChecks: [],
-      itemTextOf,
+      createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
 
@@ -371,7 +384,7 @@ describe("teamLayoutPlanOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const console = createConsole(firstEdition.value);
-    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
@@ -391,7 +404,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [{ ...layout, definitions: [PRINCIPLE, CASE] }],
       toolChecks: [],
-      itemTextOf,
+      createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
 
@@ -416,7 +429,7 @@ describe("teamLayoutPlanOf", () => {
     const draftSharingPieces = createDraftSharingPieces(firstEdition.value);
     const console = createConsole(firstEdition.value);
     const consoleSharingPieces = createConsoleSharingPieces(firstEdition.value);
-    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
@@ -443,7 +456,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [sharingLayout],
       toolChecks: [],
-      itemTextOf,
+      createItemFileTexts,
       importsRewrittenOf,
     });
 
@@ -485,7 +498,7 @@ describe("teamLayoutPlanOf", () => {
     const draftSharingPieces = createDraftSharingPieces(firstEdition.value);
     const console = createConsole(firstEdition.value);
     const consoleSharingPieces = createConsoleSharingPieces(firstEdition.value);
-    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
@@ -509,7 +522,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [sharingLayout],
       toolChecks: [],
-      itemTextOf,
+      createItemFileTexts,
       importsRewrittenOf: vi
         .fn<ImportsRewrittenOf>()
         .mockReturnValue({ outcome: "failed", error: { reason: "target-not-moved", line: 2 } }),
@@ -533,7 +546,7 @@ describe("teamLayoutPlanOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const console = createConsole(firstEdition.value);
-    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
@@ -553,7 +566,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [layout],
       toolChecks: ["direct-console#console-calls"],
-      itemTextOf,
+      createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
 
@@ -592,16 +605,16 @@ describe("teamLayoutPlanOf", () => {
         { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck } },
       ],
     };
-    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
 
     teamLayoutPlanOf({
       layouts: [layout],
       toolChecks: [],
-      itemTextOf,
+      createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
 
-    expect(itemTextOf.mock.calls).toEqual([
+    expect(createItemFileTexts.mock.calls).toEqual([
       [{ title: "Repository ready", facts: {} }],
       [
         {
@@ -624,12 +637,12 @@ describe("teamLayoutPlanOf", () => {
   });
 
   it("writes nothing and removes nothing when no rule set needs converting", () => {
-    const itemTextOf = vi.fn<ItemTextOf>().mockReturnValue("item text");
+    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
 
     const plan = teamLayoutPlanOf({
       layouts: [],
       toolChecks: [],
-      itemTextOf,
+      createItemFileTexts,
       importsRewrittenOf: importsRewritten,
     });
 

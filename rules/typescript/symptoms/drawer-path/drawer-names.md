@@ -1,12 +1,5 @@
 # drawer-names
 
-```json
-{
-  "misses": "a drawer under an ordinary name.",
-  "settingsTracedTo": "drawer names: Screaming folders recipe."
-}
-```
-
 A forbidden file name or folder name in a path.
 
 ## Flags

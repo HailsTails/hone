@@ -1,13 +1,5 @@
 # factory-return-types
 
-```json
-{
-  "flagsBeyondTheSymptom": "text in comments.",
-  "misses": "`Parameters<typeof>`, `typeof` alone.",
-  "settingsTracedTo": "none."
-}
-```
-
 A line containing `ReturnType<typeof`.
 
 ## Flags

@@ -1,0 +1,15 @@
+{
+  "serves": [
+    {
+      "principle": "no-leak-across-a-boundary"
+    },
+    {
+      "rule": "failures-are-values"
+    }
+  ],
+  "standing": "accepted",
+  "reason": {
+    "text": "\"They are about speaking the language of the caller at the boundary.\"",
+    "standing": "proposed"
+  }
+}

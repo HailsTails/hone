@@ -1,3 +1,8 @@
+import {
+  type FileRole,
+  fileRoleOf,
+} from "../../../src/infrastructure/content-files/item-folders/item-identity.ts";
+
 const SHIPPED_DATA: readonly RegExp[] = [
   /^rules\/[^/]+\/discipline\.json$/,
   /^src\/infrastructure\/disciplines-file\/version-one-names\.json$/,
@@ -11,5 +16,15 @@ const SHIPPED_DATA: readonly RegExp[] = [
 
 export type DataShipping = "shipped" | "not-shipped";
 
+const RULES_FOLDER = "rules/";
+
+const mapPathToItemRole = (request: { readonly path: string }): FileRole =>
+  request.path.startsWith(RULES_FOLDER)
+    ? fileRoleOf({ path: request.path.slice(RULES_FOLDER.length) })
+    : "other";
+
 export const dataShippingOf = (request: { readonly path: string }): DataShipping =>
-  SHIPPED_DATA.some((pattern) => pattern.test(request.path)) ? "shipped" : "not-shipped";
+  SHIPPED_DATA.some((pattern) => pattern.test(request.path)) ||
+  mapPathToItemRole(request) === "facts"
+    ? "shipped"
+    : "not-shipped";
