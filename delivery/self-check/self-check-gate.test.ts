@@ -388,6 +388,7 @@ it("names the comparison section when it is the only refusal", () => {
     ...EMPTY_RUN_REPORT,
     judged: "counted-debt",
     checkTotals: [],
+    baselined: [],
     debtComparison: { revision: "pinned", issues: [{ kind: "base-refused" }] },
   };
   const produced = createCheckRun({ report, output: "actionable", repoRoot, installRoot });

@@ -13,6 +13,10 @@ import {
   answerFindings,
   type FindingAssessment,
 } from "../../domain/records/answering/answering.ts";
+import {
+  createLandingPairs,
+  type LandingEscape,
+} from "../../domain/records/answering/landing-escapes.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
 import { recordsAtMovedPathsOf } from "../../domain/records/hone-records/records-following-renames.ts";
@@ -284,6 +288,29 @@ const createRecordsAfterRenames = (request: {
   return { moved, followed, touched, changed, renamed: renamedPaths };
 };
 
+const readLandingEscapes = (request: {
+  readonly plan: VersionTwoPlan;
+  readonly measured: MeasuredEngines;
+  readonly after: RecordsAfterRenames;
+}): Promise<readonly LandingEscape[]> => {
+  const { plan, measured, after } = request;
+  if (
+    plan.assessment.forfeiture !== "no-new-findings" ||
+    after.touched.measured !== "pinned-ancestor"
+  ) {
+    return Promise.resolve([]);
+  }
+  return measured.reads.landing({
+    pairs: createLandingPairs({
+      records: after.followed.records,
+      changed: after.changed,
+      renamed: after.renamed,
+    }),
+    bindings: measured.settings.selection.selected.map(({ binding }) => binding),
+    checks: measured.checks,
+  });
+};
+
 export const runVersionTwo = async (request: {
   readonly stages: Omit<VersionTwoStages, "base" | "reads">;
   readonly inputs: Inputs;
@@ -306,12 +333,9 @@ export const runVersionTwo = async (request: {
     runs,
   } = measured.value;
   const { scope, answer } = selectForfeiture(request.plan);
-  const { moved, followed, touched, changed, renamed } = createRecordsAfterRenames({
-    stages: request.stages,
-    scope,
-    records,
-    reads,
-  });
+  const after = createRecordsAfterRenames({ stages: request.stages, scope, records, reads });
+  const { moved, followed, touched, changed, renamed } = after;
+  const landing = await readLandingEscapes({ plan: request.plan, measured: measured.value, after });
   const report = namedRunReportOf({
     catalogue,
     content,
@@ -329,6 +353,7 @@ export const runVersionTwo = async (request: {
     nestedRepositories,
     available: settings.available,
     answer,
+    landing,
   });
   return {
     outcome: "ok",

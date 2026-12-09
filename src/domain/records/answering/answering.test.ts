@@ -627,6 +627,8 @@ const staleFor = (request: {
 const creditedNothing = (placed: PlacedRecord): StaleRecord =>
   staleFor({ placed, reason: "credited-nothing" });
 
+const NO_DIRECTIVES = { landing: [], exceptions: [], projection: "current" } as const;
+
 const NOTHING_ANSWERED = {
   judged: "touched-debt",
   unmeasured: [],
@@ -3228,6 +3230,7 @@ it("retains touched debt and totals each check across the changed files when a f
       ruleSets: ["hone"],
       coverage: { kind: "scoped", pairs: [], inapplicable: [] },
       measured: [],
+      landing: [],
       exceptions: [],
       projection: "current",
       changed: new Set([fileA]),
@@ -3243,6 +3246,7 @@ it("retains touched debt and totals each check across the changed files when a f
     forfeited: [],
     answered: [{ finding: noClassInA }],
     checkTotals: [{ check: noClassInA.check, landing: 0, observed: 1, files: [fileA] }],
+    baselined: [],
     debtComparison: { issues: [{ kind: "base-unavailable" }] },
   });
 });
@@ -3297,8 +3301,7 @@ it("holds a head debt count to what it answers when an outside-party location he
       ruleSets: [TOOL_RULE_SET],
       coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
       measured: [pair],
-      exceptions: [],
-      projection: "current",
+      ...NO_DIRECTIVES,
       changed: new Set([idsAdapter]),
       renamed: new Map(),
     }),
@@ -3513,6 +3516,7 @@ describe("answerFindings, debt counts", () => {
         ruleSets: [],
         coverage: { kind: "scoped", pairs: [], inapplicable: [] },
         measured: [],
+        landing: [],
         exceptions: [],
         projection: "current",
         changed: new Set(),
@@ -3524,6 +3528,7 @@ describe("answerFindings, debt counts", () => {
       ...NOTHING_ANSWERED,
       judged: "counted-debt",
       checkTotals: [],
+      baselined: [],
       held: [{ exception: { ...disableInA, mechanism: AUDIT }, by: [counted] }],
       stale: [{ reason: "over-counted", place: counted.place, debt, recorded: 2, answered: 1 }],
       debtCounts: [{ place: counted.place, debt, ...ONE_HELD_ANSWERED }],
@@ -3823,8 +3828,7 @@ describe("answerCountedFindings, a count just written", () => {
         ruleSets: [TOOL_RULE_SET],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
-        exceptions: [],
-        projection: "current",
+        ...NO_DIRECTIVES,
         changed: new Set(),
         renamed: new Map(),
       }),
@@ -3836,6 +3840,7 @@ describe("answerCountedFindings, a count just written", () => {
       debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
       judged: "counted-debt",
       checkTotals: [],
+      baselined: [],
       answered: [
         { finding: noClassInA, by: [carried, counted] },
         { finding: secondClass, by: [carried, counted] },
@@ -3883,8 +3888,7 @@ describe("answerCountedFindings, a count just written", () => {
         ruleSets: [TOOL_RULE_SET],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
-        exceptions: [],
-        projection: "current",
+        ...NO_DIRECTIVES,
         changed: new Set([fileA]),
         renamed: new Map(),
       }),
@@ -3900,10 +3904,64 @@ describe("answerCountedFindings, a count just written", () => {
       ],
       debtCounts: [{ place: counted.place, debt, ...TWO_ANSWERED }],
       checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [fileA] }],
+      baselined: [],
       debtComparison: {
         revision: landingCommit.value,
         issues: [{ kind: "increased", check: pair.check, files: [fileA], ceiling: 1, observed: 2 }],
       },
+    });
+  });
+
+  it("baselines a pair whose landing held a file-wide directive the head no longer holds, leaving it out of the check totals", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const noClassInA = createNoClassInA({ fileA });
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
+    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+    const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 1 } };
+    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: fileA };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: MIXED_CHECK_ENGINES,
+      records: [counted],
+      findings: [noClassInA, { ...noClassInA, anchor: { line: 12, column: 1 } }],
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([fileA]),
+        landingRevision: landingCommit.value,
+      },
+      runs: [],
+      measurements: {
+        runs: [createWalkerRun({ file: fileA })],
+        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [landed] },
+        ruleSets: [TOOL_RULE_SET],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        landing: [{ ...pair, landing: "file-wide" }],
+        exceptions: [],
+        projection: "current",
+        changed: new Set([fileA]),
+        renamed: new Map(),
+      }),
+    });
+
+    expect(answering).toMatchObject({
+      checkTotals: [],
+      baselined: [pair],
+      debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
 
@@ -3948,8 +4006,7 @@ describe("answerCountedFindings, a count just written", () => {
         ruleSets: [TOOL_RULE_SET],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
-        exceptions: [],
-        projection: "current",
+        ...NO_DIRECTIVES,
         changed: new Set(),
         renamed: new Map(),
       }),
@@ -3964,6 +4021,7 @@ describe("answerCountedFindings, a count just written", () => {
       ],
       paid: [{ debt: counted, answeredBy: [locatedClassInA] }],
       checkTotals: [],
+      baselined: [],
       debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
@@ -4034,6 +4092,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
         ruleSets: [TOOL_RULE_SET],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
+        landing: [],
         exceptions: row.exceptions,
         projection: "current",
         changed: new Set([HELD_FILE]),

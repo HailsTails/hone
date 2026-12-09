@@ -6,6 +6,7 @@ import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
+import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
 import type { Debt, StatedDebt } from "../hone-records/hone-record.ts";
 import {
@@ -53,7 +54,11 @@ describe("createRecountedDebt", () => {
     ];
     const touched: TouchedSet = { measured: "yes", paths: new Set([order.value]) };
 
-    const recounted = createRecountedDebt({ report: { stale, debtCounts: [] }, touched });
+    const recounted = createRecountedDebt({
+      report: { stale, debtCounts: [] },
+      touched,
+      baselined: [],
+    });
 
     expect(recounted).toEqual([{ place: { file: ledger.value, index: 0 }, debt, findings: 1 }]);
   });
@@ -81,7 +86,11 @@ describe("createRecountedDebt", () => {
       },
     ];
 
-    const recounted = createRecountedDebt({ report: { stale, debtCounts: [] }, touched });
+    const recounted = createRecountedDebt({
+      report: { stale, debtCounts: [] },
+      touched,
+      baselined: [],
+    });
 
     expect(recounted).toEqual([{ place: { file: ledger.value, index: 1 }, debt, findings: 0 }]);
   });
@@ -108,6 +117,7 @@ describe("createRecountedDebt", () => {
     const recounted = createRecountedDebt({
       report: { stale, debtCounts: [] },
       touched: UNTOUCHED,
+      baselined: [],
     });
 
     expect(recounted).toEqual([]);
@@ -122,6 +132,7 @@ describe("createRecountedDebt", () => {
     const recounted = createRecountedDebt({
       report: { stale, debtCounts: [] },
       touched: UNTOUCHED,
+      baselined: [],
     });
 
     expect(recounted).toEqual([]);
@@ -146,6 +157,7 @@ describe("createRecountedDebt", () => {
     const recounted = createRecountedDebt({
       report: { stale: [], debtCounts },
       touched: UNTOUCHED,
+      baselined: [],
     });
 
     expect(recounted).toEqual([]);
@@ -175,6 +187,7 @@ describe("createRecountedDebt", () => {
     const recounted = createRecountedDebt({
       report: { stale: [], debtCounts },
       touched: UNTOUCHED,
+      baselined: [],
     });
 
     expect(recounted).toEqual([
@@ -202,7 +215,11 @@ describe("createRecountedDebt", () => {
       },
     ];
 
-    const recounted = createRecountedDebt({ report: { stale: [], debtCounts }, touched });
+    const recounted = createRecountedDebt({
+      report: { stale: [], debtCounts },
+      touched,
+      baselined: [],
+    });
 
     expect(recounted).toEqual([]);
   });
@@ -227,7 +244,11 @@ describe("createRecountedDebt", () => {
       },
     ];
 
-    const recounted = createRecountedDebt({ report: { stale: [], debtCounts }, touched });
+    const recounted = createRecountedDebt({
+      report: { stale: [], debtCounts },
+      touched,
+      baselined: [],
+    });
 
     expect(recounted).toEqual([]);
   });
@@ -264,7 +285,11 @@ describe("createRecountedDebt", () => {
       },
     ];
 
-    const recounted = createRecountedDebt({ report: { stale: [], debtCounts }, touched });
+    const recounted = createRecountedDebt({
+      report: { stale: [], debtCounts },
+      touched,
+      baselined: [],
+    });
 
     expect(recounted).toEqual([
       { place, debt: whole, checks: [{ check: "loop-keyword#loop-statement", findings: 3 }] },
@@ -299,7 +324,11 @@ describe("createRecountedDebt", () => {
       },
     ];
 
-    const recounted = createRecountedDebt({ report: { stale: [], debtCounts }, touched });
+    const recounted = createRecountedDebt({
+      report: { stale: [], debtCounts },
+      touched,
+      baselined: [],
+    });
 
     expect(recounted).toEqual([]);
   });
@@ -328,6 +357,7 @@ describe("createRecountedDebt", () => {
     const recounted = createRecountedDebt({
       report: { stale: [], debtCounts },
       touched: UNTOUCHED,
+      baselined: [],
     });
 
     expect(recounted).toEqual([{ place, debt: whole, findings: 3 }]);
@@ -361,7 +391,11 @@ describe("createRecountedDebt", () => {
       },
     ];
 
-    const recounted = createRecountedDebt({ report: { stale: [], debtCounts }, touched });
+    const recounted = createRecountedDebt({
+      report: { stale: [], debtCounts },
+      touched,
+      baselined: [],
+    });
 
     expect(recounted).toEqual([]);
   });
@@ -401,7 +435,11 @@ describe("createRecountedDebt", () => {
       },
     ];
 
-    const recounted = createRecountedDebt({ report: { stale, debtCounts }, touched });
+    const recounted = createRecountedDebt({
+      report: { stale, debtCounts },
+      touched,
+      baselined: [],
+    });
 
     expect(recounted).toEqual([
       { place, debt: whole, checks: [{ check: "loop-keyword#loop-statement", findings: 2 }] },
@@ -416,6 +454,7 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
     readonly recorded: number;
     readonly holding: number;
     readonly answered: number;
+    readonly baselined: readonly CheckMeasurement[];
     readonly raised: readonly RecountedDebt[];
   }>([
     {
@@ -424,6 +463,7 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
       recorded: 0,
       holding: 1,
       answered: 1,
+      baselined: [],
       raised: [
         {
           place: { file: repoPathOf(LEDGER), index: 0 },
@@ -439,6 +479,7 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
       recorded: 0,
       holding: 2,
       answered: 2,
+      baselined: [],
       raised: [
         {
           place: { file: repoPathOf(LEDGER), index: 0 },
@@ -454,12 +495,53 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
       recorded: 0,
       holding: 1,
       answered: 1,
+      baselined: [],
       raised: [],
     },
-    { file: "untouched", paths: [], recorded: 0, holding: 1, answered: 3, raised: [] },
-    { file: "untouched", paths: [], recorded: 1, holding: 2, answered: 2, raised: [] },
+    {
+      file: "untouched",
+      paths: [],
+      recorded: 0,
+      holding: 1,
+      answered: 3,
+      baselined: [],
+      raised: [],
+    },
+    {
+      file: "untouched",
+      paths: [],
+      recorded: 1,
+      holding: 2,
+      answered: 2,
+      baselined: [],
+      raised: [],
+    },
+    {
+      file: "touched",
+      paths: [repoPathOf(ORDER)],
+      recorded: 0,
+      holding: 3,
+      answered: 5,
+      baselined: [{ check: "loop-keyword#loop-statement", file: repoPathOf(ORDER) }],
+      raised: [
+        {
+          place: { file: repoPathOf(LEDGER), index: 0 },
+          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 0 },
+          findings: 5,
+        },
+      ],
+    },
+    {
+      file: "touched",
+      paths: [repoPathOf(ORDER)],
+      recorded: 0,
+      holding: 3,
+      answered: 5,
+      baselined: [],
+      raised: [],
+    },
   ])(
-    "raises a count of $recorded on a $file file holding $holding inline exceptions and answering $answered only by exactly what it holds",
+    "raises a count of $recorded on a $file file holding $holding inline exceptions and answering $answered only by exactly what it holds, or to what it answers where the comparison baselined the pair",
     (row) => {
       const debtCounts: readonly DebtCount[] = [
         {
@@ -472,7 +554,11 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
       ];
       const touched: TouchedSet = { measured: "yes", paths: new Set(row.paths) };
 
-      const recounted = createRecountedDebt({ report: { stale: [], debtCounts }, touched });
+      const recounted = createRecountedDebt({
+        report: { stale: [], debtCounts },
+        touched,
+        baselined: row.baselined,
+      });
 
       expect(recounted).toEqual(row.raised);
     },
@@ -484,15 +570,17 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
     readonly recorded: number;
     readonly holding: number;
     readonly answered: number;
+    readonly baselined: readonly CheckMeasurement[];
     readonly left: readonly UnraisedDebt[];
   }>([
-    { file: "untouched", paths: [], recorded: 0, holding: 1, answered: 1, left: [] },
+    { file: "untouched", paths: [], recorded: 0, holding: 1, answered: 1, baselined: [], left: [] },
     {
       file: "touched",
       paths: [repoPathOf(ORDER)],
       recorded: 0,
       holding: 1,
       answered: 1,
+      baselined: [],
       left: [
         {
           place: { file: repoPathOf(LEDGER), index: 0 },
@@ -510,6 +598,7 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
       recorded: 0,
       holding: 1,
       answered: 3,
+      baselined: [],
       left: [
         {
           place: { file: repoPathOf(LEDGER), index: 0 },
@@ -527,6 +616,7 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
       recorded: 1,
       holding: 2,
       answered: 2,
+      baselined: [],
       left: [
         {
           place: { file: repoPathOf(LEDGER), index: 0 },
@@ -538,8 +628,35 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
         },
       ],
     },
+    {
+      file: "touched",
+      paths: [repoPathOf(ORDER)],
+      recorded: 0,
+      holding: 3,
+      answered: 5,
+      baselined: [{ check: "loop-keyword#loop-statement", file: repoPathOf(ORDER) }],
+      left: [],
+    },
+    {
+      file: "touched",
+      paths: [repoPathOf(ORDER)],
+      recorded: 0,
+      holding: 3,
+      answered: 5,
+      baselined: [],
+      left: [
+        {
+          place: { file: repoPathOf(LEDGER), index: 0 },
+          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 0 },
+          answered: 5,
+          inlineExceptions: 3,
+          recorded: 0,
+          because: "beyond-inline-exceptions",
+        },
+      ],
+    },
   ])(
-    "leaves a count of $recorded on a $file file holding $holding inline exceptions and answering $answered unraised only when the change touched it or what it holds does not explain the difference",
+    "leaves a count of $recorded on a $file file holding $holding inline exceptions and answering $answered unraised only when the change touched it or what it holds does not explain the difference and the comparison did not baseline the pair",
     (row) => {
       const debtCounts: readonly DebtCount[] = [
         {
@@ -552,7 +669,11 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
       ];
       const touched: TouchedSet = { measured: "yes", paths: new Set(row.paths) };
 
-      const unraised = createUnraisedDebt({ report: { debtCounts }, touched });
+      const unraised = createUnraisedDebt({
+        report: { debtCounts },
+        touched,
+        baselined: row.baselined,
+      });
 
       expect(unraised).toEqual(row.left);
     },

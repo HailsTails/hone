@@ -12,6 +12,10 @@ import { toolchainBoundNamedChecksRunner } from "../../protocol/toolchain/toolch
 import { mapRootResolutionToToolchainLoad } from "../../protocol/toolchain/toolchain-load.ts";
 import { createWalkerRunner } from "./create-walker-runner.ts";
 import { createImportSpecifierSites } from "./import-specifier-sites.ts";
+import {
+  createLandingDirectivesReader,
+  type ReadLandingTypeDirectives,
+} from "./pieces/landing-type-directives.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const parsePort = mapRootResolutionToToolchainLoad({
@@ -52,4 +56,13 @@ export const loadImportSpecifierSites = (): Promise<
     parse.outcome === "failed"
       ? parse
       : { outcome: "ok", value: createImportSpecifierSites({ parse: parse.value }) },
+  );
+
+export const loadLandingDirectives = (): Promise<
+  Result<ReadLandingTypeDirectives, RunnerFailure>
+> =>
+  parsePort.then((parse) =>
+    parse.outcome === "failed"
+      ? parse
+      : { outcome: "ok", value: createLandingDirectivesReader({ parse: parse.value }) },
   );

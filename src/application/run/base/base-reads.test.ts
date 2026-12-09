@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { LandingDirectivesPort } from "../../ports/engine/landing-directives-port.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import type { RecordsSource } from "../../ports/records/records-source.ts";
 import { createBaseReads } from "./base-reads.ts";
@@ -25,6 +26,7 @@ describe("createBaseReads", () => {
       },
       repoRoot: repoRoot.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
+      directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
     });
 
     expect({ changed: changedSince.mock.calls, renamed: renamedSince.mock.calls }).toEqual({
@@ -46,6 +48,7 @@ describe("createBaseReads", () => {
       },
       repoRoot: repoRoot.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
+      directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
     });
 
     const read = {
@@ -106,6 +109,7 @@ describe("createBaseReads", () => {
       },
       repoRoot: repoRoot.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
+      directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
     });
 
     const read = {
@@ -156,6 +160,7 @@ describe("createBaseReads", () => {
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
         textInBase: vi.fn<GitPort["textInBase"]>(),
       },
+      directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
     });
 
     const changes = reads.changes();
@@ -187,6 +192,7 @@ describe("createBaseReads", () => {
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
         textInBase,
       },
+      directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
     });
 
     const comparability = reads.comparability();
@@ -218,6 +224,7 @@ describe("createBaseReads", () => {
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
         textInBase,
       },
+      directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
     });
 
     const comparability = reads.comparability();
@@ -227,6 +234,78 @@ describe("createBaseReads", () => {
         comparable: "no",
         touched: { measured: "no", base: { state: "not-given" } },
       },
+      asked: [],
+    });
+  });
+});
+
+describe("createBaseReads, the landing directives", () => {
+  it("asks the directives port for the landing of the pairs at the base commit", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const measuredCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(measuredCommit.outcome === "ok");
+    const pair = {
+      check: "claimed-type#unlisted-cast-site",
+      file: repoPathOf("src/order.ts"),
+      landingFile: repoPathOf("src/order.ts"),
+    } as const;
+    const read = vi
+      .fn<LandingDirectivesPort["read"]>()
+      .mockResolvedValue([{ check: pair.check, file: pair.file, landing: "file-wide" }]);
+    const reads = createBaseReads({
+      base: { measured: "yes", commit: measuredCommit.value, provenance: "in-history" },
+      repoRoot: repoRoot.value,
+      git: {
+        changedSince: vi.fn<GitPort["changedSince"]>(),
+        renamedSince: vi.fn<GitPort["renamedSince"]>(),
+        textInBase: vi.fn<GitPort["textInBase"]>(),
+      },
+      directives: { read },
+    });
+
+    const landing = await reads.landing({ pairs: [pair], bindings: [], checks: [] });
+
+    expect({ landing, asked: read.mock.calls }).toEqual({
+      landing: [{ check: pair.check, file: pair.file, landing: "file-wide" }],
+      asked: [
+        [
+          {
+            pairs: [pair],
+            bindings: [],
+            checks: [],
+            repoRoot: "/repo",
+            commit: "1234567890abcdef1234567890abcdef12345678",
+          },
+        ],
+      ],
+    });
+  });
+
+  it("leaves each pair unread, asking nothing, when the base is unmeasured", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const pair = {
+      check: "claimed-type#unlisted-cast-site",
+      file: repoPathOf("src/order.ts"),
+      landingFile: repoPathOf("src/order.ts"),
+    } as const;
+    const read = vi.fn<LandingDirectivesPort["read"]>();
+    const reads = createBaseReads({
+      base: { measured: "no", base: { state: "not-given" } },
+      repoRoot: repoRoot.value,
+      git: {
+        changedSince: vi.fn<GitPort["changedSince"]>(),
+        renamedSince: vi.fn<GitPort["renamedSince"]>(),
+        textInBase: vi.fn<GitPort["textInBase"]>(),
+      },
+      directives: { read },
+    });
+
+    const landing = await reads.landing({ pairs: [pair], bindings: [], checks: [] });
+
+    expect({ landing, asked: read.mock.calls }).toEqual({
+      landing: [{ check: pair.check, file: pair.file, landing: "unread" }],
       asked: [],
     });
   });

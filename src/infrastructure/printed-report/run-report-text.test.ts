@@ -899,6 +899,7 @@ it("names the check, the changed files holding its findings, both totals and the
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
+    baselined: [],
     debtComparison: {
       revision: "pinned",
       issues: [
@@ -926,6 +927,7 @@ it("names a changed debt count beside the findings the run answers with it", () 
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
+    baselined: [],
     debtComparison: {
       revision: "pinned",
       issues: [
@@ -950,6 +952,7 @@ it("names line-scoped inline exceptions as the remedy for one that reaches the e
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
+    baselined: [],
     debtComparison: {
       revision: "pinned",
       issues: [
@@ -974,6 +977,7 @@ it("includes the comparison count or just the verdict at the requested detail", 
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
+    baselined: [],
     debtComparison: { revision: "pinned", issues: [{ kind: "base-refused" }] },
   };
 
@@ -989,6 +993,7 @@ it("explains how to restore the landing history when no-new-findings cannot use 
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
+    baselined: [],
     debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
   };
 
@@ -1004,6 +1009,7 @@ it("names the prune-debt remedy once for whole-symptom debt on a file the change
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
+    baselined: [],
     debtComparison: {
       revision: undefined,
       issues: [
@@ -1029,6 +1035,7 @@ it("names the prune-debt remedy for whole-symptom debt added or changed since la
     ...EMPTY_REPORT,
     judged: "counted-debt",
     checkTotals: [],
+    baselined: [],
     debtComparison: {
       revision: undefined,
       issues: [

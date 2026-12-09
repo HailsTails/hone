@@ -1,7 +1,10 @@
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import type { RunReport } from "../../report/run-report.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
+import type { CheckMeasurement } from "../../runner/check-observations.ts";
+import { mapDebtToCountedPlace } from "../answering/check-totals.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
+import { mapPairToKey } from "../answering/finding-counts.ts";
 import type { Debt, RecordPlace } from "../hone-records/hone-record.ts";
 
 export type CheckFindings = { readonly check: CheckAddressText; readonly findings: number };
@@ -44,6 +47,7 @@ const mapCountToFill = (request: {
 
 type CountRaise =
   | { readonly raise: "raised"; readonly recorded: number }
+  | { readonly raise: "baselined" }
   | { readonly raise: "left"; readonly recorded: number; readonly because: UnraisedBecause }
   | { readonly raise: "not-owed" };
 
@@ -54,15 +58,20 @@ export type UnraisedDebt = Omit<DebtCount, "checks"> & {
   readonly because: UnraisedBecause;
 };
 
-const createCountRaise = (request: {
+type CountRequest = {
   readonly count: DebtCount;
   readonly touched: TouchedSet;
-}): CountRaise => {
+  readonly baselined: ReadonlySet<string>;
+};
+
+const createCountRaise = (request: CountRequest): CountRaise => {
   const { debt, answered, inlineExceptions } = request.count;
   const recorded = debt.findings;
-  if (recorded === undefined || answered <= recorded || inlineExceptions === 0) {
-    return { raise: "not-owed" };
+  if (recorded === undefined || answered <= recorded) return { raise: "not-owed" };
+  if (mapDebtToCountedPlace(debt).some((pair) => request.baselined.has(mapPairToKey(pair)))) {
+    return { raise: "baselined" };
   }
+  if (inlineExceptions === 0) return { raise: "not-owed" };
   if (answered - recorded !== inlineExceptions) {
     return { raise: "left", recorded, because: "beyond-inline-exceptions" };
   }
@@ -76,23 +85,34 @@ const createCountRaise = (request: {
   }
 };
 
-const mapCountToRaised = (request: {
-  readonly count: DebtCount;
-  readonly touched: TouchedSet;
-}): readonly RecountedDebt[] => {
+const mapCountToRaised = (request: CountRequest): readonly RecountedDebt[] => {
   const { place, debt, answered } = request.count;
   const raise = createCountRaise(request);
-  return raise.raise === "raised"
-    ? [{ place, debt, findings: answered, raisedFrom: raise.recorded }]
-    : [];
+  switch (raise.raise) {
+    case "raised":
+      return [{ place, debt, findings: answered, raisedFrom: raise.recorded }];
+    case "baselined":
+      return [{ place, debt, findings: answered }];
+    case "left":
+    case "not-owed":
+      return [];
+  }
 };
 
-export const createUnraisedDebt = (request: {
-  readonly report: Pick<RunReport, "debtCounts">;
+type RecountRequest = {
   readonly touched: TouchedSet;
-}): readonly UnraisedDebt[] =>
-  request.report.debtCounts.flatMap((count): readonly UnraisedDebt[] => {
-    const raise = createCountRaise({ count, touched: request.touched });
+  readonly baselined: readonly CheckMeasurement[];
+};
+
+const createBaselinedKeys = (request: RecountRequest): ReadonlySet<string> =>
+  new Set(request.baselined.map(mapPairToKey));
+
+export const createUnraisedDebt = (
+  request: RecountRequest & { readonly report: Pick<RunReport, "debtCounts"> },
+): readonly UnraisedDebt[] => {
+  const baselined = createBaselinedKeys(request);
+  return request.report.debtCounts.flatMap((count): readonly UnraisedDebt[] => {
+    const raise = createCountRaise({ count, touched: request.touched, baselined });
     const { place, debt, answered, inlineExceptions } = count;
     return raise.raise === "left"
       ? [
@@ -107,6 +127,7 @@ export const createUnraisedDebt = (request: {
         ]
       : [];
   });
+};
 
 const mapCountToCheckRecords = (request: {
   readonly count: DebtCount;
@@ -126,10 +147,10 @@ const mapCountToCheckRecords = (request: {
 
 const mapPlaceToKey = (place: RecordPlace): string => `${place.file}:${place.index}`;
 
-export const createRecountedDebt = (request: {
-  readonly report: Pick<RunReport, "stale" | "debtCounts">;
-  readonly touched: TouchedSet;
-}): readonly RecountedDebt[] => {
+export const createRecountedDebt = (
+  request: RecountRequest & { readonly report: Pick<RunReport, "stale" | "debtCounts"> },
+): readonly RecountedDebt[] => {
+  const baselined = createBaselinedKeys(request);
   const checkRecords = request.report.debtCounts.flatMap((count) =>
     mapCountToCheckRecords({ count, touched: request.touched }),
   );
@@ -144,7 +165,7 @@ export const createRecountedDebt = (request: {
       mapCountToFill({ count, touched: request.touched }),
     ),
     ...request.report.debtCounts.flatMap((count) =>
-      mapCountToRaised({ count, touched: request.touched }),
+      mapCountToRaised({ count, touched: request.touched, baselined }),
     ),
   ];
   return [...recounted.filter(({ place }) => !replaced.has(mapPlaceToKey(place))), ...checkRecords];

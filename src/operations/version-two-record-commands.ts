@@ -159,6 +159,7 @@ export const runVersionTwoRecordDebt = async (
         touched,
         changed,
         totals: report.judged === "counted-debt" ? report.checkTotals : [],
+        baselined: report.judged === "counted-debt" ? report.baselined : [],
         moved,
         leave: request.leave,
       },
@@ -207,6 +208,7 @@ export const runVersionTwoPruneDebt = async (
       },
       report: run.value.report,
       touched: run.value.touched,
+      baselined: run.value.report.judged === "counted-debt" ? run.value.report.baselined : [],
     }),
   });
   if (pruned.outcome === "failed") {

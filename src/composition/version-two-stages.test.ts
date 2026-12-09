@@ -718,6 +718,40 @@ describe("createVersionTwoStages", () => {
     });
   });
 
+  it("reads the landing of a debt pair through git at the commit the base measures changes from", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const base: ResolvedBase = {
+      measured: "yes",
+      commit: baseCommit.value,
+      provenance: "in-history",
+    };
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    vi.mocked(git.textInBase).mockReturnValue({
+      outcome: "ok",
+      value: { presence: "absent-from-base" },
+    });
+    const stages = createStages({ git, repoRoot, installRoot });
+    const reads = stages.reads({ base });
+    const pair = {
+      check: "claimed-type#unlisted-cast-site",
+      file: repoPathOf("src/cart.ts"),
+      landingFile: repoPathOf("src/basket.ts"),
+    } as const;
+
+    const landing = await reads.landing({ pairs: [pair], bindings: [], checks: [] });
+
+    expect({ landing, asked: vi.mocked(git.textInBase).mock.calls }).toEqual({
+      landing: [],
+      asked: [
+        [{ repoRoot, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e", file: "src/basket.ts" }],
+      ],
+    });
+  });
+
   it("asks git once for the renames since the commit the base measures changes from", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");

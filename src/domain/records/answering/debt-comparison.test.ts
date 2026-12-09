@@ -59,6 +59,7 @@ const createMeasuredInput = (request: {
     findings: [orderLoop, orderLoop],
     measured: [orderLoop, receiptLoop],
     exceptions: [],
+    landing: [],
     projection: "current",
     held: new Map(),
     totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 2, files: [request.order] }],
@@ -1266,6 +1267,87 @@ it.each([
       totals: [],
       answered: createFindingCounts({ findings: answered }),
       held: createFindingCounts({ findings: held }),
+    });
+
+    expect(compared.issues).toEqual(issues);
+  },
+);
+
+const LINE_SCOPED = {
+  ...ORDER_LOOP,
+  kind: "inline-disable",
+  line: 4,
+  text: "// line-scoped directive",
+  reach: "one-check",
+  extent: "lines",
+} as const;
+
+const FILE_WIDE = { ...LINE_SCOPED, line: 1, extent: "to-end-of-file" } as const;
+
+it.each([
+  {
+    case: "file-wide at landing and line-scoped at head, counted at what the run answers",
+    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
+    atHead: LINE_SCOPED,
+    recorded: 5,
+    issues: [],
+  },
+  {
+    case: "file-wide at landing and line-scoped at head, still counted at the landing",
+    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
+    atHead: LINE_SCOPED,
+    recorded: 2,
+    issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 2, answered: 5 }],
+  },
+  {
+    case: "file-wide at both",
+    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
+    atHead: FILE_WIDE,
+    recorded: 5,
+    issues: [{ ...ORDER_LOOP, kind: "file-wide-directive" }],
+  },
+  {
+    case: "no file-wide directive at landing",
+    landing: [],
+    atHead: LINE_SCOPED,
+    recorded: 5,
+    issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 5, answered: 5 }],
+  },
+  {
+    case: "a landing text that could not be read",
+    landing: [{ ...ORDER_LOOP, landing: "unread" }],
+    atHead: LINE_SCOPED,
+    recorded: 5,
+    issues: [{ ...ORDER_LOOP, kind: "suppressed" }],
+  },
+] as const)(
+  "compares a pair landing counted at 2 with $case",
+  ({ landing, atHead, recorded, issues }) => {
+    const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingRevisionCommit.outcome === "ok");
+    const ledger = createRepoPath(LEDGER);
+    assert(ledger.outcome === "ok");
+    const measuredInput = createMeasuredInput({
+      landing: landingRevisionCommit.value,
+      order: ORDER_LOOP.file,
+      receipt: RECEIPT_LOOP.file,
+      ledger: ledger.value,
+    });
+    const atLanding = {
+      place: { file: ledger.value, index: 0 },
+      record: { ...UNCOUNTED_DEBT, file: ORDER_LOOP.file, findings: 2 },
+    };
+
+    const compared = compareDebt({
+      ...measuredInput,
+      base: { measured: "yes", placements: [atLanding] },
+      records: [{ ...atLanding, record: { ...atLanding.record, findings: recorded } }],
+      exceptions: [atHead],
+      landing,
+      totals: [],
+      answered: createFindingCounts({
+        findings: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
+      }),
     });
 
     expect(compared.issues).toEqual(issues);
