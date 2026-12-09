@@ -27,12 +27,6 @@ const clock = { now: vi.fn(() => 1) };
 ## Fix
 
 ```ts
-const clock = { now: vi.fn().mockReturnValue(1) };
-```
-
-The Jest version gives back the same value.
-
-```ts
 const clock = { now: jest.fn().mockReturnValue(1) };
 ```
 

@@ -53,5 +53,3 @@
 ```
 
 "Exact returns can use mockreturn or mockresolve".
-
-Write the return value in the test, for example `vi.fn().mockReturnValue(1)` in Vitest or `jest.fn().mockReturnValue(1)` in Jest.

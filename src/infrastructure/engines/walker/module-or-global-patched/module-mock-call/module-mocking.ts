@@ -11,19 +11,6 @@ type SyntaxRequest = { readonly syntaxApi: SyntaxApi; readonly node: SyntaxNode 
 const GLOBAL_PATCH_EDITION: WrittenEdition = "2";
 const JEST_MODULE_MOCK_EDITION: WrittenEdition = "3";
 const VITEST_GLOBAL_STUBS = new Set(["stubGlobal", "stubEnv"]);
-const JEST_MODULE_MOCKS = new Set(["mock", "doMock", "unstable_mockModule"]);
-
-const mapNodeToJestModuleMock = ({ syntaxApi, node }: SyntaxRequest): SyntaxNode | undefined => {
-  if (!syntaxApi.isCallExpression(node)) return undefined;
-  const callee = node.expression;
-  return syntaxApi.isPropertyAccessExpression(callee) &&
-    JEST_MODULE_MOCKS.has(callee.name.text) &&
-    syntaxApi.isIdentifier(callee.expression) &&
-    callee.expression.text === "jest"
-    ? node
-    : undefined;
-};
-
 const memberOf = ({
   syntaxApi,
   node,
@@ -113,10 +100,11 @@ export const check: WalkerPiece = {
               const hits: PieceHit[] = [];
               const selectBindings = (node: SyntaxNode) => {
                 const request = { syntaxApi, node };
-                if (mapNodeToModuleMock(request) !== undefined) return bindings;
+                if (mapNodeToModuleMock({ ...request, receiver: "vi" }) !== undefined)
+                  return bindings;
                 if (
                   jestModuleMockBindings.length > 0 &&
-                  mapNodeToJestModuleMock(request) !== undefined
+                  mapNodeToModuleMock({ ...request, receiver: "jest" }) !== undefined
                 )
                   return jestModuleMockBindings;
                 if (globalPatchBindings.length > 0 && globalPatchOf(request) !== undefined)

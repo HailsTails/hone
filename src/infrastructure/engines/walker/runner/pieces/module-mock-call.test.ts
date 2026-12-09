@@ -27,7 +27,7 @@ describe("mapNodeToModuleMock", () => {
     assert.isDefined(statement);
     assert(syntaxApi.isExpressionStatement(statement));
 
-    const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression });
+    const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression, receiver: "vi" });
 
     assert.isDefined(mock);
 
@@ -53,7 +53,7 @@ describe("mapNodeToModuleMock", () => {
     assert.isDefined(statement);
     assert(syntaxApi.isExpressionStatement(statement));
 
-    const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression });
+    const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression, receiver: "vi" });
 
     expect(mock).toBeUndefined();
   });
