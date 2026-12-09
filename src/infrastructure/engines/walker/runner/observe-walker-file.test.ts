@@ -4,6 +4,7 @@ import type { Anchor } from "../../../../domain/finding/anchor.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
+import { ruleSetNameOf } from "../../../../domain/rule-set/rule-set-name-of.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
 import type { CodeLine } from "./pieces/code-text.ts";
@@ -277,6 +278,43 @@ describe("observeWalkerFile", () => {
     expect(readText).not.toHaveBeenCalled();
     expect(parse.parse).not.toHaveBeenCalled();
     expect(parse.children).not.toHaveBeenCalled();
+  });
+
+  it("reads a team rule set piece that skips the file as inapplicable, as it does Hone's own", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>();
+    const teamPiece = preparedPiece({
+      modulePath: "team.ts",
+      bindings: [
+        {
+          ...SECOND_CLAUSE,
+          address: "team-cast#cast-site",
+          ruleSet: { name: ruleSetNameOf("acme") },
+          edition: firstEdition.value,
+        },
+      ],
+      createFileCheck: vi.fn().mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
+    });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText },
+      pieces: [teamPiece],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [],
+        nativeExceptions: [],
+        applicable: [],
+        inapplicable: ["team-cast#cast-site"],
+      },
+    });
   });
 
   it("preserves an explicit createFileCheck failure without reading or creating syntax observers", () => {

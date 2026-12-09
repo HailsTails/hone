@@ -10,7 +10,7 @@ describe("mapMappingRefusalToLine", () => {
     {
       name: "a project clause with no version 2 check",
       refusal: { kind: "clause-without-check", clause: "acme/CD-1#thing" },
-      line: "acme/CD-1#thing has no version 2 check to run it, and version 2 does not carry the clauses of a version 1 team rule set. Remove it from disciplines.json to upgrade without it, or stay on version 1.",
+      line: "acme/CD-1#thing has no check in this version to run it, and this version does not carry the clauses of a version 1 team rule set. Remove it from disciplines.json to upgrade without it, or stay on version 1.",
     },
     {
       name: "confined packages that cannot be read",
@@ -23,6 +23,8 @@ describe("mapMappingRefusalToLine", () => {
       line: "claimed-type: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it. This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.",
     },
   ])("writes $name as the line that says what to do", ({ refusal, line }) => {
-    expect(mapMappingRefusalToLine({ refusal })).toBe(line);
+    const written = mapMappingRefusalToLine({ refusal });
+
+    expect(written).toBe(line);
   });
 });

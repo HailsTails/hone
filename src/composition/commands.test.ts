@@ -1328,6 +1328,64 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
   });
 
+  it("names a check whose total across the changed files grew past landing under no-new-findings, writing nothing", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landing.outcome === "ok");
+    const counted: PlacedRecord = {
+      place: HELD_DEBT.place,
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: { reaches: "one-check", check: CAST_CHECK },
+        file: FILE_A,
+        holding: { held: "stated" },
+        findings: 1,
+      },
+    };
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      settings: createSettingsStage({ forfeiture: "no-new-findings", edition: firstEdition.value }),
+      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...NO_RECORDS,
+          records: [counted],
+          base: { measured: "yes", placements: [counted] },
+        },
+      }),
+      engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [runOf({ hits: [CAST, { ...CAST, anchor: { line: 9, column: 2 } }] })],
+      }),
+      touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landing.value,
+      }),
+    });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: ["--repo", "/repo", "--base-revision", landing.value],
+      stages,
+      held: debtHeld({ text: ONE_FINDING_DEBT_DOCUMENT }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [],
+    });
+  });
+
   it("refuses to record with no base option and no target key, naming both options and the key, and asks git nothing", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

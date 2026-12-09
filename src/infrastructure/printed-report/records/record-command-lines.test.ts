@@ -22,7 +22,8 @@ import {
   projectNextLine,
   prunedDebtLine,
   prunedRecordLine,
-  recountedDebtLine,
+  mapIncreasedToRecordDebtLine,
+  mapRecountedToLine,
 } from "./record-command-lines.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -291,11 +292,24 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
   ])(
     "names the debt, its file and the count of $findings it now holds",
     ({ findings, expected }) => {
-      const line = recountedDebtLine({ recounted: { place: PLACE, debt: DEBT, findings } });
+      const line = mapRecountedToLine({ recounted: { place: PLACE, debt: DEBT, findings } });
 
       expect(line).toBe(expected);
     },
   );
+
+  it("names the whole-symptom debt, its file and each check whose counted debt replaces it, with its count", () => {
+    const checks = [
+      { check: "date-used-directly#clock-sources", findings: 2 },
+      { check: "date-used-directly#date-parsing", findings: 1 },
+    ] as const;
+
+    const line = mapRecountedToLine({ recounted: { place: PLACE, debt: DEBT, checks } });
+
+    expect(line).toBe(
+      "date-used-directly replaced in src/orders/charge-order.ts by date-used-directly#clock-sources 2 findings, date-used-directly#date-parsing 1 finding",
+    );
+  });
 });
 
 describe("the lines hone prune-debt prints", () => {
@@ -466,5 +480,22 @@ describe("the lines hone authorise prints", () => {
     const lines = mapAuthoriseOutcomeToLines({ ...AUTHORISE, outcome });
 
     expect(lines).toEqual(expected);
+  });
+});
+
+describe("the line hone record-debt prints for a check that grew past landing", () => {
+  it("gives the check's increased line and says no debt is recorded past the landing total", () => {
+    const increased = {
+      check: "date-used-directly#clock-sources",
+      files: [repoPathOf("src/orders/charge-order.ts")],
+      ceiling: 4,
+      observed: 5,
+    } as const;
+
+    const line = mapIncreasedToRecordDebtLine({ increased });
+
+    expect(line).toBe(
+      "date-used-directly#clock-sources in src/orders/charge-order.ts: landing 4, observed 5; remove 1; under no-new-findings no debt is recorded past the landing total",
+    );
   });
 });

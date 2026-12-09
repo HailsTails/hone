@@ -49,7 +49,7 @@ const mapOutdatedFormToText = (
 ): string => {
   switch (request.outdated) {
     case "version-one-file":
-      return `this is a version 1 file; run ${upgradeCommandText(request)}, which rewrites every version 1 file as version 2, and commit what it writes`;
+      return `this is a version 1 file; run ${upgradeCommandText(request)}, which rewrites every version 1 file for this version, and commit what it writes`;
     case "layers-object-form":
       return `layers is in its earlier form, an object of three folder lists; run ${upgradeCommandText(request)}, which rewrites it as an ordered list of named layers, and commit what it writes`;
   }
@@ -145,13 +145,13 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     `${request.failure.path}:`,
     mapAdviceToUpgradeText({
       upgradeCommand: request.upgradeCommand,
-      advice: `this rule set is in the version 1 layout; run ${upgradeCommandText(request)}, which rewrites it as version 2, and commit what it writes`,
+      advice: `this rule set is in the version 1 layout; run ${upgradeCommandText(request)}, which rewrites it for this version, and commit what it writes`,
     }),
   ],
   "rule-set-half-upgraded": ({ failure }) => [
     failure.kind,
     `${failure.path}:`,
-    "this rule set holds both version 1 discipline files and version 2 items, so an upgrade stopped part way; remove these version 1 files, or restore the rule set from version control and run the upgrade again:",
+    "this rule set holds both version 1 discipline files and items of this version, so an upgrade stopped part way; remove these version 1 files, or restore the rule set from version control and run the upgrade again:",
     ...failure.files,
   ],
   "symptom-unheld": ({ failure }) => [failure.kind, symptomUnheldText({ failure })],

@@ -1,7 +1,10 @@
 import type { CheckFinding, NamedGovernedRun } from "../../domain/finding/governance.ts";
 import type { CheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { CheckTotal } from "../../domain/records/answering/check-totals.ts";
+import {
+  type CheckTotal,
+  mapTotalsToIncreased,
+} from "../../domain/records/answering/check-totals.ts";
 import { mapAnsweredToObservedDebt } from "../../domain/records/answering/debt-standing.ts";
 import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt-effects.ts";
 import { debtSitesOf, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
@@ -62,7 +65,10 @@ export type RecordDebtPorts = {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly recordsEditor: Pick<
     RecordsEditor,
-    "documentsWithAdded" | "documentsWithRepointed" | "documentsWithRecounted"
+    | "documentsWithAdded"
+    | "documentsWithRepointed"
+    | "documentsWithRecounted"
+    | "documentsWithRemoved"
   >;
 };
 
@@ -82,7 +88,10 @@ export type RecordDebtRequest = {
 export type PruneDebtPorts = {
   readonly source: Pick<RecordsSource, "read">;
   readonly store: RecordsStore;
-  readonly recordsEditor: Pick<RecordsEditor, "documentsWithRecounted" | "documentsWithRemoved">;
+  readonly recordsEditor: Pick<
+    RecordsEditor,
+    "documentsWithAdded" | "documentsWithRecounted" | "documentsWithRemoved"
+  >;
 };
 
 export type AuthorisePorts = AuthorisingPorts &
@@ -191,7 +200,31 @@ const additionsOf = (request: {
 const mapRecountedToRecounts = (request: {
   readonly recounted: readonly RecountedDebt[];
 }): readonly RecordRecount[] =>
-  request.recounted.map(({ place, findings }) => ({ place, findings }));
+  request.recounted.flatMap((recounted) =>
+    "findings" in recounted ? [{ place: recounted.place, findings: recounted.findings }] : [],
+  );
+
+const mapRecountedToCheckRecords = (request: {
+  readonly recounted: readonly RecountedDebt[];
+}): { readonly additions: readonly RecordAddition[]; readonly places: readonly RecordPlace[] } => {
+  const replaced = request.recounted.flatMap((recounted) =>
+    "checks" in recounted ? [recounted] : [],
+  );
+  return {
+    additions: replaced.flatMap(({ place, debt, checks }) =>
+      checks.map(({ check, findings }) => ({
+        file: place.file,
+        entry: {
+          answers: check,
+          file: debt.file,
+          findings,
+          ...(debt.note === undefined ? {} : { note: debt.note }),
+        },
+      })),
+    ),
+    places: replaced.map(({ place }) => place),
+  };
+};
 
 const mapDocumentsToEdit = (request: {
   readonly edited: Result<readonly RecordsDocument[], RecordsEditFailure>;
@@ -244,6 +277,16 @@ const createRemoveStep =
   ({ documents }) =>
     request.editor.documentsWithRemoved({ documents, places: request.places });
 
+const createAddSteps = (request: {
+  readonly editor: Pick<RecordsEditor, "documentsWithAdded">;
+  readonly additions: readonly RecordAddition[];
+}): readonly RecordsEditStep[] => (request.additions.length === 0 ? [] : [createAddStep(request)]);
+
+const createRemoveSteps = (request: {
+  readonly editor: Pick<RecordsEditor, "documentsWithRemoved">;
+  readonly places: readonly RecordPlace[];
+}): readonly RecordsEditStep[] => (request.places.length === 0 ? [] : [createRemoveStep(request)]);
+
 const writeDebtEdits = (request: {
   readonly ports: Pick<RecordDebtPorts, "store" | "recordsEditor">;
   readonly documents: readonly RecordsDocument[];
@@ -259,12 +302,14 @@ const writeDebtEdits = (request: {
     return { outcome: "ok", value: undefined };
   }
   const editor = request.ports.recordsEditor;
+  const checkRecords = mapRecountedToCheckRecords({ recounted: request.recounted });
   const edit = createRecordsEdit({
     documents: request.documents,
     steps: [
       createRepointStep({ editor, repointings: request.repointings }),
       createRecountStep({ editor, recounted: request.recounted }),
-      createAddStep({ editor, additions: request.additions }),
+      createAddStep({ editor, additions: [...request.additions, ...checkRecords.additions] }),
+      ...createRemoveSteps({ editor, places: checkRecords.places }),
     ],
   });
   return edit.outcome === "failed" ? edit : request.ports.store.apply({ edit: edit.value });
@@ -312,16 +357,17 @@ const outcomesOf = (request: {
   };
 };
 
-export const recordDebtOf = (request: {
+export const recordDebt = (request: {
   readonly ports: RecordDebtPorts;
   readonly run: RecordDebtRequest;
 }): Commanded<RecordedDebtEffects> => {
   const { ports, run } = request;
   const recounted = createRecountedDebt(run);
+  const increased = mapTotalsToIncreased(run.totals);
   const debtFindings = listDebtFindings({ report: run.report });
   const hasSites = debtFindings.length > 0 || run.report.unrecorded.length > 0;
   if (!hasSites && run.moved.length === 0 && recounted.length === 0) {
-    return { outcome: "ok", value: { outcomes: [], recounted } };
+    return { outcome: "ok", value: { outcomes: [], recounted, increased } };
   }
   const documents = documentsOf(ports);
   if (documents.outcome === "failed") {
@@ -346,10 +392,10 @@ export const recordDebtOf = (request: {
   });
   return stored.outcome === "failed"
     ? stored
-    : { outcome: "ok", value: { outcomes: outcomes.value, recounted } };
+    : { outcome: "ok", value: { outcomes: outcomes.value, recounted, increased } };
 };
 
-export const pruneDebtOf = (request: {
+export const pruneDebt = (request: {
   readonly ports: PruneDebtPorts;
   readonly report: Pick<RunReport, "paid" | "stale" | "forfeited" | "debtCounts">;
   readonly touched: TouchedSet;
@@ -367,13 +413,19 @@ export const pruneDebtOf = (request: {
     return documents;
   }
   const editor = ports.recordsEditor;
+  const checkRecords = mapRecountedToCheckRecords({ recounted });
   const places = [
     ...removed.map(({ place }) => place),
     ...records.map(({ placed }) => placed.place),
+    ...checkRecords.places,
   ];
   const edit = createRecordsEdit({
     documents: documents.value,
-    steps: [createRecountStep({ editor, recounted }), createRemoveStep({ editor, places })],
+    steps: [
+      createRecountStep({ editor, recounted }),
+      ...createAddSteps({ editor, additions: checkRecords.additions }),
+      createRemoveStep({ editor, places }),
+    ],
   });
   if (edit.outcome === "failed") {
     return edit;

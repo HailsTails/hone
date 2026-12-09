@@ -35,7 +35,7 @@ describe("VERSION_TWO_NEEDED", () => {
 
     expect(exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.json" });
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ., which rewrites every version 1 file as version 2, and commit what it writes. Run it from the folder you passed to --repo.\n",
+      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ., which rewrites every version 1 file for this version, and commit what it writes. Run it from the folder you passed to --repo.\n",
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });

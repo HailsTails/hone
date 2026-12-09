@@ -154,7 +154,7 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: [
         "rule-set-half-upgraded",
         "/work/shop/tools/acme:",
-        "this rule set holds both version 1 discipline files and version 2 items, so an upgrade stopped part way; remove these version 1 files, or restore the rule set from version control and run the upgrade again:",
+        "this rule set holds both version 1 discipline files and items of this version, so an upgrade stopped part way; remove these version 1 files, or restore the rule set from version control and run the upgrade again:",
         "/work/shop/tools/acme/rules/ACME-1/discipline.json",
       ],
     },
@@ -239,7 +239,7 @@ describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade"
     expect(worded).toEqual([
       "upgrade-needed",
       "disciplines.json:",
-      "this is a version 1 file; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which rewrites every version 1 file as version 2, and commit what it writes. Run it from the folder you passed to --repo.",
+      "this is a version 1 file; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which rewrites every version 1 file for this version, and commit what it writes. Run it from the folder you passed to --repo.",
     ]);
   });
 
@@ -270,7 +270,7 @@ describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade"
     expect(worded).toEqual([
       "rule-set-not-upgraded",
       "/work/shop/tools/acme:",
-      "this rule set is in the version 1 layout; run hone upgrade, which rewrites it as version 2, and commit what it writes",
+      "this rule set is in the version 1 layout; run hone upgrade, which rewrites it for this version, and commit what it writes",
     ]);
   });
 });

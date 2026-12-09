@@ -959,7 +959,7 @@ it("includes the comparison count or just the verdict at the requested detail", 
   expect(verdict).toBe("verdict: fail\n");
 });
 
-it("explains how to restore the landing history when the preview cannot use the base", () => {
+it("explains how to restore the landing history when no-new-findings cannot use the base", () => {
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",
@@ -972,4 +972,54 @@ it("explains how to restore the landing history when the preview cannot use the 
   expect(text).toContain("debt comparison (1)\n");
   expect(text).toMatch(/update your branch.*include the pinned landing commit/);
   expect(text).toMatch(/verdict: fail\s*$/);
+});
+
+it("names the prune-debt remedy once for whole-symptom debt on a file the change touched", () => {
+  const report: RunReport = {
+    ...EMPTY_REPORT,
+    judged: "counted-debt",
+    checkTotals: [],
+    debtComparison: {
+      revision: undefined,
+      issues: [
+        {
+          kind: "whole-symptom",
+          file: repoPathOf("src/cart.ts"),
+          symptom: "loop-keyword",
+          held: "on-a-touched-file",
+        },
+      ],
+    },
+  };
+
+  const text = renderReport({ report, output: "actionable" });
+
+  expect(text).toContain(
+    "debt comparison (1)\nsrc/cart.ts loop-keyword: its debt answers the whole symptom and holds no count per check, so a change cannot touch the file; in a change that does not touch it, run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to replace it with counted <symptom>#<check> debt\n",
+  );
+});
+
+it("names the prune-debt remedy for whole-symptom debt added or changed since landing", () => {
+  const report: RunReport = {
+    ...EMPTY_REPORT,
+    judged: "counted-debt",
+    checkTotals: [],
+    debtComparison: {
+      revision: undefined,
+      issues: [
+        {
+          kind: "whole-symptom",
+          file: repoPathOf("src/cart.ts"),
+          symptom: "loop-keyword",
+          held: "added-or-changed",
+        },
+      ],
+    },
+  };
+
+  const text = renderReport({ report, output: "actionable" });
+
+  expect(text).toContain(
+    "debt comparison (1)\nsrc/cart.ts loop-keyword: debt answering the whole symptom was added or changed and holds no count per check; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to replace it with counted <symptom>#<check> debt\n",
+  );
 });
