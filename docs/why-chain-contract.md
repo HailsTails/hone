@@ -9,14 +9,14 @@ The contract keeps exactly five whys. What it fixes is the shape of the chain. A
 ```json
 "whyChain": {
   "whys": [
-    { "why": "Why does the audit refuse tracker ids in carve-out names?", "because": "The audit's name matcher accepts only lowercase slugs, and tracker ids carry uppercase letters.", "evidence": "tools/audit/name-matcher.ts:14" },
-    { "why": "Why does the name matcher accept only lowercase slugs?", "because": "It was copied from the branch-name validator, which lowercases because git refs fold case on Windows.", "evidence": "tools/git/branch-name.ts:8" },
+    { "why": "Why does the audit refuse tracker ids in carve-out names?", "because": "The audit's name matcher accepts only lowercase slugs, and tracker ids carry uppercase letters.", "evidence": "tools/audit/name-matcher.ts slugPattern" },
+    { "why": "Why does the name matcher accept only lowercase slugs?", "because": "It was copied from the branch-name validator, which lowercases because git refs fold case on Windows.", "evidence": "tools/git/branch-name.ts toBranchSlug" },
     { "why": "Why was the matcher copied from the branch-name validator?", "because": "No shared slug type existed when the audit landed, so each tool wrote its own pattern.", "evidence": "PR #212, merged 2026-07-02" },
-    { "why": "Why did no shared slug type exist when the audit landed?", "because": "The values package that now holds RepoPath was split out two months after the audit.", "evidence": "packages/values/package.json:3" },
-    { "why": "Why was the values package split out after the audit?", "because": "The split waited on the monorepo move, which left older tools on their own patterns.", "evidence": "docs/decisions/0007-monorepo.md:21" }
+    { "why": "Why did no shared slug type exist when the audit landed?", "because": "The values package that now holds RepoPath was split out two months after the audit.", "evidence": "packages/values/package.json version" },
+    { "why": "Why was the values package split out after the audit?", "because": "The split waited on the monorepo move, which left older tools on their own patterns.", "evidence": "docs/decisions/0007-monorepo.md, section Consequences" }
   ],
   "rootCause": "Older tools still carry patterns written before the monorepo move gave them shared value types.",
-  "rootEvidence": "`git grep -n slugPattern tools/` today still returns tools/audit/name-matcher.ts:14 and no import from packages/values.",
+  "rootEvidence": "`git grep -n slugPattern tools/` today still finds slugPattern only in tools/audit/name-matcher.ts and no import from packages/values.",
   "readback": "Older tools still carry pre-monorepo patterns, therefore the audit never adopted the shared slug type, therefore its matcher copied the branch-name validator's lowercase rule, therefore the audit refuses tracker ids in carve-out names.",
   "owner": "capture 01a0b421"
 }
@@ -26,7 +26,7 @@ The contract keeps exactly five whys. What it fixes is the shape of the chain. A
 |---|---|
 | `whys` | Exactly five steps. Why 1 asks about the symptom. Each later `why` asks why the previous `because` is true, and names what that answer said. |
 | `because` | The cause, with something new in it: a cause, not the previous answer in other words. |
-| `evidence` | Where the cause can be checked again: a path, a line, a record or PR number, a measurement or a link. |
+| `evidence` | Where the cause can be checked again: a path and the function, type or key it means, a record or PR number, a measurement or a link. Name what you mean rather than a line number, so an edit nearby leaves it true. Cite a line only in a file with no names. |
 | `rootCause` | The cause behind the fifth answer: a found fact or an owned decision, never a symptom or a restatement such as "no time" or "out of scope". |
 | `rootEvidence` | What you ran or read today that shows the root still holds, and what it showed, with a path, record, measurement or link. |
 | `readback` | The chain read from the root back to the symptom, joined with "therefore". |
