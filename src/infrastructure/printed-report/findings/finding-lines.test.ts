@@ -521,7 +521,7 @@ describe("findingLine", () => {
     });
 
     expect(line).toBe(
-      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 const chargedAt = clock.now(); symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator",
+      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 const chargedAt = clock.now(); symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter",
     );
   });
 
@@ -540,7 +540,7 @@ describe("findingLine", () => {
     });
 
     expect(line).toBe(
-      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 rows as ReadonlyArray<RowShape> target-type: ReadonlyArray<RowShape> symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator",
+      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 rows as ReadonlyArray<RowShape> target-type: ReadonlyArray<RowShape> symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter",
     );
   });
 
@@ -763,6 +763,55 @@ describe("findingLine", () => {
     );
   });
 
+  it("names each of a team symptom's correct uses after what it may indicate, by kind and situation, then where it sits when the use says", () => {
+    const symptom: Symptom = {
+      name: "outside-import-past-a-boundary",
+      ruleSet: { name: ruleSetNameOf("acme") },
+      sourceFile: "rules/team/symptoms/outside-import-past-a-boundary.md",
+      title: "Outside import past a boundary",
+      seen: "A domain unit imports an outside dependency.",
+      mayIndicate: DATE_USED_DIRECTLY.mayIndicate,
+      breachUsuallySits: "at the boundary",
+      recipes: [],
+      correctUses: [
+        {
+          situation: "correct use",
+          kind: AUTHORISED_LOCATION_KIND,
+          at: "on the adapter for dates",
+          binds: [],
+        },
+        { situation: "a vendored copy", kind: AUTHORISED_LOCATION_KIND, binds: [] },
+      ],
+    };
+    const check: Check = {
+      name: "no-moment",
+      symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "outside-import-past-a-boundary" },
+      page: "rules/team/checks/no-moment.md",
+      engines: [ESLINT_ENGINE],
+      forms: [],
+      findingSpecifics: [],
+    };
+    const catalogue: SymptomCatalogue = {
+      ...REPORT_CATALOGUE,
+      checks: [check],
+      symptoms: [symptom],
+    };
+
+    const line = findingLine({
+      content: {
+        ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+        ...createCheckEngines({ catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }] }),
+      },
+      finding: { ...TEAM_FINDING, ruleSet: symptom.ruleSet },
+      symptomPage: SYMPTOM_PAGE,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
+      "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the adapter for dates; authorised-location (a vendored copy)",
+    );
+  });
+
   it("leads with the check address and mechanism when the catalogue has no check for the finding, and names no symptom", () => {
     const line = findingLine({
       content: UNSITED_CONTENT,
@@ -778,7 +827,7 @@ describe("findingLine", () => {
 });
 
 describe("answeredLine", () => {
-  it("names each record that answers the finding, by its kind, after the finding's place and snippet", () => {
+  it("names each record that answers the finding, by its kind, after the finding's place and snippet, and names no correct use", () => {
     const clockLocation: PlacedRecord = {
       place: {
         file: repoPathOf("hone-records/authorised-locations/date-used-directly.json"),
