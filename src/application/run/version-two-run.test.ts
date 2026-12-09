@@ -1386,7 +1386,7 @@ it("compares a change to hone.config.json under the head settings, refusing only
   });
 });
 
-it("refuses comparison for an externally supplied selected check", async () => {
+it("compares a selected check from a team rule set like one shipped with Hone", async () => {
   const base = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
   assert(base.outcome === "ok");
   const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
@@ -1442,6 +1442,6 @@ it("refuses comparison for an externally supplied selected check", async () => {
 
   expect(run).toMatchObject({
     outcome: "ok",
-    value: { report: { debtComparison: { issues: [{ kind: "external-checks" }] } } },
+    value: { report: { debtComparison: { issues: [] } } },
   });
 });
