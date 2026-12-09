@@ -12,6 +12,7 @@ import { textsDisk } from "./pieces/walker-disk.ts";
 import type { PreparedWalkerCheck, WalkerPiece, WalkerRepository } from "./pieces/walker-piece.ts";
 import {
   createConventionsByReaders,
+  mapPieceToRoot,
   type MapBindingsToConventions,
   prepareWalkerPieces,
 } from "./prepare-walker-pieces.ts";
@@ -429,6 +430,90 @@ describe("prepareWalkerPieces", () => {
     });
   });
 
+  it("names every piece still on version 2 member names in one failure, with each old member and its new name", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValue({ outcome: "ok", value: { check: { prepare: () => ({}) } } });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        {
+          modulePath: "/team/banned-forms/index.ts",
+          binding: {
+            ...SECOND_CLAUSE,
+            pieceRoot: "/team/banned-forms",
+            edition: firstEdition.value,
+          },
+        },
+      ],
+      repository: { ...REPOSITORY, files: [] },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          { pieceRoot: PIECE_ROOT, renamed: [{ old: "prepare", current: "createCheck" }] },
+          {
+            pieceRoot: "/team/banned-forms",
+            renamed: [{ old: "prepare", current: "createCheck" }],
+          },
+        ],
+      },
+    });
+  });
+
+  it("names the old members of a prepared check that a renamed createCheck returns", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        check: {
+          createCheck: () => ({
+            outcome: "ok",
+            value: { prepareFile: () => ({}), finish: () => ({}) },
+          }),
+        },
+      },
+    });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+      ],
+      repository: { ...REPOSITORY, files: [] },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          {
+            pieceRoot: PIECE_ROOT,
+            renamed: [
+              { old: "prepareFile", current: "createFileCheck" },
+              { old: "finish", current: "readHits" },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
   it("attributes a thrown piece preparation to that piece", async () => {
     const paths = everyOk({
       entries: [ALPHA, BETA] as const,
@@ -553,5 +638,33 @@ describe("createConventionsByReaders", () => {
     });
 
     expect(pieceConventions).toEqual({});
+  });
+});
+
+describe("mapPieceToRoot", () => {
+  it("is the piece root of the piece's first binding", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const piece = {
+      modulePath: FIRST_MODULE,
+      bindings: [{ ...FIRST_CLAUSE, pieceRoot: "/team/no-let", edition: firstEdition.value }],
+      check: { createFileCheck: vi.fn(), readHits: vi.fn() },
+    };
+
+    const pieceRoot = mapPieceToRoot(piece);
+
+    expect(pieceRoot).toBe("/team/no-let");
+  });
+
+  it("is the module path of a piece with no binding", () => {
+    const piece = {
+      modulePath: FIRST_MODULE,
+      bindings: [],
+      check: { createFileCheck: vi.fn(), readHits: vi.fn() },
+    };
+
+    const pieceRoot = mapPieceToRoot(piece);
+
+    expect(pieceRoot).toBe(FIRST_MODULE);
   });
 });

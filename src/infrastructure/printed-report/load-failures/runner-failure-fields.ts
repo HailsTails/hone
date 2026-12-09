@@ -5,6 +5,7 @@ import type {
   UnavailablePeers,
 } from "../../../domain/runner/runner-failure.ts";
 import { NOT_INSTALLED } from "../../engines/protocol/toolchain/toolchain-requirement.ts";
+import { counted } from "../printed-text.ts";
 
 const SUPPORTED_VERSION_REPAIR =
   "add a supported version to the devDependencies of the repository root";
@@ -32,6 +33,15 @@ export const mapRunnerFailureToFields = (request: {
   switch (failure.kind) {
     case "piece-invalid":
       return [failure.kind, failure.pieceRoot, failure.detail];
+    case "pieces-on-old-names":
+      return [
+        failure.kind,
+        ...failure.pieces.map(
+          ({ pieceRoot, renamed }) =>
+            `${pieceRoot} (${renamed.map(({ old, current }) => `${old} is ${current}`).join(", ")}):`,
+        ),
+        `${counted({ count: failure.pieces.length, noun: "piece" })} on version 2 walker contract names; rename every member that MIGRATING.md section 21 step 11 lists`,
+      ];
     case "file-unreadable":
     case "file-unparseable":
       return [failure.kind, failure.file, failure.detail];

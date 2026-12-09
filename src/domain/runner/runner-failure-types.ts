@@ -11,8 +11,16 @@ export type UnavailablePeer = {
 
 export type UnavailablePeers = readonly [UnavailablePeer, ...UnavailablePeer[]];
 
+export type RenamedMember = { readonly old: string; readonly current: string };
+
+export type PieceOnOldNames = {
+  readonly pieceRoot: string;
+  readonly renamed: readonly RenamedMember[];
+};
+
 export type RunnerFailure =
   | PieceFailure
+  | { readonly kind: "pieces-on-old-names"; readonly pieces: readonly PieceOnOldNames[] }
   | { readonly kind: "tool-failed"; readonly detail: string }
   | { readonly kind: "plugin-conflict"; readonly detail: string }
   | { readonly kind: "team-config-unloadable"; readonly detail: string }

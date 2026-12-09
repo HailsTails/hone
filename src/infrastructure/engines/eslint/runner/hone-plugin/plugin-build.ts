@@ -59,6 +59,9 @@ const mapReusedRulesFailureToText = (failure: RunnerFailure): string => {
   if (failure.kind === "toolchain-shadowed") {
     return `${REUSED_RULES_UNREADABLE}: ${failure.packageName} resolves from ${failure.location}, inside ${failure.installRoot}`;
   }
+  if (failure.kind === "pieces-on-old-names") {
+    return `${REUSED_RULES_UNREADABLE}: ${failure.kind}: ${failure.pieces.map(({ pieceRoot }) => pieceRoot).join(", ")}`;
+  }
   return `${REUSED_RULES_UNREADABLE}: ${failure.kind}: ${failure.detail}`;
 };
 
