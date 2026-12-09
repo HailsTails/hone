@@ -794,6 +794,141 @@ describe("observeWalkerFile", () => {
     });
   });
 
+  it("names every piece on version 2 file check names in one failure", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, pieceRoot: "/team/first", edition: firstEdition.value }],
+      createFileCheck: () => ({ outcome: "ok", value: { kind: "code-lines", finish: () => [] } }),
+    });
+    const second = preparedPiece({
+      modulePath: "second.ts",
+      bindings: [{ ...SECOND_CLAUSE, pieceRoot: "/team/second", edition: firstEdition.value }],
+      createFileCheck: () => ({ outcome: "ok", value: { kind: "syntax", begin: () => ({}) } }),
+    });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText: vi.fn<WalkerFile["readText"]>() },
+      pieces: [first, second],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          { pieceRoot: "/team/first", renamed: [{ old: "finish", current: "mapCodeLinesToHits" }] },
+          { pieceRoot: "/team/second", renamed: [{ old: "begin", current: "createObservers" }] },
+        ],
+      },
+    });
+  });
+
+  it("names a piece on version 2 file check names and another on version 2 observer names in one failure", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, pieceRoot: "/team/first", edition: firstEdition.value }],
+      createFileCheck: () => ({ outcome: "ok", value: { kind: "code-lines", finish: () => [] } }),
+    });
+    const second = preparedPiece({
+      modulePath: "second.ts",
+      bindings: [{ ...SECOND_CLAUSE, pieceRoot: "/team/second", edition: firstEdition.value }],
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: { kind: "syntax", createObservers: () => ({ leave: () => {}, finish: () => [] }) },
+      }),
+    });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText: () => ({ outcome: "ok", value: SOURCE }) },
+      pieces: [first, second],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          { pieceRoot: "/team/first", renamed: [{ old: "finish", current: "mapCodeLinesToHits" }] },
+          {
+            pieceRoot: "/team/second",
+            renamed: [
+              { old: "leave", current: "readNodeEnd" },
+              { old: "finish", current: "readHits" },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
+  it("names two pieces on version 2 observer names in one failure", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, pieceRoot: "/team/first", edition: firstEdition.value }],
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: { kind: "syntax", createObservers: () => ({ enter: () => {}, finish: () => [] }) },
+      }),
+    });
+    const second = preparedPiece({
+      modulePath: "second.ts",
+      bindings: [{ ...SECOND_CLAUSE, pieceRoot: "/team/second", edition: firstEdition.value }],
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: {
+          kind: "syntax",
+          createObservers: () => ({ comment: () => {}, finish: () => [] }),
+        },
+      }),
+    });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText: () => ({ outcome: "ok", value: SOURCE }) },
+      pieces: [first, second],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          {
+            pieceRoot: "/team/first",
+            renamed: [
+              { old: "enter", current: "readNode" },
+              { old: "finish", current: "readHits" },
+            ],
+          },
+          {
+            pieceRoot: "/team/second",
+            renamed: [
+              { old: "comment", current: "readComment" },
+              { old: "finish", current: "readHits" },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
   it("attributes a parser failure to the affected file before creating any source observer", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");

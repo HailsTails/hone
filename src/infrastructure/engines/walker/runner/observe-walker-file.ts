@@ -8,20 +8,24 @@ import type {
   CheckNativeException,
 } from "../../../../domain/runner/check-observations.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type { PieceOnOldNames, RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import { type CodeLine, createCodeLines } from "./pieces/code-text.ts";
 import { type DirectiveEscape, directiveEscapesIn, escapesOf } from "./pieces/type-directives.ts";
 import type { PieceHit, WalkerFile } from "./pieces/walker-piece.ts";
-import type { PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
+import { mapPieceToRoot, type PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
 import type {
   CommentRange,
   SyntaxNode,
   SyntaxTree,
   TypeScriptParsePort,
 } from "./toolchain/typescript-parse.ts";
-import { mapMembersToRenamed, type WalkerContractMember } from "./walker-contract-renames.ts";
+import {
+  createMemberFailure,
+  createPieceInvalidFailure,
+  createPiecesOnOldNamesFailure,
+} from "./walker-piece-failure.ts";
 
 type WalkerDirectiveException = Extract<CheckNativeException, { readonly kind: "inline-disable" }>;
 
@@ -92,52 +96,61 @@ type FileTextCache = {
 const thrownDetail = (request: { readonly thrown: unknown }): string =>
   request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
 
-const mapPieceToRoot = (piece: PreparedWalkerPiece): string =>
-  piece.bindings[0]?.pieceRoot ?? piece.modulePath;
-
-const pieceInvalid = (request: {
-  readonly piece: PreparedWalkerPiece;
-  readonly detail: string;
-}): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
-  outcome: "failed",
-  error: {
-    kind: "piece-invalid",
-    pieceRoot: mapPieceToRoot(request.piece),
-    detail: request.detail,
-  },
-});
-
-const memberInvalid = (request: {
-  readonly piece: PreparedWalkerPiece;
-  readonly detail: string;
-  readonly members: unknown;
-  readonly contract: WalkerContractMember;
-}): { readonly outcome: "failed"; readonly error: RunnerFailure } => {
-  const renamed = mapMembersToRenamed(request);
-  return renamed.length === 0
-    ? pieceInvalid(request)
-    : {
-        outcome: "failed",
-        error: {
-          kind: "pieces-on-old-names",
-          pieces: [{ pieceRoot: mapPieceToRoot(request.piece), renamed }],
-        },
-      };
-};
-
 const fileCheckMembersSchema = z.object({ value: z.unknown() });
 
-const collect = <Value>(request: {
+type Gathered<Value> = {
+  readonly values: readonly Value[];
+  readonly aside: readonly PieceOnOldNames[];
+};
+
+const createAsideFailure = (request: {
+  readonly aside: readonly PieceOnOldNames[];
+  readonly failure: RunnerFailure;
+}): Outcome<never> =>
+  request.aside.length === 0
+    ? { outcome: "failed", error: request.failure }
+    : createPiecesOnOldNamesFailure({
+        pieces: [
+          ...request.aside,
+          ...(request.failure.kind === "pieces-on-old-names" ? request.failure.pieces : []),
+        ],
+      });
+
+const mapOutcomesToGathered = <Value>(request: {
   readonly outcomes: readonly Outcome<Value>[];
-}): Outcome<readonly Value[]> =>
-  request.outcomes.reduce<Outcome<readonly Value[]>>(
+  readonly aside: readonly PieceOnOldNames[];
+}): Outcome<Gathered<Value>> =>
+  request.outcomes.reduce<Outcome<Gathered<Value>>>(
     (gathered, next) => {
       if (gathered.outcome === "failed") return gathered;
-      if (next.outcome === "failed") return next;
-      return { outcome: "ok", value: [...gathered.value, next.value] };
+      if (next.outcome === "ok") {
+        return {
+          outcome: "ok",
+          value: { ...gathered.value, values: [...gathered.value.values, next.value] },
+        };
+      }
+      if (next.error.kind === "pieces-on-old-names") {
+        return {
+          outcome: "ok",
+          value: { ...gathered.value, aside: [...gathered.value.aside, ...next.error.pieces] },
+        };
+      }
+      return createAsideFailure({ aside: gathered.value.aside, failure: next.error });
     },
-    { outcome: "ok", value: [] },
+    { outcome: "ok", value: { values: [], aside: request.aside } },
   );
+
+const mapAsideToObserved = (request: {
+  readonly aside: readonly PieceOnOldNames[];
+  readonly observed: ObserveWalkerFileResult;
+}): ObserveWalkerFileResult => {
+  if (request.observed.outcome === "failed") {
+    return createAsideFailure({ aside: request.aside, failure: request.observed.error });
+  }
+  return request.aside.length === 0
+    ? request.observed
+    : createPiecesOnOldNamesFailure({ pieces: request.aside });
+};
 
 const cachedFile = (request: { readonly file: WalkerFile }): FileTextCache => {
   let text: Result<string, PieceFailure> | undefined;
@@ -162,8 +175,8 @@ const prepareFile = (request: {
     const parsed = filePreparationSchema.safeParse(returned);
     if (!parsed.success) {
       const members = fileCheckMembersSchema.safeParse(returned);
-      return memberInvalid({
-        ...request,
+      return createMemberFailure({
+        pieceRoot: mapPieceToRoot(request.piece),
         detail: parsed.error.message,
         members: members.success ? members.data.value : undefined,
         contract: "file-check",
@@ -172,7 +185,10 @@ const prepareFile = (request: {
     if (parsed.data.outcome === "failed") return parsed.data;
     return { outcome: "ok", value: { piece: request.piece, check: parsed.data.value } };
   } catch (thrown) {
-    return pieceInvalid({ ...request, detail: thrownDetail({ thrown }) });
+    return createPieceInvalidFailure({
+      pieceRoot: mapPieceToRoot(request.piece),
+      detail: thrownDetail({ thrown }),
+    });
   }
 };
 
@@ -226,10 +242,17 @@ const runCodeLinesCheck = (request: {
     const parsed = pieceHitsSchema.safeParse(
       request.finish({ codeLines: request.readCodeLines() }),
     );
-    if (!parsed.success) return pieceInvalid({ piece, detail: parsed.error.message });
+    if (!parsed.success)
+      return createPieceInvalidFailure({
+        pieceRoot: mapPieceToRoot(piece),
+        detail: parsed.error.message,
+      });
     return { outcome: "ok", value: { piece, completion: { kind: "complete", hits: parsed.data } } };
   } catch (thrown) {
-    return pieceInvalid({ piece, detail: thrownDetail({ thrown }) });
+    return createPieceInvalidFailure({
+      pieceRoot: mapPieceToRoot(piece),
+      detail: thrownDetail({ thrown }),
+    });
   }
 };
 
@@ -241,7 +264,10 @@ const beginFile = (request: {
   const { piece, check } = request.selected;
   if (check.kind === "complete") return { outcome: "ok", value: { piece, completion: check } };
   if (check.kind === "skipped")
-    return pieceInvalid({ piece, detail: "a skipped file has no source observers" });
+    return createPieceInvalidFailure({
+      pieceRoot: mapPieceToRoot(piece),
+      detail: "a skipped file has no source observers",
+    });
   if (check.kind === "code-lines")
     return runCodeLinesCheck({
       piece,
@@ -256,8 +282,8 @@ const beginFile = (request: {
     });
     const parsed = sourceObserversSchema.safeParse(observers);
     if (!parsed.success) {
-      return memberInvalid({
-        piece,
+      return createMemberFailure({
+        pieceRoot: mapPieceToRoot(piece),
         detail: parsed.error.message,
         members: observers,
         contract: "observers",
@@ -268,7 +294,10 @@ const beginFile = (request: {
       value: { piece, completion: { kind: "syntax", observers: parsed.data } },
     };
   } catch (thrown) {
-    return pieceInvalid({ piece, detail: thrownDetail({ thrown }) });
+    return createPieceInvalidFailure({
+      pieceRoot: mapPieceToRoot(piece),
+      detail: thrownDetail({ thrown }),
+    });
   }
 };
 
@@ -323,7 +352,10 @@ const observeSource = (request: {
       try {
         invoke(source);
       } catch (thrown) {
-        failure = pieceInvalid({ piece: source.piece, detail: thrownDetail({ thrown }) }).error;
+        failure = createPieceInvalidFailure({
+          pieceRoot: mapPieceToRoot(source.piece),
+          detail: thrownDetail({ thrown }),
+        }).error;
       }
     });
   };
@@ -365,8 +397,8 @@ const attributedHits = (request: {
       (hit) => !request.piece.bindings.some((binding) => hit.check === binding.address),
     )
   ) {
-    return pieceInvalid({
-      piece: request.piece,
+    return createPieceInvalidFailure({
+      pieceRoot: mapPieceToRoot(request.piece),
       detail: "the piece emitted a hit for a binding outside its selected bindings",
     });
   }
@@ -382,10 +414,16 @@ const finishFile = (request: {
   try {
     const parsed = pieceHitsSchema.safeParse(request.active.completion.observers.readHits());
     if (!parsed.success)
-      return pieceInvalid({ piece: request.active.piece, detail: parsed.error.message });
+      return createPieceInvalidFailure({
+        pieceRoot: mapPieceToRoot(request.active.piece),
+        detail: parsed.error.message,
+      });
     return attributedHits({ piece: request.active.piece, hits: parsed.data });
   } catch (thrown) {
-    return pieceInvalid({ piece: request.active.piece, detail: thrownDetail({ thrown }) });
+    return createPieceInvalidFailure({
+      pieceRoot: mapPieceToRoot(request.active.piece),
+      detail: thrownDetail({ thrown }),
+    });
   }
 };
 
@@ -395,12 +433,15 @@ const completedFile = (request: {
   readonly inapplicable: readonly CheckAddressText[];
   readonly nativeExceptions: readonly WalkerDirectiveException[];
 }): ObserveWalkerFileResult => {
-  const finished = collect({ outcomes: request.active.map((active) => finishFile({ active })) });
+  const finished = mapOutcomesToGathered({
+    outcomes: request.active.map((active) => finishFile({ active })),
+    aside: [],
+  });
   if (finished.outcome === "failed") return finished;
   return {
     outcome: "ok",
     value: {
-      hits: finished.value.flatMap((hits) =>
+      hits: finished.value.values.flatMap((hits) =>
         hits.map((hit) => ({ ...hit, file: request.file.file })),
       ),
       nativeExceptions: request.nativeExceptions,
@@ -433,38 +474,25 @@ const classifyPreparedPieces = (pieces: readonly FilePiece[]) => {
   };
 };
 
-export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWalkerFileResult => {
-  const cache = cachedFile(request);
-  const file = cache.file;
-  const prepared = collect({
-    outcomes: request.pieces.map((piece) => prepareFile({ piece, file })),
-  });
-  if (prepared.outcome === "failed") return prepared;
-  const readFailure = cache.failure();
-  if (readFailure !== undefined) return { outcome: "failed", error: readFailure };
-  const { applicable, inapplicable } = classifyPreparedPieces(prepared.value);
-  if (!applicable.some((selected) => selected.check.kind !== "complete")) {
-    return completedFile({
-      file,
-      active: applicable.flatMap((selected) =>
-        selected.check.kind === "complete"
-          ? [{ piece: selected.piece, completion: selected.check }]
-          : [],
-      ),
-      nativeExceptions: [],
-      inapplicable,
-    });
-  }
-  const parsed = parsedSource({ file, parse: request.parse });
-  if (parsed.outcome === "failed") return parsed;
-  const readCodeLines = createCodeLinesReader({ tree: parsed.value, parse: request.parse });
-  const active = collect({
-    outcomes: applicable.map((selected) =>
-      beginFile({ selected, tree: parsed.value, readCodeLines }),
+const observeParsedFile = (request: {
+  readonly file: WalkerFile;
+  readonly parse: TypeScriptParsePort;
+  readonly escapes: readonly DirectiveEscape[];
+  readonly tree: SyntaxTree;
+  readonly applicable: readonly FilePiece[];
+  readonly inapplicable: readonly CheckAddressText[];
+  readonly aside: readonly PieceOnOldNames[];
+}): ObserveWalkerFileResult => {
+  const readCodeLines = createCodeLinesReader({ tree: request.tree, parse: request.parse });
+  const active = mapOutcomesToGathered({
+    outcomes: request.applicable.map((selected) =>
+      beginFile({ selected, tree: request.tree, readCodeLines }),
     ),
+    aside: request.aside,
   });
   if (active.outcome === "failed") return active;
-  const sources = active.value.flatMap((selected) =>
+  const { values, aside } = active.value;
+  const sources = values.flatMap((selected) =>
     selected.completion.kind === "syntax"
       ? [{ piece: selected.piece, observers: selected.completion.observers }]
       : [],
@@ -472,22 +500,68 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
   const observed: Outcome<readonly CommentRange[]> =
     sources.length === 0
       ? { outcome: "ok", value: [] }
-      : observeSource({ tree: parsed.value, file, parse: request.parse, sources });
-  if (observed.outcome === "failed") return observed;
-  return completedFile({
-    file,
-    active: active.value,
-    inapplicable,
-    nativeExceptions: directiveEscapesIn({
-      sourceFile: parsed.value,
-      syntaxApi: request.parse.syntaxApi,
-      file: file.file,
-      comments: observed.value,
-      escapes: escapesOf({
-        escapes: request.escapes,
-        checks: syntaxChecksOf({ active: active.value }),
+      : observeSource({ tree: request.tree, file: request.file, parse: request.parse, sources });
+  if (observed.outcome === "failed") return createAsideFailure({ aside, failure: observed.error });
+  return mapAsideToObserved({
+    aside,
+    observed: completedFile({
+      file: request.file,
+      active: values,
+      inapplicable: request.inapplicable,
+      nativeExceptions: directiveEscapesIn({
+        sourceFile: request.tree,
+        syntaxApi: request.parse.syntaxApi,
+        file: request.file.file,
+        comments: observed.value,
+        escapes: escapesOf({
+          escapes: request.escapes,
+          checks: syntaxChecksOf({ active: values }),
+        }),
+        anchorAt: ({ position }) => anchorAt({ tree: request.tree, position }),
       }),
-      anchorAt: ({ position }) => anchorAt({ tree: parsed.value, position }),
     }),
+  });
+};
+
+export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWalkerFileResult => {
+  const cache = cachedFile(request);
+  const file = cache.file;
+  const prepared = mapOutcomesToGathered({
+    outcomes: request.pieces.map((piece) => prepareFile({ piece, file })),
+    aside: [],
+  });
+  if (prepared.outcome === "failed") return prepared;
+  const readFailure = cache.failure();
+  if (readFailure !== undefined) {
+    return createAsideFailure({ aside: prepared.value.aside, failure: readFailure });
+  }
+  const { applicable, inapplicable } = classifyPreparedPieces(prepared.value.values);
+  if (!applicable.some((selected) => selected.check.kind !== "complete")) {
+    return mapAsideToObserved({
+      aside: prepared.value.aside,
+      observed: completedFile({
+        file,
+        active: applicable.flatMap((selected) =>
+          selected.check.kind === "complete"
+            ? [{ piece: selected.piece, completion: selected.check }]
+            : [],
+        ),
+        nativeExceptions: [],
+        inapplicable,
+      }),
+    });
+  }
+  const parsed = parsedSource({ file, parse: request.parse });
+  if (parsed.outcome === "failed") {
+    return createAsideFailure({ aside: prepared.value.aside, failure: parsed.error });
+  }
+  return observeParsedFile({
+    file,
+    parse: request.parse,
+    escapes: request.escapes,
+    tree: parsed.value,
+    applicable,
+    inapplicable,
+    aside: prepared.value.aside,
   });
 };

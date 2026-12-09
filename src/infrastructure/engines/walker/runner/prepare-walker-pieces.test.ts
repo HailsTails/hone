@@ -12,6 +12,7 @@ import { textsDisk } from "./pieces/walker-disk.ts";
 import type { PreparedWalkerCheck, WalkerPiece, WalkerRepository } from "./pieces/walker-piece.ts";
 import {
   createConventionsByReaders,
+  mapPieceToRoot,
   type MapBindingsToConventions,
   prepareWalkerPieces,
 } from "./prepare-walker-pieces.ts";
@@ -435,8 +436,7 @@ describe("prepareWalkerPieces", () => {
     assert(loadedParsePort.outcome === "ok");
     const load = vi
       .fn<ModuleLoaderPort["load"]>()
-      .mockResolvedValueOnce({ outcome: "ok", value: { check: { prepare: () => ({}) } } })
-      .mockResolvedValueOnce({ outcome: "ok", value: { check: { prepare: () => ({}) } } });
+      .mockResolvedValue({ outcome: "ok", value: { check: { prepare: () => ({}) } } });
 
     const preparation = await prepareWalkerPieces({
       selected: [
@@ -638,5 +638,33 @@ describe("createConventionsByReaders", () => {
     });
 
     expect(pieceConventions).toEqual({});
+  });
+});
+
+describe("mapPieceToRoot", () => {
+  it("is the piece root of the piece's first binding", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const piece = {
+      modulePath: FIRST_MODULE,
+      bindings: [{ ...FIRST_CLAUSE, pieceRoot: "/team/no-let", edition: firstEdition.value }],
+      check: { createFileCheck: vi.fn(), readHits: vi.fn() },
+    };
+
+    const pieceRoot = mapPieceToRoot(piece);
+
+    expect(pieceRoot).toBe("/team/no-let");
+  });
+
+  it("is the module path of a piece with no binding", () => {
+    const piece = {
+      modulePath: FIRST_MODULE,
+      bindings: [],
+      check: { createFileCheck: vi.fn(), readHits: vi.fn() },
+    };
+
+    const pieceRoot = mapPieceToRoot(piece);
+
+    expect(pieceRoot).toBe(FIRST_MODULE);
   });
 });

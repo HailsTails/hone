@@ -28,11 +28,16 @@ import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import {
   createConventionsByReaders,
   type MapBindingsToConventions,
+  mapPieceToRoot,
   type PreparedWalkerPiece,
   prepareWalkerPieces,
   type SelectedWalkerBinding,
 } from "./prepare-walker-pieces.ts";
 import type { TypeScriptParsePort } from "./toolchain/typescript-parse.ts";
+import {
+  createPieceInvalidFailure,
+  createPiecesOnOldNamesFailure,
+} from "./walker-piece-failure.ts";
 
 type Outcome<Value> = Result<Value, RunnerFailure>;
 
@@ -58,14 +63,6 @@ type SettledBindings = {
 
 const finishedHitsSchema = runnerResultSchema({ value: z.array(checkHitSchema).readonly() });
 
-const pieceInvalid = (request: {
-  readonly pieceRoot: string;
-  readonly detail: string;
-}): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
-  outcome: "failed",
-  error: { kind: "piece-invalid", pieceRoot: request.pieceRoot, detail: request.detail },
-});
-
 const thrownDetail = (request: { readonly thrown: unknown }): string =>
   request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
 
@@ -75,7 +72,10 @@ const settledBinding = (request: {
 }): Outcome<readonly SettledBindings[]> => {
   const settings = walkerPieceSettingsSchema.safeParse(request.binding.settings);
   if (!settings.success) {
-    return pieceInvalid({ pieceRoot: request.binding.pieceRoot, detail: settings.error.message });
+    return createPieceInvalidFailure({
+      pieceRoot: request.binding.pieceRoot,
+      detail: settings.error.message,
+    });
   }
   return {
     outcome: "ok",
@@ -191,13 +191,14 @@ const observedReport = (request: {
 const finishedPiece = (request: {
   readonly piece: PreparedWalkerPiece;
 }): Outcome<readonly CheckHit[]> => {
-  const pieceRoot = request.piece.bindings[0]?.pieceRoot ?? request.piece.modulePath;
+  const pieceRoot = mapPieceToRoot(request.piece);
   try {
     const parsed = finishedHitsSchema.safeParse(request.piece.check.readHits());
-    if (!parsed.success) return pieceInvalid({ pieceRoot, detail: parsed.error.message });
+    if (!parsed.success)
+      return createPieceInvalidFailure({ pieceRoot, detail: parsed.error.message });
     return parsed.data;
   } catch (thrown) {
-    return pieceInvalid({ pieceRoot, detail: thrownDetail({ thrown }) });
+    return createPieceInvalidFailure({ pieceRoot, detail: thrownDetail({ thrown }) });
   }
 };
 
@@ -211,8 +212,14 @@ const walkedReport = (request: {
   request.files.some((file) => {
     const fileReport = observedReport({ ...request, file });
     observed.push(fileReport);
-    return fileReport.outcome === "failed";
+    return fileReport.outcome === "failed" && fileReport.error.kind !== "pieces-on-old-names";
   });
+  const pieces = observed.flatMap((fileReport) =>
+    fileReport.outcome === "failed" && fileReport.error.kind === "pieces-on-old-names"
+      ? fileReport.error.pieces
+      : [],
+  );
+  if (pieces.length > 0) return createPiecesOnOldNamesFailure({ pieces });
   const fromFiles = gatheredOutcomes({ outcomes: observed });
   if (fromFiles.outcome === "failed") return fromFiles;
   const finished = gatheredOutcomes({
