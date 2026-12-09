@@ -9,7 +9,20 @@ import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-pa
 type SyntaxRequest = { readonly syntaxApi: SyntaxApi; readonly node: SyntaxNode };
 
 const GLOBAL_PATCH_EDITION: WrittenEdition = "2";
+const JEST_MODULE_MOCK_EDITION: WrittenEdition = "3";
 const VITEST_GLOBAL_STUBS = new Set(["stubGlobal", "stubEnv"]);
+const JEST_MODULE_MOCKS = new Set(["mock", "doMock", "unstable_mockModule"]);
+
+const mapNodeToJestModuleMock = ({ syntaxApi, node }: SyntaxRequest): SyntaxNode | undefined => {
+  if (!syntaxApi.isCallExpression(node)) return undefined;
+  const callee = node.expression;
+  return syntaxApi.isPropertyAccessExpression(callee) &&
+    JEST_MODULE_MOCKS.has(callee.name.text) &&
+    syntaxApi.isIdentifier(callee.expression) &&
+    callee.expression.text === "jest"
+    ? node
+    : undefined;
+};
 
 const memberOf = ({
   syntaxApi,
@@ -88,21 +101,31 @@ export const check: WalkerPiece = {
           ({ edition }) =>
             mapEditionToReach({ edition, introducedIn: GLOBAL_PATCH_EDITION }) === "reached",
         );
+        const jestModuleMockBindings = bindings.filter(
+          ({ edition }) =>
+            mapEditionToReach({ edition, introducedIn: JEST_MODULE_MOCK_EDITION }) === "reached",
+        );
         return {
           outcome: "ok",
           value: {
             kind: "syntax",
             createObservers: ({ sourceFile, createAnchor }) => {
               const hits: PieceHit[] = [];
+              const selectBindings = (node: SyntaxNode) => {
+                const request = { syntaxApi, node };
+                if (mapNodeToModuleMock(request) !== undefined) return bindings;
+                if (
+                  jestModuleMockBindings.length > 0 &&
+                  mapNodeToJestModuleMock(request) !== undefined
+                )
+                  return jestModuleMockBindings;
+                if (globalPatchBindings.length > 0 && globalPatchOf(request) !== undefined)
+                  return globalPatchBindings;
+                return [];
+              };
               return {
                 readNode: ({ node }) => {
-                  const findingBindings =
-                    mapNodeToModuleMock({ syntaxApi, node }) !== undefined
-                      ? bindings
-                      : globalPatchBindings.length > 0 &&
-                          globalPatchOf({ syntaxApi, node }) !== undefined
-                        ? globalPatchBindings
-                        : [];
+                  const findingBindings = selectBindings(node);
                   if (findingBindings.length === 0) return;
                   const position = node.getStart(sourceFile);
                   const anchor = createAnchor({ position });

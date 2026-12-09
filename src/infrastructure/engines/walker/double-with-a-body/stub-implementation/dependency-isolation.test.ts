@@ -4,9 +4,11 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
+import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
+import type { SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -320,3 +322,77 @@ describe("the repository's declared test files", () => {
     expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });
+
+it.each<{
+  readonly edition: WrittenEdition;
+  readonly hits: readonly { readonly anchor: Pick<Anchor, "line"> }[];
+}>([
+  {
+    edition: "1",
+    hits: [{ anchor: { line: 1 } }, { anchor: { line: 3 } }, { anchor: { line: 4 } }],
+  },
+  {
+    edition: "2",
+    hits: [
+      { anchor: { line: 1 } },
+      { anchor: { line: 2 } },
+      { anchor: { line: 3 } },
+      { anchor: { line: 4 } },
+    ],
+  },
+])(
+  "uses edition $edition to decide which stub implementations are findings",
+  ({ edition, hits }) => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const selectedEdition = createEdition(edition);
+    assert(selectedEdition.outcome === "ok");
+    assert(parsed.outcome === "ok");
+    const { syntaxApi } = parsed.value;
+    const source = `vi.fn(() => 1);
+jest.fn(() => 2);
+jest.fn().mockImplementation(() => 3);
+jest.spyOn(clock, 'now').mockImplementation(() => 4);
+jest.fn().mockReturnValue(5);`;
+    const prepared = check.createCheck({
+      bindings: [{ ...CLAUSE, edition: selectedEdition.value }],
+      repository: {
+        files: [file.value],
+        readPresence: () => "present",
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+      },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({
+      file: file.value,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+    const observers = selected.value.createObservers({
+      sourceFile: tree,
+      createAnchor: ({ position }) => {
+        const { line, character } = tree.getLineAndCharacterOfPosition(position);
+        return { line: line + 1, column: character };
+      },
+    });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
+    const read = (node: SyntaxNode): void => {
+      readNode({ node });
+      node.forEachChild(read);
+    };
+
+    read(tree);
+    const findings = observers.readHits();
+
+    expect(findings).toMatchObject(hits);
+  },
+);

@@ -4,10 +4,12 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
+import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
+import type { SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -446,4 +448,69 @@ describe("the repository's declared test files", () => {
 
     expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
   });
+});
+
+it.each<{
+  readonly edition: WrittenEdition;
+  readonly hits: readonly { readonly anchor: Pick<Anchor, "line"> }[];
+}>([
+  { edition: "1", hits: [{ anchor: { line: 1 } }] },
+  { edition: "2", hits: [{ anchor: { line: 1 } }] },
+  {
+    edition: "3",
+    hits: [
+      { anchor: { line: 1 } },
+      { anchor: { line: 2 } },
+      { anchor: { line: 3 } },
+      { anchor: { line: 4 } },
+    ],
+  },
+])("uses edition $edition to decide which module calls are findings", ({ edition, hits }) => {
+  const file = createRepoPath(FILE);
+  assert(file.outcome === "ok");
+  const selectedEdition = createEdition(edition);
+  assert(selectedEdition.outcome === "ok");
+  assert(parsed.outcome === "ok");
+  const { syntaxApi } = parsed.value;
+  const source = `vi.mock('./store');
+jest.mock('./store');
+jest.doMock('./store');
+jest.unstable_mockModule('./store', () => ({}));
+jest.spyOn(globalThis, 'fetch').mockImplementation(() => response);`;
+  const prepared = check.createCheck({
+    bindings: [{ ...BINDING, edition: selectedEdition.value }],
+    repository: {
+      files: [file.value],
+      readPresence: () => "present",
+      disk: EMPTY_DISK,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    },
+    syntaxApi,
+  });
+  assert(prepared.outcome === "ok");
+  const selected = prepared.value.createFileCheck({
+    file: file.value,
+    readText: () => ({ outcome: "ok", value: source }),
+  });
+  assert(selected.outcome === "ok");
+  assert(selected.value.kind === "syntax");
+  const tree = syntaxApi.createSourceFile(FILE, source, syntaxApi.ScriptTarget.Latest, true);
+  const observers = selected.value.createObservers({
+    sourceFile: tree,
+    createAnchor: ({ position }) => {
+      const { line, character } = tree.getLineAndCharacterOfPosition(position);
+      return { line: line + 1, column: character };
+    },
+  });
+  const { readNode } = observers;
+  assert.isDefined(readNode);
+  const read = (node: SyntaxNode): void => {
+    readNode({ node });
+    node.forEachChild(read);
+  };
+
+  read(tree);
+  const findings = observers.readHits();
+
+  expect(findings).toMatchObject(hits);
 });
