@@ -12,7 +12,10 @@ describe("ADOPTION_FILE_PATHSPECS", () => {
       ":(glob)**/hone.oxlint.json",
       ":(glob)**/hone.eslint.mjs",
       ":(glob)**/hone.eslint.d.mts",
+      ":(glob)**/hone.eslint.checks.mjs",
+      ":(glob)**/hone.eslint.checks.d.mts",
       ":(glob)**/hone.eslint.ts",
+      ":(glob)**/hone.eslint.checks.ts",
     ]);
   });
 });

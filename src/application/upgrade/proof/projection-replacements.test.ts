@@ -43,21 +43,24 @@ const SLICE_VERSION_TWO: PlannedRepoFile = {
 
 describe("replacementsOf", () => {
   it("rewrites the config of the root projection to import the version 2 root projection", () => {
-    expect(
-      replacementsOf({ projections: [ROOT_VERSION_ONE], projected: [ROOT_VERSION_TWO] }),
-    ).toEqual({
+    const replacements = replacementsOf({
+      projections: [ROOT_VERSION_ONE],
+      projected: [ROOT_VERSION_TWO],
+    });
+
+    expect(replacements).toEqual({
       outcome: "ok",
       value: [{ file: "eslint.config.mjs", text: importing("./hone.eslint.mjs") }],
     });
   });
 
   it("rewrites each slice's config to import the version 2 projection in the folder of that config", () => {
-    expect(
-      replacementsOf({
-        projections: [ROOT_VERSION_ONE, SLICE_VERSION_ONE],
-        projected: [ROOT_VERSION_TWO, SLICE_VERSION_TWO],
-      }),
-    ).toEqual({
+    const replacements = replacementsOf({
+      projections: [ROOT_VERSION_ONE, SLICE_VERSION_ONE],
+      projected: [ROOT_VERSION_TWO, SLICE_VERSION_TWO],
+    });
+
+    expect(replacements).toEqual({
       outcome: "ok",
       value: [
         { file: "eslint.config.mjs", text: importing("./hone.eslint.mjs") },
@@ -76,9 +79,13 @@ describe("replacementsOf", () => {
         },
       ],
     };
-    expect(
-      replacementsOf({ projections: [importedFromAbove], projected: [ROOT_VERSION_TWO] }),
-    ).toEqual({
+
+    const replacements = replacementsOf({
+      projections: [importedFromAbove],
+      projected: [ROOT_VERSION_TWO],
+    });
+
+    expect(replacements).toEqual({
       outcome: "ok",
       value: [{ file: "packages/a/eslint.config.mjs", text: importing("../../hone.eslint.mjs") }],
     });
@@ -92,15 +99,16 @@ import slice from "./packages/a/disciplines.eslint.mjs";
 export default [...slice, ...root];
 `,
     };
-    expect(
-      replacementsOf({
-        projections: [
-          { ...ROOT_VERSION_ONE, teamConfigs: [rootConfig] },
-          { ...SLICE_VERSION_ONE, teamConfigs: [rootConfig] },
-        ],
-        projected: [ROOT_VERSION_TWO, SLICE_VERSION_TWO],
-      }),
-    ).toEqual({
+
+    const replacements = replacementsOf({
+      projections: [
+        { ...ROOT_VERSION_ONE, teamConfigs: [rootConfig] },
+        { ...SLICE_VERSION_ONE, teamConfigs: [rootConfig] },
+      ],
+      projected: [ROOT_VERSION_TWO, SLICE_VERSION_TWO],
+    });
+
+    expect(replacements).toEqual({
       outcome: "ok",
       value: [
         {
@@ -123,21 +131,22 @@ export default [...slice, ...root];
       file: repoPathOf("packages/a/eslint.config.mjs"),
       text: PACKAGE_CONFIG_OVER_VERSION_ONE,
     };
-    expect(
-      replacementsOf({
-        projections: [
-          {
-            projection: repoPathOf("disciplines.eslint.mjs"),
-            teamConfigs: [rootConfig, packageConfig],
-          },
-          {
-            projection: repoPathOf("packages/a/disciplines.eslint.mjs"),
-            teamConfigs: [packageConfig],
-          },
-        ],
-        projected: [ROOT_VERSION_TWO, SLICE_VERSION_TWO],
-      }),
-    ).toEqual({
+
+    const replacements = replacementsOf({
+      projections: [
+        {
+          projection: repoPathOf("disciplines.eslint.mjs"),
+          teamConfigs: [rootConfig, packageConfig],
+        },
+        {
+          projection: repoPathOf("packages/a/disciplines.eslint.mjs"),
+          teamConfigs: [packageConfig],
+        },
+      ],
+      projected: [ROOT_VERSION_TWO, SLICE_VERSION_TWO],
+    });
+
+    expect(replacements).toEqual({
       outcome: "ok",
       value: [
         { file: "eslint.config.mjs", text: importing("./hone.eslint.mjs") },
@@ -147,7 +156,9 @@ export default [...slice, ...root];
   });
 
   it("replaces nothing when version 1 wrote no projection and version 2 projects none", () => {
-    expect(replacementsOf({ projections: [], projected: [] })).toEqual({
+    const replacements = replacementsOf({ projections: [], projected: [] });
+
+    expect(replacements).toEqual({
       outcome: "ok",
       value: [],
     });
@@ -184,12 +195,12 @@ export default [...slice, ...root];
   });
 
   it("refuses a version 1 projection whose config has no version 2 projection in its folder", () => {
-    expect(
-      replacementsOf({
-        projections: [ROOT_VERSION_ONE, SLICE_VERSION_ONE],
-        projected: [ROOT_VERSION_TWO],
-      }),
-    ).toEqual({
+    const replacements = replacementsOf({
+      projections: [ROOT_VERSION_ONE, SLICE_VERSION_ONE],
+      projected: [ROOT_VERSION_TWO],
+    });
+
+    expect(replacements).toEqual({
       outcome: "failed",
       error: {
         kind: "projections-unpaired",
@@ -204,12 +215,12 @@ export default [...slice, ...root];
   });
 
   it("refuses a version 2 projection that no version 1 projection stands behind", () => {
-    expect(
-      replacementsOf({
-        projections: [ROOT_VERSION_ONE],
-        projected: [ROOT_VERSION_TWO, SLICE_VERSION_TWO],
-      }),
-    ).toEqual({
+    const replacements = replacementsOf({
+      projections: [ROOT_VERSION_ONE],
+      projected: [ROOT_VERSION_TWO, SLICE_VERSION_TWO],
+    });
+
+    expect(replacements).toEqual({
       outcome: "failed",
       error: {
         kind: "projections-unpaired",
@@ -222,8 +233,52 @@ export default [...slice, ...root];
     });
   });
 
+  it("pairs a folder's version 1 projection with the version 2 projection by its name, whatever module is listed before it in that folder", () => {
+    const checksModule: PlannedRepoFile = {
+      file: repoPathOf("hone.eslint.checks.mjs"),
+      text: "checks module",
+    };
+
+    const replacements = replacementsOf({
+      projections: [ROOT_VERSION_ONE],
+      projected: [checksModule, ROOT_VERSION_TWO],
+    });
+
+    expect(replacements).toEqual({
+      outcome: "ok",
+      value: [{ file: "eslint.config.mjs", text: importing("./hone.eslint.mjs") }],
+    });
+  });
+
+  it("refuses a version 1 projection whose folder holds only the checks module", () => {
+    const checksModule: PlannedRepoFile = {
+      file: repoPathOf("hone.eslint.checks.mjs"),
+      text: "checks module",
+    };
+
+    const replacements = replacementsOf({
+      projections: [ROOT_VERSION_ONE],
+      projected: [checksModule],
+    });
+
+    expect(replacements).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "projections-unpaired",
+        refusal: {
+          kind: "version-one-projection-unpaired",
+          projection: "disciplines.eslint.mjs",
+          config: "eslint.config.mjs",
+          folder: "",
+        },
+      },
+    });
+  });
+
   it("refuses a version 2 projection when version 1 wrote none", () => {
-    expect(replacementsOf({ projections: [], projected: [ROOT_VERSION_TWO] })).toEqual({
+    const replacements = replacementsOf({ projections: [], projected: [ROOT_VERSION_TWO] });
+
+    expect(replacements).toEqual({
       outcome: "failed",
       error: {
         kind: "projections-unpaired",
@@ -242,7 +297,10 @@ export default [...slice, ...root];
         },
       ],
     };
-    expect(replacementsOf({ projections: [named], projected: [ROOT_VERSION_TWO] })).toEqual({
+
+    const replacements = replacementsOf({ projections: [named], projected: [ROOT_VERSION_TWO] });
+
+    expect(replacements).toEqual({
       outcome: "failed",
       error: {
         kind: "config-import-refused",

@@ -23,11 +23,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/projection-replacements.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/record-answers/answering-oracle.test.ts",
       "findings": 4
     },

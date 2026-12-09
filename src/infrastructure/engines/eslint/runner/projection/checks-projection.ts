@@ -46,14 +46,14 @@ type AnsweredGroup = { readonly reaches: readonly string[]; readonly files: read
 
 type RuleEntry = { readonly ruleId: string; readonly entry: string };
 
-export const mapChecksProjectionOutputsToTypedFile = (request: {
+export const mapChecksProjectionOutputsToTypedFiles = (request: {
   readonly outputs: ChecksProjectionOutputs;
-}): RepoPath => {
+}): readonly RepoPath[] => {
   switch (request.outputs.kind) {
     case "mjs":
-      return request.outputs.declaration;
+      return [request.outputs.declaration, request.outputs.checksDeclaration];
     case "ts":
-      return request.outputs.configuration;
+      return [request.outputs.configuration, request.outputs.checks];
   }
 };
 
@@ -89,7 +89,7 @@ const codeUnitOrder = (request: { readonly left: string; readonly right: string 
   return request.left > request.right ? 1 : 0;
 };
 
-const checksBlock = (request: {
+const createChecksBlock = (request: {
   readonly kind: ProjectionKind;
   readonly checks: readonly ProjectedCheck[];
   readonly plugins: readonly PluginText[];
@@ -97,10 +97,12 @@ const checksBlock = (request: {
   const entries = request.plugins.map(
     ({ namespace, text }) => `${quoted({ text: namespace })}: ${text.plugin}`,
   );
-  const typedFile = mapChecksProjectionOutputsToTypedFile({
+  const typedFiles = mapChecksProjectionOutputsToTypedFiles({
     outputs: createChecksProjectionOutputs({ kind: request.kind }),
-  });
-  return `{ name: ${quoted({ text: CHECKS_BLOCK })}, files: [${quoted({ text: SOURCE_FILES })}], ignores: [${quoted({ text: typedFile })}], plugins: { ${[CHECKS_PLUGIN_NAMESPACE, ...entries].join(LIST_SEPARATOR)} }, rules: ${rulesText({ rules: enabledRules(request) })} }`;
+  })
+    .map((file) => quoted({ text: file }))
+    .join(LIST_SEPARATOR);
+  return `{ name: ${quoted({ text: CHECKS_BLOCK })}, files: [${quoted({ text: SOURCE_FILES })}], ignores: [${typedFiles}], plugins: { ${[CHECKS_PLUGIN_NAMESPACE, ...entries].join(LIST_SEPARATOR)} }, rules: ${rulesText({ rules: enabledRules(request) })} }`;
 };
 
 const reachOfAnswer = (request: { readonly answer: AnsweredFile }): string =>
@@ -161,26 +163,30 @@ const answeredBlock = (request: {
   return `{ name: ${quoted({ text: `${ANSWERED_BLOCK}/${request.group.reaches.join(LIST_SEPARATOR)}` })}, files: [${files}], rules: ${rulesText({ rules: offRules })} }`;
 };
 
-const exportedProjectionText = (request: {
+const CHECKS_IMPORT_NAME = "checks";
+
+const PROJECTION_NAME = "projection";
+
+const createExportedListText = (request: {
   readonly kind: ProjectionKind;
-  readonly blocks: readonly string[];
+  readonly name: string;
+  readonly entries: readonly string[];
 }): string => {
-  const list = `[${request.blocks.join(",\n")}]`;
+  const list = `[${request.entries.join(",\n")}]`;
   switch (request.kind) {
     case "mjs":
       return `export default ${list};\n`;
     case "ts":
-      return `const projection: ${PROJECTION_TYPE_TEXT} = ${list};\nexport default projection;\n`;
+      return `const ${request.name}: ${PROJECTION_TYPE_TEXT} = ${list};\nexport default ${request.name};\n`;
   }
 };
 
-export const checksProjectionText = (request: {
+export const createChecksModuleText = (request: {
   readonly kind: ProjectionKind;
   readonly pluginImport: string;
   readonly namespacePluginImport: string;
   readonly plugins?: readonly ProjectedPlugin[];
   readonly checks: readonly ProjectedCheck[];
-  readonly answered: readonly AnsweredFile[];
 }): string => {
   const plugins = (request.plugins ?? []).map(({ namespace, specifiers, rules }, index) => ({
     namespace,
@@ -193,9 +199,19 @@ export const checksProjectionText = (request: {
     }),
   }));
   const imports = plugins.flatMap(({ text }) => text.imports.map((line) => `${line}\n`));
-  const blocks = [
-    checksBlock({ kind: request.kind, checks: request.checks, plugins }),
+  const block = createChecksBlock({ kind: request.kind, checks: request.checks, plugins });
+  return `import ${CHECKS_PLUGIN_NAMESPACE} from ${quoted({ text: request.pluginImport })};\n${imports.join("")}${createExportedListText({ kind: request.kind, name: CHECKS_IMPORT_NAME, entries: [block] })}`;
+};
+
+export const createChecksProjectionText = (request: {
+  readonly kind: ProjectionKind;
+  readonly checksImport: string;
+  readonly checks: readonly ProjectedCheck[];
+  readonly answered: readonly AnsweredFile[];
+}): string => {
+  const entries = [
+    `...${CHECKS_IMPORT_NAME}`,
     ...answeredGroupsOf(request).map((group) => answeredBlock({ group, checks: request.checks })),
   ];
-  return `import ${CHECKS_PLUGIN_NAMESPACE} from ${quoted({ text: request.pluginImport })};\n${imports.join("")}${exportedProjectionText({ kind: request.kind, blocks })}`;
+  return `import ${CHECKS_IMPORT_NAME} from ${quoted({ text: request.checksImport })};\n${createExportedListText({ kind: request.kind, name: PROJECTION_NAME, entries })}`;
 };

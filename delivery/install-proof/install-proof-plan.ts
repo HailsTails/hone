@@ -158,8 +158,12 @@ const WORKSPACE_PACKAGE_CONFIG_SETUP: ConsumerSetup = {
   ],
 };
 
-const ESLINT_PROJECTION = `import hone from "${TOOL_IDENTITY.packageName}/eslint-plugin";
-export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error", "hone/authored-class-or-this#static-members-only": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] } }];
+const ESLINT_CHECKS = `import hone from "${TOOL_IDENTITY.packageName}/eslint-plugin";
+export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error", "hone/authored-class-or-this#static-members-only": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] } }];
+`;
+
+const ESLINT_PROJECTION = `import checks from "./hone.eslint.checks.mjs";
+export default [...checks];
 `;
 
 const CLASS_SYMPTOM_LINE: ExpectedLine = {
@@ -193,16 +197,21 @@ const ESLINT_CONSUMER_ACTIONS: readonly ProofAction[] = [
       exitCode: 0,
       output: [
         { kind: "exact", text: "hone.eslint.mjs written" },
+        { kind: "exact", text: "hone.eslint.checks.mjs written" },
         { kind: "exact", text: "hone.eslint.d.mts written" },
+        { kind: "exact", text: "hone.eslint.checks.d.mts written" },
       ],
     },
   },
   { kind: "read", path: V2_PROJECTION, text: ESLINT_PROJECTION },
+  { kind: "read", path: "hone.eslint.checks.mjs", text: ESLINT_CHECKS },
   { kind: "commit", message: "project" },
   ESLINT_CHECK,
 ];
 
 const TYPESCRIPT_PROJECTION = "hone.eslint.ts";
+
+const TYPESCRIPT_CHECKS = "hone.eslint.checks.ts";
 
 const TYPESCRIPT_CONFIG_SETUP: ConsumerSetup = {
   replace: ["disciplines.json", "disciplines.eslint.mjs", "eslint.config.mjs"],
@@ -224,14 +233,25 @@ const TYPESCRIPT_CONFIG_SETUP: ConsumerSetup = {
   ],
 };
 
-const TYPESCRIPT_CONFIG_PROJECTION = `import hone from "${TOOL_IDENTITY.packageName}/eslint-plugin";
+const TYPESCRIPT_CONFIG_CHECKS = `import hone from "${TOOL_IDENTITY.packageName}/eslint-plugin";
+const checks: {
+  name: string;
+  files: string[];
+  ignores?: string[];
+  plugins?: Record<string, object>;
+  rules: Record<string, "error" | "off" | ["error", ...unknown[]]>;
+}[] = [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["${TYPESCRIPT_PROJECTION}", "${TYPESCRIPT_CHECKS}"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error", "hone/authored-class-or-this#static-members-only": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] } }];
+export default checks;
+`;
+
+const TYPESCRIPT_CONFIG_PROJECTION = `import checks from "./hone.eslint.checks.js";
 const projection: {
   name: string;
   files: string[];
   ignores?: string[];
   plugins?: Record<string, object>;
   rules: Record<string, "error" | "off" | ["error", ...unknown[]]>;
-}[] = [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["${TYPESCRIPT_PROJECTION}"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error", "hone/authored-class-or-this#static-members-only": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] } }];
+}[] = [...checks];
 export default projection;
 `;
 
@@ -240,10 +260,14 @@ const TYPESCRIPT_CONFIG_ACTIONS: readonly ProofAction[] = [
     kind: "project",
     expectation: {
       exitCode: 0,
-      output: [{ kind: "exact", text: `${TYPESCRIPT_PROJECTION} written` }],
+      output: [
+        { kind: "exact", text: `${TYPESCRIPT_PROJECTION} written` },
+        { kind: "exact", text: `${TYPESCRIPT_CHECKS} written` },
+      ],
     },
   },
   { kind: "read", path: TYPESCRIPT_PROJECTION, text: TYPESCRIPT_CONFIG_PROJECTION },
+  { kind: "read", path: TYPESCRIPT_CHECKS, text: TYPESCRIPT_CONFIG_CHECKS },
   { kind: "commit", message: "project" },
   ESLINT_CHECK,
 ];
@@ -321,7 +345,9 @@ const CLASS_KEYWORD_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
       exitCode: 0,
       output: [
         { kind: "exact", text: "hone.eslint.mjs written" },
+        { kind: "exact", text: "hone.eslint.checks.mjs written" },
         { kind: "exact", text: "hone.eslint.d.mts written" },
+        { kind: "exact", text: "hone.eslint.checks.d.mts written" },
       ],
     },
   },
@@ -354,11 +380,14 @@ const REUSING_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
       exitCode: 0,
       output: [
         { kind: "exact", text: "hone.eslint.mjs written" },
+        { kind: "exact", text: "hone.eslint.checks.mjs written" },
         { kind: "exact", text: "hone.eslint.d.mts written" },
+        { kind: "exact", text: "hone.eslint.checks.d.mts written" },
       ],
     },
   },
   { kind: "read", path: V2_PROJECTION, text: ESLINT_PROJECTION },
+  { kind: "read", path: "hone.eslint.checks.mjs", text: ESLINT_CHECKS },
   { kind: "commit", message: "project" },
   {
     kind: "check",
@@ -374,8 +403,8 @@ const REUSING_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
   },
 ];
 
-const WORKSPACE_SLICE = `import hone from "${TOOL_IDENTITY.packageName}/eslint-plugin";
-export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } },
+const WORKSPACE_SLICE = `import checks from "../../hone.eslint.checks.mjs";
+export default [...checks,
 { name: "hone/answered/authored-class-or-this#class-keyword", files: ["src/legacy.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
 `;
 
@@ -410,8 +439,10 @@ const WORKSPACE_ACTIONS: readonly ProofAction[] = [
       exitCode: 0,
       output: [
         { kind: "exact", text: "hone.eslint.mjs written" },
+        { kind: "exact", text: "hone.eslint.checks.mjs written" },
         { kind: "exact", text: "packages/web/hone.eslint.mjs written" },
         { kind: "exact", text: "hone.eslint.d.mts written" },
+        { kind: "exact", text: "hone.eslint.checks.d.mts written" },
         { kind: "exact", text: "packages/web/hone.eslint.d.mts written" },
       ],
     },
@@ -688,7 +719,9 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
         { kind: "exact", text: "wrote hone-records/acme/authorised-locations/scratch-file.json" },
         { kind: "exact", text: "wrote hone-records/acme/debt/scratch-file.json" },
         { kind: "exact", text: "wrote hone.eslint.mjs" },
+        { kind: "exact", text: "wrote hone.eslint.checks.mjs" },
         { kind: "exact", text: "wrote hone.eslint.d.mts" },
+        { kind: "exact", text: "wrote hone.eslint.checks.d.mts" },
         { kind: "exact", text: "wrote hone-records/acme/debt/direct-console.json" },
         { kind: "exact", text: "rewrote eslint.config.mjs" },
         { kind: "exact", text: "removed discipline-exceptions.json" },
@@ -765,7 +798,9 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
       exitCode: 0,
       output: [
         { kind: "exact", text: "hone.eslint.mjs unchanged" },
+        { kind: "exact", text: "hone.eslint.checks.mjs unchanged" },
         { kind: "exact", text: "hone.eslint.d.mts unchanged" },
+        { kind: "exact", text: "hone.eslint.checks.d.mts unchanged" },
       ],
     },
   },

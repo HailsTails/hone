@@ -4,7 +4,12 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
-import { answeredWithin, declarationPathOf, slicesOf } from "./checks-slices.ts";
+import {
+  answeredWithin,
+  declarationPathOf,
+  mapSliceToRootSpecifier,
+  slicesOf,
+} from "./checks-slices.ts";
 
 const TRACKED = [
   "eslint.config.mjs",
@@ -283,5 +288,35 @@ describe("answeredWithin", () => {
     });
 
     expect(answered).toEqual([{ ...CLASS_KEYWORD_ANSWER, file: "src/a.ts" }]);
+  });
+});
+
+describe("mapSliceToRootSpecifier", () => {
+  it("names a file at the repository root from the root slice's own folder", () => {
+    const configuration = createRepoPath("hone.eslint.mjs");
+    assert(configuration.outcome === "ok");
+
+    const specifier = mapSliceToRootSpecifier({
+      slice: { directory: undefined, file: configuration.value },
+      name: "hone.eslint.checks.mjs",
+    });
+
+    expect(specifier).toBe("./hone.eslint.checks.mjs");
+  });
+
+  it("climbs one folder for each folder of a package slice's directory", () => {
+    const paths = everyOk({
+      entries: ["packages/b/tools", "packages/b/tools/hone.eslint.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [directory, file] = paths.value;
+
+    const specifier = mapSliceToRootSpecifier({
+      slice: { directory, file },
+      name: "hone.eslint.checks.js",
+    });
+
+    expect(specifier).toBe("../../../hone.eslint.checks.js");
   });
 });

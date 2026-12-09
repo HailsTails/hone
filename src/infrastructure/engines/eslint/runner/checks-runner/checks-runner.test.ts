@@ -7,6 +7,7 @@ import type {
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
@@ -25,7 +26,10 @@ import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
-import { checksProjectionText } from "../projection/checks-projection.ts";
+import {
+  createChecksModuleText,
+  createChecksProjectionText,
+} from "../projection/checks-projection.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
 import type {
@@ -108,6 +112,8 @@ const NOTHING_FOUND = {
   unprojectedFolders: [],
   misnamedRuleIds: [],
 } as const;
+
+const CURRENT_WITH_NOTHING_FOUND = { ...NOTHING_FOUND, projection: "current", slices: [] };
 
 const CLASS_KEYWORD_ANSWER = {
   ruleSet: TOOL_RULE_SET,
@@ -213,10 +219,16 @@ const CLASS_PROJECTED = {
   options: [],
 };
 
-const CURRENT_PROJECTION_TEXT = checksProjectionText({
+const CHECKS_MODULE_TEXT = createChecksModuleText({
   kind: "mjs",
   pluginImport: "../../src/eslint-plugin.ts",
   namespacePluginImport: "../../src/namespace-plugin.ts",
+  checks: [CLASS_PROJECTED],
+});
+
+const CURRENT_PROJECTION_TEXT = createChecksProjectionText({
+  kind: "mjs",
+  checksImport: "./hone.eslint.checks.mjs",
   checks: [CLASS_PROJECTED],
   answered: [],
 });
@@ -270,6 +282,11 @@ const PROJECTION_NOT_WRITTEN: CurrentProjection = { presence: "absent" };
 
 const DECLARATION_PRESENT: CurrentProjection = { presence: "present", text: DECLARATION_TEXT };
 
+const CHECKS_FILES_AS_PROJECT_WRITES: readonly (readonly [RepoPath, CurrentProjection])[] = [
+  [repoPathOf("hone.eslint.checks.mjs"), { presence: "present", text: CHECKS_MODULE_TEXT }],
+  [repoPathOf("hone.eslint.checks.d.mts"), DECLARATION_PRESENT],
+];
+
 const createRootProjections = (request: {
   readonly paths: { readonly checksDeclaration: RepoPath; readonly checksProjection: RepoPath };
   readonly current: CurrentProjection;
@@ -277,6 +294,7 @@ const createRootProjections = (request: {
   new Map([
     [request.paths.checksProjection, request.current],
     [request.paths.checksDeclaration, DECLARATION_PRESENT],
+    ...CHECKS_FILES_AS_PROJECT_WRITES,
   ]);
 
 const projectionFilesHolding = (
@@ -481,25 +499,33 @@ describe("createProjectedRun, run against a projection whose status the caller h
   });
 });
 
+const TYPED_CHECKS_PRESENT: CurrentProjection = {
+  presence: "present",
+  text: 'import hone from "../../src/eslint-plugin.ts";\nconst checks: {\n  name: string;\n  files: string[];\n  ignores?: string[];\n  plugins?: Record<string, object>;\n  rules: Record<string, "error" | "off" | ["error", ...unknown[]]>;\n}[] = [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.ts", "hone.eslint.checks.ts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\nexport default checks;\n',
+};
+
 describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts projection kind", () => {
-  it("compares hone.eslint.ts alone, reports it current and lints the files it is given when it is what project would write", async () => {
+  it("compares hone.eslint.ts and the checks file it imports, reports them current and lints the files it is given when they are what project would write", async () => {
     const built = everyOk({
-      entries: ["kept.ts", "hone.eslint.ts"] as const,
+      entries: ["kept.ts", "hone.eslint.ts", "hone.eslint.checks.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const [kept, typedProjection] = built.value;
+    const [kept, typedProjection, typedChecks] = built.value;
     const paths = { kept, typedProjection };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const typedProjectionPresent: CurrentProjection = {
       presence: "present",
-      text: 'import hone from "../../src/eslint-plugin.ts";\nconst projection: {\n  name: string;\n  files: string[];\n  ignores?: string[];\n  plugins?: Record<string, object>;\n  rules: Record<string, "error" | "off" | ["error", ...unknown[]]>;\n}[] = [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.ts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\nexport default projection;\n',
+      text: 'import checks from "./hone.eslint.checks.js";\nconst projection: {\n  name: string;\n  files: string[];\n  ignores?: string[];\n  plugins?: Record<string, object>;\n  rules: Record<string, "error" | "off" | ["error", ...unknown[]]>;\n}[] = [...checks];\nexport default projection;\n',
     };
     const governance = lintingNothing();
     const currentOf = vi.fn<ProjectionFiles["currentOf"]>().mockReturnValue({
       outcome: "ok",
-      value: new Map([[paths.typedProjection, typedProjectionPresent]]),
+      value: new Map([
+        [paths.typedProjection, typedProjectionPresent],
+        [typedChecks, TYPED_CHECKS_PRESENT],
+      ]),
     });
     const runner = runnerOverQuery({
       currents: new Map(),
@@ -536,18 +562,18 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
           slices: [],
         },
       },
-      compared: [[{ files: ["hone.eslint.ts"] }]],
+      compared: [[{ files: ["hone.eslint.ts", "hone.eslint.checks.ts"] }]],
       linted: [[{ files: ["kept.ts"] }]],
     });
   });
 
   it("reports hone.eslint.ts out of date when it differs from what project would write", async () => {
     const built = everyOk({
-      entries: ["kept.ts", "hone.eslint.ts"] as const,
+      entries: ["kept.ts", "hone.eslint.ts", "hone.eslint.checks.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const [kept, typedProjection] = built.value;
+    const [kept, typedProjection, typedChecks] = built.value;
     const paths = { kept, typedProjection };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -555,6 +581,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
     const runner = runnerOverProjection({
       currents: new Map([
         [paths.typedProjection, { presence: "present", text: "export default [];\n" }],
+        [typedChecks, TYPED_CHECKS_PRESENT],
       ]),
       ruleState: CONFIGURED_ON,
       governance,
@@ -577,13 +604,13 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
     });
   });
 
-  it("reports hone.eslint.ts missing, and lints nothing, when only the mjs kind's files are written", async () => {
+  it("reports hone.eslint.ts and its checks file missing, and lints nothing, when only the mjs kind's files are written", async () => {
     const built = everyOk({
-      entries: ["hone.eslint.mjs", "kept.ts", "hone.eslint.ts"] as const,
+      entries: ["hone.eslint.mjs", "kept.ts", "hone.eslint.ts", "hone.eslint.checks.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const [checksProjection, kept, typedProjection] = built.value;
+    const [checksProjection, kept, typedProjection, typedChecks] = built.value;
     const paths = { checksProjection, kept, typedProjection };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -591,6 +618,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
     const runner = runnerOverProjection({
       currents: new Map([
         [paths.typedProjection, { presence: "absent" }],
+        [typedChecks, { presence: "absent" }],
         [paths.checksProjection, { presence: "present", text: "export default [];\n" }],
       ]),
       ruleState: CONFIGURED_ON,
@@ -610,7 +638,7 @@ describe("checksRunnerOver, reporting the state of hone.eslint.ts for the ts pro
           ...NOTHING_FOUND,
           projection: "missing",
           projectionFile: "hone.eslint.ts",
-          slices: [],
+          slices: [{ file: "hone.eslint.checks.ts", state: "missing" }],
         },
       },
       linted: [],
@@ -1109,16 +1137,23 @@ describe("checksRunnerOver, reporting the state of hone.eslint.mjs from the repo
 
 const ROOT_DECLARATION = { kind: "write", file: "hone.eslint.d.mts", text: DECLARATION_TEXT };
 
+const CHECKS_MODULE = { kind: "write", file: "hone.eslint.checks.mjs", text: CHECKS_MODULE_TEXT };
+
+const CHECKS_DECLARATION = {
+  kind: "write",
+  file: "hone.eslint.checks.d.mts",
+  text: DECLARATION_TEXT,
+};
+
 const PACKAGE_DECLARATION = {
   kind: "write",
   file: "packages/web/hone.eslint.d.mts",
   text: DECLARATION_TEXT,
 };
 
-const PACKAGE_PROJECTION_TEXT = checksProjectionText({
+const PACKAGE_PROJECTION_TEXT = createChecksProjectionText({
   kind: "mjs",
-  pluginImport: "../../../../src/eslint-plugin.ts",
-  namespacePluginImport: "../../../../src/namespace-plugin.ts",
+  checksImport: "../../hone.eslint.checks.mjs",
   checks: [CLASS_PROJECTED],
   answered: [],
 });
@@ -1151,6 +1186,7 @@ const createSliceProjections = (request: {
     [request.paths.packageSlice, request.web],
     [request.paths.checksDeclaration, DECLARATION_PRESENT],
     [request.paths.packageDeclaration, DECLARATION_PRESENT],
+    ...CHECKS_FILES_AS_PROJECT_WRITES,
   ]);
 
 const runOverSlices = (request: {
@@ -1965,6 +2001,8 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
         .fn<FileTextPort["exists"]>()
         .mockReturnValueOnce("absent")
         .mockReturnValueOnce("absent")
+        .mockReturnValueOnce("absent")
+        .mockReturnValueOnce("absent")
         .mockReturnValue("present"),
     };
     const request = {
@@ -1984,14 +2022,7 @@ describe("checksRunnerOver, over a repository holding a package eslint.config.*"
       fileText: present,
     }).run(request);
 
-    expect(outcome).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_FOUND,
-        projection: "current",
-        slices: [],
-      },
-    });
+    expect(outcome).toEqual({ outcome: "ok", value: CURRENT_WITH_NOTHING_FOUND });
   });
 
   it("names a folder unconfigured only when it is declared, not when a tracked eslint.config.* is merely absent from disk", async () => {
@@ -2223,6 +2254,7 @@ describe("checksRunnerOver, removing alternate projection files", () => {
       fileTextWithPresence(
         new Map([
           [path.join({ segments: [SCRATCH_REPO_ROOT, "hone.eslint.mjs"] }), "present"],
+          [path.join({ segments: [SCRATCH_REPO_ROOT, "hone.eslint.checks.mjs"] }), "present"],
           [
             path.join({ segments: [SCRATCH_REPO_ROOT, "packages/web/hone.eslint.d.mts"] }),
             "present",
@@ -2241,14 +2273,16 @@ describe("checksRunnerOver, removing alternate projection files", () => {
       outcome: "ok",
       value: [
         { kind: "write", file: "hone.eslint.ts", text: expect.any(String) },
+        { kind: "write", file: "hone.eslint.checks.ts", text: expect.any(String) },
         { kind: "write", file: "packages/web/hone.eslint.ts", text: expect.any(String) },
         { kind: "remove", file: "hone.eslint.mjs" },
+        { kind: "remove", file: "hone.eslint.checks.mjs" },
         { kind: "remove", file: "packages/web/hone.eslint.d.mts" },
       ],
     });
   });
 
-  it("reports an obsolete projection file even without the file in the run request", async () => {
+  it("reports obsolete projection files, the checks file among them, even without them in the run request", async () => {
     const built = everyOk({
       entries: ["hone.eslint.mjs", "hone.eslint.d.mts", "kept.ts"] as const,
       resolve: createRepoPath,
@@ -2263,7 +2297,10 @@ describe("checksRunnerOver, removing alternate projection files", () => {
       ruleState: CONFIGURED_ON,
       governance: lintingNothing(),
       fileText: fileTextWithPresence(
-        new Map([[path.join({ segments: [SCRATCH_REPO_ROOT, "hone.eslint.ts"] }), "present"]]),
+        new Map([
+          [path.join({ segments: [SCRATCH_REPO_ROOT, "hone.eslint.ts"] }), "present"],
+          [path.join({ segments: [SCRATCH_REPO_ROOT, "hone.eslint.checks.ts"] }), "present"],
+        ]),
       ),
     });
 
@@ -2276,7 +2313,10 @@ describe("checksRunnerOver, removing alternate projection files", () => {
       outcome: "ok",
       value: {
         projection: "current",
-        slices: [{ file: "hone.eslint.ts", state: "left-over" }],
+        slices: [
+          { file: "hone.eslint.ts", state: "left-over" },
+          { file: "hone.eslint.checks.ts", state: "left-over" },
+        ],
         ...NOTHING_FOUND,
       },
     });
@@ -2306,7 +2346,9 @@ describe("checksRunnerOver, giving the projection as project", () => {
         outcome: "ok",
         value: [
           { kind: "write", file: paths.checksProjection, text: CURRENT_PROJECTION_TEXT },
+          CHECKS_MODULE,
           ROOT_DECLARATION,
+          CHECKS_DECLARATION,
         ],
       },
       touched: [],
@@ -2385,15 +2427,16 @@ describe("checksRunnerOver, giving the projection as project", () => {
         {
           kind: "write",
           file: paths.checksProjection,
-          text: checksProjectionText({
+          text: createChecksProjectionText({
             kind: "mjs",
-            pluginImport: "../../src/eslint-plugin.ts",
-            namespacePluginImport: "../../src/namespace-plugin.ts",
+            checksImport: "./hone.eslint.checks.mjs",
             checks: [CLASS_PROJECTED],
             answered,
           }),
         },
+        CHECKS_MODULE,
         ROOT_DECLARATION,
+        CHECKS_DECLARATION,
       ],
     });
   });
@@ -2423,8 +2466,10 @@ describe("checksRunnerOver, giving the projection as project", () => {
       outcome: "ok",
       value: [
         { kind: "write", file: paths.checksProjection, text: CURRENT_PROJECTION_TEXT },
+        CHECKS_MODULE,
         { kind: "write", file: paths.packageSlice, text: PACKAGE_PROJECTION_TEXT },
         ROOT_DECLARATION,
+        CHECKS_DECLARATION,
         PACKAGE_DECLARATION,
       ],
     });
@@ -2464,26 +2509,26 @@ describe("checksRunnerOver, giving the projection as project", () => {
         {
           kind: "write",
           file: checksProjection,
-          text: checksProjectionText({
+          text: createChecksProjectionText({
             kind: "mjs",
-            pluginImport: "../../src/eslint-plugin.ts",
-            namespacePluginImport: "../../src/namespace-plugin.ts",
+            checksImport: "./hone.eslint.checks.mjs",
             checks: [CLASS_PROJECTED],
             answered,
           }),
         },
+        CHECKS_MODULE,
         {
           kind: "write",
           file: packageSlice,
-          text: checksProjectionText({
+          text: createChecksProjectionText({
             kind: "mjs",
-            pluginImport: "../../../../src/eslint-plugin.ts",
-            namespacePluginImport: "../../../../src/namespace-plugin.ts",
+            checksImport: "../../hone.eslint.checks.mjs",
             checks: [CLASS_PROJECTED],
             answered: rooted,
           }),
         },
         ROOT_DECLARATION,
+        CHECKS_DECLARATION,
         PACKAGE_DECLARATION,
       ],
     });
@@ -2514,14 +2559,16 @@ describe("checksRunnerOver, giving the projection as project", () => {
       outcome: "ok",
       value: [
         { kind: "write", file: paths.checksProjection, text: CURRENT_PROJECTION_TEXT },
+        CHECKS_MODULE,
         ROOT_DECLARATION,
+        CHECKS_DECLARATION,
       ],
     });
   });
 
-  it("gives a team namespace drawn from two modules the namespace plugin created from the rules of both", async () => {
+  it("gives a team namespace drawn from two modules, in the checks file, the namespace plugin created from the rules of both", async () => {
     const built = everyOk({
-      entries: ["hone.eslint.mjs", "kept.ts"] as const,
+      entries: ["hone.eslint.checks.mjs", "kept.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
@@ -2556,10 +2603,10 @@ describe("checksRunnerOver, giving the projection as project", () => {
 
     assert(outcome.outcome === "ok");
 
-    expect(outcome.value[0]).toEqual({
+    expect(outcome.value[1]).toEqual({
       kind: "write",
       file: paths.checksProjection,
-      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_create from "../../src/namespace-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": plugin0_create({ namespace: \"acme\", rules: { \"no-first\": plugin0_0.rules[\"no-first\"], \"no-second\": plugin0_1.rules[\"no-second\"] } }) }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
+      text: 'import hone from "../../src/eslint-plugin.ts";\nimport plugin0_create from "../../src/namespace-plugin.ts";\nimport plugin0_0 from "./rules/first/first.ts";\nimport plugin0_1 from "./rules/second/second.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone, "acme": plugin0_create({ namespace: \"acme\", rules: { \"no-first\": plugin0_0.rules[\"no-first\"], \"no-second\": plugin0_1.rules[\"no-second\"] } }) }, rules: { "acme/no-first": "error", "acme/no-second": "error" } }];\n',
     });
   });
 
@@ -2614,8 +2661,10 @@ describe("checksRunnerOver, giving the projection as project", () => {
       outcome: "ok",
       value: [
         { kind: "write", file: paths.checksProjection, text: CURRENT_PROJECTION_TEXT },
+        CHECKS_MODULE,
         { kind: "write", file: paths.packageSlice, text: PACKAGE_PROJECTION_TEXT },
         ROOT_DECLARATION,
+        CHECKS_DECLARATION,
         PACKAGE_DECLARATION,
       ],
     });
@@ -2648,8 +2697,10 @@ describe("checksRunnerOver, giving the projection as project", () => {
       outcome: "ok",
       value: [
         { kind: "write", file: paths.checksProjection, text: CURRENT_PROJECTION_TEXT },
+        CHECKS_MODULE,
         { kind: "write", file: paths.packageSlice, text: PACKAGE_PROJECTION_TEXT },
         ROOT_DECLARATION,
+        CHECKS_DECLARATION,
         PACKAGE_DECLARATION,
       ],
     });
@@ -2693,7 +2744,9 @@ describe("checksRunnerOver, giving the projection as project", () => {
       outcome: "ok",
       value: [
         { kind: "write", file: paths.checksProjection, text: CURRENT_PROJECTION_TEXT },
+        CHECKS_MODULE,
         ROOT_DECLARATION,
+        CHECKS_DECLARATION,
       ],
     });
   });
@@ -2711,14 +2764,20 @@ describe("checksRunnerOver, giving the projection as project", () => {
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
     assert(projected.outcome === "ok", "the projection is given");
-    const [file, declaration] = projected.value;
+    const [file, checks, declaration, checksDeclaration] = projected.value;
     assert(file !== undefined, "the projection is given");
     assert(file.kind === "write", "the projection is a write");
+    assert(checks !== undefined, "its checks file is given");
+    assert(checks.kind === "write", "the checks file is a write");
     assert(declaration !== undefined, "its declaration is given");
     assert(declaration.kind === "write", "the declaration is a write");
+    assert(checksDeclaration !== undefined, "the checks file's declaration is given");
+    assert(checksDeclaration.kind === "write", "the checks file's declaration is a write");
     const currents = new Map<RepoPath, CurrentProjection>([
       [file.file, { presence: "present", text: file.text }],
+      [checks.file, { presence: "present", text: checks.text }],
       [declaration.file, { presence: "present", text: declaration.text }],
+      [checksDeclaration.file, { presence: "present", text: checksDeclaration.text }],
     ]);
 
     const outcome = await runnerOverProjection({
@@ -3068,9 +3127,9 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
     expect(readSources.mock.calls).toEqual([[{ sources: [] }]]);
   });
 
-  it("projects an import of the reused rules export of a package install", async () => {
+  it("projects, in the checks file, an import of the reused rules export of a package install", async () => {
     const built = everyOk({
-      entries: ["hone.eslint.mjs", "kept.ts"] as const,
+      entries: ["hone.eslint.checks.mjs", "kept.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
@@ -3106,10 +3165,10 @@ describe("checksRunnerOver, over a team's check whose piece reuses an outside ru
 
     assert(outcome.outcome === "ok");
 
-    expect(outcome.value[0]).toEqual({
+    expect(outcome.value[1]).toEqual({
       kind: "write",
       file: paths.checksProjection,
-      text: 'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0 from "@hailstails/hone/reused-rules/eslint";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "acme": plugin0 }, rules: { "acme/no-param-reassign": "error" } }];\n',
+      text: 'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0 from "@hailstails/hone/reused-rules/eslint";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone, "acme": plugin0 }, rules: { "acme/no-param-reassign": "error" } }];\n',
     });
   });
 });
