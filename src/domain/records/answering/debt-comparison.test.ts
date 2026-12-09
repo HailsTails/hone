@@ -1216,20 +1216,33 @@ it.each([
 );
 
 it.each([
-  { raisedAt: RECEIPT_LOOP, answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP], issues: [] },
   {
     raisedAt: RECEIPT_LOOP,
+    held: [RECEIPT_LOOP],
+    answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
+    issues: [],
+  },
+  {
+    raisedAt: RECEIPT_LOOP,
+    held: [RECEIPT_LOOP],
     answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
     issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 4, answered: 4 }],
   },
   {
+    raisedAt: RECEIPT_LOOP,
+    held: [RECEIPT_LOOP, RECEIPT_LOOP],
+    answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
+    issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 3, answered: 3 }],
+  },
+  {
     raisedAt: ORDER_LOOP,
+    held: [ORDER_LOOP],
     answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
     issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 3, answered: 3 }],
   },
 ])(
-  "passes a count of 2 raised to $answered.length on $raisedAt.file only where the change leaves the file untouched and its one held inline exception explains the raise",
-  ({ raisedAt, answered, issues }) => {
+  "passes a count of 2 raised to $answered.length on $raisedAt.file holding $held.length inline exceptions only where the change leaves the file untouched and the raise is exactly what it holds",
+  ({ raisedAt, held, answered, issues }) => {
     const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingRevisionCommit.outcome === "ok");
     const ledger = createRepoPath(LEDGER);
@@ -1252,7 +1265,7 @@ it.each([
       findings: [raisedAt, raisedAt],
       totals: [],
       answered: createFindingCounts({ findings: answered }),
-      held: createFindingCounts({ findings: [raisedAt] }),
+      held: createFindingCounts({ findings: held }),
     });
 
     expect(compared.issues).toEqual(issues);

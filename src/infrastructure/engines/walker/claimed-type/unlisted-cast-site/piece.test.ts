@@ -86,7 +86,7 @@ const runCastFreeRepository = (request: {
     generated: [],
   });
 
-const expectationOn = (request: {
+const createInlineDisable = (request: {
   readonly line: number;
   readonly text: string;
   readonly extent: "lines" | "to-end-of-file";
@@ -147,13 +147,13 @@ describe("CD-2 audit piece.json", () => {
         misnamedRuleIds: [],
         hits: [],
         nativeExceptions: [
-          expectationOn({ line: 1, text: `// ${NOCHECK}`, extent: "to-end-of-file" }),
-          expectationOn({
+          createInlineDisable({ line: 1, text: `// ${NOCHECK}`, extent: "to-end-of-file" }),
+          createInlineDisable({
             line: 3,
             text: `// ${EXPECTATION} until lines is typed (#42)`,
             extent: "lines",
           }),
-          expectationOn({ line: 6, text: `// ${IGNORE}`, extent: "lines" }),
+          createInlineDisable({ line: 6, text: `// ${IGNORE}`, extent: "lines" }),
         ],
         measured: [{ check: ADDRESS, file: TEST_FILE }],
         inapplicable: [{ check: ADDRESS, file: GENERATED_FILE }],

@@ -221,7 +221,7 @@ const selectionReach = (request: {
     ? "names-selected-rule"
     : "names-no-selected-rule";
 
-const inlineConfigMessageId = (request: {
+const mapCommentToMessageId = (request: {
   readonly text: string;
   readonly ruleIds: readonly string[];
 }): InlineConfigMessageId | "not-reported" => {
@@ -264,7 +264,7 @@ const reportedComment = (request: {
   readonly comment: InlineConfigNode;
   readonly ruleIds: readonly string[];
 }): void => {
-  const messageId = inlineConfigMessageId({
+  const messageId = mapCommentToMessageId({
     text: request.comment.value,
     ruleIds: request.ruleIds,
   });
@@ -295,7 +295,7 @@ const reportedProgram = (request: {
   });
 };
 
-const inlineConfigPlugin = (request: {
+const createInlineConfigPlugin = (request: {
   readonly ruleIds: readonly string[];
 }): InlineConfigPlugin => ({
   rules: {
@@ -330,7 +330,7 @@ export const governanceConfig = (request: {
   languageOptions: { parser: request.parser },
   plugins: {
     ...request.plugins,
-    [reservedNamespace]: inlineConfigPlugin({
+    [reservedNamespace]: createInlineConfigPlugin({
       ruleIds: request.rules.map((governed) => governed.ruleId),
     }),
   },

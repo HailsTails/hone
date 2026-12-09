@@ -158,7 +158,7 @@ export const escapesOf = (request: {
 }): readonly DirectiveEscape[] =>
   request.escapes.filter((directiveEscape) => request.checks.includes(directiveEscape.check));
 
-export const directiveEscapesIn = (request: {
+export const mapCommentsToInlineDisables = (request: {
   readonly sourceFile: SyntaxTree;
   readonly syntaxApi: SyntaxApi;
   readonly file: RepoPath;

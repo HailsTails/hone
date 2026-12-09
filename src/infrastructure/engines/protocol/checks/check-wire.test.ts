@@ -118,7 +118,7 @@ describe("named runner messages", () => {
 
     const parsed = checkNativeExceptionSchema.safeParse(exception);
 
-    expect(parsed).toMatchObject({ success: true, data: { extent: "to-end-of-file" } });
+    expect(parsed).toEqual({ success: true, data: { ...exception, extent: "to-end-of-file" } });
   });
 
   it("holds an inline exception by named check", () => {

@@ -76,7 +76,7 @@ type InlineReading<Identity> = {
   readonly closing: DisableClosing;
 };
 
-const namedRules = <Identity>(request: {
+const createNamedRuleReading = <Identity>(request: {
   readonly ruleIds: readonly string[];
   readonly selected: readonly RuleTarget<Identity>[];
   readonly closing: DisableClosing;
@@ -95,9 +95,13 @@ const mapCommentToInlineReading = <Identity>(request: {
     case "disable":
       return parsed.ruleIds.length === 0
         ? { rules: request.selected, reach: "all-rules", closing: parsed.closing }
-        : namedRules({ ...parsed, selected: request.selected });
+        : createNamedRuleReading({ ...parsed, selected: request.selected });
     case "rule-config":
-      return namedRules({ ...parsed, selected: request.selected, closing: "on-its-lines" });
+      return createNamedRuleReading({
+        ...parsed,
+        selected: request.selected,
+        closing: "on-its-lines",
+      });
     case "unparseable-rule-config":
       return { rules: request.selected, reach: "all-rules", closing: "on-its-lines" };
     case "enable":
@@ -133,7 +137,7 @@ const createDirectiveExtent = (request: {
   return request.closing === "on-its-lines" || closed ? "lines" : "to-end-of-file";
 };
 
-const inlineNativeException = <Identity>(request: {
+const createInlineRule = <Identity>(request: {
   readonly kind: typeof INLINE_DISABLE | typeof INLINE_RULE_CONFIG;
   readonly reach: InlineReading<Identity>["reach"];
   readonly extent: DirectiveExtent;
@@ -159,7 +163,7 @@ const inlineExceptionKindOf = (request: {
     ? request.messageId
     : "not-inline";
 
-const inlineException = <Identity>(request: {
+const mapMessageToInlineRules = <Identity>(request: {
   readonly message: LintedMessage;
   readonly file: RepoPath;
   readonly selected: readonly RuleTarget<Identity>[];
@@ -177,7 +181,7 @@ const inlineException = <Identity>(request: {
   return {
     outcome: "ok",
     value: reading.rules.map(({ identity, ruleId }) =>
-      inlineNativeException({
+      createInlineRule({
         kind,
         reach: reading.reach,
         extent: createDirectiveExtent({
@@ -194,7 +198,7 @@ const inlineException = <Identity>(request: {
   };
 };
 
-const messageReadings = <Identity>(request: {
+const mapMessageToRuleReadings = <Identity>(request: {
   readonly message: LintedMessage;
   readonly file: RepoPath;
   readonly selected: readonly RuleTarget<Identity>[];
@@ -202,7 +206,7 @@ const messageReadings = <Identity>(request: {
 }): Outcome<readonly RuleReading<Identity>[]> => {
   if (request.message.ruleId === INLINE_CONFIG_RULE_ID) {
     if (request.message.messageId === INLINE_ENABLE) return { outcome: "ok", value: [] };
-    const nativeExceptions = inlineException(request);
+    const nativeExceptions = mapMessageToInlineRules(request);
     return nativeExceptions.outcome === "failed"
       ? nativeExceptions
       : { outcome: "ok", value: [{ ruleHits: [], nativeExceptions: nativeExceptions.value }] };
@@ -232,7 +236,12 @@ const createRuleReading = <Identity>(request: {
   const enables = request.messages.flatMap((message) => mapMessageToEnables({ message }));
   const readings = gatheredOutcomes({
     outcomes: request.messages.map((message) =>
-      messageReadings({ message, file: request.file, selected: request.selected, enables }),
+      mapMessageToRuleReadings({
+        message,
+        file: request.file,
+        selected: request.selected,
+        enables,
+      }),
     ),
   });
   return readings.outcome === "failed"

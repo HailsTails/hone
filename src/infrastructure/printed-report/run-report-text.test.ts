@@ -965,7 +965,7 @@ it("names line-scoped inline exceptions as the remedy for one that reaches the e
   const text = renderReport({ report, output: "actionable" });
 
   expect(text).toContain(
-    "src/order.ts claimed-type#unlisted-cast-site: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones",
+    "src/order.ts claimed-type#unlisted-cast-site: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, in a change that also fixes what it hid",
   );
 });
 

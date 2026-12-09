@@ -70,7 +70,7 @@ const scriptOptionCauseSchema = z.discriminatedUnion("kind", [
 
 const inline = { line: z.number().int().min(1), text: z.string() };
 
-const checkExceptionWith = <Shape extends z.ZodRawShape>(identity: Shape) =>
+const createCheckExceptionSchema = <Shape extends z.ZodRawShape>(identity: Shape) =>
   z
     .discriminatedUnion("kind", [
       z.strictObject({ kind: z.literal("ignore"), ...measurement, ...identity }),
@@ -107,6 +107,6 @@ const checkExceptionWith = <Shape extends z.ZodRawShape>(identity: Shape) =>
     ])
     .readonly();
 
-export const checkNativeExceptionSchema = checkExceptionWith({});
+export const checkNativeExceptionSchema = createCheckExceptionSchema({});
 
-export const boundCheckExceptionSchema = checkExceptionWith(boundIdentity);
+export const boundCheckExceptionSchema = createCheckExceptionSchema(boundIdentity);

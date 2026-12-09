@@ -49,10 +49,18 @@ describe("mapDisabledChecks", () => {
   });
 
   it.each([
-    { text: "/* eslint-disable typescript/no-explicit-any */", extent: "to-end-of-file" },
-    { text: "/* oxlint-disable */", extent: "to-end-of-file" },
-    { text: "// oxlint-disable-line typescript/no-explicit-any", extent: "lines" },
-  ])("reads $text as reaching $extent", ({ text, extent }) => {
+    {
+      text: "/* eslint-disable typescript/no-explicit-any */",
+      reach: "one-check",
+      extent: "to-end-of-file",
+    },
+    { text: "/* oxlint-disable */", reach: "every-selected-check", extent: "to-end-of-file" },
+    {
+      text: "// oxlint-disable-line typescript/no-explicit-any",
+      reach: "one-check",
+      extent: "lines",
+    },
+  ])("reads $text as reaching $extent", ({ text, reach, extent }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = createRepoPath("index.ts");
@@ -80,6 +88,16 @@ describe("mapDisabledChecks", () => {
       ],
     });
 
-    expect(observed).toMatchObject([{ kind: "inline-disable", extent }]);
+    expect(observed).toEqual([
+      {
+        kind: "inline-disable",
+        file: file.value,
+        line: 1,
+        text,
+        check: "untyped-value#explicit-any",
+        reach,
+        extent,
+      },
+    ]);
   });
 });

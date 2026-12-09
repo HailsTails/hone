@@ -120,6 +120,7 @@ describe("versionOneObservationsOf", () => {
 describe("versionOneAnsweredFilesOf", () => {
   it("answers a carve-out's file with each check of its clause, owned by the clause's rule set", () => {
     const teamClause: ClauseAddress = { ...CLAUSE, ruleSet: { name: ruleSetNameOf("acme") } };
+
     const answered = versionOneAnsweredFilesOf({
       names: new Map([[WALKER, new Map([[CHECK, teamClause]])]]),
       records: [{ kind: "file-carve-out", clause: teamClause, mechanism: WALKER, file: PATH }],

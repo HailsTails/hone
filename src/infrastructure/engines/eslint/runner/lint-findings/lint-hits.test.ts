@@ -405,12 +405,22 @@ describe("namedMessageReadingOf, how far an inline disable reaches", () => {
       messages: [
         { ...OPEN_DISABLE, message: "// eslint-disable-next-line hone/no-class-authoring" },
       ],
+      text: "// eslint-disable-next-line hone/no-class-authoring",
+      reach: "one-check",
       extent: "lines",
     },
-    { form: "an unclosed disable", messages: [OPEN_DISABLE], extent: "to-end-of-file" },
+    {
+      form: "an unclosed disable",
+      messages: [OPEN_DISABLE],
+      text: "/* eslint-disable */",
+      reach: "every-selected-check",
+      extent: "to-end-of-file",
+    },
     {
       form: "a disable closed by a bare enable",
       messages: [OPEN_DISABLE, BARE_ENABLE],
+      text: "/* eslint-disable */",
+      reach: "every-selected-check",
       extent: "lines",
     },
     {
@@ -419,19 +429,25 @@ describe("namedMessageReadingOf, how far an inline disable reaches", () => {
         OPEN_DISABLE,
         { ...BARE_ENABLE, message: "/* eslint-enable hone/no-class-authoring */" },
       ],
+      text: "/* eslint-disable */",
+      reach: "every-selected-check",
       extent: "lines",
     },
     {
       form: "a disable an enable names another rule for",
       messages: [OPEN_DISABLE, { ...BARE_ENABLE, message: "/* eslint-enable no-console */" }],
+      text: "/* eslint-disable */",
+      reach: "every-selected-check",
       extent: "to-end-of-file",
     },
     {
       form: "a disable after a bare enable",
       messages: [{ ...BARE_ENABLE, line: 1 }, OPEN_DISABLE],
+      text: "/* eslint-disable */",
+      reach: "every-selected-check",
       extent: "to-end-of-file",
     },
-  ])("reads $form as reaching $extent", ({ messages, extent }) => {
+  ])("reads $form as reaching $extent", ({ messages, text, reach, extent }) => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
@@ -441,9 +457,22 @@ describe("namedMessageReadingOf, how far an inline disable reaches", () => {
       selected: [{ ruleId: CLASS_SYNTAX.ruleId, check: "authored-class-or-this#class-keyword" }],
     });
 
-    expect(namedMessageReading).toMatchObject({
+    expect(namedMessageReading).toEqual({
       outcome: "ok",
-      value: { ruleHits: [], nativeExceptions: [{ kind: "inline-disable", line: 2, extent }] },
+      value: {
+        ruleHits: [],
+        nativeExceptions: [
+          {
+            kind: "inline-disable",
+            check: "authored-class-or-this#class-keyword",
+            file: filePath.value,
+            line: 2,
+            text,
+            reach,
+            extent,
+          },
+        ],
+      },
     });
   });
 });

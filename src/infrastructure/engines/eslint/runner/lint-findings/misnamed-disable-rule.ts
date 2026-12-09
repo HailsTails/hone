@@ -31,7 +31,7 @@ const commentTextOf = (request: { readonly comment: InlineConfigNode }): string 
   }
 };
 
-export const namedRuleIdsOf = (request: { readonly value: string }): readonly string[] => {
+export const mapCommentToRuleIds = (request: { readonly value: string }): readonly string[] => {
   const parsed = parseInlineConfigComment({ text: request.value });
   switch (parsed.kind) {
     case "disable":
@@ -48,7 +48,7 @@ const namesAMisnamedRule = (request: {
   readonly comment: InlineConfigNode;
   readonly checkRuleIds: readonly string[];
 }): "names-one" | "names-none" =>
-  namedRuleIdsOf({ value: request.comment.value }).some(
+  mapCommentToRuleIds({ value: request.comment.value }).some(
     (ruleId) => ruleId.startsWith(OWN_RULE_ID_PREFIX) && !request.checkRuleIds.includes(ruleId),
   )
     ? "names-one"

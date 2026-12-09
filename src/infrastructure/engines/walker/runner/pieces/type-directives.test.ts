@@ -4,7 +4,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Diagnostic, SyntaxApi } from "../toolchain/typescript-parse.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
 import {
-  directiveEscapesIn,
+  mapCommentsToInlineDisables,
   TYPE_DIRECTIVES,
   type TypeDirectiveReading,
   typeDirectiveReaderFor,
@@ -25,7 +25,7 @@ const TYPE_ERROR_LINE = 'export const broken: number = "text";';
 const JSX_DECLARATIONS =
   "declare global { namespace JSX { interface IntrinsicElements { div: {} } interface Element {} } }\nconst n = { bar: 1 };\n";
 
-const compiledDiagnostics = (request: {
+const mapSourceToDiagnostics = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly source: string;
   readonly file: string;
@@ -245,7 +245,7 @@ describe("typeDirectiveReaderFor, read as the installed TypeScript honours each 
       assert(range !== undefined);
       const readDirective = typeDirectiveReaderFor({ sourceFile, syntaxApi });
 
-      const compiled = compiledDiagnostics({ syntaxApi, source, file: COMPILED_FILE });
+      const compiled = mapSourceToDiagnostics({ syntaxApi, source, file: COMPILED_FILE });
       const reading = readDirective({ range });
 
       expect({ diagnostics: compiled.length, read: reading }).toEqual({ diagnostics, read });
@@ -298,7 +298,7 @@ describe("typeDirectiveReaderFor, read as the installed TypeScript honours each 
       assert(range !== undefined);
       const readDirective = typeDirectiveReaderFor({ sourceFile, syntaxApi });
 
-      const compiled = compiledDiagnostics({ syntaxApi, source, file: COMPILED_JSX_FILE });
+      const compiled = mapSourceToDiagnostics({ syntaxApi, source, file: COMPILED_JSX_FILE });
       const reading = readDirective({ range });
 
       expect({ diagnostics: compiled.length, read: reading }).toEqual({ diagnostics, read });
@@ -331,7 +331,7 @@ describe("typeDirectiveReaderFor, read as the installed TypeScript honours each 
   });
 });
 
-describe("directiveEscapesIn", () => {
+describe("mapCommentsToInlineDisables", () => {
   it("reads a directive on its lines as reaching its lines, and @ts-nocheck as reaching the end of the file", () => {
     assert(loadedParsePort.outcome === "ok");
     const syntaxApi = loadedParsePort.value.syntaxApi;
@@ -352,7 +352,7 @@ describe("directiveEscapesIn", () => {
       .mockReturnValueOnce({ line: 2, column: 0 })
       .mockReturnValueOnce({ line: 3, column: 0 });
 
-    const escapes = directiveEscapesIn({
+    const escapes = mapCommentsToInlineDisables({
       sourceFile,
       syntaxApi,
       file: file.value,

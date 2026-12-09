@@ -177,16 +177,19 @@ const compareChangedPair = (request: {
   return coverage === "unmeasured" ? [{ ...pair, kind: "unmeasured" }] : [];
 };
 
-const createCeiling = (request: {
-  readonly pair: CheckMeasurement;
+const mapHeadCountToLanding = (request: {
+  readonly place: CountedPlace;
   readonly landing: CountedPlace | undefined;
   readonly reading: PairReading;
-}): number | undefined => {
-  const { pair, landing, reading } = request;
-  if (landing?.findings === undefined) return undefined;
-  return reading.changed.has(pair.file)
-    ? landing.findings
-    : landing.findings + mapPlacesToFindingCount({ counts: reading.held, places: [pair] });
+}): "within" | "beyond" => {
+  const { place, landing, reading } = request;
+  if (landing?.findings === undefined) return "within";
+  if (place.findings === undefined) return "beyond";
+  if (place.findings <= landing.findings) return "within";
+  const held = mapPlacesToFindingCount({ counts: reading.held, places: [place] });
+  return !reading.changed.has(place.file) && place.findings === landing.findings + held
+    ? "within"
+    : "beyond";
 };
 
 const compareHeadCount = (request: {
@@ -211,10 +214,8 @@ const compareHeadCount = (request: {
     return reading.changed.has(pair.file) ? [] : [{ ...pair, kind: coverage }];
   }
   const answered = mapPlacesToFindingCount({ counts: reading.answered, places: [pair] });
-  const ceiling = createCeiling({ pair, landing, reading });
-  const withinLanding =
-    ceiling === undefined || (place.findings !== undefined && place.findings <= ceiling);
-  return place.findings === answered && withinLanding
+  return place.findings === answered &&
+    mapHeadCountToLanding({ place, landing, reading }) === "within"
     ? []
     : [{ ...pair, kind: "head-record-changed", recorded: place.findings, answered }];
 };

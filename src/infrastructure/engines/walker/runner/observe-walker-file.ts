@@ -12,7 +12,11 @@ import type { PieceOnOldNames, RunnerFailure } from "../../../../domain/runner/r
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import { type CodeLine, createCodeLines } from "./pieces/code-text.ts";
-import { type DirectiveEscape, directiveEscapesIn, escapesOf } from "./pieces/type-directives.ts";
+import {
+  type DirectiveEscape,
+  mapCommentsToInlineDisables,
+  escapesOf,
+} from "./pieces/type-directives.ts";
 import type { PieceHit, WalkerFile } from "./pieces/walker-piece.ts";
 import { mapPieceToRoot, type PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
 import type {
@@ -520,7 +524,7 @@ const observeParsedFile = (request: {
       file: request.file,
       active: values,
       inapplicable: request.inapplicable,
-      nativeExceptions: directiveEscapesIn({
+      nativeExceptions: mapCommentsToInlineDisables({
         sourceFile: request.tree,
         syntaxApi: request.parse.syntaxApi,
         file: request.file.file,

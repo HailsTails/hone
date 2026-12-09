@@ -63,7 +63,7 @@ const createCountRaise = (request: {
   if (recorded === undefined || answered <= recorded || inlineExceptions === 0) {
     return { raise: "not-owed" };
   }
-  if (answered - recorded > inlineExceptions) {
+  if (answered - recorded !== inlineExceptions) {
     return { raise: "left", recorded, because: "beyond-inline-exceptions" };
   }
   switch (mapDebtToTouch({ touched: request.touched, debt })) {
