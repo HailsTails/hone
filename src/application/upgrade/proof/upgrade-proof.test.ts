@@ -608,7 +608,7 @@ const createVersionOneRepository = (
       .mockResolvedValue({ outcome: "ok", value: { changes: NOTHING_CHANGED, done: [] } }),
     recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
       outcome: "ok",
-      value: { changes: NOTHING_CHANGED, done: { outcomes: [], recounted: [] } },
+      value: { changes: NOTHING_CHANGED, done: { outcomes: [], recounted: [], increased: [] } },
     }),
     pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
       outcome: "ok",

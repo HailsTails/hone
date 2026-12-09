@@ -13,6 +13,7 @@ import type {
 } from "../application/ports/command/command-arguments.ts";
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { RecordsSplit } from "../application/ports/records/exception-repository.ts";
+import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
@@ -52,6 +53,7 @@ import {
   projectNextLine,
   prunedDebtLine,
   prunedRecordLine,
+  mapIncreasedToRecordDebtLine,
   mapRecountedToLine,
 } from "../infrastructure/printed-report/records/record-command-lines.ts";
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
@@ -88,6 +90,7 @@ type RecordedDebt = {
   readonly outcomes: readonly DebtOutcome[];
   readonly moved: readonly RecordRepointing[];
   readonly recounted: readonly RecountedDebt[];
+  readonly increased: readonly IncreasedTotal[];
   readonly projectCommand: string | undefined;
   readonly base: ResolvedBase;
 };
@@ -293,6 +296,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         outcomes: recorded.value.outcomes,
         moved: recorded.value.moved,
         recounted: recorded.value.recounted,
+        increased: recorded.value.increased,
         base: recorded.value.base,
         projectCommand:
           recorded.value.moved.length > 0 ||
@@ -308,6 +312,7 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       ...produced.moved.map((moved) => movedRecordLine({ moved })),
       ...produced.outcomes.map((outcome) => debtOutcomeLine({ outcome })),
       ...produced.recounted.map((debt) => mapRecountedToLine({ recounted: debt })),
+      ...produced.increased.map((increased) => mapIncreasedToRecordDebtLine({ increased })),
     ];
     return linesOutcome({
       lines:

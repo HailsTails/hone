@@ -4,6 +4,7 @@ import type {
   EvidenceRepointing,
 } from "../../../application/ports/authorising.ts";
 import type { UnansweringRecord } from "../../../domain/records/answering/answering.ts";
+import type { IncreasedTotal } from "../../../domain/records/answering/check-totals.ts";
 import {
   type DebtEffect,
   type DebtOutcome,
@@ -19,6 +20,7 @@ import type { ScriptOptionCause } from "../../../domain/runner/runner-result-typ
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { NESTED_CONFIGURATION_ISSUE } from "../../command-line/nested-configuration-issue.ts";
 import { counted } from "../printed-text.ts";
+import { mapIncreasedToLine } from "./debt-lines.ts";
 import {
   recordPlaceText,
   recordsFileText,
@@ -184,3 +186,8 @@ export const mapAuthoriseOutcomeToLines = (request: {
       return evidenceRepointingLines({ address, file, repointing: outcome.repointing });
   }
 };
+
+export const mapIncreasedToRecordDebtLine = (request: {
+  readonly increased: IncreasedTotal;
+}): string =>
+  `${mapIncreasedToLine(request)}; under no-new-findings no debt is recorded past the landing total`;

@@ -13,8 +13,9 @@ import type { Debt, RecordsReading } from "../hone-records/hone-record.ts";
 import {
   type CheckTotal,
   type CountedPlace,
+  type IncreasedTotal,
   mapDebtToCountedPlace,
-  mapTotalToStanding,
+  mapTotalsToIncreased,
 } from "./check-totals.ts";
 import { type FindingCounts, mapPairToKey, mapPlacesToFindingCount } from "./finding-counts.ts";
 
@@ -39,13 +40,7 @@ export type DebtComparisonIssue =
       readonly recorded: number | undefined;
       readonly answered: number;
     })
-  | {
-      readonly kind: "increased";
-      readonly check: CheckAddressText;
-      readonly files: readonly RepoPath[];
-      readonly ceiling: number;
-      readonly observed: number;
-    };
+  | (IncreasedTotal & { readonly kind: "increased" });
 
 export type DebtComparison = {
   readonly revision: string | undefined;
@@ -197,21 +192,6 @@ const compareHeadCount = (request: {
     : [{ ...pair, kind: "head-record-changed", recorded: place.findings, answered }];
 };
 
-const compareCheckTotal = (total: CheckTotal): readonly DebtComparisonIssue[] => {
-  const judged = mapTotalToStanding(total);
-  return judged.standing === "increased"
-    ? [
-        {
-          kind: "increased",
-          check: total.check,
-          files: total.files,
-          ceiling: judged.landing,
-          observed: total.observed,
-        },
-      ]
-    : [];
-};
-
 type MeasuredComparing = Comparing & {
   readonly base: Extract<Comparing["base"], { readonly measured: "yes" }>;
   readonly coverage: ScopedComparison;
@@ -279,7 +259,10 @@ const compareMeasuredDebt = (request: MeasuredComparing): readonly DebtCompariso
     ...listChangedPairs({ ...request, places: [...basePlaces, ...headPlaces] }).flatMap((pair) =>
       compareChangedPair({ pair, reading }),
     ),
-    ...request.totals.flatMap(compareCheckTotal),
+    ...mapTotalsToIncreased(request.totals).map((increased): DebtComparisonIssue => ({
+      kind: "increased",
+      ...increased,
+    })),
   ];
 };
 

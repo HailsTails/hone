@@ -22,6 +22,7 @@ import {
   projectNextLine,
   prunedDebtLine,
   prunedRecordLine,
+  mapIncreasedToRecordDebtLine,
   mapRecountedToLine,
 } from "./record-command-lines.ts";
 
@@ -479,5 +480,22 @@ describe("the lines hone authorise prints", () => {
     const lines = mapAuthoriseOutcomeToLines({ ...AUTHORISE, outcome });
 
     expect(lines).toEqual(expected);
+  });
+});
+
+describe("the line hone record-debt prints for a check that grew past landing", () => {
+  it("gives the check's increased line and says no debt is recorded past the landing total", () => {
+    const increased = {
+      check: "date-used-directly#clock-sources",
+      files: [repoPathOf("src/orders/charge-order.ts")],
+      ceiling: 4,
+      observed: 5,
+    } as const;
+
+    const line = mapIncreasedToRecordDebtLine({ increased });
+
+    expect(line).toBe(
+      "date-used-directly#clock-sources in src/orders/charge-order.ts: landing 4, observed 5; remove 1; under no-new-findings no debt is recorded past the landing total",
+    );
   });
 });

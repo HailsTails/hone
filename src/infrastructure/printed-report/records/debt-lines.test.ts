@@ -10,6 +10,7 @@ import type {
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import {
+  mapIncreasedToLine,
   mapForfeitedToLine,
   mapLackingBindingToLine,
   mapPaidToLine,
@@ -317,6 +318,23 @@ describe("mapForfeitedToLine", () => {
 
     expect(line).toBe(
       "claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it",
+    );
+  });
+});
+
+describe("mapIncreasedToLine", () => {
+  it("names the check, the changed files holding it, both totals and the amount to remove", () => {
+    const increased = {
+      check: "loop-keyword#loop-statement",
+      files: [repoPathOf("src/order.ts"), repoPathOf("src/receipt.ts")],
+      ceiling: 2,
+      observed: 5,
+    } as const;
+
+    const line = mapIncreasedToLine({ increased });
+
+    expect(line).toBe(
+      "loop-keyword#loop-statement in src/order.ts, src/receipt.ts: landing 2, observed 5; remove 3",
     );
   });
 });

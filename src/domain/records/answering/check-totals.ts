@@ -27,6 +27,28 @@ export const mapTotalToStanding = (
   return total.observed > landing ? { standing: "increased", landing } : { standing: "within" };
 };
 
+export type IncreasedTotal = {
+  readonly check: CheckAddressText;
+  readonly files: readonly RepoPath[];
+  readonly ceiling: number;
+  readonly observed: number;
+};
+
+export const mapTotalsToIncreased = (totals: readonly CheckTotal[]): readonly IncreasedTotal[] =>
+  totals.flatMap((total) => {
+    const judged = mapTotalToStanding(total);
+    return judged.standing === "increased"
+      ? [
+          {
+            check: total.check,
+            files: total.files,
+            ceiling: judged.landing,
+            observed: total.observed,
+          },
+        ]
+      : [];
+  });
+
 export const mapDebtToCountedPlace = (debt: Debt): readonly CountedPlace[] =>
   debt.reach.reaches === "one-check"
     ? [

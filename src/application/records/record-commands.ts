@@ -1,7 +1,10 @@
 import type { CheckFinding, NamedGovernedRun } from "../../domain/finding/governance.ts";
 import type { CheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { CheckTotal } from "../../domain/records/answering/check-totals.ts";
+import {
+  type CheckTotal,
+  mapTotalsToIncreased,
+} from "../../domain/records/answering/check-totals.ts";
 import { mapAnsweredToObservedDebt } from "../../domain/records/answering/debt-standing.ts";
 import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt-effects.ts";
 import { debtSitesOf, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
@@ -354,16 +357,17 @@ const outcomesOf = (request: {
   };
 };
 
-export const recordDebtOf = (request: {
+export const recordDebt = (request: {
   readonly ports: RecordDebtPorts;
   readonly run: RecordDebtRequest;
 }): Commanded<RecordedDebtEffects> => {
   const { ports, run } = request;
   const recounted = createRecountedDebt(run);
+  const increased = mapTotalsToIncreased(run.totals);
   const debtFindings = listDebtFindings({ report: run.report });
   const hasSites = debtFindings.length > 0 || run.report.unrecorded.length > 0;
   if (!hasSites && run.moved.length === 0 && recounted.length === 0) {
-    return { outcome: "ok", value: { outcomes: [], recounted } };
+    return { outcome: "ok", value: { outcomes: [], recounted, increased } };
   }
   const documents = documentsOf(ports);
   if (documents.outcome === "failed") {
@@ -388,7 +392,7 @@ export const recordDebtOf = (request: {
   });
   return stored.outcome === "failed"
     ? stored
-    : { outcome: "ok", value: { outcomes: outcomes.value, recounted } };
+    : { outcome: "ok", value: { outcomes: outcomes.value, recounted, increased } };
 };
 
 export const pruneDebt = (request: {

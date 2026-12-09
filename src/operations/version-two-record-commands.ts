@@ -13,7 +13,7 @@ import {
   authoriseOf,
   pruneDebt,
   type RecordCommandFailure,
-  recordDebtOf,
+  recordDebt,
 } from "../application/records/record-commands.ts";
 import { refreshableProjectionOf } from "../application/run/engines/engine-states.ts";
 import { createPlannedAssessment } from "../application/run/planned-assessment.ts";
@@ -27,6 +27,7 @@ import {
 } from "../application/run/version-two-run.ts";
 import { removeExcludeEntries } from "../application/settings/remove-exclude-entries.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
+import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
 import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
@@ -47,6 +48,7 @@ export type RecordedDebt = {
   readonly outcomes: readonly DebtOutcome[];
   readonly moved: readonly RecordRepointing[];
   readonly recounted: readonly RecountedDebt[];
+  readonly increased: readonly IncreasedTotal[];
   readonly base: ResolvedBase;
 };
 
@@ -141,7 +143,7 @@ export const runVersionTwoRecordDebt = async (
   }
   const { catalogue, content, report, runs, touched, changed, moved } = run.value;
   const recorded = recordFailureOf({
-    recorded: recordDebtOf({
+    recorded: recordDebt({
       ports: {
         catalogue,
         engines: content,
