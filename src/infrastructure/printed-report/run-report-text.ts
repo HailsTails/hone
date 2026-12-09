@@ -10,6 +10,7 @@ import {
 } from "../../domain/report/report-sections.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
+import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import { mapResolvedBaseToLines } from "./base-lines.ts";
 import {
@@ -218,12 +219,16 @@ const mapDebtIssueToLine = (
       return `${issue.file} ${issue.check}: landing count is missing`;
     case "head-record-changed":
       return `${issue.file} ${issue.check}: debt count ${issue.recorded ?? "missing"} differs from the landing count and from the ${issue.answered} findings this run answers with it`;
+    case "baselined-under-counted":
+      return `${issue.file} ${issue.check}: debt count ${issue.recorded} is below the ${issue.answered} findings this run answers with it, as the file no longer holds the inline exception that reached its end; run ${TOOL_IDENTITY.command} record-debt to write ${issue.answered}`;
     case "unmeasured":
       return `${issue.file} ${issue.check}: no verified measurement`;
     case "suppressed":
       return `${issue.file} ${issue.check}: suppressed coverage`;
     case "file-wide-directive":
-      return `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, in a change that also fixes what it hid`;
+      return issue.landing === "file-wide"
+        ? `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, then run ${TOOL_IDENTITY.command} record-debt to write the count`
+        : `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, in a change that also fixes what it hid`;
     case "increased":
       return mapIncreasedToLine({ increased: issue });
   }

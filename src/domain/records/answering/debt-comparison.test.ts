@@ -1188,7 +1188,10 @@ const RECEIPT_LOOP: CheckMeasurement = { check: LOOP_STATEMENT, file: repoPathOf
 
 it.each([
   { extent: "lines", issues: [] },
-  { extent: "to-end-of-file", issues: [{ ...ORDER_LOOP, kind: "file-wide-directive" }] },
+  {
+    extent: "to-end-of-file",
+    issues: [{ ...ORDER_LOOP, kind: "file-wide-directive", landing: "not-file-wide" }],
+  },
 ] as const)(
   "measures a changed file beside an inline exception reaching $extent, failing only one that reaches the end of the file",
   ({ extent, issues }) => {
@@ -1302,7 +1305,25 @@ it.each([
     atHead: LINE_SCOPED,
     recorded: 2,
     answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 2, answered: 5 }],
+    issues: [{ ...ORDER_LOOP, kind: "baselined-under-counted", recorded: 2, answered: 5 }],
+  },
+  {
+    case: "a baselined pair counted above the landing and below what the run answers",
+    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
+    baselined: [ORDER_LOOP],
+    atHead: LINE_SCOPED,
+    recorded: 3,
+    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
+    issues: [{ ...ORDER_LOOP, kind: "baselined-under-counted", recorded: 3, answered: 5 }],
+  },
+  {
+    case: "a baselined pair counted above what the run answers",
+    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
+    baselined: [ORDER_LOOP],
+    atHead: LINE_SCOPED,
+    recorded: 7,
+    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
+    issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 7, answered: 5 }],
   },
   {
     case: "a baselined pair still counted at the landing while the run answers fewer",
@@ -1320,7 +1341,25 @@ it.each([
     atHead: FILE_WIDE,
     recorded: 5,
     answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "file-wide-directive" }],
+    issues: [{ ...ORDER_LOOP, kind: "file-wide-directive", landing: "file-wide" }],
+  },
+  {
+    case: "a file-wide directive the change added",
+    landing: [],
+    baselined: [],
+    atHead: FILE_WIDE,
+    recorded: 5,
+    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
+    issues: [{ ...ORDER_LOOP, kind: "file-wide-directive", landing: "not-file-wide" }],
+  },
+  {
+    case: "a file-wide directive over a landing text that could not be read",
+    landing: [{ ...ORDER_LOOP, landing: "unread" }],
+    baselined: [],
+    atHead: FILE_WIDE,
+    recorded: 5,
+    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
+    issues: [{ ...ORDER_LOOP, kind: "file-wide-directive", landing: "unread" }],
   },
   {
     case: "no file-wide directive at landing",
@@ -1372,3 +1411,34 @@ it.each([
     expect(compared.issues).toEqual(issues);
   },
 );
+
+it("fails a changed count on an untouched file whose inline exception reaches its end, naming its landing as not file-wide", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const ledger = createRepoPath(LEDGER);
+  assert(ledger.outcome === "ok");
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order: ORDER_LOOP.file,
+    receipt: RECEIPT_LOOP.file,
+    ledger: ledger.value,
+  });
+  const atLanding = {
+    place: { file: ledger.value, index: 0 },
+    record: { ...UNCOUNTED_DEBT, file: RECEIPT_LOOP.file, findings: 2 },
+  };
+
+  const compared = compareDebt({
+    ...measuredInput,
+    base: { measured: "yes", placements: [atLanding] },
+    records: [{ ...atLanding, record: { ...atLanding.record, findings: 3 } }],
+    exceptions: [{ ...FILE_WIDE, file: RECEIPT_LOOP.file }],
+    findings: [],
+    totals: [],
+    answered: createFindingCounts({ findings: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP] }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...RECEIPT_LOOP, kind: "file-wide-directive", landing: "not-file-wide" },
+  ]);
+});

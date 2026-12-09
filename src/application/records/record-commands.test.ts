@@ -1985,6 +1985,60 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     expect(apply).toHaveBeenCalledWith({ edit: { write: [raisedDocument], remove: [] } });
   });
 
+  it("raises the count of a pair the comparison baselined on a touched file to what the run answers", () => {
+    const { apply, store } = storeOf();
+    const place: RecordPlace = { file: DEBT_FILE, index: 0 };
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: DATE_USED_DIRECTLY,
+      reach: { reaches: "one-check", check: CLOCK_CHECK },
+      file: ORDER_FILE,
+      holding: { held: "stated" },
+      findings: 1,
+    };
+    const recordsEditor = createRemovingEditor({
+      edit: { write: [], remove: [] },
+      recounted: [DEBT_DOCUMENT],
+    });
+    const documentsWithRecounted = vi.mocked(recordsEditor.documentsWithRecounted);
+
+    const pruned = pruneDebt({
+      ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
+      report: {
+        paid: [],
+        forfeited: [],
+        stale: [],
+        debtCounts: [
+          {
+            place,
+            debt,
+            answered: 4,
+            inlineExceptions: 2,
+            checks: [{ check: CLOCK_FINDING.check, answered: 4 }],
+          },
+        ],
+      },
+      touched: { measured: "yes", paths: new Set([ORDER_FILE]) },
+      baselined: [{ check: CLOCK_FINDING.check, file: ORDER_FILE }],
+    });
+
+    expect({
+      pruned,
+      recounts: documentsWithRecounted.mock.calls,
+      stored: apply.mock.calls,
+    }).toEqual({
+      pruned: {
+        outcome: "ok",
+        value: {
+          debts: { removed: [], recounted: [{ place, debt, findings: 4 }], unraised: [] },
+          records: [],
+        },
+      },
+      recounts: [[{ documents: [DEBT_DOCUMENT], recounts: [{ place, findings: 4 }] }]],
+      stored: [[{ edit: { write: [DEBT_DOCUMENT], remove: [] } }]],
+    });
+  });
+
   it("replaces whole-symptom debt on an untouched file under no-new-findings, adding the counted debt and removing the record", () => {
     const { apply, store } = storeOf();
     const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
