@@ -3,6 +3,7 @@ import type {
   LandingDirectivesRequest,
 } from "../../application/ports/engine/landing-directives-port.ts";
 import type { GitPort } from "../../application/ports/git-port.ts";
+import { filterFileWideExceptions } from "../../domain/records/answering/file-wide-exceptions.ts";
 import { mapPairToKey } from "../../domain/records/answering/finding-counts.ts";
 import type { LandingEscape, LandingPair } from "../../domain/records/answering/landing-escapes.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -81,15 +82,7 @@ const mapFileToExceptions = (
 const mapFileToEscapes = (request: FileRequest): readonly LandingEscape[] => {
   const exceptions = mapFileToExceptions(request);
   if (exceptions.outcome === "failed") return mapPairsToUnread(request.landing.pairs);
-  const fileWide = new Set(
-    exceptions.value
-      .flatMap((exception) =>
-        exception.kind === "inline-disable" && exception.extent === "to-end-of-file"
-          ? [exception]
-          : [],
-      )
-      .map(mapPairToKey),
-  );
+  const fileWide = new Set(filterFileWideExceptions(exceptions.value).map(mapPairToKey));
   return request.landing.pairs
     .filter((pair) => fileWide.has(mapPairToKey(pair)))
     .map(({ check, file }) => ({ check, file, landing: "file-wide" }));

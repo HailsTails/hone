@@ -21,8 +21,8 @@ it("reads each landing comment's disable against the oxlint bindings, leaving ot
   } as const;
   const walker = { ...binding, engine: "walker", address: "loop-keyword#loop-statement" } as const;
   const comments = [
-    { text: "/* oxlint-disable typescript/no-explicit-any */", line: 1 },
-    { text: "// a plain comment", line: 2 },
+    { text: "/* oxlint-disable typescript/no-explicit-any */", line: 1, column: 1 },
+    { text: "// a plain comment", line: 2, column: 1 },
   ];
 
   const read = mapLandingToOxlintDirectives({

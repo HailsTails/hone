@@ -1,43 +1,26 @@
 import { z } from "zod";
 
-import type { EngineCheck } from "../../../../application/ports/engine/engine-run.ts";
 import type { ModuleExtension } from "../../../../application/ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
-import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
-import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
 import { runnerModuleSegmentsOf } from "../../../node/modules/install-layout.ts";
 import { checkNativeExceptionSchema } from "../checks/check-wire.ts";
 import { runnerResultSchema } from "../runner-module/runner-result-schema.ts";
+import type {
+  LintLandingRequest,
+  TypeLanding,
+  TypeLandingRequest,
+} from "./landing-reading-types.ts";
 
-export type LandingComment = {
-  readonly text: string;
-  readonly line: number;
-  readonly column: number;
-};
+export type ReadTypeLanding = (request: TypeLandingRequest) => Result<TypeLanding, "unread">;
 
-export type ReadTypeLanding = (request: {
-  readonly file: RepoPath;
-  readonly text: string;
-  readonly bindings: readonly CheckBinding[];
-}) => Result<
-  {
-    readonly comments: readonly LandingComment[];
-    readonly exceptions: readonly CheckNativeException[];
-  },
-  "unread"
->;
-
-export type ReadLintLanding = (request: {
-  readonly file: RepoPath;
-  readonly comments: readonly LandingComment[];
-  readonly bindings: readonly CheckBinding[];
-  readonly checks: readonly EngineCheck[];
-}) => Result<readonly CheckNativeException[], "unread">;
+export type ReadLintLanding = (
+  request: LintLandingRequest,
+) => Result<readonly CheckNativeException[], "unread">;
 
 export type LandingReaders = {
   readonly loadWalker: () => Promise<Result<ReadTypeLanding, "unread">>;

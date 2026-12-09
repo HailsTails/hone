@@ -60,6 +60,7 @@ const createMeasuredInput = (request: {
     measured: [orderLoop, receiptLoop],
     exceptions: [],
     landing: [],
+    baselined: [],
     projection: "current",
     held: new Map(),
     totals: [{ check: LOOP_STATEMENT, landing: 2, observed: 2, files: [request.order] }],
@@ -1286,43 +1287,62 @@ const FILE_WIDE = { ...LINE_SCOPED, line: 1, extent: "to-end-of-file" } as const
 
 it.each([
   {
-    case: "file-wide at landing and line-scoped at head, counted at what the run answers",
+    case: "a baselined pair counted at what the run answers",
     landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
+    baselined: [ORDER_LOOP],
     atHead: LINE_SCOPED,
     recorded: 5,
+    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
     issues: [],
   },
   {
-    case: "file-wide at landing and line-scoped at head, still counted at the landing",
+    case: "a baselined pair still counted at the landing while the run answers more",
     landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
+    baselined: [ORDER_LOOP],
     atHead: LINE_SCOPED,
     recorded: 2,
+    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
     issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 2, answered: 5 }],
   },
   {
-    case: "file-wide at both",
+    case: "a baselined pair still counted at the landing while the run answers fewer",
     landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
+    baselined: [ORDER_LOOP],
+    atHead: LINE_SCOPED,
+    recorded: 2,
+    answered: [ORDER_LOOP],
+    issues: [],
+  },
+  {
+    case: "a file-wide directive at both",
+    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
+    baselined: [],
     atHead: FILE_WIDE,
     recorded: 5,
+    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
     issues: [{ ...ORDER_LOOP, kind: "file-wide-directive" }],
   },
   {
     case: "no file-wide directive at landing",
     landing: [],
+    baselined: [],
     atHead: LINE_SCOPED,
     recorded: 5,
+    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
     issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 5, answered: 5 }],
   },
   {
     case: "a landing text that could not be read",
     landing: [{ ...ORDER_LOOP, landing: "unread" }],
+    baselined: [],
     atHead: LINE_SCOPED,
     recorded: 5,
+    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
     issues: [{ ...ORDER_LOOP, kind: "suppressed" }],
   },
 ] as const)(
   "compares a pair landing counted at 2 with $case",
-  ({ landing, atHead, recorded, issues }) => {
+  ({ landing, baselined, atHead, recorded, answered, issues }) => {
     const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingRevisionCommit.outcome === "ok");
     const ledger = createRepoPath(LEDGER);
@@ -1344,10 +1364,9 @@ it.each([
       records: [{ ...atLanding, record: { ...atLanding.record, findings: recorded } }],
       exceptions: [atHead],
       landing,
+      baselined,
       totals: [],
-      answered: createFindingCounts({
-        findings: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-      }),
+      answered: createFindingCounts({ findings: answered }),
     });
 
     expect(compared.issues).toEqual(issues);

@@ -17,8 +17,9 @@ import {
   mapDebtToCountedPlace,
   mapTotalsToIncreased,
 } from "./check-totals.ts";
+import { filterFileWideExceptions } from "./file-wide-exceptions.ts";
 import { type FindingCounts, mapPairToKey, mapPlacesToFindingCount } from "./finding-counts.ts";
-import { createBaselinedPairs, type LandingEscape } from "./landing-escapes.ts";
+import type { LandingEscape } from "./landing-escapes.ts";
 
 type ComparisonScope = "base-unavailable" | "base-refused" | "projection-unmeasured" | "no-checks";
 
@@ -76,6 +77,7 @@ type Comparing = DebtComparisonEvidence &
     readonly answered: FindingCounts;
     readonly held: FindingCounts;
     readonly totals: readonly CheckTotal[];
+    readonly baselined: readonly CheckMeasurement[];
   };
 
 type PairCoverage =
@@ -214,10 +216,12 @@ const compareHeadCount = (request: {
       file: basePathOf({ file: place.file, basePathOfRenamed: reading.renamed }),
     }),
   );
+  const answered = mapPlacesToFindingCount({ counts: reading.answered, places: [pair] });
   if (
     landing !== undefined &&
     landing.findings === place.findings &&
-    !reading.baselined.has(mapPairToKey(pair))
+    (!reading.baselined.has(mapPairToKey(pair)) ||
+      (landing.findings !== undefined && answered <= landing.findings))
   ) {
     return [];
   }
@@ -229,7 +233,6 @@ const compareHeadCount = (request: {
   ) {
     return reading.changed.has(pair.file) ? [] : [{ ...pair, kind: coverage }];
   }
-  const answered = mapPlacesToFindingCount({ counts: reading.answered, places: [pair] });
   return place.findings === answered &&
     mapHeadCountToLanding({ place, landing, reading }) === "within"
     ? []
@@ -251,16 +254,8 @@ const createPairReading = (
   measured: new Set(request.measured.map(mapPairToKey)),
   inapplicable: new Set(request.coverage.inapplicable.map(mapPairToKey)),
   found: new Set(request.findings.map(mapPairToKey)),
-  fileWide: new Set(
-    request.exceptions
-      .flatMap((exception) =>
-        exception.kind === "inline-disable" && exception.extent === "to-end-of-file"
-          ? [exception]
-          : [],
-      )
-      .map(mapPairToKey),
-  ),
-  baselined: new Set(createBaselinedPairs(request).map(mapPairToKey)),
+  fileWide: new Set(filterFileWideExceptions(request.exceptions).map(mapPairToKey)),
+  baselined: new Set(request.baselined.map(mapPairToKey)),
   unread: new Set(
     request.landing.flatMap((pair) => (pair.landing === "unread" ? [mapPairToKey(pair)] : [])),
   ),

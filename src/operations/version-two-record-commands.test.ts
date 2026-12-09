@@ -1136,10 +1136,10 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
+    assert(recorded.outcome === "ok", "record-debt completes");
 
-    expect(recorded).toMatchObject({
-      outcome: "ok",
-      value: { recounted: [{ place: counted.place, debt: counted.record, findings: 1 }] },
-    });
+    expect(recorded.value.recounted).toEqual([
+      { place: counted.place, debt: counted.record, findings: 1 },
+    ]);
   });
 });

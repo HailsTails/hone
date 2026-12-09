@@ -36,9 +36,9 @@ it.each([
       installRoot: installRoot.value,
       moduleExtension: ".js",
     });
-
     const loaded = await readers.loadWalker();
     assert(loaded.outcome === "ok");
+
     const landing = loaded.value({
       file: repoPathOf("src/order.ts"),
       text: "// a\n",
@@ -69,9 +69,9 @@ it("loads the installed ESLint runner's landing reader, giving a reading it cann
     installRoot: installRoot.value,
     moduleExtension: ".js",
   });
-
   const loaded = await readers.loadEslint();
   assert(loaded.outcome === "ok");
+
   const landing = loaded.value({
     file: repoPathOf("src/order.ts"),
     comments: [],

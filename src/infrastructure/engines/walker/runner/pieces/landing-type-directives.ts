@@ -2,6 +2,10 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
 import type {
+  TypeLanding,
+  TypeLandingRequest,
+} from "../../../protocol/landing/landing-reading-types.ts";
+import type {
   CommentRange,
   SyntaxApi,
   SyntaxNode,
@@ -55,26 +59,9 @@ const mapLandingToTypeDirectives = (
     },
   });
 
-export type LandingComment = {
-  readonly text: string;
-  readonly line: number;
-  readonly column: number;
-};
-
-export type LandingTypeDirectives = {
-  readonly comments: readonly LandingComment[];
-  readonly exceptions: readonly CheckNativeException[];
-};
-
-export type ReadLandingTypeDirectives = (request: {
-  readonly file: RepoPath;
-  readonly text: string;
-  readonly bindings: readonly CheckBinding[];
-}) => LandingTypeDirectives;
-
 export const createLandingDirectivesReader =
-  (ports: { readonly parse: TypeScriptParsePort }): ReadLandingTypeDirectives =>
-  (request) => {
+  (ports: { readonly parse: TypeScriptParsePort }) =>
+  (request: TypeLandingRequest): TypeLanding => {
     const { syntaxApi } = ports.parse;
     const tree = ports.parse.parse({ fileName: request.file, source: request.text });
     const ranges = mapTreeToCommentRanges({ tree, syntaxApi });

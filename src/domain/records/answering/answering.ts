@@ -678,6 +678,7 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
       answered: judged.debtFindingCounts,
       held: judged.heldExceptionCounts,
       totals: checkTotals,
+      baselined,
     }),
   };
 };

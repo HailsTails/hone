@@ -19,6 +19,7 @@ import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
@@ -1492,9 +1493,58 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
   assert(inputs.outcome === "ok", "inputs are available");
 
   const run = await runVersionTwo({ stages, inputs: inputs.value, plan: PLAN_COMPARING_COUNTS });
+  assert(run.outcome === "ok", "the run completes");
+  assert(run.value.report.judged === "counted-debt", "the run compares counts");
 
-  expect({ asked: landing.mock.calls, run }).toMatchObject({
-    asked: [[{ pairs: [{ check: HIT.check, file: FILE_A, landingFile: FILE_A }] }]],
-    run: { outcome: "ok", value: { report: { baselined: [{ check: HIT.check, file: FILE_A }] } } },
+  expect({ asked: landing.mock.calls, baselined: run.value.report.baselined }).toEqual({
+    asked: [
+      [
+        {
+          pairs: [{ check: HIT.check, file: FILE_A, landingFile: FILE_A }],
+          bindings: [{ ...CAST_BINDING, edition: firstEdition.value }],
+          checks: STAGE_CHECKS,
+        },
+      ],
+    ],
+    baselined: [{ check: HIT.check, file: FILE_A }],
   });
+});
+
+it.each([
+  {
+    case: "under this-run forfeiture",
+    plan: CONFIGURED_PLAN,
+    touched: (landingRevision: Commit): TouchedSet => ({
+      measured: "pinned-ancestor",
+      paths: new Set([FILE_A]),
+      landingRevision,
+    }),
+  },
+  {
+    case: "under no-new-findings without a pinned landing",
+    plan: PLAN_COMPARING_COUNTS,
+    touched: (): TouchedSet => ({ measured: "yes", paths: new Set([FILE_A]) }),
+  },
+] as const)("reads no landing directives $case", async ({ plan, touched }) => {
+  const base = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+  assert(base.outcome === "ok");
+  const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
+  assert(landingRevisionCommit.outcome === "ok");
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const landing = vi.fn<BaseReads["landing"]>().mockResolvedValue([]);
+  const stages = createStubStages({
+    baseCommit: base.value,
+    edition: firstEdition.value,
+    reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({ ...BASE_READS, landing }),
+    touched: vi
+      .fn<VersionTwoStages["touched"]>()
+      .mockReturnValue(touched(landingRevisionCommit.value)),
+  });
+  const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+  assert(inputs.outcome === "ok", "inputs are available");
+
+  const run = await runVersionTwo({ stages, inputs: inputs.value, plan });
+
+  expect({ outcome: run.outcome, asked: landing.mock.calls }).toEqual({ outcome: "ok", asked: [] });
 });

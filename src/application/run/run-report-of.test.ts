@@ -1654,7 +1654,6 @@ it("hands the landing's file-wide directives to the comparison, which baselines 
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
   const countedCastInA = createCountedCastInA(firstEdition.value);
-
   const request: RunReportRequest = {
     ...countedCastInA,
     touched: {
@@ -1667,11 +1666,15 @@ it("hands the landing's file-wide directives to the comparison, which baselines 
   };
 
   const report = namedRunReportOf(request);
+  assert(report.judged === "counted-debt", "the report compares counts");
 
-  expect(report).toMatchObject({
-    judged: "counted-debt",
+  expect({
+    checkTotals: report.checkTotals,
+    baselined: report.baselined,
+    debtComparison: report.debtComparison,
+  }).toEqual({
     checkTotals: [],
     baselined: [{ check: CAST_HIT.check, file: FILE_A }],
-    debtComparison: { issues: [] },
+    debtComparison: { revision: landingCommit.value, issues: [] },
   });
 });

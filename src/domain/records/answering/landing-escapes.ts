@@ -3,6 +3,7 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { CheckMeasurement, CheckNativeException } from "../../runner/check-observations.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
 import { mapDebtToCountedPlace } from "./check-totals.ts";
+import { filterFileWideExceptions } from "./file-wide-exceptions.ts";
 import { mapPairToKey } from "./finding-counts.ts";
 
 export type LandingPair = CheckMeasurement & { readonly landingFile: RepoPath };
@@ -29,15 +30,7 @@ export const createBaselinedPairs = (request: {
   readonly landing: readonly LandingEscape[];
   readonly exceptions: readonly CheckNativeException[];
 }): readonly CheckMeasurement[] => {
-  const fileWideAtHead = new Set(
-    request.exceptions
-      .flatMap((exception) =>
-        exception.kind === "inline-disable" && exception.extent === "to-end-of-file"
-          ? [exception]
-          : [],
-      )
-      .map(mapPairToKey),
-  );
+  const fileWideAtHead = new Set(filterFileWideExceptions(request.exceptions).map(mapPairToKey));
   return request.landing
     .filter(({ landing }) => landing === "file-wide")
     .filter((pair) => !fileWideAtHead.has(mapPairToKey(pair)))

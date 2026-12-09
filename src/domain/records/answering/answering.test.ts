@@ -3915,12 +3915,9 @@ describe("answerCountedFindings, a count just written", () => {
   it("baselines a pair whose landing held a file-wide directive the head no longer holds, leaving it out of the check totals", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({
-      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
-      resolve: createRepoPath,
-    });
+    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const [fileA, debtFile] = built.value;
     const noClassInA = createNoClassInA({ fileA });
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
@@ -3940,7 +3937,7 @@ describe("answerCountedFindings, a count just written", () => {
       runs: [],
       measurements: {
         runs: [createWalkerRun({ file: fileA })],
-        tracked: createTracked({ fileA, fileB, idsAdapter }),
+        tracked: [fileA],
         nestedRepositories: [],
         generated: [],
         excluded: [],
@@ -3950,15 +3947,18 @@ describe("answerCountedFindings, a count just written", () => {
         ruleSets: [TOOL_RULE_SET],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
+        ...NO_DIRECTIVES,
         landing: [{ ...pair, landing: "file-wide" }],
-        exceptions: [],
-        projection: "current",
         changed: new Set([fileA]),
         renamed: new Map(),
       }),
     });
 
-    expect(answering).toMatchObject({
+    expect({
+      checkTotals: answering.checkTotals,
+      baselined: answering.baselined,
+      debtComparison: answering.debtComparison,
+    }).toEqual({
       checkTotals: [],
       baselined: [pair],
       debtComparison: { revision: landingCommit.value, issues: [] },

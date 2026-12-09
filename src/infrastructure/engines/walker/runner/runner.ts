@@ -8,14 +8,15 @@ import { createDefaultFileTextPort } from "../../../node/file-system/file-text-p
 import { installFormOf } from "../../../node/modules/install-layout.ts";
 import { createDefaultModuleLoaderPort } from "../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
+import type {
+  TypeLanding,
+  TypeLandingRequest,
+} from "../../protocol/landing/landing-reading-types.ts";
 import { toolchainBoundNamedChecksRunner } from "../../protocol/toolchain/toolchain-bound-runner.ts";
 import { mapRootResolutionToToolchainLoad } from "../../protocol/toolchain/toolchain-load.ts";
 import { createWalkerRunner } from "./create-walker-runner.ts";
 import { createImportSpecifierSites } from "./import-specifier-sites.ts";
-import {
-  createLandingDirectivesReader,
-  type ReadLandingTypeDirectives,
-} from "./pieces/landing-type-directives.ts";
+import { createLandingDirectivesReader } from "./pieces/landing-type-directives.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const parsePort = mapRootResolutionToToolchainLoad({
@@ -59,7 +60,7 @@ export const loadImportSpecifierSites = (): Promise<
   );
 
 export const loadLandingDirectives = (): Promise<
-  Result<ReadLandingTypeDirectives, RunnerFailure>
+  Result<(request: TypeLandingRequest) => TypeLanding, RunnerFailure>
 > =>
   parsePort.then((parse) =>
     parse.outcome === "failed"

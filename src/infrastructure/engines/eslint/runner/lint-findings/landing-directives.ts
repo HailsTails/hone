@@ -1,9 +1,10 @@
-import type { EngineCheck } from "../../../../../application/ports/engine/engine-run.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
-import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
+import type {
+  LandingComment,
+  LintLandingRequest,
+} from "../../../protocol/landing/landing-reading-types.ts";
 import { selectedNamedChecksOf } from "../checks-runner/checks-selection.ts";
 import { projectedNamedChecksOf } from "../projection/projected-checks.ts";
 import {
@@ -13,12 +14,6 @@ import {
 } from "../toolchain/eslint-instance.ts";
 import { commentValueOf } from "./checks-comment-value.ts";
 import { namedMessageReadingOf } from "./lint-hits.ts";
-
-export type LandingComment = {
-  readonly text: string;
-  readonly line: number;
-  readonly column: number;
-};
 
 const mapCommentToMessages = (request: {
   readonly comment: LandingComment;
@@ -42,12 +37,9 @@ const mapCommentToMessages = (request: {
       ];
 };
 
-export const mapLandingToEslintDirectives = (request: {
-  readonly file: RepoPath;
-  readonly comments: readonly LandingComment[];
-  readonly bindings: readonly CheckBinding[];
-  readonly checks: readonly EngineCheck[];
-}): Result<readonly CheckNativeException[], "unattributed"> => {
+export const mapLandingToEslintDirectives = (
+  request: LintLandingRequest,
+): Result<readonly CheckNativeException[], "unattributed"> => {
   const projected = projectedNamedChecksOf(request);
   if (projected.outcome === "failed") return { outcome: "failed", error: "unattributed" };
   const selected = selectedNamedChecksOf({ checks: request.checks, projected: projected.value });

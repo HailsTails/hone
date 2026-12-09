@@ -3,6 +3,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
+import type { LandingComment } from "../../../protocol/landing/landing-reading-types.ts";
 import { readRule } from "../selected-rule.ts";
 import { mapDisabledChecks } from "./inline.ts";
 import type { ProjectionRule } from "./oxlint-projection.ts";
@@ -19,7 +20,7 @@ const mapBindingToRule = (
 
 export const mapLandingToOxlintDirectives = (request: {
   readonly file: RepoPath;
-  readonly comments: readonly { readonly text: string; readonly line: number }[];
+  readonly comments: readonly LandingComment[];
   readonly bindings: readonly CheckBinding[];
 }): Result<readonly CheckNativeException[], "unattributed"> => {
   const rules = gatheredOutcomes({ outcomes: request.bindings.map(mapBindingToRule) });
