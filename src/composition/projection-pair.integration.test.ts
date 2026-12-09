@@ -13,7 +13,10 @@ import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import type { AnsweredFile } from "../domain/runner/checks-run-report.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { versionOneProjectionOver } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
-import { checksProjectionText } from "../infrastructure/engines/eslint/runner/projection/checks-projection.ts";
+import {
+  createChecksModuleText,
+  createChecksProjectionText,
+} from "../infrastructure/engines/eslint/runner/projection/checks-projection.ts";
 import { projectedNamedChecksOf } from "../infrastructure/engines/eslint/runner/projection/projected-checks.ts";
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.ts";
@@ -602,15 +605,22 @@ describe.each(ESLINT_LINES)(
           ],
         });
         assert(checks.outcome === "ok", "the pair's version 2 checks project");
-        const text = checksProjectionText({
+        const checksText = createChecksModuleText({
           kind: "mjs",
           pluginImport: PLUGIN_IMPORT,
           namespacePluginImport: import.meta.resolve("../namespace-plugin.ts"),
           checks: checks.value,
+        });
+        const text = createChecksProjectionText({
+          kind: "mjs",
+          checksImport: "./hone.eslint.checks.mjs",
+          checks: checks.value,
           answered: VERSION_TWO_ANSWERED,
         });
-        const written = fileText.write({ path: `${scratch}/hone.eslint.mjs`, text });
-        assert(written.outcome === "ok", "the pair's version 2 projection is written");
+        expect([
+          fileText.write({ path: `${scratch}/hone.eslint.checks.mjs`, text: checksText }),
+          fileText.write({ path: `${scratch}/hone.eslint.mjs`, text }),
+        ]).toEqual([DONE, DONE]);
         const { ESLint } = await modules.eslint();
         const eslint = new ESLint({ cwd: scratch, overrideConfigFile: "hone.eslint.mjs" });
         const config = resolvedConfigSchema.parse(

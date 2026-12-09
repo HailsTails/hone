@@ -33,6 +33,16 @@ export const declarationPathOf = (request: {
   readonly declaration: RepoPath;
 }): RepoPath => joinSlicePath({ directory: request.slice.directory, name: request.declaration });
 
+export const mapSliceToRootSpecifier = (request: {
+  readonly slice: ChecksSlice;
+  readonly name: string;
+}): string => {
+  const { directory } = request.slice;
+  return directory === undefined
+    ? `./${request.name}`
+    : `${"../".repeat(directory.split("/").length)}${request.name}`;
+};
+
 export const slicesOf = (request: {
   readonly trackedPaths: readonly RepoPath[];
   readonly declared: readonly RepoPath[];

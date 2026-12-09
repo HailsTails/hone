@@ -52,7 +52,7 @@ In CI, run the package script the way other package scripts run, such as `pnpm -
 
 To move from package installs to one root install, root Hone at the repository root as this guide says, then for each package:
 
-1. Note the package's records other than debt (authorised locations, deviations, dependency records and any carve-out), then delete its `hone.config.json`, `hone-records`, `hone.eslint.mjs`, `hone.eslint.d.mts`, `hone:` scripts and Hone dependency, the spread of its `hone.eslint.mjs` in whichever ESLint config imports it, and its line in the pre-push loop and CI. The root run now checks its files.
+1. Note the package's records other than debt (authorised locations, deviations, dependency records and any carve-out), then delete its `hone.config.json`, `hone-records`, `hone.eslint.mjs`, `hone.eslint.checks.mjs`, their `.d.mts` declarations, `hone:` scripts and Hone dependency, the spread of its `hone.eslint.mjs` in whichever ESLint config imports it, and its line in the pre-push loop and CI. The root run now checks its files.
 2. Write each of those again at the root, its file named from the repository root: `hone authorise` for an authorised location, and step 7's record files for the rest.
 3. Run the root `hone:record-debt` (step 7a) to hold the package's remaining findings as debt, and `hone:project` to write its slice, then commit everything in one change.
 
@@ -178,7 +178,7 @@ Skip this if every listed check runs on the `walker`. Otherwise, after writing `
 npm run --silent hone:project
 ```
 
-It writes `hone.eslint.mjs` and `hone.eslint.d.mts`, which types it for a TypeScript config and which the projection leaves out of the checks' rules. Add both to your formatter's ignore list: Hone compares each with what `hone project` writes. Spread its default export last in the repository's flat config. The projection sets rules only, so the config must also parse TypeScript, with the `@typescript-eslint/parser` that step 2 installs; without it the repository's own `eslint` run fails on the first type annotation while Hone's check still passes. A repository with no ESLint config yet can start from this `eslint.config.mjs`:
+It writes `hone.eslint.mjs`, the `hone.eslint.checks.mjs` it imports, and `hone.eslint.d.mts` and `hone.eslint.checks.d.mts`, which type them for a TypeScript config and which the projection leaves out of the checks' rules. Add all four to your formatter's ignore list: Hone compares each with what `hone project` writes. Spread its default export last in the repository's flat config. The projection sets rules only, so the config must also parse TypeScript, with the `@typescript-eslint/parser` that step 2 installs; without it the repository's own `eslint` run fails on the first type annotation while Hone's check still passes. A repository with no ESLint config yet can start from this `eslint.config.mjs`:
 
 ```js
 import typescriptParser from "@typescript-eslint/parser";
@@ -192,7 +192,7 @@ export default [
 
 To confirm it, run the repository's own `eslint` on one TypeScript file with a type annotation, for example `node_modules/.bin/eslint src/index.ts` with a file of your own; it must report findings or nothing, never `Parsing error`.
 
-In a monorepo where ESLint resolves each file from its nearest config, `hone:project` also writes a `hone.eslint.mjs` slice, with its `hone.eslint.d.mts` declaration of the type, beside each package's tracked `eslint.config.*`, holding only that package's records with paths relative to the package. Where one ESLint 9 run applies the root config to every file, package configs are never loaded and get no slice. A package config keeps its slice even in a folder the root config ignores, since a lint run from that package loads its own config without the root's ignores. A folder that tracks its own `hone.config.json` has its own Hone: the root run checks none of its files, writes no slice there and names the folder under `nested-repositories`. A root record on a file there is `stale`: run `hone prune-debt` at the root and keep the records that folder needs in its own `hone-records`. The root config spreads the root projection last, and each package config spreads its own slice last, never the root one:
+In a monorepo where ESLint resolves each file from its nearest config, `hone:project` also writes a `hone.eslint.mjs` slice, with its `hone.eslint.d.mts` declaration of the type, beside each package's tracked `eslint.config.*`, holding only that package's records with paths relative to the package and importing the root's `hone.eslint.checks.mjs`. Where one ESLint 9 run applies the root config to every file, package configs are never loaded and get no slice. A package config keeps its slice even in a folder the root config ignores, since a lint run from that package loads its own config without the root's ignores. A folder that tracks its own `hone.config.json` has its own Hone: the root run checks none of its files, writes no slice there and names the folder under `nested-repositories`. A root record on a file there is `stale`: run `hone prune-debt` at the root and keep the records that folder needs in its own `hone-records`. The root config spreads the root projection last, and each package config spreads its own slice last, never the root one:
 
 ```js
 import projection from "./hone.eslint.mjs";
@@ -225,7 +225,7 @@ Run the tool's configure step (for sku, any sku command or `sku configure`) befo
 
 Use `"nearest-to-file"` when ESLint runs per package, with ESLint 10, or with ESLint 9 and `--flag v10_config_lookup_from_file`. Use `"repository-root"` for one ESLint 9 run from the repository root, whose root `eslint.config.*` then applies to every file. To confirm the setting, lint a package file the way the team does (for example `pnpm exec eslint packages/a/src/x.ts` from where the lint script runs) and check that it reports the same finding the Hone check lists for that file.
 
-The `"ts"` projection kind is for a TypeScript `eslint.config.ts`, which ESLint loads through jiti installed at the repository root. To take it, set the kind in `hone.config.json`, run `hone:project`, which writes one typed `hone.eslint.ts` at each config root, change each config's import to `./hone.eslint.js`, and commit:
+The `"ts"` projection kind is for a TypeScript `eslint.config.ts`, which ESLint loads through jiti installed at the repository root. To take it, set the kind in `hone.config.json`, run `hone:project`, which writes one typed `hone.eslint.ts` at each config root and `hone.eslint.checks.ts` at the repository root, change each config's import to `./hone.eslint.js`, and commit:
 
 ```json
 { "eslintProjectionKind": "ts" }
@@ -473,7 +473,7 @@ To use an agent, give it the lens file, the rule items that name it, the change 
 
 To update, on a branch, read [the changelog](https://github.com/HailsTails/hone/blob/main/CHANGELOG.md) for each version since yours, then install the new version exactly as step 2 does, in the root and in every workspace package that pins `@hailstails/hone`, with `npm install --save-dev --save-exact @hailstails/hone@<version>` or `pnpm add -D --save-exact @hailstails/hone@<version>`. Compare the installed rule pages under `node_modules/@hailstails/hone/rules/` with the old ones, re-run `hone:project` if any check is on `eslint`, run the check, and commit `package.json` and the lockfile with a message naming the new version. With a tarball, replace it with the newer one and install that instead. Rule text can change between versions, so read the changed pages. Version 2 reads different files from version 1: a repository on version 1 runs `hone upgrade` once after installing version 2, as [MIGRATING.md section 20](MIGRATING.md#20-moving-from-version-1-to-version-2) says, before it runs the check. When a version 2 check stops with `upgrade-needed` naming `hone.config.json`, an earlier form of a key is in the file: run `hone upgrade`, which rewrites it in place with no change in meaning, and commit what it writes.
 
-To remove, run `npm uninstall @hailstails/hone`, delete the `hone:` scripts, any vendored tarball, `hone.config.json`, `hone-records`, `disciplines.assessment.md` and, with `eslint` checks, `hone.eslint.mjs`, `hone.eslint.d.mts`, every package slice and their spread in the flat config, and take the check out of the validation script.
+To remove, run `npm uninstall @hailstails/hone`, delete the `hone:` scripts, any vendored tarball, `hone.config.json`, `hone-records`, `disciplines.assessment.md` and, with `eslint` checks, `hone.eslint.mjs`, `hone.eslint.checks.mjs`, their `.d.mts` declarations, every package slice and their spread in the flat config, and take the check out of the validation script.
 
 ## Known gaps
 

@@ -1,6 +1,8 @@
 import type { Result } from "../../../domain/result.ts";
+import { PROJECTION_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { ReplacementRefusal } from "../../ports/upgrade/plan-refusal.ts";
 import { rewrittenConfigOf } from "../writing/config-import-rewrite.ts";
+import { directoryOf } from "../writing/relative-specifier.ts";
 import { mapFileToFolder } from "./file-folder.ts";
 import type { PlannedRepoFile } from "./planned-repo-file.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
@@ -13,10 +15,11 @@ type PairRequest = {
 };
 
 const findProjectedInFolder = (request: PairRequest): PlannedRepoFile | undefined => {
-  const folder = mapFileToFolder({ file: request.version.projection });
-  return request.projected.find(
-    (candidate) => mapFileToFolder({ file: candidate.file }) === folder,
-  );
+  const configuration = [
+    ...directoryOf({ file: request.version.projection }),
+    PROJECTION_FILE_NAME,
+  ].join("/");
+  return request.projected.find((candidate) => candidate.file === configuration);
 };
 
 const pairOf = (request: PairRequest): Result<Pair, ReplacementRefusal> => {
@@ -57,13 +60,17 @@ const pairsOf = (request: {
   );
 };
 
-const unpairedProjectedOf = (request: {
+const findProjectedInUnpairedFolder = (request: {
   readonly pairs: readonly Pair[];
   readonly projected: readonly PlannedRepoFile[];
-}): PlannedRepoFile | undefined =>
-  request.projected.find(
-    (candidate) => !request.pairs.some((pair) => pair.projected.file === candidate.file),
+}): PlannedRepoFile | undefined => {
+  const paired = new Set(
+    request.pairs.map((pair) => mapFileToFolder({ file: pair.projected.file })),
   );
+  return request.projected.find(
+    (candidate) => !paired.has(mapFileToFolder({ file: candidate.file })),
+  );
+};
 
 const rewrittenConfigIn = (request: {
   readonly config: PlannedRepoFile;
@@ -105,7 +112,7 @@ export const replacementsOf = (request: {
   if (pairs.outcome === "failed") {
     return pairs;
   }
-  const alone = unpairedProjectedOf({ pairs: pairs.value, projected: request.projected });
+  const alone = findProjectedInUnpairedFolder({ pairs: pairs.value, projected: request.projected });
   if (alone !== undefined) {
     return {
       outcome: "failed",

@@ -4,14 +4,17 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import {
-  checksProjectionText,
-  mapChecksProjectionOutputsToTypedFile,
+  createChecksModuleText,
+  createChecksProjectionText,
+  mapChecksProjectionOutputsToTypedFiles,
   type ProjectedCheck,
 } from "./checks-projection.ts";
 
 const PACKAGE_IMPORT = "@hailstails/hone/eslint-plugin";
 
 const NAMESPACE_PLUGIN_IMPORT = "@hailstails/hone/namespace-plugin";
+
+const CHECKS_IMPORT = "../hone.eslint.checks.mjs";
 
 const TEAM = { name: ruleSetNameOf("team") };
 
@@ -47,48 +50,53 @@ const NON_NULL_ASSERTIONS: ProjectedCheck = {
   options: [],
 };
 
-describe("mapChecksProjectionOutputsToTypedFile", () => {
-  it("gives the declaration as the typed file of the mjs kind", () => {
+describe("mapChecksProjectionOutputsToTypedFiles", () => {
+  it("gives both declarations as the typed files of the mjs kind", () => {
     const paths = everyOk({
-      entries: ["hone.eslint.mjs", "hone.eslint.d.mts"] as const,
+      entries: [
+        "hone.eslint.mjs",
+        "hone.eslint.d.mts",
+        "hone.eslint.checks.mjs",
+        "hone.eslint.checks.d.mts",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [configuration, declaration] = paths.value;
+    const [configuration, declaration, checks, checksDeclaration] = paths.value;
 
-    const typedFile = mapChecksProjectionOutputsToTypedFile({
+    const typedFiles = mapChecksProjectionOutputsToTypedFiles({
       outputs: {
         kind: "mjs",
         configuration,
         declaration,
+        checks,
+        checksDeclaration,
+        checksImport: "hone.eslint.checks.mjs",
       },
     });
 
-    expect(typedFile).toBe("hone.eslint.d.mts");
+    expect(typedFiles).toEqual(["hone.eslint.d.mts", "hone.eslint.checks.d.mts"]);
   });
 
-  it("gives the configuration as the typed file of the ts kind", () => {
-    const honeEslint = createRepoPath("hone.eslint.ts");
-    assert(honeEslint.outcome === "ok");
-
-    const typedFile = mapChecksProjectionOutputsToTypedFile({
-      outputs: { kind: "ts", configuration: honeEslint.value },
-    });
-
-    expect(typedFile).toBe("hone.eslint.ts");
-  });
-});
-
-describe("checksProjectionText", () => {
-  it("imports a team's plugin and switches off its named check only on the team's answered files", () => {
+  it("gives the configuration and the checks file as the typed files of the ts kind", () => {
     const paths = everyOk({
-      entries: ["src/a.ts", "src/b.ts"] as const,
+      entries: ["hone.eslint.ts", "hone.eslint.checks.ts"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [srcA, srcB] = paths.value;
+    const [configuration, checks] = paths.value;
 
-    const projection = checksProjectionText({
+    const typedFiles = mapChecksProjectionOutputsToTypedFiles({
+      outputs: { kind: "ts", configuration, checks, checksImport: "hone.eslint.checks.js" },
+    });
+
+    expect(typedFiles).toEqual(["hone.eslint.ts", "hone.eslint.checks.ts"]);
+  });
+});
+
+describe("createChecksModuleText", () => {
+  it("imports a team's plugin and turns on every check's rule", () => {
+    const text = createChecksModuleText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
       namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
@@ -100,29 +108,15 @@ describe("checksProjectionText", () => {
         },
       ],
       checks: [SKIPPED_TESTS, { ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
-      answered: [
-        {
-          ruleSet: TEAM,
-          symptom: "test-switched-off",
-          check: "skipped-tests",
-          file: srcA,
-        },
-        {
-          ruleSet: "hone",
-          symptom: "test-switched-off",
-          check: "skipped-tests",
-          file: srcB,
-        },
-      ],
     });
 
-    expect(projection).toBe(
-      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0 from "./tools/plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "team": plugin0 }, rules: { "hone/test-switched-off#skipped-tests": "error", "team/no-skips": "error" } },\n{ name: "hone/answered/team/test-switched-off#skipped-tests", files: ["src/a.ts"], rules: { "team/no-skips": "off" } },\n{ name: "hone/answered/test-switched-off#skipped-tests", files: ["src/b.ts"], rules: { "hone/test-switched-off#skipped-tests": "off" } }];\n',
+    expect(text).toBe(
+      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0 from "./tools/plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone, "team": plugin0 }, rules: { "hone/test-switched-off#skipped-tests": "error", "team/no-skips": "error" } }];\n',
     );
   });
 
   it("gives a team namespace drawn from two modules one plugin holding the rules of both", () => {
-    const projection = checksProjectionText({
+    const text = createChecksModuleText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
       namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
@@ -137,39 +131,132 @@ describe("checksProjectionText", () => {
         },
       ],
       checks: [{ ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
-      answered: [],
     });
 
-    expect(projection).toBe(
-      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0_create from "@hailstails/hone/namespace-plugin";\nimport plugin0_0 from "./tools/skips.ts";\nimport plugin0_1 from "./tools/loops.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone, "team": plugin0_create({ namespace: \"team\", rules: { \"no-for-of\": plugin0_1.rules[\"no-for-of\"], \"no-skips\": plugin0_0.rules[\"no-skips\"] } }) }, rules: { "team/no-skips": "error" } }];\n',
+    expect(text).toBe(
+      'import hone from "@hailstails/hone/eslint-plugin";\nimport plugin0_create from "@hailstails/hone/namespace-plugin";\nimport plugin0_0 from "./tools/skips.ts";\nimport plugin0_1 from "./tools/loops.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone, "team": plugin0_create({ namespace: \"team\", rules: { \"no-for-of\": plugin0_1.rules[\"no-for-of\"], \"no-skips\": plugin0_0.rules[\"no-skips\"] } }) }, rules: { "team/no-skips": "error" } }];\n',
     );
   });
 
-  it("writes the plan's projection byte for byte", () => {
-    const text = checksProjectionText({
+  it("enables every check's rule in code-unit order, with its options", () => {
+    const text = createChecksModuleText({
+      kind: "mjs",
+      pluginImport: "./api/eslint-plugin.ts",
+      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
+      checks: [SKIPPED_TESTS, PARAMETER_COUNT, FOCUSED_TESTS],
+    });
+
+    expect(text).toBe(
+      'import hone from "./api/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/positional-parameters#parameter-count": ["error",{"max":2,"countVoidThis":true}], "hone/test-switched-off#focused-tests": "error", "hone/test-switched-off#skipped-tests": "error" } }];\n',
+    );
+  });
+
+  it("writes the ts kind as a typed list that leaves both typed files out", () => {
+    const text = createChecksModuleText({
+      kind: "ts",
+      pluginImport: PACKAGE_IMPORT,
+      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
+      plugins: [
+        {
+          namespace: "team",
+          specifiers: ["./tools/plugin.ts"],
+          rules: [{ rule: "no-skips", source: 0 }],
+        },
+      ],
+      checks: [SKIPPED_TESTS],
+    });
+
+    expect(text).toBe(
+      `import hone from "@hailstails/hone/eslint-plugin";
+import plugin0 from "./tools/plugin.ts";
+const checks: {
+  name: string;
+  files: string[];
+  ignores?: string[];
+  plugins?: Record<string, object>;
+  rules: Record<string, "error" | "off" | ["error", ...unknown[]]>;
+}[] = [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.ts", "hone.eslint.checks.ts"], plugins: { hone, "team": plugin0 }, rules: { "hone/test-switched-off#skipped-tests": "error" } }];
+export default checks;
+`,
+    );
+  });
+
+  it("writes an empty rule set when no check runs on ESLint", () => {
+    const text = createChecksModuleText({
       kind: "mjs",
       pluginImport: PACKAGE_IMPORT,
       namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
+      checks: [],
+    });
+
+    expect(text).toBe(
+      'import hone from "@hailstails/hone/eslint-plugin";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: {} }];\n',
+    );
+  });
+});
+
+describe("createChecksProjectionText", () => {
+  it("spreads the checks file alone when no record answers a file", () => {
+    const text = createChecksProjectionText({
+      kind: "mjs",
+      checksImport: "./hone.eslint.checks.mjs",
       checks: [SKIPPED_TESTS],
       answered: [],
     });
 
     expect(text).toBe(
-      'import hone from "@hailstails/hone/eslint-plugin";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/test-switched-off#skipped-tests": "error" } }];\n',
+      'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks];\n',
     );
   });
 
-  it("enables every check's rule in code-unit order, with its options", () => {
-    const text = checksProjectionText({
+  it("writes the same text whatever options the checks' rules take", () => {
+    const answered = createRepoPath("src/a.ts");
+    assert(answered.outcome === "ok");
+    const records = [
+      { ruleSet: "hone" as const, symptom: "positional-parameters", file: answered.value },
+    ];
+
+    const texts = [
+      createChecksProjectionText({
+        kind: "mjs",
+        checksImport: CHECKS_IMPORT,
+        checks: [PARAMETER_COUNT],
+        answered: records,
+      }),
+      createChecksProjectionText({
+        kind: "mjs",
+        checksImport: CHECKS_IMPORT,
+        checks: [{ ...PARAMETER_COUNT, options: [{ max: 4 }] }],
+        answered: records,
+      }),
+    ];
+
+    expect(texts).toEqual([
+      'import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/answered/positional-parameters", files: ["src/a.ts"], rules: { "hone/positional-parameters#parameter-count": "off" } }];\n',
+      'import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/answered/positional-parameters", files: ["src/a.ts"], rules: { "hone/positional-parameters#parameter-count": "off" } }];\n',
+    ]);
+  });
+
+  it("switches off a team's named check only on the team's answered files", () => {
+    const paths = everyOk({
+      entries: ["src/a.ts", "src/b.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [srcA, srcB] = paths.value;
+
+    const text = createChecksProjectionText({
       kind: "mjs",
-      pluginImport: "./api/eslint-plugin.ts",
-      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
-      checks: [SKIPPED_TESTS, PARAMETER_COUNT, FOCUSED_TESTS],
-      answered: [],
+      checksImport: CHECKS_IMPORT,
+      checks: [SKIPPED_TESTS, { ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
+      answered: [
+        { ruleSet: TEAM, symptom: "test-switched-off", check: "skipped-tests", file: srcA },
+        { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: srcB },
+      ],
     });
 
     expect(text).toBe(
-      'import hone from "./api/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/positional-parameters#parameter-count": ["error",{"max":2,"countVoidThis":true}], "hone/test-switched-off#focused-tests": "error", "hone/test-switched-off#skipped-tests": "error" } }];\n',
+      'import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/answered/team/test-switched-off#skipped-tests", files: ["src/a.ts"], rules: { "team/no-skips": "off" } },\n{ name: "hone/answered/test-switched-off#skipped-tests", files: ["src/b.ts"], rules: { "hone/test-switched-off#skipped-tests": "off" } }];\n',
     );
   });
 
@@ -181,10 +268,9 @@ describe("checksProjectionText", () => {
     assert(paths.outcome === "ok");
     const [bTest, srcC, aTest] = paths.value;
 
-    const text = checksProjectionText({
+    const text = createChecksProjectionText({
       kind: "mjs",
-      pluginImport: PACKAGE_IMPORT,
-      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
+      checksImport: CHECKS_IMPORT,
       checks: [SKIPPED_TESTS, FOCUSED_TESTS, NON_NULL_ASSERTIONS],
       answered: [
         { ruleSet: "hone", symptom: "test-switched-off", file: bTest },
@@ -195,8 +281,8 @@ describe("checksProjectionText", () => {
     });
 
     expect(text).toBe(
-      `import hone from "@hailstails/hone/eslint-plugin";
-export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/claimed-type#non-null-assertions": "error", "hone/test-switched-off#focused-tests": "error", "hone/test-switched-off#skipped-tests": "error" } },
+      `import checks from "../hone.eslint.checks.mjs";
+export default [...checks,
 { name: "hone/answered/claimed-type, test-switched-off", files: ["src/c.ts"], rules: { "hone/claimed-type#non-null-assertions": "off", "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } },
 { name: "hone/answered/test-switched-off", files: ["src/a.test.ts", "src/b.test.ts"], rules: { "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } }];
 `,
@@ -211,25 +297,19 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     assert(paths.outcome === "ok");
     const [aTest, bTest] = paths.value;
 
-    const text = checksProjectionText({
+    const text = createChecksProjectionText({
       kind: "mjs",
-      pluginImport: PACKAGE_IMPORT,
-      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
+      checksImport: CHECKS_IMPORT,
       checks: [SKIPPED_TESTS, FOCUSED_TESTS],
       answered: [
-        {
-          ruleSet: "hone",
-          symptom: "test-switched-off",
-          check: "skipped-tests",
-          file: aTest,
-        },
+        { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: aTest },
         { ruleSet: "hone", symptom: "test-switched-off", file: bTest },
       ],
     });
 
     expect(text).toBe(
-      `import hone from "@hailstails/hone/eslint-plugin";
-export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/test-switched-off#focused-tests": "error", "hone/test-switched-off#skipped-tests": "error" } },
+      `import checks from "../hone.eslint.checks.mjs";
+export default [...checks,
 { name: "hone/answered/test-switched-off", files: ["src/b.test.ts"], rules: { "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } },
 { name: "hone/answered/test-switched-off#skipped-tests", files: ["src/a.test.ts"], rules: { "hone/test-switched-off#skipped-tests": "off" } }];
 `,
@@ -240,23 +320,33 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const aTest = createRepoPath("src/a.test.ts");
     assert(aTest.outcome === "ok");
 
-    const text = checksProjectionText({
+    const text = createChecksProjectionText({
       kind: "mjs",
-      pluginImport: PACKAGE_IMPORT,
-      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
+      checksImport: CHECKS_IMPORT,
       checks: [SKIPPED_TESTS],
       answered: [
-        {
-          ruleSet: "hone",
-          symptom: "test-switched-off",
-          check: "test-body",
-          file: aTest.value,
-        },
+        { ruleSet: "hone", symptom: "test-switched-off", check: "test-body", file: aTest.value },
       ],
     });
 
     expect(text).toBe(
-      'import hone from "@hailstails/hone/eslint-plugin";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/test-switched-off#skipped-tests": "error" } }];\n',
+      'import checks from "../hone.eslint.checks.mjs";\nexport default [...checks];\n',
+    );
+  });
+
+  it("writes no block for a record whose symptom has no check on ESLint", () => {
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+
+    const text = createChecksProjectionText({
+      kind: "mjs",
+      checksImport: CHECKS_IMPORT,
+      checks: [SKIPPED_TESTS],
+      answered: [{ ruleSet: "hone", symptom: "loop-keyword", file: srcA.value }],
+    });
+
+    expect(text).toBe(
+      'import checks from "../hone.eslint.checks.mjs";\nexport default [...checks];\n',
     );
   });
 
@@ -264,10 +354,9 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const idPage = createRepoPath("app/[id]/page.ts");
     assert(idPage.outcome === "ok");
 
-    const text = checksProjectionText({
+    const text = createChecksProjectionText({
       kind: "mjs",
-      pluginImport: PACKAGE_IMPORT,
-      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
+      checksImport: CHECKS_IMPORT,
       checks: [NON_NULL_ASSERTIONS],
       answered: [{ ruleSet: "hone", symptom: "claimed-type", file: idPage.value }],
     });
@@ -277,76 +366,31 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     );
   });
 
-  it("writes no block for a record whose symptom has no check on ESLint", () => {
-    const srcA = createRepoPath("src/a.ts");
-    assert(srcA.outcome === "ok");
-
-    const text = checksProjectionText({
-      kind: "mjs",
-      pluginImport: PACKAGE_IMPORT,
-      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
-      checks: [SKIPPED_TESTS],
-      answered: [{ ruleSet: "hone", symptom: "loop-keyword", file: srcA.value }],
-    });
-
-    expect(text).toBe(
-      'import hone from "@hailstails/hone/eslint-plugin";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/test-switched-off#skipped-tests": "error" } }];\n',
-    );
-  });
-
-  it("writes the ts kind as a typed list that leaves its own file out, with a team's plugin and an answered file", () => {
+  it("writes the ts kind as a typed list that spreads the checks file before an answered file", () => {
     const srcB = createRepoPath("src/b.ts");
     assert(srcB.outcome === "ok");
 
-    const projection = checksProjectionText({
+    const text = createChecksProjectionText({
       kind: "ts",
-      pluginImport: PACKAGE_IMPORT,
-      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
-      plugins: [
-        {
-          namespace: "team",
-          specifiers: ["./tools/plugin.ts"],
-          rules: [{ rule: "no-skips", source: 0 }],
-        },
-      ],
+      checksImport: "../hone.eslint.checks.js",
       checks: [SKIPPED_TESTS],
       answered: [
-        {
-          ruleSet: "hone",
-          symptom: "test-switched-off",
-          check: "skipped-tests",
-          file: srcB.value,
-        },
+        { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: srcB.value },
       ],
     });
 
-    expect(projection).toBe(
-      `import hone from "@hailstails/hone/eslint-plugin";
-import plugin0 from "./tools/plugin.ts";
+    expect(text).toBe(
+      `import checks from "../hone.eslint.checks.js";
 const projection: {
   name: string;
   files: string[];
   ignores?: string[];
   plugins?: Record<string, object>;
   rules: Record<string, "error" | "off" | ["error", ...unknown[]]>;
-}[] = [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.ts"], plugins: { hone, "team": plugin0 }, rules: { "hone/test-switched-off#skipped-tests": "error" } },
+}[] = [...checks,
 { name: "hone/answered/test-switched-off#skipped-tests", files: ["src/b.ts"], rules: { "hone/test-switched-off#skipped-tests": "off" } }];
 export default projection;
 `,
-    );
-  });
-
-  it("writes an empty rule set when no check runs on ESLint", () => {
-    const text = checksProjectionText({
-      kind: "mjs",
-      pluginImport: PACKAGE_IMPORT,
-      namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
-      checks: [],
-      answered: [],
-    });
-
-    expect(text).toBe(
-      'import hone from "@hailstails/hone/eslint-plugin";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts"], plugins: { hone }, rules: {} }];\n',
     );
   });
 });
