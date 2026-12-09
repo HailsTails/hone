@@ -51,13 +51,21 @@ export const shownPathOfRepository: ShownPathOfRepository = (request) => {
     shownPathOf({ path: request.path, repoRoot: request.repoRoot, link, target });
 };
 
-const shownRunnerFailureOf = (
+const mapRunnerFailureToShown = (
   request: ShownRequest & { readonly failure: RunnerFailure },
 ): RunnerFailure => {
   const { failure } = request;
   switch (failure.kind) {
     case "piece-invalid":
       return { ...failure, pieceRoot: shownPathOf({ ...request, target: failure.pieceRoot }) };
+    case "pieces-on-old-names":
+      return {
+        ...failure,
+        pieces: failure.pieces.map((piece) => ({
+          ...piece,
+          pieceRoot: shownPathOf({ ...request, target: piece.pieceRoot }),
+        })),
+      };
     case "toolchain-shadowed":
       return {
         ...failure,
@@ -91,7 +99,7 @@ export const shownFailureOf = (
     case "runner-failed":
       return {
         ...failure,
-        failure: shownRunnerFailureOf({ ...request, failure: failure.failure }),
+        failure: mapRunnerFailureToShown({ ...request, failure: failure.failure }),
       };
     default:
       return failure;

@@ -11,12 +11,12 @@
           {
             "why": "Why does git-port.test.ts hold names off the casing convention?",
             "because": "It writes out the environment keys the git port strips or keeps.",
-            "evidence": "src/infrastructure/git/git-port.test.ts:16"
+            "evidence": "the GIT_DIR key of the ambient environment in src/infrastructure/git/git-port.test.ts"
           },
           {
             "why": "Why does the test write out the environment keys the git port strips or keeps?",
             "because": "The git port decides which environment keys reach the git subprocess.",
-            "evidence": "src/infrastructure/git/git-port.ts:42"
+            "evidence": "src/infrastructure/git/git-port.ts REPOSITORY_LOCATION_VARIABLES"
           },
           {
             "why": "Why does the git port decide which environment keys reach the git subprocess?",
@@ -35,7 +35,7 @@
           }
         ],
         "rootCause": "Git and POSIX define the environment variable names outside our code.",
-        "rootEvidence": "Read 24 Nov 2026: src/infrastructure/git/git-port.ts:42 lists GIT_DIR in environmentWithoutGit, and git's documentation defines it.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: src/infrastructure/git/git-port.ts REPOSITORY_LOCATION_VARIABLES lists GIT_DIR, and git's documentation defines it.",
         "readback": "Git and POSIX define the environment variable names; therefore git reads those keys; therefore the git port decides which reach the subprocess; therefore its test writes them out; therefore the test holds names off the casing convention.",
         "owner": "HailsTails"
       }
@@ -50,12 +50,12 @@
           {
             "why": "Why does command-run-port.test.ts hold names off the casing convention?",
             "because": "It writes out the environment keys each proof command's policy drops or keeps.",
-            "evidence": "delivery/install-proof/command-run-port.test.ts:12-28"
+            "evidence": "the ambient environment in the createProofCommandPolicy test of delivery/install-proof/command-run-port.test.ts"
           },
           {
             "why": "Why does the policy drop or keep environment keys?",
             "because": "Each proof command runs with the ambient environment less every GIT_ variable.",
-            "evidence": "delivery/install-proof/command-run-port.ts:39-49 and src/infrastructure/git/git-port.ts:73-82"
+            "evidence": "delivery/install-proof/command-run-port.ts createProofCommandPolicy and src/infrastructure/git/git-port.ts createEnvironmentWithoutGitVariables"
           },
           {
             "why": "Why less every GIT_ variable?",
@@ -74,7 +74,7 @@
           }
         ],
         "rootCause": "Git and POSIX define the spelling of these environment variables outside our code.",
-        "rootEvidence": "Read 4 Dec 2026 at 4d008d09: git-port.ts:73-82 drops names starting GIT_, and command-run-port.test.ts:14-17 writes GIT_DIR, GIT_INDEX_FILE, PATH and HOME.",
+        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: createEnvironmentWithoutGitVariables in src/infrastructure/git/git-port.ts drops names starting GIT_VARIABLE_PREFIX, and the createProofCommandPolicy test in command-run-port.test.ts writes GIT_DIR, GIT_INDEX_FILE, PATH and HOME.",
         "readback": "Git and POSIX define the spelling; therefore an inherited GIT_DIR redirects git; therefore the proof drops every GIT_ variable; therefore the test writes out the keys dropped and kept; therefore command-run-port.test.ts holds names off the casing convention.",
         "owner": "HailsTails"
       }

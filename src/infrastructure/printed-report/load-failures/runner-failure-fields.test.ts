@@ -17,6 +17,31 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual(["piece-invalid", "/repo/pieces/loops", "no runner.mjs"]);
   });
 
+  it("names each piece on version 2 walker contract names with its old members, then the count and the migration step", () => {
+    const failure: RunnerFailure = {
+      kind: "pieces-on-old-names",
+      pieces: [
+        { pieceRoot: "rules/banned-forms", renamed: [{ old: "prepare", current: "createCheck" }] },
+        {
+          pieceRoot: "rules/decision-record",
+          renamed: [
+            { old: "enter", current: "readNode" },
+            { old: "finish", current: "readHits" },
+          ],
+        },
+      ],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "pieces-on-old-names",
+      "rules/banned-forms (prepare is createCheck):",
+      "rules/decision-record (enter is readNode, finish is readHits):",
+      "2 pieces on version 2 walker contract names; rename every member that MIGRATING.md section 21 step 11 lists",
+    ]);
+  });
+
   it("gives a file failure's kind, file and detail", () => {
     const failure: RunnerFailure = {
       kind: "file-unparseable",

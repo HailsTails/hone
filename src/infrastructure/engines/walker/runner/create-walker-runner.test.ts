@@ -207,6 +207,18 @@ const createSkippingCheck = () =>
     },
   });
 
+const OLD_FILE_CHECK = { outcome: "ok", value: { kind: "code-lines", finish: () => [] } };
+
+const createPieceOnOldNames = (request: { readonly createFileCheck: unknown }) => ({
+  createCheck: () => ({
+    outcome: "ok",
+    value: {
+      createFileCheck: request.createFileCheck,
+      readHits: () => ({ outcome: "ok", value: [] }),
+    },
+  }),
+});
+
 it("loads TypeScript 6 from the development install", async () => {
   const loaded = await loadParsePort({
     peers: defaultTypeScriptPeers({
@@ -721,6 +733,73 @@ describe("createWalkerRunner run", () => {
     expect(runOutcome).toEqual({
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "readHits broke" },
+    });
+  });
+  it("names every piece on version 2 names across files in one failure, each piece once", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const paths = everyOk({ entries: [ALPHA, CONFIG] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [alpha, config] = paths.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: {
+          check: createPieceOnOldNames({
+            createFileCheck: vi.fn().mockReturnValue(OLD_FILE_CHECK),
+          }),
+        },
+      })
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: {
+          check: createPieceOnOldNames({
+            createFileCheck: vi
+              .fn()
+              .mockReturnValueOnce({ outcome: "ok", value: { kind: "skipped" } })
+              .mockReturnValue(OLD_FILE_CHECK),
+          }),
+        },
+      });
+
+    const outcome = await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: { load },
+    }).run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha],
+      trackedPaths: [alpha, config],
+      uncheckedPaths: [],
+      bindings: [
+        {
+          ...clauseFor({ address: FIRST, module: "first.ts", edition: firstEdition.value }),
+          pieceRoot: "/team/first",
+        },
+        {
+          ...clauseFor({ address: SECOND, module: "second.ts", edition: firstEdition.value }),
+          pieceRoot: "/team/second",
+        },
+      ],
+    });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          { pieceRoot: "/team/first", renamed: [{ old: "finish", current: "mapCodeLinesToHits" }] },
+          {
+            pieceRoot: "/team/second",
+            renamed: [{ old: "finish", current: "mapCodeLinesToHits" }],
+          },
+        ],
+      },
     });
   });
 });

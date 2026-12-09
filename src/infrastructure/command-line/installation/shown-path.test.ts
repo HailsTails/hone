@@ -201,6 +201,49 @@ describe("shownFailureOf", () => {
     });
   });
 
+  it("shows each piece folder on old walker contract names relative to the repository", () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, STORE_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const failure = {
+      kind: "runner-failed",
+      mechanism: "walker",
+      failure: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          {
+            pieceRoot: "C:\\work\\my repo\\rules\\banned-forms",
+            renamed: [{ old: "prepare", current: "createCheck" }],
+          },
+        ],
+      },
+    } as const;
+
+    const shownFailure = shownFailureOf({
+      failure,
+      path: WINDOWS,
+      repoRoot,
+      link: { ...LINKED, installRoot },
+    });
+
+    expect(shownFailure).toEqual({
+      kind: "runner-failed",
+      mechanism: "walker",
+      failure: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          {
+            pieceRoot: "rules/banned-forms",
+            renamed: [{ old: "prepare", current: "createCheck" }],
+          },
+        ],
+      },
+    });
+  });
+
   it("leaves a runner failure's repository path as it is", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
