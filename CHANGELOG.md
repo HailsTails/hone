@@ -2,6 +2,25 @@
 
 Every release of Hone, newest first. `pnpm run release-pull-request` writes each new section from the commits merged to `main` since the previous release tag, whose subjects are the squash-merged pull request titles; README.md's Compatibility section says what each kind of release may change. The sections below were written by hand from the merged pull requests when the changelog started.
 
+## 3.0.0-pre.3
+
+### Features
+
+- cover Jest mocks in existing check editions (#1129)
+- write the projection's rule block once at the repository root and import it from every slice; run hone project and commit the result (#1133)
+
+### Fixes
+
+- name a walker piece's old contract member even beside its new one (#1132)
+- count each inline exception debt holds under no-new-findings, so a touched file passes without paying it (#1137)
+- baseline a change that replaces a file-wide directive with line-scoped ones under no-new-findings (#1138)
+- say record-debt writes a replaced file-wide directive's count, and prove prune-debt raises it (#1142)
+- write a debt record's held inline exceptions, and raise its count by them only once, while it has no held (#1144)
+
+### Other changes
+
+- clarify when record-debt writes on changed files (#1128)
+
 ## 3.0.0-pre.2
 
 ### Features
