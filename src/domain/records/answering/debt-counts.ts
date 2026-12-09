@@ -22,7 +22,7 @@ export type DebtCount = {
   readonly checks: readonly CheckCount[];
 };
 
-export type OverCountedDebt = Omit<DebtCount, "checks" | "inlineExceptions"> & {
+export type OverCountedDebt = Omit<DebtCount, "checks"> & {
   readonly reason: "over-counted";
   readonly recorded: number;
 };
@@ -73,8 +73,8 @@ export const mapDebtCountsToOverCounted = (request: {
 }): readonly OverCountedDebt[] =>
   request.counts.flatMap((count) => {
     const recorded = count.debt.findings;
-    const { place, debt, answered } = count;
+    const { place, debt, answered, inlineExceptions } = count;
     return recorded !== undefined && answered < recorded
-      ? [{ place, debt, answered, reason: "over-counted", recorded }]
+      ? [{ place, debt, answered, inlineExceptions, reason: "over-counted", recorded }]
       : [];
   });

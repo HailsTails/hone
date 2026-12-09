@@ -45,6 +45,7 @@ describe("createRecountedDebt", () => {
         kind: "record",
         record: {
           reason: "over-counted",
+          inlineExceptions: 0,
           place: { file: ledger.value, index: 0 },
           debt,
           recorded: 3,
@@ -78,6 +79,7 @@ describe("createRecountedDebt", () => {
         kind: "record",
         record: {
           reason: "over-counted",
+          inlineExceptions: 0,
           place: { file: ledger.value, index: 1 },
           debt,
           recorded: 2,
@@ -422,7 +424,14 @@ describe("createRecountedDebt", () => {
     const stale: readonly StaleEntry[] = [
       {
         kind: "record",
-        record: { reason: "over-counted", place, debt: whole, recorded: 5, answered: 2 },
+        record: {
+          reason: "over-counted",
+          inlineExceptions: 0,
+          place,
+          debt: whole,
+          recorded: 5,
+          answered: 2,
+        },
       },
     ];
     const debtCounts: readonly DebtCount[] = [
@@ -759,24 +768,25 @@ describe("createRecountedDebt and createUnraisedDebt, a count that says the inli
     },
   );
 
-  it("lowers an over-counted count to what it answers, saying the inline exceptions that count holds", () => {
+  it("lowers an over-counted count to what it answers, saying the inline exceptions the over-counted record carries", () => {
     const place = { file: repoPathOf(LEDGER), index: 0 };
     const debt: Debt = { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 4, held: 2 };
     const stale: readonly StaleEntry[] = [
-      { kind: "record", record: { reason: "over-counted", place, debt, recorded: 4, answered: 2 } },
-    ];
-    const debtCounts: readonly DebtCount[] = [
       {
-        place,
-        debt,
-        answered: 2,
-        inlineExceptions: 1,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 2, inlineExceptions: 1 }],
+        kind: "record",
+        record: {
+          reason: "over-counted",
+          inlineExceptions: 1,
+          place,
+          debt,
+          recorded: 4,
+          answered: 2,
+        },
       },
     ];
 
     const recounted = createRecountedDebt({
-      report: { stale, debtCounts },
+      report: { stale, debtCounts: [] },
       touched: { measured: "yes", paths: new Set([repoPathOf(ORDER)]) },
       baselined: [],
     });

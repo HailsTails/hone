@@ -359,6 +359,7 @@ describe("the records prune-debt removes: those the version 2 report says to run
 
     const stale: StaleRecord = {
       reason: "over-counted",
+      inlineExceptions: 0,
       place: { file: claimedTypeFile.value, index: 0 },
       debt: {
         kind: "debt",

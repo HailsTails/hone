@@ -304,6 +304,7 @@ describe("createDebtCounts", () => {
         answered: 1,
         recorded: 3,
         reason: "over-counted",
+        inlineExceptions: 0,
       },
     ]);
   });
@@ -357,6 +358,7 @@ describe("mapDebtCountsToOverCounted", () => {
     expect(overCounted).toEqual([
       {
         reason: "over-counted",
+        inlineExceptions: 0,
         place: { file: ledger, index: 0 },
         debt: { ...debt, findings: 3 },
         recorded: 3,

@@ -19,7 +19,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { DebtCount } from "../../domain/records/answering/debt-counts.ts";
+import type { DebtCount, OverCountedDebt } from "../../domain/records/answering/debt-counts.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type { RecordedDebtEffects } from "../../domain/records/debt/recorded-debt-effects.ts";
 import type {
@@ -500,6 +500,11 @@ const UNMEASURED: TouchedSet = {
   base: { state: "git-failed", revision: "origin/main", gitMessage: "bad revision" },
 };
 
+const OVER_COUNTED = { reason: "over-counted", inlineExceptions: 0 } satisfies Pick<
+  OverCountedDebt,
+  "reason" | "inlineExceptions"
+>;
+
 describe("hone record-debt over a run's unanswered findings", () => {
   const walkerRun: NamedGovernedRun = {
     mechanism: AUDIT,
@@ -700,7 +705,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           stale: [
             {
               kind: "record",
-              record: { reason: "over-counted", place, debt, recorded: 3, answered: 1 },
+              record: { ...OVER_COUNTED, place, debt, recorded: 3, answered: 1 },
             },
           ],
           debtCounts: [],
@@ -1547,7 +1552,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
           stale: [
             {
               kind: "record",
-              record: { reason: "over-counted", ...counted, recorded: 2, answered: 1 },
+              record: { ...OVER_COUNTED, ...counted, recorded: 2, answered: 1 },
             },
           ],
           debtCounts: [{ ...counted, ...CLOCK_ANSWERED_ONCE }],
@@ -1915,7 +1920,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         stale: [
           {
             kind: "record",
-            record: { reason: "over-counted", ...counted, recorded: 3, answered: 1 },
+            record: { ...OVER_COUNTED, ...counted, recorded: 3, answered: 1 },
           },
         ],
         debtCounts: [{ ...counted, ...CLOCK_ANSWERED_ONCE }],
@@ -2170,7 +2175,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         stale: [
           {
             kind: "record",
-            record: { reason: "over-counted", ...counted, recorded: 3, answered: 1 },
+            record: { ...OVER_COUNTED, ...counted, recorded: 3, answered: 1 },
           },
         ],
         debtCounts: [{ ...counted, ...CLOCK_ANSWERED_ONCE }],

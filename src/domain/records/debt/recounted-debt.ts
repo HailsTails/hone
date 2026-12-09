@@ -167,9 +167,6 @@ export const createRecountedDebt = (
     mapCountToCheckRecords({ count, touched: request.touched }),
   );
   const replaced = new Set(checkRecords.map(({ place }) => mapPlaceToKey(place)));
-  const inlineExceptions = new Map(
-    request.report.debtCounts.map((count) => [mapPlaceToKey(count.place), count.inlineExceptions]),
-  );
   const recounted = [
     ...request.report.stale.flatMap((stale): readonly RecountedDebt[] =>
       stale.kind === "record" && stale.record.reason === "over-counted"
@@ -179,7 +176,7 @@ export const createRecountedDebt = (
               debt: stale.record.debt,
               ...createWrittenCount({
                 findings: stale.record.answered,
-                inlineExceptions: inlineExceptions.get(mapPlaceToKey(stale.record.place)) ?? 0,
+                inlineExceptions: stale.record.inlineExceptions,
               }),
             },
           ]
