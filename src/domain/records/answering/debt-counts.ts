@@ -18,13 +18,8 @@ export type OverCountedDebt = DebtCount & {
 
 type CreditedDebt = { readonly place: RecordPlace; readonly debt: Debt };
 
-const mapPlacedToCreditedDebt = ({ place, record }: PlacedRecord): readonly CreditedDebt[] => {
-  if (record.kind !== "debt") return [];
-  const { holding } = record;
-  return holding.held === "carried" && holding.standing.judgement === "unjudged"
-    ? []
-    : [{ place, debt: record }];
-};
+const mapPlacedToCreditedDebt = ({ place, record }: PlacedRecord): readonly CreditedDebt[] =>
+  record.kind === "debt" ? [{ place, debt: record }] : [];
 
 type CountedChecks = {
   readonly checks: readonly HeldCheck<"recipes">[];

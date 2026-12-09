@@ -173,36 +173,61 @@ describe("createCarriedStanding", () => {
     expect(standing).toEqual({ outcome: "ok", value: { judgement: "established" } });
   });
 
-  it("matches carried debt at base when only its findings count changes", () => {
-    const file = repoPathOf("hone-records/debt/claimed-type.json");
-    const carried = {
-      kind: "file-carve-out",
-      clause: "CD-2#cast-expressions",
-      file: "src/a.ts",
-      reason: "Kept.",
-    };
-    const entry = { answers: "claimed-type#cast-expressions", file: "src/a.ts", carried };
+  const debtFile = repoPathOf("hone-records/debt/claimed-type.json");
+  const carriedDebt = {
+    kind: "file-carve-out",
+    clause: "CD-2#cast-expressions",
+    file: "src/a.ts",
+    reason: "Kept.",
+  };
+  const debtEntry = {
+    answers: "claimed-type#cast-expressions",
+    file: "src/a.ts",
+    carried: carriedDebt,
+  };
+  const countedDebt = { ...debtEntry, findings: 2 };
+  const established = { outcome: "ok", value: { judgement: "established" } };
+  const refused = { outcome: "failed", error: [{ kind: "carried-changed-since-base" }] };
+
+  it.each([
+    {
+      description: "establishes carried debt whose missing count was filled",
+      baseEntry: debtEntry,
+      headEntry: countedDebt,
+      expected: established,
+    },
+    {
+      description: "establishes carried debt whose existing count was lowered",
+      baseEntry: { ...debtEntry, findings: 3 },
+      headEntry: countedDebt,
+      expected: established,
+    },
+    {
+      description: "refuses carried debt when the base count is invalid",
+      baseEntry: { ...debtEntry, findings: "three" },
+      headEntry: countedDebt,
+      expected: refused,
+    },
+    {
+      description: "refuses carried debt when the legacy entry changed",
+      baseEntry: debtEntry,
+      headEntry: { ...countedDebt, carried: { ...carriedDebt, reason: "Rewritten." } },
+      expected: refused,
+    },
+  ])("$description", ({ baseEntry, headEntry, expected }) => {
     const base: RecordsAtBase = {
       measured: "yes",
-      documents: [{ file, document: { version: 2, records: [entry] } }],
+      documents: [{ file: debtFile, document: { version: 2, records: [baseEntry] } }],
       unmapped: [],
     };
 
-    const counted = { ...entry, findings: 2 };
-    const changedCarry = { ...carried, reason: "Rewritten." };
-
-    const unchanged = createCarriedDebtStanding({ base, file, entry: counted, carried });
-    const changed = createCarriedDebtStanding({
+    const standing = createCarriedDebtStanding({
       base,
-      file,
-      entry: { ...counted, carried: changedCarry },
-      carried: changedCarry,
+      file: debtFile,
+      entry: headEntry,
+      carried: headEntry.carried,
     });
 
-    expect(unchanged).toEqual({ outcome: "ok", value: { judgement: "established" } });
-    expect(changed).toEqual({
-      outcome: "failed",
-      error: [{ kind: "carried-changed-since-base" }],
-    });
+    expect(standing).toEqual(expected);
   });
 });

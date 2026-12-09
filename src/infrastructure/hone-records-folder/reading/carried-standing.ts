@@ -36,13 +36,10 @@ const mapBaseToFileAtBase = (request: {
   };
 };
 
-const mapEntryToCarriedDebtFields = (entry: ReadonlyJsonValue): ReadonlyJsonValue => {
-  if (
-    !isJsonObject(entry) ||
-    entry.findings === undefined ||
-    !debtWireSchema.shape.findings.safeParse(entry.findings).success
-  )
-    return entry;
+const mapEntryToCarriedDebtFields = (entry: ReadonlyJsonValue): ReadonlyJsonValue | undefined => {
+  if (!isJsonObject(entry)) return undefined;
+  if (entry.findings === undefined) return entry;
+  if (!debtWireSchema.shape.findings.safeParse(entry.findings).success) return undefined;
   const { findings: _findings, ...carried } = entry;
   return carried;
 };
@@ -63,7 +60,9 @@ type CarriedEntry = {
 };
 
 const readCarriedStanding = (
-  request: CarriedEntry & { readonly kind: "debt" | "authorised-location" },
+  request: CarriedEntry & {
+    readonly mapEntry: (entry: ReadonlyJsonValue) => ReadonlyJsonValue | undefined;
+  },
 ): Result<CarriedStanding, readonly RecordRefusal[]> => {
   const { base } = request;
   if (base.measured === "no") {
@@ -76,14 +75,10 @@ const readCarriedStanding = (
   const fileAtBase = mapBaseToFileAtBase({ base, file: request.file });
   switch (fileAtBase.presence) {
     case "present-in-base": {
-      const { kind } = request;
-      const entry = kind === "debt" ? mapEntryToCarriedDebtFields(request.entry) : request.entry;
+      const entry = request.mapEntry(request.entry);
+      if (entry === undefined) return changed;
       const matches = fileAtBase.entries.some(
-        (each) =>
-          sameJsonValue({
-            left: entry,
-            right: kind === "debt" ? mapEntryToCarriedDebtFields(each) : each,
-          }) === "same",
+        (each) => sameJsonValue({ left: entry, right: request.mapEntry(each) }) === "same",
       );
       return matches ? { outcome: "ok", value: { judgement: "established" } } : changed;
     }
@@ -95,7 +90,7 @@ const readCarriedStanding = (
 };
 
 export const createCarriedStanding = (request: CarriedEntry) =>
-  readCarriedStanding({ ...request, kind: "authorised-location" });
+  readCarriedStanding({ ...request, mapEntry: (entry) => entry });
 
 export const createCarriedDebtStanding = (request: CarriedEntry) =>
-  readCarriedStanding({ ...request, kind: "debt" });
+  readCarriedStanding({ ...request, mapEntry: mapEntryToCarriedDebtFields });
