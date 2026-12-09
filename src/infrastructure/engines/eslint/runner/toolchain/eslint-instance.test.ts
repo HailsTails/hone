@@ -15,6 +15,7 @@ import {
   eslintOptionsOf,
   governanceConfig,
   type LintedFile,
+  mapCommentToMessageId,
   type Rule,
 } from "./eslint-instance.ts";
 
@@ -128,6 +129,26 @@ describe("createEslintPort", () => {
     });
 
     expect(port.reusedRuleSources).toBe(reusedRuleSources);
+  });
+});
+
+describe("mapCommentToMessageId", () => {
+  it.each([
+    { text: " eslint-disable", expected: "inline-disable" },
+    { text: " eslint-disable no-class", expected: "inline-disable" },
+    { text: " eslint-disable no-other", expected: "not-reported" },
+    { text: " eslint-enable", expected: "inline-enable" },
+    { text: " eslint-enable no-class", expected: "inline-enable" },
+    { text: " eslint-enable no-other", expected: "not-reported" },
+    { text: " eslint no-class: off", expected: "inline-rule-config" },
+    { text: " eslint no-other: off", expected: "not-reported" },
+    { text: " plain words", expected: "not-reported" },
+  ])("gives $expected for the comment '$text' when no-class is selected", ({ text, expected }) => {
+    const ruleIds = ["no-class"];
+
+    const messageId = mapCommentToMessageId({ text, ruleIds });
+
+    expect(messageId).toBe(expected);
   });
 });
 

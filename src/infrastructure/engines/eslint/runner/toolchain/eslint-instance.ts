@@ -221,7 +221,7 @@ const selectionReach = (request: {
     ? "names-selected-rule"
     : "names-no-selected-rule";
 
-const mapCommentToMessageId = (request: {
+export const mapCommentToMessageId = (request: {
   readonly text: string;
   readonly ruleIds: readonly string[];
 }): InlineConfigMessageId | "not-reported" => {
