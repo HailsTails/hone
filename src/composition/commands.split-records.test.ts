@@ -61,6 +61,7 @@ describe("SPLIT_RECORDS", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     });
 
     expect(exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.json" });
@@ -115,6 +116,7 @@ describe("SPLIT_RECORDS", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     });
 
     expect(exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.json" });
@@ -164,6 +166,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     });
 
     expect(exists).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.json" });
@@ -201,6 +204,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
         exitWith,
       },
       moduleUrl: "file:///install/src/hone.ts",
+      remedyInvocation: "installed-hone",
     });
 
     expect(exists).not.toHaveBeenCalled();

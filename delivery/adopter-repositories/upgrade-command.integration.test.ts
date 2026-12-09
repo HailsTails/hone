@@ -207,7 +207,7 @@ const runRepoSubcommand = async (request: {
     moduleUrl: ENTRY_URL,
   };
   const subcommands = toolSubcommandsOf({ ...request.ports, ...command });
-  await subcommands[request.subcommand](command);
+  await subcommands[request.subcommand]({ ...command, remedyInvocation: "installed-hone" });
   return {
     writes: vi.mocked(processPort.writeOut).mock.calls,
     exits: vi.mocked(processPort.exitWith).mock.calls,

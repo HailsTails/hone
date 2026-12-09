@@ -5,11 +5,11 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { loadFailureOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
-import { runLoadFailureOutcomeOf } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
+import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import {
   commandOf,
   loadFailed,
-  runFailed,
+  createCommandRunFailure,
   createStartUpFailedCommand,
   type ToolCommand,
 } from "./composed-command.ts";
@@ -83,7 +83,7 @@ describe("commandOf", () => {
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
@@ -108,7 +108,7 @@ describe("commandOf", () => {
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
@@ -140,7 +140,7 @@ describe("commandOf", () => {
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
@@ -164,20 +164,25 @@ describe("commandOf", () => {
         .mockReturnValue({ outcome: "ok", value: "shop" }),
       run: vi
         .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
-        .mockResolvedValue(runFailed({ failure: NOT_READY, repoRoot: undefined })),
+        .mockResolvedValue(createCommandRunFailure({ failure: NOT_READY })),
       print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
     };
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
-    await handler({ process, moduleUrl: MODULE_URL });
+    await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
 
     expect({
       writes: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
     }).toEqual({
       writes: [
-        [{ text: runLoadFailureOutcomeOf({ failure: NOT_READY, upgradeCommand: undefined }).text }],
+        [
+          {
+            text: mapRunLoadFailureToOutcome({ failure: NOT_READY, upgradeCommand: undefined })
+              .text,
+          },
+        ],
       ],
       exits: [[{ code: 2 }]],
     });
