@@ -463,11 +463,11 @@ After the upgrade, rewrite each generated `seen` in your own words, and fix what
 
 ## 21. Moving from version 2 to version 3
 
-Install version 3 as [ADOPTING.md](ADOPTING.md#10-update-and-remove) section 10 says, then, on the same branch:
+Install version 3 as [ADOPTING.md](ADOPTING.md#10-update-and-remove) section 10 says. Make the remaining changes on the same branch.
+
+**Repositories with ESLint checks.** After installing version 3 and making any settings rewrite required by step 1, run `hone project`. Follow [section 20 step 3](#20-moving-from-version-1-to-version-2) for formatter exclusions, then commit the projection before using `hone check` to verify the upgrade.
 
 1. **Rewrite the settings.** If the check stops with `upgrade-needed` naming `hone.config.json`, `layers` is still an object of folder lists. Run `hone upgrade`, which rewrites it as the ordered list of named layers with no change in meaning, and commit what it writes.
-
-   **Regenerate the ESLint projection.** If your repository uses ESLint checks, run `hone project` after installing version 3 and rewriting the settings if needed. Commit what it writes before running the check. Add the shared root files `hone.eslint.checks.mjs` and `hone.eslint.checks.d.mts` to your formatter's ignore list with the other ESLint projection files, as in [section 20](#20-moving-from-version-1-to-version-2) step 3.
 
 2. **Give the branch as a target.** In `package.json` scripts, CI and the pre-push hook, replace `--base-revision <branch>` with `--target <branch>`, or set `target` in `hone.config.json`. A `--base-revision` outside the branch's history is refused as `base-revision-outside-history`. Keep `--base-revision` for a commit in the branch's history, such as a pull request's base commit or the commit a push replaced, unless the push created or rewrote the branch; see [ADOPTING.md](ADOPTING.md#5-run-the-check) step 5. A repository that runs the rin AIDLC plugin with `constitution.baseRevision` set to a branch in `harness.config.json` sets `target` in `hone.config.json` in its place and leaves `baseRevision` unset, since rin passes it on as `--base-revision`; see [section 6](#6-remove-the-old-route-and-repoint-everything) step 2.
 3. **Lower over-counted debt.** A debt record whose `findings` count is above what it answers is now `stale` and fails the run. Run `hone prune-debt` with the same base and commit what it writes.
