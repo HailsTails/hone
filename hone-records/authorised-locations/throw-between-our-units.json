@@ -16,7 +16,7 @@
           {
             "why": "Why does the entry reject its own import when it has no plugin to export?",
             "because": "The entry's caller is ESLint's config loader, which takes the plugin as the default export of a module the config imports, and gives an import no other way to report a failure.",
-            "evidence": "the import of src/eslint-plugin.ts in hone.eslint.mjs and src/infrastructure/engines/eslint/runner/projection/projected-checks.ts PLUGIN_EXPORT and PLUGIN_SOURCE"
+            "evidence": "the import of src/eslint-plugin.ts in hone.eslint.checks.mjs and src/infrastructure/engines/eslint/runner/projection/projected-checks.ts PLUGIN_EXPORT and PLUGIN_SOURCE"
           },
           {
             "why": "Why does ESLint's config loader take the plugin as the default export of a module the config imports?",
@@ -35,7 +35,7 @@
           }
         ],
         "rootCause": "ECMAScript defines module evaluation so that top-level code which completes abruptly rejects the import, and that rejection is the only failure an imported plugin module can hand ESLint.",
-        "rootEvidence": "Read 9 Dec 2026 at 1348ff9: the throw when built fails is src/eslint-plugin.ts's only throw, the projection imports the plugin module (the hone import in hone.eslint.mjs), and Helen approved this location in the decision pack hone-eslint-plugin-entry-throw-authorised-location (4 Dec 2026).",
+        "rootEvidence": "Read 9 Dec 2026 at 3a358f0b: the throw when built fails is src/eslint-plugin.ts's only throw, the projection imports the plugin module (the hone import in hone.eslint.checks.mjs), and Helen approved this location in the decision pack hone-eslint-plugin-entry-throw-authorised-location (4 Dec 2026).",
         "readback": "ECMAScript makes top-level code that completes abruptly reject the import; therefore an imported module reports a failure only by rejecting; therefore ESLint's config loader, which takes the plugin as a module the config imports, hears a failure only as a rejected import; therefore the entry rejects its own import when it has no plugin; therefore eslint-plugin.ts throws at its top level.",
         "owner": "HailsTails"
       }

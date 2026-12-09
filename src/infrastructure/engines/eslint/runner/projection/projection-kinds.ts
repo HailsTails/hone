@@ -1,6 +1,7 @@
 import type { ProjectionKind } from "../../../../../application/ports/settings/settings-file-format.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { PROJECTION_FILE_NAME } from "../../../../../domain/settings/settings-file.ts";
 
 export type ChecksProjectionOutputs =
   | {
@@ -25,7 +26,7 @@ export const createChecksProjectionOutputs = (request: {
     case "mjs":
       return {
         kind: "mjs",
-        configuration: repoPathOf("hone.eslint.mjs"),
+        configuration: repoPathOf(PROJECTION_FILE_NAME),
         declaration: repoPathOf("hone.eslint.d.mts"),
         checks: repoPathOf("hone.eslint.checks.mjs"),
         checksDeclaration: repoPathOf("hone.eslint.checks.d.mts"),

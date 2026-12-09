@@ -625,7 +625,7 @@ const buildExpectedDeclarations = (request: {
   ];
 };
 
-const expectedFilesOf = (request: SliceRequest): Result<ExpectedFiles, RunnerFailure> => {
+const createExpectedFiles = (request: SliceRequest): Result<ExpectedFiles, RunnerFailure> => {
   const outputs = createChecksProjectionOutputs({ kind: request.run.projectionKind });
   const checks = createExpectedChecks({ ...request, outputs });
   return checks.outcome === "failed"
@@ -676,10 +676,10 @@ const packageProblemOf = (request: {
 
 type ProjectionStatusRequest = SliceRequest & { readonly platform: EslintPlatformPorts };
 
-const currentProjectionStatus = (
+const readCurrentProjectionStatus = (
   request: ProjectionStatusRequest,
 ): Result<ProjectionStatus, RunnerFailure> => {
-  const expected = expectedFilesOf(request);
+  const expected = createExpectedFiles(request);
   if (expected.outcome === "failed") {
     return expected;
   }
@@ -1104,7 +1104,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
   });
 };
 
-const projectedFilesOf = (request: {
+const createProjectedFiles = (request: {
   readonly run: NamedEslintRunRequest;
   readonly ports: ChecksRunnerPorts;
   readonly platform: EslintPlatformPorts;
@@ -1129,7 +1129,7 @@ const projectedFilesOf = (request: {
     configuration: createChecksProjectionOutputs({ kind: request.run.projectionKind })
       .configuration,
   });
-  const expected = expectedFilesOf({ ...request, projected: projected.value, slices });
+  const expected = createExpectedFiles({ ...request, projected: projected.value, slices });
   if (expected.outcome === "failed") return expected;
   const { root, checks, packages, declarations } = expected.value;
   const removals = findLeftOverProjectionFiles({ ...request.platform, ...request.run, slices }).map(
@@ -1165,13 +1165,13 @@ export const checksRunnerOver = (request: ChecksRunnerRequest): EslintChecksRunn
         ruleIds: NO_RULE_IDS,
         packageFiles: [],
       },
-      projectionStatusOf: (status) => currentProjectionStatus({ ...request, ...status, run }),
+      projectionStatusOf: (status) => readCurrentProjectionStatus({ ...request, ...status, run }),
     });
     return measured.outcome === "failed"
       ? measured
       : { outcome: "ok", value: measured.value.report };
   },
-  project: (run) => Promise.resolve(projectedFilesOf({ ...request, run })),
+  project: (run) => Promise.resolve(createProjectedFiles({ ...request, run })),
   conform: (conform) =>
     conformedNamedCases({
       binding: conform.binding,

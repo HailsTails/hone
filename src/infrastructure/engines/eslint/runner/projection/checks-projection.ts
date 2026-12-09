@@ -89,7 +89,7 @@ const codeUnitOrder = (request: { readonly left: string; readonly right: string 
   return request.left > request.right ? 1 : 0;
 };
 
-const checksBlock = (request: {
+const createChecksBlock = (request: {
   readonly kind: ProjectionKind;
   readonly checks: readonly ProjectedCheck[];
   readonly plugins: readonly PluginText[];
@@ -167,7 +167,7 @@ const CHECKS_IMPORT_NAME = "checks";
 
 const PROJECTION_NAME = "projection";
 
-const exportedListText = (request: {
+const createExportedListText = (request: {
   readonly kind: ProjectionKind;
   readonly name: string;
   readonly entries: readonly string[];
@@ -199,8 +199,8 @@ export const createChecksModuleText = (request: {
     }),
   }));
   const imports = plugins.flatMap(({ text }) => text.imports.map((line) => `${line}\n`));
-  const block = checksBlock({ kind: request.kind, checks: request.checks, plugins });
-  return `import ${CHECKS_PLUGIN_NAMESPACE} from ${quoted({ text: request.pluginImport })};\n${imports.join("")}${exportedListText({ kind: request.kind, name: CHECKS_IMPORT_NAME, entries: [block] })}`;
+  const block = createChecksBlock({ kind: request.kind, checks: request.checks, plugins });
+  return `import ${CHECKS_PLUGIN_NAMESPACE} from ${quoted({ text: request.pluginImport })};\n${imports.join("")}${createExportedListText({ kind: request.kind, name: CHECKS_IMPORT_NAME, entries: [block] })}`;
 };
 
 export const createChecksProjectionText = (request: {
@@ -213,5 +213,5 @@ export const createChecksProjectionText = (request: {
     `...${CHECKS_IMPORT_NAME}`,
     ...answeredGroupsOf(request).map((group) => answeredBlock({ group, checks: request.checks })),
   ];
-  return `import ${CHECKS_IMPORT_NAME} from ${quoted({ text: request.checksImport })};\n${exportedListText({ kind: request.kind, name: PROJECTION_NAME, entries })}`;
+  return `import ${CHECKS_IMPORT_NAME} from ${quoted({ text: request.checksImport })};\n${createExportedListText({ kind: request.kind, name: PROJECTION_NAME, entries })}`;
 };

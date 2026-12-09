@@ -8,11 +8,13 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { findLeftOverProjectionFiles } from "./projection-removals.ts";
 
 describe("findLeftOverProjectionFiles", () => {
-  it("probes only outputs of the other kind at the selected roots", () => {
+  it("probes only outputs of the other kind at the selected roots, finding a package's left-over files", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const exists = vi
       .fn<FileTextPort["exists"]>()
+      .mockReturnValueOnce("present")
+      .mockReturnValueOnce("present")
       .mockReturnValueOnce("present")
       .mockReturnValueOnce("present")
       .mockReturnValueOnce("present")
@@ -46,6 +48,8 @@ describe("findLeftOverProjectionFiles", () => {
         "hone.eslint.d.mts",
         "hone.eslint.checks.mjs",
         "hone.eslint.checks.d.mts",
+        "web/hone.eslint.mjs",
+        "web/hone.eslint.d.mts",
       ],
       probed: [
         [{ path: "/repo/hone.eslint.mjs" }],

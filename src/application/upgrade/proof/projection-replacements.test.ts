@@ -233,7 +233,7 @@ export default [...slice, ...root];
     });
   });
 
-  it("pairs a folder's version 1 projection with the first version 2 module projected there, asking no pair of the others in that folder", () => {
+  it("pairs a folder's version 1 projection with the version 2 projection by its name, whatever module is listed before it in that folder", () => {
     const checksModule: PlannedRepoFile = {
       file: repoPathOf("hone.eslint.checks.mjs"),
       text: "checks module",
@@ -241,12 +241,37 @@ export default [...slice, ...root];
 
     const replacements = replacementsOf({
       projections: [ROOT_VERSION_ONE],
-      projected: [ROOT_VERSION_TWO, checksModule],
+      projected: [checksModule, ROOT_VERSION_TWO],
     });
 
     expect(replacements).toEqual({
       outcome: "ok",
       value: [{ file: "eslint.config.mjs", text: importing("./hone.eslint.mjs") }],
+    });
+  });
+
+  it("refuses a version 1 projection whose folder holds only the checks module", () => {
+    const checksModule: PlannedRepoFile = {
+      file: repoPathOf("hone.eslint.checks.mjs"),
+      text: "checks module",
+    };
+
+    const replacements = replacementsOf({
+      projections: [ROOT_VERSION_ONE],
+      projected: [checksModule],
+    });
+
+    expect(replacements).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "projections-unpaired",
+        refusal: {
+          kind: "version-one-projection-unpaired",
+          projection: "disciplines.eslint.mjs",
+          config: "eslint.config.mjs",
+          folder: "",
+        },
+      },
     });
   });
 

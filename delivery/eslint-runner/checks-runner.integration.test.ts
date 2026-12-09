@@ -5,7 +5,6 @@ import type {
   NamedEslintRunRequest,
 } from "../../src/application/ports/engine/engine-run.ts";
 import { applyProjectionEntries } from "../../src/application/projection/apply-projection-entries.ts";
-import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
@@ -22,6 +21,7 @@ import {
   createChecksProjectionText,
 } from "../../src/infrastructure/engines/eslint/runner/projection/checks-projection.ts";
 import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
+import type { RuleState } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.ts";
 import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainModules,
@@ -51,6 +51,15 @@ type RootFileRow = {
   readonly source: string;
   readonly answered: readonly AnsweredFile[];
   readonly report: NamedChecksRunReport;
+};
+
+type PackageRuleRow = {
+  readonly name: string;
+  readonly folder: string;
+  readonly packageFolder: string;
+  readonly slice: string;
+  readonly file: RepoPath;
+  readonly state: RuleState;
 };
 
 type SubfolderRow = {
@@ -177,17 +186,12 @@ const CLASS_CHECK_ANSWER = {
   check: "class-keyword",
 } as const;
 
-const THREE_ROOT_PROJECTION = `import checks from "./hone.eslint.checks.mjs";
-export default [...checks,
-{ name: "hone/answered/authored-class-or-this#class-keyword", files: ["packages/a/legacy.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
-`;
-
-const THREE_ROOT_PACKAGE_A_SLICE = `import checks from "../../hone.eslint.checks.mjs";
+const PACKAGE_A_SLICE = `import checks from "../../hone.eslint.checks.mjs";
 export default [...checks,
 { name: "hone/answered/authored-class-or-this#class-keyword", files: ["legacy.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
 `;
 
-const THREE_ROOT_PACKAGE_B_SLICE = `import checks from "../../hone.eslint.checks.mjs";
+const PACKAGE_B_SLICE = `import checks from "../../hone.eslint.checks.mjs";
 export default [...checks];
 `;
 
@@ -227,119 +231,6 @@ const MEASURED: CheckMeasurement = {
 const MEASURED_IN_SUB: CheckMeasurement = {
   check: "authored-class-or-this#class-keyword",
   file: repoPathOf("sub/kept.ts"),
-};
-
-const THREE_ROOT_SOURCES: readonly RepoPath[] = [
-  repoPathOf("kept.ts"),
-  repoPathOf("packages/a/kept.ts"),
-  repoPathOf("packages/a/legacy.ts"),
-  repoPathOf("packages/b/kept.ts"),
-];
-
-const THREE_ROOT_CONFIGS: readonly RepoPath[] = [
-  repoPathOf("eslint.config.mjs"),
-  repoPathOf("packages/a/eslint.config.mjs"),
-  repoPathOf("packages/b/eslint.config.mjs"),
-];
-
-const prepareThreeRoots = (request: { readonly repo: string }) => [
-  scratch.removeTree({ path: request.repo }),
-  scratch.makeDirectory({ path: `${request.repo}/packages/a` }),
-  scratch.makeDirectory({ path: `${request.repo}/packages/b` }),
-  fileText.write({ path: `${request.repo}/eslint.config.mjs`, text: TEAM_CONFIG }),
-  fileText.write({ path: `${request.repo}/packages/a/eslint.config.mjs`, text: TEAM_CONFIG }),
-  fileText.write({ path: `${request.repo}/packages/b/eslint.config.mjs`, text: TEAM_CONFIG }),
-  fileText.write({ path: `${request.repo}/kept.ts`, text: ONE_CLASS }),
-  fileText.write({ path: `${request.repo}/packages/a/kept.ts`, text: ONE_CLASS }),
-  fileText.write({ path: `${request.repo}/packages/a/legacy.ts`, text: ONE_CLASS }),
-  fileText.write({ path: `${request.repo}/packages/b/kept.ts`, text: ONE_CLASS }),
-];
-
-const THREE_ROOTS_PREPARED = [
-  DONE,
-  DONE,
-  DONE,
-  WRITTEN,
-  WRITTEN,
-  WRITTEN,
-  WRITTEN,
-  WRITTEN,
-  WRITTEN,
-  WRITTEN,
-];
-
-const THREE_ROOTS_APPLIED = {
-  outcome: "ok",
-  value: [
-    { path: "hone.eslint.mjs", effect: "written" },
-    { path: "hone.eslint.checks.mjs", effect: "written" },
-    { path: "packages/a/hone.eslint.mjs", effect: "written" },
-    { path: "packages/b/hone.eslint.mjs", effect: "written" },
-    { path: "hone.eslint.d.mts", effect: "written" },
-    { path: "hone.eslint.checks.d.mts", effect: "written" },
-    { path: "packages/a/hone.eslint.d.mts", effect: "written" },
-    { path: "packages/b/hone.eslint.d.mts", effect: "written" },
-  ],
-};
-
-const createThreeRootRequest = (request: {
-  readonly repo: AbsolutePath;
-  readonly edition: Edition;
-}): NamedEslintRunRequest => ({
-  ...MJS_RUN,
-  repoRoot: request.repo,
-  files: THREE_ROOT_SOURCES,
-  trackedPaths: [...THREE_ROOT_CONFIGS, ...THREE_ROOT_SOURCES],
-  bindings: createBindings(request.edition),
-  answered: [{ ...CLASS_CHECK_ANSWER, file: repoPathOf("packages/a/legacy.ts") }],
-  declaredConfigLookup: "nearest-to-file",
-});
-
-const createThreeRootExpectation = (request: {
-  readonly repo: string;
-  readonly declaration: string;
-}) => ({
-  prepared: THREE_ROOTS_PREPARED,
-  applied: THREE_ROOTS_APPLIED,
-  files: [
-    { kind: "write", file: "hone.eslint.mjs", text: THREE_ROOT_PROJECTION },
-    { kind: "write", file: "hone.eslint.checks.mjs", text: CHECKS_FILE },
-    { kind: "write", file: "packages/a/hone.eslint.mjs", text: THREE_ROOT_PACKAGE_A_SLICE },
-    { kind: "write", file: "packages/b/hone.eslint.mjs", text: THREE_ROOT_PACKAGE_B_SLICE },
-    { kind: "write", file: "hone.eslint.d.mts", text: request.declaration },
-    { kind: "write", file: "hone.eslint.checks.d.mts", text: request.declaration },
-    { kind: "write", file: "packages/a/hone.eslint.d.mts", text: request.declaration },
-    { kind: "write", file: "packages/b/hone.eslint.d.mts", text: request.declaration },
-  ],
-  outcome: {
-    outcome: "ok",
-    value: {
-      projection: "current",
-      slices: [],
-      nativeExceptions: [],
-      hits: [
-        { file: "kept.ts" },
-        { file: "packages/a/kept.ts" },
-        { file: "packages/a/legacy.ts" },
-        { file: "packages/b/kept.ts" },
-      ],
-    },
-  },
-  packageA: [
-    { filePath: `${request.repo}/packages/a/kept.ts`, messages: [{ ruleId: CLASS_RULE_ID }] },
-    { filePath: `${request.repo}/packages/a/legacy.ts`, messages: [] },
-  ],
-  packageB: [
-    { filePath: `${request.repo}/packages/b/kept.ts`, messages: [{ ruleId: CLASS_RULE_ID }] },
-  ],
-});
-
-const lintFolder = async (request: {
-  readonly modules: EslintToolchainModules;
-  readonly folder: string;
-}) => {
-  const { ESLint } = await request.modules.eslint();
-  return new ESLint({ cwd: request.folder }).lintFiles(["*.ts"]);
 };
 
 afterAll(() => {
@@ -655,6 +546,7 @@ export default [...checks,
       }),
       fileText.write({ path: `${repo}/kept.ts`, text: ONE_CLASS }),
     ];
+
     const state = await eslint.createQueryInstance({ repoRoot: repo }).ruleState({
       file: repoPathOf("kept.ts"),
       ruleId: "hone/authored-class-or-this#class-keyword",
@@ -861,35 +753,162 @@ export default [...checks,
     expect(outcome).toEqual({ outcome: "ok", value: subfolder.report });
   });
 
-  it("projects one checks file at the root that three config roots import, each linting the same rule from its own folder with only its own records", async () => {
+  it("projects one checks file at the root that three config roots import, and a slice in each package with only its own records", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-three-roots`);
+    const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-three-roots-projected`);
+    const toolchain = await loadEslintToolchain({
+      peers: { location: PEER_LOCATION, modules: row.toolchainModules },
+    });
+    assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
+    const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
+    const declaration = eslint.boundary.declarationText;
+    const runner = createChecksRunner({ ...RUNNER_PORTS, eslint });
+
+    const projected = await runner.project({
+      ...MJS_RUN,
+      repoRoot: repo,
+      files: [repoPathOf("packages/a/legacy.ts")],
+      trackedPaths: [
+        repoPathOf("eslint.config.mjs"),
+        repoPathOf("packages/a/eslint.config.mjs"),
+        repoPathOf("packages/b/eslint.config.mjs"),
+        repoPathOf("packages/a/legacy.ts"),
+      ],
+      bindings: createBindings(firstEdition.value),
+      answered: [{ ...CLASS_CHECK_ANSWER, file: repoPathOf("packages/a/legacy.ts") }],
+      declaredConfigLookup: "nearest-to-file",
+    });
+
+    expect(projected).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "write",
+          file: "hone.eslint.mjs",
+          text: `import checks from "./hone.eslint.checks.mjs";
+export default [...checks,
+{ name: "hone/answered/authored-class-or-this#class-keyword", files: ["packages/a/legacy.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
+`,
+        },
+        { kind: "write", file: "hone.eslint.checks.mjs", text: CHECKS_FILE },
+        { kind: "write", file: "packages/a/hone.eslint.mjs", text: PACKAGE_A_SLICE },
+        { kind: "write", file: "packages/b/hone.eslint.mjs", text: PACKAGE_B_SLICE },
+        { kind: "write", file: "hone.eslint.d.mts", text: declaration },
+        { kind: "write", file: "hone.eslint.checks.d.mts", text: declaration },
+        { kind: "write", file: "packages/a/hone.eslint.d.mts", text: declaration },
+        { kind: "write", file: "packages/b/hone.eslint.d.mts", text: declaration },
+      ],
+    });
+  });
+
+  it("finds the projection current over two package config roots that import the root checks file, measuring a package file through its own slice", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-package-roots-checked`);
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const runner = createChecksRunner({ ...RUNNER_PORTS, eslint });
-    const request = createThreeRootRequest({ repo, edition: firstEdition.value });
-    const prepared = prepareThreeRoots({ repo });
+    const written = [
+      scratch.removeTree({ path: repo }),
+      scratch.makeDirectory({ path: `${repo}/packages/a` }),
+      scratch.makeDirectory({ path: `${repo}/packages/b` }),
+      fileText.write({ path: `${repo}/packages/a/eslint.config.mjs`, text: TEAM_CONFIG }),
+      fileText.write({ path: `${repo}/packages/b/eslint.config.mjs`, text: TEAM_CONFIG }),
+      fileText.write({ path: `${repo}/packages/b/kept.ts`, text: ONE_CLASS }),
+    ];
+    const request: NamedEslintRunRequest = {
+      ...MJS_RUN,
+      repoRoot: repo,
+      files: [repoPathOf("packages/b/kept.ts")],
+      trackedPaths: [
+        repoPathOf("packages/a/eslint.config.mjs"),
+        repoPathOf("packages/b/eslint.config.mjs"),
+      ],
+      bindings: createBindings(firstEdition.value),
+      answered: [],
+      declaredConfigLookup: "nearest-to-file",
+    };
     const projected = await runner.project(request);
-    assert(projected.outcome === "ok", "the three roots project");
+    assert(projected.outcome === "ok", "the package roots project");
     const files = projected.value;
     const applied = applyProjectionEntries({ fileText, fileRemoval, path, repoRoot: repo, files });
+    assert(applied.outcome === "ok", "the projection is written");
 
     const outcome = await runner.run(request);
-    const packageA = await lintFolder({
-      modules: row.toolchainModules,
-      folder: `${repo}/packages/a`,
+
+    expect({ written, outcome }).toEqual({
+      written: [DONE, DONE, DONE, WRITTEN, WRITTEN, WRITTEN],
+      outcome: {
+        outcome: "ok",
+        value: {
+          hits: [{ ...CLASS_ON_LINE_1, file: repoPathOf("packages/b/kept.ts") }],
+          nativeExceptions: [],
+          measured: [{ ...MEASURED, file: repoPathOf("packages/b/kept.ts") }],
+          inapplicable: [],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
+          misnamedRuleIds: [],
+          projection: "current",
+          slices: [],
+        },
+      },
     });
-    const packageB = await lintFolder({
-      modules: row.toolchainModules,
-      folder: `${repo}/packages/b`,
+  });
+
+  it.each<PackageRuleRow>([
+    {
+      name: "configures the rule on a package file from inside that package, through the root checks file its slice imports",
+      folder: "three-roots-package-a-kept",
+      packageFolder: "packages/a",
+      slice: PACKAGE_A_SLICE,
+      file: repoPathOf("kept.ts"),
+      state: { state: "configured", severity: 2, options: [] },
+    },
+    {
+      name: "switches the rule off on a package file answered in that package's own slice, from inside that package",
+      folder: "three-roots-package-a-legacy",
+      packageFolder: "packages/a",
+      slice: PACKAGE_A_SLICE,
+      file: repoPathOf("legacy.ts"),
+      state: { state: "configured", severity: 0, options: [] },
+    },
+    {
+      name: "configures the rule on a file of a package whose slice holds no record, from inside that package",
+      folder: "three-roots-package-b-kept",
+      packageFolder: "packages/b",
+      slice: PACKAGE_B_SLICE,
+      file: repoPathOf("kept.ts"),
+      state: { state: "configured", severity: 2, options: [] },
+    },
+  ])("$name", async (rule) => {
+    const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-${rule.folder}`);
+    const packageRoot = absolutePathSchema.parse(`${repo}/${rule.packageFolder}`);
+    const toolchain = await loadEslintToolchain({
+      peers: { location: PEER_LOCATION, modules: row.toolchainModules },
+    });
+    assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
+    const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
+    const written = [
+      scratch.removeTree({ path: repo }),
+      scratch.makeDirectory({ path: packageRoot }),
+      fileText.write({ path: `${repo}/hone.eslint.checks.mjs`, text: CHECKS_FILE }),
+      fileText.write({ path: `${packageRoot}/eslint.config.mjs`, text: TEAM_CONFIG }),
+      fileText.write({ path: `${packageRoot}/hone.eslint.mjs`, text: rule.slice }),
+      fileText.write({ path: `${packageRoot}/${rule.file}`, text: ONE_CLASS }),
+    ];
+
+    const state = await eslint.createQueryInstance({ repoRoot: packageRoot }).ruleState({
+      file: rule.file,
+      ruleId: CLASS_RULE_ID,
     });
 
-    expect({ prepared, applied, files, outcome, packageA, packageB }).toMatchObject(
-      createThreeRootExpectation({ repo, declaration: eslint.boundary.declarationText }),
-    );
+    expect({ written, state }).toEqual({
+      written: [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
+      state: { outcome: "ok", value: rule.state },
+    });
   });
 });

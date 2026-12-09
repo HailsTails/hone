@@ -1,6 +1,8 @@
 import type { Result } from "../../../domain/result.ts";
+import { PROJECTION_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { ReplacementRefusal } from "../../ports/upgrade/plan-refusal.ts";
 import { rewrittenConfigOf } from "../writing/config-import-rewrite.ts";
+import { directoryOf } from "../writing/relative-specifier.ts";
 import { mapFileToFolder } from "./file-folder.ts";
 import type { PlannedRepoFile } from "./planned-repo-file.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
@@ -13,10 +15,11 @@ type PairRequest = {
 };
 
 const findProjectedInFolder = (request: PairRequest): PlannedRepoFile | undefined => {
-  const folder = mapFileToFolder({ file: request.version.projection });
-  return request.projected.find(
-    (candidate) => mapFileToFolder({ file: candidate.file }) === folder,
-  );
+  const configuration = [
+    ...directoryOf({ file: request.version.projection }),
+    PROJECTION_FILE_NAME,
+  ].join("/");
+  return request.projected.find((candidate) => candidate.file === configuration);
 };
 
 const pairOf = (request: PairRequest): Result<Pair, ReplacementRefusal> => {
