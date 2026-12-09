@@ -100,25 +100,25 @@ const fileCheckMembersSchema = z.object({ value: z.unknown() });
 
 type Gathered<Value> = {
   readonly values: readonly Value[];
-  readonly aside: readonly PieceOnOldNames[];
+  readonly onOldNames: readonly PieceOnOldNames[];
 };
 
-const createAsideFailure = (request: {
-  readonly aside: readonly PieceOnOldNames[];
+const createOnOldNamesFailure = (request: {
+  readonly onOldNames: readonly PieceOnOldNames[];
   readonly failure: RunnerFailure;
 }): Outcome<never> =>
-  request.aside.length === 0
+  request.onOldNames.length === 0
     ? { outcome: "failed", error: request.failure }
     : createPiecesOnOldNamesFailure({
         pieces: [
-          ...request.aside,
+          ...request.onOldNames,
           ...(request.failure.kind === "pieces-on-old-names" ? request.failure.pieces : []),
         ],
       });
 
 const mapOutcomesToGathered = <Value>(request: {
   readonly outcomes: readonly Outcome<Value>[];
-  readonly aside: readonly PieceOnOldNames[];
+  readonly onOldNames: readonly PieceOnOldNames[];
 }): Outcome<Gathered<Value>> =>
   request.outcomes.reduce<Outcome<Gathered<Value>>>(
     (gathered, next) => {
@@ -132,24 +132,33 @@ const mapOutcomesToGathered = <Value>(request: {
       if (next.error.kind === "pieces-on-old-names") {
         return {
           outcome: "ok",
-          value: { ...gathered.value, aside: [...gathered.value.aside, ...next.error.pieces] },
+          value: {
+            ...gathered.value,
+            onOldNames: [...gathered.value.onOldNames, ...next.error.pieces],
+          },
         };
       }
-      return createAsideFailure({ aside: gathered.value.aside, failure: next.error });
+      return createOnOldNamesFailure({
+        onOldNames: gathered.value.onOldNames,
+        failure: next.error,
+      });
     },
-    { outcome: "ok", value: { values: [], aside: request.aside } },
+    { outcome: "ok", value: { values: [], onOldNames: request.onOldNames } },
   );
 
-const mapAsideToObserved = (request: {
-  readonly aside: readonly PieceOnOldNames[];
+const mapOnOldNamesToObserved = (request: {
+  readonly onOldNames: readonly PieceOnOldNames[];
   readonly observed: ObserveWalkerFileResult;
 }): ObserveWalkerFileResult => {
   if (request.observed.outcome === "failed") {
-    return createAsideFailure({ aside: request.aside, failure: request.observed.error });
+    return createOnOldNamesFailure({
+      onOldNames: request.onOldNames,
+      failure: request.observed.error,
+    });
   }
-  return request.aside.length === 0
+  return request.onOldNames.length === 0
     ? request.observed
-    : createPiecesOnOldNamesFailure({ pieces: request.aside });
+    : createPiecesOnOldNamesFailure({ pieces: request.onOldNames });
 };
 
 const cachedFile = (request: { readonly file: WalkerFile }): FileTextCache => {
@@ -427,7 +436,7 @@ const finishFile = (request: {
   }
 };
 
-const completedFile = (request: {
+const completeFile = (request: {
   readonly file: WalkerFile;
   readonly active: readonly ActiveFilePiece[];
   readonly inapplicable: readonly CheckAddressText[];
@@ -435,7 +444,7 @@ const completedFile = (request: {
 }): ObserveWalkerFileResult => {
   const finished = mapOutcomesToGathered({
     outcomes: request.active.map((active) => finishFile({ active })),
-    aside: [],
+    onOldNames: [],
   });
   if (finished.outcome === "failed") return finished;
   return {
@@ -481,17 +490,17 @@ const observeParsedFile = (request: {
   readonly tree: SyntaxTree;
   readonly applicable: readonly FilePiece[];
   readonly inapplicable: readonly CheckAddressText[];
-  readonly aside: readonly PieceOnOldNames[];
+  readonly onOldNames: readonly PieceOnOldNames[];
 }): ObserveWalkerFileResult => {
   const readCodeLines = createCodeLinesReader({ tree: request.tree, parse: request.parse });
   const active = mapOutcomesToGathered({
     outcomes: request.applicable.map((selected) =>
       beginFile({ selected, tree: request.tree, readCodeLines }),
     ),
-    aside: request.aside,
+    onOldNames: request.onOldNames,
   });
   if (active.outcome === "failed") return active;
-  const { values, aside } = active.value;
+  const { values, onOldNames } = active.value;
   const sources = values.flatMap((selected) =>
     selected.completion.kind === "syntax"
       ? [{ piece: selected.piece, observers: selected.completion.observers }]
@@ -501,10 +510,11 @@ const observeParsedFile = (request: {
     sources.length === 0
       ? { outcome: "ok", value: [] }
       : observeSource({ tree: request.tree, file: request.file, parse: request.parse, sources });
-  if (observed.outcome === "failed") return createAsideFailure({ aside, failure: observed.error });
-  return mapAsideToObserved({
-    aside,
-    observed: completedFile({
+  if (observed.outcome === "failed")
+    return createOnOldNamesFailure({ onOldNames, failure: observed.error });
+  return mapOnOldNamesToObserved({
+    onOldNames,
+    observed: completeFile({
       file: request.file,
       active: values,
       inapplicable: request.inapplicable,
@@ -528,18 +538,18 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
   const file = cache.file;
   const prepared = mapOutcomesToGathered({
     outcomes: request.pieces.map((piece) => prepareFile({ piece, file })),
-    aside: [],
+    onOldNames: [],
   });
   if (prepared.outcome === "failed") return prepared;
   const readFailure = cache.failure();
   if (readFailure !== undefined) {
-    return createAsideFailure({ aside: prepared.value.aside, failure: readFailure });
+    return createOnOldNamesFailure({ onOldNames: prepared.value.onOldNames, failure: readFailure });
   }
   const { applicable, inapplicable } = classifyPreparedPieces(prepared.value.values);
   if (!applicable.some((selected) => selected.check.kind !== "complete")) {
-    return mapAsideToObserved({
-      aside: prepared.value.aside,
-      observed: completedFile({
+    return mapOnOldNamesToObserved({
+      onOldNames: prepared.value.onOldNames,
+      observed: completeFile({
         file,
         active: applicable.flatMap((selected) =>
           selected.check.kind === "complete"
@@ -553,7 +563,10 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
   }
   const parsed = parsedSource({ file, parse: request.parse });
   if (parsed.outcome === "failed") {
-    return createAsideFailure({ aside: prepared.value.aside, failure: parsed.error });
+    return createOnOldNamesFailure({
+      onOldNames: prepared.value.onOldNames,
+      failure: parsed.error,
+    });
   }
   return observeParsedFile({
     file,
@@ -562,6 +575,6 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
     tree: parsed.value,
     applicable,
     inapplicable,
-    aside: prepared.value.aside,
+    onOldNames: prepared.value.onOldNames,
   });
 };

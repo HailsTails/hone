@@ -202,7 +202,7 @@ const finishedPiece = (request: {
   }
 };
 
-const walkedReport = (request: {
+const mapObservedToReport = (request: {
   readonly ports: WalkerPorts;
   readonly prepared: PreparedPieces;
   readonly bindings: readonly CheckBinding[];
@@ -285,7 +285,7 @@ const runOverRepository = (request: {
     }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
-    return walkedReport({
+    return mapObservedToReport({
       ports: request.ports,
       prepared: prepared.value,
       bindings: request.run.bindings,
@@ -323,7 +323,7 @@ const createCaseVerdict = (request: {
       request.sourceCase.layers === undefined ? {} : { layers: request.sourceCase.layers },
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
-    const report = walkedReport({
+    const report = mapObservedToReport({
       ports: request.ports,
       prepared: prepared.value,
       bindings: [request.binding],
