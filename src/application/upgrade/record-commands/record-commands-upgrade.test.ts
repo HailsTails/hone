@@ -28,7 +28,7 @@ const commandsWith = (overrides: Partial<RecordCommands>): RecordCommands => ({
     .mockResolvedValue({ outcome: "ok", value: { changes: EMPTY_CHANGES, done: [] } }),
   recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
     outcome: "ok",
-    value: { changes: EMPTY_CHANGES, done: { outcomes: [], recounted: [] } },
+    value: { changes: EMPTY_CHANGES, done: { outcomes: [], recounted: [], increased: [] } },
   }),
   pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
     outcome: "ok",
@@ -236,7 +236,7 @@ describe("runRecordCommands", () => {
         outcome: "ok",
         value: {
           changes: { write: [{ file: debtFile, text: "the debt" }], remove: [] },
-          done: { outcomes: [recorded], recounted: [] },
+          done: { outcomes: [recorded], recounted: [], increased: [] },
         },
       }),
     });
@@ -359,7 +359,10 @@ describe("runRecordCommands", () => {
     const commands = commandsWith({
       recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
         outcome: "ok",
-        value: { changes: EMPTY_CHANGES, done: { outcomes: [], recounted: [loweredByRecording] } },
+        value: {
+          changes: EMPTY_CHANGES,
+          done: { outcomes: [], recounted: [loweredByRecording], increased: [] },
+        },
       }),
       pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
         outcome: "ok",

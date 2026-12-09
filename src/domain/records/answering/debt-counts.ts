@@ -1,17 +1,23 @@
-import { checkAddressTextOf } from "../../language-layer/check-address-text.ts";
+import {
+  type CheckAddressText,
+  checkAddressTextOf,
+} from "../../language-layer/check-address-text.ts";
 import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import type { PlacedRecord, RecordPlace, StatedDebt } from "../hone-records/hone-record.ts";
 import { type MeasurementIndex, mapPlaceToMeasurement } from "../measurement/measured-at.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
 import { placesReachedBy } from "./record-reach.ts";
 
+export type CheckCount = { readonly check: CheckAddressText; readonly answered: number };
+
 export type DebtCount = {
   readonly place: RecordPlace;
   readonly debt: StatedDebt;
   readonly answered: number;
+  readonly checks: readonly CheckCount[];
 };
 
-export type OverCountedDebt = DebtCount & {
+export type OverCountedDebt = Omit<DebtCount, "checks"> & {
   readonly reason: "over-counted";
   readonly recorded: number;
 };
@@ -39,14 +45,15 @@ const createDebtCount = (
     (place) => mapPlaceToMeasurement({ measurements, reached: place }) === "measured",
   );
   if (reached.length === 0 || !measured) return [];
-  const answered = mapPlacesToFindingCount({
-    counts: request.counts,
-    places: reached.map(({ check, file }) => ({
-      check: checkAddressTextOf({ check }),
-      file,
-    })),
-  });
-  return [{ ...credited, answered }];
+  const places = reached.map(({ check, file }) => ({ check: checkAddressTextOf({ check }), file }));
+  const answered = mapPlacesToFindingCount({ counts: request.counts, places });
+  const checks = [...Map.groupBy(places, ({ check }) => check)].map(
+    ([check, reachedByCheck]): CheckCount => ({
+      check,
+      answered: mapPlacesToFindingCount({ counts: request.counts, places: reachedByCheck }),
+    }),
+  );
+  return [{ ...credited, answered, checks }];
 };
 
 export const createDebtCounts = (
@@ -61,7 +68,8 @@ export const mapDebtCountsToOverCounted = (request: {
 }): readonly OverCountedDebt[] =>
   request.counts.flatMap((count) => {
     const recorded = count.debt.findings;
-    return recorded !== undefined && count.answered < recorded
-      ? [{ ...count, reason: "over-counted", recorded }]
+    const { place, debt, answered } = count;
+    return recorded !== undefined && answered < recorded
+      ? [{ place, debt, answered, reason: "over-counted", recorded }]
       : [];
   });
