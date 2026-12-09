@@ -319,7 +319,7 @@ With pnpm:
 pnpm run --silent hone:check --pre-push "$1"
 ```
 
-In the change that switches it on, set the value and run `hone prune-debt --target origin/main` in that same change, which edits no source file: it writes a `findings` count on every debt record it can count and splits debt that answers a whole symptom into counted `<symptom>#<check>` records, one for each check with findings in its file. A record on a touched file without a count fails as `base-count-missing`, and whole-symptom debt on a touched file fails as `whole-symptom`. `hone record-debt` writes counts on the records it writes.
+In the change that switches it on, set the value and run `hone prune-debt --target origin/main` in that same change, which edits no source file: it writes a `findings` count on every debt record it can count and replaces debt that answers a whole symptom with counted `<symptom>#<check>` records, one for each check with findings in its file. A record on a touched file without a count fails as `base-count-missing`, and whole-symptom debt on a touched file fails as `whole-symptom`. `hone record-debt` writes counts on the records it writes.
 
 A change that adds a check or upgrades Hone baselines it by running `hone record-debt` in the same change and committing the counts it writes on untouched files. A count edited by hand fails as `head-record-changed`. A change to `hone.config.json` is compared like any other, under the settings it brings. The known limits: growth a change causes only in files it does not touch, through a check that reads across files, is not charged and shows as a debt record diff; and a finding fixed in one touched file pays for one added in another, since each check's total across the touched files is what is held.
 

@@ -36,7 +36,7 @@ const mapCountToFill = (request: {
     : [];
 };
 
-const mapCountToSplit = (request: {
+const mapCountToCheckRecords = (request: {
   readonly count: DebtCount;
   readonly touched: TouchedSet;
 }): readonly RecountedDebt[] => {
@@ -58,10 +58,10 @@ export const createRecountedDebt = (request: {
   readonly report: Pick<RunReport, "stale" | "debtCounts">;
   readonly touched: TouchedSet;
 }): readonly RecountedDebt[] => {
-  const splits = request.report.debtCounts.flatMap((count) =>
-    mapCountToSplit({ count, touched: request.touched }),
+  const checkRecords = request.report.debtCounts.flatMap((count) =>
+    mapCountToCheckRecords({ count, touched: request.touched }),
   );
-  const split = new Set(splits.map(({ place }) => mapPlaceToKey(place)));
+  const replaced = new Set(checkRecords.map(({ place }) => mapPlaceToKey(place)));
   const recounted = [
     ...request.report.stale.flatMap((stale): readonly RecountedDebt[] =>
       stale.kind === "record" && stale.record.reason === "over-counted"
@@ -72,5 +72,5 @@ export const createRecountedDebt = (request: {
       mapCountToFill({ count, touched: request.touched }),
     ),
   ];
-  return [...recounted.filter(({ place }) => !split.has(mapPlaceToKey(place))), ...splits];
+  return [...recounted.filter(({ place }) => !replaced.has(mapPlaceToKey(place))), ...checkRecords];
 };

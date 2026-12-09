@@ -1,5 +1,9 @@
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
-import { basePathOf, type RenamedPaths } from "../../repository/renamed-path.ts";
+import {
+  basePathOf,
+  headPathByBasePathOf,
+  type RenamedPaths,
+} from "../../repository/renamed-path.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
@@ -136,9 +140,10 @@ const listWholeSymptomDebt = (request: {
   readonly renamed: RenamedPaths;
 }): readonly DebtComparisonIssue[] => {
   const landing = request.baseDebts.filter(({ reach }) => reach.reaches === "whole-symptom");
+  const headPaths = headPathByBasePathOf({ renamed: request.renamed });
   return [
     ...landing
-      .filter((debt) => request.touched.has(debt.file))
+      .filter((debt) => request.touched.has(headPaths.get(debt.file) ?? debt.file))
       .map((debt) => createWholeSymptomIssue({ debt, held: "on-a-touched-file" })),
     ...request.currentDebts
       .filter(({ reach }) => reach.reaches === "whole-symptom")
