@@ -7,7 +7,7 @@ import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../src/domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
-import { listChecksProjectionOutputs } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
+import { listChecksProjectionFileNames } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 
 export type SourceTree = {
   readonly repoRoot: AbsolutePath;
@@ -21,8 +21,8 @@ const SOURCE_FILE = /\.(?:[cm]?[jt]s|tsx)$/;
 const UNREAD_PATH = /(?:^|\/)(?:\.[^/]*|node_modules)(?:\/|$)|^artefacts(?:\/|$)/;
 
 const PROJECTED_FILES: readonly string[] = [
-  ...listChecksProjectionOutputs("mjs"),
-  ...listChecksProjectionOutputs("ts"),
+  ...listChecksProjectionFileNames({ kind: "mjs" }),
+  ...listChecksProjectionFileNames({ kind: "ts" }),
 ];
 
 const listFolderFiles = (

@@ -4,6 +4,7 @@ import type { NamedEslintRunRequest } from "../../../../application/ports/engine
 import type { FileRemovalPort } from "../../../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
+import type { VersionOneProjectionPlatform } from "../../../../application/ports/upgrade/version-one-projection-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
@@ -12,9 +13,9 @@ import type { RunnerFailure, UnavailablePeer } from "../../../../domain/runner/r
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
-import { versionOneProjectionOver } from "./embedded-runner/create-eslint-runner.ts";
-import { eslintRunnerModuleOver } from "./eslint-runner-module.ts";
+import { createEslintRunnerModule } from "./eslint-runner-module.ts";
 import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
+import { createEslintProjectionFiles } from "./projection/projection-kinds.ts";
 
 const INSTALL_ROOT = "/install";
 
@@ -42,12 +43,13 @@ const UNREAD_SOURCES: ReusedRuleSourcesPort = {
   read: vi.fn<ReusedRuleSourcesPort["read"]>(),
 };
 
-describe("eslintRunnerModuleOver", () => {
+describe("createEslintRunnerModule", () => {
   it("makes a runner module core accepts, with the version 1 projection operations beside it", () => {
-    const runnerModule = eslintRunnerModuleOver({
+    const runnerModule = createEslintRunnerModule({
       toolchain: Promise.resolve(UNLOADED),
       reusedRuleSources: UNREAD_SOURCES,
       platform: PLATFORM,
+      projectionFiles: createEslintProjectionFiles(),
     });
 
     const parsed = namedChecksRunnerModuleSchema.safeParse(runnerModule.namedChecksRunner);
@@ -56,7 +58,6 @@ describe("eslintRunnerModuleOver", () => {
       success: true,
       data: { fileScope: "typescript", projectedKinds: ["config-override", "inline-disable"] },
     });
-    expect(runnerModule.versionOneProjectionOver).toBe(versionOneProjectionOver);
   });
 
   it("gives the toolchain's load failure from a run under named configuration files", async () => {
@@ -65,10 +66,11 @@ describe("eslintRunnerModuleOver", () => {
     const [repoRoot, installRoot] = roots.value;
     const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
     assert(disciplinesEslint.outcome === "ok");
-    const runnerModule = eslintRunnerModuleOver({
+    const runnerModule = createEslintRunnerModule({
       toolchain: Promise.resolve(UNLOADED),
       reusedRuleSources: UNREAD_SOURCES,
       platform: PLATFORM,
+      projectionFiles: createEslintProjectionFiles(),
     });
 
     const measured = await runnerModule.namedConfigurationRun({
@@ -151,10 +153,11 @@ describe("eslintRunnerModuleOver", () => {
         outcome: "failed",
         error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
       });
-      const runnerModule = eslintRunnerModuleOver({
+      const runnerModule = createEslintRunnerModule({
         toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
         reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
         platform: PLATFORM,
+        projectionFiles: createEslintProjectionFiles(),
       });
       const reusingRun: NamedEslintRunRequest = {
         ...RUN,
@@ -207,10 +210,11 @@ describe("eslintRunnerModuleOver", () => {
         outcome: "failed",
         error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
       });
-      const runnerModule = eslintRunnerModuleOver({
+      const runnerModule = createEslintRunnerModule({
         toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
         reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
         platform: PLATFORM,
+        projectionFiles: createEslintProjectionFiles(),
       });
       const reusingRun: NamedEslintRunRequest = {
         ...RUN,
@@ -257,10 +261,11 @@ describe("eslintRunnerModuleOver", () => {
       const readPeers = vi
         .fn<ReusedRuleSourcesPort["readPeers"]>()
         .mockResolvedValue({ outcome: "ok", value: null });
-      const runnerModule = eslintRunnerModuleOver({
+      const runnerModule = createEslintRunnerModule({
         toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
         reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
         platform: PLATFORM,
+        projectionFiles: createEslintProjectionFiles(),
       });
 
       const measured = await runnerModule.namedChecksRunner.run({
@@ -277,5 +282,199 @@ describe("eslintRunnerModuleOver", () => {
         asked: [[{ sources: [] }]],
       });
     });
+  });
+});
+
+const REFUSED_PROJECTION_FILES = {
+  outcome: "failed",
+  error: { kind: "tool-failed", detail: "hone.eslint.mjs: not a repo-relative path" },
+} as const;
+
+const VERSION_ONE_PLATFORM = {
+  fileText: {
+    exists: () => "absent",
+    read: ({ path }: { readonly path: string }) => ({
+      outcome: "failed",
+      error: { kind: "unreadable", path, detail: "absent" },
+    }),
+    write: vi.fn<FileTextPort["write"]>(),
+  },
+  fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+  path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+  moduleExtension: ".ts",
+} satisfies VersionOneProjectionPlatform;
+
+describe("createEslintRunnerModule, over the projection files it is handed", () => {
+  it("binds the version 1 projection operations to the version 1 projection file it is handed", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const built = createEslintProjectionFiles();
+    const versionOne = createRepoPath("config/team.eslint.mjs");
+    assert(built.outcome === "ok");
+    assert(versionOne.outcome === "ok");
+    const runnerModule = createEslintRunnerModule({
+      toolchain: Promise.resolve(UNLOADED),
+      reusedRuleSources: UNREAD_SOURCES,
+      platform: PLATFORM,
+      projectionFiles: { outcome: "ok", value: { ...built.value, versionOne: versionOne.value } },
+    });
+    const projection = runnerModule.versionOneProjectionOver(VERSION_ONE_PLATFORM);
+
+    const inspection = await projection.inspect({
+      repoRoot,
+      installRoot,
+      declaredConfigRoots: [],
+      trackedPaths: [],
+      clauses: [],
+      records: [],
+    });
+
+    expect(inspection).toEqual({
+      outcome: "ok",
+      value: { files: ["config/team.eslint.mjs"], ruleIds: new Map() },
+    });
+  });
+
+  it("gives the refusal of a projection file from a run, ahead of the toolchain's load", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const readPeers = vi
+      .fn<ReusedRuleSourcesPort["readPeers"]>()
+      .mockResolvedValue({ outcome: "ok", value: null });
+    const runnerModule = createEslintRunnerModule({
+      toolchain: Promise.resolve(UNLOADED),
+      reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
+      platform: PLATFORM,
+      projectionFiles: REFUSED_PROJECTION_FILES,
+    });
+
+    const measured = await runnerModule.namedChecksRunner.run({
+      repoRoot,
+      installRoot,
+      files: [],
+      trackedPaths: [],
+      uncheckedPaths: [],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
+      generated: [],
+      projectionKind: "mjs",
+      bindings: [],
+    });
+
+    expect(measured).toStrictEqual(REFUSED_PROJECTION_FILES);
+  });
+
+  it("gives the refusal of a projection file from a projection, ahead of the toolchain's load", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const readPeers = vi
+      .fn<ReusedRuleSourcesPort["readPeers"]>()
+      .mockResolvedValue({ outcome: "ok", value: null });
+    const runnerModule = createEslintRunnerModule({
+      toolchain: Promise.resolve(UNLOADED),
+      reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
+      platform: PLATFORM,
+      projectionFiles: REFUSED_PROJECTION_FILES,
+    });
+
+    const projected = await runnerModule.namedChecksRunner.project({
+      repoRoot,
+      installRoot,
+      files: [],
+      trackedPaths: [],
+      uncheckedPaths: [],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
+      generated: [],
+      projectionKind: "mjs",
+      bindings: [],
+    });
+
+    expect(projected).toStrictEqual(REFUSED_PROJECTION_FILES);
+  });
+
+  it("gives the refusal of a projection file from a run under named configuration files", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const configuration = createRepoPath("hone.eslint.mjs");
+    assert(configuration.outcome === "ok");
+    const runnerModule = createEslintRunnerModule({
+      toolchain: Promise.resolve(UNLOADED),
+      reusedRuleSources: UNREAD_SOURCES,
+      platform: PLATFORM,
+      projectionFiles: REFUSED_PROJECTION_FILES,
+    });
+
+    const measured = await runnerModule.namedConfigurationRun({
+      run: {
+        repoRoot,
+        installRoot,
+        files: [],
+        trackedPaths: [],
+        uncheckedPaths: [],
+        answered: [],
+        declaredConfigRoots: [],
+        declaredConfigLookup: undefined,
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        layers: [],
+        generated: [],
+        bindings: [],
+      },
+      names: {
+        settingsFile: "hone.config.json",
+        configuration: configuration.value,
+        ruleIds: new Map(),
+        packageFiles: [],
+      },
+    });
+
+    expect(measured).toStrictEqual(REFUSED_PROJECTION_FILES);
+  });
+
+  it("gives the refusal of a projection file from every version 1 projection operation", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const versionOneFile = createRepoPath("disciplines.eslint.mjs");
+    assert(versionOneFile.outcome === "ok");
+    const runnerModule = createEslintRunnerModule({
+      toolchain: Promise.resolve(UNLOADED),
+      reusedRuleSources: UNREAD_SOURCES,
+      platform: PLATFORM,
+      projectionFiles: REFUSED_PROJECTION_FILES,
+    });
+    const projection = runnerModule.versionOneProjectionOver(VERSION_ONE_PLATFORM);
+    const request = {
+      repoRoot,
+      installRoot,
+      declaredConfigRoots: [],
+      trackedPaths: [],
+      clauses: [],
+      records: [],
+    };
+
+    const inspected = await projection.inspect(request);
+    const prepared = await projection.prepare(request);
+    const mapped = await projection.mapImportsToVersionTwo({
+      projection: request,
+      file: versionOneFile.value,
+      text: "export default [];\n",
+    });
+
+    expect([inspected, prepared, mapped]).toStrictEqual([
+      REFUSED_PROJECTION_FILES,
+      REFUSED_PROJECTION_FILES,
+      REFUSED_PROJECTION_FILES,
+    ]);
   });
 });

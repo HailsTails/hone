@@ -52,6 +52,7 @@ const CHECKS = [
 
 const CHECKS_FILE = createChecksModuleText({
   kind: "mjs",
+  typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
   pluginImport: PLUGIN_SPECIFIER,
   namespacePluginImport: "@hailstails/hone/namespace-plugin",
   checks: CHECKS,
@@ -492,6 +493,7 @@ export default defineConfig([...hone, { files: ["**/*.ts"], rules: {} }]);
 
 const TS_CHECKS_FILE = createChecksModuleText({
   kind: "ts",
+  typedFiles: ["hone.eslint.ts", "hone.eslint.checks.ts"],
   pluginImport: PLUGIN_SPECIFIER,
   namespacePluginImport: "@hailstails/hone/namespace-plugin",
   checks: CHECKS,

@@ -1,10 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { clauseIdOf } from "../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
+import { createClauseAddress } from "../rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import { checkAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
 import type { Check, Engine, Principle, Symptom } from "./symptom-catalogue.ts";
 
@@ -38,70 +36,75 @@ const LOOP_KEYWORD: Symptom = {
   correctUses: [],
 };
 
-const LOOPS_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const TEST_BODY_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const LOOP_KEYWORD_LOOPS: Check = {
+const LOOP_KEYWORD_LOOPS = {
   name: "loops",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   page: "loop-keyword/loops.md",
-  clause: LOOPS_CLAUSE,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const REBINDING_TEST_BODY: Check = {
+const REBINDING_TEST_BODY = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
   page: "rebinding/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-};
-
-type AddressRow = { readonly name: string; readonly check: Check; readonly address: string };
+} satisfies Omit<Check, "clause">;
 
 describe("checkAddressOf", () => {
-  it.each<AddressRow>([
-    {
-      name: "a check that is its clause's only check",
-      check: LOOP_KEYWORD_LOOPS,
-      address: "loop-keyword#loops",
-    },
-    {
-      name: "one symptom's check on a clause that sees several",
-      check: REBINDING_TEST_BODY,
-      address: "rebinding#test-body",
-    },
-  ])("addresses $name by its symptom and its name", ({ check, address }) => {
+  it("addresses a check that is its clause's only check by its symptom and its name", () => {
+    const clause = createClauseAddress("CD-15#loops");
+    assert(clause.outcome === "ok");
+    const check = {
+      ...LOOP_KEYWORD_LOOPS,
+      clause: clause.value,
+    };
+
     const checkAddress = checkAddressOf({ check });
 
-    expect(checkAddress).toBe(address);
+    expect(checkAddress).toBe("loop-keyword#loops");
+  });
+
+  it("addresses one symptom's check on a clause that sees several by its symptom and its name", () => {
+    const clause = createClauseAddress("CD-27#test-body-logic");
+    assert(clause.outcome === "ok");
+    const check = {
+      ...REBINDING_TEST_BODY,
+      clause: clause.value,
+    };
+
+    const checkAddress = checkAddressOf({ check });
+
+    expect(checkAddress).toBe("rebinding#test-body");
   });
 });
 
 describe("qualifiedCheckAddressOf", () => {
   it("gives a check of Hone's own rule set by its symptom and name alone", () => {
-    const qualified = qualifiedCheckAddressOf({ check: LOOP_KEYWORD_LOOPS });
+    const clause = createClauseAddress("CD-15#loops");
+    assert(clause.outcome === "ok");
+    const check = {
+      ...LOOP_KEYWORD_LOOPS,
+      clause: clause.value,
+    };
+
+    const qualified = qualifiedCheckAddressOf({ check });
 
     expect(qualified).toBe("loop-keyword#loops");
   });
 
   it("puts the team's rule set before a check of a team's symptom", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const clause = createClauseAddress("CD-15#loops");
+    assert(clause.outcome === "ok");
     const check = {
       ...LOOP_KEYWORD_LOOPS,
-      symptom: { ...LOOP_KEYWORD, ruleSet: { name: ruleSetNameOf("acme") } },
+      clause: clause.value,
+      symptom: { ...LOOP_KEYWORD, ruleSet: { name: acme.value } },
     };
 
     const qualified = qualifiedCheckAddressOf({ check });

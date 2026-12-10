@@ -5,7 +5,7 @@ import { createCommit } from "../../repository/commit.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import type { BoundCheckMeasurement } from "../../runner/check-observations.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
@@ -764,7 +764,9 @@ it("names the team check when a command-line option suppresses it", () => {
   const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landing.outcome === "ok");
   const order = repoPathOf(ORDER);
-  const ruleSet = { name: ruleSetNameOf("acme") };
+  const name = createRuleSetName("acme");
+  assert(name.outcome === "ok");
+  const ruleSet = { name: name.value };
   const pair = { check: LOOP_STATEMENT, file: order, ruleSet };
   const measuredInput = createMeasuredInput({
     landing: landing.value,
@@ -855,6 +857,9 @@ it("names a team check by its full address when coverage is missing", () => {
     ledger,
   });
 
+  const name = createRuleSetName("acme");
+  assert(name.outcome === "ok");
+
   const compared = compareWithoutAllowances({
     ...measuredInput,
     base: { measured: "yes", placements: [] },
@@ -863,7 +868,7 @@ it("names a team check by its full address when coverage is missing", () => {
     measured: [],
     coverage: {
       kind: "scoped",
-      pairs: [{ check: LOOP_STATEMENT, file: order, ruleSet: { name: ruleSetNameOf("acme") } }],
+      pairs: [{ check: LOOP_STATEMENT, file: order, ruleSet: { name: name.value } }],
       inapplicable: [],
     },
   });
@@ -1361,7 +1366,9 @@ it("accepts a team count raise on an untouched file and names the same raise on 
   const order = repoPathOf(ORDER);
   const receipt = repoPathOf(RECEIPT);
   const ledger = repoPathOf("hone-records/acme/debt/loop-keyword.json");
-  const ruleSet = { name: ruleSetNameOf("acme") };
+  const name = createRuleSetName("acme");
+  assert(name.outcome === "ok");
+  const ruleSet = { name: name.value };
   const symptom = { name: "loop-keyword", ruleSet };
   const orderLoop = { check: LOOP_STATEMENT, file: order, ruleSet };
   const receiptLoop = { check: LOOP_STATEMENT, file: receipt, ruleSet };
