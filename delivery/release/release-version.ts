@@ -101,7 +101,7 @@ export const mapTagsToRankedReleases = (request: {
     .flatMap((tag) => releaseOfTag({ tag }))
     .toSorted((left, right) => precedence({ left: right.version, right: left.version }));
 
-export const releaseLineOf = (request: {
+export const mapTagsToReleaseLine = (request: {
   readonly tags: readonly string[];
 }): Result<ReleaseLine, string> => {
   const releases = mapTagsToRankedReleases({ tags: request.tags });

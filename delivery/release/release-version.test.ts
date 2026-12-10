@@ -5,7 +5,7 @@ import {
   channelOf,
   mapTagsToRankedReleases,
   nextVersionOf,
-  releaseLineOf,
+  mapTagsToReleaseLine,
   type ReleaseChannel,
   type ReleaseSize,
   releaseSizeOf,
@@ -145,9 +145,9 @@ describe("mapTagsToRankedReleases", () => {
   });
 });
 
-describe("releaseLineOf", () => {
+describe("mapTagsToReleaseLine", () => {
   it("picks the highest release tag as the latest, ranking a stable release above its pre-releases", () => {
-    const releaseLine = releaseLineOf({
+    const releaseLine = mapTagsToReleaseLine({
       tags: [
         "v0.1.0-pre.1",
         "v0.1.0",
@@ -166,7 +166,7 @@ describe("releaseLineOf", () => {
   });
 
   it("ranks pre-releases by number, not as text", () => {
-    const releaseLine = releaseLineOf({ tags: ["v0.1.0-pre.9", "v0.1.0-pre.10", "v0.0.9"] });
+    const releaseLine = mapTagsToReleaseLine({ tags: ["v0.1.0-pre.9", "v0.1.0-pre.10", "v0.0.9"] });
 
     expect(releaseLine).toMatchObject({
       outcome: "ok",
@@ -180,7 +180,7 @@ describe("releaseLineOf", () => {
   });
 
   it("ranks pre-release identifiers in ASCII order, as semver does, so an uppercase identifier ranks below a lowercase one", () => {
-    const releaseLine = releaseLineOf({ tags: ["v1.0.0-alpha.1", "v1.0.0-Beta.1"] });
+    const releaseLine = mapTagsToReleaseLine({ tags: ["v1.0.0-alpha.1", "v1.0.0-Beta.1"] });
 
     expect(releaseLine).toMatchObject({
       outcome: "ok",
@@ -194,7 +194,7 @@ describe("releaseLineOf", () => {
   });
 
   it("ranks an identifier above its own prefix, whatever the numbers", () => {
-    const releaseLine = releaseLineOf({ tags: ["v1.0.0-pre-a.1", "v1.0.0-pre.2"] });
+    const releaseLine = mapTagsToReleaseLine({ tags: ["v1.0.0-pre-a.1", "v1.0.0-pre.2"] });
 
     expect(releaseLine).toMatchObject({
       outcome: "ok",
@@ -208,10 +208,10 @@ describe("releaseLineOf", () => {
   });
 
   it("sizes a line from the latest stable release, which is the latest release itself when that is stable", () => {
-    const withPreReleases = releaseLineOf({
+    const withPreReleases = mapTagsToReleaseLine({
       tags: ["v1.0.0", "v1.1.0-pre.1", "v0.1.0-pre.7", "v1.1.0-pre.2"],
     });
-    const allStable = releaseLineOf({ tags: ["v1.0.0", "v1.0.1"] });
+    const allStable = mapTagsToReleaseLine({ tags: ["v1.0.0", "v1.0.1"] });
 
     expect([withPreReleases, allStable]).toEqual([
       {
@@ -235,7 +235,9 @@ describe("releaseLineOf", () => {
   });
 
   it("sizes a line from the earliest release when no release is stable", () => {
-    const releaseLine = releaseLineOf({ tags: ["v0.1.0-pre.6", "v0.1.0-pre.5", "v0.1.0-pre.7"] });
+    const releaseLine = mapTagsToReleaseLine({
+      tags: ["v0.1.0-pre.6", "v0.1.0-pre.5", "v0.1.0-pre.7"],
+    });
 
     expect(releaseLine).toEqual({
       outcome: "ok",
@@ -253,7 +255,7 @@ describe("releaseLineOf", () => {
   });
 
   it("fails when no tag is a release tag", () => {
-    const releaseLine = releaseLineOf({ tags: ["backup-pre1-before-rewrite", "vnext"] });
+    const releaseLine = mapTagsToReleaseLine({ tags: ["backup-pre1-before-rewrite", "vnext"] });
 
     expect(releaseLine).toEqual({
       outcome: "failed",

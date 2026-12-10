@@ -37,6 +37,7 @@ describe("runBaselineReleases", () => {
       errors: vi.mocked(processPort.writeError).mock.calls,
       exits: vi.mocked(processPort.exitWith).mock.calls,
     };
+
     expect(output).toEqual({
       writes: [[{ text: "v2.10.0\nv2.3.0\n" }]],
       errors: [],
@@ -59,6 +60,7 @@ describe("runBaselineReleases", () => {
       errors: vi.mocked(processPort.writeError).mock.calls,
       exits: vi.mocked(processPort.exitWith).mock.calls,
     };
+
     expect(output).toEqual({
       writes: [],
       errors: [[{ text: "usage: baseline-releases <git tag list>\n" }]],
