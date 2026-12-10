@@ -116,7 +116,11 @@ describe("mapRecordCommandToOutcome", () => {
   it("prints the command's lines, then each projection file written or removed, leaving out the unchanged ones, and exits 0", () => {
     const lines = ["claimed-type#cast-expressions recorded src/a.ts"];
     const paths = everyOk({
-      entries: ["hone.eslint.mjs", "hone.eslint.checks.mjs", "packages/shop/hone.eslint.mjs"] as const,
+      entries: [
+        "hone.eslint.mjs",
+        "hone.eslint.checks.mjs",
+        "packages/shop/hone.eslint.mjs",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
