@@ -30,6 +30,7 @@ import {
   type TouchedSet,
 } from "../../domain/repository/touched-set.ts";
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
+import type { CheckBinding } from "../../domain/runner/check-binding.ts";
 import type { GeneratedFiles } from "../../domain/settings/conventions.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -210,12 +211,12 @@ const createComparisonEvidence = (
   request: RunReportRequest & {
     readonly status: ReportStatus;
     readonly unmeasured: RunReport["unmeasured"];
-    readonly selected: readonly SelectedEngineCheck[];
+    readonly selected: readonly (SelectedEngineCheck & Pick<CheckBinding, "ruleSet">)[];
     readonly measurements: RunMeasurements;
   },
 ): DebtComparisonEvidence => ({
   base: request.records.base,
-  ruleSets: request.selection.selected.map(({ binding }) => binding.ruleSet),
+  checkOwners: new Map(request.selected.map(({ address, ruleSet }) => [address, ruleSet])),
   coverage: createComparisonCoverage(request),
   measured: request.measurements.runs.flatMap(({ measured, selected }) => {
     const chosen = new Set(selected);

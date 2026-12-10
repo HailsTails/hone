@@ -664,7 +664,10 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
           ),
           observed: [...debtFindings, ...mapAnsweringToDebtExceptions(judged)],
           changed: comparison.changed,
-          baselined,
+          baselined: baselined.flatMap((pair) => {
+            const ruleSet = comparison.checkOwners.get(pair.check);
+            return ruleSet === undefined ? [] : [{ ...pair, ruleSet }];
+          }),
         })
       : [];
   return {

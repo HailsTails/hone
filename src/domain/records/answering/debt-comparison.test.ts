@@ -54,7 +54,7 @@ const createMeasuredInput = (request: {
     },
     changed: new Set([request.order]),
     renamed: new Map(),
-    ruleSets: ["hone"],
+    checkOwners: new Map([[LOOP_STATEMENT, "hone"]]),
     coverage: scope,
     findings: [orderLoop, orderLoop],
     measured: [orderLoop, receiptLoop],
@@ -792,7 +792,7 @@ it("names a base that shares no history with HEAD while its base is unavailable"
   expect(compared).toEqual({ revision: "origin/main", issues: [{ kind: "base-unavailable" }] });
 });
 
-it("compares a selection from a team rule set like Hone's own", () => {
+it("names a team check by its full address when coverage is missing", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");
   const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
@@ -807,10 +807,15 @@ it("compares a selection from a team rule set like Hone's own", () => {
 
   const compared = compareWithoutAllowances({
     ...measuredInput,
-    ruleSets: [{ name: ruleSetNameOf("acme") }],
+    checkOwners: new Map([[LOOP_STATEMENT, { name: ruleSetNameOf("acme") }]]),
+    base: { measured: "yes", placements: [] },
+    records: [],
+    measured: [],
   });
 
-  expect(compared.issues).toEqual([]);
+  expect(compared.issues).toEqual([
+    { kind: "unmeasured", check: "acme/loop-keyword#loop-statement", file: order },
+  ]);
 });
 
 it("passes the change that switches no-new-findings on in hone.config.json and writes the counts of debt on files it does not touch", () => {

@@ -1,4 +1,5 @@
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
+import { qualifiedAddressOf } from "../../language-layer/check-address.ts";
 import {
   basePathOf,
   headPathByBasePathOf,
@@ -6,8 +7,9 @@ import {
 } from "../../repository/renamed-path.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
+import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
-import { type OwnedName, sameOwnedName } from "../../rule-set/rule-set-identity.ts";
+import { ownedNameText, sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { CheckMeasurement, CheckNativeException } from "../../runner/check-observations.ts";
 import {
   type Debt,
@@ -75,7 +77,7 @@ type ComparisonCoverage =
   | { readonly kind: "scope-unavailable"; readonly engines: readonly EngineId[] };
 
 export type DebtComparisonEvidence = Pick<RecordsReading, "base"> & {
-  readonly ruleSets: readonly OwnedName["ruleSet"][];
+  readonly checkOwners: ReadonlyMap<CheckAddressText, RuleSetIdentity>;
   readonly coverage: ComparisonCoverage;
   readonly measured: readonly CheckMeasurement[];
   readonly exceptions: readonly CheckNativeException[];
@@ -163,7 +165,7 @@ const createWholeSymptomIssue = (request: {
 }): DebtComparisonIssue => ({
   kind: "whole-symptom",
   file: request.debt.file,
-  symptom: request.debt.symptom.name,
+  symptom: ownedNameText(request.debt.symptom),
   held: request.held,
 });
 
@@ -351,7 +353,13 @@ const compareMeasuredDebt = (request: MeasuredComparing): readonly DebtCompariso
   if (counted.size !== basePlaces.length) return [{ kind: "base-refused" }];
   const headPlaces = currentDebts.flatMap(mapDebtToCountedPlace);
   const reading = createPairReading({ ...request, counted });
-  return [
+  const owners = new Map([
+    ...[...basePlaces, ...headPlaces].map(
+      ({ check, ruleSet }): [CheckAddressText, RuleSetIdentity] => [check, ruleSet],
+    ),
+    ...request.checkOwners,
+  ]);
+  const issues = [
     ...listWholeSymptomDebt({
       baseDebts,
       currentDebts,
@@ -362,6 +370,15 @@ const compareMeasuredDebt = (request: MeasuredComparing): readonly DebtCompariso
     ...listChangedPairs({ ...request, places: [...basePlaces, ...headPlaces] }).flatMap((pair) =>
       compareChangedPair({ pair, reading }),
     ),
+  ];
+  return [
+    ...issues.map((issue) => {
+      if (!("file" in issue) || !("check" in issue)) return issue;
+      const ruleSet = owners.get(issue.check);
+      return ruleSet === undefined
+        ? issue
+        : { ...issue, check: qualifiedAddressOf({ ruleSet, address: issue.check }) };
+    }),
     ...mapTotalsToIncreased(request.totals).map((increased): DebtComparisonIssue => ({
       kind: "increased",
       ...increased,
@@ -382,7 +399,7 @@ export const compareDebt = (request: Comparing): DebtComparison => {
   if (base.measured === "no") return { revision, issues: [{ kind: "base-unavailable" }] };
   const issues: DebtComparisonIssue[] = [];
   if (request.projection === "unmeasured") issues.push({ kind: "projection-unmeasured" });
-  if (request.ruleSets.length === 0) issues.push({ kind: "no-checks" });
+  if (request.checkOwners.size === 0) issues.push({ kind: "no-checks" });
   if (base.measured === "partial") {
     return { revision, issues: [{ kind: "base-refused" }, ...issues] };
   }

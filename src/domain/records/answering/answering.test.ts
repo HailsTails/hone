@@ -3240,7 +3240,7 @@ it("retains touched debt and totals each check across the changed files when a f
         measured: "yes",
         placements: [debtOnClassInA],
       },
-      ruleSets: ["hone"],
+      checkOwners: new Map([[noClassInA.check, TOOL_RULE_SET]]),
       coverage: { kind: "scoped", pairs: [], inapplicable: [] },
       measured: [],
       landing: [],
@@ -3311,7 +3311,7 @@ it("holds a head debt count to what it answers when an outside-party location he
     },
     readComparison: () => ({
       base: { measured: "yes", placements: [landed] },
-      ruleSets: [TOOL_RULE_SET],
+      checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
       coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
       measured: [pair],
       ...NO_DIRECTIVES,
@@ -3520,7 +3520,7 @@ describe("answerFindings, debt counts", () => {
       },
       readComparison: () => ({
         base: { measured: "no", base: { state: "not-given" } },
-        ruleSets: [],
+        checkOwners: new Map(),
         coverage: { kind: "scoped", pairs: [], inapplicable: [] },
         measured: [],
         landing: [],
@@ -3832,7 +3832,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [carried, counted] },
-        ruleSets: [TOOL_RULE_SET],
+        checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -3892,7 +3892,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [counted] },
-        ruleSets: [TOOL_RULE_SET],
+        checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -3951,7 +3951,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
-        ruleSets: [TOOL_RULE_SET],
+        checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -4010,7 +4010,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
-        ruleSets: [TOOL_RULE_SET],
+        checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -4096,7 +4096,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [counted] },
-        ruleSets: [TOOL_RULE_SET],
+        checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         landing: [],

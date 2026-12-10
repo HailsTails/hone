@@ -721,6 +721,63 @@ describe("namedRunReportOf, findings and records", () => {
     });
   });
 
+  it("qualifies a selected team's check in the counted report", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landing.outcome === "ok");
+    const cast = createCastSelection(edition.value);
+    const acme = { name: ruleSetNameOf("acme") };
+    const teamCheck = {
+      ...CAST_CHECK,
+      symptom: { ...CAST_CHECK.symptom, ruleSet: acme },
+      clause: { ...CAST_EXPRESSIONS, ruleSet: acme },
+      heldSymptom: { ...CLAIMED_TYPE, ruleSet: acme },
+    };
+    const selected: RunReportRequest["selection"]["selected"][number] = {
+      ...cast,
+      check: teamCheck,
+      address: { ruleSet: acme, check: CAST_HIT.check },
+      binding: { ...cast.binding, ruleSet: acme, engine: ESLINT, checkOptions: { kind: "piece" } },
+    };
+    const teamHit = { ...CAST_HIT, ruleSet: acme };
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      answer: answerCountedFindings,
+      catalogue: { ...REPORT_CATALOGUE, checks: [teamCheck], symptoms: [teamCheck.heldSymptom] },
+      content: createCheckEngines({ catalogues: [{ checks: [teamCheck] }] }),
+      selection: { ...REQUEST.selection, selected: [selected] },
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landing.value,
+      },
+      changed: new Set([FILE_A]),
+      runs: [
+        {
+          ...eslintRunOf({ hits: [teamHit], projection: "current" }),
+          measured: [{ check: CAST_HIT.check, file: FILE_B }],
+        },
+      ],
+    });
+
+    expect(report).toMatchObject({
+      findings: [expect.objectContaining({ check: CAST_HIT.check, ruleSet: acme })],
+      debtComparison: {
+        issues: [
+          { kind: "unmeasured", check: "acme/claimed-type#cast-expressions", file: FILE_A },
+          {
+            kind: "increased",
+            check: "acme/claimed-type#cast-expressions",
+            ceiling: 0,
+            observed: 1,
+          },
+        ],
+      },
+    });
+  });
+
   it("reports a Walker finding with the named check’s catalogue symptom", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
