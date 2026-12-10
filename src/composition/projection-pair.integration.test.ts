@@ -68,6 +68,15 @@ const PAIR_ROOT = path.join({
 
 const BEFORE_ROOT = absolutePathSchema.parse(path.join({ segments: [PAIR_ROOT, "before"] }));
 
+const VERSION_ONE_SELECTION = createDiskSelectionRepository({
+  repoRoot: BEFORE_ROOT,
+  installRoot: INSTALL_ROOT,
+  moduleExtension: ".ts",
+  fileText,
+  path,
+  selectionFile: repoPathOf("disciplines.json"),
+});
+
 const AFTER_ROOT = absolutePathSchema.parse(path.join({ segments: [PAIR_ROOT, "after"] }));
 
 const VERSION_TWO_LOCATIONS: VersionTwoLocations = {
@@ -546,14 +555,7 @@ describe.each(ESLINT_LINES)(
           directoryTree.remove({ path: scratch }),
           directory.create({ path: scratch }),
         ]).toEqual([DONE, DONE]);
-        const selection = createDiskSelectionRepository({
-          repoRoot: BEFORE_ROOT,
-          installRoot: INSTALL_ROOT,
-          moduleExtension: ".ts",
-          fileText,
-          path,
-          selectionFile: repoPathOf("disciplines.json"),
-        }).read();
+        const selection = VERSION_ONE_SELECTION.read();
         assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
         const projectionFiles = createEslintProjectionFiles();
         assert(projectionFiles.outcome === "ok");
