@@ -6,50 +6,60 @@ import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
-import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { createPathPort } from "../../../../node/path-port.ts";
 import type { EslintProjectionFiles } from "../projection/projection-kinds.ts";
 import { findLeftOverProjectionFiles } from "./projection-removals.ts";
 
-const TEAM_FILE_NAMES = [
+const TEAM_MJS_FILE_NAMES = [
   "team.eslint.mjs",
   "team.eslint.d.mts",
   "team.checks.mjs",
   "team.checks.d.mts",
-  "team.eslint.ts",
-  "team.checks.ts",
-  "team.version-one.mjs",
 ] as const;
 
-const path = createDefaultPathPort({});
+const TEAM_OTHER_FILE_NAMES = ["team.eslint.ts", "team.checks.ts", "team.version-one.mjs"] as const;
+
+const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 const mapTeamPathsToProjectionFiles = (request: {
-  readonly paths: readonly RepoPath[];
-}): EslintProjectionFiles => ({
-  checks: {
-    mjs: {
-      kind: "mjs",
-      configuration: request.paths[0],
-      declaration: request.paths[1],
-      checks: request.paths[2],
-      checksDeclaration: request.paths[3],
-      checksImport: "team.checks.mjs",
+  readonly mjsPaths: readonly RepoPath[];
+  readonly otherPaths: readonly RepoPath[];
+}): EslintProjectionFiles => {
+  const [configuration, declaration, checks, checksDeclaration] = request.mjsPaths;
+  const [tsConfiguration, tsChecks, versionOne] = request.otherPaths;
+  return {
+    checks: {
+      mjs: {
+        kind: "mjs",
+        configuration,
+        declaration,
+        checks,
+        checksDeclaration,
+        checksImport: "team.checks.mjs",
+      },
+      ts: {
+        kind: "ts",
+        configuration: tsConfiguration,
+        checks: tsChecks,
+        checksImport: "team.checks.js",
+      },
     },
-    ts: {
-      kind: "ts",
-      configuration: request.paths[4],
-      checks: request.paths[5],
-      checksImport: "team.checks.js",
-    },
-  },
-  versionOne: request.paths[6],
-});
+    versionOne,
+  };
+};
 
 describe("findLeftOverProjectionFiles", () => {
   it("probes only outputs of the other kind at the selected roots, finding a package's left-over files", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const teamPaths = everyOk({ entries: TEAM_FILE_NAMES, resolve: createRepoPath });
-    assert(teamPaths.outcome === "ok");
+    const mjsPaths = everyOk({ entries: TEAM_MJS_FILE_NAMES, resolve: createRepoPath });
+    assert(mjsPaths.outcome === "ok");
+    const otherPaths = everyOk({ entries: TEAM_OTHER_FILE_NAMES, resolve: createRepoPath });
+    assert(otherPaths.outcome === "ok");
+    const projectionFiles = mapTeamPathsToProjectionFiles({
+      mjsPaths: mjsPaths.value,
+      otherPaths: otherPaths.value,
+    });
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
@@ -63,7 +73,7 @@ describe("findLeftOverProjectionFiles", () => {
     const files = findLeftOverProjectionFiles({
       repoRoot: repoRoot.value,
       projectionKind: "ts",
-      projectionFiles: mapTeamPathsToProjectionFiles({ paths: teamPaths.value }),
+      projectionFiles,
       fileText: { exists },
       path,
       slices: {
@@ -97,8 +107,14 @@ describe("findLeftOverProjectionFiles", () => {
   it("selects the TypeScript files, the checks file among them, when projecting mjs", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const teamPaths = everyOk({ entries: TEAM_FILE_NAMES, resolve: createRepoPath });
-    assert(teamPaths.outcome === "ok");
+    const mjsPaths = everyOk({ entries: TEAM_MJS_FILE_NAMES, resolve: createRepoPath });
+    assert(mjsPaths.outcome === "ok");
+    const otherPaths = everyOk({ entries: TEAM_OTHER_FILE_NAMES, resolve: createRepoPath });
+    assert(otherPaths.outcome === "ok");
+    const projectionFiles = mapTeamPathsToProjectionFiles({
+      mjsPaths: mjsPaths.value,
+      otherPaths: otherPaths.value,
+    });
     const honeEslint = createRepoPath("hone.eslint.mjs");
     assert(honeEslint.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
@@ -106,7 +122,7 @@ describe("findLeftOverProjectionFiles", () => {
     const files = findLeftOverProjectionFiles({
       repoRoot: repoRoot.value,
       projectionKind: "mjs",
-      projectionFiles: mapTeamPathsToProjectionFiles({ paths: teamPaths.value }),
+      projectionFiles,
       fileText: { exists },
       path,
       slices: { root: { directory: undefined, file: honeEslint.value }, packages: [] },
