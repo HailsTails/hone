@@ -47,15 +47,10 @@ const mapCountToFill = (request: {
 type CountRaise =
   | { readonly raise: "raised"; readonly recorded: number }
   | { readonly raise: "baselined" }
-  | { readonly raise: "left"; readonly recorded: number; readonly because: UnraisedBecause }
+  | { readonly raise: "left"; readonly recorded: number }
   | { readonly raise: "not-owed" };
 
-export type UnraisedBecause = "touched";
-
-export type UnraisedDebt = Omit<DebtCount, "checks"> & {
-  readonly recorded: number;
-  readonly because: UnraisedBecause;
-};
+export type UnraisedDebt = Omit<DebtCount, "checks"> & { readonly recorded: number };
 
 type CountRequest = {
   readonly count: DebtCount;
@@ -74,7 +69,7 @@ const createCountRaise = (request: CountRequest): CountRaise => {
     case "untouched":
       return { raise: "raised", recorded };
     case "touched":
-      return { raise: "left", recorded, because: "touched" };
+      return { raise: "left", recorded };
     case "unmeasured":
       return { raise: "not-owed" };
   }
@@ -109,9 +104,7 @@ export const createUnraisedDebt = (
   return request.report.debtCounts.flatMap((count): readonly UnraisedDebt[] => {
     const raise = createCountRaise({ count, touched: request.touched, baselined });
     const { place, debt, answered } = count;
-    return raise.raise === "left"
-      ? [{ place, debt, answered, recorded: raise.recorded, because: raise.because }]
-      : [];
+    return raise.raise === "left" ? [{ place, debt, answered, recorded: raise.recorded }] : [];
   });
 };
 

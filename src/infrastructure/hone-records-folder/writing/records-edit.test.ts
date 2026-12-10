@@ -191,7 +191,7 @@ describe("repointing records at the path their file moved to", () => {
     });
   });
 
-  it("drops a held key Hone 3.0.0 wrote on a record it repoints", () => {
+  it("drops a held key an earlier Hone wrote on a record it repoints", () => {
     const counted = { answers: "claimed-type", file: "src/c.ts", findings: 2, held: 1 };
     const documents = [{ file: DEBT_FILE, document: { version: 2, records: [counted] } }];
 
@@ -321,7 +321,7 @@ describe("recounting debt in the documents hone-records holds", () => {
       written: { ...SECOND, findings: 1, note: "kept" },
     },
   ])(
-    "writes $recount over $recorded, dropping a held key Hone 3.0.0 wrote",
+    "writes $recount over $recorded, dropping a held key an earlier Hone wrote",
     ({ recorded, recount, written }) => {
       const documents = [{ file: DEBT_FILE, document: { version: 2, records: [recorded] } }];
 

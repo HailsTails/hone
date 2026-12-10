@@ -560,7 +560,6 @@ describe("createRecountedDebt and createUnraisedDebt, a count below what the run
           debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 1 },
           answered: 4,
           recorded: 1,
-          because: "touched",
         },
       ],
     },

@@ -1051,7 +1051,7 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
   });
 
-  it("reads a counted debt on <symptom>#<check> carrying a held key Hone 3.0.0 wrote, leaving held off the record", () => {
+  it("reads a counted debt on <symptom>#<check> carrying a held key an earlier Hone wrote, leaving held off the record", () => {
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],

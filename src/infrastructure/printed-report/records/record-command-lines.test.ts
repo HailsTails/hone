@@ -534,7 +534,6 @@ describe("the line both debt commands print for a count they leave", () => {
       debt: DEBT,
       answered: 1,
       recorded: 0,
-      because: "touched",
     } as const;
 
     const line = mapUnraisedToLine({ unraised });

@@ -12,11 +12,7 @@ import {
 } from "../../../domain/records/debt/debt-effects.ts";
 import { siteAddressText } from "../../../domain/records/debt/debt-sites.ts";
 import type { PrunableDebt, PrunedReason } from "../../../domain/records/debt/prunable-debt.ts";
-import type {
-  RecountedDebt,
-  UnraisedBecause,
-  UnraisedDebt,
-} from "../../../domain/records/debt/recounted-debt.ts";
+import type { RecountedDebt, UnraisedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { UnrecordableBecause } from "../../../domain/records/debt/unrecordable-site.ts";
 import type { RecordRepointing } from "../../../domain/records/hone-records/records-edit.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -134,13 +130,9 @@ export const mapRecountedToLine = (request: { readonly recounted: RecountedDebt 
     : `${address} replaced in ${recounted.debt.file} by ${recounted.checks.map(({ check, findings }) => `${check} ${counted({ count: findings, noun: "finding" })}`).join(", ")}`;
 };
 
-const UNRAISED_DETAIL: Readonly<Record<UnraisedBecause, string>> = {
-  touched: "this change touches the file, so its findings are held to the landing count",
-};
-
 export const mapUnraisedToLine = (request: { readonly unraised: UnraisedDebt }): string => {
   const { unraised } = request;
-  return `${debtAddressOf({ debt: unraised.debt })} left ${unraised.debt.file}: counts ${unraised.recorded}, this run answers ${unraised.answered} with it; ${UNRAISED_DETAIL[unraised.because]}`;
+  return `${debtAddressOf({ debt: unraised.debt })} left ${unraised.debt.file}: counts ${unraised.recorded}, this run answers ${unraised.answered} with it; this change touches the file, so its findings are held to the landing count`;
 };
 
 const authorisingLines = (request: {

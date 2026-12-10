@@ -2001,7 +2001,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
           debts: {
             removed: [],
             recounted: [{ ...untouched, findings: 1, raisedFrom: 0 }],
-            unraised: [{ ...touched, answered: 1, recorded: 0, because: "touched" }],
+            unraised: [{ ...touched, answered: 1, recorded: 0 }],
           },
           records: [],
         },
