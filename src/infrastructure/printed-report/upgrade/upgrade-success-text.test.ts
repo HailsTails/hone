@@ -559,7 +559,10 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
       path: PATH,
     });
 
-    expect(outcome).toEqual({ code: 0, text: "no version 1 files; nothing to upgrade\n" });
+    expect(outcome).toEqual({
+      code: 0,
+      text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
+    });
   });
 
   it("says only the layers were rewritten when no item moved", () => {

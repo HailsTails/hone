@@ -15,9 +15,9 @@ import {
 } from "../records/record-command-lines.ts";
 import { recordSubjectText } from "../records/record-lines.ts";
 
-const NO_VERSION_ONE_FILES: CommandOutcome = {
+const NOTHING_TO_UPGRADE: CommandOutcome = {
   code: 0,
-  text: "no version 1 files; nothing to upgrade\n",
+  text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
 };
 
 const LAYERS_LIST_WRITTEN: CommandOutcome = {
@@ -41,7 +41,7 @@ export const mapVersionTwoUpgradeToOutcome = (request: {
   readonly path: Pick<PathPort, "relative">;
 }): CommandOutcome => {
   if (request.layers === "unchanged" && request.moved.length === 0) {
-    return NO_VERSION_ONE_FILES;
+    return NOTHING_TO_UPGRADE;
   }
   const layers = request.layers === "rewritten" ? LAYERS_LIST_WRITTEN.text : "";
   const moved =

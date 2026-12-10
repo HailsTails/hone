@@ -169,7 +169,7 @@ describe("the upgrade command", () => {
 });
 
 describe("the upgrade command on a version 2 repository", () => {
-  it("says the repository holds no version 1 files, writing nothing, when layers are not in the object form", async () => {
+  it("says there is nothing to upgrade, writing nothing, when layers are not in the object form", async () => {
     const write = vi.fn<FileTextPort["write"]>();
     const command = {
       ...createCommandRequest({
@@ -197,7 +197,13 @@ describe("the upgrade command on a version 2 repository", () => {
       exits: vi.mocked(command.process.exitWith).mock.calls,
       written: write.mock.calls,
     }).toEqual({
-      writes: [[{ text: "no version 1 files; nothing to upgrade\n" }]],
+      writes: [
+        [
+          {
+            text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
+          },
+        ],
+      ],
       exits: [[{ code: 0 }]],
       written: [],
     });
