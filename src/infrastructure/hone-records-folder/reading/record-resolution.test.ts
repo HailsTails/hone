@@ -1051,7 +1051,7 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
   });
 
-  it("reads a counted debt on <symptom>#<check> with the inline exceptions its count holds", () => {
+  it("reads a counted debt on <symptom>#<check> carrying a held key an earlier Hone wrote, leaving held off the record", () => {
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
@@ -1084,7 +1084,6 @@ describe("createRecord, a record naming one check of its symptom", () => {
         },
         file: "src/adapters/stripe-webhook.ts",
         findings: 2,
-        held: 1,
         holding: { held: "stated" },
       },
     });

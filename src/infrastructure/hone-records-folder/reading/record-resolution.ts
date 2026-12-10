@@ -308,7 +308,7 @@ const resolveDebt = (
   if (form.outcome === "failed") {
     return form;
   }
-  const { answers: recorded, file, note, carried, findings, held } = form.value;
+  const { answers: recorded, file, note, carried, findings } = form.value;
   const symptom = createDebtSymptom({ ...request, recorded });
   const holding = debtHoldingOf({ ...request, carried });
   if (symptom.outcome === "failed" || holding.outcome === "failed") {
@@ -320,7 +320,6 @@ const resolveDebt = (
     file,
     ...(note === undefined ? {} : { note }),
     ...(findings === undefined ? {} : { findings }),
-    ...(held === undefined ? {} : { held }),
     holding: holding.value,
   });
 };

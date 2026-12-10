@@ -1,13 +1,11 @@
 import type { CheckFinding, NamedGovernedRun } from "../../domain/finding/governance.ts";
 import type { CheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
-import { filterInlineDisables } from "../../domain/records/answering/answering.ts";
 import {
   type CheckTotal,
   mapTotalsToIncreased,
 } from "../../domain/records/answering/check-totals.ts";
 import { mapAnsweredToObservedDebt } from "../../domain/records/answering/debt-standing.ts";
-import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt-effects.ts";
 import { createDebtSites, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
 import { createNativeDebtSites } from "../../domain/records/debt/native-debt-sites.ts";
@@ -181,7 +179,6 @@ const createAddition = (request: {
               answers: request.outcome.address,
               file: request.outcome.file,
               findings: request.outcome.findings,
-              ...(request.outcome.held === undefined ? {} : { held: request.outcome.held }),
             },
           },
         ],
@@ -207,15 +204,7 @@ const mapRecountedToRecounts = (request: {
   readonly recounted: readonly RecountedDebt[];
 }): readonly RecordRecount[] =>
   request.recounted.flatMap((recounted) =>
-    "findings" in recounted
-      ? [
-          {
-            place: recounted.place,
-            findings: recounted.findings,
-            ...(recounted.held === undefined ? {} : { held: recounted.held }),
-          },
-        ]
-      : [],
+    "findings" in recounted ? [{ place: recounted.place, findings: recounted.findings }] : [],
   );
 
 const mapRecountedToCheckRecords = (request: {
@@ -226,13 +215,12 @@ const mapRecountedToCheckRecords = (request: {
   );
   return {
     additions: replaced.flatMap(({ place, debt, checks }) =>
-      checks.map(({ check, findings, held }) => ({
+      checks.map(({ check, findings }) => ({
         file: place.file,
         entry: {
           answers: check,
           file: debt.file,
           findings,
-          ...(held === undefined ? {} : { held }),
           ...(debt.note === undefined ? {} : { note: debt.note }),
         },
       })),
@@ -355,18 +343,15 @@ const mapRunToOutcomes = (request: {
   }
   const { engines } = request.ports;
   const { report, runs } = request.run;
-  const siteCounts = {
-    counts: report.debtFindingCounts,
-    inlineExceptions: createFindingCounts({ findings: filterInlineDisables(report.unrecorded) }),
-  };
+  const counts = report.debtFindingCounts;
   const natives = createNativeDebtSites({
-    ...siteCounts,
+    counts,
     engines,
     unrecorded: report.unrecorded,
     runs,
   });
   const findings = createDebtSites({
-    ...siteCounts,
+    counts,
     engines,
     findings: request.debtFindings,
     runs,

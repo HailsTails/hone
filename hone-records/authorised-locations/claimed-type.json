@@ -1,0 +1,45 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "claimed-type#unlisted-cast-site",
+      "file": "src/infrastructure/engines/oxlint/name-off-its-casing/naming-convention/naming-plugin.ts",
+      "targetType": "RuleContext",
+      "case": "uses-a-system-or-service-outside-the-program",
+      "owes": "external-behaviour-sits-at-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does naming-plugin.ts cast the context it hands typescript-eslint's naming-convention rule to RuleContext?",
+            "because": "The rule's create takes typescript-eslint's RuleContext, and the context the plugin builds on Oxlint's Context does not type as one.",
+            "evidence": "src/infrastructure/engines/oxlint/name-off-its-casing/naming-convention/naming-plugin.ts, the naming-convention create and its RuleContext type, and @typescript-eslint/utils dist/ts-eslint/Rule.d.ts RuleContext"
+          },
+          {
+            "why": "Why does the context built on Oxlint's Context not type as RuleContext?",
+            "because": "RuleContext declares members Oxlint's Context lacks, getAncestors, getDeclaredVariables, getScope and markVariableAsUsed, and types others differently, options among them.",
+            "evidence": "oxlint dist/plugins-dev.d.ts Context and @typescript-eslint/utils dist/ts-eslint/Rule.d.ts RuleContext, compared by tsc on an assignment of one to the other"
+          },
+          {
+            "why": "Why does RuleContext declare members that Oxlint's Context lacks or types differently?",
+            "because": "typescript-eslint still declares the context methods ESLint deprecated in favour of SourceCode, while Oxlint writes its own declarations for the API its JS plugins receive.",
+            "evidence": "@typescript-eslint/utils dist/ts-eslint/Rule.d.ts RuleContext getAncestors, getScope and their deprecation notes, and oxlint dist/plugins-dev.d.ts Context"
+          },
+          {
+            "why": "Why do typescript-eslint and Oxlint each write their own declarations of that API?",
+            "because": "Neither package owns the rule API they share: each types it for its own users and release line, so neither's declarations name the other's types.",
+            "evidence": "oxlint package.json types and @typescript-eslint/utils package.json types, each pointing at its own declaration files"
+          },
+          {
+            "why": "Why does neither package own the rule API they share?",
+            "because": "ESLint defines the rule API, which Oxlint implements for its JS plugins and typescript-eslint's rules consume, so the two meet only at run time, where a real Oxlint run shows every member the naming rule calls is there.",
+            "evidence": "eslint lib/types/index.d.ts Rule.RuleContext, oxlint dist/lint.js loadPlugin, and src/infrastructure/engines/oxlint/name-off-its-casing/naming-convention/naming-plugin.test.ts, which runs the plugin in a real Oxlint run and gets the rule's finding"
+          }
+        ],
+        "rootCause": "ESLint defines the rule API that Oxlint implements and typescript-eslint's rules consume, and each of the two declares it separately, so the adapter between them meets the types only by a claim that a real Oxlint run proves.",
+        "rootEvidence": "Read 10 Dec 2026 on base ffc9752 with Oxlint 1.95.0 and typescript-eslint 8.73.0: tsc refuses assigning Oxlint's Context to RuleContext (getAncestors, getDeclaredVariables, getScope and markVariableAsUsed missing, options readonly), naming-plugin.test.ts's real Oxlint run passes, and Helen approved this location in the decision pack hone-oxlint-naming-rule-context-cast (10 Dec 2026).",
+        "readback": "ESLint defines the rule API and Oxlint and typescript-eslint each declare it separately; therefore Oxlint's Context does not type as typescript-eslint's RuleContext though the run works; therefore the plugin, which reuses typescript-eslint's naming rule on Oxlint, cannot hand the context over without a claim; therefore naming-plugin.ts casts the context to RuleContext once, at the hand-over.",
+        "owner": "HailsTails"
+      }
+    }
+  ]
+}

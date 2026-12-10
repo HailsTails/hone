@@ -789,9 +789,6 @@ const DEBT_DOCUMENT =
 const ONE_FINDING_DEBT_DOCUMENT =
   '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n';
 
-const INLINE_DISABLE_DEBT_DOCUMENT =
-  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1,\n      "held": 1\n    }\n  ]\n}\n';
-
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
     const firstEdition = createEdition("1");
@@ -1073,7 +1070,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
-  it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding held, printing it recorded", async () => {
+  it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding, printing it recorded", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1098,7 +1095,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       exits: [[{ code: 0 }]],
     });
     expect(ran.written).toEqual([
-      [{ path: "/repo/hone-records/debt/claimed-type.json", text: INLINE_DISABLE_DEBT_DOCUMENT }],
+      [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
     ]);
   });
 
@@ -1352,7 +1349,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
   });
 
-  it("names a check whose total across the changed files grew past landing under no-new-findings, writing nothing", async () => {
+  it("names a check whose total across the changed files grew past landing under no-new-findings, and the count it leaves on the touched file, writing nothing", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -1401,7 +1398,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n",
+            text: "claimed-type#cast-expressions left src/a.ts: counts 1, this run answers 2 with it; this change touches the file, so its findings are held to the landing count\nclaimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n",
           },
         ],
       ],
@@ -1558,7 +1555,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
   });
 
-  it("raises a count written as 0 by the inline exception its debt holds on an untouched file, printing it raised", async () => {
+  it("raises a count written as 0 on an untouched file to what the run answers, printing it raised", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const counted: PlacedRecord = {
@@ -1601,7 +1598,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type raised src/a.ts: from 0 to 1 finding, counting each inline exception it holds\n",
+            text: "claimed-type raised src/a.ts: from 0 to 1 finding on a file this change does not touch\n",
           },
         ],
       ],
