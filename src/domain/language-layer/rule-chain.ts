@@ -1,14 +1,15 @@
 import type { Result } from "../result.ts";
 import { ownedNameText } from "../rule-set/rule-set-identity.ts";
 import { qualifiedCheckAddressOf } from "./check-address.ts";
-import type {
-  Case,
-  Check,
-  Pointed,
-  Principle,
-  Rule,
-  Symptom,
-  SymptomCatalogue,
+import {
+  type Case,
+  type Check,
+  mapPointToOwnedName,
+  type Pointed,
+  type Principle,
+  type Rule,
+  type Symptom,
+  type SymptomCatalogue,
 } from "./symptom-catalogue.ts";
 
 export type CheckChain = {
@@ -71,9 +72,7 @@ const listCheckSymptoms = (request: {
   );
 
 const mapPointToKey = (request: { readonly point: Pointed }): string =>
-  request.point.kind === "rule"
-    ? `rule/${ownedNameText(request.point.rule)}`
-    : `principle/${ownedNameText(request.point.principle)}`;
+  `${request.point.kind}/${ownedNameText(mapPointToOwnedName(request))}`;
 
 const mapPointsToKeys = (request: { readonly points: readonly Pointed[] }): readonly string[] =>
   request.points.map((point) => mapPointToKey({ point }));

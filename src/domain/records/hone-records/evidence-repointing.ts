@@ -1,4 +1,4 @@
-import { pointedNameOf } from "../../language-layer/symptom-catalogue.ts";
+import { mapPointToName } from "../../language-layer/symptom-catalogue.ts";
 import type { Why, WhyChain } from "../why-chain.ts";
 import type { AuthorisedHolding, AuthorisedLocation, Owing, RecordIssue } from "./hone-record.ts";
 
@@ -118,7 +118,7 @@ const mapOwingToStated = (request: { readonly owing: Owing }): StatedOwing => {
     return {
       stated: "case-and-owes",
       case: owing.case.name,
-      owes: pointedNameOf({ point: owing.owes }),
+      owes: mapPointToName({ point: owing.owes }),
     };
   }
   switch (owing.note.kind) {
