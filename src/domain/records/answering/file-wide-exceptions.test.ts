@@ -1,14 +1,15 @@
-import { expect, it } from "vitest";
+import { assert, expect, it } from "vitest";
 
-import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { createRepoPath } from "../../repository/repo-path.ts";
 import { filterFileWideExceptions } from "./file-wide-exceptions.ts";
 
 it("keeps only the inline disables that reach to the end of the file", () => {
-  const order = repoPathOf("src/order.ts");
+  const order = createRepoPath("src/order.ts");
+  assert(order.outcome === "ok");
   const fileWide = {
     kind: "inline-disable",
     check: "claimed-type#unlisted-cast-site",
-    file: order,
+    file: order.value,
     line: 1,
     text: "// @ts-nocheck",
     reach: "one-check",
@@ -17,11 +18,11 @@ it("keeps only the inline disables that reach to the end of the file", () => {
   const exceptions = [
     fileWide,
     { ...fileWide, line: 4, text: "// @ts-expect-error", extent: "lines" },
-    { kind: "ignore", check: "claimed-type#unlisted-cast-site", file: order },
+    { kind: "ignore", check: "claimed-type#unlisted-cast-site", file: order.value },
     {
       kind: "inline-rule-config",
       check: "claimed-type#unlisted-cast-site",
-      file: order,
+      file: order.value,
       line: 2,
       text: "/* eslint rule: off */",
     },

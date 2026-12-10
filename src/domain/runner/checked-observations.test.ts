@@ -1,13 +1,13 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../repository/repo-path-of.ts";
+import { createRepoPath } from "../repository/repo-path.ts";
 import { createEdition } from "../rule-set/create-edition.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
+import { everyOk } from "../settings/every-ok.ts";
 import type { CheckBinding } from "./check-binding.ts";
 import type { CheckHit, CheckMeasurement, CheckNativeException } from "./check-observations.ts";
 import { checkedObservations } from "./checked-observations.ts";
 
-const FILE = repoPathOf("src/sample.ts");
 const BINDING = {
   address: "rebinding#test-body",
   ruleSet: "hone",
@@ -20,25 +20,27 @@ const BINDING = {
 
 describe("checkedObservations", () => {
   it("keeps the selected rule-set owner of a hit and an inline exception", () => {
+    const file = createRepoPath("src/sample.ts");
+    assert(file.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const ruleSet = { name: acme.value };
     const requested = {
-      files: [FILE],
+      files: [file.value],
       bindings: [{ ...BINDING, ruleSet, edition: edition.value }],
     };
     const hit: CheckHit = {
       check: BINDING.address,
-      file: FILE,
+      file: file.value,
       anchor: { line: 1, column: 0 },
       snippet: "let sample = 1",
     };
     const inline: CheckNativeException = {
       kind: "inline-disable",
       check: BINDING.address,
-      file: FILE,
+      file: file.value,
       line: 2,
       text: "// eslint-disable-next-line acme/rule",
       reach: "one-check",
@@ -46,7 +48,7 @@ describe("checkedObservations", () => {
     };
     const report = {
       hits: [hit],
-      measured: [{ check: BINDING.address, file: FILE }],
+      measured: [{ check: BINDING.address, file: file.value }],
       nativeExceptions: [inline],
       inapplicable: [],
     };
@@ -60,10 +62,16 @@ describe("checkedObservations", () => {
   });
 
   it("refuses a measurement on an unrequested file", () => {
+    const paths = everyOk({
+      entries: ["src/sample.ts", "other.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, other] = paths.value;
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const requested = { files: [FILE], bindings: [{ ...BINDING, edition: edition.value }] };
-    const measured: CheckMeasurement[] = [{ check: BINDING.address, file: repoPathOf("other.ts") }];
+    const requested = { files: [file], bindings: [{ ...BINDING, edition: edition.value }] };
+    const measured: CheckMeasurement[] = [{ check: BINDING.address, file: other }];
 
     const checked = checkedObservations({
       requested,
@@ -81,11 +89,13 @@ describe("checkedObservations", () => {
   });
 
   it("refuses an exception on another check from the same implementation", () => {
+    const file = createRepoPath("src/sample.ts");
+    assert(file.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const requested = { files: [FILE], bindings: [{ ...BINDING, edition: edition.value }] };
+    const requested = { files: [file.value], bindings: [{ ...BINDING, edition: edition.value }] };
     const nativeExceptions: CheckNativeException[] = [
-      { kind: "ignore", check: "branch-in-a-test#test-body", file: FILE },
+      { kind: "ignore", check: "branch-in-a-test#test-body", file: file.value },
     ];
 
     const checked = checkedObservations({
@@ -105,14 +115,20 @@ describe("checkedObservations", () => {
 });
 
 it("refuses an applicability claim outside the requested files", () => {
+  const paths = everyOk({
+    entries: ["src/sample.ts", "outside.ts"] as const,
+    resolve: createRepoPath,
+  });
+  assert(paths.outcome === "ok");
+  const [file, outside] = paths.value;
   const edition = createEdition("1");
   assert(edition.outcome === "ok");
-  const requested = { files: [FILE], bindings: [{ ...BINDING, edition: edition.value }] };
+  const requested = { files: [file], bindings: [{ ...BINDING, edition: edition.value }] };
   const report = {
     hits: [],
     nativeExceptions: [],
     measured: [],
-    inapplicable: [{ check: BINDING.address, file: repoPathOf("outside.ts") }],
+    inapplicable: [{ check: BINDING.address, file: outside }],
   };
 
   const checked = checkedObservations({ requested, report });
