@@ -236,22 +236,25 @@ describe("repointing records at the path their file moved to", () => {
   });
 
   it("drops a held key an earlier Hone wrote on a record it repoints", () => {
+    const files = everyOk({ entries: [DEBT_FILE, MOVED_FILE] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [debtFile, moved] = files.value;
     const counted = { answers: "claimed-type", file: "src/c.ts", findings: 2, held: 1 };
-    const documents = [{ file: DEBT_FILE, document: { version: 2, records: [counted] } }];
+    const documents = [{ file: debtFile, document: { version: 2, records: [counted] } }];
 
     const repointed = documentsWithRepointed({
       documents,
-      repointings: [{ place: { file: DEBT_FILE, index: 0 }, file: MOVED }],
+      repointings: [{ place: { file: debtFile, index: 0 }, file: moved }],
     });
 
     expect(repointed).toEqual({
       outcome: "ok",
       value: [
         {
-          file: DEBT_FILE,
+          file: "hone-records/debt/claimed-type.json",
           document: {
             version: 2,
-            records: [{ answers: "claimed-type", file: MOVED, findings: 2 }],
+            records: [{ answers: "claimed-type", file: "src/moved/b.ts", findings: 2 }],
           },
         },
       ],

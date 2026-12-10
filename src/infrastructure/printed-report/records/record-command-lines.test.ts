@@ -683,7 +683,10 @@ describe("the line hone record-debt prints for a check that grew past landing", 
 
 describe("the line both debt commands print for a count they leave", () => {
   it("names the count, what the run answers and that the change touches its file", () => {
-    const paths = everyOk({ entries: [ORDER_FILE, RECORDS_FILE] as const, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFile] = paths.value;
     const unraised = {
