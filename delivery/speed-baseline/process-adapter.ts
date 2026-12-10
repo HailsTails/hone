@@ -6,6 +6,8 @@ export type RunningProcessSurface = {
   readonly onExit: (request: { readonly listener: () => void }) => void;
   readonly cpuUsage: () => NodeJS.CpuUsage;
   readonly environment: Readonly<NodeJS.ProcessEnv>;
+  readonly script: string | undefined;
+  readonly processId: number;
 };
 
 export const createProcessEndPort = (options: {
@@ -37,4 +39,6 @@ export const defaultRunningProcessSurface: RunningProcessSurface = {
   },
   cpuUsage: () => process.cpuUsage(),
   environment: process.env,
+  script: process.argv[1],
+  processId: process.pid,
 };

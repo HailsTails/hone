@@ -233,6 +233,8 @@ const mapCheckFailureToText = (request: { readonly failure: HoneCheckFailure }):
       return `could not start: ${request.failure.detail}`;
     case "cpu-time-missing":
       return "printed no CPU time";
+    case "oxlint-launches-unread":
+      return `could not read its Oxlint launches at ${request.failure.path}: ${request.failure.detail}`;
   }
 };
 
@@ -277,6 +279,11 @@ const mapRunsToText = (request: {
 const mapSetUpToText = (request: { readonly setUp: SetUpSummary }): string =>
   `speed-baseline: set-up per sample: median ${(request.setUp.medianMilliseconds / MILLISECONDS_PER_SECOND).toFixed(SECONDS_DECIMALS)} s over ${request.setUp.sampleCount} samples\n`;
 
+const mapLaunchesToText = (request: {
+  readonly launches: Readonly<Record<SpeedSide, number>>;
+}): string =>
+  `speed-baseline: Oxlint launches per check: baseline ${request.launches.baseline}, head ${request.launches.head}\n`;
+
 export const mapSpeedBaselineOutcomeToReport = (request: {
   readonly outcome: SpeedBaselineOutcome;
 }): SpeedBaselineReport => {
@@ -300,15 +307,21 @@ export const mapSpeedBaselineOutcomeToReport = (request: {
         error: `${mapRunsToText(outcome)}${mapLeftoversToText(outcome)}`,
         exitCode: EXIT_CODES.unmeasured,
       };
+    case "uncounted":
+      return {
+        out: "",
+        error: `speed-baseline: the ${outcome.side} check ${mapCheckFailureToText(outcome)} while its Oxlint launches were counted\n${mapLeftoversToText(outcome)}`,
+        exitCode: EXIT_CODES.unmeasured,
+      };
     case "compared":
       return {
-        out: `${mapSpeedVerdictToText({ verdict: outcome.verdict })}${mapSetUpToText(outcome)}`,
+        out: `${mapSpeedVerdictToText({ verdict: outcome.verdict })}${mapSetUpToText(outcome)}${mapLaunchesToText(outcome)}`,
         error: mapLeftoversToText(outcome),
         exitCode: EXIT_CODES[outcome.verdict.outcome],
       };
     case "calibrated":
       return {
-        out: `${mapSpeedSpreadsToText({ spreads: outcome.spreads })}${mapSetUpToText(outcome)}`,
+        out: `${mapSpeedSpreadsToText({ spreads: outcome.spreads })}${mapSetUpToText(outcome)}${mapLaunchesToText(outcome)}`,
         error: mapLeftoversToText(outcome),
         exitCode: EXIT_CODES.pass,
       };

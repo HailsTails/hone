@@ -47,6 +47,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         ],
       },
       setUp: { medianMilliseconds: 21_000, sampleCount: 3 },
+      launches: { baseline: 23, head: 21 },
       leftovers: [],
     };
 
@@ -59,7 +60,8 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         "speed-baseline: warm CPU: pass, baseline median 30000 ms, head median 30000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
         "speed-baseline: warm wall: pass, baseline median 25000 ms, head median 25000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
         "speed-baseline: pass\n" +
-        "speed-baseline: set-up per sample: median 21.0 s over 3 samples\n",
+        "speed-baseline: set-up per sample: median 21.0 s over 3 samples\n" +
+        "speed-baseline: Oxlint launches per check: baseline 23, head 21\n",
       error: "",
       exitCode: 0,
     });
@@ -86,6 +88,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         ],
       },
       setUp: { medianMilliseconds: 20_000, sampleCount: 1 },
+      launches: { baseline: 23, head: 21 },
       leftovers: [{ kind: "directory-unremoved", directory: sampleCopy, detail: "EBUSY" }],
     };
 
@@ -95,7 +98,8 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
       out:
         "speed-baseline: cold CPU: fail, baseline median 40000 ms, head median 48000 ms, ratio 1.200 (+20.0% over the baseline), allowance 5%\n" +
         "speed-baseline: fail\n" +
-        "speed-baseline: set-up per sample: median 20.0 s over 1 samples\n",
+        "speed-baseline: set-up per sample: median 20.0 s over 1 samples\n" +
+        "speed-baseline: Oxlint launches per check: baseline 23, head 21\n",
       error: "speed-baseline: /work/copy could not be removed: EBUSY\n",
       exitCode: 1,
     });
@@ -159,6 +163,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         { measure: "warmWall", spreadPercent: 3.2, widestPairPercent: 7.5, allowancePercent: 4 },
       ],
       setUp: { medianMilliseconds: 20_000, sampleCount: 1 },
+      launches: { baseline: 23, head: 21 },
       leftovers: [],
     };
 
@@ -167,7 +172,8 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     expect(report).toEqual({
       out:
         "speed-baseline calibration: warm wall spread 3.2% (widest pair 7.5%), allowance 4%\n" +
-        "speed-baseline: set-up per sample: median 20.0 s over 1 samples\n",
+        "speed-baseline: set-up per sample: median 20.0 s over 1 samples\n" +
+        "speed-baseline: Oxlint launches per check: baseline 23, head 21\n",
       error: "",
       exitCode: 0,
     });
@@ -454,6 +460,24 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
       out: "",
       error:
         "speed-baseline: the head could not check /work/large-repo: exited 2: crash\nspeed-baseline: the baseline could not check /work/large-repo: printed no CPU time\n",
+      exitCode: 3,
+    });
+  });
+
+  it("names the side whose check failed while its Oxlint launches were counted, and exits 3", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "uncounted",
+      side: "head",
+      failure: { kind: "oxlint-launches-unread", path: "/t/oxlint-launches", detail: "ENOENT" },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: "",
+      error:
+        "speed-baseline: the head check could not read its Oxlint launches at /t/oxlint-launches: ENOENT while its Oxlint launches were counted\n",
       exitCode: 3,
     });
   });

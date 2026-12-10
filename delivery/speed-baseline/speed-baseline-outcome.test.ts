@@ -2,7 +2,11 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
-import { mapPairsRunToSpeedBaselineOutcome } from "./speed-baseline-outcome.ts";
+import {
+  type LaunchCountFailure,
+  mapLaunchCountFailureToOutcome,
+  mapPairsRunToSpeedBaselineOutcome,
+} from "./speed-baseline-outcome.ts";
 import type { createSpeedVerdict } from "./speed-verdict.ts";
 
 describe("mapPairsRunToSpeedBaselineOutcome", () => {
@@ -36,6 +40,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
       },
       repo: targetRoot,
       setUpMilliseconds: [12_000, 16_000, 13_000],
+      launches: { baseline: 23, head: 21 },
       leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
       createVerdict,
     });
@@ -45,6 +50,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         kind: "compared",
         verdict: { outcome: "pass", measures: [] },
         setUp: { medianMilliseconds: 13_000, sampleCount: 3 },
+        launches: { baseline: 23, head: 21 },
         leftovers: [{ kind: "directory-unremoved", directory: "/work/index", detail: "EPERM" }],
       },
       judged: [
@@ -84,6 +90,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
       measurement: { mode: "calibrate" },
       repo: targetRoot,
       setUpMilliseconds: [12_000],
+      launches: { baseline: 23, head: 21 },
       leftovers: [],
       createVerdict,
     });
@@ -98,6 +105,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
           { measure: "warmWall", spreadPercent: 0, widestPairPercent: 0, allowancePercent: 0 },
         ],
         setUp: { medianMilliseconds: 12_000, sampleCount: 1 },
+        launches: { baseline: 23, head: 21 },
         leftovers: [],
       },
       judged: [],
@@ -129,6 +137,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
       },
       repo: targetRoot,
       setUpMilliseconds: [],
+      launches: { baseline: 23, head: 21 },
       leftovers: [],
       createVerdict: vi.fn<typeof createSpeedVerdict>(),
     });
@@ -149,4 +158,34 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
       leftovers: [],
     });
   });
+
+  it.each([
+    {
+      failure: {
+        kind: "unprepared",
+        refusal: { side: "head", failure: { kind: "lockfile-missing" } },
+      },
+      outcome: {
+        kind: "unprepared",
+        refusal: { side: "head", failure: { kind: "lockfile-missing" } },
+        leftovers: [],
+      },
+    },
+    {
+      failure: { kind: "uncounted", side: "baseline", failure: { kind: "cpu-time-missing" } },
+      outcome: {
+        kind: "uncounted",
+        side: "baseline",
+        failure: { kind: "cpu-time-missing" },
+        leftovers: [],
+      },
+    },
+  ] satisfies readonly { readonly failure: LaunchCountFailure; readonly outcome: unknown }[])(
+    "gives a failed launch count as its own outcome: $failure.kind",
+    ({ failure, outcome }) => {
+      const counted = mapLaunchCountFailureToOutcome({ failure, leftovers: [] });
+
+      expect(counted).toEqual(outcome);
+    },
+  );
 });

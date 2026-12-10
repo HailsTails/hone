@@ -51,6 +51,10 @@ export type PreparationRefusal = {
 
 export type SideRun = Result<SampleTimes, HoneCheckFailure>;
 
+export type LaunchCountFailure =
+  | { readonly kind: "unprepared"; readonly refusal: PreparationRefusal }
+  | { readonly kind: "uncounted"; readonly side: SpeedSide; readonly failure: HoneCheckFailure };
+
 export type PairsRun =
   | { readonly kind: "measured"; readonly pairs: PairTimesList }
   | { readonly kind: "check-failed"; readonly runs: Readonly<Record<SpeedSide, SideRun>> }
@@ -75,15 +79,23 @@ export type SpeedBaselineOutcome =
       readonly leftovers: readonly Leftover[];
     }
   | {
+      readonly kind: "uncounted";
+      readonly side: SpeedSide;
+      readonly failure: HoneCheckFailure;
+      readonly leftovers: readonly Leftover[];
+    }
+  | {
       readonly kind: "compared";
       readonly verdict: SpeedVerdict;
       readonly setUp: SetUpSummary;
+      readonly launches: Readonly<Record<SpeedSide, number>>;
       readonly leftovers: readonly Leftover[];
     }
   | {
       readonly kind: "calibrated";
       readonly spreads: readonly MeasureSpread[];
       readonly setUp: SetUpSummary;
+      readonly launches: Readonly<Record<SpeedSide, number>>;
       readonly leftovers: readonly Leftover[];
     };
 
@@ -94,13 +106,14 @@ export const mapPairsRunToSpeedBaselineOutcome = (request: {
   readonly measurement: SpeedMeasurement;
   readonly repo: AbsolutePath;
   readonly setUpMilliseconds: readonly number[];
+  readonly launches: Readonly<Record<SpeedSide, number>>;
   readonly leftovers: readonly Leftover[];
   readonly createVerdict: (request: {
     readonly pairs: PairTimesList;
     readonly allowancePercents: Readonly<Record<SpeedMeasure, number>>;
   }) => SpeedVerdict;
 }): MeasuredOutcome => {
-  const { run, leftovers, measurement } = request;
+  const { run, leftovers, measurement, launches } = request;
   const setUp: SetUpSummary = {
     medianMilliseconds: mapValuesToMedian({ values: request.setUpMilliseconds }),
     sampleCount: request.setUpMilliseconds.length,
@@ -116,6 +129,7 @@ export const mapPairsRunToSpeedBaselineOutcome = (request: {
             kind: "calibrated",
             spreads: createSpeedSpreads({ pairs: run.pairs }),
             setUp,
+            launches,
             leftovers,
           }
         : {
@@ -125,7 +139,18 @@ export const mapPairsRunToSpeedBaselineOutcome = (request: {
               allowancePercents: measurement.allowancePercents,
             }),
             setUp,
+            launches,
             leftovers,
           };
   }
+};
+
+export const mapLaunchCountFailureToOutcome = (request: {
+  readonly failure: LaunchCountFailure;
+  readonly leftovers: readonly Leftover[];
+}): MeasuredOutcome => {
+  const { failure, leftovers } = request;
+  return failure.kind === "unprepared"
+    ? { kind: "unprepared", refusal: failure.refusal, leftovers }
+    : { kind: "uncounted", side: failure.side, failure: failure.failure, leftovers };
 };
