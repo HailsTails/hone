@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type {
   AuthoriseOutcome,
@@ -8,14 +8,11 @@ import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.t
 import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type { DebtOutcome } from "../../../domain/records/debt/debt-effects.ts";
 import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
-import type {
-  Debt,
-  StatedDebt,
-  SymptomReach,
-} from "../../../domain/records/hone-records/hone-record.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { StatedDebt, SymptomReach } from "../../../domain/records/hone-records/hone-record.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   mapAuthoriseOutcomeToLines,
   debtOutcomeLine,
@@ -140,13 +137,20 @@ const DATE_USED_DIRECTLY: Symptom = {
   ],
 };
 
-const FILE = repoPathOf("src/orders/charge-order.ts");
+const ORDER_FILE = "src/orders/charge-order.ts";
 
-const RECORDS_FILE = repoPathOf("hone-records/debt/date-used-directly.json");
+const RECORDS_FILE = "hone-records/debt/date-used-directly.json";
 
-const SITE = { ruleSet: "hone", address: "date-used-directly#clock-sources", file: FILE } as const;
+const SITE = { ruleSet: "hone", address: "date-used-directly#clock-sources" } as const;
 
-const OUTCOME_LINES: readonly (readonly [DebtOutcome, string])[] = [
+const OUTCOME_LINES: readonly (readonly [
+  (
+    | Omit<Extract<DebtOutcome, { readonly effect: "recorded" }>, "file">
+    | Omit<Extract<DebtOutcome, { readonly effect: "touched" }>, "file">
+    | Omit<Extract<DebtOutcome, { readonly effect: "unrecordable" }>, "file">
+  ),
+  string,
+])[] = [
   [
     { ...SITE, effect: "recorded", findings: 1 },
     "date-used-directly#clock-sources recorded src/orders/charge-order.ts",
@@ -154,14 +158,6 @@ const OUTCOME_LINES: readonly (readonly [DebtOutcome, string])[] = [
   [
     { ...SITE, ruleSet: { name: ruleSetNameOf("acme") }, effect: "recorded", findings: 1 },
     "acme/date-used-directly#clock-sources recorded src/orders/charge-order.ts",
-  ],
-  [
-    { ...SITE, effect: "already-recorded", heldIn: RECORDS_FILE },
-    "date-used-directly#clock-sources already-recorded src/orders/charge-order.ts: hone-records/debt/date-used-directly.json already holds debt on this symptom and file; the check says why it does not answer",
-  ],
-  [
-    { ...SITE, effect: "left", under: repoPathOf("src/orders") },
-    "date-used-directly#clock-sources left src/orders/charge-order.ts: under --leave src/orders; record it as an authorised location with a why chain, or fix it",
   ],
   [
     { ...SITE, effect: "touched", of: "finding" },
@@ -172,11 +168,11 @@ const OUTCOME_LINES: readonly (readonly [DebtOutcome, string])[] = [
     "date-used-directly#clock-sources touched src/orders/charge-order.ts: this change created or changed the file, so this run would forfeit debt on it; fix what the comment hides, then remove the comment",
   ],
   [
-    { address: "CD-99#nowhere", file: FILE, effect: "unrecordable", because: { kind: "no-check" } },
+    { address: "CD-99#nowhere", effect: "unrecordable", because: { kind: "no-check" } },
     "CD-99#nowhere unrecordable src/orders/charge-order.ts: the catalogue gives this finding no symptom or check to record debt against; fix the finding",
   ],
   [
-    { address: "clock#sources", file: FILE, effect: "unrecordable", because: { kind: "no-run" } },
+    { address: "clock#sources", effect: "unrecordable", because: { kind: "no-run" } },
     "clock#sources unrecordable src/orders/charge-order.ts: the engine that reported this finding has no run result to record debt against",
   ],
   [
@@ -246,46 +242,93 @@ const OUTCOME_LINES: readonly (readonly [DebtOutcome, string])[] = [
   ],
 ];
 
-const DEBT: StatedDebt = {
+const DEBT = {
   kind: "debt",
   symptom: DATE_USED_DIRECTLY,
   reach: WHOLE_SYMPTOM,
-  file: FILE,
   holding: { held: "stated" },
-};
-
-const PLACE = { file: RECORDS_FILE, index: 0 };
+} satisfies Omit<StatedDebt, "file">;
 
 describe("the lines hone record-debt prints", () => {
   it("names the lint config folder and the nested Hone settings in a debt refusal", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, "pkg/src", "pkg"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, folder, selectionFolder] = paths.value;
+
     const line = debtOutcomeLine({
       outcome: {
         ...SITE,
+        file: orderFile,
         effect: "nested-configuration",
         mechanism: "eslint",
-        folder: repoPathOf("pkg/src"),
-        selectionFolder: repoPathOf("pkg"),
+        folder,
+        selectionFolder,
       },
     });
+
     expect(line).toContain("nested-configuration");
     expect(line).toContain("eslint configuration in pkg/src");
     expect(line).toContain("pkg holds its own hone.config.json");
   });
 
   it.each(OUTCOME_LINES)("prints %j as one line", (outcome, line) => {
-    const outcomeLine = debtOutcomeLine({ outcome });
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+
+    const outcomeLine = debtOutcomeLine({ outcome: { ...outcome, file: orderFile.value } });
 
     expect(outcomeLine).toBe(line);
+  });
+
+  it("names the records file that already holds the debt on the symptom and file", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
+
+    const outcomeLine = debtOutcomeLine({
+      outcome: { ...SITE, file: orderFile, effect: "already-recorded", heldIn: recordsFile },
+    });
+
+    expect(outcomeLine).toBe(
+      "date-used-directly#clock-sources already-recorded src/orders/charge-order.ts: hone-records/debt/date-used-directly.json already holds debt on this symptom and file; the check says why it does not answer",
+    );
+  });
+
+  it("names the --leave folder a debt was left under", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, "src/orders"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, under] = paths.value;
+
+    const outcomeLine = debtOutcomeLine({
+      outcome: { ...SITE, file: orderFile, effect: "left", under },
+    });
+
+    expect(outcomeLine).toBe(
+      "date-used-directly#clock-sources left src/orders/charge-order.ts: under --leave src/orders; record it as an authorised location with a why chain, or fix it",
+    );
   });
 });
 
 describe("the line hone record-debt prints for a record it repointed", () => {
   it("names the record's place and the path git moved its file to", () => {
+    const paths = everyOk({
+      entries: ["hone-records/debt/claimed-type.json", "src/cart/cart.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFile, movedTo] = paths.value;
+
     const recordLine = movedRecordLine({
-      moved: {
-        place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 1 },
-        file: repoPathOf("src/cart/cart.ts"),
-      },
+      moved: { place: { file: recordsFile, index: 1 }, file: movedTo },
     });
 
     expect(recordLine).toBe(
@@ -309,14 +352,31 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
   ])(
     "names the debt, its file and the count of $findings it now holds",
     ({ findings, expected }) => {
-      const line = mapRecountedToLine({ recounted: { place: PLACE, debt: DEBT, findings } });
+      const paths = everyOk({
+        entries: [ORDER_FILE, RECORDS_FILE] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [orderFile, recordsFile] = paths.value;
+      const debt: StatedDebt = { ...DEBT, file: orderFile };
+      const place = { file: recordsFile, index: 0 };
+
+      const line = mapRecountedToLine({ recounted: { place, debt, findings } });
 
       expect(line).toBe(expected);
     },
   );
 
   it("names a count raised by the inline exceptions the debt holds, from its old count", () => {
-    const recounted = { place: PLACE, debt: DEBT, findings: 1, raisedFrom: 0 };
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
+    const debt: StatedDebt = { ...DEBT, file: orderFile };
+    const place = { file: recordsFile, index: 0 };
+    const recounted = { place, debt, findings: 1, raisedFrom: 0 };
 
     const line = mapRecountedToLine({ recounted });
 
@@ -326,12 +386,20 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
   });
 
   it("names the whole-symptom debt, its file and each check whose counted debt replaces it, with its count", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
+    const debt: StatedDebt = { ...DEBT, file: orderFile };
+    const place = { file: recordsFile, index: 0 };
     const checks = [
       { check: "date-used-directly#clock-sources", findings: 2 },
       { check: "date-used-directly#date-parsing", findings: 1 },
     ] as const;
 
-    const line = mapRecountedToLine({ recounted: { place: PLACE, debt: DEBT, checks } });
+    const line = mapRecountedToLine({ recounted: { place, debt, checks } });
 
     expect(line).toBe(
       "date-used-directly replaced in src/orders/charge-order.ts by date-used-directly#clock-sources 2 findings, date-used-directly#date-parsing 1 finding",
@@ -367,29 +435,49 @@ describe("the lines hone prune-debt prints", () => {
       line: "date-used-directly removed src/orders/charge-order.ts: forfeited",
     },
   ])("prints a debt it removed as $reason with that reason", ({ reason, line }) => {
-    const debtLine = prunedDebtLine({ pruned: { place: PLACE, debt: DEBT, reason } });
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
+    const debt: StatedDebt = { ...DEBT, file: orderFile };
+    const place = { file: recordsFile, index: 0 };
+
+    const debtLine = prunedDebtLine({ pruned: { place, debt, reason } });
 
     expect(debtLine).toBe(line);
   });
 
   it("names a team's pruned debt after its rule set", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
+    const debt: StatedDebt = { ...DEBT, file: orderFile };
+    const place = { file: recordsFile, index: 0 };
     const teamDebt = {
-      ...DEBT,
+      ...debt,
       symptom: { ...DEBT.symptom, ruleSet: { name: ruleSetNameOf("acme") } },
     };
 
-    const debtLine = prunedDebtLine({ pruned: { place: PLACE, debt: teamDebt, reason: "paid" } });
+    const debtLine = prunedDebtLine({ pruned: { place, debt: teamDebt, reason: "paid" } });
 
     expect(debtLine).toBe("acme/date-used-directly removed src/orders/charge-order.ts: paid");
   });
 
   it("prints a stale authorised location it removed as an authorised location, with the reason", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, "hone-records/authorised-locations/date-used-directly.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, locationsFile] = paths.value;
     const stale: StaleRecord = {
       placed: {
-        place: {
-          file: repoPathOf("hone-records/authorised-locations/date-used-directly.json"),
-          index: 0,
-        },
+        place: { file: locationsFile, index: 0 },
         record: {
           kind: "authorised-location",
           symptom: DATE_USED_DIRECTLY,
@@ -397,7 +485,7 @@ describe("the lines hone prune-debt prints", () => {
             reaches: "one-check",
             check: { name: "clock-sources", symptom: DATE_USED_DIRECTLY },
           },
-          file: FILE,
+          file: orderFile,
           holding: {
             held: "carried",
             entry: {},
@@ -419,26 +507,40 @@ describe("the lines hone prune-debt prints", () => {
 });
 
 describe("the lines hone authorise prints", () => {
-  const AUTHORISE = { address: "claimed-type#cast-expressions", file: FILE };
-
   it("prints one line for a record it wrote", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
     const outcome: AuthoriseOutcome = {
       intent: "add",
       authorising: { judged: "accepted", edit: { write: [], remove: [] } },
     };
 
-    const lines = mapAuthoriseOutcomeToLines({ ...AUTHORISE, outcome });
+    const lines = mapAuthoriseOutcomeToLines({
+      address: "claimed-type#cast-expressions",
+      file: orderFile.value,
+      outcome,
+    });
 
     expect(lines).toEqual(["claimed-type#cast-expressions authorised src/orders/charge-order.ts"]);
   });
 
   it("prints one line for a record already held, and where", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
     const outcome: AuthoriseOutcome = {
       intent: "add",
-      authorising: { judged: "already-held", heldIn: RECORDS_FILE },
+      authorising: { judged: "already-held", heldIn: recordsFile },
     };
 
-    const lines = mapAuthoriseOutcomeToLines({ ...AUTHORISE, outcome });
+    const lines = mapAuthoriseOutcomeToLines({
+      address: "claimed-type#cast-expressions",
+      file: orderFile,
+      outcome,
+    });
 
     expect(lines).toEqual([
       "claimed-type#cast-expressions already-authorised src/orders/charge-order.ts: hone-records/debt/date-used-directly.json already holds this record",
@@ -446,6 +548,12 @@ describe("the lines hone authorise prints", () => {
   });
 
   it("prints one line for each reason it refused", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, "hone-records/authorised-locations"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, folder] = paths.value;
     const outcome: AuthoriseOutcome = {
       intent: "add",
       authorising: {
@@ -454,14 +562,18 @@ describe("the lines hone authorise prints", () => {
           { kind: "unknown-symptom", symptom: "no-such-symptom" },
           {
             kind: "not-a-records-name",
-            folder: repoPathOf("hone-records/authorised-locations"),
+            folder,
             name: "Not A Name",
           },
         ],
       },
     };
 
-    const lines = mapAuthoriseOutcomeToLines({ ...AUTHORISE, outcome });
+    const lines = mapAuthoriseOutcomeToLines({
+      address: "claimed-type#cast-expressions",
+      file: orderFile,
+      outcome,
+    });
 
     expect(lines).toEqual([
       'claimed-type#cast-expressions refused src/orders/charge-order.ts: unknown-symptom "no-such-symptom"',
@@ -469,21 +581,55 @@ describe("the lines hone authorise prints", () => {
     ]);
   });
 
-  it.each<[EvidenceRepointing, readonly string[]]>([
-    [
-      {
+  it("prints a --repoint outcome of a record repointed to the file", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
+    const outcome: AuthoriseOutcome = {
+      intent: "repoint",
+      repointing: {
         judged: "repointed",
         edit: { write: [], remove: [] },
-        place: { file: RECORDS_FILE, index: 0 },
+        place: { file: recordsFile, index: 0 },
       },
-      ["claimed-type#cast-expressions repointed src/orders/charge-order.ts"],
-    ],
-    [
-      { judged: "already-held", heldIn: RECORDS_FILE },
-      [
-        "claimed-type#cast-expressions already-authorised src/orders/charge-order.ts: hone-records/debt/date-used-directly.json already holds this record",
-      ],
-    ],
+    };
+
+    const lines = mapAuthoriseOutcomeToLines({
+      address: "claimed-type#cast-expressions",
+      file: orderFile,
+      outcome,
+    });
+
+    expect(lines).toEqual(["claimed-type#cast-expressions repointed src/orders/charge-order.ts"]);
+  });
+
+  it("prints a --repoint outcome of a record already held, and where", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
+    const outcome: AuthoriseOutcome = {
+      intent: "repoint",
+      repointing: { judged: "already-held", heldIn: recordsFile },
+    };
+
+    const lines = mapAuthoriseOutcomeToLines({
+      address: "claimed-type#cast-expressions",
+      file: orderFile,
+      outcome,
+    });
+
+    expect(lines).toEqual([
+      "claimed-type#cast-expressions already-authorised src/orders/charge-order.ts: hone-records/debt/date-used-directly.json already holds this record",
+    ]);
+  });
+
+  it.each<[EvidenceRepointing, readonly string[]]>([
     [{ judged: "not-held" }, ["claimed-type#cast-expressions not-held src/orders/charge-order.ts"]],
     [
       {
@@ -502,9 +648,15 @@ describe("the lines hone authorise prints", () => {
       ],
     ],
   ])("prints a --repoint outcome %o", (repointing, expected) => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
     const outcome: AuthoriseOutcome = { intent: "repoint", repointing };
 
-    const lines = mapAuthoriseOutcomeToLines({ ...AUTHORISE, outcome });
+    const lines = mapAuthoriseOutcomeToLines({
+      address: "claimed-type#cast-expressions",
+      file: orderFile.value,
+      outcome,
+    });
 
     expect(lines).toEqual(expected);
   });
@@ -512,9 +664,11 @@ describe("the lines hone authorise prints", () => {
 
 describe("the line hone record-debt prints for a check that grew past landing", () => {
   it("gives the check's increased line and says no debt is recorded past the landing total", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
     const increased = {
       check: "date-used-directly#clock-sources",
-      files: [repoPathOf("src/orders/charge-order.ts")],
+      files: [orderFile.value],
       ceiling: 4,
       observed: 5,
     } as const;
@@ -529,12 +683,18 @@ describe("the line hone record-debt prints for a check that grew past landing", 
 
 describe("the line both debt commands print for a count they leave", () => {
   it("names the count, what the run answers and that the change touches its file", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
     const unraised = {
-      place: PLACE,
-      debt: DEBT,
+      place: { file: recordsFile, index: 0 },
+      debt: { ...DEBT, file: orderFile },
       answered: 1,
       recorded: 0,
-    } as const;
+    };
 
     const line = mapUnraisedToLine({ unraised });
 
