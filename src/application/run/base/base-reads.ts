@@ -23,7 +23,9 @@ export const createBaseReads = (request: {
       changes: () => unmeasured,
       comparability: () => ({ comparable: "no", touched: unmeasured }),
       landing: ({ pairs }) =>
-        Promise.resolve(pairs.map(({ check, file }) => ({ check, file, landing: "unread" }))),
+        Promise.resolve(
+          pairs.map(({ check, file, ruleSet }) => ({ check, file, ruleSet, landing: "unread" })),
+        ),
     };
   }
   return {

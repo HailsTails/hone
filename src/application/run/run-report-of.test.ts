@@ -1741,7 +1741,9 @@ it("hands the landing's file-wide directives to the comparison, which baselines 
       landingRevision: landingCommit.value,
     },
     records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
-    landing: [{ check: CAST_HIT.check, file: FILE_A, landing: "file-wide" }],
+    landing: [
+      { check: CAST_HIT.check, file: FILE_A, ruleSet: CAST_HIT.ruleSet, landing: "file-wide" },
+    ],
   };
 
   const report = namedRunReportOf(request);

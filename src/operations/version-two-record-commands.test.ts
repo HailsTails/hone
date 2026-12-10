@@ -286,13 +286,13 @@ const COUNTED_DEBT_LOWERED = { place: COUNTED_DEBT.place, debt: COUNTED_DEBT.rec
 
 const CAST_ADDRESS = "claimed-type#cast-expressions";
 
-const MOVED_BASKET_MEASUREMENT: CheckMeasurement = { check: CAST_ADDRESS, file: MOVED_BASKET };
+const MOVED_CAST: CheckMeasurement = { check: CAST_ADDRESS, file: MOVED_BASKET };
 
 const CAST_IN_MOVED_BASKET_RUN: NamedEngineRun = {
   mechanism: "walker",
   hits: [
     {
-      ...MOVED_BASKET_MEASUREMENT,
+      ...MOVED_CAST,
       ruleSet: TOOL_RULE_SET,
       anchor: { line: 3, column: 0 },
       snippet: "as Basket",
@@ -304,7 +304,7 @@ const CAST_IN_MOVED_BASKET_RUN: NamedEngineRun = {
   coverage: { kind: "scoped", candidateFiles: [MOVED_BASKET], inapplicable: [] },
   comparedOutputs: [],
   slices: [],
-  measured: [MOVED_BASKET_MEASUREMENT],
+  measured: [MOVED_CAST],
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
@@ -1116,7 +1116,7 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
           comparability: vi.fn<BaseReads["comparability"]>(),
           landing: vi
             .fn<BaseReads["landing"]>()
-            .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
+            .mockResolvedValue([{ ...MOVED_CAST, ruleSet: "hone", landing: "file-wide" }]),
         }),
         records: vi
           .fn<VersionTwoStages["records"]>()
@@ -1173,7 +1173,7 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
           comparability: vi.fn<BaseReads["comparability"]>(),
           landing: vi
             .fn<BaseReads["landing"]>()
-            .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
+            .mockResolvedValue([{ ...MOVED_CAST, ruleSet: "hone", landing: "file-wide" }]),
         }),
         records: vi
           .fn<VersionTwoStages["records"]>()

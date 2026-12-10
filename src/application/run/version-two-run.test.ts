@@ -1496,7 +1496,9 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
   } as const;
   const landing = vi
     .fn<BaseReads["landing"]>()
-    .mockResolvedValue([{ check: HIT.check, file: FILE_A, landing: "file-wide" }]);
+    .mockResolvedValue([
+      { check: HIT.check, file: FILE_A, ruleSet: HIT.ruleSet, landing: "file-wide" },
+    ]);
   const stages = createStubStages({
     baseCommit: base.value,
     edition: firstEdition.value,
@@ -1522,7 +1524,7 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
     asked: [
       [
         {
-          pairs: [{ check: HIT.check, file: FILE_A, landingFile: FILE_A }],
+          pairs: [{ check: HIT.check, file: FILE_A, landingFile: FILE_A, ruleSet: HIT.ruleSet }],
           bindings: [{ ...CAST_BINDING, edition: firstEdition.value }],
           checks: STAGE_CHECKS,
         },

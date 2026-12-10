@@ -1,14 +1,12 @@
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import { checkAddressOf, qualifiedAddressOf } from "../../language-layer/check-address.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import type { BoundCheckHit } from "../../runner/check-observations.ts";
+import type { BoundCheckMeasurement, CheckMeasurement } from "../../runner/check-observations.ts";
 import { codePointOrder } from "../code-point-order.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import { mapPairToKey } from "./finding-counts.ts";
 
-type CountedMeasurement = Pick<BoundCheckHit, "check" | "file" | "ruleSet">;
-
-export type CountedPlace = CountedMeasurement & Pick<Debt, "findings" | "held">;
+export type CountedPlace = BoundCheckMeasurement & Pick<Debt, "findings" | "held">;
 
 export type CheckTotal = {
   readonly check: CheckAddressText;
@@ -72,40 +70,48 @@ const createLandingTotal = (places: readonly CountedPlace[]): number | undefined
     0,
   );
 
-const mapCountedCheckToAddress = ({ check, ruleSet }: CountedMeasurement): CheckAddressText =>
+export const mapOwnedCheckToAddress = ({
+  check,
+  ruleSet,
+}: Pick<BoundCheckMeasurement, "check" | "ruleSet">): CheckAddressText =>
   qualifiedAddressOf({ ruleSet, address: check });
 
-const mapCountedPairToKey = (pair: CountedMeasurement): string =>
-  mapPairToKey({ file: pair.file, check: mapCountedCheckToAddress(pair) });
+export const mapOwnedPairToMeasurement = (pair: BoundCheckMeasurement): CheckMeasurement => ({
+  check: mapOwnedCheckToAddress(pair),
+  file: pair.file,
+});
 
-const filterComparedPairs = <Pair extends CountedMeasurement>(request: {
+export const mapOwnedPairToKey = (pair: BoundCheckMeasurement): string =>
+  mapPairToKey(mapOwnedPairToMeasurement(pair));
+
+const filterComparedPairs = <Pair extends BoundCheckMeasurement>(request: {
   readonly pairs: readonly Pair[];
   readonly changed: ReadonlySet<RepoPath>;
   readonly baselined: ReadonlySet<string>;
 }): readonly Pair[] =>
   request.pairs.filter(
-    (pair) => request.changed.has(pair.file) && !request.baselined.has(mapCountedPairToKey(pair)),
+    (pair) => request.changed.has(pair.file) && !request.baselined.has(mapOwnedPairToKey(pair)),
   );
 
 export const createCheckTotals = (request: {
   readonly landing: readonly Debt[];
-  readonly observed: readonly CountedMeasurement[];
+  readonly observed: readonly BoundCheckMeasurement[];
   readonly changed: ReadonlySet<RepoPath>;
-  readonly baselined: readonly CountedMeasurement[];
+  readonly baselined: readonly BoundCheckMeasurement[];
 }): readonly CheckTotal[] => {
   const { changed } = request;
-  const baselined = new Set(request.baselined.map(mapCountedPairToKey));
+  const baselined = new Set(request.baselined.map(mapOwnedPairToKey));
   const landing = Map.groupBy(
     filterComparedPairs({
       pairs: request.landing.flatMap(mapDebtToCountedPlace),
       changed,
       baselined,
     }),
-    mapCountedCheckToAddress,
+    mapOwnedCheckToAddress,
   );
   const observed = Map.groupBy(
     filterComparedPairs({ pairs: request.observed, changed, baselined }),
-    mapCountedCheckToAddress,
+    mapOwnedCheckToAddress,
   );
   return [...new Set([...landing.keys(), ...observed.keys()])]
     .toSorted((left, right) => codePointOrder({ left, right }))

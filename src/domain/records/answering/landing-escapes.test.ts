@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
+import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import { createBaselinedPairs, createLandingPairs } from "./landing-escapes.ts";
 
@@ -40,24 +41,29 @@ it("asks for the landing of each one-check debt pair on a changed file, at its p
     renamed,
   });
 
-  expect(pairs).toEqual([{ check: CAST, file: "src/order.ts", landingFile: "src/old-order.ts" }]);
+  expect(pairs).toEqual([
+    { check: CAST, file: "src/order.ts", landingFile: "src/old-order.ts", ruleSet: "hone" },
+  ]);
 });
 
+const ACME = { name: ruleSetNameOf("acme") };
+
 it.each([
-  { atHead: "lines", baselined: [{ check: CAST, file: "src/order.ts" }] },
+  { atHead: "lines", baselined: [{ check: CAST, file: "src/order.ts", ruleSet: ACME }] },
   { atHead: "to-end-of-file", baselined: [] },
 ] as const)(
   "baselines a pair file-wide at landing only where its head directive reaches $atHead",
   ({ atHead, baselined }) => {
     const order = repoPathOf("src/order.ts");
     const landing = [
-      { check: CAST, file: order, landing: "file-wide" },
-      { check: CAST, file: repoPathOf("src/unread.ts"), landing: "unread" },
+      { check: CAST, file: order, ruleSet: ACME, landing: "file-wide" },
+      { check: CAST, file: repoPathOf("src/unread.ts"), ruleSet: ACME, landing: "unread" },
     ] as const;
     const exceptions = [
       {
         kind: "inline-disable",
         check: CAST,
+        ruleSet: ACME,
         file: order,
         line: 3,
         text: "// directive",

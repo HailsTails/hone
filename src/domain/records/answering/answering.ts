@@ -664,10 +664,7 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
           ),
           observed: [...debtFindings, ...mapAnsweringToDebtExceptions(judged)],
           changed: comparison.changed,
-          baselined: baselined.flatMap((pair) => {
-            const ruleSet = comparison.checkOwners.get(pair.check);
-            return ruleSet === undefined ? [] : [{ ...pair, ruleSet }];
-          }),
+          baselined,
         })
       : [];
   return {
@@ -675,7 +672,7 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
     judged: "counted-debt",
     unmeasured: [],
     checkTotals,
-    baselined,
+    baselined: baselined.map(({ check, file }) => ({ check, file })),
     debtComparison: compareDebt({
       ...comparison,
       records: request.records,

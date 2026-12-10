@@ -20,7 +20,8 @@ import type { TouchedSet } from "../../repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import type { BoundCheckException, CheckMeasurement } from "../../runner/check-observations.ts";
+import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import type { BoundCheckException } from "../../runner/check-observations.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type {
   AuthorisedLocation,
@@ -3240,7 +3241,7 @@ it("retains touched debt and totals each check across the changed files when a f
         measured: "yes",
         placements: [debtOnClassInA],
       },
-      checkOwners: new Map([[noClassInA.check, TOOL_RULE_SET]]),
+      checks: [noClassInA.check],
       coverage: { kind: "scoped", pairs: [], inapplicable: [] },
       measured: [],
       landing: [],
@@ -3285,7 +3286,7 @@ it("holds a head debt count to what it answers when an outside-party location he
   const head: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
   const landed: PlacedRecord = { ...head, record: { ...debt, findings: 3 } };
   const uuidImportInIds = createUuidImportInIds({ idsAdapter });
-  const pair = { check: uuidImportInIds.check, file: idsAdapter };
+  const pair = { check: uuidImportInIds.check, file: idsAdapter, ruleSet: TOOL_RULE_SET };
 
   const answering = answerCountedFindings({
     catalogue: CATALOGUE,
@@ -3311,7 +3312,7 @@ it("holds a head debt count to what it answers when an outside-party location he
     },
     readComparison: () => ({
       base: { measured: "yes", placements: [landed] },
-      checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
+      checks: [pair.check],
       coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
       measured: [pair],
       ...NO_DIRECTIVES,
@@ -3520,7 +3521,7 @@ describe("answerFindings, debt counts", () => {
       },
       readComparison: () => ({
         base: { measured: "no", base: { state: "not-given" } },
-        checkOwners: new Map(),
+        checks: [],
         coverage: { kind: "scoped", pairs: [], inapplicable: [] },
         measured: [],
         landing: [],
@@ -3810,7 +3811,7 @@ describe("answerCountedFindings, a count just written", () => {
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const secondClass = { ...noClassInA, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: fileA };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
@@ -3832,7 +3833,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [carried, counted] },
-        checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
+        checks: [pair.check],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -3870,7 +3871,7 @@ describe("answerCountedFindings, a count just written", () => {
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 1 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const secondClass = { ...noClassInA, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: fileA };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
@@ -3892,7 +3893,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [counted] },
-        checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
+        checks: [pair.check],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -3919,22 +3920,27 @@ describe("answerCountedFindings, a count just written", () => {
     });
   });
 
-  it("baselines a pair whose landing held a file-wide directive the head no longer holds, leaving it out of the check totals", () => {
+  it("omits the team pair from totals when a file-wide directive held at landing is removed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [fileA, debtFile] = built.value;
-    const noClassInA = createNoClassInA({ fileA });
-    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
-    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-    const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: fileA };
+    const fileA = repoPathOf(FILE_A);
+    const ruleSet = { name: ruleSetNameOf("acme") };
+    const symptom = { ...AUTHORED_CLASS, ruleSet };
+    const noClassInA = { ...createNoClassInA({ fileA }), ruleSet };
+    const debt: StatedDebt = {
+      ...CLASS_SYNTAX_DEBT,
+      file: fileA,
+      symptom,
+      reach: { reaches: "one-check", check: { ...CLASS_SYNTAX, symptom } },
+      findings: 1,
+    };
+    const landed = { place: { file: repoPathOf(DEBT_FILE), index: 0 }, record: debt };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
       content: MIXED_CHECK_ENGINES,
-      records: [counted],
+      records: [],
       findings: [noClassInA, { ...noClassInA, anchor: { line: 12, column: 1 } }],
       touched: {
         measured: "pinned-ancestor",
@@ -3951,7 +3957,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
-        checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
+        checks: [pair.check],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -3967,7 +3973,7 @@ describe("answerCountedFindings, a count just written", () => {
       debtComparison: answering.debtComparison,
     }).toEqual({
       checkTotals: [],
-      baselined: [pair],
+      baselined: [{ check: CLASS_SYNTAX_ADDRESS, file: fileA }],
       debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
@@ -3987,7 +3993,7 @@ describe("answerCountedFindings, a count just written", () => {
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 2 } };
     const secondClass: CheckFinding = { ...noClassInA, anchor: { line: 12, column: 1 } };
     const located = createLocatedClassInA({ fileA, authorisedFile });
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: fileA };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
     const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
 
     const answering = answerCountedFindings({
@@ -4010,7 +4016,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
-        checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
+        checks: [pair.check],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -4074,7 +4080,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
     const [fileB, idsAdapter, debtFile] = built.value;
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: HELD_FILE, findings: 1 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-    const pair: CheckMeasurement = { check: CLASS_SYNTAX_ADDRESS, file: HELD_FILE };
+    const pair = { check: HELD_DIRECTIVE.check, file: HELD_FILE, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
@@ -4096,7 +4102,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [counted] },
-        checkOwners: new Map([[pair.check, TOOL_RULE_SET]]),
+        checks: [pair.check],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         landing: [],
