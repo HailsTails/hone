@@ -165,11 +165,11 @@ export type SymptomReading =
   | { readonly reading: "sees-no-symptom" }
   | { readonly reading: "not-in-catalogue" };
 
-export const pointedNameOf = (request: { readonly point: Pointed }): string =>
-  request.point.kind === "rule" ? request.point.rule.name : request.point.principle.name;
-
-const mapPointToOwnedName = (request: { readonly point: Pointed }): OwnedName =>
+export const mapPointToOwnedName = (request: { readonly point: Pointed }): OwnedName =>
   request.point.kind === "rule" ? request.point.rule : request.point.principle;
+
+export const mapPointToName = (request: { readonly point: Pointed }): string =>
+  mapPointToOwnedName(request).name;
 
 export const mapPointsToNames = (request: {
   readonly points: readonly Pointed[];

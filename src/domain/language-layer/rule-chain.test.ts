@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
-import { mapNameToChains, type PrincipleChain, type RuleChain } from "./rule-chain.ts";
+import {
+  type CaseChain,
+  mapNameToChains,
+  type PrincipleChain,
+  type RuleChain,
+} from "./rule-chain.ts";
 import type {
   Case,
   Check,
@@ -81,6 +86,16 @@ const TANGLED_FUNCTION: Symptom = {
   correctUses: [],
 };
 
+const TEAM_ONE_PLACE_DECIDES: Principle = { ...ONE_PLACE_DECIDES, ruleSet: ACME };
+
+const TEAM_GUARD_FIRST: Rule = { ...GUARD_FIRST, ruleSet: ACME, principle: TEAM_ONE_PLACE_DECIDES };
+
+const TEAM_DOES_ONE_JOB: Case = {
+  ...DOES_ONE_JOB,
+  ruleSet: ACME,
+  owes: [{ kind: "principle", principle: TEAM_ONE_PLACE_DECIDES }],
+};
+
 const HIDDEN_WRITE: Symptom = {
   ruleSet: ACME,
   name: "hidden-write",
@@ -93,6 +108,10 @@ const HIDDEN_WRITE: Symptom = {
         { kind: "principle", principle: NO_HIDDEN_EFFECTS },
         { kind: "rule", rule: TEAM_DOER_OR_ORCHESTRATOR },
       ],
+    },
+    {
+      case: TEAM_DOES_ONE_JOB,
+      points: [{ kind: "principle", principle: TEAM_ONE_PLACE_DECIDES }],
     },
   ],
   breachUsuallySits: "in the unit",
@@ -119,9 +138,9 @@ const FILE_WRITES: Check = {
 };
 
 const CATALOGUE: SymptomCatalogue = {
-  principles: [ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
-  rules: [DOER_OR_ORCHESTRATOR, GUARD_FIRST, TEAM_DOER_OR_ORCHESTRATOR],
-  cases: [DOES_ONE_JOB, CAUSES_AN_EFFECT],
+  principles: [ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS, TEAM_ONE_PLACE_DECIDES],
+  rules: [DOER_OR_ORCHESTRATOR, GUARD_FIRST, TEAM_DOER_OR_ORCHESTRATOR, TEAM_GUARD_FIRST],
+  cases: [DOES_ONE_JOB, CAUSES_AN_EFFECT, TEAM_DOES_ONE_JOB],
   recipes: [],
   recordKinds: [],
   symptoms: [TANGLED_FUNCTION, HIDDEN_WRITE],
@@ -203,16 +222,27 @@ describe("mapNameToChains", () => {
     });
   });
 
-  it("gives a team's case, named with its rule set, the symptoms that may indicate it", () => {
-    const name = "acme/causes-an-effect";
+  it.each<{ readonly name: string; readonly chain: CaseChain }>([
+    {
+      name: "does-one-job",
+      chain: { kind: "case", case: DOES_ONE_JOB, symptoms: [TANGLED_FUNCTION] },
+    },
+    {
+      name: "acme/does-one-job",
+      chain: { kind: "case", case: TEAM_DOES_ONE_JOB, symptoms: [HIDDEN_WRITE] },
+    },
+    {
+      name: "acme/causes-an-effect",
+      chain: { kind: "case", case: CAUSES_AN_EFFECT, symptoms: [HIDDEN_WRITE] },
+    },
+  ])(
+    "gives the case $name, apart from any of the same name another rule set owns, the symptoms that may indicate it",
+    ({ name, chain }) => {
+      const chains = mapNameToChains({ catalogue: CATALOGUE, name });
 
-    const chains = mapNameToChains({ catalogue: CATALOGUE, name });
-
-    expect(chains).toEqual({
-      outcome: "ok",
-      value: [{ kind: "case", case: CAUSES_AN_EFFECT, symptoms: [HIDDEN_WRITE] }],
-    });
-  });
+      expect(chains).toEqual({ outcome: "ok", value: [chain] });
+    },
+  );
 
   it.each<{ readonly name: string; readonly chain: PrincipleChain }>([
     {
@@ -226,6 +256,16 @@ describe("mapNameToChains", () => {
       },
     },
     {
+      name: "acme/one-place-decides",
+      chain: {
+        kind: "principle",
+        principle: TEAM_ONE_PLACE_DECIDES,
+        rules: [TEAM_GUARD_FIRST],
+        cases: [TEAM_DOES_ONE_JOB],
+        symptoms: [HIDDEN_WRITE],
+      },
+    },
+    {
       name: "acme/no-hidden-effects",
       chain: {
         kind: "principle",
@@ -236,7 +276,7 @@ describe("mapNameToChains", () => {
       },
     },
   ])(
-    "gives the principle $name its rules, the cases that owe it and the symptoms that point at it",
+    "gives the principle $name, apart from any of the same name another rule set owns, its rules, the cases that owe it and the symptoms that point at it",
     ({ name, chain }) => {
       const chains = mapNameToChains({ catalogue: CATALOGUE, name });
 
