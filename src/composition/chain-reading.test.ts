@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
@@ -11,12 +11,11 @@ import type {
   SymptomCatalogue,
 } from "../domain/language-layer/symptom-catalogue.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { ruleSetNameOf } from "../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../domain/rule-set/create-rule-set-name.ts";
+import type { RuleSetName } from "../domain/rule-set/identifier-types.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { type CatalogueStagesOver, readCatalogueChains, readChains } from "./chain-reading.ts";
-
-const ACME = { name: ruleSetNameOf("acme") };
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
 
@@ -52,33 +51,6 @@ const HIDDEN_WRITE: Symptom = {
   correctUses: [],
 };
 
-const TEAM_NO_HIDDEN_EFFECTS: Principle = {
-  ...NO_HIDDEN_EFFECTS,
-  ruleSet: ACME,
-  sourceFile: "/work/shop/team-rules/rules/principles/no-hidden-effects.md",
-};
-
-const TEAM_CAUSES_AN_EFFECT: Case = {
-  ...CAUSES_AN_EFFECT,
-  ruleSet: ACME,
-  sourceFile: "/work/shop/team-rules/rules/cases/causes-an-effect.md",
-  owes: [{ kind: "principle", principle: TEAM_NO_HIDDEN_EFFECTS }],
-};
-
-const TEAM_WRITE: Symptom = {
-  ...HIDDEN_WRITE,
-  ruleSet: ACME,
-  name: "team-write",
-  sourceFile: "/work/shop/team-rules/rules/typescript/symptoms/team-write.md",
-  title: "Team write",
-  mayIndicate: [
-    {
-      case: TEAM_CAUSES_AN_EFFECT,
-      points: [{ kind: "principle", principle: TEAM_NO_HIDDEN_EFFECTS }],
-    },
-  ],
-};
-
 const TOOL_CATALOGUE: SymptomCatalogue = {
   principles: [NO_HIDDEN_EFFECTS],
   rules: [],
@@ -91,33 +63,63 @@ const TOOL_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const TEAM_SETTINGS: NamedSettingsReading = {
-  externalCatalogues: [
-    {
-      ruleSet: ACME,
-      catalogue: {
-        ...TOOL_CATALOGUE,
-        principles: [TEAM_NO_HIDDEN_EFFECTS],
-        cases: [TEAM_CAUSES_AN_EFFECT],
-        symptoms: [TEAM_WRITE],
+const createTeam = (name: RuleSetName) => {
+  const ruleSet = { name };
+  const principle: Principle = {
+    ...NO_HIDDEN_EFFECTS,
+    ruleSet,
+    sourceFile: "/work/shop/team-rules/rules/principles/no-hidden-effects.md",
+  };
+  const effectCase: Case = {
+    ...CAUSES_AN_EFFECT,
+    ruleSet,
+    sourceFile: "/work/shop/team-rules/rules/cases/causes-an-effect.md",
+    owes: [{ kind: "principle", principle }],
+  };
+  const symptom: Symptom = {
+    ...HIDDEN_WRITE,
+    ruleSet,
+    name: "team-write",
+    sourceFile: "/work/shop/team-rules/rules/typescript/symptoms/team-write.md",
+    title: "Team write",
+    mayIndicate: [{ case: effectCase, points: [{ kind: "principle", principle }] }],
+  };
+  const settings: NamedSettingsReading = {
+    externalCatalogues: [
+      {
+        ruleSet,
+        catalogue: {
+          ...TOOL_CATALOGUE,
+          principles: [principle],
+          cases: [effectCase],
+          symptoms: [symptom],
+        },
       },
-    },
-  ],
-  available: [],
-  selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
-  runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
-  eslintConfigLookup: { lookup: "detected" },
-  eslintProjectionKind: "mjs",
-  target: undefined,
-  conventions: DEFAULT_CONVENTIONS,
-  notes: [],
+    ],
+    available: [],
+    selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
+    runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
+    eslintConfigLookup: { lookup: "detected" },
+    eslintProjectionKind: "mjs",
+    target: undefined,
+    conventions: DEFAULT_CONVENTIONS,
+    notes: [],
+  };
+  return { principle, effectCase, symptom, settings };
 };
 
 describe("readChains", () => {
-  it.each<{ readonly name: string; readonly chains: readonly Chain[] }>([
+  it.each<{
+    readonly name: string;
+    readonly chains: (team: {
+      readonly principle: Principle;
+      readonly effectCase: Case;
+      readonly symptom: Symptom;
+    }) => readonly Chain[];
+  }>([
     {
       name: "no-hidden-effects",
-      chains: [
+      chains: () => [
         {
           kind: "principle",
           principle: NO_HIDDEN_EFFECTS,
@@ -129,34 +131,38 @@ describe("readChains", () => {
     },
     {
       name: "acme/no-hidden-effects",
-      chains: [
+      chains: (team) => [
         {
           kind: "principle",
-          principle: TEAM_NO_HIDDEN_EFFECTS,
+          principle: team.principle,
           rules: [],
-          cases: [TEAM_CAUSES_AN_EFFECT],
-          symptoms: [TEAM_WRITE],
+          cases: [team.effectCase],
+          symptoms: [team.symptom],
         },
       ],
     },
     {
       name: "acme/causes-an-effect",
-      chains: [{ kind: "case", case: TEAM_CAUSES_AN_EFFECT, symptoms: [TEAM_WRITE] }],
+      chains: (team) => [{ kind: "case", case: team.effectCase, symptoms: [team.symptom] }],
     },
     {
       name: "acme/team-write",
-      chains: [{ kind: "symptom", symptom: TEAM_WRITE, checks: [] }],
+      chains: (team) => [{ kind: "symptom", symptom: team.symptom, checks: [] }],
     },
   ])(
     "gives $name its chain over the catalogue read for the API's install, the team's rule set included",
     ({ name, chains }) => {
+      const acme = createRuleSetName("acme");
+      assert(acme.outcome === "ok");
+      const team = createTeam(acme.value);
+      const expected = chains(team);
       const catalogueStagesOver = vi.fn<CatalogueStagesOver>().mockReturnValue({
         catalogue: vi
           .fn<VersionTwoStages["catalogue"]>()
           .mockReturnValue({ outcome: "ok", value: TOOL_CATALOGUE }),
         settings: vi
           .fn<VersionTwoStages["settings"]>()
-          .mockReturnValue({ outcome: "ok", value: TEAM_SETTINGS }),
+          .mockReturnValue({ outcome: "ok", value: team.settings }),
       });
 
       const read = readChains({
@@ -167,7 +173,7 @@ describe("readChains", () => {
         name,
       });
 
-      expect(read).toEqual({ outcome: "ok", value: chains });
+      expect(read).toEqual({ outcome: "ok", value: expected });
       expect(catalogueStagesOver).toHaveBeenCalledExactlyOnceWith({
         locations: { repoRoot: "/work/shop", installRoot: "/install", moduleExtension: ".ts" },
       });
@@ -251,13 +257,16 @@ describe("readChains", () => {
 
 describe("readCatalogueChains", () => {
   it("gives the settled catalogue, team rule set included, with the chain for the name", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeam(acme.value);
     const stages = {
       catalogue: vi
         .fn<VersionTwoStages["catalogue"]>()
         .mockReturnValue({ outcome: "ok", value: TOOL_CATALOGUE }),
       settings: vi
         .fn<VersionTwoStages["settings"]>()
-        .mockReturnValue({ outcome: "ok", value: TEAM_SETTINGS }),
+        .mockReturnValue({ outcome: "ok", value: team.settings }),
     };
 
     const read = readCatalogueChains({ stages, name: "acme/team-write" });
@@ -267,11 +276,11 @@ describe("readCatalogueChains", () => {
       value: {
         catalogue: {
           ...TOOL_CATALOGUE,
-          principles: [NO_HIDDEN_EFFECTS, TEAM_NO_HIDDEN_EFFECTS],
-          cases: [CAUSES_AN_EFFECT, TEAM_CAUSES_AN_EFFECT],
-          symptoms: [HIDDEN_WRITE, TEAM_WRITE],
+          principles: [NO_HIDDEN_EFFECTS, team.principle],
+          cases: [CAUSES_AN_EFFECT, team.effectCase],
+          symptoms: [HIDDEN_WRITE, team.symptom],
         },
-        chains: { outcome: "ok", value: [{ kind: "symptom", symptom: TEAM_WRITE, checks: [] }] },
+        chains: { outcome: "ok", value: [{ kind: "symptom", symptom: team.symptom, checks: [] }] },
       },
     });
   });

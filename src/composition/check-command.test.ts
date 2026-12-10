@@ -41,10 +41,10 @@ import type { RunReport } from "../domain/report/run-report.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
+import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../domain/rule-set/edition-types.ts";
 import type { CheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
@@ -286,55 +286,44 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const CLOCK_SOURCES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-17"),
-  clause: clauseIdOf("clock-sources"),
-};
-
-const TEST_BODY_LOGIC = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const CAST_EXPRESSIONS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-2"),
-  clause: clauseIdOf("cast-expressions"),
-};
-
-const CLOCK_CHECK: Check = {
+const CLOCK_CHECK = {
   name: "clock-sources",
   symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
   page: "date-used-directly/clock-sources.md",
-  clause: CLOCK_SOURCES,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const TEST_BODY_CHECK: Check = {
+const TEST_BODY_CHECK = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
   page: "branch-in-a-test/test-body.md",
-  clause: TEST_BODY_LOGIC,
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const CAST_CHECK: Check = {
+const CAST_CHECK = {
   name: "cast-expressions",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   page: "claimed-type/cast-expressions.md",
-  clause: CAST_EXPRESSIONS,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const REPORT_CATALOGUE: SymptomCatalogue = {
+const REPORT_CLAUSES = [
+  "CD-17#clock-sources",
+  "CD-27#test-body-logic",
+  "CD-2#cast-expressions",
+] as const;
+
+const createReportCatalogue = (addresses: {
+  readonly clockSources: ClauseAddress;
+  readonly testBodyLogic: ClauseAddress;
+  readonly castExpressions: ClauseAddress;
+}): SymptomCatalogue => ({
   principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
   rules: [
     PORTS_DECLARED_INSIDE,
@@ -349,14 +338,14 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
   clauses: [
     {
-      clause: CLOCK_SOURCES,
+      clause: addresses.clockSources,
       sight: {
         kind: "one-symptom",
         symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
       },
     },
     {
-      clause: TEST_BODY_LOGIC,
+      clause: addresses.testBodyLogic,
       sight: {
         kind: "symptom-by-form",
         forms: [
@@ -368,13 +357,17 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
       },
     },
     {
-      clause: CAST_EXPRESSIONS,
+      clause: addresses.castExpressions,
       sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
     },
   ],
-  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
+  checks: [
+    { ...CLOCK_CHECK, clause: addresses.clockSources },
+    { ...TEST_BODY_CHECK, clause: addresses.testBodyLogic },
+    { ...CAST_CHECK, clause: addresses.castExpressions },
+  ],
   namedBans: [{ outsideDependency: "lodash" }],
-};
+});
 
 const FILE_A = repoPathOf("src/a.ts");
 
@@ -443,10 +436,15 @@ const SLICES_RUN: NamedEngineRun = {
   ],
 };
 
-const createStubStages = (request: Partial<RepositoryStages>): RepositoryStages => ({
+const createStubStages = ({
+  reportCatalogue,
+  ...request
+}: Partial<RepositoryStages> & {
+  readonly reportCatalogue: SymptomCatalogue;
+}): RepositoryStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
-    .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
+    .mockReturnValue({ outcome: "ok", value: reportCatalogue }),
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
@@ -583,8 +581,13 @@ const DEBT_ON_FILE_A: RecordsReading = {
   base: { measured: "yes", placements: [] },
 };
 
-const createFailingStages = (edition: Edition) =>
+const createFailingStages = (request: {
+  readonly edition: Edition;
+  readonly reportCatalogue: SymptomCatalogue;
+  readonly castExpressions: ClauseAddress;
+}) =>
   createStubStages({
+    reportCatalogue: request.reportCatalogue,
     settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -594,7 +597,7 @@ const createFailingStages = (edition: Edition) =>
           selected: [
             {
               address: { ruleSet: TOOL_RULE_SET, check: CAST_CHECK_ADDRESS },
-              check: CAST_CHECK,
+              check: { ...CAST_CHECK, clause: request.castExpressions },
               exceptions: "allowed",
               binding: {
                 address: CAST_CHECK_ADDRESS,
@@ -605,12 +608,12 @@ const createFailingStages = (edition: Edition) =>
                 pieceRoot: "/install/pieces",
                 settings: {},
                 checkSettings: {},
-                edition,
+                edition: request.edition,
               },
               editions: {
-                declared: [edition],
-                default: edition,
-                latest: edition,
+                declared: [request.edition],
+                default: request.edition,
+                latest: request.edition,
               },
             },
           ],
@@ -671,6 +674,10 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the base", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -700,7 +707,7 @@ describe("versionTwoCheckCommandOf", () => {
         directory: { list: vi.fn(), create: vi.fn() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => createStubStages({}),
+        stagesOver: () => createStubStages({ reportCatalogue }),
       },
     });
 
@@ -726,6 +733,10 @@ describe("versionTwoCheckCommandOf", () => {
   });
 
   it("hands a push the prune command naming the remote's default branch it was measured against", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -757,6 +768,7 @@ describe("versionTwoCheckCommandOf", () => {
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
         stagesOver: () =>
           createStubStages({
+            reportCatalogue,
             records: () => ({ outcome: "ok", value: DEBT_ON_FILE_A }),
             touched: () => ({ measured: "yes", paths: new Set([FILE_A]) }),
           }),
@@ -785,6 +797,10 @@ verdict: fail
   });
 
   it("keeps the checked package and pinned revision in the prune remedy", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const process = processWith({
@@ -821,6 +837,7 @@ verdict: fail
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
         stagesOver: () =>
           createStubStages({
+            reportCatalogue,
             records: () => ({ outcome: "ok", value: DEBT_ON_FILE_A }),
             touched: () => ({ measured: "yes", paths: new Set([FILE_A]) }),
           }),
@@ -842,6 +859,10 @@ verdict: fail
   });
 
   it("asks for the remote's default branch to be set when the push target cannot be read", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
@@ -864,7 +885,7 @@ verdict: fail
         directory: { list: vi.fn(), create: vi.fn() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => createStubStages({}),
+        stagesOver: () => createStubStages({ reportCatalogue }),
       },
     });
 
@@ -888,6 +909,10 @@ verdict: fail
   });
 
   it("asks for the full history when the push target shares no merge base with HEAD", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
@@ -915,7 +940,7 @@ verdict: fail
         directory: { list: vi.fn(), create: vi.fn() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => createStubStages({}),
+        stagesOver: () => createStubStages({ reportCatalogue }),
       },
     });
 
@@ -937,10 +962,16 @@ verdict: fail
   });
 
   it("prints the report's verdict and exits 0 when the run is clean", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
-      stagesOver: createStagesOverReturning({ stages: createStubStages({}) }),
+      stagesOver: createStagesOverReturning({
+        stages: createStubStages({ reportCatalogue }),
+      }),
     });
 
     expect(ran).toEqual({
@@ -951,9 +982,17 @@ verdict: fail
   });
 
   it("prints the findings and the verdict, and exits 1, when the run fails", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const failingStages = createFailingStages(firstEdition.value);
+    const failingStages = createFailingStages({
+      edition: firstEdition.value,
+      reportCatalogue,
+      castExpressions,
+    });
 
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
@@ -969,7 +1008,12 @@ verdict: fail
   });
 
   it("prints a line for each package file the engine found missing or out of date, and fails, though the root projection is current", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const stages = createStubStages({
+      reportCatalogue,
       engines: vi
         .fn<VersionTwoStages["engines"]>()
         .mockResolvedValue({ outcome: "ok", value: [SLICES_RUN] }),
@@ -999,7 +1043,13 @@ verdict: fail
   });
 
   it("builds the stages over the repository and the install the command runs from, and asks them for the base revision given", async () => {
-    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const stagesOver = createStagesOverReturning({
+      stages: createStubStages({ reportCatalogue }),
+    });
 
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
@@ -1016,10 +1066,16 @@ verdict: fail
   });
 
   it("refuses a target git cannot read, naming it, and exits 2", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--target", "origin/main"],
-      stagesOver: createStagesOverReturning({ stages: createStubStages({}) }),
+      stagesOver: createStagesOverReturning({
+        stages: createStubStages({ reportCatalogue }),
+      }),
     });
 
     expect(ran).toEqual({
@@ -1036,7 +1092,12 @@ verdict: fail
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const stages = createStubStages({
+      reportCatalogue,
       settings: vi
         .fn<VersionTwoStages["settings"]>()
         .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
@@ -1062,11 +1123,16 @@ verdict: fail
   });
 
   it("prints the upgrade-needed line naming the upgrade command for this repository", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const upgrade: RunLoadFailure = {
       context: "shared",
       failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
     };
     const stages = createStubStages({
+      reportCatalogue,
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "failed", error: upgrade }),
@@ -1092,7 +1158,13 @@ verdict: fail
   });
 
   it("prints the install-root-unresolvable line as it is, and exits 2, when the command was not started from a file", async () => {
-    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const stagesOver = createStagesOverReturning({
+      stages: createStubStages({ reportCatalogue }),
+    });
 
     const ran = await runCheckCommand({
       moduleUrl: "https://example.com/tool-command.js",
@@ -1109,7 +1181,13 @@ verdict: fail
   });
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
-    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const stagesOver = createStagesOverReturning({
+      stages: createStubStages({ reportCatalogue }),
+    });
 
     const ran = await runCheckCommand({ moduleUrl: ENTRY_URL, arguments: ["--repo"], stagesOver });
 
@@ -1122,7 +1200,13 @@ verdict: fail
   });
 
   it("refuses --report-output failures-only, which version 2 calls actionable, building no stages", async () => {
-    const stagesOver = createStagesOverReturning({ stages: createStubStages({}) });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const stagesOver = createStagesOverReturning({
+      stages: createStubStages({ reportCatalogue }),
+    });
 
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
@@ -1176,6 +1260,10 @@ const EMPTY_RUN_REPORT: RunReport = {
 
 describe("mapCheckRunToReportRequest", () => {
   it("hands the printed report the run's report, catalogue, content and output, the check's commands and a page formatter relative to the repository", () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1204,7 +1292,7 @@ describe("mapCheckRunToReportRequest", () => {
         },
         run: {
           report: EMPTY_RUN_REPORT,
-          catalogue: REPORT_CATALOGUE,
+          catalogue: reportCatalogue,
           content,
           touched: { measured: "yes", paths: new Set() },
           output: "counts",
@@ -1221,7 +1309,7 @@ describe("mapCheckRunToReportRequest", () => {
     expect({ ...report, shownPage }).toEqual({
       report: EMPTY_RUN_REPORT,
       base: { measured: "no", base: { state: "not-given" } },
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       content,
       output: "counts",
       shownPage: "../install/rules/typescript/symptoms/rebinding.md",
