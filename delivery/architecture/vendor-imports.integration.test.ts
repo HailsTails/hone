@@ -76,7 +76,7 @@ const KNOWN_FILES = [
     boundary: "reused rules",
     files: [
       "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts",
-      "src/infrastructure/engines/eslint/runner/toolchain/reused-typescript-eslint-rules.ts",
+      "src/infrastructure/engines/oxlint/runner/toolchain/reused-typescript-eslint-rules.ts",
     ],
   },
   {
