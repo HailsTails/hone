@@ -37,7 +37,7 @@ import {
   answeredLine,
   checkLine,
   editionLine,
-  findingLine,
+  mapFindingToLine,
   heldLine,
   notRunLine,
   unrecordedLines,
@@ -52,8 +52,6 @@ const ESLINT = "eslint" as const;
 const WALKER: Engine = { name: "walker" };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
-
-const SYMPTOM_PAGE = "node_modules/@hailstails/hone/rules/typescript/symptoms.md";
 
 const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
 
@@ -172,6 +170,7 @@ const AUTHORISED_LOCATION_KIND: AuthorisedLocationKind = {
 const DATE_USED_DIRECTLY: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "date-used-directly",
+  sourceFile: "node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md",
   title: "Date used directly",
   seen: "Any use of `Date` outside the places that handle dates.",
   mayIndicate: [
@@ -199,6 +198,7 @@ const DATE_USED_DIRECTLY: Symptom = {
 const BRANCH_IN_A_TEST: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "branch-in-a-test",
+  sourceFile: "node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md",
   title: "Branch in a test",
   seen: "`if` in a test file.",
   mayIndicate: [
@@ -219,6 +219,7 @@ const BRANCH_IN_A_TEST: Symptom = {
 const CLAIMED_TYPE: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "claimed-type",
+  sourceFile: "node_modules/@hailstails/hone/rules/typescript/symptoms/claimed-type.md",
   title: "Claimed type",
   seen: "A cast.",
   mayIndicate: [
@@ -512,17 +513,43 @@ const ACME_REMEDY_CATALOGUE: SymptomCatalogue = {
   recipes: [ACME_REMEDY_RECIPE],
 };
 
-describe("findingLine", () => {
+describe("mapFindingToLine", () => {
   it("leads with the check address and engine, then the place, the snippet and what the symptom may indicate", () => {
-    const line = findingLine({
+    const line = mapFindingToLine({
       content: CONTENT,
       finding: CLOCK_FINDING,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => target,
     });
 
     expect(line).toBe(
-      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 const chargedAt = clock.now(); symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter",
+      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 const chargedAt = clock.now(); symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter",
+    );
+  });
+
+  it("names no page for a symptom read from no file", () => {
+    const content = {
+      ...createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
+      }),
+      ...createCheckEngines({
+        catalogues: [
+          {
+            checks: [
+              { ...CLOCK_CHECK, heldSymptom: { ...DATE_USED_DIRECTLY, sourceFile: undefined } },
+            ],
+          },
+        ],
+      }),
+    };
+
+    const line = mapFindingToLine({
+      content,
+      finding: CLOCK_FINDING,
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
+      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 const chargedAt = clock.now(); symptom: date-used-directly may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter",
     );
   });
 
@@ -533,35 +560,35 @@ describe("findingLine", () => {
       specifics: { "target-type": "ReadonlyArray<RowShape>" },
     };
 
-    const line = findingLine({
+    const line = mapFindingToLine({
       content: CONTENT,
       finding: castFinding,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => target,
     });
 
     expect(line).toBe(
-      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 rows as ReadonlyArray<RowShape> target-type: ReadonlyArray<RowShape> symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter",
+      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 rows as ReadonlyArray<RowShape> target-type: ReadonlyArray<RowShape> symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter",
     );
   });
 
   it("ends with the form and its check's page, then the fix, when no recipe example answers the form, and keeps a line break in the snippet on one line", () => {
-    const line = findingLine({
+    const line = mapFindingToLine({
       content: CONTENT,
       finding: BRANCH_FINDING,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => target,
     });
 
     expect(line).toBe(
-      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms.md#branch-in-a-test) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table",
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table",
     );
   });
 
   it("names after a Hone finding's fix each Hone example of its form, and no other form's", () => {
     const showPage = vi
       .fn<ShownPathOf>()
-      .mockReturnValueOnce(SYMPTOM_PAGE)
+      .mockReturnValueOnce(
+        "node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md",
+      )
       .mockReturnValueOnce(
         "node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md",
       )
@@ -572,7 +599,7 @@ describe("findingLine", () => {
         "node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows.md",
       );
 
-    const line = findingLine({
+    const line = mapFindingToLine({
       content: {
         ...createRuleContent({
           catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: HONE_REMEDY_CATALOGUE }],
@@ -582,18 +609,17 @@ describe("findingLine", () => {
         }),
       },
       finding: BRANCH_FINDING,
-      symptomPage: "/installed/rules/typescript/symptoms.md",
       showPage,
     });
 
     expect(showPage.mock.calls).toEqual([
-      [{ target: "/installed/rules/typescript/symptoms.md" }],
+      [{ target: "node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md" }],
       [{ target: "/installed/rules/typescript/symptoms/branch-in-a-test/test-body.md" }],
       [{ target: "/installed/rules/typescript/recipes/assert-to-narrow.md" }],
       [{ target: "/installed/rules/typescript/recipes/it-each-over-typed-rows.md" }],
     ]);
     expect(line).toBe(
-      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms.md#branch-in-a-test) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (node_modules/@hailstails/hone/rules/typescript/recipes/assert-to-narrow.md#an-if, node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows.md#branching)",
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (node_modules/@hailstails/hone/rules/typescript/recipes/assert-to-narrow.md#an-if, node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows.md#branching)",
     );
   });
 
@@ -636,7 +662,7 @@ describe("findingLine", () => {
       recipes: [teamRecipe],
     };
 
-    const line = findingLine({
+    const line = mapFindingToLine({
       content: {
         ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
         ...createCheckEngines({
@@ -651,12 +677,11 @@ describe("findingLine", () => {
         }),
       },
       finding: BRANCH_FINDING,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => target,
     });
 
     expect(line).toBe(
-      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms.md#branch-in-a-test) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table",
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table",
     );
   });
 
@@ -667,7 +692,7 @@ describe("findingLine", () => {
       .mockReturnValueOnce("team-rules/rules/typescript/checks/branch-in-a-test/test-body.md")
       .mockReturnValueOnce("team-rules/rules/typescript/recipes/it-each-over-typed-rows.md");
 
-    const line = findingLine({
+    const line = mapFindingToLine({
       content: {
         ...createRuleContent({
           catalogues: [{ ruleSet: ACME_REMEDY_RULE_SET, catalogue: ACME_REMEDY_CATALOGUE }],
@@ -677,7 +702,6 @@ describe("findingLine", () => {
         }),
       },
       finding: { ...BRANCH_FINDING, ruleSet: ACME_REMEDY_RULE_SET },
-      symptomPage: SYMPTOM_PAGE,
       showPage,
     });
 
@@ -692,7 +716,7 @@ describe("findingLine", () => {
   });
 
   it("names no fix when the catalogue has no check for the finding", () => {
-    const line = findingLine({
+    const line = mapFindingToLine({
       content: {
         ...createRuleContent({
           catalogues: [
@@ -714,7 +738,6 @@ describe("findingLine", () => {
         }),
       },
       finding: BRANCH_FINDING,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => target,
     });
 
@@ -774,13 +797,12 @@ describe("findingLine", () => {
         symptoms: [symptom],
       };
 
-      const printed = findingLine({
+      const printed = mapFindingToLine({
         content: {
           ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
           ...createCheckEngines({ catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }] }),
         },
         finding: { ...TEAM_FINDING, ruleSet: ACME_REMEDY_RULE_SET },
-        symptomPage: SYMPTOM_PAGE,
         showPage: ({ target }) => target,
       });
 
@@ -789,10 +811,9 @@ describe("findingLine", () => {
   );
 
   it("leads with the check address and mechanism when the catalogue has no check for the finding, and names no symptom", () => {
-    const line = findingLine({
+    const line = mapFindingToLine({
       content: UNSITED_CONTENT,
       finding: TEAM_FINDING,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => target,
     });
 

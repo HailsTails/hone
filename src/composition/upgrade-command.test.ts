@@ -377,9 +377,9 @@ describe("createUpgradeReportPointers", () => {
       located,
     });
 
-    const page = pointers.showPage({ target: pointers.symptomPage });
+    const page = pointers.showPage({ target: "/install/rules/typescript/symptoms/rebinding.md" });
 
-    expect(page).toBe("../install/rules/typescript/symptoms.md");
+    expect(page).toBe("../install/rules/typescript/symptoms/rebinding.md");
   });
 });
 

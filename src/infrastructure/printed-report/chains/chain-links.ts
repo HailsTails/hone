@@ -13,7 +13,7 @@ import type {
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
-import { mapSymptomToSource } from "../symptoms/symptom-lines.ts";
+import { mapSymptomToPage } from "../symptoms/symptom-lines.ts";
 
 export type ChainLinkKind =
   | "check"
@@ -33,7 +33,6 @@ export type ChainLink = {
 
 export type ChainPages = {
   readonly catalogue: SymptomCatalogue;
-  readonly symptomPage: string;
   readonly showPage: ShownPathOf;
 };
 
@@ -56,7 +55,7 @@ const mapCheckToLink = (request: ChainPages & { readonly check: Check }): ChainL
 const mapSymptomToLink = (request: ChainPages & { readonly symptom: Symptom }): ChainLink => ({
   kind: "symptom",
   name: ownedNameText(request.symptom),
-  page: mapSymptomToSource({ ...request, page: request.symptomPage }),
+  page: mapSymptomToPage(request),
   title: request.symptom.title,
 });
 
@@ -110,7 +109,7 @@ const mapCorrectUseToLink = (
 ): ChainLink => ({
   kind: "correct-use",
   name: request.use.kind.name,
-  page: mapSymptomToSource({ ...request, page: request.symptomPage }),
+  page: mapSymptomToPage(request),
   title:
     request.use.at === undefined
       ? request.use.situation

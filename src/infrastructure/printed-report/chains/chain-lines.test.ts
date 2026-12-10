@@ -64,7 +64,6 @@ describe("mapChainsToLines", () => {
     const lines = mapChainsToLines({
       chains,
       catalogue: CATALOGUE,
-      symptomPage: "/install/rules/typescript/symptoms.md",
       showPage: ({ target }) => target,
     });
 
@@ -92,7 +91,6 @@ describe("mapChainsToLines", () => {
     const lines = mapChainsToLines({
       chains,
       catalogue: CATALOGUE,
-      symptomPage: "/install/rules/typescript/symptoms.md",
       showPage: ({ target }) => target,
     });
 
@@ -108,7 +106,6 @@ describe("mapChainsToJson", () => {
       name: "does-one-job",
       chains,
       catalogue: CATALOGUE,
-      symptomPage: "/install/rules/typescript/symptoms.md",
       showPage: ({ target }) => target,
     });
 

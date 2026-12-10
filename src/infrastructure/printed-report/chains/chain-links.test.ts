@@ -15,8 +15,6 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { mapChainToLinks } from "./chain-links.ts";
 
-const SYMPTOM_PAGE = "/install/rules/typescript/symptoms.md";
-
 const ONE_PLACE_DECIDES: Principle = {
   name: "one-place-decides",
   sourceFile: "/install/rules/principles/one-place-decides.md",
@@ -64,6 +62,7 @@ const AUTHORISED_LOCATION_KIND: AuthorisedLocationKind = {
 const DATE_USED_DIRECTLY: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "date-used-directly",
+  sourceFile: "/install/rules/typescript/symptoms/date-used-directly.md",
   title: "Date used directly",
   seen: "Any use of Date.",
   mayIndicate: [
@@ -132,7 +131,6 @@ describe("mapChainToLinks", () => {
     const links = mapChainToLinks({
       chain,
       catalogue: CATALOGUE,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => `shown:${target}`,
     });
 
@@ -146,7 +144,7 @@ describe("mapChainToLinks", () => {
       {
         kind: "symptom",
         name: "date-used-directly",
-        page: "shown:/install/rules/typescript/symptoms.md#date-used-directly",
+        page: "shown:/install/rules/typescript/symptoms/date-used-directly.md",
         title: "Date used directly",
       },
       {
@@ -176,13 +174,13 @@ describe("mapChainToLinks", () => {
       {
         kind: "correct-use",
         name: "authorised-location",
-        page: "shown:/install/rules/typescript/symptoms.md#date-used-directly",
+        page: "shown:/install/rules/typescript/symptoms/date-used-directly.md",
         title: "correct use on the clock adapter",
       },
       {
         kind: "correct-use",
         name: "authorised-location",
-        page: "shown:/install/rules/typescript/symptoms.md#date-used-directly",
+        page: "shown:/install/rules/typescript/symptoms/date-used-directly.md",
         title: "a vendored copy",
       },
     ]);
@@ -194,7 +192,6 @@ describe("mapChainToLinks", () => {
     const links = mapChainToLinks({
       chain,
       catalogue: CATALOGUE,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => target,
     });
 
@@ -225,7 +222,6 @@ describe("mapChainToLinks", () => {
     const links = mapChainToLinks({
       chain,
       catalogue: CATALOGUE,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => target,
     });
 
@@ -251,7 +247,7 @@ describe("mapChainToLinks", () => {
       {
         kind: "symptom",
         name: "date-used-directly",
-        page: "/install/rules/typescript/symptoms.md#date-used-directly",
+        page: "/install/rules/typescript/symptoms/date-used-directly.md",
         title: "Date used directly",
       },
     ]);
@@ -267,7 +263,6 @@ describe("mapChainToLinks", () => {
     const links = mapChainToLinks({
       chain,
       catalogue: CATALOGUE,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => target,
     });
 
@@ -305,7 +300,6 @@ describe("mapChainToLinks", () => {
     const links = mapChainToLinks({
       chain,
       catalogue: CATALOGUE,
-      symptomPage: SYMPTOM_PAGE,
       showPage: ({ target }) => target,
     });
 

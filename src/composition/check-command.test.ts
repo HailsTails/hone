@@ -194,6 +194,7 @@ const AUTHORISED_LOCATION_KIND: AuthorisedLocationKind = {
 const DATE_USED_DIRECTLY: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "date-used-directly",
+  sourceFile: "/install/rules/typescript/symptoms/date-used-directly.md",
   title: "Date used directly",
   seen: "Any use of `Date` outside the places that handle dates.",
   mayIndicate: [
@@ -221,6 +222,7 @@ const DATE_USED_DIRECTLY: Symptom = {
 const BRANCH_IN_A_TEST: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "branch-in-a-test",
+  sourceFile: "/install/rules/typescript/symptoms/branch-in-a-test.md",
   title: "Branch in a test",
   seen: "`if` in a test file.",
   mayIndicate: [
@@ -241,6 +243,7 @@ const BRANCH_IN_A_TEST: Symptom = {
 const CLAIMED_TYPE: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "claimed-type",
+  sourceFile: "/install/rules/typescript/symptoms/claimed-type.md",
   title: "Claimed type",
   seen: "A cast.",
   mayIndicate: [
@@ -455,9 +458,9 @@ const createStubStages = (request: Partial<RepositoryStages>): RepositoryStages 
 });
 
 const FAILING_REPORT = `findings (1)
-claimed-type#cast-expressions eslint src/a.ts:4:9 body as Event symptom: claimed-type (../install/rules/typescript/symptoms.md#claimed-type) may indicate: declared-not-asserted correct uses: authorised-location (a schema proves the type)
+claimed-type#cast-expressions eslint src/a.ts:4:9 body as Event symptom: claimed-type (../install/rules/typescript/symptoms/claimed-type.md) may indicate: declared-not-asserted correct uses: authorised-location (a schema proves the type)
 symptoms (1)
-claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read ../install/rules/typescript/symptoms.md#claimed-type
+claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read ../install/rules/typescript/symptoms/claimed-type.md
 findings for claimed-type#cast-expressions: 1
 verdict: fail
 `;
@@ -1150,7 +1153,7 @@ const EMPTY_RUN_REPORT: RunReport = {
 };
 
 describe("mapCheckRunToReportRequest", () => {
-  it("hands the printed report the run's report, catalogue, content and output, the check's commands and the symptom page shown from the repository", () => {
+  it("hands the printed report the run's report, catalogue, content and output, the check's commands and a page formatter relative to the repository", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1191,16 +1194,15 @@ describe("mapCheckRunToReportRequest", () => {
         },
       },
     });
-    const shownSymptomPage = showPage({ target: report.symptomPage });
+    const shownPage = showPage({ target: "/install/rules/typescript/symptoms/rebinding.md" });
 
-    expect({ ...report, shownSymptomPage }).toEqual({
+    expect({ ...report, shownPage }).toEqual({
       report: EMPTY_RUN_REPORT,
       base: { measured: "no", base: { state: "not-given" } },
       catalogue: REPORT_CATALOGUE,
       content,
       output: "counts",
-      symptomPage: "/install/rules/typescript/symptoms.md",
-      shownSymptomPage: "../install/rules/typescript/symptoms.md",
+      shownPage: "../install/rules/typescript/symptoms/rebinding.md",
       projectCommand: "npm exec --no -- hone project --repo .",
       pruneCommand: "npm exec --no -- hone prune-debt --repo .",
     });
