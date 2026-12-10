@@ -23,12 +23,14 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/work" 
 const MODULE_URL = "file:///install/src/rule-set.ts";
 
 const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
   name: "no-hidden-effects",
   sourceFile: "/install/rules/principles/no-hidden-effects.md",
   title: "No hidden effects",
 };
 
 const CAUSES_AN_EFFECT: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "causes-an-effect",
   sourceFile: "/install/rules/cases/causes-an-effect.md",
   title: "Causes an effect",
@@ -50,12 +52,31 @@ const HIDDEN_WRITE: Symptom = {
   correctUses: [],
 };
 
+const TEAM_NO_HIDDEN_EFFECTS: Principle = {
+  ...NO_HIDDEN_EFFECTS,
+  ruleSet: ACME,
+  sourceFile: "/work/shop/team-rules/rules/principles/no-hidden-effects.md",
+};
+
+const TEAM_CAUSES_AN_EFFECT: Case = {
+  ...CAUSES_AN_EFFECT,
+  ruleSet: ACME,
+  sourceFile: "/work/shop/team-rules/rules/cases/causes-an-effect.md",
+  owes: [{ kind: "principle", principle: TEAM_NO_HIDDEN_EFFECTS }],
+};
+
 const TEAM_WRITE: Symptom = {
   ...HIDDEN_WRITE,
   ruleSet: ACME,
   name: "team-write",
   sourceFile: "/work/shop/team-rules/rules/typescript/symptoms/team-write.md",
   title: "Team write",
+  mayIndicate: [
+    {
+      case: TEAM_CAUSES_AN_EFFECT,
+      points: [{ kind: "principle", principle: TEAM_NO_HIDDEN_EFFECTS }],
+    },
+  ],
 };
 
 const TOOL_CATALOGUE: SymptomCatalogue = {
@@ -71,7 +92,17 @@ const TOOL_CATALOGUE: SymptomCatalogue = {
 };
 
 const TEAM_SETTINGS: NamedSettingsReading = {
-  externalCatalogues: [{ ruleSet: ACME, catalogue: { ...TOOL_CATALOGUE, symptoms: [TEAM_WRITE] } }],
+  externalCatalogues: [
+    {
+      ruleSet: ACME,
+      catalogue: {
+        ...TOOL_CATALOGUE,
+        principles: [TEAM_NO_HIDDEN_EFFECTS],
+        cases: [TEAM_CAUSES_AN_EFFECT],
+        symptoms: [TEAM_WRITE],
+      },
+    },
+  ],
   available: [],
   selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
@@ -92,9 +123,25 @@ describe("readChains", () => {
           principle: NO_HIDDEN_EFFECTS,
           rules: [],
           cases: [CAUSES_AN_EFFECT],
-          symptoms: [HIDDEN_WRITE, TEAM_WRITE],
+          symptoms: [HIDDEN_WRITE],
         },
       ],
+    },
+    {
+      name: "acme/no-hidden-effects",
+      chains: [
+        {
+          kind: "principle",
+          principle: TEAM_NO_HIDDEN_EFFECTS,
+          rules: [],
+          cases: [TEAM_CAUSES_AN_EFFECT],
+          symptoms: [TEAM_WRITE],
+        },
+      ],
+    },
+    {
+      name: "acme/causes-an-effect",
+      chains: [{ kind: "case", case: TEAM_CAUSES_AN_EFFECT, symptoms: [TEAM_WRITE] }],
     },
     {
       name: "acme/team-write",
@@ -218,7 +265,12 @@ describe("readCatalogueChains", () => {
     expect(read).toEqual({
       outcome: "ok",
       value: {
-        catalogue: { ...TOOL_CATALOGUE, symptoms: [HIDDEN_WRITE, TEAM_WRITE] },
+        catalogue: {
+          ...TOOL_CATALOGUE,
+          principles: [NO_HIDDEN_EFFECTS, TEAM_NO_HIDDEN_EFFECTS],
+          cases: [CAUSES_AN_EFFECT, TEAM_CAUSES_AN_EFFECT],
+          symptoms: [HIDDEN_WRITE, TEAM_WRITE],
+        },
         chains: { outcome: "ok", value: [{ kind: "symptom", symptom: TEAM_WRITE, checks: [] }] },
       },
     });

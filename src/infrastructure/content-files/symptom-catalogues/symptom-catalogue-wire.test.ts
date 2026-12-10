@@ -145,9 +145,14 @@ const DOCUMENT = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const DOER_OR_ORCHESTRATOR: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "doer-or-orchestrator",
   title: "Doer or orchestrator",
   principle: NO_HIDDEN_EFFECTS,
@@ -155,6 +160,7 @@ const DOER_OR_ORCHESTRATOR: Rule = {
 };
 
 const MAKES_A_NEW_VALUE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "makes-a-new-value-from-what-it-has",
   title: "Makes a new value from what it has",
   standing: "accepted",
@@ -162,6 +168,7 @@ const MAKES_A_NEW_VALUE: Case = {
 };
 
 const COORDINATES_OTHER_UNITS: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "coordinates-other-units",
   title: "Coordinates other units",
   standing: "proposed",
@@ -323,8 +330,13 @@ const FINDING_SPECIFICS_DOCUMENT = {
 };
 
 const ACME_EXAMPLES_OWNER = { name: ruleSetNameOf("acme") };
-const ONE_PLACE_DECIDES: Principle = { name: "one-place-decides", title: "One place decides" };
+const ONE_PLACE_DECIDES: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "one-place-decides",
+  title: "One place decides",
+};
 const CHECKS_CONDITIONS_BEFORE_ITS_WORK: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "checks-conditions-before-its-work",
   title: "Checks conditions before its work",
   standing: "accepted",
@@ -375,9 +387,25 @@ const WORK_INSIDE_A_CONDITION: Symptom = {
 };
 
 describe("catalogueContentOf", () => {
-  it("gives each symptom and recipe the rule set it was read for", () => {
+  it("gives each principle, rule, case, symptom and recipe the rule set it was read for", () => {
     const acme = { name: ruleSetNameOf("acme") };
     const recipe = { ...FUNCTIONAL_ITERATION, ruleSet: acme };
+    const principle = { ...NO_HIDDEN_EFFECTS, ruleSet: acme };
+    const rule = { ...DOER_OR_ORCHESTRATOR, ruleSet: acme, principle };
+    const makesANewValue: Case = {
+      ...MAKES_A_NEW_VALUE,
+      ruleSet: acme,
+      owes: [{ kind: "principle", principle }],
+    };
+    const coordinatesOtherUnits: Case = {
+      ...COORDINATES_OTHER_UNITS,
+      ruleSet: acme,
+      owes: [
+        { kind: "principle", principle },
+        { kind: "rule", rule },
+      ],
+    };
+
     const content = catalogueContentOf({
       ruleSet: acme,
       document: { ...DOCUMENT, clauses: [], checks: [] },
@@ -386,13 +414,34 @@ describe("catalogueContentOf", () => {
     expect(content).toMatchObject({
       outcome: "ok",
       value: {
+        principles: [principle],
+        rules: [rule],
+        cases: [makesANewValue, coordinatesOtherUnits],
         recipes: [recipe],
-        symptoms: [{ ...LOOP_KEYWORD, ruleSet: acme, recipes: [recipe] }],
+        symptoms: [
+          {
+            ...LOOP_KEYWORD,
+            ruleSet: acme,
+            mayIndicate: [
+              { case: makesANewValue, points: [{ kind: "principle", principle }] },
+              { case: coordinatesOtherUnits, points: [{ kind: "rule", rule }] },
+            ],
+            recipes: [recipe],
+          },
+        ],
       },
     });
   });
 
   it("keeps a recipe's examples, each naming the checks it answers by address", () => {
+    const noHiddenEffects = { ...NO_HIDDEN_EFFECTS, ruleSet: ACME_EXAMPLES_OWNER };
+    const onePlaceDecides = { ...ONE_PLACE_DECIDES, ruleSet: ACME_EXAMPLES_OWNER };
+    const checksConditions: Case = {
+      ...CHECKS_CONDITIONS_BEFORE_ITS_WORK,
+      ruleSet: ACME_EXAMPLES_OWNER,
+      owes: [{ kind: "principle", principle: onePlaceDecides }],
+    };
+
     const content = catalogueContentOf({
       ruleSet: ACME_EXAMPLES_OWNER,
       document: RECIPE_EXAMPLES_DOCUMENT,
@@ -401,9 +450,9 @@ describe("catalogueContentOf", () => {
     expect(content).toEqual({
       outcome: "ok",
       value: {
-        principles: [NO_HIDDEN_EFFECTS, ONE_PLACE_DECIDES],
+        principles: [noHiddenEffects, onePlaceDecides],
         rules: [],
-        cases: [CHECKS_CONDITIONS_BEFORE_ITS_WORK],
+        cases: [checksConditions],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [
           {
@@ -413,8 +462,8 @@ describe("catalogueContentOf", () => {
             seen: "An `if` inside another `if`.",
             mayIndicate: [
               {
-                case: CHECKS_CONDITIONS_BEFORE_ITS_WORK,
-                points: [{ kind: "principle", principle: ONE_PLACE_DECIDES }],
+                case: checksConditions,
+                points: [{ kind: "principle", principle: onePlaceDecides }],
               },
             ],
             breachUsuallySits: "in the unit's questions",
