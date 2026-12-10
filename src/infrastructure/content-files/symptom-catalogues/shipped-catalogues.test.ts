@@ -1,6 +1,9 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
+import type {
+  DirectoryEntry,
+  DirectoryPort,
+} from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -41,72 +44,64 @@ const REBINDING_PAGE_TEXT = "# Rebinding\n";
 const REBINDING_FACTS_TEXT =
   '{ "group": "Effects and state", "seen": "A `let` assigned again.", "mayIndicate": [{ "case": "makes-a-new-value-from-what-it-has", "points": [{ "principle": "no-hidden-effects" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": [], "correctUses": [] }';
 
-const INSTALL_FILE_TEXT: FileTextPort = {
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-  read: vi
-    .fn<FileTextPort["read"]>()
-    .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT }),
-  write: vi.fn<FileTextPort["write"]>(),
-};
+const CATALOGUE_LISTINGS: readonly DirectoryEntry[][] = [
+  [
+    { name: "cases", kind: "directory" },
+    { name: "principles", kind: "directory" },
+    { name: "record-kinds", kind: "directory" },
+    { name: "typescript", kind: "directory" },
+  ],
+  [
+    { name: "makes-a-new-value-from-what-it-has.md", kind: "file" },
+    { name: "makes-a-new-value-from-what-it-has.json", kind: "file" },
+  ],
+  [
+    { name: "no-hidden-effects.md", kind: "file" },
+    { name: "no-hidden-effects.json", kind: "file" },
+  ],
+  [
+    { name: "authorised-location.md", kind: "file" },
+    { name: "authorised-location.json", kind: "file" },
+    { name: "debt.md", kind: "file" },
+    { name: "debt.json", kind: "file" },
+  ],
+  [{ name: "symptoms", kind: "directory" }],
+  [
+    { name: "rebinding.md", kind: "file" },
+    { name: "rebinding.json", kind: "file" },
+  ],
+];
 
 describe("shippedCataloguesOf", () => {
   it("reads the install's catalogue as Hone's own, its symptom owned by Hone", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const fileText = INSTALL_FILE_TEXT;
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
     const directory: DirectoryPort = {
       list: vi
         .fn<DirectoryPort["list"]>()
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: [
-            { name: "cases", kind: "directory" },
-            { name: "principles", kind: "directory" },
-            { name: "record-kinds", kind: "directory" },
-            { name: "typescript", kind: "directory" },
-          ],
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: [
-            { name: "makes-a-new-value-from-what-it-has.md", kind: "file" },
-            { name: "makes-a-new-value-from-what-it-has.json", kind: "file" },
-          ],
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: [
-            { name: "no-hidden-effects.md", kind: "file" },
-            { name: "no-hidden-effects.json", kind: "file" },
-          ],
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: [
-            { name: "authorised-location.md", kind: "file" },
-            { name: "authorised-location.json", kind: "file" },
-            { name: "debt.md", kind: "file" },
-            { name: "debt.json", kind: "file" },
-          ],
-        })
-        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "symptoms", kind: "directory" }] })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: [
-            { name: "rebinding.md", kind: "file" },
-            { name: "rebinding.json", kind: "file" },
-          ],
-        }),
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[0] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[1] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[2] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[3] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[4] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[5] }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
 

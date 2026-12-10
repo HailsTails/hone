@@ -11,7 +11,7 @@ export type FactsText =
 
 export type ProsedItem = { readonly placed: PlacedItem; readonly prose: string };
 
-const refused = (request: ItemFileRefusal): Result<never, ItemFileRefusal> => ({
+const createRefusal = (request: ItemFileRefusal): Result<never, ItemFileRefusal> => ({
   outcome: "failed",
   error: request,
 });
@@ -24,18 +24,18 @@ export const createPlacedItem = (request: {
   const { files } = request;
   const page = mapTextToItemPage({ text: request.page });
   if (page.outcome === "failed") {
-    return refused({ path: files.page, refusal: page.error });
+    return createRefusal({ path: files.page, refusal: page.error });
   }
   if (request.facts.file === "absent") {
-    return refused({ path: files.page, refusal: createAbsentFactsRefusal({ files }) });
+    return createRefusal({ path: files.page, refusal: createAbsentFactsRefusal({ files }) });
   }
   const document = parsedJson({ text: request.facts.text });
   if (document.outcome === "failed") {
-    return refused({ path: files.facts, refusal: `is not JSON: ${document.error}` });
+    return createRefusal({ path: files.facts, refusal: `is not JSON: ${document.error}` });
   }
   const facts = itemFactsOf({ kind: files.identity.kind, facts: document.value });
   return facts.outcome === "failed"
-    ? refused({ path: files.facts, refusal: facts.error })
+    ? createRefusal({ path: files.facts, refusal: facts.error })
     : {
         outcome: "ok",
         value: {

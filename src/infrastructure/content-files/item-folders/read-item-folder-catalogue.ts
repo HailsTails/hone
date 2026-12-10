@@ -97,7 +97,7 @@ const readPlacedItem = (request: ItemFolder & { readonly files: ItemFiles }): It
       };
 };
 
-const placedItemsOf = (
+const readPlacedItems = (
   request: ItemFolder & { readonly files: readonly string[] },
 ): Result<readonly PlacedItem[], VersionTwoLoadFailure> => {
   const paired = mapPathsToItemFiles({ paths: request.files });
@@ -214,7 +214,7 @@ const readItemFolderCatalogue = (
       error: { kind: "file-unreadable", path: files.error.path, detail: files.error.detail },
     };
   }
-  const items = placedItemsOf({ ...request, files: files.value });
+  const items = readPlacedItems({ ...request, files: files.value });
   if (items.outcome === "failed") {
     return items;
   }

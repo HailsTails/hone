@@ -407,7 +407,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText,
       directory,
       path: PATH,
@@ -443,7 +442,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText,
       directory,
       path: PATH,
@@ -488,7 +486,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText,
       directory,
       path: PATH,
@@ -496,9 +493,14 @@ describe("createItemFolderCatalogueRepository", () => {
       beside: NOTHING_BESIDE,
     }).read({});
 
-    expect(held).toMatchObject({
+    expect(held).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: "/content/rules/written-out-answers.json" },
+      error: {
+        kind: "file-malformed",
+        path: "/content/rules/written-out-answers.json",
+        detail:
+          '✖ Invalid input: expected string, received undefined\n  → at principle\n✖ Invalid option: expected one of "accepted"|"proposed"\n  → at standing',
+      },
     });
   });
 

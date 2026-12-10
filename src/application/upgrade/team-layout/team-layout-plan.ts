@@ -181,7 +181,7 @@ const createItemTexts = (request: {
       text,
     }));
 
-const definitionTextsOf = (request: LayoutTexts): readonly PlannedText[] =>
+const createDefinitionTexts = (request: LayoutTexts): readonly PlannedText[] =>
   request.layout.definitions.flatMap((definition) =>
     createItemTexts({
       folders: createItemFolders({ definition }),
@@ -198,7 +198,7 @@ const definitionTextsOf = (request: LayoutTexts): readonly PlannedText[] =>
     }),
   );
 
-const checkTextsOf = (request: LayoutTexts): readonly PlannedText[] =>
+const createCheckTexts = (request: LayoutTexts): readonly PlannedText[] =>
   request.clauses.flatMap(({ check, title }) =>
     createItemTexts({
       folders: [RULES_FOLDER, LANGUAGE_FOLDER, SYMPTOMS_FOLDER, check.symptom],
@@ -252,8 +252,8 @@ const pieceTextsOf = (request: { readonly clause: NamedClause }): readonly Plann
   });
 
 const layoutTextsOf = (request: LayoutTexts): readonly PlannedText[] => [
-  ...definitionTextsOf(request),
-  ...checkTextsOf(request),
+  ...createDefinitionTexts(request),
+  ...createCheckTexts(request),
   createNamesText(request),
   ...request.clauses.flatMap((clause) => pieceTextsOf({ clause })),
 ];

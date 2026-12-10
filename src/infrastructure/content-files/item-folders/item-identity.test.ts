@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   createAbsentFactsRefusal,
   type FileRole,
-  fileRoleOf,
+  mapPathToFileRole,
   type ItemFiles,
   type ItemIdentity,
-  identityOf,
+  mapPathToIdentity,
   mapPathsToItemFiles,
 } from "./item-identity.ts";
 
-describe("fileRoleOf", () => {
+describe("mapPathToFileRole", () => {
   it.each<{ readonly path: string; readonly role: FileRole }>([
     { path: "principles/tests-are-ours.md", role: "page" },
     { path: "principles/tests-are-ours.json", role: "facts" },
@@ -29,13 +29,13 @@ describe("fileRoleOf", () => {
     { path: "typescript/recipes/result-union.md", role: "page" },
     { path: "typescript/symptoms/a/b/c.md", role: "page" },
   ])("gives $path the role $role", ({ path, role }) => {
-    const given = fileRoleOf({ path });
+    const given = mapPathToFileRole({ path });
 
     expect(given).toBe(role);
   });
 });
 
-describe("identityOf", () => {
+describe("mapPathToIdentity", () => {
   it.each<{ readonly path: string; readonly identity: ItemIdentity }>([
     {
       path: "principles/tests-are-ours.md",
@@ -72,7 +72,7 @@ describe("identityOf", () => {
     },
     { path: "any-language/symptoms/a/b.json", identity: { kind: "check", name: "b", within: "a" } },
   ])("reads $path as a $identity.kind named by its file", ({ path, identity }) => {
-    const read = identityOf({ path });
+    const read = mapPathToIdentity({ path });
 
     expect(read).toEqual({ outcome: "ok", value: identity });
   });
@@ -96,7 +96,7 @@ describe("identityOf", () => {
       refusal: "Bad Check is not a lower-case hyphenated name",
     },
   ])("refuses $path: $refusal", ({ path, refusal }) => {
-    const read = identityOf({ path });
+    const read = mapPathToIdentity({ path });
 
     expect(read).toEqual({ outcome: "failed", error: { refusal } });
   });

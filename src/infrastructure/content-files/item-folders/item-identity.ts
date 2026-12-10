@@ -134,7 +134,7 @@ const mapFileToRole = (request: { readonly file: string }): FileRole =>
     : ([...ROLE_EXTENSIONS].find(([, extension]) => request.file.endsWith(extension))?.[0] ??
       "other");
 
-export const fileRoleOf = (request: { readonly path: string }): FileRole =>
+export const mapPathToFileRole = (request: { readonly path: string }): FileRole =>
   folderPlaceOf({ folders: segmentsOf(request).slice(0, -1) }) === "under-a-kind-folder"
     ? mapFileToRole({ file: fileOf(request) })
     : "other";
@@ -144,7 +144,7 @@ const mapFileToStem = (request: { readonly file: string }): string => {
   return extension === undefined ? request.file : request.file.slice(0, -extension.length);
 };
 
-export const identityOf = (request: { readonly path: string }): Placement =>
+export const mapPathToIdentity = (request: { readonly path: string }): Placement =>
   placementOfFolders({
     folders: segmentsOf(request).slice(0, -1),
     stem: mapFileToStem({ file: fileOf(request) }),
@@ -160,7 +160,7 @@ const mapPageToItemFiles = (request: {
   readonly page: string;
   readonly held: ReadonlySet<string>;
 }): Result<ItemFiles, ItemFileRefusal> => {
-  const identity = identityOf({ path: request.page });
+  const identity = mapPathToIdentity({ path: request.page });
   if (identity.outcome === "failed") {
     return { outcome: "failed", error: { path: request.page, refusal: identity.error.refusal } };
   }
@@ -181,7 +181,7 @@ export const mapPathsToItemFiles = (request: {
 }): Result<readonly ItemFiles[], ItemFileRefusal> => {
   const held = new Set(request.paths);
   const orphan = request.paths
-    .filter((path) => fileRoleOf({ path }) === "facts")
+    .filter((path) => mapPathToFileRole({ path }) === "facts")
     .find((facts) => !held.has(createPagePath({ facts })));
   if (orphan !== undefined) {
     return {
@@ -193,7 +193,7 @@ export const mapPathsToItemFiles = (request: {
     };
   }
   const paired = request.paths
-    .filter((path) => fileRoleOf({ path }) === "page")
+    .filter((path) => mapPathToFileRole({ path }) === "page")
     .map((page) => mapPageToItemFiles({ page, held }));
   const failure = paired.find((each) => each.outcome === "failed");
   return failure?.outcome === "failed"

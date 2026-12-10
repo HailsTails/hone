@@ -18,7 +18,7 @@ const LINE_BREAK = /\r?\n/;
 
 const FACTS_INDENT = 2;
 
-const scanned = (scan: Scan, line: string): Scan => {
+const mapLineToScan = (scan: Scan, line: string): Scan => {
   const fence = FENCE_LINE.exec(line);
   if (fence === null) {
     return scan;
@@ -31,7 +31,7 @@ const scanned = (scan: Scan, line: string): Scan => {
 const mapLinesToFenceRefusal = (request: {
   readonly lines: readonly string[];
 }): string | undefined => {
-  const scan = request.lines.reduce<Scan>(scanned, { open: undefined, languages: [] });
+  const scan = request.lines.reduce<Scan>(mapLineToScan, { open: undefined, languages: [] });
   if (scan.open !== undefined) {
     return "has a fenced block that is never closed";
   }

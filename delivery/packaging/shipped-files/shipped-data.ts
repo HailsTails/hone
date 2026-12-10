@@ -1,6 +1,6 @@
 import {
   type FileRole,
-  fileRoleOf,
+  mapPathToFileRole,
 } from "../../../src/infrastructure/content-files/item-folders/item-identity.ts";
 
 const SHIPPED_DATA: readonly RegExp[] = [
@@ -20,10 +20,10 @@ const RULES_FOLDER = "rules/";
 
 const mapPathToItemRole = (request: { readonly path: string }): FileRole =>
   request.path.startsWith(RULES_FOLDER)
-    ? fileRoleOf({ path: request.path.slice(RULES_FOLDER.length) })
+    ? mapPathToFileRole({ path: request.path.slice(RULES_FOLDER.length) })
     : "other";
 
-export const dataShippingOf = (request: { readonly path: string }): DataShipping =>
+export const mapPathToDataShipping = (request: { readonly path: string }): DataShipping =>
   SHIPPED_DATA.some((pattern) => pattern.test(request.path)) ||
   mapPathToItemRole(request) === "facts"
     ? "shipped"

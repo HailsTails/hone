@@ -13,6 +13,8 @@ import { createBoundCatalogueOf, readBoundCatalogue } from "./bound-catalogue.ts
 
 const INSTALL_ROOT = "/install";
 
+const INSTALL = createAbsoluteRoot(INSTALL_ROOT);
+
 const TEAM_ROOT = "/repo/team-rules";
 
 const TEAM = { name: ruleSetNameOf("team") };
@@ -81,36 +83,32 @@ const CATALOGUE_LISTINGS: readonly DirectoryEntry[][] = [
   ],
 ];
 
-const UNRUN_CLAUSE_FILE_TEXT: FileTextPort = {
-  exists: vi
-    .fn<FileTextPort["exists"]>()
-    .mockReturnValueOnce("present")
-    .mockReturnValueOnce("present")
-    .mockReturnValueOnce("absent")
-    .mockReturnValue("absent"),
-  read: vi
-    .fn<FileTextPort["read"]>()
-    .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT }),
-  write: vi.fn<FileTextPort["write"]>(),
-};
-
 describe("readBoundCatalogue", () => {
   it("fails as a malformed catalogue, naming its rules folder, when no piece runs the clause of a check", () => {
-    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
-    assert(installRoot.outcome === "ok");
-    const fileText = UNRUN_CLAUSE_FILE_TEXT;
+    assert(INSTALL.outcome === "ok");
+    const fileText: FileTextPort = {
+      exists: vi
+        .fn<FileTextPort["exists"]>()
+        .mockReturnValueOnce("present")
+        .mockReturnValueOnce("present")
+        .mockReturnValue("absent"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
     const directory: DirectoryPort = {
       list: vi
         .fn<DirectoryPort["list"]>()
@@ -128,9 +126,9 @@ describe("readBoundCatalogue", () => {
       fileText,
       directory,
       path: PATH,
-      ruleSetRoot: installRoot.value,
+      ruleSetRoot: INSTALL.value,
       ruleSet: "hone",
-      installRoot: installRoot.value,
+      installRoot: INSTALL.value,
       inheritedRecordKinds: [],
     });
 

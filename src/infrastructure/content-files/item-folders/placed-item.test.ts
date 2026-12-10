@@ -108,9 +108,13 @@ describe("createPlacedItem", () => {
       facts: { file: "present", text: "{}" },
     });
 
-    expect(prosedItem).toMatchObject({
+    expect(prosedItem).toEqual({
       outcome: "failed",
-      error: { path: "rules/a.json", refusal: expect.stringContaining("principle") },
+      error: {
+        path: "rules/a.json",
+        refusal:
+          '✖ Invalid input: expected string, received undefined\n  → at principle\n✖ Invalid option: expected one of "accepted"|"proposed"\n  → at standing',
+      },
     });
   });
 });
