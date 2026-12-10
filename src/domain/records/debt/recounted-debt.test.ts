@@ -469,7 +469,7 @@ describe("createRecountedDebt and createUnraisedDebt, a count below what the run
     },
     { recorded: 2, answered: 2, raised: [] },
   ] as const)(
-    "raises a count of $recorded answering $answered on a untouched file to what it answers only when the change leaves the file untouched or the comparison baselined the pair",
+    "raises a count of $recorded answering $answered on an untouched file to what it answers only when the change leaves the file untouched or the comparison baselined the pair",
     ({ recorded, answered, raised }) => {
       const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
       assert(paths.outcome === "ok");
@@ -524,7 +524,7 @@ describe("createRecountedDebt and createUnraisedDebt, a count below what the run
     ]);
   });
 
-  it("raises a count of 1 answering 4 on a unjudged file to what it answers only when the change leaves the file untouched or the comparison baselined the pair", () => {
+  it("raises a count of 1 answering 4 on an unjudged file to what it answers only when the change leaves the file untouched or the comparison baselined the pair", () => {
     const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [ledger, order] = paths.value;
@@ -539,7 +539,7 @@ describe("createRecountedDebt and createUnraisedDebt, a count below what the run
     expect(recounted).toEqual([]);
   });
 
-  it("leaves a count of 1 answering 4 on a untouched file unraised only when the change touched it and the comparison did not baseline the pair", () => {
+  it("leaves a count of 1 answering 4 on an untouched file unraised only when the change touched it and the comparison did not baseline the pair", () => {
     const paths = everyOk({ entries: [LEDGER, ORDER] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [ledger, order] = paths.value;
