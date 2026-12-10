@@ -1,0 +1,5 @@
+{
+  "principle": "external-behaviour-sits-at-a-boundary",
+  "standing": "accepted",
+  "lenses": ["clean-architecture", "function-first", "ports-handed-in", "test-structure"]
+}

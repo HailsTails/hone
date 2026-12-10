@@ -6,7 +6,7 @@
 [![Supported Node versions on the latest dist-tag](https://img.shields.io/node/v/%40hailstails%2Fhone/latest)](https://www.npmjs.com/package/@hailstails/hone)
 [![Licence](https://img.shields.io/npm/l/%40hailstails%2Fhone)](LICENSE)
 
-Hone checks a repository against the disciplines it has chosen to adopt. It is a tool, not a framework: it reads what the repository selected, hands each selected clause to the mechanism that checks it, applies the repository's recorded exceptions, and prints one verdict. Its core enforces nothing and names no discipline and no mechanism. A discipline (for example the one that flags an [authored class](rules/typescript/symptoms.md#authored-class-or-this)) is data under `rules/`, and a mechanism is a runner under `mechanisms/`; the core reaches both only through files and one module contract.
+Hone checks a repository against the disciplines it has chosen to adopt. It is a tool, not a framework: it reads what the repository selected, hands each selected clause to the mechanism that checks it, applies the repository's recorded exceptions, and prints one verdict. Its core enforces nothing and names no discipline and no mechanism. A discipline (for example the one that flags an [authored class](rules/typescript/symptoms/authored-class-or-this.md)) is data under `rules/`, and a mechanism is a runner under `mechanisms/`; the core reaches both only through files and one module contract.
 
 **Install the npm package `@hailstails/hone`.** The unscoped name `hone` on npm belongs to an unrelated package: never run `npm install hone`. `@hailstails/hone` installs one command, `hone`:
 
@@ -17,7 +17,7 @@ npm install --save-dev --save-exact @hailstails/hone@<version>
 
 With pnpm the second command is `pnpm add -D --save-exact @hailstails/hone@<version>`. Stable releases are published to npm under the dist-tag `latest` and pre-releases under `next`; the badge above shows the version `latest` installs. Pin the exact version rather than installing by tag: a major release can remove or rename a clause address, config key or flag, and an install by tag can record a range. The alternative is the tarball attached to each [GitHub release](https://github.com/HailsTails/hone/releases), installed with `npm install --save-dev <path-to-tarball>`. A repository on the package's old name, `honed`, moves with [MIGRATING.md](MIGRATING.md#11-moving-from-honed-to-hailstailshone). [ADOPTING.md](ADOPTING.md#2-install-the-hone-package) step 2 has the steps, and the alternative of building the tarball from a pinned commit.
 
-Two engines ship: `walker`, a standalone TypeScript syntax walker, and `eslint`, which runs the check as an ESLint rule inside the team's own ESLint setup. Rules are referred to by name; a number is only a clause address. [rules/README.md](rules/README.md) explains how the named pages read, and [the checks page](rules/typescript/checks.md) lists every check; a check that needs ESLint says so on its page. The rest are judgement rules, applied in review with the review methods in [methods/](methods/README.md).
+Two engines ship: `walker`, a standalone TypeScript syntax walker, and `eslint`, which runs the check as an ESLint rule inside the team's own ESLint setup. Rules are referred to by name; a number is only a clause address. [rules/README.md](rules/README.md) explains how the named pages read, and each check has its own page under [its symptom](rules/typescript/symptoms/); a check that needs ESLint says so on its page. The rest are judgement rules, applied in review with the review methods in [methods/](methods/README.md).
 
 To adopt Hone in another repository, follow [ADOPTING.md](ADOPTING.md) step by step. A repository already using the older standalone route, or a copy of Hone's source, follows [MIGRATING.md](MIGRATING.md) instead.
 
@@ -25,7 +25,7 @@ A team adds its own symptoms and checks as a rule set in its own repository, wit
 
 ## Commands
 
-The package ships one command, `hone`. `check` and `project` run through a `package.json` script as [ADOPTING.md](ADOPTING.md#2-install-the-hone-package) shows; `record-debt` runs once, when a repository adopts Hone; `prune-debt` runs when the check names it, to remove the records of debt that is paid; `authorise` writes one authorised location; `upgrade` runs once, to move a version 1 repository to version 2, as [MIGRATING.md](MIGRATING.md#20-moving-from-version-1-to-version-2) section 20 shows. `hone --help` lists the commands, and `hone <command> --help` gives each one's options and exit codes.
+The package ships one command, `hone`. `check` and `project` run through a `package.json` script as [ADOPTING.md](ADOPTING.md#2-install-the-hone-package) shows; `record-debt` runs once, when a repository adopts Hone; `prune-debt` runs when the check names it, to remove the records of debt that is paid; `authorise` writes one authorised location; `explain` prints the chain of a check address, symptom, rule, case or principle; `upgrade` runs once, to move a version 1 repository to version 2, as [MIGRATING.md](MIGRATING.md#20-moving-from-version-1-to-version-2) section 20 shows. `hone --help` lists the commands, and `hone <command> --help` gives each one's options and exit codes.
 
 `hone check` loads the repository's `hone.config.json`, the symptom catalogue and the records in `hone-records`; works out which files changed since its base; runs each engine its listed checks name once over the repository's tracked files; answers each finding by the records; and prints one report ending in its verdict. The verdict and exit code always come from the whole report, whatever `--report-output` or `reportOutput` print.
 
@@ -38,6 +38,8 @@ Without a base, from `--base-revision`, `--target` or the `target` key, Hone can
 Each inline exception a debt record holds counts as one of its findings. One that reaches only its own lines, such as `@ts-expect-error`, `@ts-ignore`, `eslint-disable-next-line`, `eslint-disable-line` or, under ESLint, an `eslint-disable` closed by `eslint-enable`, leaves the rest of its file measured. One that reaches the end of the file, such as `@ts-nocheck` or an unclosed `eslint-disable`, fails a touched file as suppressed coverage: replace it with line-scoped ones, then run `hone record-debt` to write the count if the landing commit held it too, or in a change that also fixes what it hid if not. On a file a change does not touch, `hone record-debt` and `hone prune-debt` raise a count by exactly the inline exceptions its record holds there, once, only when the record has no `held` count, and write `held` with it; they never raise a record that has `held`, and say which counts they raised or left. The comparison passes a raised count only in that step, and fails a `held` that differs from the inline exceptions the record holds as `head-record-changed`.
 
 `hone project` writes the native configuration each engine that runs a listed check through one needs. The walker is standalone and needs none.
+
+`hone explain --name <name>` looks the name up in the catalogue the check reads, Hone's rule set and the team rule sets `hone.config.json` names, and prints one line for each link of its chain with its kind, name, page and title: for a check address, its symptom and the cases, rules, principles, recipes and correct uses the symptom names; for a symptom, those and its checks; for a rule, case or principle, what it owes or sits under, and the rules, cases and symptoms that lead to it. `--json` prints the same as JSON. A name nothing holds exits 1 with the closest held names.
 
 ### Recording inherited debt
 
@@ -170,7 +172,7 @@ The package has three public entries for TypeScript. No other path in the packag
 
 | Entry | Status | What it is for |
 | --- | --- | --- |
-| `@hailstails/hone/rule-set` | Stable | Types only, for the files a team writes in its own rule set. |
+| `@hailstails/hone/rule-set` | Stable, except `readRuleChains`, experimental | Types for the files a team writes in its own rule set, and `readRuleChains({ repo, name })`, which gives a check address, symptom, rule, case or principle its chain as data. |
 | `@hailstails/hone/walker` | Experimental, may change in a minor release | Writing a walker piece. It names TypeScript's syntax types, so it needs the repository's `typescript` peer. |
 | `@hailstails/hone/testing` | Experimental, may change in a minor release | Running a team's checks against their own examples in the team's tests. |
 

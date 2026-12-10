@@ -1,18 +1,5 @@
 # Ports declared inside
 
-```json
-{
-  "principle": "external-behaviour-sits-at-a-boundary",
-  "standing": "accepted",
-  "lenses": [
-    "clean-architecture",
-    "function-first",
-    "ports-handed-in",
-    "test-structure"
-  ]
-}
-```
-
 - **What must hold:** Business logic declares every port it is handed and names it for the capability it needs, never for the mechanism behind it.
 - **Source:** Martin's DIP: the abstraction belongs to the side that uses it.
 

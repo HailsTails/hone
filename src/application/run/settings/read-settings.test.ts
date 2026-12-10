@@ -1,9 +1,11 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
+  Case,
   Check,
   Engine,
   Principle,
+  Rule,
   RecordKind,
   Symptom,
   SymptomCatalogue,
@@ -35,7 +37,11 @@ import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
-import { type NamedSettingsReading, readNamedSettings } from "./read-settings.ts";
+import {
+  mapSettingsToCatalogue,
+  type NamedSettingsReading,
+  readNamedSettings,
+} from "./read-settings.ts";
 
 const INSTALL_ROOT = "/install";
 
@@ -43,7 +49,11 @@ const SETTINGS_PATH = "/repo/hone.config.json";
 
 const AUDIT = "walker" as const;
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const DEBT: UnboundRecordKind = {
   name: "debt",
@@ -1063,6 +1073,58 @@ describe("readNamedSettings", () => {
       names: { symptom: "rebinding", check: "test-body" },
       ruleSetRoot: installRoot.value,
       mechanism: "walker",
+    });
+  });
+});
+
+describe("mapSettingsToCatalogue", () => {
+  it("adds each team rule set's own principles, rules and cases after Hone's", () => {
+    const teamPrinciple: Principle = { ...NO_HIDDEN_EFFECTS, ruleSet: ACME };
+    const teamRule: Rule = {
+      ruleSet: ACME,
+      name: "doer-or-orchestrator",
+      title: "Doer or orchestrator",
+      principle: teamPrinciple,
+      standing: "accepted",
+    };
+    const teamCase: Case = {
+      ruleSet: ACME,
+      name: "keeps-state",
+      title: "Keeps state",
+      standing: "accepted",
+      owes: [{ kind: "rule", rule: teamRule }],
+    };
+    const settings: NamedSettingsReading = {
+      externalCatalogues: [
+        {
+          ruleSet: ACME,
+          catalogue: {
+            ...SETTINGS_CATALOGUE,
+            principles: [teamPrinciple],
+            rules: [teamRule],
+            cases: [teamCase],
+            symptoms: [],
+            checks: [],
+          },
+        },
+      ],
+      available: [],
+      selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
+      runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
+      eslintConfigLookup: { lookup: "detected" },
+      eslintProjectionKind: "mjs",
+      target: undefined,
+      conventions: DEFAULT_CONVENTIONS,
+      notes: [],
+    };
+
+    const catalogue = mapSettingsToCatalogue({ catalogue: SETTINGS_CATALOGUE, settings });
+
+    expect(catalogue).toEqual({
+      ...SETTINGS_CATALOGUE,
+      principles: [NO_HIDDEN_EFFECTS, teamPrinciple],
+      rules: [teamRule],
+      cases: [teamCase],
     });
   });
 });

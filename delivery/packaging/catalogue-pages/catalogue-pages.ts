@@ -1,15 +1,17 @@
 import type { EngineBindingsRepository } from "../../../src/application/ports/engine-bindings-repository.ts";
 import type { EngineBindings } from "../../../src/domain/rule-set/engine-bindings.ts";
+import { catalogueFileOf } from "../../../src/infrastructure/content-files/item-folders/item-document.ts";
 import {
-  catalogueFileOf,
-  type PlacedItem,
-} from "../../../src/infrastructure/content-files/item-folders/item-document.ts";
-import { itemFactsOf } from "../../../src/infrastructure/content-files/item-folders/item-facts.ts";
-import {
-  fileRoleOf,
-  identityOf,
+  type ItemFileRefusal,
+  type ItemFiles,
+  mapPathsToItemFiles,
 } from "../../../src/infrastructure/content-files/item-folders/item-identity.ts";
-import { itemTextOf } from "../../../src/infrastructure/content-files/item-folders/item-text.ts";
+import {
+  createPlacedItem,
+  type FactsText,
+  type PlacedItemRefusal,
+  type ProsedItem,
+} from "../../../src/infrastructure/content-files/item-folders/placed-item.ts";
 import { parsedJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
@@ -29,51 +31,77 @@ import { symptomsPageOf } from "./symptoms-page.ts";
 
 type SourceFile = { readonly path: string; readonly text: string };
 
-type ProsedItem = { readonly placed: PlacedItem; readonly path: string; readonly prose: string };
+type CataloguePageItem = ProsedItem & { readonly path: string };
 
 const RULES_FOLDER = "rules/";
 
 const NAMES_PATH = VERSION_ONE_NAMES_SEGMENTS.join("/");
 
-const prosedItemOf = (request: {
-  readonly file: SourceFile;
+const mapRefusalToError = (request: ItemFileRefusal): string =>
+  `${RULES_FOLDER}${request.path} ${request.refusal}`;
+
+const mapPlacedItemRefusalToError = (request: PlacedItemRefusal): string =>
+  request.kind === "facts-in-page"
+    ? `${RULES_FOLDER}${request.path} holds its facts in a fenced json block; move them into the .json file beside it`
+    : mapRefusalToError(request);
+
+const readSourceText = (request: {
+  readonly texts: ReadonlyMap<string, string>;
   readonly path: string;
-}): Rendered<ProsedItem> => {
-  const identity = identityOf({ path: request.path });
-  if (identity.outcome === "failed") {
-    return { outcome: "failed", error: `${request.file.path} ${identity.error.refusal}` };
-  }
-  const text = itemTextOf({ text: request.file.text });
-  if (text.outcome === "failed") {
-    return { outcome: "failed", error: `${request.file.path} ${text.error}` };
-  }
-  const facts = itemFactsOf({ kind: identity.value.kind, facts: text.value.facts });
-  return facts.outcome === "failed"
-    ? { outcome: "failed", error: `${request.file.path} ${facts.error}` }
-    : {
-        outcome: "ok",
-        value: {
-          placed: {
-            name: identity.value.name,
-            within: identity.value.within,
-            title: text.value.title,
-            item: facts.value,
-          },
-          path: request.path,
-          prose: text.value.prose,
-        },
-      };
+}): Rendered<string> => {
+  const text = request.texts.get(request.path);
+  return text === undefined
+    ? { outcome: "failed", error: `${RULES_FOLDER}${request.path} is not among the files` }
+    : { outcome: "ok", value: text };
 };
 
-const prosedItemsOf = (request: {
+const readFactsText = (request: {
+  readonly texts: ReadonlyMap<string, string>;
+  readonly files: ItemFiles;
+}): Rendered<FactsText> => {
+  if (request.files.factsFile === "absent") {
+    return { outcome: "ok", value: { file: "absent" } };
+  }
+  const text = readSourceText({ texts: request.texts, path: request.files.facts });
+  return text.outcome === "failed"
+    ? text
+    : { outcome: "ok", value: { file: "present", text: text.value } };
+};
+
+const readCataloguePageItem = (request: {
+  readonly texts: ReadonlyMap<string, string>;
+  readonly files: ItemFiles;
+}): Rendered<CataloguePageItem> => {
+  const { files } = request;
+  const page = readSourceText({ texts: request.texts, path: files.page });
+  if (page.outcome === "failed") {
+    return page;
+  }
+  const facts = readFactsText(request);
+  if (facts.outcome === "failed") {
+    return facts;
+  }
+  const prosedItem = createPlacedItem({ files, page: page.value, facts: facts.value });
+  return prosedItem.outcome === "failed"
+    ? { outcome: "failed", error: mapPlacedItemRefusalToError(prosedItem.error) }
+    : { outcome: "ok", value: { ...prosedItem.value, path: files.page } };
+};
+
+const readCataloguePageItems = (request: {
   readonly files: readonly SourceFile[];
-}): Rendered<readonly ProsedItem[]> => {
-  const read = request.files
-    .filter((file) => file.path.startsWith(RULES_FOLDER))
-    .map((file) => ({ file, path: file.path.slice(RULES_FOLDER.length) }))
-    .filter(({ path }) => fileRoleOf({ path }) === "item")
-    .toSorted((left, right) => (left.path < right.path ? -1 : 1))
-    .map(prosedItemOf);
+}): Rendered<readonly CataloguePageItem[]> => {
+  const texts = new Map(
+    request.files
+      .filter((file) => file.path.startsWith(RULES_FOLDER))
+      .map((file): readonly [string, string] => [file.path.slice(RULES_FOLDER.length), file.text]),
+  );
+  const paired = mapPathsToItemFiles({
+    paths: [...texts.keys()].toSorted((left, right) => (left < right ? -1 : 1)),
+  });
+  if (paired.outcome === "failed") {
+    return { outcome: "failed", error: mapRefusalToError(paired.error) };
+  }
+  const read = paired.value.map((files) => readCataloguePageItem({ texts, files }));
   const failure = read.find((each) => each.outcome === "failed");
   return failure?.outcome === "failed"
     ? failure
@@ -111,7 +139,7 @@ export const cataloguePagesOf = (request: {
   if (names.outcome === "failed") {
     return names;
   }
-  const items = prosedItemsOf(request);
+  const items = readCataloguePageItems(request);
   if (items.outcome === "failed") {
     return items;
   }

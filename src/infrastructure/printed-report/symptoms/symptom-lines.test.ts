@@ -18,26 +18,38 @@ import type {
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { symptomLine, symptomUnheldText } from "./symptom-lines.ts";
+import { mapSymptomToLine, symptomUnheldText } from "./symptom-lines.ts";
 
 const WALKER: Engine = { name: "walker" };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
-const SYMPTOM_PAGE = "node_modules/@hailstails/hone/rules/typescript/symptoms.md";
-
-const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
+const TESTS_ARE_OURS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "tests-are-ours",
+  title: "Tests are ours",
+};
 
 const AT_A_BOUNDARY: Principle = {
+  ruleSet: TOOL_RULE_SET,
   name: "external-behaviour-sits-at-a-boundary",
   title: "External behaviour sits at a boundary",
 };
 
-const ONE_PLACE_DECIDES: Principle = { name: "one-place-decides", title: "One place decides" };
+const ONE_PLACE_DECIDES: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "one-place-decides",
+  title: "One place decides",
+};
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const PORTS_DECLARED_INSIDE: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "ports-declared-inside",
   title: "Ports declared inside",
   principle: AT_A_BOUNDARY,
@@ -45,6 +57,7 @@ const PORTS_DECLARED_INSIDE: Rule = {
 };
 
 const WRITTEN_OUT_ANSWERS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "written-out-answers",
   title: "Written-out answers",
   principle: TESTS_ARE_OURS,
@@ -52,6 +65,7 @@ const WRITTEN_OUT_ANSWERS: Rule = {
 };
 
 const DOER_OR_ORCHESTRATOR: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "doer-or-orchestrator",
   title: "Doer or orchestrator",
   principle: ONE_PLACE_DECIDES,
@@ -59,6 +73,7 @@ const DOER_OR_ORCHESTRATOR: Rule = {
 };
 
 const STRAIGHT_THROUGH_TESTS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "straight-through-tests",
   title: "Straight-through tests",
   principle: TESTS_ARE_OURS,
@@ -66,6 +81,7 @@ const STRAIGHT_THROUGH_TESTS: Rule = {
 };
 
 const DECLARED_NOT_ASSERTED: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "declared-not-asserted",
   title: "Declared, not asserted",
   principle: ONE_PLACE_DECIDES,
@@ -73,6 +89,7 @@ const DECLARED_NOT_ASSERTED: Rule = {
 };
 
 const NEEDS_THE_CURRENT_TIME: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "needs-the-current-time-a-random-value-a-new-id-or-an-outside-ordering",
   title: "Needs the current time, a random value, a new id or an outside ordering",
   standing: "accepted",
@@ -80,6 +97,7 @@ const NEEDS_THE_CURRENT_TIME: Case = {
 };
 
 const DOES_ONE_JOB: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "does-one-job",
   title: "Does one job",
   standing: "accepted",
@@ -87,6 +105,7 @@ const DOES_ONE_JOB: Case = {
 };
 
 const CHECKS_A_VALUE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "checks-a-value-that-may-be-one-of-several-outcomes",
   title: "Checks a value that may be one of several outcomes",
   standing: "accepted",
@@ -96,6 +115,7 @@ const CHECKS_A_VALUE: Case = {
 const OWED_DECLARED_NOT_ASSERTED: Pointed = { kind: "rule", rule: DECLARED_NOT_ASSERTED };
 
 const GIVES_A_VALUE_ITS_TYPE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "gives-a-value-its-type",
   title: "Gives a value its type",
   standing: "accepted",
@@ -300,28 +320,27 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-describe("symptomLine", () => {
-  it("names a symptom's title, what it may indicate, where the breach sits, its recipe and its page", () => {
-    expect(
-      symptomLine({
-        symptom: DATE_USED_DIRECTLY,
-        page: SYMPTOM_PAGE,
-        showPage: ({ target }) => target,
-      }),
-    ).toBe(
-      `date-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read ${SYMPTOM_PAGE}#date-used-directly`,
+describe("mapSymptomToLine", () => {
+  it("names a symptom's title, what it may indicate, where the breach sits, its recipe and its own page", () => {
+    const symptom = {
+      ...DATE_USED_DIRECTLY,
+      sourceFile: "/install/rules/typescript/symptoms/date-used-directly.md",
+    };
+
+    const line = mapSymptomToLine({ symptom, showPage: ({ target }) => target });
+
+    expect(line).toBe(
+      "date-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read /install/rules/typescript/symptoms/date-used-directly.md",
     );
   });
 
-  it("names several recipes when the symptom has them", () => {
-    expect(
-      symptomLine({
-        symptom: BRANCH_IN_A_TEST,
-        page: SYMPTOM_PAGE,
-        showPage: ({ target }) => target,
-      }),
-    ).toBe(
-      `branch-in-a-test: Branch in a test. May indicate: checks a value that may be one of several outcomes → Straight-through tests, No hidden effects. The breach usually sits in the unit's output type, where optional or loose shapes force the test to branch. Recipes: Assert to narrow; it.each over typed rows. Read ${SYMPTOM_PAGE}#branch-in-a-test`,
+  it("names several recipes when the symptom has them, and no page when it has none", () => {
+    const symptom = BRANCH_IN_A_TEST;
+
+    const line = mapSymptomToLine({ symptom, showPage: ({ target }) => target });
+
+    expect(line).toBe(
+      "branch-in-a-test: Branch in a test. May indicate: checks a value that may be one of several outcomes → Straight-through tests, No hidden effects. The breach usually sits in the unit's output type, where optional or loose shapes force the test to branch. Recipes: Assert to narrow; it.each over typed rows.",
     );
   });
 
@@ -329,34 +348,32 @@ describe("symptomLine", () => {
     const showPage = vi
       .fn<ShownPathOf>()
       .mockReturnValue("team-rules/rules/typescript/symptoms/claimed-type.md");
-    const line = symptomLine({
-      symptom: {
-        ...CLAIMED_TYPE,
-        sourceFile: "/repo/team-rules/rules/typescript/symptoms/claimed-type.md",
-      },
-      page: SYMPTOM_PAGE,
-      showPage,
-    });
+    const symptom = {
+      ...CLAIMED_TYPE,
+      sourceFile: "/repo/team-rules/rules/typescript/symptoms/claimed-type.md",
+    };
+
+    const line = mapSymptomToLine({ symptom, showPage });
 
     expect(showPage).toHaveBeenCalledWith({
       target: "/repo/team-rules/rules/typescript/symptoms/claimed-type.md",
     });
     expect(line).toBe(
-      `claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read team-rules/rules/typescript/symptoms/claimed-type.md`,
+      "claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read team-rules/rules/typescript/symptoms/claimed-type.md",
     );
   });
 });
 
 describe("symptomUnheldText", () => {
   it("names the symptom no catalogue holds", () => {
-    expect(
-      symptomUnheldText({
-        failure: {
-          kind: "symptom-unheld",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "console-output" },
-        },
-      }),
-    ).toBe(
+    const failure = {
+      kind: "symptom-unheld",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "console-output" },
+    } as const;
+
+    const text = symptomUnheldText({ failure });
+
+    expect(text).toBe(
       "console-output: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it",
     );
   });

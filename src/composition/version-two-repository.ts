@@ -8,8 +8,9 @@ import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import { argumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
+import type { InstallEntry } from "../infrastructure/node/modules/install-layout.ts";
 import type { ToolPorts } from "./tool-ports.ts";
-import type { VersionTwoPorts } from "./version-two-stages.ts";
+import type { VersionTwoLocations, VersionTwoPorts } from "./version-two-stages.ts";
 
 export type VersionTwoRepositoryPorts = VersionTwoPorts & Pick<ToolPorts, "stagesOver">;
 
@@ -23,10 +24,11 @@ export const repoRootOf = (request: {
     : resolved;
 };
 
-export const repositoryLocatedOf = (request: {
+export const createRepositoryLocated = (request: {
   readonly path: PathPort;
   readonly moduleUrl: string;
   readonly repo: string;
+  readonly entry: Exclude<InstallEntry, "runner">;
 }): Result<RepositoryLocated, LoadFailure> => {
   const repoRoot = repoRootOf(request);
   if (repoRoot.outcome === "failed") {
@@ -35,12 +37,21 @@ export const repositoryLocatedOf = (request: {
   const installRoot = mapEntryToInstallRoot({
     path: request.path,
     moduleUrl: request.moduleUrl,
-    entry: "command",
+    entry: request.entry,
   });
   return installRoot.outcome === "failed"
     ? installRoot
     : { outcome: "ok", value: { repoRoot: repoRoot.value, installRoot: installRoot.value } };
 };
+
+export const mapLocatedToLocations = (request: {
+  readonly located: RepositoryLocated;
+  readonly moduleUrl: string;
+}): VersionTwoLocations => ({
+  repoRoot: request.located.repoRoot,
+  installRoot: request.located.installRoot,
+  moduleExtension: moduleExtensionOf({ moduleUrl: request.moduleUrl }),
+});
 
 export const createRepositoryStages = (request: {
   readonly ports: VersionTwoRepositoryPorts;
@@ -49,11 +60,7 @@ export const createRepositoryStages = (request: {
 }): VersionTwoStages => ({
   ...request.ports.stagesOver({
     ports: request.ports,
-    locations: {
-      repoRoot: request.located.repoRoot,
-      installRoot: request.located.installRoot,
-      moduleExtension: moduleExtensionOf({ moduleUrl: request.moduleUrl }),
-    },
+    locations: mapLocatedToLocations(request),
   }),
   base: createBaseStage({ git: request.ports.gitCommit, repoRoot: request.located.repoRoot }),
 });

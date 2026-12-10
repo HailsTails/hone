@@ -14,10 +14,10 @@ import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
 import { catalogueContentFromFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 import { catalogueFileOf, type HeldBesideItems, type PlacedItem } from "./item-document.ts";
-import { itemFactsOf } from "./item-facts.ts";
-import { fileRoleOf, identityOf } from "./item-identity.ts";
+import type { ItemFacts } from "./item-facts.ts";
+import { type ItemFiles, mapPathsToItemFiles } from "./item-identity.ts";
 import { filesUnder } from "./item-listing.ts";
-import { itemTextOf } from "./item-text.ts";
+import { createPlacedItem, type FactsText } from "./placed-item.ts";
 
 type ItemFolder = {
   readonly fileText: FileTextPort;
@@ -27,7 +27,6 @@ type ItemFolder = {
   readonly ruleSet: RuleSetIdentity;
   readonly beside: HeldBesideItems;
   readonly inheritedRecordKinds: readonly RecordKind[];
-  readonly symptomPages: "index" | "individual";
 };
 
 type ItemRead = Result<PlacedItem, VersionTwoLoadFailure>;
@@ -41,44 +40,82 @@ const malformed = (request: {
   detail: request.detail,
 });
 
-const placedItemAt = (request: ItemFolder & { readonly file: string }): ItemRead => {
-  const path = request.path.join({ segments: [request.root, request.file] });
-  const identity = identityOf({ path: request.file });
-  if (identity.outcome === "failed") {
-    return { outcome: "failed", error: malformed({ path, detail: identity.error.refusal }) };
-  }
-  const text = request.fileText.read({ path });
-  if (text.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-unreadable", path, detail: text.error.detail },
-    };
-  }
-  const read = itemTextOf({ text: text.value });
-  if (read.outcome === "failed") {
-    return { outcome: "failed", error: malformed({ path, detail: read.error }) };
-  }
-  const facts = itemFactsOf({ kind: identity.value.kind, facts: read.value.facts });
-  return facts.outcome === "failed"
-    ? { outcome: "failed", error: malformed({ path, detail: facts.error }) }
-    : {
-        outcome: "ok",
-        value: {
-          name: identity.value.name,
-          sourceFile: path,
-          within: identity.value.within,
-          title: read.value.title,
-          item: facts.value,
-        },
-      };
+const readText = (request: {
+  readonly fileText: FileTextPort;
+  readonly path: string;
+}): Result<string, VersionTwoLoadFailure> => {
+  const text = request.fileText.read({ path: request.path });
+  return text.outcome === "failed"
+    ? {
+        outcome: "failed",
+        error: { kind: "file-unreadable", path: request.path, detail: text.error.detail },
+      }
+    : text;
 };
 
-const placedItemsOf = (
+const readFacts = (request: {
+  readonly fileText: FileTextPort;
+  readonly path: string;
+  readonly files: ItemFiles;
+}): Result<FactsText, VersionTwoLoadFailure> => {
+  if (request.files.factsFile === "absent") {
+    return { outcome: "ok", value: { file: "absent" } };
+  }
+  const text = readText(request);
+  return text.outcome === "failed"
+    ? text
+    : { outcome: "ok", value: { file: "present", text: text.value } };
+};
+
+const readPlacedItem = (request: ItemFolder & { readonly files: ItemFiles }): ItemRead => {
+  const join = (file: string): string => request.path.join({ segments: [request.root, file] });
+  const page = readText({ fileText: request.fileText, path: join(request.files.page) });
+  if (page.outcome === "failed") {
+    return page;
+  }
+  const facts = readFacts({
+    fileText: request.fileText,
+    path: join(request.files.facts),
+    files: request.files,
+  });
+  if (facts.outcome === "failed") {
+    return facts;
+  }
+  const prosedItem = createPlacedItem({
+    files: request.files,
+    page: page.value,
+    facts: facts.value,
+  });
+  if (prosedItem.outcome === "failed") {
+    const { error } = prosedItem;
+    return {
+      outcome: "failed",
+      error:
+        error.kind === "facts-in-page"
+          ? { kind: "item-facts-in-page", path: join(error.path) }
+          : malformed({ path: join(error.path), detail: error.refusal }),
+    };
+  }
+  return {
+    outcome: "ok",
+    value: { ...prosedItem.value.placed, sourceFile: join(request.files.page) },
+  };
+};
+
+const readPlacedItems = (
   request: ItemFolder & { readonly files: readonly string[] },
 ): Result<readonly PlacedItem[], VersionTwoLoadFailure> => {
-  const reads = request.files
-    .filter((file) => fileRoleOf({ path: file }) === "item")
-    .map((file) => placedItemAt({ ...request, file }));
+  const paired = mapPathsToItemFiles({ paths: request.files });
+  if (paired.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: malformed({
+        path: request.path.join({ segments: [request.root, paired.error.path] }),
+        detail: paired.error.refusal,
+      }),
+    };
+  }
+  const reads = paired.value.map((files) => readPlacedItem({ ...request, files }));
   const failure = reads.find((each) => each.outcome === "failed");
   return failure?.outcome === "failed"
     ? failure
@@ -95,7 +132,7 @@ const createSourceKey = (placed: PlacedItem): string =>
 
 const mapItemsToSourceFiles = (request: {
   readonly items: readonly PlacedItem[];
-  readonly kind: "symptom" | "check" | "recipe";
+  readonly kind: Exclude<ItemFacts["kind"], "record-kind">;
 }): ReadonlyMap<string, string> =>
   new Map(
     request.items
@@ -107,30 +144,41 @@ const mapItemsToSourceFiles = (request: {
       ),
   );
 
+const addSourceFile = <Item extends { readonly name: string }>(request: {
+  readonly item: Item;
+  readonly files: ReadonlyMap<string, string>;
+}): Item => {
+  const sourceFile = request.files.get(request.item.name);
+  return sourceFile === undefined ? request.item : { ...request.item, sourceFile };
+};
+
 const addSourceFiles = (request: {
   readonly content: CatalogueContent;
-  readonly symptomPages: ItemFolder["symptomPages"];
   readonly items: readonly PlacedItem[];
 }): CatalogueContent => {
-  const symptomFiles = mapItemsToSourceFiles({ items: request.items, kind: "symptom" });
-  const checkFiles = mapItemsToSourceFiles({ items: request.items, kind: "check" });
-  const symptoms =
-    request.symptomPages === "index"
-      ? request.content.symptoms
-      : request.content.symptoms.map((symptom) => {
-          const sourceFile = symptomFiles.get(symptom.name);
-          return sourceFile === undefined ? symptom : { ...symptom, sourceFile };
-        });
-  const recipeFiles = mapItemsToSourceFiles({ items: request.items, kind: "recipe" });
-  const recipes = request.content.recipes.map((recipe) => {
-    const sourceFile = recipeFiles.get(recipe.name);
-    return sourceFile === undefined ? recipe : { ...recipe, sourceFile };
-  });
-  const checks = request.content.checks.map((check) => ({
-    ...check,
-    page: checkFiles.get(checkAddressTextOf({ check })) ?? check.page,
-  }));
-  return { ...request.content, recipes, symptoms, checks };
+  const { content, items } = request;
+  const principleFiles = mapItemsToSourceFiles({ items, kind: "principle" });
+  const ruleFiles = mapItemsToSourceFiles({ items, kind: "rule" });
+  const caseFiles = mapItemsToSourceFiles({ items, kind: "case" });
+  const symptomFiles = mapItemsToSourceFiles({ items, kind: "symptom" });
+  const recipeFiles = mapItemsToSourceFiles({ items, kind: "recipe" });
+  const checkFiles = mapItemsToSourceFiles({ items, kind: "check" });
+  return {
+    ...content,
+    principles: content.principles.map((principle) =>
+      addSourceFile({ item: principle, files: principleFiles }),
+    ),
+    rules: content.rules.map((rule) => addSourceFile({ item: rule, files: ruleFiles })),
+    cases: content.cases.map((owing) => addSourceFile({ item: owing, files: caseFiles })),
+    symptoms: content.symptoms.map((symptom) =>
+      addSourceFile({ item: symptom, files: symptomFiles }),
+    ),
+    recipes: content.recipes.map((recipe) => addSourceFile({ item: recipe, files: recipeFiles })),
+    checks: content.checks.map((check) => ({
+      ...check,
+      page: checkFiles.get(checkAddressTextOf({ check })) ?? check.page,
+    })),
+  };
 };
 
 const holdingOf = (request: {
@@ -138,7 +186,6 @@ const holdingOf = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly beside: HeldBesideItems;
   readonly inheritedRecordKinds: readonly RecordKind[];
-  readonly symptomPages: ItemFolder["symptomPages"];
   readonly items: readonly PlacedItem[];
 }): Result<ContentHolding, VersionTwoLoadFailure> => {
   const file = catalogueFileOf({ items: request.items, beside: request.beside });
@@ -172,7 +219,7 @@ const readItemFolderCatalogue = (
       error: { kind: "file-unreadable", path: files.error.path, detail: files.error.detail },
     };
   }
-  const items = placedItemsOf({ ...request, files: files.value });
+  const items = readPlacedItems({ ...request, files: files.value });
   if (items.outcome === "failed") {
     return items;
   }

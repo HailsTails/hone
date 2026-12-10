@@ -8,7 +8,11 @@ import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
 import { checkAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
 import type { Check, Engine, Principle, Symptom } from "./symptom-catalogue.ts";
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const WALKER: Engine = { name: "walker" };
 
@@ -20,6 +24,7 @@ const LOOP_KEYWORD: Symptom = {
   mayIndicate: [
     {
       case: {
+        ruleSet: TOOL_RULE_SET,
         name: "makes-a-new-value-from-what-it-has",
         title: "Makes a new value from what it has",
         standing: "accepted",

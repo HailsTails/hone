@@ -1,4 +1,4 @@
-import { type Pointed, pointedNameOf, type SymptomAddress } from "./symptom-catalogue.ts";
+import { type Pointed, mapPointToName, type SymptomAddress } from "./symptom-catalogue.ts";
 
 export type Indicated = "indicated" | "not-indicated";
 
@@ -48,5 +48,5 @@ export const findRecipeFaults = (request: {
       kind: "recipe-not-indicated",
       symptom: request.symptom.name,
       recipe: name,
-      serves: serves.map((point) => pointedNameOf({ point })),
+      serves: serves.map((point) => mapPointToName({ point })),
     }));

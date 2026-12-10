@@ -77,18 +77,32 @@ const WALKER: Engine = { name: "walker" };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
-const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
+const TESTS_ARE_OURS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "tests-are-ours",
+  title: "Tests are ours",
+};
 
 const AT_A_BOUNDARY: Principle = {
+  ruleSet: TOOL_RULE_SET,
   name: "external-behaviour-sits-at-a-boundary",
   title: "External behaviour sits at a boundary",
 };
 
-const ONE_PLACE_DECIDES: Principle = { name: "one-place-decides", title: "One place decides" };
+const ONE_PLACE_DECIDES: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "one-place-decides",
+  title: "One place decides",
+};
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const PORTS_DECLARED_INSIDE: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "ports-declared-inside",
   title: "Ports declared inside",
   principle: AT_A_BOUNDARY,
@@ -96,6 +110,7 @@ const PORTS_DECLARED_INSIDE: Rule = {
 };
 
 const WRITTEN_OUT_ANSWERS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "written-out-answers",
   title: "Written-out answers",
   principle: TESTS_ARE_OURS,
@@ -103,6 +118,7 @@ const WRITTEN_OUT_ANSWERS: Rule = {
 };
 
 const DOER_OR_ORCHESTRATOR: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "doer-or-orchestrator",
   title: "Doer or orchestrator",
   principle: ONE_PLACE_DECIDES,
@@ -110,6 +126,7 @@ const DOER_OR_ORCHESTRATOR: Rule = {
 };
 
 const STRAIGHT_THROUGH_TESTS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "straight-through-tests",
   title: "Straight-through tests",
   principle: TESTS_ARE_OURS,
@@ -117,6 +134,7 @@ const STRAIGHT_THROUGH_TESTS: Rule = {
 };
 
 const DECLARED_NOT_ASSERTED: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "declared-not-asserted",
   title: "Declared, not asserted",
   principle: ONE_PLACE_DECIDES,
@@ -124,6 +142,7 @@ const DECLARED_NOT_ASSERTED: Rule = {
 };
 
 const NEEDS_THE_CURRENT_TIME: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "needs-the-current-time-a-random-value-a-new-id-or-an-outside-ordering",
   title: "Needs the current time, a random value, a new id or an outside ordering",
   standing: "accepted",
@@ -131,6 +150,7 @@ const NEEDS_THE_CURRENT_TIME: Case = {
 };
 
 const DOES_ONE_JOB: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "does-one-job",
   title: "Does one job",
   standing: "accepted",
@@ -138,6 +158,7 @@ const DOES_ONE_JOB: Case = {
 };
 
 const CHECKS_A_VALUE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "checks-a-value-that-may-be-one-of-several-outcomes",
   title: "Checks a value that may be one of several outcomes",
   standing: "accepted",
@@ -147,6 +168,7 @@ const CHECKS_A_VALUE: Case = {
 const OWED_DECLARED_NOT_ASSERTED: Pointed = { kind: "rule", rule: DECLARED_NOT_ASSERTED };
 
 const GIVES_A_VALUE_ITS_TYPE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "gives-a-value-its-type",
   title: "Gives a value its type",
   standing: "accepted",
@@ -194,6 +216,7 @@ const AUTHORISED_LOCATION_KIND: AuthorisedLocationKind = {
 const DATE_USED_DIRECTLY: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "date-used-directly",
+  sourceFile: "/install/rules/typescript/symptoms/date-used-directly.md",
   title: "Date used directly",
   seen: "Any use of `Date` outside the places that handle dates.",
   mayIndicate: [
@@ -221,6 +244,7 @@ const DATE_USED_DIRECTLY: Symptom = {
 const BRANCH_IN_A_TEST: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "branch-in-a-test",
+  sourceFile: "/install/rules/typescript/symptoms/branch-in-a-test.md",
   title: "Branch in a test",
   seen: "`if` in a test file.",
   mayIndicate: [
@@ -241,6 +265,7 @@ const BRANCH_IN_A_TEST: Symptom = {
 const CLAIMED_TYPE: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "claimed-type",
+  sourceFile: "/install/rules/typescript/symptoms/claimed-type.md",
   title: "Claimed type",
   seen: "A cast.",
   mayIndicate: [
@@ -455,9 +480,9 @@ const createStubStages = (request: Partial<RepositoryStages>): RepositoryStages 
 });
 
 const FAILING_REPORT = `findings (1)
-claimed-type#cast-expressions eslint src/a.ts:4:9 body as Event symptom: claimed-type (../install/rules/typescript/symptoms.md#claimed-type) may indicate: declared-not-asserted
+claimed-type#cast-expressions eslint src/a.ts:4:9 body as Event symptom: claimed-type (../install/rules/typescript/symptoms/claimed-type.md) may indicate: declared-not-asserted correct uses: authorised-location (a schema proves the type)
 symptoms (1)
-claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read ../install/rules/typescript/symptoms.md#claimed-type
+claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read ../install/rules/typescript/symptoms/claimed-type.md
 findings for claimed-type#cast-expressions: 1
 verdict: fail
 `;
@@ -1150,7 +1175,7 @@ const EMPTY_RUN_REPORT: RunReport = {
 };
 
 describe("mapCheckRunToReportRequest", () => {
-  it("hands the printed report the run's report, catalogue, content and output, the check's commands and the symptom page shown from the repository", () => {
+  it("hands the printed report the run's report, catalogue, content and output, the check's commands and a page formatter relative to the repository", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1191,16 +1216,15 @@ describe("mapCheckRunToReportRequest", () => {
         },
       },
     });
-    const shownSymptomPage = showPage({ target: report.symptomPage });
+    const shownPage = showPage({ target: "/install/rules/typescript/symptoms/rebinding.md" });
 
-    expect({ ...report, shownSymptomPage }).toEqual({
+    expect({ ...report, shownPage }).toEqual({
       report: EMPTY_RUN_REPORT,
       base: { measured: "no", base: { state: "not-given" } },
       catalogue: REPORT_CATALOGUE,
       content,
       output: "counts",
-      symptomPage: "/install/rules/typescript/symptoms.md",
-      shownSymptomPage: "../install/rules/typescript/symptoms.md",
+      shownPage: "../install/rules/typescript/symptoms/rebinding.md",
       projectCommand: "npm exec --no -- hone project --repo .",
       pruneCommand: "npm exec --no -- hone prune-debt --repo .",
     });

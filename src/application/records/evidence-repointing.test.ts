@@ -54,14 +54,16 @@ const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-ty
 const OWES: Pointed = {
   kind: "rule",
   rule: {
+    ruleSet: TOOL_RULE_SET,
     name: "declared-not-asserted",
     title: "Declared, not asserted",
-    principle: { name: "one-place-decides", title: "One place decides" },
+    principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides", title: "One place decides" },
     standing: "accepted",
   },
 };
 
 const GIVES_A_VALUE_ITS_TYPE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "gives-a-value-its-type",
   title: "Gives a value its type",
   standing: "accepted",

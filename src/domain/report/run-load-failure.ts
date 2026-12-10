@@ -25,6 +25,7 @@ type KeptKind =
   | "unknown-rule-set"
   | "rule-set-invalid"
   | "rule-set-not-upgraded"
+  | "item-facts-in-page"
   | "rule-set-half-upgraded"
   | "mechanism-not-allowed"
   | "piece-missing"
@@ -106,6 +107,7 @@ export const createRunLoadFailure = (request: {
     case "unknown-rule-set":
     case "rule-set-invalid":
     case "rule-set-not-upgraded":
+    case "item-facts-in-page":
     case "rule-set-half-upgraded":
     case "mechanism-not-allowed":
     case "piece-missing":

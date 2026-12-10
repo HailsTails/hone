@@ -6,7 +6,7 @@ import type { VersionOneCommandRequest } from "../../src/application/ports/versi
 import {
   INSTALLED_PORTS,
   runToolCommand,
-  toolSubcommandsOf,
+  createToolSubcommands,
 } from "../../src/composition/run-tool-command.ts";
 import { runnerEnginesOver } from "../../src/composition/runner-engines.ts";
 import type { ToolPorts } from "../../src/composition/tool-ports.ts";
@@ -180,7 +180,8 @@ const CLAUSE_WIDE_DEBT =
 const CHECKED_CLAUSE_WIDE =
   "answered (3)\noutside-import-past-a-boundary#import-or-require walker src/held.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by debt\noutside-import-past-a-boundary#import-or-require walker src/ids.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by authorised-location for uuid carried\noutside-import-past-a-boundary#import-or-require walker src/wide.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by debt\nassessment (1)\nforfeiture later-change: 2 debt records not checked for forfeiture in this run, because the base revision holds no hone.config.json; a later change whose base holds it checks them\ncarried (1)\nhone-records/authorised-locations/outside-import-past-a-boundary.json records[0] established lacks case, owes, whyChain\nverdict: pass (partial assessment)\n";
 
-const NOTHING_TO_UPGRADE = "no version 1 files; nothing to upgrade\n";
+const NOTHING_TO_UPGRADE =
+  "nothing to upgrade: the settings and rule sets already hold this version's format\n";
 
 const runRepoSubcommand = async (request: {
   readonly repo: string;
@@ -206,7 +207,7 @@ const runRepoSubcommand = async (request: {
     shownPathOfRepository,
     moduleUrl: ENTRY_URL,
   };
-  const subcommands = toolSubcommandsOf({ ...request.ports, ...command });
+  const subcommands = createToolSubcommands({ ...request.ports, ...command });
   await subcommands[request.subcommand]({ ...command, remedyInvocation: "installed-hone" });
   return {
     writes: vi.mocked(processPort.writeOut).mock.calls,

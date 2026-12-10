@@ -1,13 +1,5 @@
 # No leak across a boundary
 
-```json
-{
-  "lenses": [
-    "zod-boundary"
-  ]
-}
-```
-
 - **Must hold:** Data and failures cross a boundary only through an adapter that maps between their outside form and a type of our own.
 - **Protects:** A sender's change of shape stops at the adapter.
 - **Reason to change:** The shape of the data we receive changes.

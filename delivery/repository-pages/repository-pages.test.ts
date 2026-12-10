@@ -1,0 +1,83 @@
+import { assert, describe, expect, it, vi } from "vitest";
+
+import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
+import type { GitPort } from "../../src/application/ports/git-port.ts";
+import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
+import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
+import { readRepositoryPages } from "./repository-pages.ts";
+
+const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
+
+describe("readRepositoryPages", () => {
+  it("reads the text of each page Git tracks and lists every tracked path", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const trackedPaths = vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
+      outcome: "ok",
+      value: [repoPathOf("README.md"), repoPathOf("src/hone.ts")],
+    });
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: "[entry](src/hone.ts)" });
+
+    const pages = readRepositoryPages({
+      repoRoot: repoRoot.value,
+      git: { trackedPaths },
+      fileText: { read },
+      path: PATH,
+    });
+
+    expect(pages).toEqual({
+      outcome: "ok",
+      value: {
+        pages: [{ path: "README.md", text: "[entry](src/hone.ts)" }],
+        paths: ["README.md", "src/hone.ts"],
+      },
+    });
+    expect(read.mock.calls).toEqual([[{ path: "/repo/README.md" }]]);
+  });
+
+  it("names the page it could not read", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const trackedPaths = vi
+      .fn<GitPort["trackedPaths"]>()
+      .mockReturnValue({ outcome: "ok", value: [repoPathOf("README.md")] });
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "unreadable", path: "/repo/README.md", detail: "EACCES" },
+    });
+
+    const pages = readRepositoryPages({
+      repoRoot: repoRoot.value,
+      git: { trackedPaths },
+      fileText: { read },
+      path: PATH,
+    });
+
+    expect(pages).toEqual({ outcome: "failed", error: "README.md: EACCES" });
+  });
+
+  it("names the Git command that failed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const trackedPaths = vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "git-failed", command: "git ls-files -z", detail: "not a git repository" },
+    });
+    const read = vi.fn<FileTextPort["read"]>();
+
+    const pages = readRepositoryPages({
+      repoRoot: repoRoot.value,
+      git: { trackedPaths },
+      fileText: { read },
+      path: PATH,
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: "git ls-files -z: not a git repository",
+    });
+  });
+});

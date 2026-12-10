@@ -1,11 +1,5 @@
 # loop-statement
 
-```json
-{
-  "settingsTracedTo": "none."
-}
-```
-
 `for...of`, `for await`, counted `for` and `while` loops.
 
 ## Flags

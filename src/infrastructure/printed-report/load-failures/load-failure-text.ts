@@ -63,6 +63,7 @@ const LOAD_FAILURE_FIELDS: LoadFailureFields = {
   "records-unsplittable": mapPathAndDetailToFields,
   "rule-set-invalid": mapPathAndDetailToFields,
   "rule-set-not-upgraded": ({ failure }) => [failure.path],
+  "item-facts-in-page": ({ failure }) => [failure.path],
   "rule-set-half-upgraded": ({ failure }) => [failure.path, ...failure.files],
   "records-in-both-layouts": ({ failure }) => [
     failure.path,

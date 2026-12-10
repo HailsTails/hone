@@ -4,11 +4,12 @@ import {
   REPORT_OUTPUTS,
   VERSION_TWO_REPORT_OUTPUTS,
 } from "../../../domain/settings/report-output.ts";
-import { argumentProblemText } from "./argument-problem.ts";
+import { type ArgumentProblem, argumentProblemText } from "./argument-problem.ts";
 import {
   parseAuthoriseArguments,
   parseCheckArguments,
   parseInvocation,
+  parseExplainArguments,
   parseProjectArguments,
   parsePruneDebtArguments,
   parseRecordDebtArguments,
@@ -18,7 +19,9 @@ import {
 import {
   ADOPTION_BASE_REVISION_OPTION,
   FORFEITURE_OPTION,
+  JSON_OPTION,
   LEAVE_OPTION,
+  NAME_OPTION,
   REPO_OPTION,
   REPOINT_OPTION,
   REPORT_OUTPUT_OPTION,
@@ -269,6 +272,46 @@ describe("parseProjectArguments", () => {
     },
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseProjectArguments({ arguments: given });
+
+    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
+  });
+});
+
+describe("parseExplainArguments", () => {
+  it.each([
+    {
+      given: ["--repo", "/work/repo", "--name", "date-used-directly#clock-sources"],
+      expected: { repo: "/work/repo", name: "date-used-directly#clock-sources", printed: "lines" },
+    },
+    {
+      given: ["--json", "--repo", "/work/repo", "--name", "acme/does-one-job"],
+      expected: { repo: "/work/repo", name: "acme/does-one-job", printed: "json" },
+    },
+  ])("reads --repo, --name and whether --json is given from $given", ({ given, expected }) => {
+    const parsed = parseExplainArguments({ arguments: given });
+
+    expect(parsed).toEqual({ outcome: "ok", value: expected });
+  });
+
+  it.each<{ readonly given: readonly string[]; readonly problem: ArgumentProblem }>([
+    {
+      given: ["--name", "date-used-directly"],
+      problem: { kind: "option-required", subcommand: "explain", option: REPO_OPTION },
+    },
+    {
+      given: ["--repo", "/work/repo"],
+      problem: { kind: "option-required", subcommand: "explain", option: NAME_OPTION },
+    },
+    {
+      given: ["--repo", "/work/repo", "--name", "a", "--json", "--json"],
+      problem: { kind: "option-repeated", option: JSON_OPTION },
+    },
+    {
+      given: ["--repo", "/work/repo", "date-used-directly"],
+      problem: { kind: "argument-unexpected", subcommand: "explain", given: "date-used-directly" },
+    },
+  ])("is arguments-invalid for $given", ({ given, problem }) => {
+    const parsed = parseExplainArguments({ arguments: given });
 
     expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
   });

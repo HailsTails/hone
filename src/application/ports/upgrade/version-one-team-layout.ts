@@ -80,7 +80,12 @@ export type VersionOneTeamLayout = {
   readonly versionOneFiles: readonly RepoPath[];
 };
 
-export type ItemTextOf = (request: { readonly title: string; readonly facts: unknown }) => string;
+export type ItemFileText = { readonly extension: string; readonly text: string };
+
+export type CreateItemFileTexts = (request: {
+  readonly title: string;
+  readonly facts: unknown;
+}) => readonly ItemFileText[];
 
 export type TeamRuleSetsRequest = {
   readonly selection: ConsumerSelectionFile;

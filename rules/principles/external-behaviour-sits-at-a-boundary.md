@@ -1,9 +1,5 @@
 # External behaviour sits at a boundary
 
-```json
-{}
-```
-
 - **Must hold:** Business logic calls only other business logic, ports passed in to it, and operations that depend on nothing but their arguments and change nothing.
 - **Protects:** A change in a service, a runtime, a clock or a protocol never edits business logic.
 - **Reason to change:** The thing we call changes its behaviour.

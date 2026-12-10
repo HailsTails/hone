@@ -1,0 +1,23 @@
+{
+  "serves": [
+    {
+      "rule": "arrange-act-assert-apart"
+    }
+  ],
+  "standing": "accepted",
+  "reason": {
+    "text": "Helen, 24 Nov: arranging, acting and asserting in one line is \"nigh unreadable\".",
+    "standing": "accepted"
+  },
+  "examples": [
+    {
+      "anchor": "a-call-passed-to-expect",
+      "answers": [
+        {
+          "check": "call-inside-an-assertion#test-body",
+          "form": "a-call-passed-to-expect"
+        }
+      ]
+    }
+  ]
+}

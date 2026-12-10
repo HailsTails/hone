@@ -273,4 +273,19 @@ describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade"
       "this rule set is in the version 1 layout; run hone upgrade, which rewrites it for this version, and commit what it writes",
     ]);
   });
+
+  it("says an item whose facts sit in its page needs the upgrade", () => {
+    const failure: SharedLoadFailure = {
+      kind: "item-facts-in-page",
+      path: "/work/shop/rules/typescript/symptoms/a.md",
+    };
+
+    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: undefined });
+
+    expect(worded).toEqual([
+      "item-facts-in-page",
+      "/work/shop/rules/typescript/symptoms/a.md:",
+      "this item holds its facts in a fenced json block, the layout before 3.0; run hone upgrade, which moves them into a .json file beside the page, and commit what it writes",
+    ]);
+  });
 });

@@ -1,11 +1,5 @@
 # directive-pointers
 
-```json
-{
-  "settingsTracedTo": "reference form \"need a digit\": **nothing**."
-}
-```
-
 TODOs, linter directives and `@ts-expect-error` without a tracker.
 
 ## Flags

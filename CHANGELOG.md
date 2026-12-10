@@ -2,49 +2,7 @@
 
 Every release of Hone, newest first. `pnpm run release-pull-request` writes each new section from the commits merged to `main` since the previous release tag, whose subjects are the squash-merged pull request titles; README.md's Compatibility section says what each kind of release may change. The sections below were written by hand from the merged pull requests when the changelog started.
 
-## 3.0.0-pre.3
-
-### Features
-
-- cover Jest mocks in existing check editions (#1129)
-- write the projection's rule block once at the repository root and import it from every slice; run hone project and commit the result (#1133)
-
-### Fixes
-
-- name a walker piece's old contract member even beside its new one (#1132)
-- count each inline exception debt holds under no-new-findings, so a touched file passes without paying it (#1137)
-- baseline a change that replaces a file-wide directive with line-scoped ones under no-new-findings (#1138)
-- say record-debt writes a replaced file-wide directive's count, and prove prune-debt raises it (#1142)
-- write a debt record's held inline exceptions, and raise its count by them only once, while it has no held (#1144)
-
-### Other changes
-
-- clarify when record-debt writes on changed files (#1128)
-
-## 3.0.0-pre.2
-
-### Features
-
-- authorised-location evidence names what it means, not a line (#1125)
-
-### Fixes
-
-- compare a hone.config.json change under no-new-findings like any other change (#1112)
-- compare team rule set checks under no-new-findings like Hone's own (#1113)
-- judge whole-symptom debt under no-new-findings only where it must be a ceiling, and replace it with counted debt per check (#1114)
-- record-debt names each check that grew past its landing total under no-new-findings (#1115)
-- name the installed version, not version 2, in the upgrade's output (#1118)
-- name every walker piece on version 2 contract names in one run (#1116)
-- print portable prune-debt remedies (#1107)
-- count measured findings on carried debt (#1108)
-
-### Other changes
-
-- say what Hone aims for and does not aim for in contributions (#1075)
-- give the pre-push hook line for no-new-findings and say touched debt is held to its count (#1111)
-- say a walker check's load failure names walker, not audit, in 3.0 (#1119)
-
-## 3.0.0-pre.1
+## 3.0.0
 
 ### Breaking changes
 
@@ -57,6 +15,9 @@ Every release of Hone, newest first. `pnpm run release-pull-request` writes each
 - name Hone's five published walker and testing helpers with plain verbs (`folderScope` is now `mapFileToFolderScope` and `editionReaches` is now `mapEditionToReach` in `@hailstails/hone/walker`; `repoPathOf` is now `createRepoPath`, `checkUnderTestOf` is now `readCheckUnderTest` and `checkConformanceOf` is now `runCheckConformance` in `@hailstails/hone/testing`) (#1056)
 - name the walker contract's members with plain verbs (#1064)
 - a walker check's load failure names the engine `walker`, where version 2 named it `audit` (#679)
+- a finding line, the symptoms section and hone explain name each symptom's own page (#1165)
+- a team rule set's own principles, rules and cases resolve by name, owned by their rule set (#1168)
+- keep each rule item's facts in its own JSON file beside its page (#1158)
 
 ### Features
 
@@ -82,6 +43,13 @@ Every release of Hone, newest first. `pnpm run release-pull-request` writes each
 - an inner layer importing an outer one is found (#1039)
 - the speed baseline measures from a given baseline, with each side writing its own records (#1040)
 - checks on authored code leave generated files to their outside party (#1046)
+- authorised-location evidence names what it means, not a line (#1125)
+- cover Jest mocks in existing check editions (#1129)
+- write the projection's rule block once at the repository root and import it from every slice; run hone project and commit the result (#1133)
+- a finding line names its symptom's correct uses (#1155)
+- rule-set exports readRuleChains, the chain for a check, symptom, rule, case or principle (#1157)
+- hone explain prints the chain of a check address, symptom, rule, case or principle (#1161)
+- upgrade a team rule set's item facts into JSON files (#1166)
 
 ### Fixes
 
@@ -100,6 +68,21 @@ Every release of Hone, newest first. `pnpm run release-pull-request` writes each
 - keep JSX prose out of the Walker code view (#1024)
 - refuse published queries of dropped declaration values (#1053)
 - report one untracked TODO per line (#1063)
+- compare a hone.config.json change under no-new-findings like any other change (#1112)
+- compare team rule set checks under no-new-findings like Hone's own (#1113)
+- judge whole-symptom debt under no-new-findings only where it must be a ceiling, and replace it with counted debt per check (#1114)
+- record-debt names each check that grew past its landing total under no-new-findings (#1115)
+- name the installed version, not version 2, in the upgrade's output (#1118)
+- name every walker piece on version 2 contract names in one run (#1116)
+- print portable prune-debt remedies (#1107)
+- count measured findings on carried debt (#1108)
+- name a walker piece's old contract member even beside its new one (#1132)
+- count each inline exception debt holds under no-new-findings, so a touched file passes without paying it (#1137)
+- baseline a change that replaces a file-wide directive with line-scoped ones under no-new-findings (#1138)
+- say record-debt writes a replaced file-wide directive's count, and prove prune-debt raises it (#1142)
+- write a debt record's held inline exceptions, and raise its count by them only once, while it has no held (#1144)
+- repository pages link only what the repository holds, and rules name no recipe (#1156)
+- let release-pull-request promote a pre-release with nothing merged since it (#1179)
 
 ### Other changes
 
@@ -204,6 +187,12 @@ Every release of Hone, newest first. `pnpm run release-pull-request` writes each
 - record the applied agent definitions (#1048)
 - show teams how to ban packages with Hone (#1052)
 - choose no speed baseline when no release holds the sample settings (#1069)
+- say what Hone aims for and does not aim for in contributions (#1075)
+- give the pre-push hook line for no-new-findings and say touched debt is held to its count (#1111)
+- say a walker check's load failure names walker, not audit, in 3.0 (#1119)
+- clarify when record-debt writes on changed files (#1128)
+- regenerate ESLint projections when upgrading to v3 (#1154)
+- use a drive-qualified root for Oxlint runner findings (#1171)
 
 ## 2.3.0
 

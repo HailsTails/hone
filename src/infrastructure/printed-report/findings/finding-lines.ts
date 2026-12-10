@@ -18,6 +18,7 @@ import {
 import { mapSpecificsToReported } from "../../../domain/language-layer/specifics.ts";
 import {
   type Check,
+  type CorrectUse,
   mapPointsToNames,
   type SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -27,11 +28,12 @@ import type {
 } from "../../../domain/records/answering/answering.ts";
 import type { CheckEdition } from "../../../domain/report/run-report.ts";
 import type { Result } from "../../../domain/result.ts";
+import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
 import { scriptOptionAdviceOf } from "../records/script-option-advice.ts";
-import { symptomSourceOf } from "../symptoms/symptom-lines.ts";
+import { mapSymptomToPage } from "../symptoms/symptom-lines.ts";
 
 type CatalogueRequest = { readonly catalogue: SymptomCatalogue };
 
@@ -47,26 +49,34 @@ const locatedText = (request: {
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
 
 export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe"> &
-  CheckEngines<HeldCheck<"name" | "sourceFile" | "mayIndicate">>;
+  CheckEngines<HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">>;
 
-const symptomNote = (request: {
-  readonly site: CheckSite<HeldCheck<"name" | "sourceFile" | "mayIndicate">>;
-  readonly symptomPage: string;
+const mapCorrectUseToText = (request: { readonly use: CorrectUse }): string => {
+  const { kind, situation, at } = request.use;
+  return at === undefined ? `${kind.name} (${situation})` : `${kind.name} (${situation}) ${at}`;
+};
+
+const mapCorrectUsesToText = (request: { readonly correctUses: readonly CorrectUse[] }): string =>
+  request.correctUses.length === 0
+    ? ""
+    : ` correct uses: ${request.correctUses.map((use) => mapCorrectUseToText({ use })).join("; ")}`;
+
+const mapSiteToSymptomNote = (request: {
+  readonly site: CheckSite<
+    HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">
+  >;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
 }): string => {
   if (request.site.sited !== "check") return "";
   const { check } = request.site;
   const symptom = check.heldSymptom;
-  const source = symptomSourceOf({
-    symptom,
-    page: request.symptomPage,
-    showPage: request.showPage,
-  });
+  const page = mapSymptomToPage({ symptom, showPage: request.showPage });
+  const source = page === undefined ? "" : ` (${page})`;
   const indicated = mapPointsToNames({
     points: symptom.mayIndicate.flatMap(({ points }) => points),
   }).join(", ");
-  return ` symptom: ${symptom.name} (${source}) may indicate: ${indicated}`;
+  return ` symptom: ${ownedNameText(symptom)}${source} may indicate: ${indicated}${mapCorrectUsesToText({ correctUses: symptom.correctUses })}`;
 };
 
 const RECIPE_PAGE_EXTENSION = ".md";
@@ -111,9 +121,8 @@ const fixNote = (request: {
   return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ content, examples, showPage: request.showPage })}`;
 };
 
-export const findingLine = (request: {
+export const mapFindingToLine = (request: {
   readonly finding: CheckFinding;
-  readonly symptomPage: string;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
 }): string => {
@@ -121,7 +130,7 @@ export const findingLine = (request: {
     finding: request.finding,
     engines: request.content,
   });
-  return `${locatedText({ site, finding: request.finding })}${symptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
+  return `${locatedText({ site, finding: request.finding })}${mapSiteToSymptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
 };
 
 export const answeredLine = (request: {

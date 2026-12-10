@@ -28,6 +28,7 @@ const CLAIMED_TYPE: Symptom = {
   mayIndicate: [
     {
       case: {
+        ruleSet: TOOL_RULE_SET,
         name: "gives-a-value-its-type",
         title: "Gives a value its type",
         standing: "accepted",
@@ -35,9 +36,14 @@ const CLAIMED_TYPE: Symptom = {
           {
             kind: "rule",
             rule: {
+              ruleSet: TOOL_RULE_SET,
               name: "declared-not-asserted",
               title: "Declared, not asserted",
-              principle: { name: "one-place-decides", title: "One place decides" },
+              principle: {
+                ruleSet: TOOL_RULE_SET,
+                name: "one-place-decides",
+                title: "One place decides",
+              },
               standing: "accepted",
             },
           },
@@ -48,9 +54,14 @@ const CLAIMED_TYPE: Symptom = {
         {
           kind: "rule",
           rule: {
+            ruleSet: TOOL_RULE_SET,
             name: "declared-not-asserted",
             title: "Declared, not asserted",
-            principle: { name: "one-place-decides", title: "One place decides" },
+            principle: {
+              ruleSet: TOOL_RULE_SET,
+              name: "one-place-decides",
+              title: "One place decides",
+            },
             standing: "accepted",
           },
         },

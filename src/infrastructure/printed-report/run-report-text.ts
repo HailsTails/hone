@@ -17,7 +17,7 @@ import {
   answeredLine,
   checkLine,
   editionLine,
-  findingLine,
+  mapFindingToLine,
   heldLine,
   type NotedContent,
   notRunLine,
@@ -42,13 +42,12 @@ import {
   unmeasuredLine,
 } from "./run-state-lines.ts";
 import { mapStaleExcludeToLine } from "./settings/exclude-lines.ts";
-import { symptomLine } from "./symptoms/symptom-lines.ts";
+import { mapSymptomToLine } from "./symptoms/symptom-lines.ts";
 
 export type RunReportRequest = PruneCommand & {
   readonly report: RunReport;
   readonly catalogue: SymptomCatalogue;
   readonly content: NotedContent;
-  readonly symptomPage: string;
   readonly showPage: ShownPathOf;
   readonly projectCommand: string;
   readonly output: VersionTwoReportOutput;
@@ -67,10 +66,9 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   editions: (request) => request.report.editions.map((reading) => editionLine({ reading })),
   findings: (request) =>
     request.report.findings.map((finding) =>
-      findingLine({
+      mapFindingToLine({
         content: request.content,
         finding,
-        symptomPage: request.symptomPage,
         showPage: request.showPage,
       }),
     ),
@@ -139,7 +137,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   carried: (request) => request.report.carried.map((listing) => carriedLine({ listing })),
   symptoms: (request) =>
     request.report.symptoms.map((symptom) =>
-      symptomLine({ symptom, page: request.symptomPage, showPage: request.showPage }),
+      mapSymptomToLine({ symptom, showPage: request.showPage }),
     ),
 };
 

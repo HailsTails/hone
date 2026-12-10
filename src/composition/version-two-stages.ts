@@ -66,8 +66,18 @@ export type RepositoryStages = Omit<VersionTwoStages, "base">;
 
 export type StagesOver = (request: StagesRequest) => RepositoryStages;
 
-const settingsStage = (
-  request: StagesRequest & { readonly catalogue: SymptomCatalogue },
+export type CataloguePorts = Pick<
+  VersionTwoPorts,
+  "fileText" | "path" | "directory" | "settingsSourcesOf"
+>;
+
+type CatalogueStagesRequest = {
+  readonly ports: CataloguePorts;
+  readonly locations: VersionTwoLocations;
+};
+
+const readSettingsStage = (
+  request: CatalogueStagesRequest & { readonly catalogue: SymptomCatalogue },
 ): Result<NamedSettingsReading, RunLoadFailure> => {
   const { fileText, path } = request.ports;
   const { repoRoot, installRoot, moduleExtension } = request.locations;
@@ -164,7 +174,9 @@ const runtimeOutcome = <Value>(request: {
         error: createRunFailure({ source: request.outcome.error }),
       };
 
-export const createVersionTwoStages = (request: StagesRequest): RepositoryStages => ({
+export const createCatalogueStages = (
+  request: CatalogueStagesRequest,
+): Pick<VersionTwoStages, "catalogue" | "settings"> => ({
   catalogue: () =>
     toolCatalogueOf({
       fileText: request.ports.fileText,
@@ -172,7 +184,11 @@ export const createVersionTwoStages = (request: StagesRequest): RepositoryStages
       installRoot: request.locations.installRoot,
       boundCatalogueOf: createBoundCatalogueOf({ directory: request.ports.directory }),
     }),
-  settings: (stage) => settingsStage({ ...request, ...stage }),
+  settings: (stage) => readSettingsStage({ ...request, ...stage }),
+});
+
+export const createVersionTwoStages = (request: StagesRequest): RepositoryStages => ({
+  ...createCatalogueStages(request),
   reads: createReadsStage({
     git: request.ports.git,
     directives: createLandingDirectivesPort({

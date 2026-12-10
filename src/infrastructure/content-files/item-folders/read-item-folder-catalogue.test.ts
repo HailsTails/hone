@@ -37,27 +37,40 @@ const NOTHING_BESIDE: HeldBesideItems = {
   formatsOfToday: {},
 };
 
-const DOES_ONE_JOB =
-  '# Does one job\n\n```json\n{ "standing": "accepted", "owes": [{ "rule": "written-out-answers" }] }\n```\n';
+const DOES_ONE_JOB_PAGE = "# Does one job\n";
 
-const TESTS_ARE_OURS =
-  "# Tests are ours\n\n```json\n{}\n```\n\nWhy tests are ours, which the tool never reads.\n";
+const DOES_ONE_JOB_FACTS =
+  '{ "standing": "accepted", "owes": [{ "rule": "written-out-answers" }] }';
 
-const AUTHORISED_LOCATION =
-  '# Authorised location\n\n```json\n{ "phrase": "an authorised location" }\n```\n';
+const TESTS_ARE_OURS_PAGE = "# Tests are ours\n\nWhy tests are ours, which the tool never reads.\n";
 
-const DEBT = '# Debt\n\n```json\n{ "phrase": "debt" }\n```\n';
+const TESTS_ARE_OURS_FACTS = "{}";
 
-const WRITTEN_OUT_ANSWERS =
-  '# Written-out answers\n\n```json\n{ "principle": "tests-are-ours", "standing": "accepted" }\n```\n';
+const AUTHORISED_LOCATION_PAGE = "# Authorised location\n";
 
-const WORLD_VALUES =
-  '# World values through a port\n\n```json\n{ "serves": [{ "rule": "written-out-answers" }], "standing": "accepted", "reason": { "text": "the world is passed in", "standing": "accepted" } }\n```\n';
+const AUTHORISED_LOCATION_FACTS = '{ "phrase": "an authorised location" }';
 
-const DATE_USED_DIRECTLY =
-  '# Date used directly\n\n```json\n{ "group": "The outside world reached directly", "seen": "Any use of Date.", "mayIndicate": [{ "case": "does-one-job", "points": [{ "rule": "written-out-answers" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": ["world-values-through-a-port"], "correctUses": [{ "situation": "correct use", "kind": "debt" }] }\n```\n';
+const DEBT_PAGE = "# Debt\n";
 
-const CLOCK_SOURCES_CHECK = "# Clock sources\n\n```json\n{}\n```\n";
+const DEBT_FACTS = '{ "phrase": "debt" }';
+
+const WRITTEN_OUT_ANSWERS_PAGE = "# Written-out answers\n";
+
+const WRITTEN_OUT_ANSWERS_FACTS = '{ "principle": "tests-are-ours", "standing": "accepted" }';
+
+const WORLD_VALUES_PAGE = "# World values through a port\n";
+
+const WORLD_VALUES_FACTS =
+  '{ "serves": [{ "rule": "written-out-answers" }], "standing": "accepted", "reason": { "text": "the world is passed in", "standing": "accepted" } }';
+
+const DATE_USED_DIRECTLY_PAGE = "# Date used directly\n";
+
+const DATE_USED_DIRECTLY_FACTS =
+  '{ "group": "The outside world reached directly", "seen": "Any use of Date.", "mayIndicate": [{ "case": "does-one-job", "points": [{ "rule": "written-out-answers" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": ["world-values-through-a-port"], "correctUses": [{ "situation": "correct use", "kind": "debt" }] }';
+
+const CLOCK_SOURCES_CHECK_PAGE = "# Clock sources\n";
+
+const CLOCK_SOURCES_CHECK_FACTS = "{}";
 
 const fileTextReading = (read: FileTextPort["read"]): FileTextPort => ({
   read,
@@ -78,16 +91,36 @@ const FULL_LISTING = vi
       { name: "typescript", kind: "directory" },
     ],
   })
-  .mockReturnValueOnce({ outcome: "ok", value: [{ name: "does-one-job.md", kind: "file" }] })
-  .mockReturnValueOnce({ outcome: "ok", value: [{ name: "tests-are-ours.md", kind: "file" }] })
   .mockReturnValueOnce({
     outcome: "ok",
     value: [
+      { name: "does-one-job.json", kind: "file" },
+      { name: "does-one-job.md", kind: "file" },
+    ],
+  })
+  .mockReturnValueOnce({
+    outcome: "ok",
+    value: [
+      { name: "tests-are-ours.json", kind: "file" },
+      { name: "tests-are-ours.md", kind: "file" },
+    ],
+  })
+  .mockReturnValueOnce({
+    outcome: "ok",
+    value: [
+      { name: "authorised-location.json", kind: "file" },
       { name: "authorised-location.md", kind: "file" },
+      { name: "debt.json", kind: "file" },
       { name: "debt.md", kind: "file" },
     ],
   })
-  .mockReturnValueOnce({ outcome: "ok", value: [{ name: "written-out-answers.md", kind: "file" }] })
+  .mockReturnValueOnce({
+    outcome: "ok",
+    value: [
+      { name: "written-out-answers.json", kind: "file" },
+      { name: "written-out-answers.md", kind: "file" },
+    ],
+  })
   .mockReturnValueOnce({
     outcome: "ok",
     value: [
@@ -98,28 +131,47 @@ const FULL_LISTING = vi
   })
   .mockReturnValueOnce({
     outcome: "ok",
-    value: [{ name: "world-values-through-a-port.md", kind: "file" }],
+    value: [
+      { name: "world-values-through-a-port.json", kind: "file" },
+      { name: "world-values-through-a-port.md", kind: "file" },
+    ],
   })
   .mockReturnValueOnce({
     outcome: "ok",
     value: [
       { name: "date-used-directly", kind: "directory" },
+      { name: "date-used-directly.json", kind: "file" },
       { name: "date-used-directly.md", kind: "file" },
     ],
   })
-  .mockReturnValueOnce({ outcome: "ok", value: [{ name: "clock-sources.md", kind: "file" }] });
+  .mockReturnValueOnce({
+    outcome: "ok",
+    value: [
+      { name: "clock-sources.json", kind: "file" },
+      { name: "clock-sources.md", kind: "file" },
+    ],
+  });
 
 const ASSEMBLED_CONTENT = {
-  principles: [{ name: "tests-are-ours", title: "Tests are ours" }],
+  principles: [
+    {
+      name: "tests-are-ours",
+      sourceFile: "/content/principles/tests-are-ours.md",
+      title: "Tests are ours",
+    },
+  ],
   rules: [
     {
       name: "written-out-answers",
+      sourceFile: "/content/rules/written-out-answers.md",
       title: "Written-out answers",
       principle: { name: "tests-are-ours" },
       standing: "accepted",
     },
   ],
-  cases: [{ name: "does-one-job", title: "Does one job" }],
+  cases: [
+    { name: "does-one-job", sourceFile: "/content/cases/does-one-job.md", title: "Does one job" },
+  ],
   recipes: [
     {
       name: "world-values-through-a-port",
@@ -151,20 +203,28 @@ const ASSEMBLED_CONTENT = {
 };
 
 describe("createItemFolderCatalogueRepository", () => {
-  it("assembles a catalogue from the item files under its kind folders, each named by its file, titled by its heading and owned by the rule set it reads for, with each symptom, recipe and check placed by its file under the source prefix, reading no other file", () => {
+  it("assembles a catalogue from the item files under its kind folders, each named by its file, titled by its heading and owned by the rule set it reads for, with each principle, rule, case, symptom, recipe and check placed by its file under the source prefix, reading no other file", () => {
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
     const fileText = fileTextReading(
       vi
         .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: DOES_ONE_JOB })
-        .mockReturnValueOnce({ outcome: "ok", value: TESTS_ARE_OURS })
-        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION })
-        .mockReturnValueOnce({ outcome: "ok", value: DEBT })
-        .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS })
-        .mockReturnValueOnce({ outcome: "ok", value: WORLD_VALUES })
-        .mockReturnValueOnce({ outcome: "ok", value: DATE_USED_DIRECTLY })
-        .mockReturnValueOnce({ outcome: "ok", value: CLOCK_SOURCES_CHECK }),
+        .mockReturnValueOnce({ outcome: "ok", value: DOES_ONE_JOB_PAGE })
+        .mockReturnValueOnce({ outcome: "ok", value: DOES_ONE_JOB_FACTS })
+        .mockReturnValueOnce({ outcome: "ok", value: TESTS_ARE_OURS_PAGE })
+        .mockReturnValueOnce({ outcome: "ok", value: TESTS_ARE_OURS_FACTS })
+        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE })
+        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS })
+        .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE })
+        .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS })
+        .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS_PAGE })
+        .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS_FACTS })
+        .mockReturnValueOnce({ outcome: "ok", value: WORLD_VALUES_PAGE })
+        .mockReturnValueOnce({ outcome: "ok", value: WORLD_VALUES_FACTS })
+        .mockReturnValueOnce({ outcome: "ok", value: DATE_USED_DIRECTLY_PAGE })
+        .mockReturnValueOnce({ outcome: "ok", value: DATE_USED_DIRECTLY_FACTS })
+        .mockReturnValueOnce({ outcome: "ok", value: CLOCK_SOURCES_CHECK_PAGE })
+        .mockReturnValueOnce({ outcome: "ok", value: CLOCK_SOURCES_CHECK_FACTS }),
     );
     const directory: DirectoryPort = {
       list: FULL_LISTING,
@@ -179,7 +239,6 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: BESIDE,
-      symptomPages: "individual",
     }).read({});
 
     expect(held).toMatchObject({
@@ -190,10 +249,11 @@ describe("createItemFolderCatalogueRepository", () => {
       },
     });
     expect(fileText.read).toHaveBeenNthCalledWith(1, { path: "/content/cases/does-one-job.md" });
-    expect(fileText.read).toHaveBeenNthCalledWith(8, {
-      path: "/content/typescript/symptoms/date-used-directly/clock-sources.md",
+    expect(fileText.read).toHaveBeenNthCalledWith(2, { path: "/content/cases/does-one-job.json" });
+    expect(fileText.read).toHaveBeenNthCalledWith(16, {
+      path: "/content/typescript/symptoms/date-used-directly/clock-sources.json",
     });
-    expect(fileText.read).toHaveBeenCalledTimes(8);
+    expect(fileText.read).toHaveBeenCalledTimes(16);
   });
 
   it("holds none when the root holds no item, leaving whether the root is there to its caller", () => {
@@ -210,7 +270,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText,
       directory,
       path: PATH,
@@ -239,7 +298,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
       directory,
       path: PATH,
@@ -270,7 +328,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
       directory,
       path: PATH,
@@ -288,7 +345,7 @@ describe("createItemFolderCatalogueRepository", () => {
     });
   });
 
-  it("fails naming a file with no json block", () => {
+  it("fails naming a page with no facts file beside it, reading only the page", () => {
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
     const directory: DirectoryPort = {
@@ -301,16 +358,16 @@ describe("createItemFolderCatalogueRepository", () => {
         }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
+    const fileText = fileTextReading(
+      vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: "# Tests are ours\n\nOnly prose.\n" }),
+    );
 
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
-      fileText: fileTextReading(
-        vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: "# Tests are ours\n\nOnly prose.\n" }),
-      ),
+      fileText,
       directory,
       path: PATH,
       root: root.value,
@@ -322,7 +379,126 @@ describe("createItemFolderCatalogueRepository", () => {
       error: {
         kind: "file-malformed",
         path: "/content/principles/tests-are-ours.md",
-        detail: "holds no fenced json block of facts",
+        detail: "has no tests-are-ours.json beside it to hold its facts",
+      },
+    });
+    expect(fileText.read).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails naming a page that still holds its facts as a fenced json block, for the upgrade to move", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "principles", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [{ name: "tests-are-ours.md", kind: "file" }],
+        }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+    const fileText = fileTextReading(
+      vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: "# Tests are ours\n\n```json\n{}\n```\n" }),
+    );
+
+    const held = createItemFolderCatalogueRepository({
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      fileText,
+      directory,
+      path: PATH,
+      root: root.value,
+      beside: NOTHING_BESIDE,
+    }).read({});
+
+    expect(held).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "item-facts-in-page",
+        path: "/content/principles/tests-are-ours.md",
+      },
+    });
+  });
+
+  it("fails naming a facts file with no page beside it, reading no file", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "principles", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [{ name: "tests-are-ours.json", kind: "file" }],
+        }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+    const fileText = fileTextReading(vi.fn<FileTextPort["read"]>());
+
+    const held = createItemFolderCatalogueRepository({
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      fileText,
+      directory,
+      path: PATH,
+      root: root.value,
+      beside: NOTHING_BESIDE,
+    }).read({});
+
+    expect(held).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/content/principles/tests-are-ours.json",
+        detail: "has no tests-are-ours.md beside it to hold its title and prose",
+      },
+    });
+    expect(fileText.read).not.toHaveBeenCalled();
+  });
+
+  it("fails naming a facts file that does not fit its item's kind", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "rules", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [
+            { name: "written-out-answers.json", kind: "file" },
+            { name: "written-out-answers.md", kind: "file" },
+          ],
+        }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+    const fileText = fileTextReading(
+      vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS_PAGE })
+        .mockReturnValueOnce({ outcome: "ok", value: "{}" }),
+    );
+
+    const held = createItemFolderCatalogueRepository({
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      fileText,
+      directory,
+      path: PATH,
+      root: root.value,
+      beside: NOTHING_BESIDE,
+    }).read({});
+
+    expect(held).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/content/rules/written-out-answers.json",
+        detail:
+          '✖ Invalid input: expected string, received undefined\n  → at principle\n✖ Invalid option: expected one of "accepted"|"proposed"\n  → at standing',
       },
     });
   });
@@ -336,7 +512,10 @@ describe("createItemFolderCatalogueRepository", () => {
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "principles", kind: "directory" }] })
         .mockReturnValueOnce({
           outcome: "ok",
-          value: [{ name: "tests-are-ours.md", kind: "file" }],
+          value: [
+            { name: "tests-are-ours.json", kind: "file" },
+            { name: "tests-are-ours.md", kind: "file" },
+          ],
         }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
@@ -354,7 +533,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText,
       directory,
       path: PATH,
@@ -381,7 +559,10 @@ describe("createItemFolderCatalogueRepository", () => {
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "rules", kind: "directory" }] })
         .mockReturnValueOnce({
           outcome: "ok",
-          value: [{ name: "written-out-answers.md", kind: "file" }],
+          value: [
+            { name: "written-out-answers.json", kind: "file" },
+            { name: "written-out-answers.md", kind: "file" },
+          ],
         }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
@@ -389,11 +570,11 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText: fileTextReading(
         vi
           .fn<FileTextPort["read"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS }),
+          .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS_PAGE })
+          .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS_FACTS }),
       ),
       directory,
       path: PATH,

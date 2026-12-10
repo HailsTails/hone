@@ -6,6 +6,7 @@ import {
   AUTHORISE_COMMAND_OPTIONS,
   COMMANDS,
   type CommandOption,
+  EXPLAIN_SUBCOMMAND,
   FORFEITURE_OPTION,
   type CommandSpec,
   HELP_FLAGS,
@@ -26,6 +27,7 @@ export type RunSubcommand =
   | "record-debt"
   | "prune-debt"
   | "authorise"
+  | "explain"
   | "upgrade";
 
 type HelpEntry = { readonly term: string; readonly text: string };
@@ -36,6 +38,7 @@ export const RUN_SUBCOMMANDS: readonly RunSubcommand[] = [
   "record-debt",
   "prune-debt",
   "authorise",
+  "explain",
   "upgrade",
 ];
 
@@ -166,6 +169,22 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
       {
         code: 2,
         meaning: `${LOAD_FAILURE_EXIT}, the records could not be written, or Hone failed unexpectedly`,
+      },
+    ],
+  },
+  [EXPLAIN_SUBCOMMAND]: {
+    summary: `print the chain of a check address, symptom, rule, case or principle in the catalogue the check reads for the repository, Hone's rule set and those ${SETTINGS_FILE_NAME} names, one line for each link with its page`,
+    options: COMMANDS[EXPLAIN_SUBCOMMAND].options,
+    exits: [
+      { code: 0, meaning: "the name is held and its chain was printed" },
+      {
+        code: 1,
+        meaning:
+          "no check, symptom, rule, case or principle has the name; the closest names held are printed",
+      },
+      {
+        code: 2,
+        meaning: `a load failure: ${SETTINGS_FILE_NAME} or a rule set could not be read, or Hone failed unexpectedly`,
       },
     ],
   },

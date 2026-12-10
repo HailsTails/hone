@@ -10,7 +10,7 @@ import {
   createStartUpFailedCommand,
   createToolCommand,
 } from "../../src/composition/composed-command.ts";
-import { INSTALLED_PORTS, toolSubcommandsOf } from "../../src/composition/run-tool-command.ts";
+import { INSTALLED_PORTS, createToolSubcommands } from "../../src/composition/run-tool-command.ts";
 import type { ToolPorts } from "../../src/composition/tool-ports.ts";
 import { createNamedSettingsCommand } from "../../src/composition/version-chosen-command.ts";
 import { summariseRunFailures } from "../../src/domain/report/report-sections.ts";
@@ -41,7 +41,7 @@ export const versionTwoSelfCheckOutcomeOf = (request: {
 };
 
 const selfCheckSubcommandsOf = (ports: ToolPorts): Subcommands => ({
-  ...toolSubcommandsOf(ports),
+  ...createToolSubcommands(ports),
   check: createNamedSettingsCommand({
     ports,
     run: commandOf({

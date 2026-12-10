@@ -2,6 +2,7 @@ import type {
   AuthoriseArguments,
   BaseOptions,
   CheckArguments,
+  ExplainArguments,
   ProjectArguments,
   PruneDebtArguments,
   RecordDebtArguments,
@@ -24,7 +25,9 @@ import {
   FORFEITURE_OPTION,
   HELP_FLAGS,
   type HelpTopic,
+  JSON_OPTION,
   LEAVE_OPTION,
+  NAME_OPTION,
   PRE_PUSH_OPTION,
   REPO_OPTION,
   VERSION_ONE_REPO_OPTION,
@@ -426,6 +429,31 @@ export const parseAuthoriseArguments = (request: {
           repo: repo.value,
           values: given.value.values,
           intent: given.value.switches.has(REPOINT_OPTION.name) ? "repoint" : "add",
+        },
+      };
+};
+
+export const parseExplainArguments = (request: {
+  readonly arguments: readonly string[];
+}): Result<ExplainArguments, LoadFailure> => {
+  const given = givenOptions({ subcommand: "explain", arguments: request.arguments });
+  if (given.outcome === "failed") {
+    return given;
+  }
+  const { values, switches } = given.value;
+  const repo = requiredValue({ subcommand: "explain", values, option: REPO_OPTION });
+  if (repo.outcome === "failed") {
+    return repo;
+  }
+  const name = requiredValue({ subcommand: "explain", values, option: NAME_OPTION });
+  return name.outcome === "failed"
+    ? name
+    : {
+        outcome: "ok",
+        value: {
+          repo: repo.value,
+          name: name.value,
+          printed: switches.has(JSON_OPTION.name) ? "json" : "lines",
         },
       };
 };

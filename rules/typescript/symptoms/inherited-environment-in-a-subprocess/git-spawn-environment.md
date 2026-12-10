@@ -1,12 +1,5 @@
 # git-spawn-environment
 
-```json
-{
-  "misses": "`env` built from `process.env` under an accepted name.",
-  "settingsTracedTo": "accepted helper names: **nothing**; `.spec`, `.js`, `.mjs` test files: **nothing**."
-}
-```
-
 A git spawn in a test whose `env` is inherited.
 
 ## Flags

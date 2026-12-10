@@ -80,7 +80,7 @@ import { withShownPaths } from "./shown-command-paths.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 import {
   repoRootOf as resolvedRepoRootOf,
-  repositoryLocatedOf,
+  createRepositoryLocated,
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
@@ -236,10 +236,11 @@ export const VERSION_TWO_PROJECT: ToolCommand<
 > = {
   parse: parseProjectArguments,
   run: async ({ command, ports, parsed }) => {
-    const located = repositoryLocatedOf({
+    const located = createRepositoryLocated({
       path: ports.path,
       moduleUrl: command.moduleUrl,
       repo: parsed.repo,
+      entry: "command",
     });
     if (located.outcome === "failed") {
       return loadFailed({ failure: located.error });
@@ -269,10 +270,11 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
 > = {
   parse: parseRecordDebtArguments,
   run: async ({ command, ports, parsed }) => {
-    const located = repositoryLocatedOf({
+    const located = createRepositoryLocated({
       path: ports.path,
       moduleUrl: command.moduleUrl,
       repo: parsed.repo,
+      entry: "command",
     });
     if (located.outcome === "failed") {
       return loadFailed({ failure: located.error });
@@ -340,10 +342,11 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
 > = {
   parse: parsePruneDebtArguments,
   run: async ({ command, ports, parsed }) => {
-    const located = repositoryLocatedOf({
+    const located = createRepositoryLocated({
       path: ports.path,
       moduleUrl: command.moduleUrl,
       repo: parsed.repo,
+      entry: "command",
     });
     if (located.outcome === "failed") {
       return loadFailed({ failure: located.error });
@@ -396,10 +399,11 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
 export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTwoRecordPorts> = {
   parse: parseAuthorise,
   run: ({ command, ports, parsed }) => {
-    const located = repositoryLocatedOf({
+    const located = createRepositoryLocated({
       path: ports.path,
       moduleUrl: command.moduleUrl,
       repo: parsed.repo,
+      entry: "command",
     });
     if (located.outcome === "failed") {
       return Promise.resolve(loadFailed({ failure: located.error }));

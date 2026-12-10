@@ -38,23 +38,23 @@ const recipeSentence = (request: { readonly recipes: readonly Recipe[] }): strin
   return ` ${titles.length === 1 ? "Recipe" : "Recipes"}: ${titles.join("; ")}.`;
 };
 
-export const symptomSourceOf = (request: {
-  readonly symptom: Pick<Symptom, "name" | "sourceFile">;
-  readonly page: string;
+export const mapSymptomToPage = (request: {
+  readonly symptom: Pick<Symptom, "sourceFile">;
   readonly showPage: ShownPathOf;
-}): string =>
+}): string | undefined =>
   request.symptom.sourceFile === undefined
-    ? `${request.showPage({ target: request.page })}#${request.symptom.name}`
+    ? undefined
     : request.showPage({ target: request.symptom.sourceFile });
 
-export const symptomLine = (request: {
+export const mapSymptomToLine = (request: {
   readonly symptom: Symptom;
-  readonly page: string;
   readonly showPage: ShownPathOf;
 }): string => {
   const { symptom } = request;
   const indications = symptom.mayIndicate
     .map((indication) => indicationText({ indication }))
     .join("; ");
-  return `${symptom.name}: ${symptom.title}. May indicate: ${indications}. The breach usually sits ${symptom.breachUsuallySits}.${recipeSentence(symptom)} Read ${symptomSourceOf(request)}`;
+  const page = mapSymptomToPage(request);
+  const reading = page === undefined ? "" : ` Read ${page}`;
+  return `${symptom.name}: ${symptom.title}. May indicate: ${indications}. The breach usually sits ${symptom.breachUsuallySits}.${recipeSentence(symptom)}${reading}`;
 };

@@ -39,6 +39,7 @@ export type LoadFailure =
   | { readonly kind: "piece-missing"; readonly address: string; readonly mechanism: EngineId }
   | { readonly kind: "rule-set-invalid"; readonly path: string; readonly detail: string }
   | { readonly kind: "rule-set-not-upgraded"; readonly path: string }
+  | { readonly kind: "item-facts-in-page"; readonly path: string }
   | {
       readonly kind: "rule-set-half-upgraded";
       readonly path: string;

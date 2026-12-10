@@ -1,12 +1,5 @@
 # cast-to-any
 
-```json
-{
-  "misses": "`any` reached through an outside dependency's types.",
-  "settingsTracedTo": "`as const` allowed: Declared, not asserted."
-}
-```
-
 A type assertion whose type contains `any`.
 
 ## Flags

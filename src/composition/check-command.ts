@@ -37,12 +37,10 @@ import {
 } from "./composed-command.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 import {
-  repositoryLocatedOf,
+  createRepositoryLocated,
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
-
-const SYMPTOM_PAGE_SEGMENTS: readonly string[] = ["rules", "typescript", "symptoms.md"];
 
 type CheckCommands = { readonly projectCommand: string; readonly pruneCommand: string };
 
@@ -63,13 +61,7 @@ export const createCheckCommands = (
 export const createReportPages = (request: {
   readonly ports: Pick<ToolPorts, "path" | "fileText">;
   readonly located: RepositoryLocated;
-}) => {
-  const { path } = request.ports;
-  return {
-    symptomPage: path.join({ segments: [request.located.installRoot, ...SYMPTOM_PAGE_SEGMENTS] }),
-    showPage: shownPathOfRepository({ ...request.ports, ...request.located }),
-  };
-};
+}) => ({ showPage: shownPathOfRepository({ ...request.ports, ...request.located }) });
 
 export const mapCheckRunToReportRequest = (request: {
   readonly ports: Pick<ToolPorts, "path" | "fileText">;
@@ -98,7 +90,12 @@ const locateCheck = ({
   ports,
   parsed,
 }: CheckRequest): Result<RepositoryLocated, LoadFailure> =>
-  repositoryLocatedOf({ path: ports.path, moduleUrl: command.moduleUrl, repo: parsed.repo });
+  createRepositoryLocated({
+    path: ports.path,
+    moduleUrl: command.moduleUrl,
+    repo: parsed.repo,
+    entry: "command",
+  });
 
 type LocatedCheck = CheckRequest & { readonly located: RepositoryLocated };
 

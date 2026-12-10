@@ -18,7 +18,7 @@ import type {
 import { runHelpText } from "../infrastructure/command-line/arguments/run-help.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { type CommandHandler, type Subcommands, createToolCommand } from "./composed-command.ts";
-import { INSTALLED_PORTS, toolSubcommandsOf } from "./run-tool-command.ts";
+import { INSTALLED_PORTS, createToolSubcommands } from "./run-tool-command.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 
 const dispatchedOver = (request: {
@@ -38,7 +38,7 @@ const runSubcommand = (request: {
   readonly subcommand: Subcommand;
   readonly command: VersionOneCommandRequest;
 }): Promise<void> =>
-  toolSubcommandsOf({ ...request.installed, ...request.command })[request.subcommand]({
+  createToolSubcommands({ ...request.installed, ...request.command })[request.subcommand]({
     ...request.command,
     remedyInvocation: "installed-hone",
   });
@@ -49,7 +49,7 @@ const runSubcommandInDirectory = (request: {
   readonly command: VersionOneCommandRequest;
   readonly directory: DirectoryPort;
 }): Promise<void> =>
-  toolSubcommandsOf({ ...request.installed, ...request.command, directory: request.directory })[
+  createToolSubcommands({ ...request.installed, ...request.command, directory: request.directory })[
     request.subcommand
   ]({ ...request.command, remedyInvocation: "installed-hone" });
 
@@ -180,12 +180,13 @@ const commandRequest = (request: { readonly process: ProcessPort }): VersionOneC
   moduleUrl: ENTRY_URL,
 });
 
-const subcommandsSpied = (): Subcommands => ({
+const createSpiedSubcommands = (): Subcommands => ({
   check: vi.fn<CommandHandler>().mockResolvedValue(undefined),
   project: vi.fn<CommandHandler>().mockResolvedValue(undefined),
   "record-debt": vi.fn<CommandHandler>().mockResolvedValue(undefined),
   "prune-debt": vi.fn<CommandHandler>().mockResolvedValue(undefined),
   authorise: vi.fn<CommandHandler>().mockResolvedValue(undefined),
+  explain: vi.fn<CommandHandler>().mockResolvedValue(undefined),
   "split-records": vi.fn<CommandHandler>().mockResolvedValue(undefined),
   upgrade: vi.fn<CommandHandler>().mockResolvedValue(undefined),
 });
@@ -197,7 +198,7 @@ const outputOf = (request: { readonly process: ProcessPort }) => ({
 
 describe("createToolCommand", () => {
   it("runs the check subcommand with the same ports and the arguments after it", async () => {
-    const subcommands = subcommandsSpied();
+    const subcommands = createSpiedSubcommands();
     const request = commandRequest({
       process: processWith({ arguments: ["check", "--repo", "/repo"] }),
     });
@@ -218,8 +219,35 @@ describe("createToolCommand", () => {
     expect(subcommands["prune-debt"]).not.toHaveBeenCalled();
   });
 
+  it("runs the explain subcommand with the same ports and the arguments after it", async () => {
+    const subcommands = createSpiedSubcommands();
+    const request = commandRequest({
+      process: processWith({
+        arguments: ["explain", "--repo", "/repo", "--name", "date-used-directly", "--json"],
+      }),
+    });
+
+    await dispatchedOver({ subcommands, command: request });
+
+    const calls = vi.mocked(subcommands.explain).mock.calls;
+
+    expect(calls).toEqual([
+      [
+        {
+          ...request,
+          remedyInvocation: "installed-hone",
+          process: {
+            ...request.process,
+            arguments: ["--repo", "/repo", "--name", "date-used-directly", "--json"],
+          },
+        },
+      ],
+    ]);
+    expect(subcommands.check).not.toHaveBeenCalled();
+  });
+
   it("runs the project subcommand with the same ports and the arguments after it", async () => {
-    const subcommands = subcommandsSpied();
+    const subcommands = createSpiedSubcommands();
     const request = commandRequest({
       process: processWith({ arguments: ["project", "--repo", "/repo"] }),
     });
@@ -241,7 +269,7 @@ describe("createToolCommand", () => {
   });
 
   it("runs the record-debt subcommand with the same ports and the arguments after it", async () => {
-    const subcommands = subcommandsSpied();
+    const subcommands = createSpiedSubcommands();
     const request = commandRequest({
       process: processWith({
         arguments: ["record-debt", "--repo", "/repo", "--base-revision", "HEAD"],
@@ -268,7 +296,7 @@ describe("createToolCommand", () => {
   });
 
   it("runs the prune-debt subcommand with the same ports and the arguments after it", async () => {
-    const subcommands = subcommandsSpied();
+    const subcommands = createSpiedSubcommands();
     const request = commandRequest({
       process: processWith({
         arguments: ["prune-debt", "--repo", "/repo", "--base-revision", "origin/main"],
@@ -299,16 +327,16 @@ describe("createToolCommand refusing an invocation it cannot read", () => {
   it.each([
     {
       given: [],
-      line: "load failure: arguments-invalid hone needs a command, check, project, record-debt, prune-debt, authorise, split-records or upgrade; run hone --help for usage\n",
+      line: "load failure: arguments-invalid hone needs a command, check, project, record-debt, prune-debt, authorise, explain, split-records or upgrade; run hone --help for usage\n",
     },
     {
       given: ["lint", "--repo", "/repo"],
-      line: 'load failure: arguments-invalid hone has no command "lint"; its commands are check, project, record-debt, prune-debt, authorise, split-records and upgrade; run hone --help for usage\n',
+      line: 'load failure: arguments-invalid hone has no command "lint"; its commands are check, project, record-debt, prune-debt, authorise, explain, split-records and upgrade; run hone --help for usage\n',
     },
   ])(
     "exits 2 with the arguments-invalid line and runs nothing, given $given",
     async ({ given, line }) => {
-      const subcommands = subcommandsSpied();
+      const subcommands = createSpiedSubcommands();
       const processPort = processWith({ arguments: given });
 
       await dispatchedOver({ subcommands, command: commandRequest({ process: processPort }) });
@@ -345,7 +373,7 @@ describe("createToolCommand printing help", () => {
   ] as const)(
     "prints version 2's $topic help for a version 2 repository, and for no repository, and exits 0, running nothing, given $given",
     async ({ given, topic }) => {
-      const subcommands = subcommandsSpied();
+      const subcommands = createSpiedSubcommands();
       const processPort = processWith({ arguments: given });
 
       await dispatchedOver({
@@ -384,7 +412,7 @@ describe("createToolCommand printing help", () => {
   ] satisfies readonly { readonly given: readonly string[]; readonly topic: HelpTopic }[])(
     "prints current $topic help for a repository holding disciplines.json without running a command, given $given",
     async ({ given, topic }) => {
-      const subcommands = subcommandsSpied();
+      const subcommands = createSpiedSubcommands();
       const processPort = processWith({ arguments: given });
 
       await dispatchedOver({
@@ -412,7 +440,7 @@ describe("createToolCommand printing help", () => {
     const processPort = processWith({ arguments: ["check", "--repo", "/repo", "--help"] });
 
     await dispatchedOver({
-      subcommands: subcommandsSpied(),
+      subcommands: createSpiedSubcommands(),
       command: helpRequest({
         process: processPort,
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
@@ -431,7 +459,7 @@ describe("createToolCommand printing help", () => {
     const processPort = processWith({ arguments: ["split-records", "--repo", "/repo", "--help"] });
 
     await dispatchedOver({
-      subcommands: subcommandsSpied(),
+      subcommands: createSpiedSubcommands(),
       command: helpRequest({
         process: processPort,
         exists: vi
@@ -466,7 +494,7 @@ const versionRequest = (request: {
 
 describe("createToolCommand printing the version", () => {
   it("prints the installed version and exits 0, running nothing", async () => {
-    const subcommands = subcommandsSpied();
+    const subcommands = createSpiedSubcommands();
     const processPort = processWith({ arguments: ["--version"] });
 
     await dispatchedOver({
@@ -493,7 +521,7 @@ describe("createToolCommand printing the version", () => {
     const processPort = processWith({ arguments: ["--version"] });
 
     await dispatchedOver({
-      subcommands: subcommandsSpied(),
+      subcommands: createSpiedSubcommands(),
       command: versionRequest({
         process: processPort,
         read: {
@@ -536,6 +564,7 @@ describe("createToolCommand when a command fails unexpectedly", () => {
           "record-debt": handler,
           "prune-debt": handler,
           authorise: handler,
+          explain: handler,
           "split-records": handler,
           upgrade: handler,
         },
@@ -640,15 +669,19 @@ const VERSION_ONE_NAMES_READ = {
   value: '{ "version": 1, "clauses": [], "recordKinds": {} }',
 } as const;
 
-const AUTHORISED_LOCATION_KIND_READ = {
+const AUTHORISED_LOCATION_KIND_PAGE_READ = {
   outcome: "ok",
-  value: '# Authorised location\n\n```json\n{ "phrase": "an authorised location" }\n```\n',
+  value: "# Authorised location\n",
 } as const;
 
-const DEBT_KIND_READ = {
+const AUTHORISED_LOCATION_KIND_FACTS_READ = {
   outcome: "ok",
-  value: '# Debt\n\n```json\n{ "phrase": "debt" }\n```\n',
+  value: '{ "phrase": "an authorised location" }\n',
 } as const;
+
+const DEBT_KIND_PAGE_READ = { outcome: "ok", value: "# Debt\n" } as const;
+
+const DEBT_KIND_FACTS_READ = { outcome: "ok", value: '{ "phrase": "debt" }\n' } as const;
 
 describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
   it.each([
@@ -659,6 +692,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
     { subcommand: "upgrade", given: ["--repo", "/repo"] },
     { subcommand: "split-records", given: ["--repo", "/repo"] },
     { subcommand: "authorise", given: AUTHORISE_ARGUMENTS },
+    { subcommand: "explain", given: ["--repo", "/repo", "--name", "date-used-directly"] },
   ] as const)(
     "prints the config-absent line and exits 2, given $subcommand",
     async ({ subcommand, given }) => {
@@ -678,8 +712,10 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
           read: vi
             .fn<FileTextPort["read"]>()
             .mockReturnValueOnce(VERSION_ONE_NAMES_READ)
-            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_READ)
-            .mockReturnValueOnce(DEBT_KIND_READ),
+            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_PAGE_READ)
+            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_FACTS_READ)
+            .mockReturnValueOnce(DEBT_KIND_PAGE_READ)
+            .mockReturnValueOnce(DEBT_KIND_FACTS_READ),
         },
       });
       const directory: DirectoryPort = {
@@ -692,7 +728,9 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
           .mockReturnValueOnce({
             outcome: "ok",
             value: [
+              { name: "authorised-location.json", kind: "file" },
               { name: "authorised-location.md", kind: "file" },
+              { name: "debt.json", kind: "file" },
               { name: "debt.md", kind: "file" },
             ],
           }),
@@ -717,7 +755,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
 });
 
 describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
-  it("says the repository holds no version 1 files and writes nothing when asked to upgrade", async () => {
+  it("says there is nothing to upgrade and writes nothing when asked to upgrade", async () => {
     assert(INSTALLED_PORTS.outcome === "ok");
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
     const write = vi.fn<FileTextPort["write"]>();
@@ -743,7 +781,13 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
 
     expect([outputOf({ process: processPort }), write.mock.calls]).toEqual([
       {
-        writes: [[{ text: "no version 1 files; nothing to upgrade\n" }]],
+        writes: [
+          [
+            {
+              text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
+            },
+          ],
+        ],
         exits: [[{ code: 0 }]],
       },
       [],

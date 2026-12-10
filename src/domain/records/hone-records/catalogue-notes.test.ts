@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddress, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import type { WhyChain } from "../why-chain.ts";
 import { mapAuthorisedLocationToCatalogueNotes } from "./catalogue-notes.ts";
 import type { AuthorisedLocation } from "./hone-record.ts";
@@ -32,6 +33,7 @@ describe("mapAuthorisedLocationToCatalogueNotes", () => {
         owing: {
           matches: "the-catalogue",
           case: {
+            ruleSet: TOOL_RULE_SET,
             name: "gives-a-value-its-type",
             title: "Gives a value its type",
             standing: "accepted",
@@ -39,7 +41,11 @@ describe("mapAuthorisedLocationToCatalogueNotes", () => {
           },
           owes: {
             kind: "principle",
-            principle: { name: "the-type-checker-proves-it", title: "The type checker proves it" },
+            principle: {
+              ruleSet: TOOL_RULE_SET,
+              name: "the-type-checker-proves-it",
+              title: "The type checker proves it",
+            },
           },
         },
         whyChain,
