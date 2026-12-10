@@ -75,18 +75,16 @@ export const createDisableInspection = (run: typeof runOxlintProcess) => {
         diagnostic,
       ]),
     );
-    const ranges: DirectiveRange[] = [];
-    const failed = [...directives.values()].reduce<Result<never, RunnerFailure> | undefined>(
-      (previous, diagnostic) => {
-        if (previous !== undefined) return previous;
+    return [...directives.values()].reduce<Result<readonly DirectiveRange[], RunnerFailure>>(
+      (ranges, diagnostic) => {
+        if (ranges.outcome === "failed") return ranges;
         const mapped = mapDiagnosticToDirective({ ...request, diagnostic });
-        if (mapped.outcome === "failed") return mapped;
-        ranges.push(mapped.value);
-        return undefined;
+        return mapped.outcome === "failed"
+          ? mapped
+          : { outcome: "ok", value: [...ranges.value, mapped.value] };
       },
-      undefined,
+      { outcome: "ok", value: [] },
     );
-    return failed ?? { outcome: "ok", value: ranges };
   };
   return {
     read: (request: DisableInspection): Result<readonly DisableDirective[], RunnerFailure> => {

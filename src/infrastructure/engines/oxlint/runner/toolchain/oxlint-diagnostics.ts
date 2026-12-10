@@ -15,19 +15,19 @@ const spanSchema = z.object({
 });
 
 const diagnosticSchema = z.object({
-  filename: z.string().optional(),
+  filename: z.string(),
   message: z.string(),
   code: z.string().optional(),
   labels: z.array(z.object({ span: spanSchema })),
 });
 
 const outputSchema = z.object({
-  diagnostics: z.array(diagnosticSchema),
+  diagnostics: z.array(diagnosticSchema.partial({ filename: true })),
   ["number_of_files"]: z.number(),
   ["number_of_rules"]: z.number(),
 });
 
-export type Diagnostic = z.output<typeof diagnosticSchema> & { filename: string };
+export type Diagnostic = z.output<typeof diagnosticSchema>;
 
 export type OxlintSite = {
   readonly rule: string;
@@ -65,20 +65,29 @@ export const readOxlintDiagnostics = (request: {
   }
   const parsed = outputSchema.safeParse(document);
   if (!parsed.success) return createToolFailure({ detail: parsed.error.message });
-  const fileless = parsed.data.diagnostics.find(({ filename }) => filename === undefined);
-  if (fileless !== undefined) return createToolFailure({ detail: fileless.message });
-  const diagnostics = parsed.data.diagnostics.filter((diagnostic): diagnostic is Diagnostic => {
-    const { filename, code, labels, message } = diagnostic;
-    return (
-      filename !== undefined &&
-      (filename !== "" ||
-        code !== undefined ||
-        labels.length !== 0 ||
-        (message !== "There are new violations not covered by the suppressions file." &&
-          (purpose === "lint" || message !== "There are suppressions that do not occur anymore.")))
-    );
-  });
-  return { outcome: "ok", value: { ...parsed.data, diagnostics } };
+  return parsed.data.diagnostics.reduce<Result<DiagnosticOutput, RunnerFailure>>(
+    (accepted, diagnostic) => {
+      if (accepted.outcome === "failed") return accepted;
+      const { filename, code, labels, message } = diagnostic;
+      if (filename === undefined) return createToolFailure({ detail: message });
+      if (
+        filename === "" &&
+        code === undefined &&
+        labels.length === 0 &&
+        (message === "There are new violations not covered by the suppressions file." ||
+          (purpose !== "lint" && message === "There are suppressions that do not occur anymore."))
+      )
+        return accepted;
+      return {
+        outcome: "ok",
+        value: {
+          ...accepted.value,
+          diagnostics: [...accepted.value.diagnostics, { ...diagnostic, filename }],
+        },
+      };
+    },
+    { outcome: "ok", value: { ...parsed.data, diagnostics: [] } },
+  );
 };
 
 export const runOxlintProcess = (
@@ -109,10 +118,9 @@ export const mapDiagnosticsToSites = (request: {
   readonly rules: readonly string[];
 }): Result<readonly OxlintSite[], RunnerFailure> => {
   const indices = new Map(request.files.map((file, index) => [file, index]));
-  const sites: OxlintSite[] = [];
-  const failed = request.diagnostics.reduce<Result<never, RunnerFailure> | undefined>(
-    (previous, diagnostic) => {
-      if (previous !== undefined) return previous;
+  return request.diagnostics.reduce<Result<readonly OxlintSite[], RunnerFailure>>(
+    (sites, diagnostic) => {
+      if (sites.outcome === "failed") return sites;
       const index = indices.get(diagnostic.filename.replaceAll("\\", "/"));
       const rule = request.rules.find((name) => diagnostic.code === name.replace("/", "(") + ")");
       const span = diagnostic.labels[0]?.span;
@@ -123,10 +131,11 @@ export const mapDiagnosticsToSites = (request: {
       }
       const prefix = Buffer.from(request.sources[index].source).subarray(0, span.offset).toString();
       const linePrefix = prefix.split(/\r\n|[\n\r\u2028\u2029]/u).at(-1) ?? "";
-      sites.push({ rule, index, line: span.line, column: linePrefix.length + 1 });
-      return undefined;
+      return {
+        outcome: "ok",
+        value: [...sites.value, { rule, index, line: span.line, column: linePrefix.length + 1 }],
+      };
     },
-    undefined,
+    { outcome: "ok", value: [] },
   );
-  return failed ?? { outcome: "ok", value: sites };
 };
