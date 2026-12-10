@@ -278,6 +278,26 @@ describe("cataloguePagesOf", () => {
     });
   });
 
+  it("fails naming the page when it still holds its facts as a fenced json block", () => {
+    const page = {
+      path: "rules/principles/one-place-decides.md",
+      text: "# One place decides\n\n```json\n{}\n```\n",
+    };
+
+    const pages = cataloguePagesOf({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [NAMES, page],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error:
+        "rules/principles/one-place-decides.md holds its facts in a fenced json block; move them into the .json file beside it",
+    });
+  });
+
   it("fails naming the facts file when it has no page beside it", () => {
     const pages = cataloguePagesOf({
       path: PATH,

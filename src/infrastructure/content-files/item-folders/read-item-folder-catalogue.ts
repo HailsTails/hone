@@ -86,15 +86,20 @@ const readPlacedItem = (request: ItemFolder & { readonly files: ItemFiles }): It
     page: page.value,
     facts: facts.value,
   });
-  return prosedItem.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: malformed({ path: join(prosedItem.error.path), detail: prosedItem.error.refusal }),
-      }
-    : {
-        outcome: "ok",
-        value: { ...prosedItem.value.placed, sourceFile: join(request.files.page) },
-      };
+  if (prosedItem.outcome === "failed") {
+    const { error } = prosedItem;
+    return {
+      outcome: "failed",
+      error:
+        error.kind === "facts-in-page"
+          ? { kind: "item-facts-in-page", path: join(error.path) }
+          : malformed({ path: join(error.path), detail: error.refusal }),
+    };
+  }
+  return {
+    outcome: "ok",
+    value: { ...prosedItem.value.placed, sourceFile: join(request.files.page) },
+  };
 };
 
 const readPlacedItems = (

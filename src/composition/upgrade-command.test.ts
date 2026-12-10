@@ -169,7 +169,7 @@ describe("the upgrade command", () => {
 });
 
 describe("the upgrade command on a version 2 repository", () => {
-  it("says the repository holds no version 1 files, writing nothing, when layers are not in the object form", async () => {
+  it("says there is nothing to upgrade, writing nothing, when layers are not in the object form", async () => {
     const write = vi.fn<FileTextPort["write"]>();
     const command = {
       ...createCommandRequest({
@@ -187,7 +187,7 @@ describe("the upgrade command on a version 2 repository", () => {
     };
     const upgrade = commandOf({
       tool: VERSION_TWO_UPGRADE,
-      ports: { ...command, settingsFormat: SETTINGS_FILE_FORMAT },
+      ports: { ...command, directory: PORTS.directory, settingsFormat: SETTINGS_FILE_FORMAT },
     });
 
     await upgrade(command);
@@ -197,7 +197,13 @@ describe("the upgrade command on a version 2 repository", () => {
       exits: vi.mocked(command.process.exitWith).mock.calls,
       written: write.mock.calls,
     }).toEqual({
-      writes: [[{ text: "no version 1 files; nothing to upgrade\n" }]],
+      writes: [
+        [
+          {
+            text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
+          },
+        ],
+      ],
       exits: [[{ code: 0 }]],
       written: [],
     });
@@ -213,18 +219,25 @@ describe("the upgrade command on a version 2 repository", () => {
         git: createGitListing(GIT_FAILED),
       }),
       fileText: {
-        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
-          outcome: "ok",
-          value:
-            '{ "version": 2, "ruleSets": {}, "checks": {}, "layers": { "adapters": ["src/adapters"], "domain": ["src/domain"] } }',
-        }),
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({
+            outcome: "ok",
+            value:
+              '{ "version": 2, "ruleSets": {}, "checks": {}, "layers": { "adapters": ["src/adapters"], "domain": ["src/domain"] } }',
+          })
+          .mockReturnValue({
+            outcome: "ok",
+            value:
+              '{ "version": 2, "ruleSets": {}, "checks": {}, "layers": [{ "name": "domain", "role": "domain", "folders": ["src/domain"] }] }',
+          }),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         write,
       },
     };
     const upgrade = commandOf({
       tool: VERSION_TWO_UPGRADE,
-      ports: { ...command, settingsFormat: SETTINGS_FILE_FORMAT },
+      ports: { ...command, directory: PORTS.directory, settingsFormat: SETTINGS_FILE_FORMAT },
     });
 
     await upgrade(command);
@@ -271,7 +284,7 @@ describe("the upgrade command on a version 2 repository", () => {
     };
     const upgrade = commandOf({
       tool: VERSION_TWO_UPGRADE,
-      ports: { ...command, settingsFormat: SETTINGS_FILE_FORMAT },
+      ports: { ...command, directory: PORTS.directory, settingsFormat: SETTINGS_FILE_FORMAT },
     });
 
     await upgrade(command);
@@ -288,6 +301,61 @@ describe("the upgrade command on a version 2 repository", () => {
         ],
       ],
       exits: [[{ code: 2 }]],
+    });
+  });
+});
+
+const ACME_SETTINGS = '{ "version": 2, "ruleSets": { "acme": "tools/acme" }, "checks": {} }';
+
+const FACTS_IN_PAGE = '# A\n\n```json\n{ "kind": "walker" }\n```\n\nSome prose.\n';
+
+describe("the upgrade command on a version 2 repository holding items with facts in their pages", () => {
+  it("rewrites the page without its json block and writes the facts beside it, printing each file written", async () => {
+    const write = vi
+      .fn<FileTextPort["write"]>()
+      .mockReturnValue({ outcome: "ok", value: undefined });
+    const command = {
+      ...createCommandRequest({
+        arguments: ["--repo", "/repo"],
+        git: createGitListing(GIT_FAILED),
+      }),
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: ACME_SETTINGS })
+          .mockReturnValueOnce({ outcome: "ok", value: ACME_SETTINGS })
+          .mockReturnValueOnce({ outcome: "ok", value: FACTS_IN_PAGE }),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        write,
+      },
+    };
+    const list = vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: [{ name: "typescript", kind: "directory" }] })
+      .mockReturnValueOnce({ outcome: "ok", value: [{ name: "symptoms", kind: "directory" }] })
+      .mockReturnValueOnce({ outcome: "ok", value: [{ name: "a.md", kind: "file" }] });
+    const upgrade = commandOf({
+      tool: VERSION_TWO_UPGRADE,
+      ports: {
+        ...command,
+        directory: { ...PORTS.directory, list },
+        settingsFormat: SETTINGS_FILE_FORMAT,
+      },
+    });
+
+    await upgrade(command);
+
+    expect(command.process.writeOut).toHaveBeenCalledExactlyOnceWith({
+      text: "wrote tools/acme/rules/typescript/symptoms/a.md\nwrote tools/acme/rules/typescript/symptoms/a.json\nitems whose facts moved out of their page into the .json file beside it: 1; commit what it wrote\n",
+    });
+    expect(command.process.exitWith).toHaveBeenCalledExactlyOnceWith({ code: 0 });
+    expect(write).toHaveBeenNthCalledWith(1, {
+      path: "/repo/tools/acme/rules/typescript/symptoms/a.md",
+      text: "# A\n\nSome prose.\n",
+    });
+    expect(write).toHaveBeenNthCalledWith(2, {
+      path: "/repo/tools/acme/rules/typescript/symptoms/a.json",
+      text: '{ "kind": "walker" }\n',
     });
   });
 });

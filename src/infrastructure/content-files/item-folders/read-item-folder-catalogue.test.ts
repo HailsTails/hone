@@ -385,7 +385,7 @@ describe("createItemFolderCatalogueRepository", () => {
     expect(fileText.read).toHaveBeenCalledTimes(1);
   });
 
-  it("fails naming a page that still holds its facts as a fenced json block", () => {
+  it("fails naming a page that still holds its facts as a fenced json block, for the upgrade to move", () => {
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
     const directory: DirectoryPort = {
@@ -417,9 +417,8 @@ describe("createItemFolderCatalogueRepository", () => {
     expect(held).toEqual({
       outcome: "failed",
       error: {
-        kind: "file-malformed",
+        kind: "item-facts-in-page",
         path: "/content/principles/tests-are-ours.md",
-        detail: "holds a fenced json block; an item's facts sit in its .json file beside it",
       },
     });
   });

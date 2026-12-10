@@ -53,10 +53,10 @@ describe("createPlacedItem", () => {
       page: "# A\n\n```json\n{}\n```\n",
       facts: { file: "present", text: "{}" },
       path: "principles/a.md",
-      refusal: "holds a fenced json block; an item's facts sit in its .json file beside it",
+      refusal: "holds a fenced json block, and its facts sit in a.json beside it",
     },
     {
-      name: "a page with no facts file beside it",
+      name: "a page with no facts block and no facts file beside it",
       files: {
         identity: { kind: "principle", name: "a", within: undefined },
         page: "principles/a.md",
@@ -71,7 +71,7 @@ describe("createPlacedItem", () => {
   ])("refuses $name, naming the file at fault", ({ files, page, facts, path, refusal }) => {
     const prosedItem = createPlacedItem({ files, page, facts });
 
-    expect(prosedItem).toEqual({ outcome: "failed", error: { path, refusal } });
+    expect(prosedItem).toEqual({ outcome: "failed", error: { kind: "malformed", path, refusal } });
   });
 
   it("refuses facts that are not JSON, naming the JSON file and the parse failure", () => {
@@ -90,7 +90,11 @@ describe("createPlacedItem", () => {
 
     expect(prosedItem).toMatchObject({
       outcome: "failed",
-      error: { path: "principles/a.json", refusal: expect.stringMatching(/^is not JSON: /) },
+      error: {
+        kind: "malformed",
+        path: "principles/a.json",
+        refusal: expect.stringMatching(/^is not JSON: /),
+      },
     });
   });
 
@@ -111,10 +115,31 @@ describe("createPlacedItem", () => {
     expect(prosedItem).toEqual({
       outcome: "failed",
       error: {
+        kind: "malformed",
         path: "rules/a.json",
         refusal:
           '✖ Invalid input: expected string, received undefined\n  → at principle\n✖ Invalid option: expected one of "accepted"|"proposed"\n  → at standing',
       },
+    });
+  });
+
+  it("gives a page that holds its facts block with no facts file beside it to the upgrade, naming the page", () => {
+    const files: ItemFiles = {
+      identity: { kind: "principle", name: "a", within: undefined },
+      page: "principles/a.md",
+      facts: "principles/a.json",
+      factsFile: "absent",
+    };
+
+    const prosedItem = createPlacedItem({
+      files,
+      page: "# A\n\n```json\n{}\n```\n",
+      facts: { file: "absent" },
+    });
+
+    expect(prosedItem).toEqual({
+      outcome: "failed",
+      error: { kind: "facts-in-page", path: "principles/a.md" },
     });
   });
 });

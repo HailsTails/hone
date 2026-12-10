@@ -4,9 +4,15 @@ import { FACTS_EXTENSION, PAGE_EXTENSION } from "./item-identity.ts";
 
 export type ItemPage = { readonly title: string; readonly prose: string };
 
-type OpenFence = { readonly language: string };
+export type PageRefusal =
+  | { readonly kind: "facts-in-page" }
+  | { readonly kind: "malformed"; readonly detail: string };
 
-type Scan = { readonly open: OpenFence | undefined; readonly languages: readonly string[] };
+type OpenFence = { readonly language: string; readonly opening: number };
+
+type FencedBlock = OpenFence & { readonly closing: number };
+
+type Scan = { readonly open: OpenFence | undefined; readonly blocks: readonly FencedBlock[] };
 
 const TITLE_LINE = /^# (?<title>\S.*)$/;
 
@@ -18,34 +24,46 @@ const LINE_BREAK = /\r?\n/;
 
 const FACTS_INDENT = 2;
 
-const mapLineToScan = (scan: Scan, line: string): Scan => {
+type NumberedLine = { readonly line: string; readonly at: number };
+
+const mapLineToScan = (scan: Scan, { line, at }: NumberedLine): Scan => {
   const fence = FENCE_LINE.exec(line);
   if (fence === null) {
     return scan;
   }
   return scan.open === undefined
-    ? { open: { language: fence.groups?.language ?? "" }, languages: scan.languages }
-    : { open: undefined, languages: [...scan.languages, scan.open.language] };
+    ? { open: { language: fence.groups?.language ?? "", opening: at }, blocks: scan.blocks }
+    : { open: undefined, blocks: [...scan.blocks, { ...scan.open, closing: at }] };
 };
+
+const mapLinesToScan = (request: { readonly lines: readonly string[] }): Scan =>
+  request.lines
+    .map((line, at): NumberedLine => ({ line, at }))
+    .reduce<Scan>(mapLineToScan, { open: undefined, blocks: [] });
 
 const mapLinesToFenceRefusal = (request: {
   readonly lines: readonly string[];
-}): string | undefined => {
-  const scan = request.lines.reduce<Scan>(mapLineToScan, { open: undefined, languages: [] });
+}): PageRefusal | undefined => {
+  const scan = mapLinesToScan(request);
   if (scan.open !== undefined) {
-    return "has a fenced block that is never closed";
+    return { kind: "malformed", detail: "has a fenced block that is never closed" };
   }
-  return scan.languages.includes(FACTS_LANGUAGE)
-    ? `holds a fenced json block; an item's facts sit in its ${FACTS_EXTENSION} file beside it`
+  return scan.blocks.some(({ language }) => language === FACTS_LANGUAGE)
+    ? { kind: "facts-in-page" }
     : undefined;
 };
 
-export const mapTextToItemPage = (request: { readonly text: string }): Result<ItemPage, string> => {
+export const mapTextToItemPage = (request: {
+  readonly text: string;
+}): Result<ItemPage, PageRefusal> => {
   const lines = request.text.split(LINE_BREAK);
   const titleAt = lines.findIndex((line) => line.trim().length > 0);
   const title = TITLE_LINE.exec(lines[titleAt] ?? "")?.groups?.title;
   if (title === undefined) {
-    return { outcome: "failed", error: "does not start with a title line, # <title>" };
+    return {
+      outcome: "failed",
+      error: { kind: "malformed", detail: "does not start with a title line, # <title>" },
+    };
   }
   const refusal = mapLinesToFenceRefusal({ lines });
   return refusal === undefined
@@ -69,3 +87,37 @@ export const createItemFileTexts = (request: {
   { extension: PAGE_EXTENSION, text: `# ${request.title}\n` },
   { extension: FACTS_EXTENSION, text: `${JSON.stringify(request.facts, null, FACTS_INDENT)}\n` },
 ];
+
+export const mapFactsPageToItemFileTexts = (request: {
+  readonly text: string;
+}): Result<readonly ItemFileText[], string> => {
+  const lines = request.text.split(LINE_BREAK);
+  const facts = mapLinesToScan({ lines }).blocks.find(
+    ({ language }) => language === FACTS_LANGUAGE,
+  );
+  if (facts === undefined) {
+    return { outcome: "failed", error: "holds no closed json block of facts" };
+  }
+  const { opening, closing } = facts;
+  const [title, ...between] = lines.slice(0, opening).filter((line) => line.trim().length > 0);
+  if (title === undefined || TITLE_LINE.exec(title) === null || between.length > 0) {
+    return {
+      outcome: "failed",
+      error: "holds more than its title line above its json block of facts",
+    };
+  }
+  const prose = lines
+    .slice(closing + 1)
+    .join("\n")
+    .trim();
+  return {
+    outcome: "ok",
+    value: [
+      {
+        extension: PAGE_EXTENSION,
+        text: prose.length === 0 ? `${title}\n` : `${title}\n\n${prose}\n`,
+      },
+      { extension: FACTS_EXTENSION, text: `${lines.slice(opening + 1, closing).join("\n")}\n` },
+    ],
+  };
+};

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createAbsentFactsRefusal,
+  createFactsFileName,
   type FileRole,
   mapPathToFileRole,
   type ItemFiles,
@@ -195,5 +196,20 @@ describe("createAbsentFactsRefusal", () => {
     const refusal = createAbsentFactsRefusal({ files });
 
     expect(refusal).toBe("has no does-one-job.json beside it to hold its facts");
+  });
+});
+
+describe("createFactsFileName", () => {
+  it("names the facts file beside the page, without its folders", () => {
+    const files: ItemFiles = {
+      identity: { kind: "check", name: "b", within: "a" },
+      page: "typescript/symptoms/a/b.md",
+      facts: "typescript/symptoms/a/b.json",
+      factsFile: "present",
+    };
+
+    const name = createFactsFileName({ files });
+
+    expect(name).toBe("b.json");
   });
 });

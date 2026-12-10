@@ -25,6 +25,17 @@ describe("createRunLoadFailure, a base the change refuses", () => {
     });
   });
 
+  it("tags an item whose facts sit in its page as shared", () => {
+    const tagged = createRunLoadFailure({
+      source: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
+    });
+
+    expect(tagged).toEqual({
+      context: "shared",
+      failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
+    });
+  });
+
   it("tags a run given no base as the change's", () => {
     const tagged = createRunLoadFailure({ source: { kind: "base-required" } });
 

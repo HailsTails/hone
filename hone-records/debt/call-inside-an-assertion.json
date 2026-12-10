@@ -473,11 +473,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/load-failures/load-failure-text.test.ts",
-      "findings": 23
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/misnamed-lines.test.ts",
       "findings": 3
     },
