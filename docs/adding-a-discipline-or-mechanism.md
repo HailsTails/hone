@@ -39,7 +39,7 @@ Each discipline has two pages beside its `discipline.json`, so a reader meets th
 
 - `# <ID>: <title>`, then `## Rule` with the rule text.
 - One line that starts `Review lens:` and links the lens (the lenses find their pages by this line), then links `CHECKS.md` and [the spirit of the rules](../rules/SPIRIT.md).
-- `## Spirit`, where a reader starts before changing code. On Hone's own pages it names the [symptoms](../rules/typescript/symptoms.md) a finding may show and the [principles](../rules/principles.md) behind them, and its `## Rule` gives the rule's verdict and the named pages that govern it in place of rule text. The pages of the disciplines outside the cases keep an earlier Spirit in five bold-lead parts.
+- `## Spirit`, where a reader starts before changing code. On Hone's own pages it names the [symptoms](../rules/typescript/symptoms/) a finding may show and the [principles](../rules/principles/) behind them, and its `## Rule` gives the rule's verdict and the named pages that govern it in place of rule text. The pages of the disciplines outside the cases keep an earlier Spirit in five bold-lead parts.
 
 The Spirit section does not talk about syntax, detectors or linting. [rules/SPIRIT.md](../rules/SPIRIT.md) gives the approach for the whole set.
 

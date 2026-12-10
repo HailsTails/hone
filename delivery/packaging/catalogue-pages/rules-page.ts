@@ -1,6 +1,5 @@
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
-  anchorOf,
   blocksOf,
   type CataloguePage,
   itemPaths,
@@ -29,16 +28,7 @@ const casesServedOf = (request: { readonly file: CatalogueFile; readonly rule: R
     : `- **Cases served:** ${served.map((entry) => caseTitleOf({ served: entry })).join("; ")}.`;
 };
 
-const recipesOf = (request: { readonly file: CatalogueFile; readonly rule: Rule }): string => {
-  const recipes = request.file.recipes.filter(({ serves }) =>
-    serves.some((point) => "rule" in point && point.rule === request.rule.name),
-  );
-  return recipes.length === 0
-    ? ""
-    : `- **Recipes:** ${recipes.map((recipe) => `[${recipe.title}](typescript/recipes.md#${anchorOf({ title: recipe.title })})`).join(", ")}.`;
-};
-
-const ruleBlockOf = (request: PageSource & { readonly rule: Rule }): string =>
+const createRuleBlock = (request: PageSource & { readonly rule: Rule }): string =>
   blocksOf({
     blocks: [
       `### ${request.rule.title}`,
@@ -49,7 +39,7 @@ const ruleBlockOf = (request: PageSource & { readonly rule: Rule }): string =>
         itemPath: itemPaths.rule(request.rule),
         pagePath: PAGE,
       }),
-      [casesServedOf(request), recipesOf(request)].filter((line) => line.length > 0).join("\n"),
+      casesServedOf(request),
     ],
   });
 
@@ -62,7 +52,7 @@ const principleBlockOf = (
     : blocksOf({
         blocks: [
           `## ${request.principle.title}`,
-          ...rules.map((rule) => ruleBlockOf({ ...request, rule })),
+          ...rules.map((rule) => createRuleBlock({ ...request, rule })),
         ],
       });
 };
