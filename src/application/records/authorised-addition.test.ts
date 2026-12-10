@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import { createAuthorisedAddition } from "./authorised-addition.ts";
 
@@ -27,8 +29,10 @@ describe("the record a person's authorise arguments state", () => {
       readback: "The root, therefore five.",
       owner: "capture 01a0b421",
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const addition = createAuthorisedAddition({ request });
+    const addition = createAuthorisedAddition({ request, recordsFolder: recordsFolder.value });
 
     expect(addition).toEqual({
       outcome: "ok",
@@ -51,6 +55,30 @@ describe("the record a person's authorise arguments state", () => {
     });
   });
 
+  it("files the entry under the records folder it is given", () => {
+    const paths = everyOk({
+      entries: ["config/records", "src/adapters/webhook.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook] = paths.value;
+    const request: AuthoriseRequest = {
+      answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
+      file: webhook,
+      case: "gives-a-value-its-type",
+      owes: "declared-not-asserted",
+      whys: WHYS,
+      rootCause: "The root.",
+      rootEvidence: "`git grep root` shows src/root.ts:9",
+      readback: "The root, therefore five.",
+      owner: "capture 01a0b421",
+    };
+    const addition = createAuthorisedAddition({ request, recordsFolder });
+
+    assert(addition.outcome === "ok");
+    expect(addition.value.file).toBe("config/records/authorised-locations/claimed-type.json");
+  });
+
   it("states a team's outside party and files it in the team's folder", () => {
     const request: AuthoriseRequest = {
       answers: { ruleSet: { name: ruleSetNameOf("acme") }, name: "outside-import" },
@@ -64,8 +92,10 @@ describe("the record a person's authorise arguments state", () => {
       readback: "The root, therefore five.",
       owner: "capture 01a0b421",
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const addition = createAuthorisedAddition({ request });
+    const addition = createAuthorisedAddition({ request, recordsFolder: recordsFolder.value });
 
     expect(addition).toEqual({
       outcome: "ok",
@@ -102,8 +132,10 @@ describe("the record a person's authorise arguments state", () => {
       readback: "The root, therefore five.",
       owner: "capture 01a0b421",
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const addition = createAuthorisedAddition({ request });
+    const addition = createAuthorisedAddition({ request, recordsFolder: recordsFolder.value });
 
     expect(addition).toEqual({
       outcome: "ok",
@@ -139,8 +171,10 @@ describe("the record a person's authorise arguments state", () => {
       readback: "The root, therefore five.",
       owner: "capture 01a0b421",
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const addition = createAuthorisedAddition({ request });
+    const addition = createAuthorisedAddition({ request, recordsFolder: recordsFolder.value });
 
     expect(addition).toEqual({
       outcome: "failed",

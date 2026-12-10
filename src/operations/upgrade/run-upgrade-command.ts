@@ -269,13 +269,20 @@ const createReachOverLayout =
 const createUpgradeRecordCommands = (
   request: Pick<
     UpgradeInput,
-    "located" | "ports" | "pointers" | "settingsText" | "excludeEntriesEditor" | "settingsFile"
+    | "located"
+    | "ports"
+    | "pointers"
+    | "settingsText"
+    | "excludeEntriesEditor"
+    | "settingsFile"
+    | "recordsFolder"
   > &
     Pick<RecordCommandsRequest, "reach">,
 ): RecordCommands =>
   createRecordCommands({
     reach: request.reach,
     repoRoot: request.located.repoRoot,
+    recordsFolder: request.recordsFolder,
     recordsReader: request.ports.recordsReader,
     recordsEditor: request.ports.recordsEditor,
     settingsText: request.settingsText,

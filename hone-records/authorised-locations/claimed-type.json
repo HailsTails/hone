@@ -40,6 +40,46 @@
         "readback": "ESLint defines the rule API and Oxlint and typescript-eslint each declare it separately; therefore Oxlint's Context does not type as typescript-eslint's RuleContext though the run works; therefore the plugin, which reuses typescript-eslint's naming rule on Oxlint, cannot hand the context over without a claim; therefore naming-plugin.ts casts the context to RuleContext once, at the hand-over.",
         "owner": "HailsTails"
       }
+    },
+    {
+      "answers": "claimed-type#unlisted-cast-site",
+      "file": "src/domain/repository/repo-path-beneath.ts",
+      "targetType": "RepoPath",
+      "case": "gives-a-value-its-type",
+      "owes": "declared-not-asserted",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does createRepoPathBeneath cast its joined text to RepoPath?",
+            "because": "RepoPath is a Branded string, and a branded type is given to a value only by an as cast or an is type guard.",
+            "evidence": "src/domain/repository/branded.ts Branded, and src/domain/repository/repo-path-types.ts RepoPath"
+          },
+          {
+            "why": "Why does the join not narrow its text with the is type guard isRepoPath instead?",
+            "because": "Its parent is already a RepoPath and its segment a rule set name or a named folder kind, so the joined text is always a repo path: the guard's refusal can never happen, and each caller would carry a branch no test can reach.",
+            "evidence": "src/domain/repository/repo-path.ts isRepoPath, src/domain/rule-set/identifiers.ts RULE_SET_NAME_PATTERN, and src/domain/records/hone-records/named-folder-kind.ts NamedFolderKind"
+          },
+          {
+            "why": "Why does the join not return a parent and segment value that only the file-system adapter turns into text, so no caller carries that branch?",
+            "because": "The joined folder reaches the records file path and the not-a-records-name failure, and both flow on as RepoPath into the file ports, the printed report and the child-measurement wire, so every one of those would have to take the structured value.",
+            "evidence": "src/domain/records/hone-records/records-layout.ts createNamedRecordsFile and NotARecordsName, src/domain/records/records-folder-failure.ts RecordsFolderFailure, and src/infrastructure/engines/protocol/child-measurement/records-failure-schema.ts repoPathSchema"
+          },
+          {
+            "why": "Why must the records file path and the failure flow on as RepoPath into the file ports, printed report and wire, and not as plain text?",
+            "because": "A RepoPath carries the proof that a path stays inside the repository, with no .. segment, leading slash, drive letter or backslash, and plain text would drop that proof at every receiver.",
+            "evidence": "src/domain/repository/repo-path-of.ts StaticRepoPath and OutsideTheRepository, and src/domain/repository/repo-path.ts isRepoPath"
+          },
+          {
+            "why": "Why does Hone keep that proof with a cast at this join rather than drop it to plain text at each receiver?",
+            "because": "Helen decided on 5 Dec 2026 that a constructor which only joins already-proven values keeps its one cast under an authorised location when the value form is large to build, and the probe measured that form as large.",
+            "evidence": "https://github.com/HailsTails/hone/issues/878 (decision and probe comments of 5 Dec 2026), decision pack 2026-12-05-hone-joining-constructors-cast"
+          }
+        ],
+        "rootCause": "A brand made with a unique-symbol tag is given only by a cast or a type guard, and a join of two proven parts leaves nothing for a guard to refuse.",
+        "rootEvidence": "Read 10 Dec 2026 on the #941 branch: createRepoPathBeneath's only callers are createRuleSetFolder and createNamedRecordsFile in src/domain/records/hone-records/records-layout.ts, its inputs are typed RepoPath and RuleSetName or NamedFolderKind, and Helen accepted option B as the fallback in the decision pack hone-joining-constructors-cast (5 Dec 2026).",
+        "readback": "A branded type is given only by a cast or a guard; therefore a join of proven parts, which no guard can refuse, either casts or becomes a structured value; therefore, since the structured value would reach every RepoPath receiver, the join casts; therefore Helen's 5 Dec fallback puts that one cast under this location; therefore repo-path-beneath.ts casts its joined text to RepoPath.",
+        "owner": "HailsTails"
+      }
     }
   ]
 }
