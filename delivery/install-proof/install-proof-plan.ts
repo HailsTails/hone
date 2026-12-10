@@ -180,7 +180,7 @@ const ESLINT_CHECK: ProofAction = {
       { kind: "exact", text: "findings (1)" },
       {
         kind: "exact",
-        text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted",
+        text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
       },
       { kind: "exact", text: "symptoms (1)" },
       CLASS_SYMPTOM_LINE,
@@ -360,7 +360,7 @@ const CLASS_KEYWORD_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
         { kind: "exact", text: "findings (1)" },
         {
           kind: "exact",
-          text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted",
+          text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
         },
         { kind: "exact", text: "available (1)" },
         { kind: "exact", text: "authored-class-or-this#static-members-only" },
@@ -412,7 +412,7 @@ const WORKSPACE_REPORT: readonly ExpectedLine[] = [
   { kind: "exact", text: "findings (1)" },
   {
     kind: "exact",
-    text: "authored-class-or-this#class-keyword eslint packages/web/src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted",
+    text: "authored-class-or-this#class-keyword eslint packages/web/src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
   },
   { kind: "exact", text: "answered (1)" },
   {
