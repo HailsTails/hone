@@ -1,0 +1,53 @@
+{
+  "serves": [
+    {
+      "rule": "straight-through-tests"
+    },
+    {
+      "rule": "declared-not-asserted"
+    }
+  ],
+  "standing": "accepted",
+  "reason": {
+    "text": "\"use vi assert to validate it's existence first to narrow the type to exclude the need for optional chain\".",
+    "standing": "accepted"
+  },
+  "examples": [
+    {
+      "anchor": "a-short-circuit",
+      "answers": [
+        {
+          "check": "branch-in-a-test#test-body",
+          "form": "a-short-circuit"
+        }
+      ]
+    },
+    {
+      "anchor": "an-optional-chain-after-an-index",
+      "answers": [
+        {
+          "check": "branch-in-a-test#test-body",
+          "form": "an-optional-chain-after-an-index"
+        }
+      ]
+    },
+    {
+      "anchor": "an-optional-chain-on-a-property",
+      "answers": [
+        {
+          "check": "branch-in-a-test#test-body",
+          "form": "an-optional-chain-on-a-property"
+        }
+      ]
+    },
+    {
+      "anchor": "an-optional-call",
+      "answers": [
+        {
+          "check": "branch-in-a-test#test-body",
+          "form": "an-optional-call"
+        }
+      ]
+    }
+  ]
+}

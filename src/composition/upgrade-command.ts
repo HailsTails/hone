@@ -25,7 +25,7 @@ import {
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
-import { itemTextFrom } from "../infrastructure/content-files/item-folders/item-text.ts";
+import { createItemFileTexts } from "../infrastructure/content-files/item-folders/item-text.ts";
 import { shippedCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
 import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
 import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
@@ -40,11 +40,11 @@ import { readSettingsDocument } from "../infrastructure/hone-config-file/setting
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
-  NO_VERSION_ONE_FILES,
-  LAYERS_LIST_WRITTEN,
+  mapVersionTwoUpgradeToOutcome,
   mapCarriedToUpgradeOutcome,
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
 import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
+import type { MovedFile } from "../infrastructure/upgrade/item-facts/item-facts-moves.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
 import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
@@ -60,6 +60,7 @@ import {
   createCommandRunFailure,
   type ToolCommand,
 } from "./composed-command.ts";
+import { runItemFactsUpgrade } from "./item-facts-upgrade.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
   createRepositoryLocated,
@@ -223,7 +224,7 @@ export const createUpgradeInput = (
         directory: ports.directory,
         path,
       }),
-    itemTextOf: itemTextFrom,
+    createItemFileTexts,
     importsRewriterOf: createImportsRewriterOf({
       loadSites: createImportSpecifierSitesLoader({
         modules: ports.modules,
@@ -299,7 +300,16 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     }),
 };
 
-type SettingsFormatUpgradePorts = Pick<ToolPorts, "fileText" | "path" | "settingsFormat">;
+type SettingsFormatUpgradePorts = Pick<
+  ToolPorts,
+  "fileText" | "directory" | "path" | "settingsFormat"
+>;
+
+type VersionTwoUpgrade = {
+  readonly layers: LayersListUpgrade;
+  readonly moved: readonly MovedFile[];
+  readonly repoRoot: AbsolutePath;
+};
 
 const mapSettingsFaultToFailure = (request: {
   readonly fault: SettingsFileFault;
@@ -322,9 +332,54 @@ const mapSettingsFaultToFailure = (request: {
   }
 };
 
+const upgradeLayers = (request: {
+  readonly ports: SettingsFormatUpgradePorts;
+  readonly repoRoot: AbsolutePath;
+}): Result<LayersListUpgrade, CommandFailure> => {
+  const { ports, repoRoot } = request;
+  const settings = readSettingsDocument({ fileText: ports.fileText, path: ports.path, repoRoot });
+  if (settings.outcome === "failed") return loadFailed({ failure: settings.error });
+  const upgraded = runLayersListUpgrade({
+    document: settings.value.document,
+    objectForm: LAYERS_OBJECT_FORM,
+    settingsFormat: ports.settingsFormat,
+  });
+  if (upgraded.outcome === "failed")
+    return mapSettingsFaultToFailure({ fault: upgraded.error, path: settings.value.path });
+  if (upgraded.value.kind === "unchanged") return upgraded;
+  const written = ports.fileText.write({ path: settings.value.path, text: upgraded.value.text });
+  return written.outcome === "failed"
+    ? loadFailed({
+        failure: {
+          kind: "file-unwritable",
+          path: written.error.path,
+          detail: written.error.detail,
+        },
+      })
+    : upgraded;
+};
+
+const upgradeItemFacts = (request: {
+  readonly ports: SettingsFormatUpgradePorts;
+  readonly located: RepositoryLocated;
+}): Result<readonly MovedFile[], CommandFailure> => {
+  const { ports, located } = request;
+  const settings = readSettingsDocument({
+    fileText: ports.fileText,
+    path: ports.path,
+    repoRoot: located.repoRoot,
+  });
+  if (settings.outcome === "failed") return loadFailed({ failure: settings.error });
+  const file = ports.settingsFormat.fileOf({ document: settings.value.document });
+  if (file.outcome === "failed")
+    return mapSettingsFaultToFailure({ fault: file.error, path: settings.value.path });
+  const moved = runItemFactsUpgrade({ ports, located, ruleSets: file.value.ruleSets });
+  return moved.outcome === "failed" ? loadFailed({ failure: moved.error }) : moved;
+};
+
 export const VERSION_TWO_UPGRADE: ToolCommand<
   UpgradeArguments,
-  LayersListUpgrade,
+  VersionTwoUpgrade,
   SettingsFormatUpgradePorts
 > = {
   parse: parseUpgradeArguments,
@@ -337,33 +392,23 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
     });
     if (located.outcome === "failed")
       return Promise.resolve(loadFailed({ failure: located.error }));
-    const { repoRoot } = located.value;
-    const settings = readSettingsDocument({ fileText: ports.fileText, path: ports.path, repoRoot });
-    if (settings.outcome === "failed")
-      return Promise.resolve(loadFailed({ failure: settings.error }));
-    const upgraded = runLayersListUpgrade({
-      document: settings.value.document,
-      objectForm: LAYERS_OBJECT_FORM,
-      settingsFormat: ports.settingsFormat,
-    });
-    if (upgraded.outcome === "failed")
-      return Promise.resolve(
-        mapSettingsFaultToFailure({ fault: upgraded.error, path: settings.value.path }),
-      );
-    if (upgraded.value.kind === "unchanged") return Promise.resolve(upgraded);
-    const written = ports.fileText.write({ path: settings.value.path, text: upgraded.value.text });
+    const layers = upgradeLayers({ ports, repoRoot: located.value.repoRoot });
+    if (layers.outcome === "failed") return Promise.resolve(layers);
+    const moved = upgradeItemFacts({ ports, located: located.value });
     return Promise.resolve(
-      written.outcome === "failed"
-        ? loadFailed({
-            failure: {
-              kind: "file-unwritable",
-              path: written.error.path,
-              detail: written.error.detail,
-            },
-          })
-        : upgraded,
+      moved.outcome === "failed"
+        ? moved
+        : {
+            outcome: "ok",
+            value: { layers: layers.value, moved: moved.value, repoRoot: located.value.repoRoot },
+          },
     );
   },
-  print: ({ produced }) =>
-    produced.kind === "unchanged" ? NO_VERSION_ONE_FILES : LAYERS_LIST_WRITTEN,
+  print: ({ ports, produced }) =>
+    mapVersionTwoUpgradeToOutcome({
+      layers: produced.layers.kind,
+      moved: produced.moved.map(({ path }) => path),
+      repoRoot: produced.repoRoot,
+      path: ports.path,
+    }),
 };

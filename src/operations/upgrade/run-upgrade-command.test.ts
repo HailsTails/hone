@@ -256,7 +256,7 @@ const createUpgradeInput = ({
   catalogues: () => ({ outcome: "ok", value: [] }),
   externalCataloguesOf: () => ({ outcome: "ok", value: [] }),
   versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [] }),
-  itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>(),
+  createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>(),
   importsRewriterOf: vi
     .fn<UpgradeInput["importsRewriterOf"]>()
     .mockResolvedValue({ outcome: "ok", value: vi.fn<ImportsRewrittenOf>() }),
@@ -880,9 +880,13 @@ describe("runUpgrade", () => {
       .fn<UpgradeInput["foundTreeReach"]>()
       .mockReturnValue(CONFIG_ABSENT_REACH);
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
-    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    kindOf
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("absent");
     const join = vi.fn<PathPort["join"]>();
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = createUpgradeInput({
       repoRoot,
@@ -894,7 +898,10 @@ describe("runUpgrade", () => {
         entryKind: { kindOf },
         fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
       },
-      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
+        { extension: ".md", text: "# Ready\n" },
+        { extension: ".json", text: "{}\n" },
+      ]),
       versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
       proofRunsOf,
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
@@ -919,9 +926,13 @@ describe("runUpgrade", () => {
     const proofRunsOf = vi.fn<ProofRunsOf>();
     const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>();
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
-    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    kindOf
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("absent");
     const join = vi.fn<PathPort["join"]>();
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = createUpgradeInput({
       repoRoot,
@@ -933,7 +944,10 @@ describe("runUpgrade", () => {
         entryKind: { kindOf },
         fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
       },
-      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
+        { extension: ".md", text: "# Ready\n" },
+        { extension: ".json", text: "{}\n" },
+      ]),
       versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
       proofRunsOf,
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
@@ -956,9 +970,13 @@ describe("runUpgrade", () => {
       .fn<UpgradeInput["foundTreeReach"]>()
       .mockReturnValue(CONFIG_ABSENT_REACH);
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
-    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    kindOf
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("absent");
     const join = vi.fn<PathPort["join"]>();
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = createUpgradeInput({
       repoRoot,
@@ -970,7 +988,10 @@ describe("runUpgrade", () => {
         entryKind: { kindOf },
         fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
       },
-      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
+        { extension: ".md", text: "# Ready\n" },
+        { extension: ".json", text: "{}\n" },
+      ]),
       versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
       proofRunsOf,
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
@@ -987,6 +1008,7 @@ describe("runUpgrade", () => {
         {
           written: [
             "acme/rules/principles/repository-ready.md",
+            "acme/rules/principles/repository-ready.json",
             "acme/rules/version-one-names.json",
             "hone.eslint.d.mts",
           ],
@@ -1032,9 +1054,13 @@ describe("runUpgrade", () => {
       .fn<UpgradeInput["foundTreeReach"]>()
       .mockReturnValue(CONFIG_ABSENT_REACH);
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
-    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    kindOf
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("absent");
     const join = vi.fn<PathPort["join"]>();
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = createUpgradeInput({
       repoRoot,
@@ -1046,7 +1072,10 @@ describe("runUpgrade", () => {
         entryKind: { kindOf },
         fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
       },
-      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
+        { extension: ".md", text: "# Ready\n" },
+        { extension: ".json", text: "{}\n" },
+      ]),
       versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
       proofOf,
       foundTreeReach,
@@ -1079,9 +1108,13 @@ describe("runUpgrade", () => {
       .fn<UpgradeInput["foundTreeReach"]>()
       .mockReturnValue(CONFIG_ABSENT_REACH);
     const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
-    kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+    kindOf
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("absent");
     const join = vi.fn<PathPort["join"]>();
     join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
     join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
     const input = createUpgradeInput({
       repoRoot,
@@ -1093,7 +1126,10 @@ describe("runUpgrade", () => {
         entryKind: { kindOf },
         fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
       },
-      itemTextOf: vi.fn<UpgradeInput["itemTextOf"]>().mockReturnValue("# Ready"),
+      createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
+        { extension: ".md", text: "# Ready\n" },
+        { extension: ".json", text: "{}\n" },
+      ]),
       versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
       proofOf,
       foundTreeReach,
@@ -1109,6 +1145,7 @@ describe("runUpgrade", () => {
         {
           written: [
             "acme/rules/principles/repository-ready.md",
+            "acme/rules/principles/repository-ready.json",
             "acme/rules/version-one-names.json",
             "hone.eslint.d.mts",
           ],

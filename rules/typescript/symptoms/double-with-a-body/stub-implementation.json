@@ -1,0 +1,4 @@
+{
+  "misses": "Hand-written doubles, aliased factories, computed members and mockImplementationOnce. Edition 1 also misses jest.fn calls with an implementation.",
+  "settingsTracedTo": "test files are what `testFiles` declares: the adopter's convention."
+}

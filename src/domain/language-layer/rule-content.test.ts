@@ -243,7 +243,13 @@ describe("createRuleContent", () => {
             checks: [],
             recipes: [],
             cases: [
-              { name: "keeps-state", title: "Hone keeps state", standing: "accepted", owes: [] },
+              {
+                ruleSet: TOOL_RULE_SET,
+                name: "keeps-state",
+                title: "Hone keeps state",
+                standing: "accepted",
+                owes: [],
+              },
             ],
             namedBans: [],
           },
@@ -255,7 +261,13 @@ describe("createRuleContent", () => {
             checks: [],
             recipes: [],
             cases: [
-              { name: "keeps-state", title: "Acme keeps state", standing: "accepted", owes: [] },
+              {
+                ruleSet: acme,
+                name: "keeps-state",
+                title: "Acme keeps state",
+                standing: "accepted",
+                owes: [],
+              },
             ],
             namedBans: [],
           },
@@ -269,7 +281,13 @@ describe("createRuleContent", () => {
     expect([team, unheld]).toEqual([
       {
         outcome: "ok",
-        value: { name: "keeps-state", title: "Acme keeps state", standing: "accepted", owes: [] },
+        value: {
+          ruleSet: acme,
+          name: "keeps-state",
+          title: "Acme keeps state",
+          standing: "accepted",
+          owes: [],
+        },
       },
       {
         outcome: "failed",
@@ -313,8 +331,13 @@ describe("createRuleContent", () => {
 
 describe("pointsOfSymptom", () => {
   it("gives every point the symptom's cases make, and names a symptom only another owner holds unheld", () => {
-    const noHiddenEffects = { name: "no-hidden-effects", title: "No hidden effects" };
+    const noHiddenEffects = {
+      ruleSet: TOOL_RULE_SET,
+      name: "no-hidden-effects",
+      title: "No hidden effects",
+    };
     const keepsState: Case = {
+      ruleSet: TOOL_RULE_SET,
       name: "keeps-state",
       title: "Keeps state",
       standing: "accepted",

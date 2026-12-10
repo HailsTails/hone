@@ -1,9 +1,5 @@
 # Tests are ours
 
-```json
-{}
-```
-
 - **Must hold:** A test fails only when what the code it tests returns or calls changes.
 - **Protects:** Red means "this unit broke" and nothing else.
 - **Reason to change:** The world around the unit changes: a clock, a machine, a collaborator.

@@ -111,16 +111,26 @@ const CAST_EXPRESSIONS = {
   clause: clauseIdOf("cast-expressions"),
 };
 
-const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
+const TESTS_ARE_OURS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "tests-are-ours",
+  title: "Tests are ours",
+};
 
 const AT_A_BOUNDARY: Principle = {
+  ruleSet: TOOL_RULE_SET,
   name: "external-behaviour-sits-at-a-boundary",
   title: "External behaviour sits at a boundary",
 };
 
-const ONE_PLACE_DECIDES: Principle = { name: "one-place-decides", title: "One place decides" };
+const ONE_PLACE_DECIDES: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "one-place-decides",
+  title: "One place decides",
+};
 
 const PORTS_DECLARED_INSIDE: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "ports-declared-inside",
   title: "Ports declared inside",
   principle: AT_A_BOUNDARY,
@@ -128,6 +138,7 @@ const PORTS_DECLARED_INSIDE: Rule = {
 };
 
 const WRITTEN_OUT_ANSWERS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "written-out-answers",
   title: "Written-out answers",
   principle: TESTS_ARE_OURS,
@@ -135,6 +146,7 @@ const WRITTEN_OUT_ANSWERS: Rule = {
 };
 
 const DOER_OR_ORCHESTRATOR: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "doer-or-orchestrator",
   title: "Doer or orchestrator",
   principle: ONE_PLACE_DECIDES,
@@ -142,6 +154,7 @@ const DOER_OR_ORCHESTRATOR: Rule = {
 };
 
 const DECLARED_NOT_ASSERTED: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "declared-not-asserted",
   title: "Declared, not asserted",
   principle: ONE_PLACE_DECIDES,
@@ -149,6 +162,7 @@ const DECLARED_NOT_ASSERTED: Rule = {
 };
 
 const NEEDS_THE_CURRENT_TIME: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "needs-the-current-time-a-random-value-a-new-id-or-an-outside-ordering",
   title: "Needs the current time, a random value, a new id or an outside ordering",
   standing: "accepted",
@@ -156,6 +170,7 @@ const NEEDS_THE_CURRENT_TIME: Case = {
 };
 
 const DOES_ONE_JOB: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "does-one-job",
   title: "Does one job",
   standing: "accepted",
@@ -163,6 +178,7 @@ const DOES_ONE_JOB: Case = {
 };
 
 const GIVES_A_VALUE_ITS_TYPE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "gives-a-value-its-type",
   title: "Gives a value its type",
   standing: "accepted",

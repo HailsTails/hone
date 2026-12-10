@@ -1,9 +1,5 @@
 # Our code reads in the common language
 
-```json
-{}
-```
-
 - **Must hold:** The meaning of our code is carried only by language constructs engineers in the space already know and by the domain's own names.
 - **Protects:** An engineer reads our code knowing two languages only: the programming language and the domain.
 - **Reason to change:** Who reads the code changes.

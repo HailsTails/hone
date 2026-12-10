@@ -1,0 +1,11 @@
+{
+  "standing": "accepted",
+  "owes": [
+    {
+      "principle": "no-hidden-effects"
+    },
+    {
+      "principle": "one-place-decides"
+    }
+  ]
+}

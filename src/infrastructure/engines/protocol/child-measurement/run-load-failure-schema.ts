@@ -67,6 +67,7 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("unknown-rule-set"), name: z.string() }),
   z.strictObject({ kind: z.literal("rule-set-invalid"), path: z.string(), detail: z.string() }),
   z.strictObject({ kind: z.literal("rule-set-not-upgraded"), path: z.string() }),
+  z.strictObject({ kind: z.literal("item-facts-in-page"), path: z.string() }),
   z.strictObject({
     kind: z.literal("rule-set-half-upgraded"),
     path: z.string(),

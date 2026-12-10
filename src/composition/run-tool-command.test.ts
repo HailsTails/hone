@@ -669,15 +669,19 @@ const VERSION_ONE_NAMES_READ = {
   value: '{ "version": 1, "clauses": [], "recordKinds": {} }',
 } as const;
 
-const AUTHORISED_LOCATION_KIND_READ = {
+const AUTHORISED_LOCATION_KIND_PAGE_READ = {
   outcome: "ok",
-  value: '# Authorised location\n\n```json\n{ "phrase": "an authorised location" }\n```\n',
+  value: "# Authorised location\n",
 } as const;
 
-const DEBT_KIND_READ = {
+const AUTHORISED_LOCATION_KIND_FACTS_READ = {
   outcome: "ok",
-  value: '# Debt\n\n```json\n{ "phrase": "debt" }\n```\n',
+  value: '{ "phrase": "an authorised location" }\n',
 } as const;
+
+const DEBT_KIND_PAGE_READ = { outcome: "ok", value: "# Debt\n" } as const;
+
+const DEBT_KIND_FACTS_READ = { outcome: "ok", value: '{ "phrase": "debt" }\n' } as const;
 
 describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
   it.each([
@@ -708,8 +712,10 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
           read: vi
             .fn<FileTextPort["read"]>()
             .mockReturnValueOnce(VERSION_ONE_NAMES_READ)
-            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_READ)
-            .mockReturnValueOnce(DEBT_KIND_READ),
+            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_PAGE_READ)
+            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_FACTS_READ)
+            .mockReturnValueOnce(DEBT_KIND_PAGE_READ)
+            .mockReturnValueOnce(DEBT_KIND_FACTS_READ),
         },
       });
       const directory: DirectoryPort = {
@@ -722,7 +728,9 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
           .mockReturnValueOnce({
             outcome: "ok",
             value: [
+              { name: "authorised-location.json", kind: "file" },
               { name: "authorised-location.md", kind: "file" },
+              { name: "debt.json", kind: "file" },
               { name: "debt.md", kind: "file" },
             ],
           }),
@@ -747,7 +755,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
 });
 
 describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
-  it("says the repository holds no version 1 files and writes nothing when asked to upgrade", async () => {
+  it("says there is nothing to upgrade and writes nothing when asked to upgrade", async () => {
     assert(INSTALLED_PORTS.outcome === "ok");
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
     const write = vi.fn<FileTextPort["write"]>();
@@ -773,7 +781,13 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
 
     expect([outputOf({ process: processPort }), write.mock.calls]).toEqual([
       {
-        writes: [[{ text: "no version 1 files; nothing to upgrade\n" }]],
+        writes: [
+          [
+            {
+              text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
+            },
+          ],
+        ],
         exits: [[{ code: 0 }]],
       },
       [],

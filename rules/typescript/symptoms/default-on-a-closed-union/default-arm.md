@@ -1,12 +1,5 @@
 # default-arm
 
-```json
-{
-  "flagsBeyondTheSymptom": "a `switch` over an open set.",
-  "settingsTracedTo": "none."
-}
-```
-
 A `default:` arm inside a `switch`.
 
 ## Flags

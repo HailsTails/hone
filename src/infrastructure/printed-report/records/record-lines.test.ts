@@ -32,15 +32,17 @@ import {
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
 const DECLARED_NOT_ASSERTED: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "declared-not-asserted",
   title: "Declared, not asserted",
-  principle: { name: "one-place-decides", title: "One place decides" },
+  principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides", title: "One place decides" },
   standing: "accepted",
 };
 
 const OWED_DECLARED_NOT_ASSERTED: Pointed = { kind: "rule", rule: DECLARED_NOT_ASSERTED };
 
 const GIVES_A_VALUE_ITS_TYPE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "gives-a-value-its-type",
   title: "Gives a value its type",
   standing: "accepted",
@@ -248,9 +250,9 @@ type SubjectRow = { readonly name: string; readonly record: HoneRecord; readonly
 
 describe("recordPlaceText", () => {
   it("names a record by its records file and its index in that file's records", () => {
-    expect(recordPlaceText({ place: { file: DEBT_FILE, index: 3 } })).toBe(
-      "hone-records/debt/claimed-type.json records[3]",
-    );
+    const placeText = recordPlaceText({ place: { file: DEBT_FILE, index: 3 } });
+
+    expect(placeText).toBe("hone-records/debt/claimed-type.json records[3]");
   });
 
   it.each([
@@ -267,7 +269,9 @@ describe("recordPlaceText", () => {
   ])(
     "writes a records file whose name holds $name as a JSON string, so the file is always one field",
     ({ file, text }) => {
-      expect(recordPlaceText({ place: { file, index: 3 } })).toBe(text);
+      const placeText = recordPlaceText({ place: { file, index: 3 } });
+
+      expect(placeText).toBe(text);
     },
   );
 });
@@ -468,7 +472,9 @@ describe("recordSubjectText", () => {
       text: "acme/world-values-through-a-port deviation src/adapters/stripe-webhook.ts",
     },
   ])("names $name by what it holds, its kind and its site", ({ record, text }) => {
-    expect(recordSubjectText({ record })).toBe(text);
+    const subjectText = recordSubjectText({ record });
+
+    expect(subjectText).toBe(text);
   });
 });
 
@@ -521,7 +527,9 @@ describe("recordReferenceText", () => {
       text: 'authorised-location note: the catalogue has no check "cast-old" of claimed-type',
     },
   ])("names $name by its kind, beside the finding it answers", ({ record, text }) => {
-    expect(recordReferenceText({ record })).toBe(text);
+    const referenceText = recordReferenceText({ record });
+
+    expect(referenceText).toBe(text);
   });
 });
 
@@ -627,35 +635,37 @@ describe("refusedLines", () => {
       line: "hone-records/authorised-locations/claimed-type.json records[2] duplicate of hone-records/authorised-locations/claimed-type.json records[0]",
     },
   ])("prints $name", ({ refusal, line }) => {
-    expect(refusedLines({ refused: { place: PLACE, refusals: [refusal] } })).toEqual([line]);
+    const lines = refusedLines({ refused: { place: PLACE, refusals: [refusal] } });
+
+    expect(lines).toEqual([line]);
   });
 
   it("prints one line for each refusal of one record, in the order they were found", () => {
-    expect(
-      refusedLines({
-        refused: {
-          place: PLACE,
-          refusals: [
-            { kind: "unknown-symptom", symptom: "x" },
-            { kind: "carried-changed-since-base" },
-          ],
-        },
-      }),
-    ).toEqual([
+    const lines = refusedLines({
+      refused: {
+        place: PLACE,
+        refusals: [
+          { kind: "unknown-symptom", symptom: "x" },
+          { kind: "carried-changed-since-base" },
+        ],
+      },
+    });
+
+    expect(lines).toEqual([
       'hone-records/authorised-locations/claimed-type.json records[2] unknown-symptom "x"',
       "hone-records/authorised-locations/claimed-type.json records[2] carried-changed-since-base",
     ]);
   });
 
   it("prints a line break inside a refusal's text as \\n, so the refusal stays on one line", () => {
-    expect(
-      refusedLines({
-        refused: {
-          place: PLACE,
-          refusals: [{ kind: "unknown-symptom", symptom: "claimed\ntype" }],
-        },
-      }),
-    ).toEqual([
+    const lines = refusedLines({
+      refused: {
+        place: PLACE,
+        refusals: [{ kind: "unknown-symptom", symptom: "claimed\ntype" }],
+      },
+    });
+
+    expect(lines).toEqual([
       'hone-records/authorised-locations/claimed-type.json records[2] unknown-symptom "claimed\\ntype"',
     ]);
   });
@@ -685,35 +695,37 @@ describe("recordNoteLine", () => {
   ])(
     "names the record by its place, then the note's kind and words, for $name",
     ({ note, line }) => {
-      expect(recordNoteLine({ recordNote: { place: PLACE, note } })).toBe(line);
+      const noteLine = recordNoteLine({ recordNote: { place: PLACE, note } });
+
+      expect(noteLine).toBe(line);
     },
   );
 });
 
 describe("carriedLine", () => {
   it("names a carried record, its standing and what it lacks", () => {
-    expect(
-      carriedLine({
-        listing: {
-          place: PLACE,
-          lacks: ["case", "owes", "whyChain"],
-          standing: { judgement: "unjudged", cause: "base-not-measured" },
-        },
-      }),
-    ).toBe(
+    const line = carriedLine({
+      listing: {
+        place: PLACE,
+        lacks: ["case", "owes", "whyChain"],
+        standing: { judgement: "unjudged", cause: "base-not-measured" },
+      },
+    });
+
+    expect(line).toBe(
       "hone-records/authorised-locations/claimed-type.json records[2] unjudged lacks case, owes, whyChain",
     );
   });
 
   it("names a carried record that lacks nothing by its standing alone", () => {
-    expect(
-      carriedLine({
-        listing: {
-          place: { file: DEBT_FILE, index: 0 },
-          lacks: [],
-          standing: { judgement: "established" },
-        },
-      }),
-    ).toBe("hone-records/debt/claimed-type.json records[0] established");
+    const line = carriedLine({
+      listing: {
+        place: { file: DEBT_FILE, index: 0 },
+        lacks: [],
+        standing: { judgement: "established" },
+      },
+    });
+
+    expect(line).toBe("hone-records/debt/claimed-type.json records[0] established");
   });
 });

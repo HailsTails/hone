@@ -105,6 +105,17 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it("reads an item whose facts sit in its page back with its path", () => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it("refuses a kind no shared failure has", () => {
     const failure = { context: "shared", failure: { kind: "engine-exploded" } };
 

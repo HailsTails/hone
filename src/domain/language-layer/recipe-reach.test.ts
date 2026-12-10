@@ -4,13 +4,22 @@ import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { findRecipeFaults, type Indicated, mapServesToIndicated } from "./recipe-reach.ts";
 import type { Pointed, Principle, Rule } from "./symptom-catalogue.ts";
 
-const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
+const TESTS_ARE_OURS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "tests-are-ours",
+  title: "Tests are ours",
+};
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const WRITTEN_OUT_ANSWERS: Pointed = {
   kind: "rule",
   rule: {
+    ruleSet: TOOL_RULE_SET,
     name: "written-out-answers",
     title: "Written-out answers",
     principle: TESTS_ARE_OURS,
@@ -19,6 +28,7 @@ const WRITTEN_OUT_ANSWERS: Pointed = {
 };
 
 const STRAIGHT_THROUGH: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "straight-through-tests",
   title: "Straight-through tests",
   principle: TESTS_ARE_OURS,

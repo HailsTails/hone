@@ -5,6 +5,7 @@ import type {
   DirectoryPort,
 } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -20,42 +21,60 @@ const TEAM = { name: ruleSetNameOf("team") };
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 const NAMES_TEXT =
-  '{ "version": 1, "clauses": [{ "clause": "CD-44#parameter-reassignment", "sight": { "kind": "one-symptom", "symptom": "rebinding" }, "checks": ["rebinding#parameter-reassignment"], "anchor": { "kind": "file" } }], "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" } }';
+  '{ "version": 1, "clauses": [{ "clause": "CD-44#parameter-reassignment", "sight": { "kind": "one-symptom", "symptom": "rebinding" }, "checks": ["rebinding#parameter-reassignment"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
 
-const MAKES_A_NEW_VALUE_TEXT =
-  '# Makes a new value from what it has\n\n```json\n{ "standing": "accepted", "owes": [{ "principle": "no-hidden-effects" }] }\n```\n';
+const MAKES_A_NEW_VALUE_PAGE_TEXT = "# Makes a new value from what it has\n";
 
-const NO_HIDDEN_EFFECTS_TEXT = "# No hidden effects\n\n```json\n{}\n```\n";
+const MAKES_A_NEW_VALUE_FACTS_TEXT =
+  '{ "standing": "accepted", "owes": [{ "principle": "no-hidden-effects" }] }';
 
-const AUTHORISED_LOCATION_TEXT =
-  '# Authorised location\n\n```json\n{ "phrase": "an authorised location" }\n```\n';
+const NO_HIDDEN_EFFECTS_PAGE_TEXT = "# No hidden effects\n";
 
-const DEBT_TEXT = '# Debt\n\n```json\n{ "phrase": "debt" }\n```\n';
+const NO_HIDDEN_EFFECTS_FACTS_TEXT = "{}";
 
-const REBINDING_TEXT =
-  '# Rebinding\n\n```json\n{ "group": "Effects and state", "seen": "A `let` assigned again.", "mayIndicate": [{ "case": "makes-a-new-value-from-what-it-has", "points": [{ "principle": "no-hidden-effects" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": [], "correctUses": [] }\n```\n';
+const INHERITED_RECORD_KINDS: readonly RecordKind[] = [
+  {
+    name: "authorised-location",
+    title: "Authorised location",
+    phrase: "an authorised location",
+    todaysFormat: "authorised-location",
+  },
+  { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
+];
 
-const PARAMETER_REASSIGNMENT_TEXT = "# parameter-reassignment\n\n```json\n{}\n```\n";
+const REBINDING_PAGE_TEXT = "# Rebinding\n";
+
+const REBINDING_FACTS_TEXT =
+  '{ "group": "Effects and state", "seen": "A `let` assigned again.", "mayIndicate": [{ "case": "makes-a-new-value-from-what-it-has", "points": [{ "principle": "no-hidden-effects" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": [], "correctUses": [] }';
+
+const PARAMETER_REASSIGNMENT_PAGE_TEXT = "# parameter-reassignment\n";
+
+const PARAMETER_REASSIGNMENT_FACTS_TEXT = "{}";
 
 const CATALOGUE_LISTINGS: readonly DirectoryEntry[][] = [
   [
     { name: "cases", kind: "directory" },
     { name: "principles", kind: "directory" },
-    { name: "record-kinds", kind: "directory" },
     { name: "typescript", kind: "directory" },
   ],
-  [{ name: "makes-a-new-value-from-what-it-has.md", kind: "file" }],
-  [{ name: "no-hidden-effects.md", kind: "file" }],
   [
-    { name: "authorised-location.md", kind: "file" },
-    { name: "debt.md", kind: "file" },
+    { name: "makes-a-new-value-from-what-it-has.md", kind: "file" },
+    { name: "makes-a-new-value-from-what-it-has.json", kind: "file" },
+  ],
+  [
+    { name: "no-hidden-effects.md", kind: "file" },
+    { name: "no-hidden-effects.json", kind: "file" },
   ],
   [{ name: "symptoms", kind: "directory" }],
   [
     { name: "rebinding", kind: "directory" },
     { name: "rebinding.md", kind: "file" },
+    { name: "rebinding.json", kind: "file" },
   ],
-  [{ name: "parameter-reassignment.md", kind: "file" }],
+  [
+    { name: "parameter-reassignment.md", kind: "file" },
+    { name: "parameter-reassignment.json", kind: "file" },
+  ],
 ];
 
 describe("readBoundCatalogue", () => {
@@ -67,17 +86,18 @@ describe("readBoundCatalogue", () => {
         .fn<FileTextPort["exists"]>()
         .mockReturnValueOnce("present")
         .mockReturnValueOnce("present")
-        .mockReturnValueOnce("absent")
         .mockReturnValue("absent"),
       read: vi
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: DEBT_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_TEXT }),
+        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT }),
       write: vi.fn<FileTextPort["write"]>(),
     };
     const directory: DirectoryPort = {
@@ -88,8 +108,7 @@ describe("readBoundCatalogue", () => {
         .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[2] })
         .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[3] })
         .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[4] })
-        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[5] })
-        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[6] }),
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[5] }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
 
@@ -100,16 +119,14 @@ describe("readBoundCatalogue", () => {
       ruleSetRoot: installRoot.value,
       ruleSet: "hone",
       installRoot: installRoot.value,
-      inheritedRecordKinds: [],
+      inheritedRecordKinds: INHERITED_RECORD_KINDS,
     });
 
-    expect(boundCatalogue).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: "/install/rules",
-        detail: "no piece runs the clause of rebinding#parameter-reassignment",
-      },
+    assert(boundCatalogue.outcome === "failed");
+    expect(boundCatalogue.error).toEqual({
+      kind: "file-malformed",
+      path: "/install/rules",
+      detail: "no piece runs the clause of rebinding#parameter-reassignment",
     });
   });
   it("reports an unreadable catalogue in the team's own rules folder", () => {

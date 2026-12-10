@@ -100,7 +100,7 @@ options:
       print this help
 
 exit codes:
-  0  the repository was upgraded, or holds no version 1 files
+  0  the repository was upgraded, or held nothing to upgrade
   1  the upgrade was refused; it changed nothing, or named each file it could not put back
   2  a load failure: an input could not be loaded, or Hone failed unexpectedly
   3  this version is in place, but some version 1 files could not be removed; delete the files printed, then commit
@@ -218,7 +218,7 @@ options:
       print this help
 
 exit codes:
-  0  the repository was upgraded, or holds no version 1 files
+  0  the repository was upgraded, or held nothing to upgrade
   1  the upgrade was refused; it changed nothing, or named each file it could not put back
   2  a load failure: an input could not be loaded, or Hone failed unexpectedly
   3  this version is in place, but some version 1 files could not be removed; delete the files printed, then commit

@@ -5,7 +5,7 @@ import type { RuleContent } from "./rule-content.ts";
 import {
   type CheckAddress,
   type Pointed,
-  pointedNameOf,
+  mapPointToName,
   type RecipeExample,
 } from "./symptom-catalogue.ts";
 
@@ -50,7 +50,7 @@ const findCheckFaults = (
           kind: "recipe-not-indicated",
           ...answering,
           symptom: check.symptom.name,
-          serves: serves.map((point) => pointedNameOf({ point })),
+          serves: serves.map((point) => mapPointToName({ point })),
         },
       ];
 };

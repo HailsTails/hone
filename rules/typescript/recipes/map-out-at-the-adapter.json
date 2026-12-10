@@ -1,0 +1,23 @@
+{
+  "serves": [
+    {
+      "principle": "no-leak-across-a-boundary"
+    }
+  ],
+  "standing": "accepted",
+  "reason": {
+    "text": "\"As we should be runtime objects not json as soon as we leave a boundary\".",
+    "standing": "accepted"
+  },
+  "examples": [
+    {
+      "anchor": "serialising-or-parsing-json",
+      "answers": [
+        {
+          "check": "text-past-its-reader#test-body",
+          "form": "serialising-or-parsing-json"
+        }
+      ]
+    }
+  ]
+}

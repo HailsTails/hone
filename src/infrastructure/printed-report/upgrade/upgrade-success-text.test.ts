@@ -9,7 +9,10 @@ import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { mapCarriedToUpgradeOutcome } from "./upgrade-success-text.ts";
+import {
+  mapCarriedToUpgradeOutcome,
+  mapVersionTwoUpgradeToOutcome,
+} from "./upgrade-success-text.ts";
 
 const REPO = "/repo";
 
@@ -540,6 +543,92 @@ describe("mapCarriedToUpgradeOutcome", () => {
     expect(upgradeSuccessOutcome).toEqual({
       code: 0,
       text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nfile-carve-out CD-15#loops src/a.ts -> nothing it answers; not carried\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+    });
+  });
+});
+
+describe("mapVersionTwoUpgradeToOutcome", () => {
+  it("says there is nothing to upgrade when the layers were unchanged and nothing moved", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
+    const outcome = mapVersionTwoUpgradeToOutcome({
+      layers: "unchanged",
+      moved: [],
+      repoRoot: repo.value,
+      path: PATH,
+    });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
+    });
+  });
+
+  it("says only the layers were rewritten when no item moved", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
+    const outcome = mapVersionTwoUpgradeToOutcome({
+      layers: "rewritten",
+      moved: [],
+      repoRoot: repo.value,
+      path: PATH,
+    });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\n",
+    });
+  });
+
+  it("lists each moved file relative to the repository and counts two files to an item", () => {
+    const roots = everyOk({
+      entries: [
+        REPO,
+        "/repo/rules/typescript/symptoms/a.md",
+        "/repo/rules/typescript/symptoms/a.json",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, page, facts] = roots.value;
+
+    const outcome = mapVersionTwoUpgradeToOutcome({
+      layers: "unchanged",
+      moved: [page, facts],
+      repoRoot: repo,
+      path: PATH,
+    });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: "wrote rules/typescript/symptoms/a.md\nwrote rules/typescript/symptoms/a.json\nitems whose facts moved out of their page into the .json file beside it: 1; commit what it wrote\n",
+    });
+  });
+
+  it("prints the layers line before the moved files when both changed", () => {
+    const roots = everyOk({
+      entries: [
+        REPO,
+        "/repo/rules/typescript/symptoms/a.md",
+        "/repo/rules/typescript/symptoms/a.json",
+      ] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, page, facts] = roots.value;
+
+    const outcome = mapVersionTwoUpgradeToOutcome({
+      layers: "rewritten",
+      moved: [page, facts],
+      repoRoot: repo,
+      path: PATH,
+    });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\nwrote rules/typescript/symptoms/a.md\nwrote rules/typescript/symptoms/a.json\nitems whose facts moved out of their page into the .json file beside it: 1; commit what it wrote\n",
     });
   });
 });

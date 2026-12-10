@@ -673,10 +673,22 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
           kind: "exact",
           text: "wrote tools/disciplines/acme/rules/principles/repository-ready.md",
         },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/principles/repository-ready.json",
+        },
         { kind: "exact", text: "wrote tools/disciplines/acme/rules/cases/changes-a-repository.md" },
         {
           kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/cases/changes-a-repository.json",
+        },
+        {
+          kind: "exact",
           text: "wrote tools/disciplines/acme/rules/typescript/symptoms/direct-console.md",
+        },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/typescript/symptoms/direct-console.json",
         },
         {
           kind: "exact",
@@ -684,11 +696,23 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
         },
         {
           kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/typescript/symptoms/scratch-file.json",
+        },
+        {
+          kind: "exact",
           text: "wrote tools/disciplines/acme/rules/typescript/symptoms/direct-console/console-calls.md",
         },
         {
           kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/typescript/symptoms/direct-console/console-calls.json",
+        },
+        {
+          kind: "exact",
           text: "wrote tools/disciplines/acme/rules/typescript/symptoms/scratch-file/scratch-files.md",
+        },
+        {
+          kind: "exact",
+          text: "wrote tools/disciplines/acme/rules/typescript/symptoms/scratch-file/scratch-files.json",
         },
         { kind: "exact", text: "wrote tools/disciplines/acme/rules/version-one-names.json" },
         {

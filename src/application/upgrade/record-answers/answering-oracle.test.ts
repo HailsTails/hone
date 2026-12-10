@@ -27,7 +27,11 @@ import { createAnsweringOracle } from "./answering-oracle.ts";
 
 const AUDIT = "walker" as const;
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const DEBT_KIND: UnboundRecordKind = {
   name: "debt",
@@ -194,7 +198,10 @@ describe("createAnsweringOracle", () => {
     const { oracle } = oracleOver({
       pass: { outcome: "ok", value: { findings: [LOOP_FINDING], runs: [QUIET_RUN] } },
     });
-    expect(await oracle.answer({ records: [CARVE_OUT] })).toEqual({
+
+    const answers = await oracle.answer({ records: [CARVE_OUT] });
+
+    expect(answers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -210,7 +217,10 @@ describe("createAnsweringOracle", () => {
     const { oracle } = oracleOver({
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
-    expect(await oracle.answer({ records: [CARVE_OUT] })).toEqual({
+
+    const answers = await oracle.answer({ records: [CARVE_OUT] });
+
+    expect(answers).toEqual({
       outcome: "ok",
       value: [{ kind: "file-carve-out", record: CARVE_OUT, answer: { credit: "nothing" } }],
     });
@@ -220,7 +230,10 @@ describe("createAnsweringOracle", () => {
     const { oracle } = oracleOver({
       pass: { outcome: "ok", value: { findings: [], runs: [SUPPRESSING_RUN] } },
     });
-    expect(await oracle.answer({ records: [CARVE_OUT] })).toEqual({
+
+    const answers = await oracle.answer({ records: [CARVE_OUT] });
+
+    expect(answers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -243,7 +256,9 @@ describe("createAnsweringOracle", () => {
     const { oracle, enginePass } = oracleOver({
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
+
     await oracle.answer({ records: [authorised, CARVE_OUT] });
+
     expect(enginePass.findingsFor).toHaveBeenCalledWith({ records: [authorised, CARVE_OUT] });
   });
 
@@ -254,7 +269,10 @@ describe("createAnsweringOracle", () => {
         error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
       },
     });
-    expect(await oracle.answer({ records: [CARVE_OUT] })).toEqual({
+
+    const answers = await oracle.answer({ records: [CARVE_OUT] });
+
+    expect(answers).toEqual({
       outcome: "failed",
       error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
     });

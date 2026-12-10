@@ -1,0 +1,4 @@
+{
+  "misses": "Destructured aliases, indirect calls or references, and dialog calls through other receivers or parenthesised receivers.",
+  "settingsTracedTo": "The edition preserves compatibility for existing selections."
+}

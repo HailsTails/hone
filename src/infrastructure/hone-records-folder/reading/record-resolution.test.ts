@@ -29,13 +29,19 @@ import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/jso
 import { owedBy, createRecord } from "./record-resolution.ts";
 
 const THE_TYPE_CHECKER_PROVES_IT: Principle = {
+  ruleSet: TOOL_RULE_SET,
   name: "the-type-checker-proves-it",
   title: "The type checker proves it",
 };
 
-const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
+const TESTS_ARE_OURS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "tests-are-ours",
+  title: "Tests are ours",
+};
 
 const DECLARED_NOT_ASSERTED: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "declared-not-asserted",
   title: "Declared, not asserted",
   principle: THE_TYPE_CHECKER_PROVES_IT,
@@ -43,6 +49,7 @@ const DECLARED_NOT_ASSERTED: Rule = {
 };
 
 const STRAIGHT_THROUGH_TESTS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "straight-through-tests",
   title: "Straight-through tests",
   principle: TESTS_ARE_OURS,
@@ -50,6 +57,7 @@ const STRAIGHT_THROUGH_TESTS: Rule = {
 };
 
 const WRITTEN_OUT_ANSWERS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "written-out-answers",
   title: "Written-out answers",
   principle: TESTS_ARE_OURS,
@@ -57,6 +65,7 @@ const WRITTEN_OUT_ANSWERS: Rule = {
 };
 
 const GIVES_A_VALUE_ITS_TYPE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "gives-a-value-its-type",
   title: "Gives a value its type",
   standing: "accepted",
@@ -67,6 +76,7 @@ const GIVES_A_VALUE_ITS_TYPE: Case = {
 };
 
 const STATES_WHAT_THE_UNIT_GIVES_BACK: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "states-what-the-unit-gives-back-for-one-case-or-several",
   title: "States what the unit gives back, for one case or several",
   standing: "accepted",

@@ -1,15 +1,5 @@
 # Kinds are named
 
-```json
-{
-  "principle": "the-type-checker-proves-it",
-  "standing": "accepted",
-  "lenses": [
-    "type-soundness"
-  ]
-}
-```
-
 - **What must hold:** A value of several kinds or states is a closed set of named kinds of our own, and wherever code chooses by kind, the checker proves every kind is chosen.
 - **Source:** Minsky's named variants.
 

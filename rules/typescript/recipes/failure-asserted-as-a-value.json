@@ -1,0 +1,23 @@
+{
+  "serves": [
+    {
+      "rule": "straight-through-tests"
+    }
+  ],
+  "standing": "accepted",
+  "reason": {
+    "text": "\"more error throwing, not allowed\". A `try` or `catch` in a test is a branch that decides whether the test passes.",
+    "standing": "proposed"
+  },
+  "examples": [
+    {
+      "anchor": "a-try-block",
+      "answers": [
+        {
+          "check": "throw-or-catch-in-a-test#try-block",
+          "form": "a-try-block"
+        }
+      ]
+    }
+  ]
+}

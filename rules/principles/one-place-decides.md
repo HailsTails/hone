@@ -1,9 +1,5 @@
 # One place decides
 
-```json
-{}
-```
-
 - **Must hold:** Each unit makes one decision, and each decision is made by one unit of ours.
 - **Protects:** A change to one decision is one edit in one unit.
 - **Reason to change:** A decision changes.

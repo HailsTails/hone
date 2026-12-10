@@ -1,9 +1,5 @@
 # Outside risk is carried on purpose
 
-```json
-{}
-```
-
 - **Must hold:** No outside code or tool is used by us, or changes version, except by a recorded decision of ours.
 - **Protects:** The upkeep we carry for other people's code (upgrades, vulnerabilities, drift) is upkeep we chose.
 - **Reason to change:** The risk an outside party's code puts on our upkeep changes: a release, a vulnerability, a compromise, an abandoned project.

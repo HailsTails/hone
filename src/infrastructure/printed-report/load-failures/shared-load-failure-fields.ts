@@ -137,6 +137,11 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     `${request.failure.path}:`,
     `this rule set is in the version 1 layout; run ${upgradeCommandText(request)}, which rewrites it for this version, and commit what it writes`,
   ],
+  "item-facts-in-page": (request) => [
+    request.failure.kind,
+    `${request.failure.path}:`,
+    `this item holds its facts in a fenced json block, the layout before 3.0; run ${upgradeCommandText(request)}, which moves them into a .json file beside the page, and commit what it writes`,
+  ],
   "rule-set-half-upgraded": ({ failure }) => [
     failure.kind,
     `${failure.path}:`,

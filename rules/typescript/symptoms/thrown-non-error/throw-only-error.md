@@ -1,11 +1,5 @@
 # throw-only-error
 
-```json
-{
-  "settingsTracedTo": "none."
-}
-```
-
 A `throw` of something that is not an error object.
 
 ## Flags
