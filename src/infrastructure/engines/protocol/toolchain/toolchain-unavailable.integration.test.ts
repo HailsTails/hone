@@ -4,6 +4,7 @@ import type { RunRequest } from "../../../../application/ports/engine/runner-mod
 import type { EntryKindPort } from "../../../../application/ports/file-system/entry-kind-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
@@ -14,6 +15,7 @@ import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../../eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { createEslintProjectionFiles } from "../../eslint/runner/projection/projection-kinds.ts";
 import { createEslintPort } from "../../eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
@@ -94,9 +96,10 @@ const shadowedEslint: PackageLocationPort = {
   locate: () => ({ outcome: "ok", value: SHADOWED_ESLINT_LOCATION }),
 };
 
-const eslintRunnerLocatingBy = (request: {
+const createLocatingEslintRunner = (request: {
   readonly pieces: ModuleLoaderPort;
   readonly location: PackageLocationPort;
+  readonly projectionFile: RepoPath;
 }) =>
   toolchainBoundEmbeddedRunner({
     toolchain: loadEslintToolchain({
@@ -105,6 +108,7 @@ const eslintRunnerLocatingBy = (request: {
     projectedKinds: ESLINT_PROJECTED_KINDS,
     runnerOf: (toolchain) =>
       createEslintRunner({
+        projectionFile: request.projectionFile,
         fileText,
         fileRemoval: createDefaultFileRemovalPort({}),
         modules: request.pieces,
@@ -146,9 +150,13 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
 
-    const ran = await eslintRunnerLocatingBy({
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+
+    const ran = await createLocatingEslintRunner({
       pieces,
       location: unresolvedFirst({ notInstalled: ESLINT_NOT_INSTALLED }),
+      projectionFile: projectionFiles.value.versionOne,
     }).run({ ...EMBEDDED_RUN, repoRoot: repoRoot.value });
 
     expect({ ran, pieceLoads: vi.mocked(pieces.load).mock.calls }).toEqual({
@@ -174,9 +182,13 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
 
-    const ran = await eslintRunnerLocatingBy({
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+
+    const ran = await createLocatingEslintRunner({
       pieces: pieceLoads(),
       location: unresolvedFirst({ notInstalled: ESLINT_NOT_INSTALLED }),
+      projectionFile: projectionFiles.value.versionOne,
     }).run({ ...EMBEDDED_RUN, repoRoot: repoRoot.value });
     assert(ran.outcome === "failed", "the run fails to load");
 
@@ -231,7 +243,14 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     assert(repoRoot.outcome === "ok");
     const pieces = pieceLoads();
 
-    const ran = await eslintRunnerLocatingBy({ pieces, location: shadowedEslint }).run({
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+
+    const ran = await createLocatingEslintRunner({
+      pieces,
+      location: shadowedEslint,
+      projectionFile: projectionFiles.value.versionOne,
+    }).run({
       ...EMBEDDED_RUN,
       repoRoot: repoRoot.value,
     });

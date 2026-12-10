@@ -2,6 +2,7 @@ import { afterAll, assert, describe, expect, it } from "vitest";
 
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
@@ -21,6 +22,7 @@ import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../embedded-runner/create-eslint-runner.ts";
+import { createEslintProjectionFiles } from "../projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../toolchain/eslint-instance.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "../toolchain/eslint-toolchain.ts";
@@ -56,22 +58,7 @@ const LINES = [
     classMessageNodeType: undefined,
     toolchain: ESLINT_10_TOOLCHAIN,
     eslintModule: DEVELOPMENT_PEERS.modules.eslint,
-    embeddedRunner: toolchainBoundEmbeddedRunner({
-      toolchain: ESLINT_10_TOOLCHAIN,
-      projectedKinds: ESLINT_PROJECTED_KINDS,
-      runnerOf: (toolchain) =>
-        createEslintRunner({
-          fileText,
-          fileRemoval,
-          modules,
-          path,
-          eslint: createEslintPort({
-            toolchain,
-            reusedRuleSources: createReusedRuleSourcesPort(DEVELOPMENT_PEERS),
-          }),
-          moduleExtension: ".ts",
-        }),
-    }),
+    reusedRuleSources: createReusedRuleSourcesPort(DEVELOPMENT_PEERS),
   },
   {
     line: "eslint-9",
@@ -79,27 +66,31 @@ const LINES = [
     classMessageNodeType: null,
     toolchain: ESLINT_9_TOOLCHAIN,
     eslintModule: eslint9ToolchainModules.eslint,
-    embeddedRunner: toolchainBoundEmbeddedRunner({
-      toolchain: ESLINT_9_TOOLCHAIN,
-      projectedKinds: ESLINT_PROJECTED_KINDS,
-      runnerOf: (toolchain) =>
-        createEslintRunner({
-          fileText,
-          fileRemoval,
-          modules,
-          path,
-          eslint: createEslintPort({
-            toolchain,
-            reusedRuleSources: createReusedRuleSourcesPort({
-              location: DEVELOPMENT_PEERS.location,
-              modules: eslint9ToolchainModules,
-            }),
-          }),
-          moduleExtension: ".ts",
-        }),
+    reusedRuleSources: createReusedRuleSourcesPort({
+      location: DEVELOPMENT_PEERS.location,
+      modules: eslint9ToolchainModules,
     }),
   },
 ];
+
+const createEmbeddedRunner = (request: {
+  readonly line: (typeof LINES)[number];
+  readonly projectionFile: RepoPath;
+}) =>
+  toolchainBoundEmbeddedRunner({
+    toolchain: request.line.toolchain,
+    projectedKinds: ESLINT_PROJECTED_KINDS,
+    runnerOf: (toolchain) =>
+      createEslintRunner({
+        projectionFile: request.projectionFile,
+        fileText,
+        fileRemoval,
+        modules,
+        path,
+        eslint: createEslintPort({ toolchain, reusedRuleSources: request.line.reusedRuleSources }),
+        moduleExtension: ".ts",
+      }),
+  });
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
 
@@ -546,7 +537,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/x.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -579,7 +577,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/gen/g.ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/src/clean.ts`, text: PLAIN }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -606,7 +611,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/x.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -633,7 +645,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/src/owned.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -810,7 +829,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/eslint-suppressions.json`, text: DEFAULT_SUPPRESSIONS }),
         fileText.write({ path: `${repo}/supp/a.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -852,7 +878,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/supp/b.ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/supp/clean.ts`, text: PLAIN }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -887,7 +920,14 @@ describe.each(LINES)(
         }),
         fileText.write({ path: `${repo}/packages/a/src/n.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -919,7 +959,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/package.json`, text: OPTION_SCRIPTS }),
         fileText.write({ path: `${repo}/src/plain.ts`, text: PLAIN }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1210,7 +1257,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/i/enable.ts`, text: ENABLE }),
         fileText.write({ path: `${repo}/i/global.ts`, text: GLOBAL }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1247,7 +1301,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/i/enable.ts`, text: ENABLE }),
         fileText.write({ path: `${repo}/i/global.ts`, text: GLOBAL }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1312,7 +1373,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/route/[id].ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/route/i.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1391,7 +1459,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/x.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1418,7 +1493,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/x.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1445,7 +1527,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/x.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1477,7 +1566,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/src/owned.ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/src/clean.ts`, text: PLAIN }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1631,7 +1727,14 @@ describe.each(LINES)(
           }),
           fileText.write({ path: `${repo}/package.json`, text: team.lintScript }),
         ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-        const run = line.embeddedRunner.run({
+        const projectionFiles = createEslintProjectionFiles();
+        assert(projectionFiles.outcome === "ok");
+        const embeddedRunner = createEmbeddedRunner({
+          line,
+          projectionFile: projectionFiles.value.versionOne,
+        });
+
+        const run = embeddedRunner.run({
           repoRoot: repo,
           installRoot: INSTALL_ROOT,
           declaredConfigRoots: [],
@@ -1679,7 +1782,14 @@ describe.each(LINES)(
         }),
         fileText.write({ path: `${repo}/package.json`, text: ROOT_LINT_SCRIPT }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1721,7 +1831,14 @@ describe.each(LINES)(
           }),
           fileText.write({ path: `${repo}/package.json`, text: team.lintScript }),
         ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-        const run = line.embeddedRunner.run({
+        const projectionFiles = createEslintProjectionFiles();
+        assert(projectionFiles.outcome === "ok");
+        const embeddedRunner = createEmbeddedRunner({
+          line,
+          projectionFile: projectionFiles.value.versionOne,
+        });
+
+        const run = embeddedRunner.run({
           repoRoot: repo,
           installRoot: INSTALL_ROOT,
           declaredConfigRoots: [],
@@ -1760,7 +1877,14 @@ describe.each(LINES)(
         }),
         fileText.write({ path: `${repo}/package.json`, text: ROOT_LINT_SCRIPT }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1950,7 +2074,14 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
         }),
         fileText.write({ path: `${repo}/package.json`, text: team.lintScript }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -1993,7 +2124,14 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
         }),
         fileText.write({ path: `${repo}/package.json`, text: team.lintScript }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-      const run = line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -2029,7 +2167,14 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
       fileText.write({ path: `${repo}/node_modules/eslint/package.json`, text: ESLINT_9_PACKAGE }),
       fileText.write({ path: `${repo}/package.json`, text: ROOT_LINT_SCRIPT }),
     ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-    const run = line.embeddedRunner.run({
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const embeddedRunner = createEmbeddedRunner({
+      line,
+      projectionFile: projectionFiles.value.versionOne,
+    });
+
+    const run = embeddedRunner.run({
       repoRoot: repo,
       installRoot: INSTALL_ROOT,
       declaredConfigRoots: [],

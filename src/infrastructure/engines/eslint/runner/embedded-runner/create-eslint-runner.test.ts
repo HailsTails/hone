@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
@@ -44,9 +45,10 @@ import type {
 } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import {
+  createEslintRunner,
   type EslintRunnerPorts,
   eslintRunnerOver,
-  versionOneProjectionOver,
+  createVersionOneProjectionPort,
 } from "./create-eslint-runner.ts";
 import type { EslintRepository } from "./eslint-repository.ts";
 
@@ -284,13 +286,13 @@ const createAnsweringProjectionFiles = (answer: Result<ProjectionStates, RunnerF
     .mockReturnValue({ outcome: "ok", value: undefined }),
 });
 
-const projectionFilesHolding = (states: ProjectionStates) =>
+const createHeldProjectionFiles = (states: ProjectionStates) =>
   createAnsweringProjectionFiles({ outcome: "ok", value: states });
 
 const createRootProjectionFiles = (request: {
   readonly paths: { readonly projectionFile: RepoPath };
   readonly current: CurrentProjection;
-}) => projectionFilesHolding(new Map([[request.paths.projectionFile, request.current]]));
+}) => createHeldProjectionFiles(new Map([[request.paths.projectionFile, request.current]]));
 
 const LINES_OF_A: Result<readonly string[], RunnerFailure> = {
   outcome: "ok",
@@ -504,6 +506,7 @@ const createRunner = ({
   readonly eslint?: EslintPort;
 }) =>
   eslintRunnerOver({
+    projectionFile: paths.projectionFile,
     repositoryAt: () => repository,
     coreInstall,
     modules,
@@ -1113,12 +1116,12 @@ describe("the governance run, the clauses it measured on each file", () => {
 });
 
 describe("the governance run, step 2: the projection's presence and bytes", () => {
-  it("is missing with no hits and no native exceptions when disciplines.eslint.mjs is absent, building no ESLint instance", async () => {
+  it("is missing with no hits and no native exceptions when the projection file it is handed is absent, building no ESLint instance", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
-      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      entries: ["team.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
@@ -1246,12 +1249,12 @@ export default [
     });
   });
 
-  it("reads the projection at disciplines.eslint.mjs, passing on that it cannot be read", async () => {
+  it("reads the projection at the file it is handed, passing on that it cannot be read", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
-      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      entries: ["team.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
@@ -1270,7 +1273,7 @@ export default [
 
     expect(report).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: "disciplines.eslint.mjs", detail: "EACCES" },
+      error: { kind: "file-unreadable", file: "team.eslint.mjs", detail: "EACCES" },
     });
     expect(projectionFiles.currentOf).toHaveBeenCalledExactlyOnceWith({
       files: [paths.projectionFile],
@@ -4568,6 +4571,7 @@ describe("the governance run on Windows paths", () => {
     const repositoryAt = vi.fn<EslintRunnerPorts["repositoryAt"]>().mockReturnValue(repository);
 
     await eslintRunnerOver({
+      projectionFile: paths.projectionFile,
       repositoryAt,
       coreInstall: SOURCE_INSTALL,
       path: WINDOWS_PATH,
@@ -4986,7 +4990,7 @@ const createPackageRepository = (request: {
 }): EslintRepository =>
   createRepository({
     paths: request.paths,
-    projectionFiles: projectionFilesHolding(
+    projectionFiles: createHeldProjectionFiles(
       new Map([
         [request.paths.projectionFile, present(ROOT_PROJECTION_WITH_PACKAGE_LOCATION)],
         [request.paths.packageASliceFile, request.slice],
@@ -5001,11 +5005,11 @@ describe("package projection slices, their bytes", () => {
     const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [
-        "disciplines.eslint.mjs",
+        "team.eslint.mjs",
         "src/a.ts",
         "src/factory.ts",
         "packages/a/eslint.config.mjs",
-        "packages/a/disciplines.eslint.mjs",
+        "packages/a/team.eslint.mjs",
       ] as const,
       resolve: createRepoPath,
     });
@@ -5014,7 +5018,7 @@ describe("package projection slices, their bytes", () => {
     const paths = { projectionFile, fileA, factory, packageAConfig, packageASliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectionFiles = projectionFilesHolding(
+    const projectionFiles = createHeldProjectionFiles(
       new Map([
         [paths.projectionFile, present(ENABLING_PROJECTION)],
         [paths.packageASliceFile, ABSENT_PROJECTION],
@@ -5045,7 +5049,7 @@ describe("package projection slices, their bytes", () => {
           hits: [HIT_IN_A],
           nativeExceptions: [],
           projection: "current",
-          slices: [{ slice: "packages/a/disciplines.eslint.mjs", state: "missing" }],
+          slices: [{ slice: "packages/a/team.eslint.mjs", state: "missing" }],
           unprojectedFolders: [],
           measured: MEASURED_CLASS,
         },
@@ -5122,13 +5126,13 @@ describe("package projection slices, applied by the team's config", () => {
     const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [
-        "disciplines.eslint.mjs",
+        "team.eslint.mjs",
         "src/a.ts",
         "src/factory.ts",
         "packages/a/src/a.ts",
         "packages/a/src/factory.ts",
         "packages/a/eslint.config.mjs",
-        "packages/a/disciplines.eslint.mjs",
+        "packages/a/team.eslint.mjs",
       ] as const,
       resolve: createRepoPath,
     });
@@ -5164,7 +5168,7 @@ describe("package projection slices, applied by the team's config", () => {
       ...NOT_INCLUDED,
       value: {
         ...NOT_INCLUDED.value,
-        slices: [{ slice: "packages/a/disciplines.eslint.mjs", state: "not-applied" }],
+        slices: [{ slice: "packages/a/team.eslint.mjs", state: "not-applied" }],
       },
     });
   });
@@ -5288,7 +5292,7 @@ describe("package projection slices, not applied in one package of several", () 
       paths: { projectionFile },
       repository: createRepository({
         paths: { projectionFile },
-        projectionFiles: projectionFilesHolding(
+        projectionFiles: createHeldProjectionFiles(
           new Map([
             [projectionFile, present(ROOT_PROJECTION_WITH_TWO_PACKAGE_LOCATIONS)],
             [packageASliceFile, present(PACKAGE_A_SLICE)],
@@ -5324,10 +5328,10 @@ describe("package projection slices, projected", () => {
     const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [
-        "disciplines.eslint.mjs",
+        "team.eslint.mjs",
         "packages/a/src/factory.ts",
         "packages/a/eslint.config.mjs",
-        "packages/a/disciplines.eslint.mjs",
+        "packages/a/team.eslint.mjs",
       ] as const,
       resolve: createRepoPath,
     });
@@ -5337,7 +5341,7 @@ describe("package projection slices, projected", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = {
-      ...projectionFilesHolding(
+      ...createHeldProjectionFiles(
         new Map([
           [paths.projectionFile, ABSENT_PROJECTION],
           [paths.packageASliceFile, ABSENT_PROJECTION],
@@ -5366,8 +5370,8 @@ describe("package projection slices, projected", () => {
       write: {
         outcome: "ok",
         value: [
-          { path: "disciplines.eslint.mjs", effect: "written" },
-          { path: "packages/a/disciplines.eslint.mjs", effect: "written" },
+          { path: "team.eslint.mjs", effect: "written" },
+          { path: "packages/a/team.eslint.mjs", effect: "written" },
         ],
       },
       fileWrites: [
@@ -5435,7 +5439,7 @@ describe("package projection slices, which roots they cover", () => {
       paths,
       repository: createRootRepository({
         paths,
-        projectionFiles: projectionFilesHolding(
+        projectionFiles: createHeldProjectionFiles(
           new Map([
             [paths.projectionFile, present(ENABLING_PROJECTION)],
             [paths.packageWebSliceFile, ABSENT_PROJECTION],
@@ -5461,11 +5465,11 @@ describe("package projection slices, which roots they cover", () => {
     const [repoRoot, installRoot] = roots.value;
     const built = everyOk({
       entries: [
-        "disciplines.eslint.mjs",
+        "team.eslint.mjs",
         "src/a.ts",
         "src/factory.ts",
         "packages/web",
-        "packages/web/disciplines.eslint.mjs",
+        "packages/web/team.eslint.mjs",
       ] as const,
       resolve: createRepoPath,
     });
@@ -5482,7 +5486,7 @@ describe("package projection slices, which roots they cover", () => {
       paths,
       repository: createRepository({
         paths,
-        projectionFiles: projectionFilesHolding(
+        projectionFiles: createHeldProjectionFiles(
           new Map([
             [paths.projectionFile, present(ENABLING_PROJECTION)],
             [paths.packageWebSliceFile, ABSENT_PROJECTION],
@@ -5502,8 +5506,8 @@ describe("package projection slices, which roots they cover", () => {
       outcome: "ok",
       value: {
         slices: [
-          { slice: "packages/web/disciplines.eslint.mjs", state: "missing" },
-          { slice: "packages/web/disciplines.eslint.mjs", state: "unconfigured" },
+          { slice: "packages/web/team.eslint.mjs", state: "missing" },
+          { slice: "packages/web/team.eslint.mjs", state: "unconfigured" },
         ],
       },
     });
@@ -5574,7 +5578,7 @@ const runUnderIgnoringRoot = async (request: {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
 }) => {
-  const projectionFiles = projectionFilesHolding(
+  const projectionFiles = createHeldProjectionFiles(
     new Map([
       [request.paths.projectionFile, request.rootProjection],
       [request.paths.packageASliceFile, present(ENABLING_PROJECTION)],
@@ -6073,19 +6077,66 @@ describe("package projection slices, a run that cannot finish", () => {
   });
 });
 
-describe("versionOneProjectionOver", () => {
-  it("names the legacy projection file and the selected legacy rule without reading the file or writing", async () => {
+describe("createEslintRunner", () => {
+  it("looks for the projection at the file it is handed, in the repository it runs over", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const built = createRepoPath("disciplines.eslint.mjs");
+    const built = everyOk({
+      entries: ["team.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { fileA, factory };
+    const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("absent");
+    const runner = createEslintRunner({
+      projectionFile,
+      fileText: {
+        exists,
+        read: ({ path }) => ({
+          outcome: "failed",
+          error: { kind: "unreadable", path, detail: "absent" },
+        }),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      fileRemoval: { remove: vi.fn() },
+      modules: modulesOver(PLUGIN_MODULES),
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      eslint: createEslintPort({}),
+      moduleExtension: ".ts",
+    });
+
+    const report = await runner.run({
+      ...createRunRequest({ paths, clauses: [], records: [] }),
+      repoRoot,
+      installRoot,
+    });
+
+    expect({ report, probed: exists.mock.calls }).toEqual({
+      report: {
+        outcome: "ok",
+        value: { hits: [], measured: [], nativeExceptions: [], projection: "missing", slices: [] },
+      },
+      probed: [[{ path: "/repo/team.eslint.mjs" }]],
+    });
+  });
+});
+
+describe("createVersionOneProjectionPort", () => {
+  it("names the projection file it is handed and the selected legacy rule without reading the file or writing", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const built = createRepoPath("team.eslint.mjs");
     assert(built.outcome === "ok");
     const projectionFile = built.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const write = vi.fn();
     const remove = vi.fn();
-    const projection = versionOneProjectionOver({
+    const projection = createVersionOneProjectionPort({
+      projectionFile,
       fileText: {
         exists: () => "absent",
         read: ({ path }) => ({
@@ -6115,9 +6166,45 @@ describe("versionOneProjectionOver", () => {
     expect(write).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
   });
+
+  it("prepares the projection at the file it is handed", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const built = createRepoPath("team.eslint.mjs");
+    assert(built.outcome === "ok");
+    const projectionFile = built.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projection = createVersionOneProjectionPort({
+      projectionFile,
+      fileText: {
+        exists: () => "absent",
+        read: ({ path }) => ({
+          outcome: "failed",
+          error: { kind: "unreadable", path, detail: "absent" },
+        }),
+        write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+      },
+      fileRemoval: { remove: vi.fn() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      moduleExtension: ".ts",
+    });
+
+    const prepared = await projection.prepare({
+      ...createProjectRequest({ edition: firstEdition.value, trackedPaths: [], records: [] }),
+      repoRoot,
+      installRoot,
+    });
+
+    expect(prepared).toEqual({
+      outcome: "ok",
+      value: [{ path: projectionFile, effect: "written" }],
+    });
+  });
 });
 
-describe("versionOneProjectionOver mapping a version 1 projection's imports", () => {
+describe("createVersionOneProjectionPort mapping a version 1 projection's imports", () => {
   it("replaces a version 1 plugin import with the planned namespace's own import, relative to the projection's folder, keeping the rest of the text", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
@@ -6125,9 +6212,12 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
     const built = createRepoPath("packages/a/disciplines.eslint.mjs");
     assert(built.outcome === "ok");
     const packageASliceFile = built.value;
+    const handed = createRepoPath("disciplines.eslint.mjs");
+    assert(handed.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projection = versionOneProjectionOver({
+    const projection = createVersionOneProjectionPort({
+      projectionFile: handed.value,
       fileText: {
         exists: () => "absent",
         read: ({ path }) => ({
@@ -6170,9 +6260,12 @@ describe("versionOneProjectionOver mapping a version 1 projection's imports", ()
     const built = createRepoPath("packages/a/disciplines.eslint.mjs");
     assert(built.outcome === "ok");
     const packageASliceFile = built.value;
+    const handed = createRepoPath("disciplines.eslint.mjs");
+    assert(handed.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projection = versionOneProjectionOver({
+    const projection = createVersionOneProjectionPort({
+      projectionFile: handed.value,
       fileText: {
         exists: () => "absent",
         read: ({ path }) => ({
@@ -6227,7 +6320,8 @@ export default [{ plugins: { hone: piece0 } }];
     const projectionFile = built.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projection = versionOneProjectionOver({
+    const projection = createVersionOneProjectionPort({
+      projectionFile,
       fileText: {
         exists: () => "absent",
         read: ({ path }) => ({
@@ -6274,7 +6368,8 @@ export default [{ plugins: { hone: piece0 } }];
     const projectionFile = built.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projection = versionOneProjectionOver({
+    const projection = createVersionOneProjectionPort({
+      projectionFile,
       fileText: {
         exists: () => "absent",
         read: ({ path }) => ({
