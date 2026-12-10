@@ -130,7 +130,10 @@ describe("runOxlint", () => {
       sources: [{ fileName: "src/value.ts", source: "const =;" }],
     });
 
-    expect(sites).toMatchObject({ outcome: "failed", error: { kind: "tool-failed" } });
+    expect(sites).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "src/value.ts: Unexpected token" },
+    });
   });
 
   it("fails as the tool when its workspace folder cannot be made under resolveFrom", async () => {
