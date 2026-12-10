@@ -73,11 +73,13 @@ const createMeasuredWithApplicability = (paths: {
       file: paths.source,
     },
   ],
-  measured: [{ check: "claimed-type#non-null-assertions", file: paths.source }],
+  measured: [{ check: "claimed-type#non-null-assertions", file: paths.source, ruleSet: "hone" }],
   coverage: {
     kind: "scoped",
     candidateFiles: [paths.source, paths.declarations],
-    inapplicable: [{ check: "claimed-type#non-null-assertions", file: paths.declarations }],
+    inapplicable: [
+      { check: "claimed-type#non-null-assertions", file: paths.declarations, ruleSet: "hone" },
+    ],
   },
   comparedOutputs: [],
 });
@@ -133,7 +135,7 @@ describe("runEnginesMeasurement", () => {
       replied: [
         [
           {
-            text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
+            text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
           },
         ],
       ],
@@ -258,7 +260,7 @@ describe("decodeMeasuredRuns", () => {
       status: 0,
       stderr: "",
       reply:
-        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["config-override","inline-disable"],"report":{"slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"projection":"out-of-date","projectionFile":"hone.eslint.ts"},"comparedOutputs":["hone.eslint.ts","hone.eslint.d.mts"]}]}',
+        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["config-override","inline-disable"],"report":{"slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}],"projection":"out-of-date","projectionFile":"hone.eslint.ts"},"comparedOutputs":["hone.eslint.ts","hone.eslint.d.mts"]}]}',
     });
 
     expect(runs).toEqual({
@@ -280,7 +282,9 @@ describe("decodeMeasuredRuns", () => {
               file: "src/a.ts",
             },
           ],
-          measured: [{ check: "claimed-type#non-null-assertions", file: "src/a.ts" }],
+          measured: [
+            { check: "claimed-type#non-null-assertions", file: "src/a.ts", ruleSet: "hone" },
+          ],
           projection: "out-of-date",
           projectionFile: "hone.eslint.ts",
           coverage: { kind: "scope-unavailable" },
@@ -322,7 +326,9 @@ describe("decodeMeasuredRuns", () => {
       misnamedRuleIds: [],
       hits: [],
       nativeExceptions: [],
-      measured: [{ check: "claimed-type#non-null-assertions", file: source.value }],
+      measured: [
+        { check: "claimed-type#non-null-assertions", file: source.value, ruleSet: "hone" },
+      ],
     };
     const measure = vi
       .fn<MeasureEngines>()
@@ -340,7 +346,7 @@ describe("decodeMeasuredRuns", () => {
     expect(vi.mocked(reply.write).mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
+          text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
         },
       ],
     ]);
@@ -351,7 +357,7 @@ describe("decodeMeasuredRuns", () => {
       status: 0,
       stderr: "",
       reply:
-        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts"}]},"comparedOutputs":[]}]}',
+        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
     });
 
     expect(runs).toEqual({
@@ -384,7 +390,9 @@ describe("decodeMeasuredRuns", () => {
           misnamedRuleIds: [],
           hits: [],
           nativeExceptions: [],
-          measured: [{ check: "claimed-type#non-null-assertions", file: "src/a.ts" }],
+          measured: [
+            { check: "claimed-type#non-null-assertions", file: "src/a.ts", ruleSet: "hone" },
+          ],
         },
       ],
     });

@@ -30,7 +30,7 @@ import { createEdition } from "../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
-import type { CheckMeasurement } from "../domain/runner/check-observations.ts";
+import type { BoundCheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import {
   type RecordsSourceFor,
@@ -288,7 +288,11 @@ const COUNTED_DEBT_LOWERED = { place: COUNTED_DEBT.place, debt: COUNTED_DEBT.rec
 
 const CAST_ADDRESS = "claimed-type#cast-expressions";
 
-const MOVED_CAST: CheckMeasurement = { check: CAST_ADDRESS, file: MOVED_BASKET };
+const MOVED_CAST: BoundCheckMeasurement = {
+  check: CAST_ADDRESS,
+  file: MOVED_BASKET,
+  ruleSet: TOOL_RULE_SET,
+};
 
 const CAST_IN_MOVED_BASKET_RUN: NamedEngineRun = {
   mechanism: "walker",

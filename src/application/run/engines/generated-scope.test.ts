@@ -63,9 +63,9 @@ describe("mapRunToGeneratedScope", () => {
         { check: other.address, ruleSet: TOOL_RULE_SET, file: client, anchor, snippet: "any" },
       ],
       measured: [
-        { check: reading.address, file: client },
-        { check: reading.address, file: order },
-        { check: other.address, file: client },
+        { check: reading.address, file: client, ruleSet: TOOL_RULE_SET },
+        { check: reading.address, file: order, ruleSet: TOOL_RULE_SET },
+        { check: other.address, file: client, ruleSet: TOOL_RULE_SET },
       ],
     };
 
@@ -84,13 +84,13 @@ describe("mapRunToGeneratedScope", () => {
         { check: other.address, ruleSet: TOOL_RULE_SET, file: client, anchor, snippet: "any" },
       ],
       measured: [
-        { check: reading.address, file: order },
-        { check: other.address, file: client },
+        { check: reading.address, file: order, ruleSet: TOOL_RULE_SET },
+        { check: other.address, file: client, ruleSet: TOOL_RULE_SET },
       ],
       coverage: {
         kind: "scoped",
         candidateFiles: [],
-        inapplicable: [{ check: reading.address, file: client }],
+        inapplicable: [{ check: reading.address, file: client, ruleSet: TOOL_RULE_SET }],
       },
     });
   });
@@ -156,7 +156,7 @@ describe("mapRunToGeneratedScope", () => {
     };
     const run: NamedEngineRun = {
       ...EMPTY_RUN,
-      measured: [{ check: reading.address, file: client.value }],
+      measured: [{ check: reading.address, file: client.value, ruleSet: TOOL_RULE_SET }],
     };
 
     const scoped = mapRunToGeneratedScope({

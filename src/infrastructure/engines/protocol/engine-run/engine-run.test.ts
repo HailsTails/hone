@@ -226,7 +226,12 @@ describe("createNamedEnginePort", () => {
         ...MEASURED_REPORT,
         mechanism: "walker",
         coverableKinds: [],
-        coverage: { kind: "scoped", candidateFiles: [FILE_A, CONFIG], inapplicable },
+        coverage: {
+          kind: "scoped",
+          candidateFiles: [FILE_A, CONFIG],
+          inapplicable: [{ check: BINDING.address, file: FILE_A, ruleSet: "hone" }],
+        },
+        measured: [{ check: BINDING.address, file: CONFIG, ruleSet: "hone" }],
         comparedOutputs: [],
       },
     });
