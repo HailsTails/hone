@@ -1,8 +1,15 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
+import type { SideSample } from "./write-side-tree.ts";
 import { type WriteSideTreeStage, writeSideTrees } from "./write-side-trees.ts";
+
+const SAMPLE: SideSample = {
+  baseRevision: "a4af1c897",
+  settings: repoPathOf("delivery/speed-baseline/oxlint-sample-settings.json"),
+};
 
 describe("writeSideTrees", () => {
   it("writes the baseline's tree from its own root, then the head's from its own", () => {
@@ -40,7 +47,7 @@ describe("writeSideTrees", () => {
       writeSideTree,
       installs: { baseline: baselineInstall, head: headInstall },
       roots: { baseline: baselineRoot, head: honeRoot },
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
     });
 
     expect({ trees, written: writeSideTree.mock.calls }).toEqual({
@@ -49,8 +56,20 @@ describe("writeSideTrees", () => {
         leftovers: [],
       },
       written: [
-        [{ install: baselineInstall, root: "/work/baseline", baseRevision: "a4af1c897" }],
-        [{ install: headInstall, root: "/work/hone", baseRevision: "a4af1c897" }],
+        [
+          {
+            install: baselineInstall,
+            root: "/work/baseline",
+            sample: SAMPLE,
+          },
+        ],
+        [
+          {
+            install: headInstall,
+            root: "/work/hone",
+            sample: SAMPLE,
+          },
+        ],
       ],
     });
   });
@@ -84,7 +103,7 @@ describe("writeSideTrees", () => {
       writeSideTree,
       installs: { baseline: install, head: install },
       roots: { baseline: baselineRoot, head: honeRoot },
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
     });
 
     expect({ trees, calls: writeSideTree.mock.calls.length }).toEqual({
@@ -150,7 +169,7 @@ describe("writeSideTrees", () => {
       writeSideTree,
       installs: { baseline: install, head: install },
       roots: { baseline: baselineRoot, head: honeRoot },
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
     });
 
     expect(trees).toEqual({

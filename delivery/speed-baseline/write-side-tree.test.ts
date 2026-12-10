@@ -1,13 +1,19 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { DirectoryRemovalPort } from "./directory-removal-port.ts";
 import type { HoneCommandPort } from "./hone-command-port.ts";
 import type { SampleSettingsPort } from "./sample-settings-port.ts";
 import type { TargetTreePort } from "./target-tree-port.ts";
 import type { TemporaryFolderPort } from "./temporary-folder-port.ts";
-import { writeSideTree } from "./write-side-tree.ts";
+import { writeSideTree, type SideSample } from "./write-side-tree.ts";
+
+const SAMPLE: SideSample = {
+  baseRevision: "a4af1c897",
+  settings: repoPathOf("delivery/speed-baseline/oxlint-sample-settings.json"),
+};
 
 describe("writeSideTree", () => {
   it("writes the side's own settings, then projects, records debt and prunes stale debt against the target base, and projects again, so the side starts green", () => {
@@ -47,11 +53,11 @@ describe("writeSideTree", () => {
         resolvedHone: "/i/node_modules/hone",
       },
       root: baselineRoot,
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
     });
 
     expect({ settings: settingsWrite.mock.calls, hone: honeRun.mock.calls }).toEqual({
-      settings: [[{ honeRoot: "/b", copy: "/i" }]],
+      settings: [[{ honeRoot: "/b", copy: "/i", settings: SAMPLE.settings }]],
       hone: [
         [{ command: "/i/hone.js", repo: "/i", step: { subcommand: "project" } }],
         [
@@ -116,7 +122,7 @@ describe("writeSideTree", () => {
         resolvedHone: "/work/install/node_modules/hone",
       },
       root: baselineRoot,
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
     });
 
     expect({
@@ -171,7 +177,7 @@ describe("writeSideTree", () => {
         resolvedHone: "/work/install/node_modules/hone",
       },
       root: honeRoot,
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
     });
 
     expect({ side, runs: honeRun.mock.calls.length, reads: treesRead.mock.calls }).toEqual({
@@ -224,7 +230,7 @@ describe("writeSideTree", () => {
         resolvedHone: "/work/install/node_modules/hone",
       },
       root: baselineRoot,
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
     });
 
     expect({ side, runs: honeRun.mock.calls }).toEqual({

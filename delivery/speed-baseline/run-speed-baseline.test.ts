@@ -1,11 +1,22 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createCommandLineArgumentsPort } from "./command-line-adapter.ts";
 import { runSpeedBaseline, type SpeedBaselinePhases } from "./run-speed-baseline.ts";
-import type { SpeedBaselineArgumentsPort } from "./speed-baseline-arguments-port.ts";
+import type {
+  SpeedBaselineArgumentsPort,
+  SpeedMeasurement,
+} from "./speed-baseline-arguments-port.ts";
+
+const SAMPLE_SETTINGS = repoPathOf("delivery/speed-baseline/oxlint-sample-settings.json");
+
+const FIVE_PERCENT_ALLOWANCES: SpeedMeasurement = {
+  mode: "compare",
+  allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
+};
 
 describe("runSpeedBaseline", () => {
   it("hands prepare the given baseline revision, the mode and the target base", () => {
@@ -30,6 +41,7 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "origin/main",
               baselineRevision: "9f1c2e7",
+              sampleSettings: SAMPLE_SETTINGS,
               measurement: { mode: "calibrate" },
             },
           }),
@@ -49,7 +61,7 @@ describe("runSpeedBaseline", () => {
           repo: "/work/large-repo",
           mode: "calibrate",
           revision: "9f1c2e7",
-          baseRevision: "origin/main",
+          sample: { baseRevision: "origin/main", settings: SAMPLE_SETTINGS },
         },
       ],
     ]);
@@ -83,6 +95,7 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "origin/main",
               baselineRevision: "9f1c2e7",
+              sampleSettings: SAMPLE_SETTINGS,
               measurement: { mode: "calibrate" },
             },
           }),
@@ -148,10 +161,8 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "HEAD",
               baselineRevision: "origin/main",
-              measurement: {
-                mode: "compare",
-                allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
-              },
+              sampleSettings: SAMPLE_SETTINGS,
+              measurement: FIVE_PERCENT_ALLOWANCES,
             },
           }),
         },
@@ -208,6 +219,7 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "HEAD",
               baselineRevision: "v3.0.0",
+              sampleSettings: SAMPLE_SETTINGS,
               measurement: {
                 mode: "compare",
                 allowancePercents: { coldCpu: 8, coldWall: 7, warmCpu: 6, warmWall: 6.5 },
@@ -276,10 +288,8 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "HEAD",
               baselineRevision: "origin/main",
-              measurement: {
-                mode: "compare",
-                allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
-              },
+              sampleSettings: SAMPLE_SETTINGS,
+              measurement: FIVE_PERCENT_ALLOWANCES,
             },
           }),
         },
@@ -349,6 +359,7 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "HEAD",
               baselineRevision: "origin/main",
+              sampleSettings: SAMPLE_SETTINGS,
               measurement: { mode: "calibrate" },
             },
           }),
@@ -370,7 +381,7 @@ describe("runSpeedBaseline", () => {
             repo: "/work/large-repo",
             mode: "calibrate",
             revision: "origin/main",
-            baseRevision: "HEAD",
+            sample: { baseRevision: "HEAD", settings: SAMPLE_SETTINGS },
           },
         ],
       ],

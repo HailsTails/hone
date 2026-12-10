@@ -1,7 +1,9 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
+import type { SideSample } from "./write-side-tree.ts";
 import { type WriteSpeedSidesStages, writeSpeedSides } from "./write-speed-sides.ts";
 
 const ADOPTION_FILES = [
@@ -15,6 +17,11 @@ const ADOPTION_FILES = [
   ":(glob)**/hone.eslint.ts",
   ":(glob)**/hone.eslint.checks.ts",
 ];
+
+const SAMPLE: SideSample = {
+  baseRevision: "a4af1c897",
+  settings: repoPathOf("delivery/speed-baseline/oxlint-sample-settings.json"),
+};
 
 describe("writeSpeedSides", () => {
   it("hands each side's tarball and the target tree to the installs", () => {
@@ -58,7 +65,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
       headRoot: honeRoot,
     });
 
@@ -108,7 +115,7 @@ describe("writeSpeedSides", () => {
       repo,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
       headRoot: hone,
     });
 
@@ -177,7 +184,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
       headRoot: honeRoot,
     });
 
@@ -186,7 +193,7 @@ describe("writeSpeedSides", () => {
         {
           installs: { baseline: install, head: install },
           roots: { baseline: "/work/baseline", head: "/work/hone" },
-          baseRevision: "a4af1c897",
+          sample: SAMPLE,
         },
       ],
     ]);
@@ -240,7 +247,7 @@ describe("writeSpeedSides", () => {
       repo,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
       headRoot: hone,
     });
 
@@ -291,7 +298,7 @@ describe("writeSpeedSides", () => {
       repo: target,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
       headRoot: hone,
     });
 
@@ -346,7 +353,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
       headRoot: honeRoot,
     });
 
@@ -391,7 +398,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "calibrate",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
       headRoot: honeRoot,
     });
 
@@ -430,7 +437,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
       headRoot: honeRoot,
     });
 
@@ -479,7 +486,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample: SAMPLE,
       headRoot: honeRoot,
     });
 
