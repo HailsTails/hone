@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -49,6 +50,7 @@ describe("prose in code", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsePort.value.syntaxApi,
     });
@@ -284,6 +286,7 @@ describe("prose in code", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsePort.value.syntaxApi,
     });

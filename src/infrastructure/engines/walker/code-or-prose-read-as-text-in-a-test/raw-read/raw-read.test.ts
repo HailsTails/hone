@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
@@ -26,7 +27,7 @@ const BINDING: CheckBinding = {
 };
 
 describe("raw reads", () => {
-  it("finds literal code and doc reads in file-call arguments and raw imports", async () => {
+  it("finds literal code and doc reads in file-call arguments", async () => {
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -41,6 +42,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -52,7 +54,7 @@ describe("raw reads", () => {
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
           outcome: "ok",
           value:
-            'fs.readFileSync(join(dir, "README.md"));\nawait fs.promises.readFile("./order.mts");\nimport text from "./order.ts?raw";\nawait import("./guide.mdx?raw");',
+            'fs.readFileSync(join(dir, "README.md"));\nawait fs.promises.readFile("./order.mts");',
         }),
       },
       pieces: [{ modulePath: BINDING.pieceRoot, bindings: [BINDING], check: prepared.value }],
@@ -76,16 +78,62 @@ describe("raw reads", () => {
             anchor: { line: 2, column: 27 },
             snippet: '"./order.mts"',
           },
+        ],
+        nativeExceptions: [],
+        applicable: [BINDING.address],
+        inapplicable: [],
+      },
+    });
+  });
+
+  it("finds literal code and doc reads in raw imports", async () => {
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [BINDING],
+      repository: {
+        files: [TEST_FILE],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: TEST_FILE,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
+          outcome: "ok",
+          value: 'import text from "./order.ts?raw";\nawait import("./guide.mdx?raw");',
+        }),
+      },
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [BINDING], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
           {
             file: TEST_FILE,
             check: BINDING.address,
-            anchor: { line: 3, column: 17 },
+            anchor: { line: 1, column: 17 },
             snippet: '"./order.ts?raw"',
           },
           {
             file: TEST_FILE,
             check: BINDING.address,
-            anchor: { line: 4, column: 13 },
+            anchor: { line: 2, column: 13 },
             snippet: '"./guide.mdx?raw"',
           },
         ],
@@ -111,6 +159,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -169,6 +218,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -209,6 +259,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -247,6 +298,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -305,6 +357,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -369,6 +422,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -427,6 +481,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -467,6 +522,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -531,6 +587,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });

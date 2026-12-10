@@ -18,6 +18,7 @@ import type {
   SymptomCatalogue,
 } from "../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
@@ -571,6 +572,7 @@ describe("createToolPorts", () => {
       },
       records: { records: [] },
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [],
     };
 

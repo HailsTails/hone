@@ -1,4 +1,5 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
+import type { ChangedFiles } from "../../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -63,6 +64,7 @@ export type WalkerRepository = {
   readonly readPresence: (request: { readonly file: RepoPath }) => "present" | "absent";
   readonly disk: WalkerDisk;
   readonly testFiles: TestFiles;
+  readonly readChangedFiles: () => ChangedFiles;
 };
 
 export type WalkerPiece = {

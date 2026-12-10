@@ -6,6 +6,7 @@ import type {
   RunRequest,
 } from "../../../../application/ports/engine/runner-module.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
@@ -267,6 +268,7 @@ const CHECKS_RUN = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   uncheckedPaths: [],
 } satisfies Omit<NamedEngineRunRequest, "repoRoot" | "installRoot">;
 

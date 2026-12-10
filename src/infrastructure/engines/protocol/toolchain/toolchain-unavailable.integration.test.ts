@@ -4,6 +4,7 @@ import type { RunRequest } from "../../../../application/ports/engine/runner-mod
 import type { EntryKindPort } from "../../../../application/ports/file-system/entry-kind-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../node/file-system/file-removal-port.ts";
@@ -216,6 +217,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       uncheckedPaths: [],
     });
 
@@ -282,6 +284,7 @@ describe("a run whose adopter's install is missing the required peer typescript"
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       uncheckedPaths: [],
     });
     assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
