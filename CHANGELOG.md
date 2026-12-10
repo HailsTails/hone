@@ -2,6 +2,30 @@
 
 Every release of Hone, newest first. `pnpm run release-pull-request` writes each new section from the commits merged to `main` since the previous release tag, whose subjects are the squash-merged pull request titles; README.md's Compatibility section says what each kind of release may change. The sections below were written by hand from the merged pull requests when the changelog started.
 
+## 3.0.0-pre.4
+
+### Breaking changes
+
+- a finding line, the symptoms section and hone explain name each symptom's own page (#1165)
+- a team rule set's own principles, rules and cases resolve by name, owned by their rule set (#1168)
+- keep each rule item's facts in its own JSON file beside its page (#1158)
+
+### Features
+
+- a finding line names its symptom's correct uses (#1155)
+- rule-set exports readRuleChains, the chain for a check, symptom, rule, case or principle (#1157)
+- hone explain prints the chain of a check address, symptom, rule, case or principle (#1161)
+- upgrade a team rule set's item facts into JSON files (#1166)
+
+### Fixes
+
+- repository pages link only what the repository holds, and rules name no recipe (#1156)
+
+### Other changes
+
+- regenerate ESLint projections when upgrading to v3 (#1154)
+- use a drive-qualified root for Oxlint runner findings (#1171)
+
 ## 3.0.0-pre.3
 
 ### Features
