@@ -9,6 +9,7 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import {
   mapIncreasedToLine,
   mapForfeitedToLine,
@@ -27,6 +28,7 @@ const CLAIMED_TYPE: Symptom = {
   mayIndicate: [
     {
       case: {
+        ruleSet: TOOL_RULE_SET,
         name: "gives-a-value-its-type",
         title: "Gives a value its type",
         standing: "accepted",
@@ -34,9 +36,14 @@ const CLAIMED_TYPE: Symptom = {
           {
             kind: "rule",
             rule: {
+              ruleSet: TOOL_RULE_SET,
               name: "declared-not-asserted",
               title: "Declared, not asserted",
-              principle: { name: "one-place-decides", title: "One place decides" },
+              principle: {
+                ruleSet: TOOL_RULE_SET,
+                name: "one-place-decides",
+                title: "One place decides",
+              },
               standing: "accepted",
             },
           },
@@ -47,9 +54,14 @@ const CLAIMED_TYPE: Symptom = {
         {
           kind: "rule",
           rule: {
+            ruleSet: TOOL_RULE_SET,
             name: "declared-not-asserted",
             title: "Declared, not asserted",
-            principle: { name: "one-place-decides", title: "One place decides" },
+            principle: {
+              ruleSet: TOOL_RULE_SET,
+              name: "one-place-decides",
+              title: "One place decides",
+            },
             standing: "accepted",
           },
         },

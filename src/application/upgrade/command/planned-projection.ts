@@ -29,7 +29,7 @@ import { readCheckedTree } from "../../run/checked-tree-of.ts";
 import { mapCataloguesToEngineChecks } from "../../run/engines/engine-checks.ts";
 import { projectNamedEngines } from "../../run/engines/named-engines-run.ts";
 import {
-  catalogueWithExternalChecks,
+  mapSettingsToCatalogue,
   type NamedSettingsReading,
   readNamedSettingsFile,
 } from "../../run/settings/read-settings.ts";
@@ -152,7 +152,7 @@ export const plannedProjectionOf =
     if (planned.outcome === "failed") {
       return planned;
     }
-    const effectiveCatalogue = catalogueWithExternalChecks({
+    const effectiveCatalogue = mapSettingsToCatalogue({
       catalogue: catalogue.value,
       settings: planned.value,
     });

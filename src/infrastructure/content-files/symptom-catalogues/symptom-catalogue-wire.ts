@@ -304,7 +304,10 @@ type Definitions = Pointable & {
   readonly recordKinds: readonly RecordKind[];
 };
 
-const principleOf = (wire: PrincipleWire): Principle => ({ name: wire.name, title: wire.title });
+const createPrinciple = (request: {
+  readonly wire: PrincipleWire;
+  readonly ruleSet: RuleSetIdentity;
+}): Principle => ({ ruleSet: request.ruleSet, name: request.wire.name, title: request.wire.title });
 
 const mapWireToRecipeExample = (request: {
   readonly wire: RecipeExampleWire;
@@ -346,8 +349,9 @@ const namedBanOf = (wire: NamedBanWire): NamedBan => ({
   outsideDependency: wire.outsideDependency,
 });
 
-const ruleOf = (request: {
+const createRule = (request: {
   readonly wire: RuleWire;
+  readonly ruleSet: RuleSetIdentity;
   readonly principles: readonly Principle[];
 }): Resolution<Rule> =>
   mapped({
@@ -357,6 +361,7 @@ const ruleOf = (request: {
       name: request.wire.principle,
     }),
     to: (principle) => ({
+      ruleSet: request.ruleSet,
       name: request.wire.name,
       title: request.wire.title,
       principle,
@@ -397,8 +402,9 @@ const resolveServes = (request: {
     ),
   );
 
-const caseOf = (request: {
+const createCase = (request: {
   readonly wire: CaseWire;
+  readonly ruleSet: RuleSetIdentity;
   readonly pointable: Pointable;
 }): Resolution<Case> => {
   const owes = allResolved(
@@ -410,6 +416,7 @@ const caseOf = (request: {
   return owes.outcome === "failed" || nameFaults.length > 0
     ? { outcome: "failed", error: [...nameFaults, ...faultsOf(owes)] }
     : resolved({
+        ruleSet: request.ruleSet,
         name: request.wire.name,
         title: request.wire.title,
         standing: request.wire.standing,
@@ -424,10 +431,16 @@ const requiredRecordKindFaultsOf = (recordKinds: readonly RecordKind[]): readonl
       : [`recordKinds holds no ${name}, which every symptom takes`],
   );
 
-const pointableOf = (request: { readonly file: CatalogueFile }): Resolution<Pointable> => {
-  const principles = request.file.principles.map(principleOf);
+const createPointable = (request: {
+  readonly file: CatalogueFile;
+  readonly ruleSet: RuleSetIdentity;
+}): Resolution<Pointable> => {
+  const { ruleSet } = request;
+  const principles = request.file.principles.map((wire) => createPrinciple({ wire, ruleSet }));
   return mapped({
-    resolution: allResolved(request.file.rules.map((wire) => ruleOf({ wire, principles }))),
+    resolution: allResolved(
+      request.file.rules.map((wire) => createRule({ wire, ruleSet, principles })),
+    ),
     to: (rules) => ({ principles, rules }),
   });
 };
@@ -445,18 +458,20 @@ const recordKindsOf = (request: {
   ];
 };
 
-const definitionsOf = (request: {
+const createDefinitions = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
   readonly inheritedRecordKinds: readonly RecordKind[];
 }): Resolution<Definitions> => {
-  const pointable = pointableOf(request);
+  const pointable = createPointable(request);
   if (pointable.outcome === "failed") {
     return pointable;
   }
   const recordKinds = recordKindsOf(request);
   const cases = allResolved(
-    request.file.cases.map((wire) => caseOf({ wire, pointable: pointable.value })),
+    request.file.cases.map((wire) =>
+      createCase({ wire, ruleSet: request.ruleSet, pointable: pointable.value }),
+    ),
   );
   const recordKindFaults = requiredRecordKindFaultsOf(recordKinds);
   const served = allResolved(
@@ -899,7 +914,7 @@ const catalogueOf = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly inheritedRecordKinds: readonly RecordKind[];
 }): Resolution<CatalogueContent> => {
-  const definitions = definitionsOf(request);
+  const definitions = createDefinitions(request);
   if (definitions.outcome === "failed") {
     return definitions;
   }

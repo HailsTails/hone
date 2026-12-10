@@ -141,7 +141,7 @@ export type NamedSettingsReading = {
   };
 };
 
-export const catalogueWithExternalChecks = (request: {
+export const mapSettingsToCatalogue = (request: {
   readonly catalogue: SymptomCatalogue;
   readonly settings: NamedSettingsReading;
 }): SymptomCatalogue => {
@@ -153,6 +153,18 @@ export const catalogueWithExternalChecks = (request: {
         checks: [
           ...request.catalogue.checks,
           ...external.flatMap(({ catalogue }) => catalogue.checks),
+        ],
+        principles: [
+          ...request.catalogue.principles,
+          ...external.flatMap(({ catalogue }) => catalogue.principles),
+        ],
+        rules: [
+          ...request.catalogue.rules,
+          ...external.flatMap(({ catalogue }) => catalogue.rules),
+        ],
+        cases: [
+          ...request.catalogue.cases,
+          ...external.flatMap(({ catalogue }) => catalogue.cases),
         ],
         symptoms: [
           ...request.catalogue.symptoms,

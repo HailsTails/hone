@@ -12,7 +12,7 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
+import { type OwnedName, ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import { mapSymptomToPage } from "../symptoms/symptom-lines.ts";
 
 export type ChainLinkKind =
@@ -36,12 +36,14 @@ export type ChainPages = {
   readonly showPage: ShownPathOf;
 };
 
-type Sourced = { readonly name: string; readonly sourceFile?: string };
+type Sourced = OwnedName & { readonly sourceFile?: string };
 
 const mapHeldToPage = (
   request: ChainPages & { readonly held: readonly Sourced[]; readonly name: string },
 ): string | undefined => {
-  const sourceFile = request.held.find((entry) => entry.name === request.name)?.sourceFile;
+  const sourceFile = request.held.find(
+    (entry) => ownedNameText(entry) === request.name,
+  )?.sourceFile;
   return sourceFile === undefined ? undefined : request.showPage({ target: sourceFile });
 };
 
@@ -59,32 +61,35 @@ const mapSymptomToLink = (request: ChainPages & { readonly symptom: Symptom }): 
   title: request.symptom.title,
 });
 
-const mapPrincipleToLink = (
-  request: ChainPages & { readonly principle: Principle },
-): ChainLink => ({
-  kind: "principle",
-  name: request.principle.name,
-  page: mapHeldToPage({
-    ...request,
-    held: request.catalogue.principles,
-    name: request.principle.name,
-  }),
-  title: request.principle.title,
-});
+const mapPrincipleToLink = (request: ChainPages & { readonly principle: Principle }): ChainLink => {
+  const name = ownedNameText(request.principle);
+  return {
+    kind: "principle",
+    name,
+    page: mapHeldToPage({ ...request, held: request.catalogue.principles, name }),
+    title: request.principle.title,
+  };
+};
 
-const mapRuleToLink = (request: ChainPages & { readonly rule: Rule }): ChainLink => ({
-  kind: "rule",
-  name: request.rule.name,
-  page: mapHeldToPage({ ...request, held: request.catalogue.rules, name: request.rule.name }),
-  title: request.rule.title,
-});
+const mapRuleToLink = (request: ChainPages & { readonly rule: Rule }): ChainLink => {
+  const name = ownedNameText(request.rule);
+  return {
+    kind: "rule",
+    name,
+    page: mapHeldToPage({ ...request, held: request.catalogue.rules, name }),
+    title: request.rule.title,
+  };
+};
 
-const mapCaseToLink = (request: ChainPages & { readonly owing: Case }): ChainLink => ({
-  kind: "case",
-  name: request.owing.name,
-  page: mapHeldToPage({ ...request, held: request.catalogue.cases, name: request.owing.name }),
-  title: request.owing.title,
-});
+const mapCaseToLink = (request: ChainPages & { readonly owing: Case }): ChainLink => {
+  const name = ownedNameText(request.owing);
+  return {
+    kind: "case",
+    name,
+    page: mapHeldToPage({ ...request, held: request.catalogue.cases, name }),
+    title: request.owing.title,
+  };
+};
 
 const mapPointToLink = (request: ChainPages & { readonly point: Pointed }): ChainLink =>
   request.point.kind === "rule"

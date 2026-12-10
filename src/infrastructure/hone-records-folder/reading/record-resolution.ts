@@ -8,7 +8,7 @@ import {
   type Check,
   mapSymptomToAuthorisation,
   type NamedBan,
-  pointedNameOf,
+  mapPointToName,
   type Recipe,
   type Symptom,
   type SymptomAddress,
@@ -133,7 +133,7 @@ const recipeNamed = (request: {
 
 const owedWithin = (request: { readonly case: Case; readonly owes: string }): Owing => {
   const point = request.case.owes.find(
-    (candidate) => pointedNameOf({ point: candidate }) === request.owes,
+    (candidate) => mapPointToName({ point: candidate }) === request.owes,
   );
   return point === undefined
     ? {

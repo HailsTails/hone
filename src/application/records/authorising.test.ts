@@ -78,9 +78,10 @@ const CAST_EXPRESSIONS = {
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
 const DECLARED_NOT_ASSERTED: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "declared-not-asserted",
   title: "Declared, not asserted",
-  principle: { name: "one-place-decides", title: "One place decides" },
+  principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides", title: "One place decides" },
   standing: "accepted",
 };
 
@@ -106,6 +107,7 @@ const CLAIMED_TYPE: Symptom = {
   mayIndicate: [
     {
       case: {
+        ruleSet: TOOL_RULE_SET,
         name: "gives-a-value-its-type",
         title: "Gives a value its type",
         standing: "accepted",
@@ -131,7 +133,7 @@ const CAST_CHECK: Check = {
 };
 
 const REPORT_CATALOGUE: SymptomCatalogue = {
-  principles: [{ name: "one-place-decides", title: "One place decides" }],
+  principles: [{ ruleSet: TOOL_RULE_SET, name: "one-place-decides", title: "One place decides" }],
   rules: [DECLARED_NOT_ASSERTED],
   cases: [CLAIMED_TYPE.mayIndicate[0].case],
   recipes: [],
@@ -243,15 +245,15 @@ type RefusalRow = { readonly refusal: RecordRefusal };
 
 describe("the authorised location a person's arguments write", () => {
   it("writes one record from the arguments, with the why chain the person gave", () => {
-    expect(
-      authorisingOf({
-        request: REQUEST,
-        documents: [],
-        catalogue: REPORT_CATALOGUE,
-        recordsReader: READER_REFUSING_NOTHING,
-        recordsEditor: EDITOR_WRITING_WEBHOOK,
-      }),
-    ).toEqual({
+    const authorising = authorisingOf({
+      request: REQUEST,
+      documents: [],
+      catalogue: REPORT_CATALOGUE,
+      recordsReader: READER_REFUSING_NOTHING,
+      recordsEditor: EDITOR_WRITING_WEBHOOK,
+    });
+
+    expect(authorising).toEqual({
       outcome: "ok",
       value: { judged: "accepted", edit: { write: [WEBHOOK_DOCUMENT], remove: [] } },
     });
@@ -537,60 +539,60 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("writes nothing for a record the file already holds, and says where", () => {
-    expect(
-      authorisingOf({
-        request: REQUEST,
-        documents: [WEBHOOK_DOCUMENT],
-        catalogue: REPORT_CATALOGUE,
-        recordsReader: readerRefusing([
-          { place: OTHER_PLACE, refusals: [{ kind: "duplicate", of: ADDED_PLACE }] },
-        ]),
-        recordsEditor: editorAdding({
-          added: { outcome: "ok", value: [BOTH_DOCUMENT] },
-          place: OTHER_PLACE,
-        }),
+    const authorising = authorisingOf({
+      request: REQUEST,
+      documents: [WEBHOOK_DOCUMENT],
+      catalogue: REPORT_CATALOGUE,
+      recordsReader: readerRefusing([
+        { place: OTHER_PLACE, refusals: [{ kind: "duplicate", of: ADDED_PLACE }] },
+      ]),
+      recordsEditor: editorAdding({
+        added: { outcome: "ok", value: [BOTH_DOCUMENT] },
+        place: OTHER_PLACE,
       }),
-    ).toEqual({
+    });
+
+    expect(authorising).toEqual({
       outcome: "ok",
       value: { judged: "already-held", heldIn: RECORDS_FILE },
     });
   });
 
   it("accepts the added record when the reading refuses only a record at another place", () => {
-    expect(
-      authorisingOf({
-        request: REQUEST,
-        documents: [],
-        catalogue: REPORT_CATALOGUE,
-        recordsReader: readerRefusing([
-          {
-            place: OTHER_PLACE,
-            refusals: [{ kind: "unknown-symptom", symptom: "no-such-symptom" }],
-          },
-        ]),
-        recordsEditor: EDITOR_WRITING_WEBHOOK,
-      }),
-    ).toEqual({
+    const authorising = authorisingOf({
+      request: REQUEST,
+      documents: [],
+      catalogue: REPORT_CATALOGUE,
+      recordsReader: readerRefusing([
+        {
+          place: OTHER_PLACE,
+          refusals: [{ kind: "unknown-symptom", symptom: "no-such-symptom" }],
+        },
+      ]),
+      recordsEditor: EDITOR_WRITING_WEBHOOK,
+    });
+
+    expect(authorising).toEqual({
       outcome: "ok",
       value: { judged: "accepted", edit: { write: [WEBHOOK_DOCUMENT], remove: [] } },
     });
   });
 
   it("refuses a why chain the reading refuses at the added record's place, and writes nothing", () => {
-    expect(
-      authorisingOf({
-        request: { ...REQUEST, rootCause: "no" },
-        documents: [],
-        catalogue: REPORT_CATALOGUE,
-        recordsReader: readerRefusing([
-          {
-            place: ADDED_PLACE,
-            refusals: [{ kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES }],
-          },
-        ]),
-        recordsEditor: EDITOR_WRITING_WEBHOOK,
-      }),
-    ).toEqual({
+    const authorising = authorisingOf({
+      request: { ...REQUEST, rootCause: "no" },
+      documents: [],
+      catalogue: REPORT_CATALOGUE,
+      recordsReader: readerRefusing([
+        {
+          place: ADDED_PLACE,
+          refusals: [{ kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES }],
+        },
+      ]),
+      recordsEditor: EDITOR_WRITING_WEBHOOK,
+    });
+
+    expect(authorising).toEqual({
       outcome: "ok",
       value: {
         judged: "refused",
@@ -600,23 +602,23 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses with every refusal at the added record's place, a duplicate among them included", () => {
-    expect(
-      authorisingOf({
-        request: REQUEST,
-        documents: [],
-        catalogue: REPORT_CATALOGUE,
-        recordsReader: readerRefusing([
-          {
-            place: ADDED_PLACE,
-            refusals: [
-              { kind: "duplicate", of: OTHER_PLACE },
-              { kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES },
-            ],
-          },
-        ]),
-        recordsEditor: EDITOR_WRITING_WEBHOOK,
-      }),
-    ).toEqual({
+    const authorising = authorisingOf({
+      request: REQUEST,
+      documents: [],
+      catalogue: REPORT_CATALOGUE,
+      recordsReader: readerRefusing([
+        {
+          place: ADDED_PLACE,
+          refusals: [
+            { kind: "duplicate", of: OTHER_PLACE },
+            { kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES },
+          ],
+        },
+      ]),
+      recordsEditor: EDITOR_WRITING_WEBHOOK,
+    });
+
+    expect(authorising).toEqual({
       outcome: "ok",
       value: {
         judged: "refused",
@@ -629,20 +631,20 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses a symptom the reading does not find in the catalogue", () => {
-    expect(
-      authorisingOf({
-        request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "no-such-symptom" } },
-        documents: [],
-        catalogue: REPORT_CATALOGUE,
-        recordsReader: readerRefusing([
-          {
-            place: ADDED_PLACE,
-            refusals: [{ kind: "unknown-symptom", symptom: "no-such-symptom" }],
-          },
-        ]),
-        recordsEditor: EDITOR_WRITING_WEBHOOK,
-      }),
-    ).toEqual({
+    const authorising = authorisingOf({
+      request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "no-such-symptom" } },
+      documents: [],
+      catalogue: REPORT_CATALOGUE,
+      recordsReader: readerRefusing([
+        {
+          place: ADDED_PLACE,
+          refusals: [{ kind: "unknown-symptom", symptom: "no-such-symptom" }],
+        },
+      ]),
+      recordsEditor: EDITOR_WRITING_WEBHOOK,
+    });
+
+    expect(authorising).toEqual({
       outcome: "ok",
       value: {
         judged: "refused",
@@ -656,15 +658,16 @@ describe("the authorised location a person's arguments write", () => {
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    expect(
-      authorisingOf({
-        request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" } },
-        documents: [],
-        catalogue: REPORT_CATALOGUE,
-        recordsReader: READER_REFUSING_NOTHING,
-        recordsEditor,
-      }),
-    ).toEqual({
+
+    const authorising = authorisingOf({
+      request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" } },
+      documents: [],
+      catalogue: REPORT_CATALOGUE,
+      recordsReader: READER_REFUSING_NOTHING,
+      recordsEditor,
+    });
+
+    expect(authorising).toEqual({
       outcome: "ok",
       value: {
         judged: "refused",
@@ -681,34 +684,34 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("fails, rather than rewrite, when a records file it would add to is not a records document", () => {
-    expect(
-      authorisingOf({
-        request: REQUEST,
-        documents: [{ file: RECORDS_FILE, document: { records: [] } }],
-        catalogue: REPORT_CATALOGUE,
-        recordsReader: READER_REFUSING_NOTHING,
-        recordsEditor: editorAdding({
-          added: { outcome: "failed", error: EDIT_FAILURE },
-          place: ADDED_PLACE,
-        }),
+    const authorising = authorisingOf({
+      request: REQUEST,
+      documents: [{ file: RECORDS_FILE, document: { records: [] } }],
+      catalogue: REPORT_CATALOGUE,
+      recordsReader: READER_REFUSING_NOTHING,
+      recordsEditor: editorAdding({
+        added: { outcome: "failed", error: EDIT_FAILURE },
+        place: ADDED_PLACE,
       }),
-    ).toEqual({ outcome: "failed", error: EDIT_FAILURE });
+    });
+
+    expect(authorising).toEqual({ outcome: "failed", error: EDIT_FAILURE });
   });
 
   it("fails with the reading's refusals when the documents it would write cannot be read as records", () => {
-    expect(
-      authorisingOf({
-        request: REQUEST,
-        documents: [],
-        catalogue: REPORT_CATALOGUE,
-        recordsReader: {
-          recordsReadingOf: vi
-            .fn<RecordsReader["recordsReadingOf"]>()
-            .mockReturnValue({ outcome: "failed", error: NOT_A_RECORDS_DOCUMENT }),
-        },
-        recordsEditor: EDITOR_WRITING_WEBHOOK,
-      }),
-    ).toEqual({
+    const authorising = authorisingOf({
+      request: REQUEST,
+      documents: [],
+      catalogue: REPORT_CATALOGUE,
+      recordsReader: {
+        recordsReadingOf: vi
+          .fn<RecordsReader["recordsReadingOf"]>()
+          .mockReturnValue({ outcome: "failed", error: NOT_A_RECORDS_DOCUMENT }),
+      },
+      recordsEditor: EDITOR_WRITING_WEBHOOK,
+    });
+
+    expect(authorising).toEqual({
       outcome: "failed",
       error: { kind: "records-documents", refusals: NOT_A_RECORDS_DOCUMENT },
     });

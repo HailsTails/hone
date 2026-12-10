@@ -17,7 +17,11 @@ import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import { holdsAt, type ResolvedSite } from "./record-reach.ts";
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const DEBT_KIND: UnboundRecordKind = {
   name: "debt",
