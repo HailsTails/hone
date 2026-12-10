@@ -6,6 +6,7 @@ import type { FileTextPort } from "../../../../application/ports/file-system/fil
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../../../domain/gathered-outcomes.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
@@ -273,6 +274,7 @@ const runOverRepository = (request: {
       fileText: request.ports.fileText,
     }),
     testFiles: request.run.testFiles,
+    readChangedFiles: request.run.readChangedFiles,
   };
   return preparePieces({
     ports: request.ports,
@@ -314,6 +316,7 @@ const createCaseVerdict = (request: {
       texts: { [request.sourceCase.fileName]: request.sourceCase.source },
     }),
     testFiles: DEFAULT_TEST_FILES,
+    readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   };
   return preparePieces({
     ports: request.ports,

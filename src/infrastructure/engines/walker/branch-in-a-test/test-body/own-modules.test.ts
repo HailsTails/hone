@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
@@ -243,6 +244,7 @@ describe("createModuleOriginReader", () => {
           readPresence: vi.fn().mockReturnValue("present"),
           disk: textsDisk({ root: "/repo", texts }),
           testFiles: DEFAULT_TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         },
         syntaxApi: {
           ...loaded.value.syntaxApi,
@@ -287,6 +289,7 @@ describe("createModuleOriginReader", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: { ...work, root: "/work/repo" },
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: {
         ...loaded.value.syntaxApi,
@@ -342,6 +345,7 @@ describe("createModuleOriginReader", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: { ...disk, readText },
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: {
         ...loaded.value.syntaxApi,
@@ -398,6 +402,7 @@ describe("createModuleOriginReader", () => {
           },
         }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
     });

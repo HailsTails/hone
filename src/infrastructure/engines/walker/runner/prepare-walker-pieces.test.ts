@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
@@ -32,6 +33,7 @@ const loadedParsePort = await loadParsePort({
 
 const REPOSITORY = {
   readPresence: () => "present",
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   disk: textsDisk({ root: "/repo", texts: {} }),
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
 } satisfies Omit<WalkerRepository, "files">;

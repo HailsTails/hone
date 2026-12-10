@@ -12,8 +12,8 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
+import type { Commit } from "../../repository/commit-types.ts";
 import { createCommit } from "../../repository/commit.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
@@ -3912,7 +3912,9 @@ describe("answerCountedFindings, a count just written", () => {
   it("omits the team pair from totals when a file-wide directive held at landing is removed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const fileA = repoPathOf(FILE_A);
+    const paths = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [fileA, debtFile] = paths.value;
     const name = createRuleSetName("acme");
     assert(name.outcome === "ok");
     const ruleSet = { name: name.value };
@@ -3925,10 +3927,10 @@ describe("answerCountedFindings, a count just written", () => {
       reach: { reaches: "one-check", check: { ...CLASS_SYNTAX, symptom } },
       findings: 1,
     };
-    const landed = { place: { file: repoPathOf(DEBT_FILE), index: 0 }, record: debt };
+    const landed = { place: { file: debtFile, index: 0 }, record: debt };
     const pair = { check: noClassInA.check, file: fileA, ruleSet };
 
-    const answering = answerCountedFindings({
+    const { checkTotals, baselined, debtComparison } = answerCountedFindings({
       catalogue: MIXED_ENGINES,
       content: MIXED_CHECK_ENGINES,
       records: [],
@@ -3958,11 +3960,7 @@ describe("answerCountedFindings, a count just written", () => {
       }),
     });
 
-    expect({
-      checkTotals: answering.checkTotals,
-      baselined: answering.baselined,
-      debtComparison: answering.debtComparison,
-    }).toEqual({
+    expect({ checkTotals, baselined, debtComparison }).toEqual({
       checkTotals: [],
       baselined: [{ check: CLASS_SYNTAX_ADDRESS, file: fileA }],
       debtComparison: { revision: landingCommit.value, issues: [] },
@@ -4031,79 +4029,138 @@ describe("answerCountedFindings, a count just written", () => {
   });
 });
 
-const HELD_FILE = repoPathOf("src/a.ts");
-
-const HELD_DIRECTIVE = createDisableInA({ fileA: HELD_FILE });
-
-const SECOND_DIRECTIVE = { ...HELD_DIRECTIVE, line: 9 };
-
 const INCREASED_TO_TWO = {
   kind: "increased",
   check: CLASS_SYNTAX_ADDRESS,
-  files: [HELD_FILE],
+  files: [FILE_A],
   ceiling: 1,
   observed: 2,
 };
 
+const createHeldFileAnswering = (request: {
+  readonly fileA: RepoPath;
+  readonly fileB: RepoPath;
+  readonly idsAdapter: RepoPath;
+  readonly debtFile: RepoPath;
+  readonly landing: Commit;
+  readonly exceptions: readonly BoundCheckException[];
+  readonly findings: readonly CheckFinding[];
+}) => {
+  const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: request.fileA, findings: 1 };
+  const counted: PlacedRecord = { place: { file: request.debtFile, index: 0 }, record: debt };
+  const pair = {
+    check: CLASS_SYNTAX_ADDRESS,
+    file: request.fileA,
+    ruleSet: TOOL_RULE_SET,
+  } as const;
+  return answerCountedFindings({
+    catalogue: MIXED_ENGINES,
+    content: MIXED_CHECK_ENGINES,
+    records: [counted],
+    findings: request.findings,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([request.fileA]),
+      landingRevision: request.landing,
+    },
+    runs: [inlineRun({ nativeExceptions: request.exceptions })],
+    measurements: {
+      runs: [createWalkerRun({ file: request.fileA })],
+      tracked: createTracked({
+        fileA: request.fileA,
+        fileB: request.fileB,
+        idsAdapter: request.idsAdapter,
+      }),
+      nestedRepositories: [],
+      generated: [],
+      excluded: [],
+    },
+    readComparison: () => ({
+      base: { measured: "yes", placements: [counted] },
+      checks: [pair.check],
+      coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+      measured: [pair],
+      landing: [],
+      exceptions: request.exceptions,
+      projection: "current",
+      changed: new Set([request.fileA]),
+      renamed: new Map(),
+    }),
+  });
+};
+
 describe("answerCountedFindings, debt holding an inline exception on a touched file", () => {
-  it.each([
-    { change: "a neutral edit", exceptions: [HELD_DIRECTIVE], findings: [], issues: [] },
-    {
-      change: "a second inline exception",
-      exceptions: [HELD_DIRECTIVE, SECOND_DIRECTIVE],
-      findings: [],
-      issues: [INCREASED_TO_TWO],
-    },
-    {
-      change: "a finding",
-      exceptions: [HELD_DIRECTIVE],
-      findings: [createNoClassInA({ fileA: HELD_FILE })],
-      issues: [INCREASED_TO_TWO],
-    },
-  ])("counts each inline exception as one finding, holding the file to it after $change", (row) => {
+  it("counts each inline exception as one finding, holding the file to it after a neutral edit", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
     const built = everyOk({
-      entries: [FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const [fileB, idsAdapter, debtFile] = built.value;
-    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: HELD_FILE, findings: 1 };
-    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-    const pair = { check: HELD_DIRECTIVE.check, file: HELD_FILE, ruleSet: TOOL_RULE_SET };
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const exceptions = [createDisableInA({ fileA })];
 
-    const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
-      records: [counted],
-      findings: row.findings,
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([HELD_FILE]),
-        landingRevision: landingCommit.value,
-      },
-      runs: [inlineRun({ nativeExceptions: row.exceptions })],
-      measurements: {
-        runs: [createWalkerRun({ file: HELD_FILE })],
-        tracked: createTracked({ fileA: HELD_FILE, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
-      },
-      readComparison: () => ({
-        base: { measured: "yes", placements: [counted] },
-        checks: [pair.check],
-        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
-        measured: [pair],
-        landing: [],
-        exceptions: row.exceptions,
-        projection: "current",
-        changed: new Set([HELD_FILE]),
-        renamed: new Map(),
-      }),
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions,
+      findings: [],
     });
 
-    expect(answering.debtComparison.issues).toEqual(row.issues);
+    expect(answering.debtComparison.issues).toEqual([]);
+  });
+
+  it("counts each inline exception as one finding, holding the file to it after a second inline exception", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const held = createDisableInA({ fileA });
+    const exceptions = [held, { ...held, line: 9 }];
+
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions,
+      findings: [],
+    });
+
+    expect(answering.debtComparison.issues).toEqual([INCREASED_TO_TWO]);
+  });
+
+  it("counts each inline exception as one finding, holding the file to it after a finding", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const exceptions = [createDisableInA({ fileA })];
+    const findings = [createNoClassInA({ fileA })];
+
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions,
+      findings,
+    });
+
+    expect(answering.debtComparison.issues).toEqual([INCREASED_TO_TWO]);
   });
 });

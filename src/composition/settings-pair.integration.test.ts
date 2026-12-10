@@ -7,8 +7,6 @@ import type { RecordsReader } from "../application/ports/records/records-reader.
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
@@ -45,44 +43,44 @@ const FILE_ANCHOR = { kind: "file" };
 
 const CLOCK_SOURCES = {
   ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-17"),
-  clause: clauseIdOf("clock-sources"),
+  discipline: "CD-17",
+  clause: "clock-sources",
 };
 
 const CAST_EXPRESSIONS = {
   ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-2"),
-  clause: clauseIdOf("cast-expressions"),
+  discipline: "CD-2",
+  clause: "cast-expressions",
 };
 
 const NON_NULL_ASSERTIONS = {
   ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-2"),
-  clause: clauseIdOf("non-null-assertions"),
+  discipline: "CD-2",
+  clause: "non-null-assertions",
 };
 
 const COMMENTS_DIRECTIVES = {
   ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-5"),
-  clause: clauseIdOf("comments-directives"),
+  discipline: "CD-5",
+  clause: "comments-directives",
 };
 
 const IMPORT_BOUNDARIES = {
   ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-19"),
-  clause: clauseIdOf("import-boundaries"),
+  discipline: "CD-19",
+  clause: "import-boundaries",
 };
 
 const TEST_BODY_LOGIC = {
   ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
+  discipline: "CD-27",
+  clause: "test-body-logic",
 };
 
 const LOOPS = {
   ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
+  discipline: "CD-15",
+  clause: "loops",
 };
 
 const CLOCK_SOURCES_PIECE = {
@@ -418,13 +416,13 @@ const VERSION_ONE_SELECTION = {
   uncovered: [
     {
       ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-27"),
-      clause: clauseIdOf("focused-tests"),
+      discipline: "CD-27",
+      clause: "focused-tests",
     },
     {
       ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-27"),
-      clause: clauseIdOf("skipped-tests"),
+      discipline: "CD-27",
+      clause: "skipped-tests",
     },
   ],
   notAdopted: [LOOPS],
@@ -444,8 +442,8 @@ const AVAILABLE_CHECKS = [
     name: "cast-to-any",
     clause: {
       ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-1"),
-      clause: clauseIdOf("any-cast"),
+      discipline: "CD-1",
+      clause: "any-cast",
     },
     engines: [{ name: "walker" }],
   },
@@ -454,8 +452,8 @@ const AVAILABLE_CHECKS = [
     name: "stub-implementation",
     clause: {
       ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-25"),
-      clause: clauseIdOf("dependency-isolation"),
+      discipline: "CD-25",
+      clause: "dependency-isolation",
     },
     engines: [{ name: "walker" }],
   },
@@ -464,8 +462,8 @@ const AVAILABLE_CHECKS = [
     name: "parameter-reassignment",
     clause: {
       ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-44"),
-      clause: clauseIdOf("parameter-reassignment"),
+      discipline: "CD-44",
+      clause: "parameter-reassignment",
     },
     engines: [{ name: "eslint" }, { name: "oxlint" }],
   },
@@ -474,8 +472,8 @@ const AVAILABLE_CHECKS = [
     name: "throw-statement",
     clause: {
       ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-10"),
-      clause: clauseIdOf("throws-in-tests"),
+      discipline: "CD-10",
+      clause: "throws-in-tests",
     },
     engines: [{ name: "walker" }],
   },

@@ -63,11 +63,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/repo-path-of.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/clause-id-of.test.ts",
       "findings": 3
     },

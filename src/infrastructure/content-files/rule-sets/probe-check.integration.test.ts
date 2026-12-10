@@ -6,6 +6,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { ModuleLoaderPort } from "../../../application/ports/host/module-loader-port.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -155,6 +156,7 @@ const createRunRequest = (request: {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 });
 
 describe("a run selecting the probe rule set's PD-1 beside CD-23 through the audit", () => {

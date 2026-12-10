@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
@@ -41,6 +42,7 @@ describe("assertion sites", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -105,6 +107,7 @@ describe("assertion sites", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -145,6 +148,7 @@ describe("assertion sites", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -198,6 +202,7 @@ describe("assertion sites", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -245,6 +250,7 @@ describe("assertion sites", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -309,6 +315,7 @@ describe("assertion sites", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -319,8 +326,7 @@ describe("assertion sites", () => {
         file: TEST_FILE,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
           outcome: "ok",
-          value:
-            "expect.soft(order);\nexpect.poll(readOrder);\nexpect.assertions(1);\nexpect.unreachable();",
+          value: "expect.soft(a);\nexpect.poll(b);\nexpect.assertions(1);\nexpect.unreachable();",
         }),
       },
       pieces: [{ modulePath: BINDING.pieceRoot, bindings: [BINDING], check: prepared.value }],
@@ -379,6 +385,7 @@ describe("assertion sites", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
