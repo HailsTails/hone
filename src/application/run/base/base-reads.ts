@@ -7,6 +7,7 @@ import { readRecordsAtBase } from "../../records/read-hone-records.ts";
 import { readBaseComparability } from "../touched-set/base-comparability.ts";
 import { readDiffSinceCommit } from "../touched-set/read-diff-since-commit.ts";
 import { readRenamedSinceBase } from "../touched-set/renamed-since-base.ts";
+import { createHeldRead } from "./held-read.ts";
 
 export const createBaseReads = (request: {
   readonly base: ResolvedBase;
@@ -27,7 +28,9 @@ export const createBaseReads = (request: {
         Promise.resolve(pairs.map(({ check, file }) => ({ check, file, landing: "unread" }))),
     };
   }
-  const changedFiles = () => readDiffSinceCommit({ repoRoot, since: base.commit, git });
+  const changedFiles = createHeldRead({
+    read: () => readDiffSinceCommit({ repoRoot, since: base.commit, git }),
+  });
   return {
     records: ({ source }) => readRecordsAtBase({ source, recordsAt: base.commit }),
     renamed: () => readRenamedSinceBase({ repoRoot, since: base.commit, git }),

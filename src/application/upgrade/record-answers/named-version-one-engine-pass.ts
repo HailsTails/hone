@@ -112,7 +112,7 @@ const projectionProblemOf = (request: {
       };
 };
 
-const findingsFor = async (
+const readVersionOneFindings = async (
   request: NamedVersionOnePassRequest & Parameters<EnginePass["findingsFor"]>[0],
 ): Promise<Result<EngineFindings, EnginePassFailure>> => {
   const settings = createSettings(request);
@@ -161,5 +161,5 @@ const findingsFor = async (
 export const createNamedVersionOneEnginePass = (
   request: NamedVersionOnePassRequest,
 ): EnginePass => ({
-  findingsFor: ({ records }) => findingsFor({ ...request, records }),
+  findingsFor: ({ records }) => readVersionOneFindings({ ...request, records }),
 });

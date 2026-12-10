@@ -570,9 +570,7 @@ describe("createWalkerRunner run", () => {
       edition: firstEdition.value,
     });
     const createCheck = createSkippingCheck();
-    const readChangedFiles = vi
-      .fn<NamedEngineRunRequest["readChangedFiles"]>()
-      .mockReturnValue({ measured: "yes", paths: new Set([alpha.value]) });
+    const readChangedFiles = vi.fn<NamedEngineRunRequest["readChangedFiles"]>();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),

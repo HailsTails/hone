@@ -183,23 +183,14 @@ describe("mapEnginesRequestToRunRequest", () => {
     expect(mapped).toMatchObject({ trackedPaths: [TYPESCRIPT], uncheckedPaths: [proof] });
   });
 
-  it("passes on the selected bindings, the declared test files, layers, generated files, config roots and the read of the changed files", () => {
+  it("passes on the selected bindings, the declared test files and config roots, and the read of the changed files", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, install] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const domainFolder = createRepoPath("src/domain");
-    assert(domainFolder.outcome === "ok");
-    const domain: Layer = {
-      name: "domain",
-      role: "domain",
-      folders: [domainFolder.value],
-      reaches: [],
-    };
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const appRoot = repoPathOf("packages/app");
-    const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
 
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
@@ -208,7 +199,15 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [domain], generated },
+        conventions: {
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
+          layers: [],
+          generated: [],
+        },
       },
       checks: [],
       answered: [],
@@ -226,6 +225,56 @@ describe("mapEnginesRequestToRunRequest", () => {
       answered: [],
       readChangedFiles: READ_CHANGED_FILES,
       declaredConfigRoots: [appRoot],
+      declaredConfigLookup: undefined,
+      testFiles: {
+        suffixes: ["spec"],
+        folders: ["__tests__"],
+        integrationSuffixes: ["integration"],
+      },
+      layers: [],
+      generated: [],
+    });
+  });
+
+  it("passes on the declared layers and generated files", () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repo, install] = roots.value;
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const domain: Layer = {
+      name: "domain",
+      role: "domain",
+      folders: [domainFolder.value],
+      reaches: [],
+    };
+    const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
+
+    const mapped = mapEnginesRequestToRunRequest({
+      repoRoot: repo,
+      installRoot: install,
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+      settings: {
+        selection: { selected: [] },
+        eslintConfigLookup: { lookup: "detected" },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [domain], generated },
+      },
+      checks: [],
+      answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
+    });
+
+    expect(mapped).toEqual({
+      repoRoot: repo,
+      installRoot: install,
+      files: [],
+      trackedPaths: [],
+      uncheckedPaths: [],
+      checks: [],
+      bindings: [],
+      answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
+      declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: TEST_SUFFIX_FILES,
       layers: [domain],
