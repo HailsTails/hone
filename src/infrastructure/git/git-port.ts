@@ -2,18 +2,25 @@ import type { GitCommitPort } from "../../application/ports/git-commit-port.ts";
 import type {
   BaseFileText,
   CommitRecord,
+  GitChangeHistoryPort,
   GitChangeQuery,
   GitContentQuery,
   GitHistoryPort,
   GitPort,
   GitPrePushPort,
   GitPrePushQuery,
+  GitPathChangeQuery,
   GitPrePushResult,
   GitTreePort,
 } from "../../application/ports/git-port.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
+import type {
+  AddedLine,
+  HistoryCommit,
+  HistoryDepth,
+} from "../../domain/repository/history-commit.ts";
 import type { MergeBaseFailure } from "../../domain/repository/merge-base-failure.ts";
 import type { RenamedPath, RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -24,7 +31,9 @@ import {
   type ExecutionPolicy,
   type ExecutionPort,
 } from "../node/process/execution-port.ts";
+import { mapPatchToAddedLines } from "./added-lines.ts";
 import { commitSchema } from "./commit.ts";
+import { mapLogToHistoryCommits } from "./history-listing.ts";
 
 export type GitEnvironment = Readonly<Record<string, string | undefined>>;
 
@@ -629,6 +638,108 @@ export const createGitHistoryPort = (options: {
   };
 };
 
+const SHALLOW_ANSWER = "true";
+
+const COMPLETE_ANSWER = "false";
+
+const readHistoryDepth = (request: GitContext): Result<HistoryDepth, GitFailure> => {
+  const output = runGitForOutput({
+    ...request,
+    gitArguments: ["rev-parse", "--is-shallow-repository"],
+  });
+  if (output.outcome === "failed") {
+    return output;
+  }
+  const answer = output.value.stdout.trim();
+  if (answer === SHALLOW_ANSWER) {
+    return { outcome: "ok", value: "shallow" };
+  }
+  return answer === COMPLETE_ANSWER
+    ? { outcome: "ok", value: "complete" }
+    : {
+        outcome: "failed",
+        error: {
+          kind: "git-failed",
+          command: output.value.command,
+          detail: `git did not answer whether the repository is shallow: ${answer}`,
+        },
+      };
+};
+
+const readHistoryCommits = (request: GitContext): Result<readonly HistoryCommit[], GitFailure> => {
+  const output = runGitForOutput({
+    ...request,
+    gitArguments: [
+      "log",
+      "-z",
+      "--name-status",
+      "-M",
+      "--relative",
+      "--format=commit %H",
+      "--end-of-options",
+      "HEAD",
+    ],
+  });
+  if (output.outcome === "failed") {
+    return output;
+  }
+  const commits = mapLogToHistoryCommits({ stdout: output.value.stdout });
+  return commits.outcome === "ok"
+    ? commits
+    : {
+        outcome: "failed",
+        error: { kind: "git-failed", command: output.value.command, detail: commits.error },
+      };
+};
+
+const LITERAL_PATHSPEC = ":(literal)";
+
+const readChangeAddedLines = (
+  request: GitContext & GitPathChangeQuery,
+): Result<readonly AddedLine[], GitFailure> => {
+  const paths =
+    request.change.kind === "renamed"
+      ? [request.change.from, request.change.to]
+      : [request.change.path];
+  const output = runGitForOutput({
+    ...request,
+    gitArguments: [
+      "show",
+      "--format=",
+      "--no-color",
+      "--no-ext-diff",
+      "--unified=0",
+      "-M",
+      "--relative",
+      "--end-of-options",
+      request.commit,
+      "--",
+      ...paths.map((path) => `${LITERAL_PATHSPEC}${path}`),
+    ],
+  });
+  return output.outcome === "failed"
+    ? output
+    : { outcome: "ok", value: mapPatchToAddedLines({ stdout: output.value.stdout }) };
+};
+
+export const createGitChangeHistoryPort = (options: {
+  readonly spawn: GitSpawn;
+  readonly ambientEnvironment: GitEnvironment;
+}): GitChangeHistoryPort => {
+  const environment = createEnvironmentOutsideRepository({
+    ambientEnvironment: options.ambientEnvironment,
+  });
+  return {
+    readDepth: (request) =>
+      readHistoryDepth({ spawn: options.spawn, environment, repoRoot: request.repoRoot }),
+    readCommits: (request) =>
+      readHistoryCommits({ spawn: options.spawn, environment, repoRoot: request.repoRoot }),
+    readAddedLines: (request) =>
+      readChangeAddedLines({ ...request, spawn: options.spawn, environment }),
+    readText: (request) => readFileTextInBase({ ...request, spawn: options.spawn, environment }),
+  };
+};
+
 const defaultGitSpawn = (): GitSpawn => {
   const execution = createDefaultExecutionPort({ policy: GIT_EXECUTION_POLICY });
   return (request) => {
@@ -661,3 +772,6 @@ export const createDefaultGitTreePort = (): GitTreePort =>
 
 export const createDefaultGitHistoryPort = (): GitHistoryPort =>
   createGitHistoryPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
+
+export const createDefaultGitChangeHistoryPort = (): GitChangeHistoryPort =>
+  createGitChangeHistoryPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });

@@ -1,6 +1,12 @@
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
+import type {
+  AddedLine,
+  HistoryCommit,
+  HistoryDepth,
+  HistoryPathChange,
+} from "../../domain/repository/history-commit.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -38,6 +44,25 @@ export type GitHistoryPort = {
     readonly repoRoot: AbsolutePath;
     readonly revision: string;
   }) => Result<readonly CommitRecord[], GitFailure>;
+};
+
+export type GitPathChangeQuery = {
+  readonly repoRoot: AbsolutePath;
+  readonly commit: Commit;
+  readonly change: HistoryPathChange;
+};
+
+export type GitChangeHistoryPort = {
+  readonly readDepth: (request: {
+    readonly repoRoot: AbsolutePath;
+  }) => Result<HistoryDepth, GitFailure>;
+  readonly readCommits: (request: {
+    readonly repoRoot: AbsolutePath;
+  }) => Result<readonly HistoryCommit[], GitFailure>;
+  readonly readAddedLines: (
+    request: GitPathChangeQuery,
+  ) => Result<readonly AddedLine[], GitFailure>;
+  readonly readText: (request: GitContentQuery) => Result<BaseFileText, GitFailure>;
 };
 
 export type GitTreePort = {

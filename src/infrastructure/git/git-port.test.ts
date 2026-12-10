@@ -6,6 +6,7 @@ import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import {
   createEnvironmentOutsideRepository,
   createEnvironmentWithoutGitVariables,
+  createGitChangeHistoryPort,
   createGitCommitPort,
   createGitExecutionPolicy,
   createGitHistoryPort,
@@ -1132,6 +1133,240 @@ describe("createGitExecutionPolicy", () => {
     expect({ executable: policy.executable, environment }).toEqual({
       executable: "git",
       environment: { PATH: "/usr/bin", GIT_INDEX_FILE: "/repo/.git/speed-index" },
+    });
+  });
+});
+
+describe("createGitChangeHistoryPort readDepth", () => {
+  it("reads a shallow clone as shallow", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValue({ ...EXITED_EMPTY, stdout: "true\n" });
+    const history = createGitChangeHistoryPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const depth = history.readDepth({ repoRoot: repoRoot.value });
+
+    expect(depth).toEqual({ outcome: "ok", value: "shallow" });
+    expect(spawn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        arguments: ["-C", "/repo", "rev-parse", "--is-shallow-repository"],
+      }),
+    );
+  });
+
+  it("reads a full clone as complete", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValue({ ...EXITED_EMPTY, stdout: "false\n" });
+    const history = createGitChangeHistoryPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const depth = history.readDepth({ repoRoot: repoRoot.value });
+
+    expect(depth).toEqual({ outcome: "ok", value: "complete" });
+  });
+
+  it("refuses an answer that is neither", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValue({ ...EXITED_EMPTY, stdout: "--is-shallow-repository\n" });
+    const history = createGitChangeHistoryPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const depth = history.readDepth({ repoRoot: repoRoot.value });
+
+    expect(depth.outcome).toBe("failed");
+  });
+});
+
+describe("createGitChangeHistoryPort readCommits", () => {
+  it("lists every commit to HEAD with its changed paths, renames detected, under the request's root", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    const pack = createRepoPath("src/pack.ts");
+    assert(repoRoot.outcome === "ok" && commit.outcome === "ok" && pack.outcome === "ok");
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValue({ ...EXITED_EMPTY, stdout: `commit ${commit.value}\0\nM\0src/pack.ts\0` });
+    const history = createGitChangeHistoryPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const commits = history.readCommits({ repoRoot: repoRoot.value });
+
+    expect(commits).toEqual({
+      outcome: "ok",
+      value: [{ commit: commit.value, changes: [{ kind: "changed", path: pack.value }] }],
+    });
+    expect(spawn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        arguments: [
+          "-C",
+          "/repo",
+          "log",
+          "-z",
+          "--name-status",
+          "-M",
+          "--relative",
+          "--format=commit %H",
+          "--end-of-options",
+          "HEAD",
+        ],
+      }),
+    );
+  });
+
+  it("returns git-failed naming the command when the listing is incomplete", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValue({ ...EXITED_EMPTY, stdout: "M\0src/pack.ts" });
+    const history = createGitChangeHistoryPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const commits = history.readCommits({ repoRoot: repoRoot.value });
+
+    expect(commits).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "git-failed",
+        command:
+          "git -C /repo log -z --name-status -M --relative --format=commit %H --end-of-options HEAD",
+        detail: "git log did not return a complete NUL-separated name-status listing",
+      },
+    });
+  });
+
+  it("returns git-failed carrying stderr when git exits non-zero", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_NOT_A_REPOSITORY);
+    const history = createGitChangeHistoryPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const commits = history.readCommits({ repoRoot: repoRoot.value });
+
+    expect(commits).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "git-failed",
+        command:
+          "git -C /repo log -z --name-status -M --relative --format=commit %H --end-of-options HEAD",
+        detail: "fatal: not a git repository",
+      },
+    });
+  });
+});
+
+describe("createGitChangeHistoryPort readAddedLines", () => {
+  it("shows one commit's change to a path with no context, as literal pathspecs after the options", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    const pack = createRepoPath("src/pack.ts");
+    assert(repoRoot.outcome === "ok" && commit.outcome === "ok" && pack.outcome === "ok");
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValue({ ...EXITED_EMPTY, stdout: "@@ -1 +1 @@\n-old\n+new\n" });
+    const history = createGitChangeHistoryPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const addedLines = history.readAddedLines({
+      repoRoot: repoRoot.value,
+      commit: commit.value,
+      change: { kind: "changed", path: pack.value },
+    });
+
+    expect(addedLines).toEqual({ outcome: "ok", value: [{ line: 1, text: "new" }] });
+    expect(spawn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        arguments: [
+          "-C",
+          "/repo",
+          "show",
+          "--format=",
+          "--no-color",
+          "--no-ext-diff",
+          "--unified=0",
+          "-M",
+          "--relative",
+          "--end-of-options",
+          "cccccccccccccccccccccccccccccccccccccccc",
+          "--",
+          ":(literal)src/pack.ts",
+        ],
+      }),
+    );
+  });
+
+  it("names both paths of a rename, so git diffs the renamed file against its older path", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    const cart = createRepoPath("src/cart.ts");
+    const basket = createRepoPath("src/basket.ts");
+    assert(repoRoot.outcome === "ok" && commit.outcome === "ok");
+    assert(cart.outcome === "ok" && basket.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_EMPTY);
+    const history = createGitChangeHistoryPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const addedLines = history.readAddedLines({
+      repoRoot: repoRoot.value,
+      commit: commit.value,
+      change: { kind: "renamed", from: cart.value, to: basket.value },
+    });
+
+    expect(addedLines).toEqual({ outcome: "ok", value: [] });
+    expect(spawn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        arguments: expect.arrayContaining([
+          "--",
+          ":(literal)src/cart.ts",
+          ":(literal)src/basket.ts",
+        ]),
+      }),
+    );
+  });
+
+  it("returns git-failed carrying stderr when git exits non-zero", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    const pack = createRepoPath("src/pack.ts");
+    assert(repoRoot.outcome === "ok" && commit.outcome === "ok" && pack.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValue(EXITED_NOT_A_REPOSITORY);
+    const history = createGitChangeHistoryPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const addedLines = history.readAddedLines({
+      repoRoot: repoRoot.value,
+      commit: commit.value,
+      change: { kind: "changed", path: pack.value },
+    });
+
+    expect(addedLines).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "git-failed",
+        command:
+          "git -C /repo show --format= --no-color --no-ext-diff --unified=0 -M --relative --end-of-options cccccccccccccccccccccccccccccccccccccccc -- :(literal)src/pack.ts",
+        detail: "fatal: not a git repository",
+      },
+    });
+  });
+});
+
+describe("createGitChangeHistoryPort readText", () => {
+  it("reads the file's text at a commit, as textInBase does", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    const commit = createCommit("cccccccccccccccccccccccccccccccccccccccc");
+    const pack = createRepoPath("src/pack.ts");
+    assert(repoRoot.outcome === "ok" && commit.outcome === "ok" && pack.outcome === "ok");
+    const spawn = vi
+      .fn<GitSpawn>()
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "src/pack.ts\0" })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "export const pack = 1;\n" });
+    const history = createGitChangeHistoryPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const text = history.readText({
+      repoRoot: repoRoot.value,
+      commit: commit.value,
+      file: pack.value,
+    });
+
+    expect(text).toEqual({
+      outcome: "ok",
+      value: { presence: "present-in-base", text: "export const pack = 1;\n" },
     });
   });
 });
