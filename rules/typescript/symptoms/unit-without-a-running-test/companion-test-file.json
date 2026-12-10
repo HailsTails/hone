@@ -1,4 +1,4 @@
 {
   "misses": "an empty or non-running sibling.",
-  "settingsTracedTo": "`__tests__` skipped by default, on purpose (noise; the practice is not adopted). `exclude` is scope. A folder of tests or test support is named in `testFiles.folders`: its files owe no companion, and what they export is `export-from-a-test#test-file-export`."
+  "settingsTracedTo": "`__tests__` skipped by default, on purpose (noise; the practice is not adopted). `exclude` is scope."
 }
