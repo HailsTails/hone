@@ -123,21 +123,20 @@ const linkTargetOf = (request: {
 const mapPageToProse = (request: { readonly text: string }): string =>
   request.text.replace(CODE_BLOCK, "").replace(CODE_SPAN, "");
 
-export const deadLinksOf = (request: {
-  readonly files: readonly ShippedText[];
-}): readonly string[] => {
-  const paths = request.files.map((file) => file.path);
-  return request.files
+export const listDeadLinks = (request: {
+  readonly pages: readonly ShippedText[];
+  readonly paths: readonly string[];
+}): readonly string[] =>
+  request.pages
     .filter((file) => file.path.endsWith(PAGE_SUFFIX))
     .flatMap((file) =>
       [...mapPageToProse({ text: file.text }).matchAll(RELATIVE_LINK)]
         .map((match) => match[1])
         .filter((link) => !NOT_RELATIVE.test(link))
         .map((link) => resolvedLink({ page: file.path, link }))
-        .filter((target) => linkTargetOf({ target, paths }) === "dead")
+        .filter((target) => linkTargetOf({ target, paths: request.paths }) === "dead")
         .map((target) => `${file.path} links to ${target}`),
     );
-};
 
 const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 
