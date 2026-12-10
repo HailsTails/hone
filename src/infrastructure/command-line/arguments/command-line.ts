@@ -10,12 +10,15 @@ export const AUTHORISE_SUBCOMMAND = "authorise";
 
 export const UPGRADE_SUBCOMMAND = "upgrade";
 
+export const EXPLAIN_SUBCOMMAND = "explain";
+
 export const SUBCOMMANDS = [
   "check",
   "project",
   RECORD_DEBT_SUBCOMMAND,
   PRUNE_DEBT_SUBCOMMAND,
   AUTHORISE_SUBCOMMAND,
+  EXPLAIN_SUBCOMMAND,
   SPLIT_RECORDS_SUBCOMMAND,
   UPGRADE_SUBCOMMAND,
 ] as const;
@@ -46,9 +49,10 @@ export type ValueOptionName =
   | "--root-cause"
   | "--root-evidence"
   | "--readback"
-  | "--owner";
+  | "--owner"
+  | "--name";
 
-export type SwitchOptionName = "--repoint";
+export type SwitchOptionName = "--repoint" | "--json";
 
 export type OptionName = ValueOptionName | SwitchOptionName;
 
@@ -266,6 +270,19 @@ export const REPOINT_OPTION: SwitchOption = {
     "replace the held location with the same answers, file, outside party, case, owes and why chain, changing only --evidence and --root-evidence",
 };
 
+export const NAME_OPTION: ValueOption = onceRequired({
+  name: "--name",
+  value: "<name>",
+  summary:
+    "a check address as a finding names it, such as date-used-directly#clock-sources, or the name of a symptom, rule, case or principle",
+});
+
+export const JSON_OPTION: SwitchOption = {
+  takes: "nothing",
+  name: "--json",
+  summary: "print the chain as JSON instead of one line for each link",
+};
+
 export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>> &
   Readonly<Record<MigrationSubcommand, CommandSpec>> = {
   check: {
@@ -286,6 +303,7 @@ export const COMMANDS: Readonly<Record<Subcommand, Pick<CommandSpec, "options">>
     options: [REPO_OPTION, BASE_REVISION_OPTION, TARGET_OPTION, FORFEITURE_OPTION],
   },
   [AUTHORISE_SUBCOMMAND]: { options: [REPO_OPTION, ...AUTHORISE_COMMAND_OPTIONS, REPOINT_OPTION] },
+  [EXPLAIN_SUBCOMMAND]: { options: [REPO_OPTION, NAME_OPTION, JSON_OPTION] },
   [SPLIT_RECORDS_SUBCOMMAND]: {
     summary:
       "move the exception records from discipline-exceptions.json into the discipline-exceptions folder, one file for each record kind and discipline, printing each file as written or removed",

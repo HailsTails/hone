@@ -158,11 +158,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/argument-problem.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/arguments/authorise-options.test.ts",
       "findings": 9
     },

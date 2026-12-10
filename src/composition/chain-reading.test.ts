@@ -14,7 +14,7 @@ import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../domain/rule-set/rule-set-name-of.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { type CatalogueStagesOver, readChains } from "./chain-reading.ts";
+import { type CatalogueStagesOver, readCatalogueChains, readChains } from "./chain-reading.ts";
 
 const ACME = { name: ruleSetNameOf("acme") };
 
@@ -197,6 +197,60 @@ describe("readChains", () => {
         kind: "chain-not-read",
         detail:
           "load failure: catalogue-not-read /install/rules: the symptom catalogue is missing from this install; reinstall @hailstails/hone",
+      },
+    });
+  });
+});
+
+describe("readCatalogueChains", () => {
+  it("gives the settled catalogue, team rule set included, with the chain for the name", () => {
+    const stages = {
+      catalogue: vi
+        .fn<VersionTwoStages["catalogue"]>()
+        .mockReturnValue({ outcome: "ok", value: TOOL_CATALOGUE }),
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: TEAM_SETTINGS }),
+    };
+
+    const read = readCatalogueChains({ stages, name: "acme/team-write" });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: {
+        catalogue: { ...TOOL_CATALOGUE, symptoms: [HIDDEN_WRITE, TEAM_WRITE] },
+        chains: { outcome: "ok", value: [{ kind: "symptom", symptom: TEAM_WRITE, checks: [] }] },
+      },
+    });
+  });
+
+  it("gives the run's own load failure when the catalogue cannot be read", () => {
+    const stages = {
+      catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
+        outcome: "failed",
+        error: {
+          context: "shared",
+          failure: {
+            kind: "catalogue-not-read",
+            path: "/install/rules",
+            reason: { reason: "absent" },
+          },
+        },
+      }),
+      settings: vi.fn<VersionTwoStages["settings"]>(),
+    };
+
+    const read = readCatalogueChains({ stages, name: "acme/team-write" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        context: "shared",
+        failure: {
+          kind: "catalogue-not-read",
+          path: "/install/rules",
+          reason: { reason: "absent" },
+        },
       },
     });
   });

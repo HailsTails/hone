@@ -6,7 +6,7 @@ import type { VersionOneCommandRequest } from "../../src/application/ports/versi
 import {
   INSTALLED_PORTS,
   runToolCommand,
-  toolSubcommandsOf,
+  createToolSubcommands,
 } from "../../src/composition/run-tool-command.ts";
 import { runnerEnginesOver } from "../../src/composition/runner-engines.ts";
 import type { ToolPorts } from "../../src/composition/tool-ports.ts";
@@ -206,7 +206,7 @@ const runRepoSubcommand = async (request: {
     shownPathOfRepository,
     moduleUrl: ENTRY_URL,
   };
-  const subcommands = toolSubcommandsOf({ ...request.ports, ...command });
+  const subcommands = createToolSubcommands({ ...request.ports, ...command });
   await subcommands[request.subcommand]({ ...command, remedyInvocation: "installed-hone" });
   return {
     writes: vi.mocked(processPort.writeOut).mock.calls,
