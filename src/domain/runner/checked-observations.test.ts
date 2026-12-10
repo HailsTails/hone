@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../repository/repo-path-of.ts";
 import { createEdition } from "../rule-set/create-edition.ts";
-import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import type { CheckBinding } from "./check-binding.ts";
 import type { CheckHit, CheckMeasurement, CheckNativeException } from "./check-observations.ts";
 import { checkedObservations } from "./checked-observations.ts";
@@ -22,7 +22,9 @@ describe("checkedObservations", () => {
   it("keeps the selected rule-set owner of a hit and an inline exception", () => {
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const ruleSet = { name: ruleSetNameOf("acme") };
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const ruleSet = { name: acme.value };
     const requested = {
       files: [FILE],
       bindings: [{ ...BINDING, ruleSet, edition: edition.value }],

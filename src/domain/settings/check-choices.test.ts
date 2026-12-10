@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { createClauseChecks } from "../language-layer/clause-checks.ts";
 import { createCheckEngines } from "../language-layer/rule-content.ts";
@@ -13,14 +13,10 @@ import type {
 } from "../language-layer/symptom-catalogue.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { clauseIdOf } from "../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
-import {
-  type CheckChoiceRefusal,
-  namedCheckChoicesOf,
-  type RuleSetCatalogue,
-} from "./check-choices.ts";
+import { createClauseAddress } from "../rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
+import { namedCheckChoicesOf, type RuleSetCatalogue } from "./check-choices.ts";
+import { everyOk } from "./every-ok.ts";
 import type { GivenCheckSettings, ListedCheck } from "./settings-file.ts";
 
 const NO_HIDDEN_EFFECTS: Principle = {
@@ -60,84 +56,90 @@ const LOOP_KEYWORD: Symptom = {
 
 const REBINDING: Symptom = { ...LOOP_KEYWORD, name: "rebinding", title: "Rebinding" };
 
-const LOOPS_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const TEST_BODY_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const LAYERING_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-13"),
-  clause: clauseIdOf("layering"),
-};
-
-const LOOP_KEYWORD_LOOPS: Check = {
+const LOOP_KEYWORD_LOOPS = {
   name: "loops",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/loops.md",
-  clause: LOOPS_CLAUSE,
   engines: [WALKER, ESLINT],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const LOOP_KEYWORD_TEST_BODY: Check = {
+const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const REBINDING_TEST_BODY: Check = {
+const REBINDING_TEST_BODY = {
   name: "test-body",
   symptom: REBINDING,
   page: "rebinding/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const SETTINGS_CATALOGUE: SymptomCatalogue = {
-  principles: [NO_HIDDEN_EFFECTS],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [AUTHORISED_LOCATION, DEBT],
-  symptoms: [LOOP_KEYWORD, REBINDING],
-  clauses: [
-    { clause: LOOPS_CLAUSE, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-    {
-      clause: TEST_BODY_CLAUSE,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          { form: "a-for-loop", symptom: LOOP_KEYWORD },
-          { form: "a-let", symptom: REBINDING },
-        ],
+const REBINDING_LAYERING = {
+  name: "layering",
+  symptom: REBINDING,
+  page: "rebinding/layering.md",
+  engines: [WALKER],
+  forms: [],
+  findingSpecifics: [],
+} satisfies Omit<Check, "clause">;
+
+const createSettingsFixtures = (addresses: {
+  readonly loops: ClauseAddress;
+  readonly testBodyLogic: ClauseAddress;
+  readonly layering: ClauseAddress;
+}) => {
+  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: addresses.loops };
+  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: addresses.testBodyLogic };
+  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: addresses.testBodyLogic };
+  const rebindingLayering: Check = { ...REBINDING_LAYERING, clause: addresses.layering };
+
+  const settingsCatalogue: SymptomCatalogue = {
+    principles: [NO_HIDDEN_EFFECTS],
+    rules: [],
+    cases: [],
+    recipes: [],
+    recordKinds: [AUTHORISED_LOCATION, DEBT],
+    symptoms: [LOOP_KEYWORD, REBINDING],
+    clauses: [
+      { clause: addresses.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
+      {
+        clause: addresses.testBodyLogic,
+        sight: {
+          kind: "symptom-by-form",
+          forms: [
+            { form: "a-for-loop", symptom: LOOP_KEYWORD },
+            { form: "a-let", symptom: REBINDING },
+          ],
+        },
       },
-    },
-    { clause: LAYERING_CLAUSE, sight: { kind: "one-symptom", symptom: REBINDING } },
-  ],
-  checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-  namedBans: [],
+      { clause: addresses.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
+    ],
+    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    namedBans: [],
+  };
+
+  const catalogues: readonly RuleSetCatalogue[] = [
+    { ruleSet: "hone", catalogue: settingsCatalogue },
+  ];
+
+  return {
+    loopKeywordLoops,
+    loopKeywordTestBody,
+    rebindingTestBody,
+    rebindingLayering,
+    settingsCatalogue,
+    catalogues,
+  };
 };
-
-const CATALOGUES: readonly RuleSetCatalogue[] = [
-  { ruleSet: "hone", catalogue: SETTINGS_CATALOGUE },
-];
-
-const TEAM = { name: ruleSetNameOf("team") };
 
 const LISTED_TEST_BODY: readonly ListedCheck[] = [
   {
@@ -155,15 +157,15 @@ const LISTED_LOOPS: ListedCheck = {
   state: { state: "not-adopted" },
 };
 
-type RefusalRow = {
-  readonly name: string;
-  readonly checks: readonly ListedCheck[];
-  readonly checkSettings: readonly GivenCheckSettings[];
-  readonly refusal: CheckChoiceRefusal;
-};
-
 describe("namedCheckChoicesOf", () => {
   it("keeps different editions for two checks that share an implementation", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
     const first: GivenCheckSettings = {
       address: { ruleSet: "hone", check: "loop-keyword#test-body" },
       values: { edition: "1" },
@@ -174,9 +176,9 @@ describe("namedCheckChoicesOf", () => {
     };
 
     const choices = namedCheckChoicesOf({
-      catalogues: CATALOGUES,
-      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      catalogues: fixtures.catalogues,
+      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
+      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: LISTED_TEST_BODY,
       checkSettings: [first, second],
     });
@@ -187,25 +189,32 @@ describe("namedCheckChoicesOf", () => {
         checks: [
           {
             address: first.address,
-            check: LOOP_KEYWORD_TEST_BODY,
+            check: fixtures.loopKeywordTestBody,
             choice: { state: "run", mechanism: "walker", settings: first },
           },
           {
             address: second.address,
-            check: REBINDING_TEST_BODY,
+            check: fixtures.rebindingTestBody,
             choice: { state: "run", mechanism: "walker", settings: second },
           },
         ],
-        available: [LOOP_KEYWORD_LOOPS],
+        available: [fixtures.loopKeywordLoops],
       },
     });
   });
 
   it("allows one check to run when another check of the same piece is off", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
     const choices = namedCheckChoicesOf({
-      catalogues: CATALOGUES,
-      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      catalogues: fixtures.catalogues,
+      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
+      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: [
         {
           address: { ruleSet: "hone", check: "loop-keyword#test-body" },
@@ -223,19 +232,26 @@ describe("namedCheckChoicesOf", () => {
       outcome: "ok",
       value: {
         checks: [
-          { check: LOOP_KEYWORD_TEST_BODY, choice: { state: "run" } },
-          { check: REBINDING_TEST_BODY, choice: { state: "not-adopted" } },
+          { check: fixtures.loopKeywordTestBody, choice: { state: "run" } },
+          { check: fixtures.rebindingTestBody, choice: { state: "not-adopted" } },
         ],
       },
     });
   });
   it("runs one check while its sibling on the same piece is unlisted", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
     const [listed] = LISTED_TEST_BODY;
 
     const choices = namedCheckChoicesOf({
-      catalogues: CATALOGUES,
-      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      catalogues: fixtures.catalogues,
+      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
+      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: [listed],
       checkSettings: [],
     });
@@ -246,25 +262,32 @@ describe("namedCheckChoicesOf", () => {
         checks: [
           {
             address: listed.address,
-            check: LOOP_KEYWORD_TEST_BODY,
+            check: fixtures.loopKeywordTestBody,
             choice: { state: "run", mechanism: "walker", settings: undefined },
           },
         ],
-        available: [LOOP_KEYWORD_LOOPS],
+        available: [fixtures.loopKeywordLoops],
       },
     });
   });
 
   it("applies supplied settings only to the selected check that owns them", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
     const settings: GivenCheckSettings = {
       address: LISTED_TEST_BODY[1].address,
       values: { edition: "2" },
     };
 
     const choices = namedCheckChoicesOf({
-      catalogues: CATALOGUES,
-      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      catalogues: fixtures.catalogues,
+      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
+      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: LISTED_TEST_BODY,
       checkSettings: [settings],
     });
@@ -273,44 +296,64 @@ describe("namedCheckChoicesOf", () => {
       outcome: "ok",
       value: {
         checks: [
-          { check: LOOP_KEYWORD_TEST_BODY, choice: { state: "run", settings: undefined } },
-          { check: REBINDING_TEST_BODY, choice: { state: "run", settings } },
+          { check: fixtures.loopKeywordTestBody, choice: { state: "run", settings: undefined } },
+          { check: fixtures.rebindingTestBody, choice: { state: "run", settings } },
         ],
       },
     });
   });
 
   it("offers as available every check of a listed symptom that is listed nowhere", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
     const choices = namedCheckChoicesOf({
-      catalogues: CATALOGUES,
-      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      catalogues: fixtures.catalogues,
+      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
+      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
     });
 
     expect(choices).toMatchObject({
       outcome: "ok",
-      value: { available: [LOOP_KEYWORD_LOOPS] },
+      value: { available: [fixtures.loopKeywordLoops] },
     });
   });
 
   it("offers no team check as available for a listed Hone symptom that shares its name", () => {
-    const teamLoopKeyword: Symptom = { ...LOOP_KEYWORD, ruleSet: TEAM };
+    const addresses = everyOk({
+      entries: [
+        "CD-15#loops",
+        "CD-27#test-body-logic",
+        "CD-13#layering",
+        "team/CD-15#loops",
+      ] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering, teamLoopsClause] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const team = teamLoopsClause.ruleSet;
+    const teamLoopKeyword: Symptom = { ...LOOP_KEYWORD, ruleSet: team };
     const teamLoops: Check = {
-      ...LOOP_KEYWORD_LOOPS,
+      ...fixtures.loopKeywordLoops,
       name: "team-loops",
       symptom: teamLoopKeyword,
-      clause: { ...LOOPS_CLAUSE, ruleSet: TEAM },
+      clause: teamLoopsClause,
     };
 
     const choices = namedCheckChoicesOf({
       catalogues: [
-        ...CATALOGUES,
+        ...fixtures.catalogues,
         {
-          ruleSet: TEAM,
+          ruleSet: team,
           catalogue: {
-            ...SETTINGS_CATALOGUE,
+            ...fixtures.settingsCatalogue,
             symptoms: [teamLoopKeyword],
             clauses: [],
             checks: [teamLoops],
@@ -318,46 +361,37 @@ describe("namedCheckChoicesOf", () => {
         },
       ],
       engines: createCheckEngines({
-        catalogues: [SETTINGS_CATALOGUE, { checks: [teamLoops] }],
+        catalogues: [fixtures.settingsCatalogue, { checks: [teamLoops] }],
       }),
       clauseChecks: createClauseChecks({
-        catalogues: [SETTINGS_CATALOGUE, { checks: [teamLoops] }],
+        catalogues: [fixtures.settingsCatalogue, { checks: [teamLoops] }],
       }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
     });
 
-    expect(choices).toMatchObject({ outcome: "ok", value: { available: [LOOP_KEYWORD_LOOPS] } });
+    expect(choices).toMatchObject({
+      outcome: "ok",
+      value: { available: [fixtures.loopKeywordLoops] },
+    });
   });
 
   it("chooses only the listed checks when the catalogue gains a check under a listed symptom, and offers the new check as available", () => {
-    const rebindingLayering: Check = {
-      name: "layering",
-      symptom: REBINDING,
-      page: "rebinding/layering.md",
-      clause: LAYERING_CLAUSE,
-      engines: [WALKER],
-      forms: [],
-      findingSpecifics: [],
-    };
-    const grown: readonly RuleSetCatalogue[] = [
-      {
-        ruleSet: "hone",
-        catalogue: {
-          ...SETTINGS_CATALOGUE,
-          checks: [...SETTINGS_CATALOGUE.checks, rebindingLayering],
-        },
-      },
-    ];
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const grownChecks = [...fixtures.settingsCatalogue.checks, fixtures.rebindingLayering];
 
     const choices = namedCheckChoicesOf({
-      catalogues: grown,
-      engines: createCheckEngines({
-        catalogues: [{ checks: [...SETTINGS_CATALOGUE.checks, rebindingLayering] }],
-      }),
-      clauseChecks: createClauseChecks({
-        catalogues: [{ checks: [...SETTINGS_CATALOGUE.checks, rebindingLayering] }],
-      }),
+      catalogues: [
+        { ruleSet: "hone", catalogue: { ...fixtures.settingsCatalogue, checks: grownChecks } },
+      ],
+      engines: createCheckEngines({ catalogues: [{ checks: grownChecks }] }),
+      clauseChecks: createClauseChecks({ catalogues: [{ checks: grownChecks }] }),
       checks: [...LISTED_TEST_BODY, LISTED_LOOPS],
       checkSettings: [],
     });
@@ -368,26 +402,26 @@ describe("namedCheckChoicesOf", () => {
         checks: [
           {
             address: LISTED_TEST_BODY[0].address,
-            check: LOOP_KEYWORD_TEST_BODY,
+            check: fixtures.loopKeywordTestBody,
             choice: { state: "run", mechanism: "walker", settings: undefined },
           },
           {
             address: LISTED_TEST_BODY[1].address,
-            check: REBINDING_TEST_BODY,
+            check: fixtures.rebindingTestBody,
             choice: { state: "run", mechanism: "walker", settings: undefined },
           },
           {
             address: LISTED_LOOPS.address,
-            check: LOOP_KEYWORD_LOOPS,
+            check: fixtures.loopKeywordLoops,
             choice: { state: "not-adopted" },
           },
         ],
-        available: [rebindingLayering],
+        available: [fixtures.rebindingLayering],
       },
     });
   });
 
-  it.each<RefusalRow>([
+  it.each([
     {
       name: "a check no catalogue holds",
       checks: [
@@ -398,17 +432,6 @@ describe("namedCheckChoicesOf", () => {
       ],
       checkSettings: [],
       refusal: { kind: "unknown-check", address: "loop-keyword#nowhere" },
-    },
-    {
-      name: "a check in a rule set with no catalogue yet",
-      checks: [
-        {
-          address: { ruleSet: TEAM, check: "loop-keyword#loops" },
-          state: { state: "run", engine: "walker" },
-        },
-      ],
-      checkSettings: [],
-      refusal: { kind: "unknown-check", address: "team/loop-keyword#loops" },
     },
     {
       name: "a review-only clause listed as a check of a symptom it sees",
@@ -494,11 +517,18 @@ describe("namedCheckChoicesOf", () => {
         prefixedAddress: "hone/rebinding#test-body",
       },
     },
-  ])("refuses $name", ({ checks, checkSettings, refusal }) => {
+  ] as const)("refuses $name", ({ checks, checkSettings, refusal }) => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
     const choices = namedCheckChoicesOf({
-      catalogues: CATALOGUES,
-      engines: createCheckEngines({ catalogues: [SETTINGS_CATALOGUE] }),
-      clauseChecks: createClauseChecks({ catalogues: [SETTINGS_CATALOGUE] }),
+      catalogues: fixtures.catalogues,
+      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
+      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks,
       checkSettings,
     });
@@ -506,6 +536,38 @@ describe("namedCheckChoicesOf", () => {
     expect(choices).toEqual({
       outcome: "failed",
       error: refusal,
+    });
+  });
+
+  it("refuses a check in a rule set with no catalogue yet", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const teamName = createRuleSetName("team");
+    assert(teamName.outcome === "ok");
+    const team = { name: teamName.value };
+    const checks = [
+      {
+        address: { ruleSet: team, check: "loop-keyword#loops" },
+        state: { state: "run", engine: "walker" },
+      },
+    ] satisfies readonly ListedCheck[];
+
+    const choices = namedCheckChoicesOf({
+      catalogues: fixtures.catalogues,
+      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
+      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
+      checks,
+      checkSettings: [],
+    });
+
+    expect(choices).toEqual({
+      outcome: "failed",
+      error: { kind: "unknown-check", address: "team/loop-keyword#loops" },
     });
   });
 });

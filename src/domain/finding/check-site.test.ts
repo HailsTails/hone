@@ -15,9 +15,10 @@ import type {
   UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../repository/repo-path.ts";
+import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { clauseIdOf } from "../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../rule-set/create-clause-address.ts";
+import { everyOk } from "../settings/every-ok.ts";
 import {
   checkSiteText,
   findingSiteOf,
@@ -240,80 +241,100 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const CLOCK_SOURCES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-17"),
-  clause: clauseIdOf("clock-sources"),
-};
-
-const TEST_BODY_LOGIC = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const CAST_EXPRESSIONS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-2"),
-  clause: clauseIdOf("cast-expressions"),
-};
-
-const CLOCK_CHECK: Check = {
+const CLOCK_CHECK = {
   name: "clock-sources",
   symptom: DATE_USED_DIRECTLY,
   page: "date-used-directly/clock-sources.md",
-  clause: CLOCK_SOURCES,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const TEST_BODY_CHECK: Check = {
+const TEST_BODY_CHECK = {
   name: "test-body",
   symptom: BRANCH_IN_A_TEST,
   page: "branch-in-a-test/test-body.md",
-  clause: TEST_BODY_LOGIC,
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const CAST_CHECK: Check = {
+const CAST_CHECK = {
   name: "cast-expressions",
   symptom: CLAIMED_TYPE,
   page: "claimed-type/cast-expressions.md",
-  clause: CAST_EXPRESSIONS,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const REPORT_CATALOGUE: SymptomCatalogue = {
-  principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
-  rules: [
-    PORTS_DECLARED_INSIDE,
-    WRITTEN_OUT_ANSWERS,
-    DOER_OR_ORCHESTRATOR,
-    STRAIGHT_THROUGH_TESTS,
-    DECLARED_NOT_ASSERTED,
-  ],
-  cases: [NEEDS_THE_CURRENT_TIME, DOES_ONE_JOB, CHECKS_A_VALUE, GIVES_A_VALUE_ITS_TYPE],
-  recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
-  recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-  clauses: [
-    { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY } },
-    {
-      clause: TEST_BODY_LOGIC,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [{ form: "branching-with-if", symptom: BRANCH_IN_A_TEST }],
+const ANGLE_BRACKETS_CHECK = {
+  name: "angle-brackets",
+  symptom: CLAIMED_TYPE,
+  page: "claimed-type/angle-brackets.md",
+  engines: [ESLINT_ENGINE],
+  forms: [],
+  findingSpecifics: [],
+} satisfies Omit<Check, "clause">;
+
+const createReportFixtures = (addresses: {
+  readonly clockSources: ClauseAddress;
+  readonly testBodyLogic: ClauseAddress;
+  readonly castExpressions: ClauseAddress;
+}) => {
+  const clockCheck: Check = { ...CLOCK_CHECK, clause: addresses.clockSources };
+  const testBodyCheck: Check = { ...TEST_BODY_CHECK, clause: addresses.testBodyLogic };
+  const castCheck: Check = { ...CAST_CHECK, clause: addresses.castExpressions };
+
+  const reportCatalogue: SymptomCatalogue = {
+    principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
+    rules: [
+      PORTS_DECLARED_INSIDE,
+      WRITTEN_OUT_ANSWERS,
+      DOER_OR_ORCHESTRATOR,
+      STRAIGHT_THROUGH_TESTS,
+      DECLARED_NOT_ASSERTED,
+    ],
+    cases: [NEEDS_THE_CURRENT_TIME, DOES_ONE_JOB, CHECKS_A_VALUE, GIVES_A_VALUE_ITS_TYPE],
+    recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
+    recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
+    symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
+    clauses: [
+      {
+        clause: addresses.clockSources,
+        sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY },
       },
-    },
-    { clause: CAST_EXPRESSIONS, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
-  ],
-  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
-  namedBans: [{ outsideDependency: "lodash" }],
+      {
+        clause: addresses.testBodyLogic,
+        sight: {
+          kind: "symptom-by-form",
+          forms: [{ form: "branching-with-if", symptom: BRANCH_IN_A_TEST }],
+        },
+      },
+      { clause: addresses.castExpressions, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
+    ],
+    checks: [clockCheck, testBodyCheck, castCheck],
+    namedBans: [{ outsideDependency: "lodash" }],
+  };
+
+  const angleBracketsCheck: Check = {
+    ...ANGLE_BRACKETS_CHECK,
+    clause: addresses.castExpressions,
+  };
+
+  const twoCastChecks: SymptomCatalogue = {
+    ...reportCatalogue,
+    checks: [...reportCatalogue.checks, angleBracketsCheck],
+  };
+
+  return {
+    clockCheck,
+    testBodyCheck,
+    castCheck,
+    reportCatalogue,
+    angleBracketsCheck,
+    twoCastChecks,
+  };
 };
 
 const FILE = "src/orders/charge-order.ts";
@@ -351,21 +372,6 @@ const TEAM_FINDING = {
   snippet: "moment()",
 } satisfies Omit<CheckFinding, "file">;
 
-const ANGLE_BRACKETS_CHECK: Check = {
-  name: "angle-brackets",
-  symptom: CAST_CHECK.symptom,
-  page: "claimed-type/angle-brackets.md",
-  clause: CAST_EXPRESSIONS,
-  engines: [ESLINT_ENGINE],
-  forms: [],
-  findingSpecifics: [],
-};
-
-const TWO_CAST_CHECKS: SymptomCatalogue = {
-  ...REPORT_CATALOGUE,
-  checks: [...REPORT_CATALOGUE.checks, ANGLE_BRACKETS_CHECK],
-};
-
 const CAST_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "claimed-type#cast-expressions",
@@ -376,21 +382,35 @@ const CAST_FINDING = {
 
 describe("findingSiteOf, a finding that names its check", () => {
   it("names that check, not the first check of the symptom", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const site = findingSiteOf({
-      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       finding: { ...CAST_FINDING, check: "claimed-type#angle-brackets" },
     });
 
     expect(site).toEqual({
       sited: "check",
-      check: ANGLE_BRACKETS_CHECK,
+      check: fixtures.angleBracketsCheck,
       mechanism: ESLINT,
     });
   });
 
   it("names the address and mechanism when the catalogue has no such check", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const site = findingSiteOf({
-      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       finding: { ...CAST_FINDING, check: "claimed-type#loops" },
     });
 
@@ -404,11 +424,18 @@ describe("findingSiteOf, a finding that names its check", () => {
 
 describe("nativeSitesOf, an exception that names its check", () => {
   it("names only that check", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
     const sites = nativeSitesOf({
-      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
@@ -421,18 +448,25 @@ describe("nativeSitesOf, an exception that names its check", () => {
     expect(sites).toEqual([
       {
         sited: "check",
-        check: ANGLE_BRACKETS_CHECK,
+        check: fixtures.angleBracketsCheck,
         mechanism: ESLINT,
       },
     ]);
   });
 
   it("limits an exception to its named check when another check shares its symptom", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
     const sites = nativeSitesOf({
-      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
@@ -445,18 +479,25 @@ describe("nativeSitesOf, an exception that names its check", () => {
     expect(sites).toEqual([
       {
         sited: "check",
-        check: CAST_CHECK,
+        check: fixtures.castCheck,
         mechanism: ESLINT,
       },
     ]);
   });
 
   it("names the address and mechanism when the catalogue has no such check", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
     const sites = nativeSitesOf({
-      engines: createCheckEngines({ catalogues: [TWO_CAST_CHECKS] }),
+      engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
@@ -474,34 +515,55 @@ describe("nativeSitesOf, an exception that names its check", () => {
 
 describe("findingSiteOf", () => {
   it("names the check and engine that saw a finding", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const site = findingSiteOf({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: CLOCK_FINDING,
     });
 
     expect(site).toEqual({
       sited: "check",
-      check: CLOCK_CHECK,
+      check: fixtures.clockCheck,
       mechanism: AUDIT,
     });
   });
 
   it("names the selected check when the finding carries a remedy", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const site = findingSiteOf({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: BRANCH_FINDING,
     });
 
     expect(site).toEqual({
       sited: "check",
-      check: TEST_BODY_CHECK,
+      check: fixtures.testBodyCheck,
       mechanism: AUDIT,
     });
   });
 
   it("names the unregistered check on a known symptom", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const site = findingSiteOf({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: UNFORMED_FINDING,
     });
 
@@ -513,8 +575,15 @@ describe("findingSiteOf", () => {
   });
 
   it("names the address and mechanism of a finding the catalogue has no check for", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const site = findingSiteOf({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: TEAM_FINDING,
     });
 
@@ -526,8 +595,15 @@ describe("findingSiteOf", () => {
   });
 
   it("names the address and mechanism when the check runs on another engine", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const site = findingSiteOf({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: { ...CLOCK_FINDING, mechanism: ESLINT },
     });
 
@@ -541,11 +617,18 @@ describe("findingSiteOf", () => {
 
 describe("nativeSitesOf", () => {
   it("names the check on the suppressing engine", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
     const sites = nativeSitesOf({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
@@ -558,18 +641,25 @@ describe("nativeSitesOf", () => {
     expect(sites).toEqual([
       {
         sited: "check",
-        check: CAST_CHECK,
+        check: fixtures.castCheck,
         mechanism: ESLINT,
       },
     ]);
   });
 
   it("names the address and mechanism when the exception is unregistered", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
     const sites = nativeSitesOf({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
@@ -591,10 +681,17 @@ describe("nativeSitesOf", () => {
 
 describe("checkSiteText", () => {
   it("prints a check's address and its engine's name", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const text = checkSiteText({
       site: {
         sited: "check",
-        check: TEST_BODY_CHECK,
+        check: fixtures.testBodyCheck,
         mechanism: AUDIT,
       },
     });
