@@ -73,7 +73,13 @@ export type RecordDebtPorts = {
 export type RecordDebtRequest = {
   readonly report: Pick<
     RunReport,
-    "findings" | "answered" | "unrecorded" | "stale" | "debtCounts" | "debtFindingCounts"
+    | "findings"
+    | "answered"
+    | "unrecorded"
+    | "stale"
+    | "refused"
+    | "debtCounts"
+    | "debtFindingCounts"
   >;
   readonly runs: readonly NamedGovernedRun[];
   readonly touched: TouchedSet;
@@ -339,6 +345,7 @@ const mapRunToOutcomes = (request: {
       sites: inSiteOrder({ sites: [...natives.recordable, ...findings.recordable] }),
       unrecordable: [...findings.unrecordable, ...natives.unrecordable],
       records: request.run.records,
+      refused: request.run.report.refused,
       leave: request.run.leave,
       touched,
       changed: request.run.changed,

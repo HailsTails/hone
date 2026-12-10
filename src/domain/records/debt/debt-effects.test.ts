@@ -17,7 +17,12 @@ import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
-import type { PlacedRecord, SymptomReach, Debt } from "../hone-records/hone-record.ts";
+import type {
+  PlacedRecord,
+  RefusedRecord,
+  SymptomReach,
+  Debt,
+} from "../hone-records/hone-record.ts";
 import { type DebtEffectsRequest, debtOutcomesOf } from "./debt-effects.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -233,6 +238,7 @@ const HELD_CAST_DEBT = {
 const REQUEST = {
   unrecordable: [],
   records: [],
+  refused: [],
   leave: [],
   totals: [],
 } satisfies Omit<DebtEffectsRequest, "sites" | "touched" | "changed">;
@@ -344,6 +350,65 @@ describe("what record-debt does with each symptom and file the check finds", () 
         file: orderFile.value,
         effect: "already-recorded",
         heldIn: debtFile.value,
+      },
+    ]);
+  });
+
+  it("writes nothing for debt the reading refused only for its carried standing, as its record still holds the check and file", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const refused: RefusedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      refusals: [{ kind: "carried-changed-since-base" }],
+      written: { ...HELD_CLOCK_DEBT, file: orderFile.value },
+    };
+
+    const debtOutcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [{ ...CLOCK_SITE, file: orderFile.value }],
+      touched: { measured: "yes", paths: new Set() },
+      changed: new Set(),
+      refused: [refused],
+    });
+
+    expect(debtOutcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: orderFile.value,
+        effect: "already-recorded",
+        heldIn: debtFile.value,
+      },
+    ]);
+  });
+
+  it("records debt beside a refused record that names no record as written", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const refused: RefusedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      refusals: [{ kind: "carried-changed-since-base" }],
+    };
+
+    const debtOutcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [{ ...CLOCK_SITE, file: orderFile.value }],
+      touched: { measured: "yes", paths: new Set() },
+      changed: new Set(),
+      refused: [refused],
+    });
+
+    expect(debtOutcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: orderFile.value,
+        effect: "recorded",
+        findings: 2,
       },
     ]);
   });
