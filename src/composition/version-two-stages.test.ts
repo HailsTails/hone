@@ -28,6 +28,7 @@ import type {
 import type { RecordsReading, SymptomReach } from "../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
@@ -422,6 +423,12 @@ const SETTINGS: NamedSettingsReading = {
   notes: [],
 };
 
+const REPORT_CLAUSES = [
+  "CD-17#clock-sources",
+  "CD-27#test-body-logic",
+  "CD-2#cast-expressions",
+] as const;
+
 describe("mapEngineStageToEnginesRequest", () => {
   it("hands the engines the stage's checks, with their symptoms' titles, and the files its records answer, alongside the ports and locations", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
@@ -444,6 +451,7 @@ describe("mapEngineStageToEnginesRequest", () => {
         ],
       },
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [
         {
           name: "clock-sources",
@@ -485,10 +493,7 @@ describe("mapEngineStageToEnginesRequest", () => {
 
 describe("createCatalogueStages", () => {
   it("reads the settings through the settings sources it is handed, with only the file, path, directory and settings ports", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -576,6 +581,7 @@ describe("createVersionTwoStages", () => {
       },
       records: { records: [] },
       tree: { tracked: [repoPathOf("src/clock.ts")], unchecked: [], declaredConfigRoots: [] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [{ name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] }],
     });
 
@@ -616,10 +622,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("fails as config absent when the repository holds no hone.config.json", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -638,10 +641,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads the settings through the settings sources it is handed, over the repository and install", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -684,10 +684,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("judges the records through the records reader it is handed", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -722,10 +719,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads no records, and says no base revision was given, when the repository holds no hone-records folder and none was passed", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -749,10 +743,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads the records at the commit the base names for its records", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -1057,6 +1048,7 @@ describe("createChildMeasuredStagesOver", () => {
       settings: SETTINGS,
       records: { records: [] },
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [],
     });
 

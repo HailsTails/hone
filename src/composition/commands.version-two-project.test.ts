@@ -377,6 +377,7 @@ const createProjectingStages = (request: {
     renamed: vi.fn<BaseReads["renamed"]>(),
     changes: vi.fn<BaseReads["changes"]>(),
     comparability: vi.fn<BaseReads["comparability"]>(),
+    changedFiles: vi.fn<BaseReads["changedFiles"]>(),
     landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
   }),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
@@ -478,12 +479,15 @@ const createProjectingStagesOver = (request: {
   readonly projected: Awaited<ReturnType<VersionTwoStages["projections"]>>;
 }) => vi.fn<StagesOver>().mockReturnValue(createProjectingStages(request));
 
+const REPORT_CLAUSES = [
+  "CD-17#clock-sources",
+  "CD-27#test-body-logic",
+  "CD-2#cast-expressions",
+] as const;
+
 describe("versionTwoProjectCommandOf", () => {
   it("writes each file the engines project into the repository, prints it as written, and exits 0", async () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -506,10 +510,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("removes a projection returned by the engine and reports the removal", async () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -538,10 +539,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints a file already holding the projected text as unchanged, and writes nothing", async () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -564,10 +562,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints the file-unwritable line and exits 2 when a file cannot be written", async () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -596,10 +591,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints nothing and exits 0 when no engine has a file to project", async () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -618,10 +610,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("builds the stages over the repository and the install the command runs from, with no base revision", async () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -650,10 +639,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("asks git to resolve no commit when the settings name a target", async () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -695,10 +681,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints the failure of the engine's runner and exits 2", async () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -728,10 +711,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints the install-root-unresolvable line as it is, and exits 2, building no stages, when the command was not started from a file", async () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -761,10 +741,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });

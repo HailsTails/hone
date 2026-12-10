@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
@@ -29,6 +30,7 @@ describe("createProjectionPlan", () => {
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [],
     });
 

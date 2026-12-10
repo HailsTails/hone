@@ -214,6 +214,7 @@ const UNMATCHED_EXCLUDE_REACH = {
       renamed: vi.fn(),
       changes: vi.fn(),
       comparability: vi.fn(),
+      changedFiles: vi.fn(),
       landing: vi.fn(),
     }),
     records: () => ({

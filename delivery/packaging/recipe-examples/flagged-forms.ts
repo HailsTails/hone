@@ -2,6 +2,7 @@ import type { FileTextPort } from "../../../src/application/ports/file-system/fi
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import type { CheckAddressText } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../src/domain/repository/absolute-path-types.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../src/domain/repository/changed-files.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import { mapEditionToReach } from "../../../src/domain/rule-set/edition-reach.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
@@ -77,6 +78,7 @@ const readFlaggedForms = async (
     testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     layers: [],
     generated: [],
+    readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   });
   return report.outcome === "failed"
     ? { outcome: "failed", error: `the walker run failed: ${report.error.kind}` }

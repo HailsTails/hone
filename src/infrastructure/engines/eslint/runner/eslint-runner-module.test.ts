@@ -6,6 +6,7 @@ import type { FileTextPort } from "../../../../application/ports/file-system/fil
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import type { VersionOneProjectionPlatform } from "../../../../application/ports/upgrade/version-one-projection-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { ruleSetNameOf } from "../../../../domain/rule-set/rule-set-name-of.ts";
@@ -86,6 +87,7 @@ describe("createEslintRunnerModule", () => {
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
         layers: [],
         generated: [],
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         bindings: [],
       },
       names: {
@@ -133,6 +135,7 @@ describe("createEslintRunnerModule", () => {
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       uncheckedPaths: [],
       projectionKind: "mjs",
       bindings: [],
@@ -362,6 +365,7 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       projectionKind: "mjs",
       bindings: [],
     });
@@ -395,6 +399,7 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       projectionKind: "mjs",
       bindings: [],
     });
@@ -428,6 +433,7 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
         layers: [],
         generated: [],
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         bindings: [],
       },
       names: {

@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -15,6 +16,7 @@ import type { PathPort } from "../../ports/host/path-port.ts";
 import {
   mapEnginesRequestToRunRequest,
   type NamedEnginesRequest,
+  projectNamedEngines,
   type RunLoadedEngine,
   runLoadedEngine,
   runNamedEngines,
@@ -40,6 +42,7 @@ const BINDING = {
   settings: { module: "named-check.ts" },
   checkSettings: {},
 } satisfies Omit<CheckBinding, "edition">;
+const READ_CHANGED_FILES = () => CHANGED_FILES_WITHOUT_BASE;
 const TEST_SUFFIX_FILES: TestFiles = {
   suffixes: ["test"],
   folders: [],
@@ -73,6 +76,7 @@ const TYPESCRIPT_RUN_INPUTS = {
   modules: { load: vi.fn() },
   checks: [CHECK],
   answered: [],
+  readChangedFiles: READ_CHANGED_FILES,
 } satisfies Partial<NamedEnginesRequest>;
 
 const DETECTED_MJS_SETTINGS = {
@@ -98,6 +102,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       },
       checks: [CHECK],
       answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
     });
 
     expect(mapped).toEqual({
@@ -109,6 +114,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       checks: [CHECK],
       bindings: [],
       answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
@@ -133,6 +139,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       },
       checks: [],
       answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
     });
 
     expect(mapped).toEqual({
@@ -144,6 +151,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       checks: [],
       bindings: [],
       answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
       declaredConfigRoots: [],
       declaredConfigLookup: "nearest-to-file",
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
@@ -169,28 +177,20 @@ describe("mapEnginesRequestToRunRequest", () => {
       },
       checks: [],
       answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
     });
 
     expect(mapped).toMatchObject({ trackedPaths: [TYPESCRIPT], uncheckedPaths: [proof] });
   });
 
-  it("passes on the selected bindings, the declared test files, layers, generated files and config roots", () => {
+  it("passes on the selected bindings, the declared test files and config roots, and the read of the changed files", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, install] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const domainFolder = createRepoPath("src/domain");
-    assert(domainFolder.outcome === "ok");
-    const domain: Layer = {
-      name: "domain",
-      role: "domain",
-      folders: [domainFolder.value],
-      reaches: [],
-    };
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const appRoot = repoPathOf("packages/app");
-    const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
 
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
@@ -205,12 +205,13 @@ describe("mapEnginesRequestToRunRequest", () => {
             folders: ["__tests__"],
             integrationSuffixes: ["integration"],
           },
-          layers: [domain],
-          generated,
+          layers: [],
+          generated: [],
         },
       },
       checks: [],
       answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
     });
 
     expect(mapped).toEqual({
@@ -222,6 +223,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       checks: [],
       bindings: [binding],
       answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
       declaredConfigRoots: [appRoot],
       declaredConfigLookup: undefined,
       testFiles: {
@@ -229,6 +231,52 @@ describe("mapEnginesRequestToRunRequest", () => {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
+      layers: [],
+      generated: [],
+    });
+  });
+
+  it("passes on the declared layers and generated files", () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repo, install] = roots.value;
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
+    const domain: Layer = {
+      name: "domain",
+      role: "domain",
+      folders: [domainFolder.value],
+      reaches: [],
+    };
+    const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
+
+    const mapped = mapEnginesRequestToRunRequest({
+      repoRoot: repo,
+      installRoot: install,
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+      settings: {
+        selection: { selected: [] },
+        eslintConfigLookup: { lookup: "detected" },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [domain], generated },
+      },
+      checks: [],
+      answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
+    });
+
+    expect(mapped).toEqual({
+      repoRoot: repo,
+      installRoot: install,
+      files: [],
+      trackedPaths: [],
+      uncheckedPaths: [],
+      checks: [],
+      bindings: [],
+      answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: TEST_SUFFIX_FILES,
       layers: [domain],
       generated,
     });
@@ -484,6 +532,7 @@ describe("runNamedEngines", () => {
       engine: { load },
       checks: [CHECK],
       answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
       tree: { tracked: [TYPESCRIPT], unchecked: [], declaredConfigRoots: [] },
     });
 
@@ -596,6 +645,7 @@ describe("runProjectedEngines", () => {
         checks: [CHECK],
         bindings: [eslintBinding],
         answered: [],
+        readChangedFiles: READ_CHANGED_FILES,
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,
         testFiles: TEST_SUFFIX_FILES,
@@ -603,6 +653,46 @@ describe("runProjectedEngines", () => {
         generated: [],
       },
     });
+  });
+});
+
+describe("projectNamedEngines", () => {
+  it("projects each engine with the changed files unavailable, since a projection compares against no base revision", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repo, install] = roots.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
+    const project = vi
+      .fn<LoadedEngine["project"]>()
+      .mockResolvedValue({ outcome: "ok", value: [] });
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { run: vi.fn<LoadedEngine["run"]>(), project },
+    });
+
+    await projectNamedEngines({
+      settings: {
+        selection: { selected: [{ binding }] },
+        eslintConfigLookup: { lookup: "detected" },
+        eslintProjectionKind: "mjs",
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+      },
+      repoRoot: repo,
+      installRoot: install,
+      moduleExtension: ".ts",
+      path: { join: vi.fn<PathPort["join"]>() },
+      modules: { load: vi.fn() },
+      checks: [CHECK],
+      answered: [],
+      engine: { load },
+      tree: { unchecked: [], tracked: [TYPESCRIPT], declaredConfigRoots: [] },
+    });
+    const [[request]] = project.mock.calls;
+    const changed = request.readChangedFiles();
+
+    expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 });
 
@@ -626,6 +716,7 @@ describe("runLoadedEngine", () => {
       },
       checks: [],
       answered: [],
+      readChangedFiles: READ_CHANGED_FILES,
     });
 
     const measured = await runLoadedEngine({ mechanism: "walker", engine, run });
