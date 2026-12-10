@@ -5,6 +5,7 @@ import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createCommandLineArgumentsPort } from "./command-line-adapter.ts";
+import type { LaunchCounts } from "./count-oxlint-launches.ts";
 import { runSpeedBaseline, type SpeedBaselinePhases } from "./run-speed-baseline.ts";
 import type {
   SpeedBaselineArgumentsPort,
@@ -12,6 +13,11 @@ import type {
 } from "./speed-baseline-arguments-port.ts";
 
 const SAMPLE_SETTINGS = "delivery/speed-baseline/oxlint-sample-settings.json";
+
+const COUNTED: LaunchCounts = {
+  launches: { outcome: "ok", value: { baseline: 23, head: 21 } },
+  leftovers: [],
+};
 
 const FIVE_PERCENT_ALLOWANCES: SpeedMeasurement = {
   mode: "compare",
@@ -52,6 +58,7 @@ describe("runSpeedBaseline", () => {
       phases: {
         prepare,
         measure: vi.fn<SpeedBaselinePhases["measure"]>(),
+        count: vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue(COUNTED),
         cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>(),
       },
       pairCount: 5,
@@ -73,17 +80,12 @@ describe("runSpeedBaseline", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const roots = everyOk({
-      entries: ["/work/install", "/work/install/hone.js", "/work/large-repo"] as const,
+      entries: ["/i", "/i/hone.js", "/work/large-repo"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
     const [installRoot, installedEntry, targetRoot] = roots.value;
-
-    const install = {
-      directory: installRoot,
-      command: installedEntry,
-      resolvedHone: "/work/install/node_modules/hone",
-    };
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
     const measure = vi.fn<SpeedBaselinePhases["measure"]>().mockReturnValue({
       run: { kind: "unprepared", refusal: { side: "head", failure: { kind: "lockfile-missing" } } },
       setUpMilliseconds: [],
@@ -118,6 +120,7 @@ describe("runSpeedBaseline", () => {
           leftovers: [],
         }),
         measure,
+        count: vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue(COUNTED),
         cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>().mockReturnValue([]),
       },
       pairCount: 5,
@@ -183,6 +186,7 @@ describe("runSpeedBaseline", () => {
           setUpMilliseconds: [],
           leftovers: [],
         }),
+        count: vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue(COUNTED),
         cleanUp,
       },
       pairCount: 5,
@@ -241,6 +245,7 @@ describe("runSpeedBaseline", () => {
           setUpMilliseconds: [1],
           leftovers: [],
         }),
+        count: vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue(COUNTED),
         cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>().mockReturnValue([]),
       },
       pairCount: 1,
@@ -257,7 +262,139 @@ describe("runSpeedBaseline", () => {
           { measure: "warmWall", allowancePercent: 6.5 },
         ],
       },
+      launches: { baseline: 23, head: 21 },
     });
+  });
+
+  it("measures no pairs when an Oxlint launch count fails", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const roots = everyOk({
+      entries: ["/i", "/i/hone.js", "/t", "/b"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, installedEntry, targetRoot, baselineRoot] = roots.value;
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const measure = vi.fn<SpeedBaselinePhases["measure"]>();
+    const count = vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue({
+      launches: {
+        outcome: "failed",
+        error: { kind: "uncounted", side: "head", failure: { kind: "cpu-time-missing" } },
+      },
+      leftovers: [{ kind: "directory-unremoved", directory: baselineRoot, detail: "EBUSY" }],
+    });
+    const cleanUp = vi.fn<SpeedBaselinePhases["cleanUp"]>().mockReturnValue([]);
+
+    const outcome = runSpeedBaseline({
+      ports: {
+        arguments: {
+          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
+            outcome: "ok",
+            value: {
+              repo: targetRoot,
+              targetBaseRevision: "HEAD",
+              baselineRevision: "v3.0.0",
+              sampleSettings: settings.value,
+              measurement: { mode: "calibrate" },
+            },
+          }),
+        },
+      },
+      phases: {
+        prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
+          written: {
+            outcome: "ok",
+            value: {
+              installs: { baseline: install, head: install },
+              trees: { baseline: "4b825dc6", head: "5d1e0a2c" },
+              made: { installs: [], checkouts: [] },
+            },
+          },
+          leftovers: [],
+        }),
+        measure,
+        count,
+        cleanUp,
+      },
+      pairCount: 5,
+    });
+
+    expect({ outcome, measured: measure.mock.calls }).toEqual({
+      outcome: {
+        kind: "uncounted",
+        side: "head",
+        failure: { kind: "cpu-time-missing" },
+        leftovers: [{ kind: "directory-unremoved", directory: "/b", detail: "EBUSY" }],
+      },
+      measured: [],
+    });
+  });
+
+  it("counts each side's Oxlint launches on a sample of its own, after the pairs' samples", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const roots = everyOk({
+      entries: ["/i", "/i/hone.js", "/t", "/b"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, installedEntry, targetRoot, baselineRoot] = roots.value;
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const count = vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue({
+      launches: {
+        outcome: "failed",
+        error: { kind: "uncounted", side: "head", failure: { kind: "cpu-time-missing" } },
+      },
+      leftovers: [{ kind: "directory-unremoved", directory: baselineRoot, detail: "EBUSY" }],
+    });
+    const cleanUp = vi.fn<SpeedBaselinePhases["cleanUp"]>().mockReturnValue([]);
+
+    runSpeedBaseline({
+      ports: {
+        arguments: {
+          read: vi.fn<SpeedBaselineArgumentsPort["read"]>().mockReturnValue({
+            outcome: "ok",
+            value: {
+              repo: targetRoot,
+              targetBaseRevision: "HEAD",
+              baselineRevision: "v3.0.0",
+              sampleSettings: settings.value,
+              measurement: { mode: "calibrate" },
+            },
+          }),
+        },
+      },
+      phases: {
+        prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
+          written: {
+            outcome: "ok",
+            value: {
+              installs: { baseline: install, head: install },
+              trees: { baseline: "4b825dc6", head: "5d1e0a2c" },
+              made: { installs: [], checkouts: [] },
+            },
+          },
+          leftovers: [],
+        }),
+        measure: vi.fn<SpeedBaselinePhases["measure"]>(),
+        count,
+        cleanUp,
+      },
+      pairCount: 5,
+    });
+
+    expect(count.mock.calls).toEqual([
+      [
+        {
+          repo: "/t",
+          installs: { baseline: install, head: install },
+          trees: { baseline: "4b825dc6", head: "5d1e0a2c" },
+          baseRevision: "HEAD",
+          sampleIndex: 5,
+        },
+      ],
+    ]);
   });
 
   it("reports the preparation's, the pairs' and the clean-up's leftovers in that order", () => {
@@ -308,6 +445,7 @@ describe("runSpeedBaseline", () => {
           setUpMilliseconds: [],
           leftovers: [{ kind: "directory-unremoved", directory: sampleRoot, detail: "EBUSY" }],
         }),
+        count: vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue(COUNTED),
         cleanUp: vi
           .fn<SpeedBaselinePhases["cleanUp"]>()
           .mockReturnValue([
@@ -338,6 +476,7 @@ describe("runSpeedBaseline", () => {
     const [indexFile, targetRoot] = roots.value;
 
     const measure = vi.fn<SpeedBaselinePhases["measure"]>();
+    const count = vi.fn<SpeedBaselinePhases["count"]>();
     const prepare = vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
       written: {
         outcome: "failed",
@@ -361,11 +500,15 @@ describe("runSpeedBaseline", () => {
           }),
         },
       },
-      phases: { prepare, measure, cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>() },
+      phases: { prepare, measure, count, cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>() },
       pairCount: 5,
     });
 
-    expect({ outcome, prepared: prepare.mock.calls, measured: measure.mock.calls }).toEqual({
+    expect({
+      outcome,
+      prepared: prepare.mock.calls,
+      measured: [...measure.mock.calls, ...count.mock.calls],
+    }).toEqual({
       outcome: {
         kind: "unprepared",
         refusal: { side: "baseline", failure: { kind: "lockfile-missing" } },
@@ -398,6 +541,7 @@ describe("runSpeedBaseline", () => {
       phases: {
         prepare,
         measure: vi.fn<SpeedBaselinePhases["measure"]>(),
+        count: vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue(COUNTED),
         cleanUp: vi.fn<SpeedBaselinePhases["cleanUp"]>(),
       },
       pairCount: 5,
