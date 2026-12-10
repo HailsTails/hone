@@ -1,8 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
+import { everyOk } from "../../settings/every-ok.ts";
 import { mapBaseSelectionToConfined, mapConfinedToPackages } from "./confined-at-base.ts";
 
 describe("mapBaseSelectionToConfined", () => {
@@ -13,11 +12,8 @@ describe("mapBaseSelectionToConfined", () => {
   });
 
   it("confines the packages the base's selection lists", () => {
-    const importBoundaries = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-19"),
-      clause: clauseIdOf("import-boundaries"),
-    };
+    const importBoundaries = createClauseAddress("CD-19#import-boundaries");
+    assert(importBoundaries.outcome === "ok");
 
     const confined = mapBaseSelectionToConfined({
       selection: {
@@ -25,13 +21,13 @@ describe("mapBaseSelectionToConfined", () => {
         selection: {
           version: 1,
           ruleSets: [],
-          clauses: [[importBoundaries, { state: "run", mechanism: "walker" }]],
+          clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
           exclude: [],
           eslintConfigRoots: [],
           fileExceptionWhyChains: "required",
           reportOutput: "full",
           assessment: { forfeiture: "this-run" },
-          clauseSettings: [[importBoundaries, { confinedPackages: ["uuid"] }]],
+          clauseSettings: [[importBoundaries.value, { confinedPackages: ["uuid"] }]],
           checkEditions: "pinned",
         },
       },
@@ -41,11 +37,8 @@ describe("mapBaseSelectionToConfined", () => {
   });
 
   it("reads confinement as unreadable when the base's confinedPackages is not a list of names", () => {
-    const importBoundaries = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-19"),
-      clause: clauseIdOf("import-boundaries"),
-    };
+    const importBoundaries = createClauseAddress("CD-19#import-boundaries");
+    assert(importBoundaries.outcome === "ok");
 
     const confined = mapBaseSelectionToConfined({
       selection: {
@@ -53,13 +46,13 @@ describe("mapBaseSelectionToConfined", () => {
         selection: {
           version: 1,
           ruleSets: [],
-          clauses: [[importBoundaries, { state: "run", mechanism: "walker" }]],
+          clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
           exclude: [],
           eslintConfigRoots: [],
           fileExceptionWhyChains: "required",
           reportOutput: "full",
           assessment: { forfeiture: "this-run" },
-          clauseSettings: [[importBoundaries, { confinedPackages: ["uuid", 3] }]],
+          clauseSettings: [[importBoundaries.value, { confinedPackages: ["uuid", 3] }]],
           checkEditions: "pinned",
         },
       },
@@ -69,16 +62,12 @@ describe("mapBaseSelectionToConfined", () => {
   });
 
   it("confines no package when the base's selection holds a clause the head removed and no settings", () => {
-    const loops = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-15"),
-      clause: clauseIdOf("loops"),
-    };
-    const removed = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-99"),
-      clause: clauseIdOf("removed"),
-    };
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-99#removed"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, removed] = addresses.value;
 
     const confined = mapBaseSelectionToConfined({
       selection: {
