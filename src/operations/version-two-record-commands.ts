@@ -69,6 +69,7 @@ export type VersionTwoRecordInput = {
   readonly requested: RequestedBase;
   readonly recordsSourceFor: RecordsSourceFor;
   readonly recordsStoreOf: RecordsStoreOf;
+  readonly recordsFolder: RepoPath;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
 };
@@ -150,6 +151,7 @@ export const runVersionTwoRecordDebt = async (
         engines: content,
         source: request.recordsSourceFor({ catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
+        recordsFolder: request.recordsFolder,
         recordsReader: request.recordsReader,
         recordsEditor: request.recordsEditor,
       },
@@ -246,6 +248,7 @@ export const versionTwoAuthoriseOf = (
         catalogue,
         source: request.recordsSourceFor({ catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
+        recordsFolder: request.recordsFolder,
         recordsReader: request.recordsReader,
         recordsEditor: request.recordsEditor,
       },

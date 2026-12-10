@@ -97,7 +97,7 @@ import {
 import { createWrittenRepoPath } from "./written-repo-path.ts";
 
 export type VersionTwoRecordPorts = VersionTwoRepositoryPorts &
-  Pick<ToolPorts, "fileRemoval" | "recordsReader" | "recordsEditor">;
+  Pick<ToolPorts, "fileRemoval" | "recordsFolder" | "recordsReader" | "recordsEditor">;
 
 type AuthoriseParsed = {
   readonly repo: string;
@@ -160,6 +160,7 @@ const createRecordInput = (request: {
         directory: ports.directory,
         repoRoot,
       }),
+    recordsFolder: ports.recordsFolder,
     recordsReader: ports.recordsReader,
     recordsEditor: ports.recordsEditor,
   };

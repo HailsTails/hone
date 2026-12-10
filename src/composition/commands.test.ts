@@ -768,6 +768,7 @@ const runCommandHandler = async (request: {
     recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
     settingsSourcesOf: createSettingsSources,
     stagesOver,
+    recordsFolder,
     recordsReader: createRecordsReader({ recordsFolder }),
     recordsEditor,
   });
@@ -867,6 +868,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ reportParts, edition: firstEdition.value })),
+      recordsFolder,
       recordsReader: createRecordsReader({ recordsFolder }),
       recordsEditor,
     });
@@ -2261,6 +2263,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ reportParts, edition: firstEdition.value })),
+      recordsFolder,
       recordsReader: createRecordsReader({ recordsFolder }),
       recordsEditor,
     });
