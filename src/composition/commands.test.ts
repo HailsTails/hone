@@ -693,6 +693,7 @@ const BASE_READS: BaseReads = {
   renamed: vi.fn<BaseReads["renamed"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
   comparability: vi.fn<BaseReads["comparability"]>(),
+  changedFiles: vi.fn<BaseReads["changedFiles"]>(),
   landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
 };
 

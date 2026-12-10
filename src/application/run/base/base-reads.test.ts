@@ -54,6 +54,7 @@ describe("createBaseReads", () => {
     const read = {
       records: reads.records({ source: { readAt } }),
       renamed: reads.renamed(),
+      changedFiles: reads.changedFiles(),
       changes: reads.changes(),
     };
 
@@ -75,6 +76,10 @@ describe("createBaseReads", () => {
           measured: "no",
           base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
         },
+        changedFiles: {
+          measured: "no",
+          base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
+        },
         changes: {
           measured: "no",
           base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
@@ -86,7 +91,7 @@ describe("createBaseReads", () => {
     });
   });
 
-  it("reads the records at the base commit, and the renames and changes since it", () => {
+  it("reads the records at the base commit, and the renames, changed files and changes since it", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const measuredCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -115,6 +120,7 @@ describe("createBaseReads", () => {
     const read = {
       records: reads.records({ source: { readAt } }),
       renamed: reads.renamed(),
+      changedFiles: reads.changedFiles(),
       changes: reads.changes(),
     };
 
@@ -127,6 +133,7 @@ describe("createBaseReads", () => {
       read: {
         records: { outcome: "ok", value: { measured: "yes", documents: [], unmapped: [] } },
         renamed: { measured: "yes", renamed: new Map() },
+        changedFiles: { measured: "yes", paths: new Set(["src/a.ts"]) },
         changes: {
           measured: "yes",
           paths: new Set(["src/a.ts"]),
@@ -137,6 +144,39 @@ describe("createBaseReads", () => {
       changed: [[{ repoRoot: "/repo", since: "1234567890abcdef1234567890abcdef12345678" }]],
       renamedSince: [[{ repoRoot: "/repo", since: "1234567890abcdef1234567890abcdef12345678" }]],
     });
+  });
+
+  it("asks git for the changed files once, however often they and the changes are read", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(measuredCommit.outcome === "ok");
+    const changedSince = vi
+      .fn<GitPort["changedSince"]>()
+      .mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
+    const reads = createBaseReads({
+      base: { measured: "yes", commit: measuredCommit.value, provenance: "in-history" },
+      repoRoot: repoRoot.value,
+      git: {
+        changedSince,
+        renamedSince: vi.fn<GitPort["renamedSince"]>(),
+        textInBase: vi.fn<GitPort["textInBase"]>(),
+      },
+      directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+    });
+
+    const read = [reads.changedFiles(), reads.changes(), reads.changedFiles()];
+
+    expect(read).toEqual([
+      { measured: "yes", paths: new Set(["src/a.ts"]) },
+      {
+        measured: "yes",
+        paths: new Set(["src/a.ts"]),
+        landingRevision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+      },
+      { measured: "yes", paths: new Set(["src/a.ts"]) },
+    ]);
+    expect(changedSince).toHaveBeenCalledTimes(1);
   });
 
   it("leaves the changes unmeasured, naming the commit, when git cannot list them", () => {

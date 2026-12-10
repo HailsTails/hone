@@ -230,6 +230,7 @@ const EMPTY_TREE_RUN = {
   testFiles: DEFAULT_TEST_FILES,
   layers: [],
   generated: [],
+  readChangedFiles: expect.any(Function),
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot" | "checks">;
 
 const ESLINT_JUDGED_RUN = {
@@ -318,6 +319,46 @@ describe("createNamedVersionOneEnginePass", () => {
     expect(measureVersionOne).not.toHaveBeenCalled();
   });
 
+  it("runs the engines with the changed files unavailable, since an upgrade compares against no base revision", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const walkerPiece = createWalkerPiece(firstEdition.value);
+    const run = vi
+      .fn<LoadedEngine["run"]>()
+      .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        run,
+        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+      },
+    });
+    const pass = createNamedVersionOneEnginePass({
+      ...INPUT,
+      repoRoot,
+      installRoot,
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+      sources: {
+        ...INPUT.sources,
+        ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
+        catalogue: vi.fn().mockReturnValue(CATALOGUE_HELD),
+      },
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
+      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      measureVersionOne: vi.fn<NamedVersionOnePassRequest["measureVersionOne"]>(),
+      engine: { load },
+    });
+
+    await pass.findingsFor({ records: [] });
+    const [[request]] = run.mock.calls;
+    const changed = request.readChangedFiles();
+
+    expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
+  });
+
   it("leaves out of the run the files the loaded engines' projection would write", async () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
@@ -372,6 +413,7 @@ describe("createNamedVersionOneEnginePass", () => {
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
       generated: [],
+      readChangedFiles: expect.any(Function),
     });
   });
 
