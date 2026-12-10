@@ -376,7 +376,7 @@ describe("createOxlintRunner", () => {
   });
 
   it("reports the run's findings when a run selects no check that reuses its rules", async () => {
-    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    const repoRoot = createAbsoluteRoot("C:/repo");
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
