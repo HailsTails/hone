@@ -714,7 +714,9 @@ const createStubStages = ({
   engines: vi
     .fn<VersionTwoStages["engines"]>()
     .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [CAST] })] }),
-  projections: vi.fn<VersionTwoStages["projections"]>(),
+  projections: vi
+    .fn<VersionTwoStages["projections"]>()
+    .mockResolvedValue({ outcome: "ok", value: [] }),
   renamed: vi
     .fn<VersionTwoStages["renamed"]>()
     .mockReturnValue({ measured: "yes", renamed: new Map() }),
@@ -789,9 +791,6 @@ const DEBT_DOCUMENT =
 const ONE_FINDING_DEBT_DOCUMENT =
   '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n';
 
-const INLINE_DISABLE_DEBT_DOCUMENT =
-  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1,\n      "held": 1\n    }\n  ]\n}\n';
-
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
     const firstEdition = createEdition("1");
@@ -860,7 +859,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nclaimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nclaimed-type#cast-expressions recorded src/a.ts\n",
           },
         ],
       ],
@@ -883,7 +882,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+            text: "claimed-type#cast-expressions recorded src/a.ts\n",
           },
         ],
       ],
@@ -894,7 +893,93 @@ describe("versionTwoRecordDebtCommandOf", () => {
     ]);
   });
 
-  it("repoints a record held at a path git moved, prints the repoint and the project command, and records nothing", async () => {
+  it("writes the projection after recording debt, printing each projection file it wrote after the debt", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
+      outcome: "ok",
+      value: [{ kind: "write", file: repoPathOf("hone.eslint.mjs"), text: "export default [];\n" }],
+    });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: RECORD_ARGUMENTS,
+      stages: createStubStages({ edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [{ text: "claimed-type#cast-expressions recorded src/a.ts\nhone.eslint.mjs written\n" }],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [
+        [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
+        [{ path: "/repo/hone.eslint.mjs", text: "export default [];\n" }],
+      ],
+    });
+  });
+
+  it("writes no projection when it records nothing", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi.fn<VersionTwoStages["projections"]>();
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      projections,
+      engines: vi
+        .fn<VersionTwoStages["engines"]>()
+        .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [] })] }),
+    });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: RECORD_ARGUMENTS,
+      stages,
+      held: nothingHeld(),
+    });
+
+    expect({
+      writes: ran.writes,
+      exits: ran.exits,
+      projected: projections.mock.calls.length,
+    }).toEqual({
+      writes: [[{ text: "" }]],
+      exits: [[{ code: 0 }]],
+      projected: 0,
+    });
+  });
+
+  it("keeps the debt it wrote when the projection then fails, saying the projection is not written and naming project, exit 2", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi
+      .fn<VersionTwoStages["projections"]>()
+      .mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: RECORD_ARGUMENTS,
+      stages: createStubStages({ edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type#cast-expressions recorded src/a.ts\nthe records above are written, but writing the projection failed: run npm exec --no -- hone project --repo ../repo once the failure below is fixed\nload failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+      written: [
+        [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
+      ],
+    });
+  });
+
+  it("repoints a record held at a path git moved, prints the repoint, and records nothing", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const cart = repoPathOf("src/cart.ts");
@@ -933,7 +1018,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "hone-records/debt/claimed-type.json records[0] repointed to src/cart.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+            text: "hone-records/debt/claimed-type.json records[0] repointed to src/cart.ts\n",
           },
         ],
       ],
@@ -1013,7 +1098,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       changes: BASE_READS.changes,
       comparability: BASE_READS.comparability,
     });
-    expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
+    expect(stages.reads).toHaveBeenNthCalledWith(1, {
       base: {
         measured: "no",
         base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
@@ -1022,7 +1107,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+          text: "claimed-type#cast-expressions recorded src/a.ts\n",
         },
       ],
     ]);
@@ -1073,7 +1158,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
-  it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding held, printing it recorded", async () => {
+  it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding, printing it recorded", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1091,14 +1176,14 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+            text: "claimed-type#cast-expressions recorded src/a.ts\n",
           },
         ],
       ],
       exits: [[{ code: 0 }]],
     });
     expect(ran.written).toEqual([
-      [{ path: "/repo/hone-records/debt/claimed-type.json", text: INLINE_DISABLE_DEBT_DOCUMENT }],
+      [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
     ]);
   });
 
@@ -1129,7 +1214,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+          text: "claimed-type#cast-expressions recorded src/a.ts\n",
         },
       ],
     ]);
@@ -1352,7 +1437,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
   });
 
-  it("names a check whose total across the changed files grew past landing under no-new-findings, writing nothing", async () => {
+  it("names a check whose total across the changed files grew past landing under no-new-findings, and the count it leaves on the touched file, writing nothing", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -1401,7 +1486,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n",
+            text: "claimed-type#cast-expressions left src/a.ts: counts 1, this run answers 2 with it; this change touches the file, so its findings are held to the landing count\nclaimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n",
           },
         ],
       ],
@@ -1511,6 +1596,67 @@ describe("versionTwoPruneDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
+  it("writes the projection after removing debt, printing each projection file it removed after the debt", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = {
+      ...createHeldDebtStages(firstEdition.value),
+      projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [{ kind: "remove", file: repoPathOf("packages/shop/hone.eslint.mjs") }],
+      }),
+    };
+
+    const ran = await runCommandHandler({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages,
+      held: debtHeld({
+        text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts"\n    }\n  ]\n}\n',
+      }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, removed: ran.removed }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type removed src/a.ts: stale\npackages/shop/hone.eslint.mjs removed\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 0 }]],
+      removed: [
+        [{ path: "/repo/hone-records/debt/claimed-type.json" }],
+        [{ path: "/repo/packages/shop/hone.eslint.mjs" }],
+      ],
+    });
+  });
+
+  it("writes no projection when it removes nothing", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi
+      .fn<VersionTwoStages["projections"]>()
+      .mockResolvedValue({ outcome: "ok", value: [] });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages: createStubStages({ edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({
+      writes: ran.writes,
+      exits: ran.exits,
+      projected: projections.mock.calls.length,
+    }).toEqual({
+      writes: [[{ text: "" }]],
+      exits: [[{ code: 0 }]],
+      projected: 0,
+    });
+  });
+
   it("lowers the count of debt its file now holds fewer findings for, printing the new count", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1558,7 +1704,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
   });
 
-  it("raises a count written as 0 by the inline exception its debt holds on an untouched file, printing it raised", async () => {
+  it("raises a count written as 0 on an untouched file to what the run answers, printing it raised", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const counted: PlacedRecord = {
@@ -1601,7 +1747,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type raised src/a.ts: from 0 to 1 finding, counting each inline exception it holds\n",
+            text: "claimed-type raised src/a.ts: from 0 to 1 finding on a file this change does not touch\n",
           },
         ],
       ],

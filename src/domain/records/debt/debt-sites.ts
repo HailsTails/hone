@@ -11,7 +11,7 @@ import { findingSitesOf } from "../answering/answering.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "../answering/finding-counts.ts";
 import type { Site } from "../answering/record-reach.ts";
 import { codePointOrder } from "../code-point-order.ts";
-import { createWrittenCount, type WrittenCount } from "../hone-records/hone-record.ts";
+import type { WrittenCount } from "../hone-records/hone-record.ts";
 import type { UnrecordableSite } from "./unrecordable-site.ts";
 
 export type DebtOrigin = "finding" | "native-exception";
@@ -32,7 +32,6 @@ export type DebtSite = OwnedSitePlace &
 
 export type SiteCounts = {
   readonly counts: FindingCounts;
-  readonly inlineExceptions: FindingCounts;
 };
 
 type FindingDebtSites = {
@@ -96,10 +95,7 @@ export const createDebtSite = (
     address: addressOf(request),
     file: site.file,
     origin: request.origin,
-    ...createWrittenCount({
-      findings: mapSiteToFindingCount(request),
-      inlineExceptions: mapSiteToFindingCount({ site, counts: request.inlineExceptions }),
-    }),
+    findings: mapSiteToFindingCount(request),
     ...(outside === undefined ? {} : { unprojected: { ...outside, mechanism: run.mechanism } }),
   };
 };

@@ -123,6 +123,12 @@ describe("VENDOR_BOUNDARIES", () => {
       form: "value",
     },
     {
+      boundary: "reused rules",
+      file: "src/infrastructure/engines/oxlint/runner/toolchain/reused-typescript-eslint-rules.ts",
+      specifier: "zod",
+      form: "value",
+    },
+    {
       boundary: "audit pieces",
       file: "src/infrastructure/engines/walker/rebinding/a.ts",
       specifier: "typescript",

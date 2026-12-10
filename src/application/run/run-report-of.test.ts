@@ -792,8 +792,7 @@ describe("namedRunReportOf, findings and records", () => {
           place: debt.place,
           debt: debt.record,
           answered: 1,
-          inlineExceptions: 0,
-          checks: [{ check: "claimed-type#cast-expressions", answered: 1, inlineExceptions: 0 }],
+          checks: [{ check: "claimed-type#cast-expressions", answered: 1 }],
         },
       ],
       debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
@@ -893,7 +892,6 @@ describe("namedRunReportOf, findings and records", () => {
       unrecorded: [],
       debtCounts: [],
       debtFindingCounts: createFindingCounts({ findings: [] }),
-      heldExceptionCounts: createFindingCounts({ findings: [] }),
     });
 
     const report = namedRunReportOf({

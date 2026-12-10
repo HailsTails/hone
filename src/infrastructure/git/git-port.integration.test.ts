@@ -130,3 +130,68 @@ describe("createDefaultGitPort over a package folder below the git root", () => 
     });
   });
 });
+
+describe("createDefaultGitPort at the git root", () => {
+  it("lists the tracked paths unquoted, leaving out untracked and ignored files", () => {
+    const created = createTemporaryDirectoryOutside({
+      outside: absolutePathSchema.parse(import.meta.dirname),
+    });
+    assert(created.outcome === "ok");
+    onTestFinished(() => {
+      directories.remove({ path: created.value });
+    });
+    const root = created.value;
+    directory.create({ path: absolutePathSchema.parse(`${root}/src`) });
+    git.run({ arguments: ["-C", root, "init", "-q"] });
+    fileText.write({ path: `${root}/.gitignore`, text: "ignored.ts\n" });
+    fileText.write({ path: `${root}/src/naïve name.ts`, text: "export const naive = 1;\n" });
+    fileText.write({ path: `${root}/src/plain.ts`, text: "export const plain = 1;\n" });
+    git.run({ arguments: ["-C", root, "add", "-A"] });
+    git.run({ arguments: ["-C", root, ...IDENTITY, "commit", "-q", "-m", "base"] });
+    fileText.write({ path: `${root}/src/untracked.ts`, text: "export const untracked = 1;\n" });
+    fileText.write({ path: `${root}/ignored.ts`, text: "export const ignored = 1;\n" });
+
+    const tracked = port.trackedPaths({ repoRoot: root });
+
+    expect(tracked).toEqual({
+      outcome: "ok",
+      value: [".gitignore", "src/naïve name.ts", "src/plain.ts"],
+    });
+  });
+
+  it("unites the committed, uncommitted and untracked paths since the base, leaving out ignored files", () => {
+    const created = createTemporaryDirectoryOutside({
+      outside: absolutePathSchema.parse(import.meta.dirname),
+    });
+    assert(created.outcome === "ok");
+    onTestFinished(() => {
+      directories.remove({ path: created.value });
+    });
+    const root = created.value;
+    git.run({ arguments: ["-C", root, "init", "-q"] });
+    fileText.write({ path: `${root}/.gitignore`, text: "ignored.ts\n" });
+    fileText.write({ path: `${root}/committed.ts`, text: "export const committed = 1;\n" });
+    fileText.write({ path: `${root}/staged.ts`, text: "export const staged = 1;\n" });
+    fileText.write({ path: `${root}/unstaged.ts`, text: "export const unstaged = 1;\n" });
+    fileText.write({ path: `${root}/kept.ts`, text: "export const kept = 1;\n" });
+    git.run({ arguments: ["-C", root, "add", "-A"] });
+    git.run({ arguments: ["-C", root, ...IDENTITY, "commit", "-q", "-m", "base"] });
+    const base = createDefaultGitCommitPort().readCommit({ repoRoot: root, revision: "HEAD" });
+    assert(base.outcome === "ok");
+    fileText.write({ path: `${root}/committed.ts`, text: "export const committed = 2;\n" });
+    git.run({ arguments: ["-C", root, "add", "committed.ts"] });
+    git.run({ arguments: ["-C", root, ...IDENTITY, "commit", "-q", "-m", "edit"] });
+    fileText.write({ path: `${root}/staged.ts`, text: "export const staged = 2;\n" });
+    git.run({ arguments: ["-C", root, "add", "staged.ts"] });
+    fileText.write({ path: `${root}/unstaged.ts`, text: "export const unstaged = 2;\n" });
+    fileText.write({ path: `${root}/untracked.ts`, text: "export const untracked = 1;\n" });
+    fileText.write({ path: `${root}/ignored.ts`, text: "export const ignored = 1;\n" });
+
+    const changed = port.changedSince({ repoRoot: root, since: base.value });
+
+    expect(changed).toEqual({
+      outcome: "ok",
+      value: ["committed.ts", "staged.ts", "unstaged.ts", "untracked.ts"],
+    });
+  });
+});

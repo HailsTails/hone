@@ -158,7 +158,6 @@ describe("mapStaleRecordsToWrittenCarried", () => {
     const stale: readonly StaleRecord[] = [
       {
         reason: "over-counted",
-        inlineExceptions: 0,
         place: { file: written.value, index: 0 },
         debt: {
           kind: "debt",

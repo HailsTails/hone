@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { SharedLoadFailure } from "../../../domain/report/run-load-failure.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
 
@@ -86,15 +86,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: ["unsupported-version", "rules/CD-1/discipline.json", "3"],
     },
     {
-      name: "config-root-untracked",
-      failure: { kind: "config-root-untracked", root: repoPathOf("packages/gone") },
-      fields: [
-        "config-root-untracked",
-        "packages/gone:",
-        "an eslintConfigRoots entry is a folder git tracks files under outside every excluded path, spelled exactly as git spells it; fix or remove it in hone.config.json",
-      ],
-    },
-    {
       name: "symptom-unheld",
       failure: {
         kind: "symptom-unheld",
@@ -158,71 +149,106 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
         "/work/shop/tools/acme/rules/ACME-1/discipline.json",
       ],
     },
-    {
-      name: "file-unremovable",
-      failure: { kind: "file-unremovable", file: repoPathOf("hone.eslint.ts"), detail: "EACCES" },
-      fields: [
-        "file-unremovable",
-        "hone.eslint.ts",
-        "could not remove the projection file:",
-        "EACCES",
-      ],
-    },
-    {
-      name: "an out-of-date projection",
-      failure: {
-        kind: "projection-stale",
-        problem: {
-          scope: "projection",
-          engine: { name: "eslint" },
-          state: "out-of-date",
-          file: repoPathOf("hone.eslint.mjs"),
-        },
-        projectCommand: PROJECT_COMMAND,
-      },
-      fields: [
-        "projection-stale",
-        `eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run ${PROJECT_COMMAND} and commit every file it writes`,
-      ],
-    },
-    {
-      name: "a missing slice",
-      failure: {
-        kind: "projection-stale",
-        problem: {
-          scope: "slice",
-          engine: { name: "eslint" },
-          state: "missing",
-          file: repoPathOf("packages/ui/hone.eslint.mjs"),
-        },
-        projectCommand: PROJECT_COMMAND,
-      },
-      fields: [
-        "projection-stale",
-        `eslint missing packages/ui/hone.eslint.mjs: that slice is not written; run ${PROJECT_COMMAND} and commit every file it writes`,
-      ],
-    },
-    {
-      name: "a projection of an engine that did not run",
-      failure: {
-        kind: "projection-stale",
-        problem: {
-          kind: "engine-not-run",
-          engine: { name: "eslint" },
-          projection: "missing",
-          file: repoPathOf("hone.eslint.mjs"),
-        },
-        projectCommand: PROJECT_COMMAND,
-      },
-      fields: [
-        "projection-stale",
-        `engine-not-run eslint missing: hone.eslint.mjs is not written; run ${PROJECT_COMMAND} and commit every file it writes`,
-      ],
-    },
   ])("words $name", ({ failure, fields }) => {
     const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
 
     expect(worded).toEqual(fields);
+  });
+});
+
+describe("mapSharedLoadFailureToFields, failures that name a repository path", () => {
+  it("words config-root-untracked", () => {
+    const root = createRepoPath("packages/gone");
+    assert(root.outcome === "ok");
+    const failure: SharedLoadFailure = { kind: "config-root-untracked", root: root.value };
+
+    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+
+    expect(worded).toEqual([
+      "config-root-untracked",
+      "packages/gone:",
+      "an eslintConfigRoots entry is a folder git tracks files under outside every excluded path, spelled exactly as git spells it; fix or remove it in hone.config.json",
+    ]);
+  });
+
+  it("words file-unremovable", () => {
+    const file = createRepoPath("hone.eslint.ts");
+    assert(file.outcome === "ok");
+    const failure: SharedLoadFailure = {
+      kind: "file-unremovable",
+      file: file.value,
+      detail: "EACCES",
+    };
+
+    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+
+    expect(worded).toEqual([
+      "file-unremovable",
+      "hone.eslint.ts",
+      "could not remove the projection file:",
+      "EACCES",
+    ]);
+  });
+
+  it("words an out-of-date projection", () => {
+    const file = createRepoPath("hone.eslint.mjs");
+    assert(file.outcome === "ok");
+    const failure: SharedLoadFailure = {
+      kind: "projection-stale",
+      problem: {
+        scope: "projection",
+        engine: { name: "eslint" },
+        state: "out-of-date",
+        file: file.value,
+      },
+      projectCommand: PROJECT_COMMAND,
+    };
+
+    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+
+    expect(worded).toEqual([
+      "projection-stale",
+      `eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+    ]);
+  });
+
+  it("words a missing slice", () => {
+    const file = createRepoPath("packages/ui/hone.eslint.mjs");
+    assert(file.outcome === "ok");
+    const failure: SharedLoadFailure = {
+      kind: "projection-stale",
+      problem: { scope: "slice", engine: { name: "eslint" }, state: "missing", file: file.value },
+      projectCommand: PROJECT_COMMAND,
+    };
+
+    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+
+    expect(worded).toEqual([
+      "projection-stale",
+      `eslint missing packages/ui/hone.eslint.mjs: that slice is not written; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+    ]);
+  });
+
+  it("words a projection of an engine that did not run", () => {
+    const file = createRepoPath("hone.eslint.mjs");
+    assert(file.outcome === "ok");
+    const failure: SharedLoadFailure = {
+      kind: "projection-stale",
+      problem: {
+        kind: "engine-not-run",
+        engine: { name: "eslint" },
+        projection: "missing",
+        file: file.value,
+      },
+      projectCommand: PROJECT_COMMAND,
+    };
+
+    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+
+    expect(worded).toEqual([
+      "projection-stale",
+      `engine-not-run eslint missing: hone.eslint.mjs is not written; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+    ]);
   });
 });
 

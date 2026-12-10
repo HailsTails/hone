@@ -9,11 +9,7 @@ import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import { type OwnedName, sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { CheckMeasurement, CheckNativeException } from "../../runner/check-observations.ts";
-import {
-  type Debt,
-  mapDebtToInlineExceptionCounting,
-  type RecordsReading,
-} from "../hone-records/hone-record.ts";
+import type { Debt, RecordsReading } from "../hone-records/hone-record.ts";
 import {
   type CheckTotal,
   type CountedPlace,
@@ -90,7 +86,6 @@ type Comparing = DebtComparisonEvidence &
     readonly touched: TouchedSet;
     readonly findings: readonly CheckMeasurement[];
     readonly answered: FindingCounts;
-    readonly held: FindingCounts;
     readonly totals: readonly CheckTotal[];
     readonly baselined: readonly CheckMeasurement[];
   };
@@ -105,7 +100,6 @@ type PairCoverage =
 type PairReading = {
   readonly counted: ReadonlyMap<string, CountedPlace>;
   readonly answered: FindingCounts;
-  readonly held: FindingCounts;
   readonly measured: ReadonlySet<string>;
   readonly inapplicable: ReadonlySet<string>;
   readonly found: ReadonlySet<string>;
@@ -224,16 +218,11 @@ const mapHeadCountToLanding = (request: {
   readonly reading: PairReading;
 }): "within" | "beyond" => {
   const { place, landing, reading } = request;
-  const held = mapPlacesToFindingCount({ counts: reading.held, places: [place] });
-  if ((place.held ?? 0) !== held) return "beyond";
   if (landing?.findings === undefined || reading.baselined.has(mapPairToKey(place))) {
     return "within";
   }
   if (place.findings === undefined) return "beyond";
-  if (place.findings <= landing.findings) return "within";
-  return !reading.changed.has(place.file) &&
-    mapDebtToInlineExceptionCounting(landing) === "inline-exceptions-uncounted" &&
-    place.findings === landing.findings + held
+  return place.findings <= landing.findings || !reading.changed.has(place.file)
     ? "within"
     : "beyond";
 };
@@ -254,7 +243,6 @@ const compareHeadCount = (request: {
   if (
     landing !== undefined &&
     landing.findings === place.findings &&
-    landing.held === place.held &&
     (!reading.baselined.has(mapPairToKey(pair)) ||
       (landing.findings !== undefined && answered <= landing.findings))
   ) {
@@ -295,7 +283,6 @@ const createPairReading = (
 ): PairReading => ({
   counted: request.counted,
   answered: request.answered,
-  held: request.held,
   measured: new Set(request.measured.map(mapPairToKey)),
   inapplicable: new Set(request.coverage.inapplicable.map(mapPairToKey)),
   found: new Set(request.findings.map(mapPairToKey)),

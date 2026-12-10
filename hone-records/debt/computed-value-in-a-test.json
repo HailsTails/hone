@@ -4,7 +4,7 @@
     {
       "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.test.ts",
-      "findings": 1
+      "findings": 2
     },
     {
       "answers": "computed-value-in-a-test#test-body",

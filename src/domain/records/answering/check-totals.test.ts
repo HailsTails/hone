@@ -159,13 +159,3 @@ it("keeps only the totals above their landing, with the landing as the ceiling",
 
   expect(increased).toEqual([{ check: LOOP, files, ceiling: 2, observed: 3 }]);
 });
-
-it("carries the debt's count and the inline exceptions it says that count holds onto its counted place", () => {
-  const order = createRepoPath(ORDER);
-  assert(order.outcome === "ok");
-  const debt: Debt = { ...LOOP_DEBT, file: order.value, held: 1 };
-
-  const places = mapDebtToCountedPlace(debt);
-
-  expect(places).toEqual([{ check: LOOP, file: order.value, findings: 3, held: 1 }]);
-});
