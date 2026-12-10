@@ -1,6 +1,10 @@
+read_session_errors() {
+  jq -cs '[.[] | select(.type == "session.error") | .error.message]'
+}
+
 map_review_to_event() {
   local summary=$1 errors=$2 stop_reason=$3 verdict
-  if [[ $stop_reason != end_turn || -s $errors ]]; then
+  if [[ $stop_reason != end_turn ]] || ! jq -es 'length == 1 and .[0] == []' "$errors" >/dev/null; then
     echo COMMENT
     return
   fi
