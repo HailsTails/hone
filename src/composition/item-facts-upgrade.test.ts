@@ -50,6 +50,12 @@ describe("runItemFactsUpgrade", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
     };
+    const expectedFiles = [
+      { path: "/repo/rules/cases/first.md", text: "# Title\n\nProse.\n" },
+      { path: "/repo/rules/cases/first.json", text: "{}\n" },
+      { path: "/repo/packages/ui/rules/cases/second.md", text: "# Title\n\nProse.\n" },
+      { path: "/repo/packages/ui/rules/cases/second.json", text: "{}\n" },
+    ];
 
     const upgraded = runItemFactsUpgrade({
       ports: { fileText, directory, path: PATH },
@@ -57,16 +63,13 @@ describe("runItemFactsUpgrade", () => {
       ruleSets,
     });
 
-    const expectedFiles = [
-      { path: "/repo/rules/cases/first.md", text: "# Title\n\nProse.\n" },
-      { path: "/repo/rules/cases/first.json", text: "{}\n" },
-      { path: "/repo/packages/ui/rules/cases/second.md", text: "# Title\n\nProse.\n" },
-      { path: "/repo/packages/ui/rules/cases/second.json", text: "{}\n" },
-    ];
     expect(upgraded).toStrictEqual({ outcome: "ok", value: expectedFiles });
-    expect(fileText.write).toHaveBeenCalledTimes(4);
-    expect(fileText.write).toHaveBeenNthCalledWith(1, expectedFiles[0]);
-    expect(fileText.write).toHaveBeenNthCalledWith(4, expectedFiles[3]);
+    expect(vi.mocked(fileText.write).mock.calls).toStrictEqual([
+      [expectedFiles[0]],
+      [expectedFiles[1]],
+      [expectedFiles[2]],
+      [expectedFiles[3]],
+    ]);
   });
 
   it("writes nothing when no rule set is declared", () => {

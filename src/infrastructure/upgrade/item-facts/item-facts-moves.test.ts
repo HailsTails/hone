@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
@@ -12,17 +12,6 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => ROOT });
 
 const FACTS_PAGE =
   '# Does one job\n\n```json\n{ "standing": "accepted" }\n```\n\nWhy a unit holds one job.\n';
-
-const rulesListing = (): Mock<DirectoryPort["list"]> =>
-  vi
-    .fn<DirectoryPort["list"]>()
-    .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] });
-
-const fileTextHolding = (read: FileTextPort["read"]): FileTextPort => ({
-  read,
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-  write: vi.fn<FileTextPort["write"]>(),
-});
 
 describe("readItemFactsMoves", () => {
   it("moves nothing when the rule set has no rules folder", () => {
@@ -53,15 +42,20 @@ describe("readItemFactsMoves", () => {
     const ruleSetRoot = createAbsoluteRoot("/ws");
     assert(ruleSetRoot.outcome === "ok");
     const directory: DirectoryPort = {
-      list: rulesListing().mockReturnValueOnce({
-        outcome: "ok",
-        value: [{ name: "does-one-job.md", kind: "file" }],
-      }),
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [{ name: "does-one-job.md", kind: "file" }],
+        }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    const fileText = fileTextHolding(
-      vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: FACTS_PAGE }),
-    );
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: FACTS_PAGE }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
 
     const moves = readItemFactsMoves({
       fileText,
@@ -86,16 +80,23 @@ describe("readItemFactsMoves", () => {
     const ruleSetRoot = createAbsoluteRoot("/ws");
     assert(ruleSetRoot.outcome === "ok");
     const directory: DirectoryPort = {
-      list: rulesListing().mockReturnValueOnce({
-        outcome: "ok",
-        value: [
-          { name: "does-one-job.json", kind: "file" },
-          { name: "does-one-job.md", kind: "file" },
-        ],
-      }),
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [
+            { name: "does-one-job.json", kind: "file" },
+            { name: "does-one-job.md", kind: "file" },
+          ],
+        }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    const fileText = fileTextHolding(vi.fn<FileTextPort["read"]>());
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>(),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
 
     const moves = readItemFactsMoves({
       fileText,
@@ -112,17 +113,22 @@ describe("readItemFactsMoves", () => {
     const ruleSetRoot = createAbsoluteRoot("/ws");
     assert(ruleSetRoot.outcome === "ok");
     const directory: DirectoryPort = {
-      list: rulesListing().mockReturnValueOnce({
-        outcome: "ok",
-        value: [{ name: "does-one-job.md", kind: "file" }],
-      }),
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [{ name: "does-one-job.md", kind: "file" }],
+        }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    const fileText = fileTextHolding(
-      vi
+    const fileText: FileTextPort = {
+      read: vi
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({ outcome: "ok", value: "# Does one job\n\nProse only.\n" }),
-    );
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
 
     const moves = readItemFactsMoves({
       fileText,
@@ -138,18 +144,23 @@ describe("readItemFactsMoves", () => {
     const ruleSetRoot = createAbsoluteRoot("/ws");
     assert(ruleSetRoot.outcome === "ok");
     const directory: DirectoryPort = {
-      list: rulesListing().mockReturnValueOnce({
-        outcome: "ok",
-        value: [{ name: "does-one-job.md", kind: "file" }],
-      }),
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [{ name: "does-one-job.md", kind: "file" }],
+        }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    const fileText = fileTextHolding(
-      vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "ok",
         value: "# Does one job\n\nProse above.\n\n```json\n{}\n```\n",
       }),
-    );
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
 
     const moves = readItemFactsMoves({
       fileText,
@@ -172,13 +183,20 @@ describe("readItemFactsMoves", () => {
     const ruleSetRoot = createAbsoluteRoot("/ws");
     assert(ruleSetRoot.outcome === "ok");
     const directory: DirectoryPort = {
-      list: rulesListing().mockReturnValueOnce({
-        outcome: "ok",
-        value: [{ name: "does-one-job.json", kind: "file" }],
-      }),
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [{ name: "does-one-job.json", kind: "file" }],
+        }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    const fileText = fileTextHolding(vi.fn<FileTextPort["read"]>());
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>(),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
 
     const moves = readItemFactsMoves({
       fileText,
@@ -201,14 +219,17 @@ describe("readItemFactsMoves", () => {
     const ruleSetRoot = createAbsoluteRoot("/ws");
     assert(ruleSetRoot.outcome === "ok");
     const directory: DirectoryPort = {
-      list: rulesListing().mockReturnValueOnce({
-        outcome: "ok",
-        value: [{ name: "does-one-job.md", kind: "file" }],
-      }),
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [{ name: "does-one-job.md", kind: "file" }],
+        }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
-    const fileText = fileTextHolding(
-      vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "failed",
         error: {
           kind: "unreadable",
@@ -216,7 +237,9 @@ describe("readItemFactsMoves", () => {
           detail: "permission denied",
         },
       }),
-    );
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
 
     const moves = readItemFactsMoves({
       fileText,

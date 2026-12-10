@@ -55,6 +55,11 @@ describe("mapTextToItemPage", () => {
       refusal: { kind: "facts-in-page" },
     },
     {
+      name: "a page whose json fence lines end in spaces",
+      text: '# Debt\n\n```json \n{ "phrase": "debt" }\n```  \n',
+      refusal: { kind: "facts-in-page" },
+    },
+    {
       name: "a block that is never closed",
       text: "# Debt\n\n```ts\nconst a = 1;\n",
       refusal: { kind: "malformed", detail: "has a fenced block that is never closed" },
@@ -104,6 +109,20 @@ describe("mapFactsPageToItemFileTexts", () => {
       value: [
         { extension: ".md", text: "# Tests are ours\n" },
         { extension: ".json", text: "{}\n" },
+      ],
+    });
+  });
+
+  it("moves a json block whose fence lines end in spaces, as the check reads it", () => {
+    const text = '# Debt\n\n```json \n{ "phrase": "debt" }\n```  \n';
+
+    const texts = mapFactsPageToItemFileTexts({ text });
+
+    expect(texts).toEqual({
+      outcome: "ok",
+      value: [
+        { extension: ".md", text: "# Debt\n" },
+        { extension: ".json", text: '{ "phrase": "debt" }\n' },
       ],
     });
   });

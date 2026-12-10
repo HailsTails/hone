@@ -28,7 +28,7 @@ type ItemFactsSource = {
 
 type Moves = Result<readonly MovedFile[], VersionTwoLoadFailure>;
 
-const joinedMoves = (moves: readonly Moves[]): Moves => {
+const mapMovesToMoveList = (moves: readonly Moves[]): Moves => {
   const failure = moves.find((each) => each.outcome === "failed");
   return (
     failure ?? {
@@ -56,7 +56,7 @@ const readItemMoves = (
   const moved = mapFactsPageToItemFileTexts({ text: text.value });
   return moved.outcome === "failed"
     ? { outcome: "failed", error: { kind: "file-malformed", path: page, detail: moved.error } }
-    : joinedMoves(
+    : mapMovesToMoveList(
         moved.value.map(({ extension, text: movedText }): Moves => {
           const target = `${page.slice(0, -PAGE_EXTENSION.length)}${extension}`;
           const placed = absolutePathSchema.safeParse(target);
@@ -102,7 +102,7 @@ export const readItemFactsMoves = (request: ItemFactsSource): Moves => {
       },
     };
   }
-  return joinedMoves(
+  return mapMovesToMoveList(
     paired.value
       .filter((files) => files.factsFile === "absent")
       .map((files) => readItemMoves({ ...request, itemRoot: itemRoot.data, files })),

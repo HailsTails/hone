@@ -8,9 +8,11 @@ export type PageRefusal =
   | { readonly kind: "facts-in-page" }
   | { readonly kind: "malformed"; readonly detail: string };
 
-type OpenFence = { readonly language: string };
+type OpenFence = { readonly language: string; readonly opening: number };
 
-type Scan = { readonly open: OpenFence | undefined; readonly languages: readonly string[] };
+type FencedBlock = OpenFence & { readonly closing: number };
+
+type Scan = { readonly open: OpenFence | undefined; readonly blocks: readonly FencedBlock[] };
 
 const TITLE_LINE = /^# (?<title>\S.*)$/;
 
@@ -22,24 +24,33 @@ const LINE_BREAK = /\r?\n/;
 
 const FACTS_INDENT = 2;
 
-const mapLineToScan = (scan: Scan, line: string): Scan => {
+type NumberedLine = { readonly line: string; readonly at: number };
+
+const mapLineToScan = (scan: Scan, { line, at }: NumberedLine): Scan => {
   const fence = FENCE_LINE.exec(line);
   if (fence === null) {
     return scan;
   }
   return scan.open === undefined
-    ? { open: { language: fence.groups?.language ?? "" }, languages: scan.languages }
-    : { open: undefined, languages: [...scan.languages, scan.open.language] };
+    ? { open: { language: fence.groups?.language ?? "", opening: at }, blocks: scan.blocks }
+    : { open: undefined, blocks: [...scan.blocks, { ...scan.open, closing: at }] };
 };
+
+const mapLinesToScan = (request: { readonly lines: readonly string[] }): Scan =>
+  request.lines
+    .map((line, at): NumberedLine => ({ line, at }))
+    .reduce<Scan>(mapLineToScan, { open: undefined, blocks: [] });
 
 const mapLinesToFenceRefusal = (request: {
   readonly lines: readonly string[];
 }): PageRefusal | undefined => {
-  const scan = request.lines.reduce<Scan>(mapLineToScan, { open: undefined, languages: [] });
+  const scan = mapLinesToScan(request);
   if (scan.open !== undefined) {
     return { kind: "malformed", detail: "has a fenced block that is never closed" };
   }
-  return scan.languages.includes(FACTS_LANGUAGE) ? { kind: "facts-in-page" } : undefined;
+  return scan.blocks.some(({ language }) => language === FACTS_LANGUAGE)
+    ? { kind: "facts-in-page" }
+    : undefined;
 };
 
 export const mapTextToItemPage = (request: {
@@ -77,19 +88,17 @@ export const createItemFileTexts = (request: {
   { extension: FACTS_EXTENSION, text: `${JSON.stringify(request.facts, null, FACTS_INDENT)}\n` },
 ];
 
-const OPENING_FENCE = "```json";
-
-const CLOSING_FENCE = "```";
-
 export const mapFactsPageToItemFileTexts = (request: {
   readonly text: string;
 }): Result<readonly ItemFileText[], string> => {
   const lines = request.text.split(LINE_BREAK);
-  const opening = lines.indexOf(OPENING_FENCE);
-  const closing = lines.indexOf(CLOSING_FENCE, opening + 1);
-  if (opening === -1 || closing === -1) {
+  const facts = mapLinesToScan({ lines }).blocks.find(
+    ({ language }) => language === FACTS_LANGUAGE,
+  );
+  if (facts === undefined) {
     return { outcome: "failed", error: "holds no closed json block of facts" };
   }
+  const { opening, closing } = facts;
   const [title, ...between] = lines.slice(0, opening).filter((line) => line.trim().length > 0);
   if (title === undefined || TITLE_LINE.exec(title) === null || between.length > 0) {
     return {
