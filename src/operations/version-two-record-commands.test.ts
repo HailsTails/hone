@@ -192,6 +192,13 @@ const PROJECTION_SETTINGS: NamedSettingsReading = {
   notes: [],
 };
 
+const NO_RECORDS_READING: RecordsReading = {
+  records: [],
+  refused: [],
+  notes: [],
+  base: { measured: "yes", placements: [] },
+};
+
 const createOutOfDateProjectionInput = (request: {
   readonly repoRoot: AbsolutePath;
   readonly recordsFolder: RepoPath;
@@ -217,15 +224,9 @@ const createOutOfDateProjectionInput = (request: {
       changedFiles: vi.fn<BaseReads["changedFiles"]>(),
       landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     }),
-    records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        records: [],
-        refused: [],
-        notes: [],
-        base: { measured: "yes", placements: [] },
-      },
-    }),
+    records: vi
+      .fn<VersionTwoStages["records"]>()
+      .mockReturnValue({ outcome: "ok", value: NO_RECORDS_READING }),
     tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -307,14 +308,18 @@ const COUNTED_DEBT_READING: RecordsReading = {
   base: { measured: "yes", placements: [COUNTED_DEBT] },
 };
 
-const ZERO_COUNTED_DEBT: PlacedRecord = {
-  place: DEBT_ON_BASKET.place,
-  record: { ...DEBT_ON_BASKET.record, file: MOVED_BASKET, findings: 0 },
-};
-
 const CAST_ADDRESS = "claimed-type#cast-expressions";
 
 const MOVED_BASKET_MEASUREMENT: CheckMeasurement = { check: CAST_ADDRESS, file: MOVED_BASKET };
+
+const FILE_WIDE_LANDING_READS: BaseReads = {
+  records: vi.fn<BaseReads["records"]>(),
+  renamed: vi.fn<BaseReads["renamed"]>(),
+  changes: vi.fn<BaseReads["changes"]>(),
+  comparability: vi.fn<BaseReads["comparability"]>(),
+  changedFiles: vi.fn<BaseReads["changedFiles"]>(),
+  landing: () => Promise.resolve([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
+};
 
 const CAST_IN_MOVED_BASKET_RUN: NamedEngineRun = {
   mechanism: "walker",
@@ -736,10 +741,7 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
     const stages: VersionTwoStages = {
       ...input.stages,
       reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(reads),
-      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
-        outcome: "ok",
-        value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
-      }),
+      records: () => ({ outcome: "ok", value: NO_RECORDS_READING }),
       base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({ outcome: "ok", value: landing }),
       touched: vi
         .fn<VersionTwoStages["touched"]>()
@@ -1195,16 +1197,7 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
             },
           },
         }),
-        reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
-          records: vi.fn<BaseReads["records"]>(),
-          renamed: vi.fn<BaseReads["renamed"]>(),
-          changes: vi.fn<BaseReads["changes"]>(),
-          comparability: vi.fn<BaseReads["comparability"]>(),
-          changedFiles: vi.fn<BaseReads["changedFiles"]>(),
-          landing: vi
-            .fn<BaseReads["landing"]>()
-            .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
-        }),
+        reads: () => FILE_WIDE_LANDING_READS,
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: records }),
@@ -1221,7 +1214,7 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
     assert(recorded.outcome === "ok", "record-debt completes");
 
     expect(recorded.value.recounted).toEqual([
-      { place: ZERO_COUNTED_DEBT.place, debt: ZERO_COUNTED_DEBT.record, findings: 1 },
+      { place: counted.place, debt: counted.record, findings: 1 },
     ]);
   });
 });
@@ -1251,16 +1244,7 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
       ...input,
       stages: {
         ...input.stages,
-        reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
-          records: vi.fn<BaseReads["records"]>(),
-          renamed: vi.fn<BaseReads["renamed"]>(),
-          changes: vi.fn<BaseReads["changes"]>(),
-          comparability: vi.fn<BaseReads["comparability"]>(),
-          changedFiles: vi.fn<BaseReads["changedFiles"]>(),
-          landing: vi
-            .fn<BaseReads["landing"]>()
-            .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
-        }),
+        reads: () => FILE_WIDE_LANDING_READS,
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: records }),
