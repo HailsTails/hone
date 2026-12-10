@@ -62,7 +62,7 @@ import {
 } from "./composed-command.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
-  repositoryLocatedOf,
+  createRepositoryLocated,
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
@@ -261,10 +261,11 @@ export const createUpgradeFiles = (): Result<UpgradeFiles, WrittenRepoPathRefuse
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {
   parse: parseUpgradeArguments,
   run: async ({ command, ports, parsed }) => {
-    const located = repositoryLocatedOf({
+    const located = createRepositoryLocated({
       path: ports.path,
       moduleUrl: command.moduleUrl,
       repo: parsed.repo,
+      entry: "command",
     });
     if (located.outcome === "failed") {
       return loadFailed({ failure: located.error });
@@ -328,10 +329,11 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
 > = {
   parse: parseUpgradeArguments,
   run: ({ command, ports, parsed }) => {
-    const located = repositoryLocatedOf({
+    const located = createRepositoryLocated({
       path: ports.path,
       moduleUrl: command.moduleUrl,
       repo: parsed.repo,
+      entry: "command",
     });
     if (located.outcome === "failed")
       return Promise.resolve(loadFailed({ failure: located.error }));

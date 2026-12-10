@@ -14,7 +14,7 @@ import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
 import { catalogueContentFromFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 import { catalogueFileOf, type HeldBesideItems, type PlacedItem } from "./item-document.ts";
-import { itemFactsOf } from "./item-facts.ts";
+import { type ItemFacts, itemFactsOf } from "./item-facts.ts";
 import { fileRoleOf, identityOf } from "./item-identity.ts";
 import { filesUnder } from "./item-listing.ts";
 import { itemTextOf } from "./item-text.ts";
@@ -27,7 +27,6 @@ type ItemFolder = {
   readonly ruleSet: RuleSetIdentity;
   readonly beside: HeldBesideItems;
   readonly inheritedRecordKinds: readonly RecordKind[];
-  readonly symptomPages: "index" | "individual";
 };
 
 type ItemRead = Result<PlacedItem, VersionTwoLoadFailure>;
@@ -95,7 +94,7 @@ const createSourceKey = (placed: PlacedItem): string =>
 
 const mapItemsToSourceFiles = (request: {
   readonly items: readonly PlacedItem[];
-  readonly kind: "symptom" | "check" | "recipe";
+  readonly kind: Exclude<ItemFacts["kind"], "record-kind">;
 }): ReadonlyMap<string, string> =>
   new Map(
     request.items
@@ -107,30 +106,41 @@ const mapItemsToSourceFiles = (request: {
       ),
   );
 
+const addSourceFile = <Item extends { readonly name: string }>(request: {
+  readonly item: Item;
+  readonly files: ReadonlyMap<string, string>;
+}): Item => {
+  const sourceFile = request.files.get(request.item.name);
+  return sourceFile === undefined ? request.item : { ...request.item, sourceFile };
+};
+
 const addSourceFiles = (request: {
   readonly content: CatalogueContent;
-  readonly symptomPages: ItemFolder["symptomPages"];
   readonly items: readonly PlacedItem[];
 }): CatalogueContent => {
-  const symptomFiles = mapItemsToSourceFiles({ items: request.items, kind: "symptom" });
-  const checkFiles = mapItemsToSourceFiles({ items: request.items, kind: "check" });
-  const symptoms =
-    request.symptomPages === "index"
-      ? request.content.symptoms
-      : request.content.symptoms.map((symptom) => {
-          const sourceFile = symptomFiles.get(symptom.name);
-          return sourceFile === undefined ? symptom : { ...symptom, sourceFile };
-        });
-  const recipeFiles = mapItemsToSourceFiles({ items: request.items, kind: "recipe" });
-  const recipes = request.content.recipes.map((recipe) => {
-    const sourceFile = recipeFiles.get(recipe.name);
-    return sourceFile === undefined ? recipe : { ...recipe, sourceFile };
-  });
-  const checks = request.content.checks.map((check) => ({
-    ...check,
-    page: checkFiles.get(checkAddressTextOf({ check })) ?? check.page,
-  }));
-  return { ...request.content, recipes, symptoms, checks };
+  const { content, items } = request;
+  const principleFiles = mapItemsToSourceFiles({ items, kind: "principle" });
+  const ruleFiles = mapItemsToSourceFiles({ items, kind: "rule" });
+  const caseFiles = mapItemsToSourceFiles({ items, kind: "case" });
+  const symptomFiles = mapItemsToSourceFiles({ items, kind: "symptom" });
+  const recipeFiles = mapItemsToSourceFiles({ items, kind: "recipe" });
+  const checkFiles = mapItemsToSourceFiles({ items, kind: "check" });
+  return {
+    ...content,
+    principles: content.principles.map((principle) =>
+      addSourceFile({ item: principle, files: principleFiles }),
+    ),
+    rules: content.rules.map((rule) => addSourceFile({ item: rule, files: ruleFiles })),
+    cases: content.cases.map((owing) => addSourceFile({ item: owing, files: caseFiles })),
+    symptoms: content.symptoms.map((symptom) =>
+      addSourceFile({ item: symptom, files: symptomFiles }),
+    ),
+    recipes: content.recipes.map((recipe) => addSourceFile({ item: recipe, files: recipeFiles })),
+    checks: content.checks.map((check) => ({
+      ...check,
+      page: checkFiles.get(checkAddressTextOf({ check })) ?? check.page,
+    })),
+  };
 };
 
 const holdingOf = (request: {
@@ -138,7 +148,6 @@ const holdingOf = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly beside: HeldBesideItems;
   readonly inheritedRecordKinds: readonly RecordKind[];
-  readonly symptomPages: ItemFolder["symptomPages"];
   readonly items: readonly PlacedItem[];
 }): Result<ContentHolding, VersionTwoLoadFailure> => {
   const file = catalogueFileOf({ items: request.items, beside: request.beside });

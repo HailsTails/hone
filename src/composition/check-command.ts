@@ -37,7 +37,7 @@ import {
 } from "./composed-command.ts";
 import type { ToolInvocation, ToolPorts } from "./tool-ports.ts";
 import {
-  repositoryLocatedOf,
+  createRepositoryLocated,
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
@@ -98,7 +98,12 @@ const locateCheck = ({
   ports,
   parsed,
 }: CheckRequest): Result<RepositoryLocated, LoadFailure> =>
-  repositoryLocatedOf({ path: ports.path, moduleUrl: command.moduleUrl, repo: parsed.repo });
+  createRepositoryLocated({
+    path: ports.path,
+    moduleUrl: command.moduleUrl,
+    repo: parsed.repo,
+    entry: "command",
+  });
 
 type LocatedCheck = CheckRequest & { readonly located: RepositoryLocated };
 

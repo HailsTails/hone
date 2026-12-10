@@ -7,6 +7,7 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 
 export const symptomUnheldText = (request: { readonly failure: SymptomUnheld }): string =>
@@ -38,12 +39,12 @@ const recipeSentence = (request: { readonly recipes: readonly Recipe[] }): strin
   return ` ${titles.length === 1 ? "Recipe" : "Recipes"}: ${titles.join("; ")}.`;
 };
 
-export const symptomSourceOf = (request: {
-  readonly symptom: Pick<Symptom, "name" | "sourceFile">;
+export const mapSymptomToSource = (request: {
+  readonly symptom: Pick<Symptom, "ruleSet" | "name" | "sourceFile">;
   readonly page: string;
   readonly showPage: ShownPathOf;
 }): string =>
-  request.symptom.sourceFile === undefined
+  request.symptom.ruleSet === TOOL_RULE_SET || request.symptom.sourceFile === undefined
     ? `${request.showPage({ target: request.page })}#${request.symptom.name}`
     : request.showPage({ target: request.symptom.sourceFile });
 
@@ -56,5 +57,5 @@ export const symptomLine = (request: {
   const indications = symptom.mayIndicate
     .map((indication) => indicationText({ indication }))
     .join("; ");
-  return `${symptom.name}: ${symptom.title}. May indicate: ${indications}. The breach usually sits ${symptom.breachUsuallySits}.${recipeSentence(symptom)} Read ${symptomSourceOf(request)}`;
+  return `${symptom.name}: ${symptom.title}. May indicate: ${indications}. The breach usually sits ${symptom.breachUsuallySits}.${recipeSentence(symptom)} Read ${mapSymptomToSource(request)}`;
 };

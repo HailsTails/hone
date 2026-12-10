@@ -110,16 +110,25 @@ const FULL_LISTING = vi
   .mockReturnValueOnce({ outcome: "ok", value: [{ name: "clock-sources.md", kind: "file" }] });
 
 const ASSEMBLED_CONTENT = {
-  principles: [{ name: "tests-are-ours", title: "Tests are ours" }],
+  principles: [
+    {
+      name: "tests-are-ours",
+      sourceFile: "/content/principles/tests-are-ours.md",
+      title: "Tests are ours",
+    },
+  ],
   rules: [
     {
       name: "written-out-answers",
+      sourceFile: "/content/rules/written-out-answers.md",
       title: "Written-out answers",
       principle: { name: "tests-are-ours" },
       standing: "accepted",
     },
   ],
-  cases: [{ name: "does-one-job", title: "Does one job" }],
+  cases: [
+    { name: "does-one-job", sourceFile: "/content/cases/does-one-job.md", title: "Does one job" },
+  ],
   recipes: [
     {
       name: "world-values-through-a-port",
@@ -151,7 +160,7 @@ const ASSEMBLED_CONTENT = {
 };
 
 describe("createItemFolderCatalogueRepository", () => {
-  it("assembles a catalogue from the item files under its kind folders, each named by its file, titled by its heading and owned by the rule set it reads for, with each symptom, recipe and check placed by its file under the source prefix, reading no other file", () => {
+  it("assembles a catalogue from the item files under its kind folders, each named by its file, titled by its heading and owned by the rule set it reads for, with each principle, rule, case, symptom, recipe and check placed by its file under the source prefix, reading no other file", () => {
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
     const fileText = fileTextReading(
@@ -179,7 +188,6 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: BESIDE,
-      symptomPages: "individual",
     }).read({});
 
     expect(held).toMatchObject({
@@ -210,7 +218,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText,
       directory,
       path: PATH,
@@ -239,7 +246,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
       directory,
       path: PATH,
@@ -270,7 +276,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
       directory,
       path: PATH,
@@ -305,7 +310,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText: fileTextReading(
         vi
           .fn<FileTextPort["read"]>()
@@ -354,7 +358,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText,
       directory,
       path: PATH,
@@ -389,7 +392,6 @@ describe("createItemFolderCatalogueRepository", () => {
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
       ruleSet: "hone",
-      symptomPages: "index",
       fileText: fileTextReading(
         vi
           .fn<FileTextPort["read"]>()

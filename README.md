@@ -170,7 +170,7 @@ The package has three public entries for TypeScript. No other path in the packag
 
 | Entry | Status | What it is for |
 | --- | --- | --- |
-| `@hailstails/hone/rule-set` | Stable | Types only, for the files a team writes in its own rule set. |
+| `@hailstails/hone/rule-set` | Stable, except `readRuleChains`, experimental | Types for the files a team writes in its own rule set, and `readRuleChains({ repo, name })`, which gives a check address, symptom, rule, case or principle its chain as data. |
 | `@hailstails/hone/walker` | Experimental, may change in a minor release | Writing a walker piece. It names TypeScript's syntax types, so it needs the repository's `typescript` peer. |
 | `@hailstails/hone/testing` | Experimental, may change in a minor release | Running a team's checks against their own examples in the team's tests. |
 

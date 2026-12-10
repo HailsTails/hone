@@ -94,6 +94,21 @@ const REBINDING: Symptom = {
   correctUses: [],
 };
 
+const INSTALLED_NO_HIDDEN_EFFECTS: Principle = {
+  ...NO_HIDDEN_EFFECTS,
+  sourceFile: "/install/rules/principles/no-hidden-effects.md",
+};
+
+const INSTALLED_MAKES_A_NEW_VALUE: Case = {
+  ...MAKES_A_NEW_VALUE,
+  sourceFile: "/install/rules/cases/makes-a-new-value-from-what-it-has.md",
+};
+
+const INSTALLED_REBINDING: Symptom = {
+  ...REBINDING,
+  sourceFile: "/install/rules/typescript/symptoms/rebinding.md",
+};
+
 const UNLISTED: DirectoryPort = {
   list: vi.fn<DirectoryPort["list"]>(),
   create: vi.fn<DirectoryPort["create"]>(),
@@ -191,12 +206,12 @@ const TEST_BODY_LOGIC = {
 };
 
 const CONTENT_WITH_PIECE_FORMS: CatalogueContent = {
-  principles: [NO_HIDDEN_EFFECTS],
+  principles: [INSTALLED_NO_HIDDEN_EFFECTS],
   rules: [],
-  cases: [MAKES_A_NEW_VALUE],
+  cases: [INSTALLED_MAKES_A_NEW_VALUE],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
-  symptoms: [REBINDING],
+  symptoms: [INSTALLED_REBINDING],
   clauses: [
     {
       clause: TEST_BODY_LOGIC,
@@ -239,12 +254,12 @@ describe("createSymptomCatalogueRepository", () => {
       value: {
         held: "catalogue",
         content: {
-          principles: [NO_HIDDEN_EFFECTS],
+          principles: [INSTALLED_NO_HIDDEN_EFFECTS],
           rules: [],
-          cases: [MAKES_A_NEW_VALUE],
+          cases: [INSTALLED_MAKES_A_NEW_VALUE],
           recipes: [],
           recordKinds: [AUTHORISED_LOCATION, DEBT],
-          symptoms: [REBINDING],
+          symptoms: [INSTALLED_REBINDING],
           clauses: [
             {
               clause: PARAMETER_REASSIGNMENT,
@@ -324,9 +339,16 @@ const TEAM_CLAUSE = {
 };
 
 const CONTENT_NAMED_BY_THE_TEAM: CatalogueContent = {
-  principles: [NO_HIDDEN_EFFECTS],
+  principles: [
+    { ...NO_HIDDEN_EFFECTS, sourceFile: "/repo/team-rules/rules/principles/no-hidden-effects.md" },
+  ],
   rules: [],
-  cases: [MAKES_A_NEW_VALUE],
+  cases: [
+    {
+      ...MAKES_A_NEW_VALUE,
+      sourceFile: "/repo/team-rules/rules/cases/makes-a-new-value-from-what-it-has.md",
+    },
+  ],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
   symptoms: [
