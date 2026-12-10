@@ -274,7 +274,6 @@ describe("mapStaleToLine", () => {
     const line = mapStaleToLine({
       stale: {
         reason: "over-counted",
-        inlineExceptions: 0,
         place: DEBT.place,
         debt,
         recorded: 3,

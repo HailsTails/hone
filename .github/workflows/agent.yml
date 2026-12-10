@@ -165,7 +165,9 @@ jobs:
             [ -n "$page" ] || break
           done
           jq -rs '[.[] | select(.type == "agent.message")] | last // {} | [.content[]? | select(.type == "text") | .text] | join("\n")' "$events" > "$RUNNER_TEMP/summary.md"
-          jq -rs '[.[] | select(.type == "session.error") | .error.message] | join("\n")' "$events" > "$RUNNER_TEMP/errors.txt"
+          source delivery/managed-agent/review-event.sh
+          read_session_errors < "$events" > "$RUNNER_TEMP/errors.json"
+          jq -r 'join("\n")' "$RUNNER_TEMP/errors.json" > "$RUNNER_TEMP/errors.txt"
           {
             echo "status=$status"
             echo "stop_reason=$(jq -rs '[.[] | select(.type == "session.status_idle")] | last // {} | .stop_reason.type // "none"' "$events")"
@@ -214,7 +216,7 @@ jobs:
           source delivery/managed-agent/review-event.sh
           post_status=0
           touch "$RUNNER_TEMP/summary.md" "$RUNNER_TEMP/errors.txt"
-          review_event=$(map_review_to_event "$RUNNER_TEMP/summary.md" "$RUNNER_TEMP/errors.txt" "${STOP_REASON:-none}")
+          review_event=$(map_review_to_event "$RUNNER_TEMP/summary.md" "$RUNNER_TEMP/errors.json" "${STOP_REASON:-none}")
           outcome="Agent session ${STATUS:-not started}, stop reason ${STOP_REASON:-none}, list cost ${COST_CENTS:-unknown} US cents, ${CACHE:-cache unknown}. [Run]($RUN_URL)"
           if [ "$MODE" = claude ] && [ -n "$FOLLOW_UP_PR" ]; then
             comment_file="$RUNNER_TEMP/comment.md"

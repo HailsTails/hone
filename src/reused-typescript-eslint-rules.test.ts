@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { reusedTypescriptEslintRules } from "./infrastructure/engines/eslint/runner/toolchain/reused-typescript-eslint-rules.ts";
+import { reusedTypescriptEslintRules } from "./infrastructure/engines/oxlint/runner/toolchain/reused-typescript-eslint-rules.ts";
 import rules from "./reused-typescript-eslint-rules.ts";
 
 describe("the reused typescript-eslint rules entry", () => {

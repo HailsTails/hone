@@ -273,29 +273,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
     ]);
   });
 
-  it("records debt with the inline exceptions its site says the count includes", () => {
-    const orderFile = createRepoPath(ORDER_FILE);
-    assert(orderFile.outcome === "ok");
-
-    const debtOutcomes = debtOutcomesOf({
-      ...REQUEST,
-      sites: [{ ...CLOCK_SITE, file: orderFile.value, held: 1 }],
-      touched: { measured: "yes", paths: new Set() },
-      changed: new Set(),
-    });
-
-    expect(debtOutcomes).toEqual([
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: CLOCK_ADDRESS,
-        file: orderFile.value,
-        effect: "recorded",
-        findings: 2,
-        held: 1,
-      },
-    ]);
-  });
-
   it("reports a nested configuration when a file eligible for debt lies beyond the projection", () => {
     const touchedFile = createRepoPath(TOUCHED_FILE);
     assert(touchedFile.outcome === "ok");

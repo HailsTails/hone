@@ -321,7 +321,7 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
     const line = mapRecountedToLine({ recounted });
 
     expect(line).toBe(
-      "date-used-directly raised src/orders/charge-order.ts: from 0 to 1 finding, counting each inline exception it holds",
+      "date-used-directly raised src/orders/charge-order.ts: from 0 to 1 finding on a file this change does not touch",
     );
   });
 
@@ -528,37 +528,18 @@ describe("the line hone record-debt prints for a check that grew past landing", 
 });
 
 describe("the line both debt commands print for a count they leave", () => {
-  it.each([
-    {
-      because: "touched",
-      expected:
-        "date-used-directly left src/orders/charge-order.ts: counts 0, this run answers 1 with it, 1 inline exception included; this change touches the file; raise the count with prune-debt in a change that touches nothing else",
-    },
-    {
-      because: "beyond-inline-exceptions",
-      expected:
-        "date-used-directly left src/orders/charge-order.ts: counts 0, this run answers 1 with it, 1 inline exception included; the inline exceptions it holds do not explain the difference, so the count is not raised; fix the findings that grew",
-    },
-    {
-      because: "inline-exceptions-counted",
-      expected:
-        "date-used-directly left src/orders/charge-order.ts: counts 0, this run answers 1 with it, 1 inline exception included; its held count says the count already includes the inline exceptions it holds, so the count is not raised; fix the findings that grew",
-    },
-  ] as const)(
-    "names the count, what the run answers and why it is left $because",
-    ({ because, expected }) => {
-      const unraised = {
-        place: PLACE,
-        debt: DEBT,
-        answered: 1,
-        inlineExceptions: 1,
-        recorded: 0,
-        because,
-      };
+  it("names the count, what the run answers and that the change touches its file", () => {
+    const unraised = {
+      place: PLACE,
+      debt: DEBT,
+      answered: 1,
+      recorded: 0,
+    } as const;
 
-      const line = mapUnraisedToLine({ unraised });
+    const line = mapUnraisedToLine({ unraised });
 
-      expect(line).toBe(expected);
-    },
-  );
+    expect(line).toBe(
+      "date-used-directly left src/orders/charge-order.ts: counts 0, this run answers 1 with it; this change touches the file, so its findings are held to the landing count",
+    );
+  });
 });

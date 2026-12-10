@@ -13,11 +13,7 @@ import type {
   BoundCheckMeasurement,
   CheckMeasurement,
 } from "../../runner/check-observations.ts";
-import {
-  type Debt,
-  mapDebtToInlineExceptionCounting,
-  type RecordsReading,
-} from "../hone-records/hone-record.ts";
+import type { Debt, RecordsReading } from "../hone-records/hone-record.ts";
 import {
   type CheckTotal,
   type CountedPlace,
@@ -97,7 +93,6 @@ type Comparing = DebtComparisonEvidence &
     readonly touched: TouchedSet;
     readonly findings: readonly BoundCheckMeasurement[];
     readonly answered: FindingCounts;
-    readonly held: FindingCounts;
     readonly totals: readonly CheckTotal[];
     readonly baselined: readonly BoundCheckMeasurement[];
   };
@@ -112,7 +107,6 @@ type PairCoverage =
 type PairReading = {
   readonly counted: ReadonlyMap<string, CountedPlace>;
   readonly answered: FindingCounts;
-  readonly held: FindingCounts;
   readonly measured: ReadonlySet<string>;
   readonly inapplicable: ReadonlySet<string>;
   readonly found: ReadonlySet<string>;
@@ -234,16 +228,11 @@ const mapHeadCountToLanding = (request: {
   readonly reading: PairReading;
 }): "within" | "beyond" => {
   const { place, landing, reading } = request;
-  const held = mapPlacesToFindingCount({ counts: reading.held, places: [place] });
-  if ((place.held ?? 0) !== held) return "beyond";
   if (landing?.findings === undefined || reading.baselined.has(mapOwnedPairToKey(place))) {
     return "within";
   }
   if (place.findings === undefined) return "beyond";
-  if (place.findings <= landing.findings) return "within";
-  return !reading.changed.has(place.file) &&
-    mapDebtToInlineExceptionCounting(landing) === "inline-exceptions-uncounted" &&
-    place.findings === landing.findings + held
+  return place.findings <= landing.findings || !reading.changed.has(place.file)
     ? "within"
     : "beyond";
 };
@@ -265,7 +254,6 @@ const compareHeadCount = (request: {
   if (
     landing !== undefined &&
     landing.findings === place.findings &&
-    landing.held === place.held &&
     (!reading.baselined.has(mapOwnedPairToKey(pair)) ||
       (landing.findings !== undefined && answered <= landing.findings))
   ) {
@@ -307,7 +295,6 @@ const createPairReading = (
 ): PairReading => ({
   counted: request.counted,
   answered: request.answered,
-  held: request.held,
   measured: new Set(request.measured.map(mapOwnedPairToKey)),
   inapplicable: new Set(request.coverage.inapplicable.map(mapOwnedPairToKey)),
   found: new Set(request.findings.map(mapOwnedPairToKey)),

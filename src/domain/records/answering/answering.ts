@@ -122,7 +122,6 @@ type FindingAnswers = {
   readonly unrecorded: readonly AttributedCheckException[];
   readonly debtCounts: readonly DebtCount[];
   readonly debtFindingCounts: FindingCounts;
-  readonly heldExceptionCounts: FindingCounts;
 };
 
 type TouchedFileAnswering = FindingAnswers & {
@@ -455,17 +454,14 @@ const mapHeldToDebtExceptions = (request: {
 }): readonly HeldException["exception"][] =>
   mapAnsweredToObservedDebt({ answered: request.held }).map(({ exception }) => exception);
 
-export const filterInlineDisables = (
-  exceptions: readonly AttributedCheckException[],
-): readonly HeldException["exception"][] =>
-  exceptions.flatMap((exception) => (exception.kind === "inline-disable" ? [exception] : []));
-
 const mapAnsweringToDebtExceptions = (request: {
   readonly held: readonly HeldException[];
   readonly unrecorded: readonly AttributedCheckException[];
 }): readonly HeldException["exception"][] => [
   ...mapHeldToDebtExceptions(request),
-  ...filterInlineDisables(request.unrecorded),
+  ...request.unrecorded.flatMap((exception) =>
+    exception.kind === "inline-disable" ? [exception] : [],
+  ),
 ];
 
 export const filterFindingsForDebtComparison = (
@@ -563,13 +559,7 @@ const createRecordStanding = (
   },
 ): Pick<
   FindingAnswers,
-  | "paid"
-  | "stale"
-  | "lacking"
-  | "unjudged"
-  | "debtCounts"
-  | "debtFindingCounts"
-  | "heldExceptionCounts"
+  "paid" | "stale" | "lacking" | "unjudged" | "debtCounts" | "debtFindingCounts"
 > => {
   const { content, inForce } = request;
   const { credited } = request.credit;
@@ -586,13 +576,11 @@ const createRecordStanding = (
   const debtFindingCounts = createFindingCounts({
     findings: [...mapAnsweringToDebtFindings(request), ...mapAnsweringToDebtExceptions(request)],
   });
-  const heldExceptionCounts = createFindingCounts({ findings: mapHeldToDebtExceptions(request) });
   const debtCounts = createDebtCounts({
     credited: inForce.filter((placed) => credited.has(placed)),
     checks: content.checks,
     measurements,
     counts: debtFindingCounts,
-    held: heldExceptionCounts,
   });
   return {
     paid,
@@ -601,7 +589,6 @@ const createRecordStanding = (
     unjudged: [...createStandingUnjudged({ inForce }), ...staleness.unjudged],
     debtCounts,
     debtFindingCounts,
-    heldExceptionCounts,
   };
 };
 
@@ -679,7 +666,6 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
       touched: request.touched,
       findings: request.findings,
       answered: judged.debtFindingCounts,
-      held: judged.heldExceptionCounts,
       totals: checkTotals,
       baselined,
     }),

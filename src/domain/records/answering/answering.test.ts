@@ -48,24 +48,21 @@ const CLASS_SYNTAX_ADDRESS = "authored-class-or-this#class-syntax";
 const CLASS_SYNTAX_NONE: CheckCount = {
   check: CLASS_SYNTAX_ADDRESS,
   answered: 0,
-  inlineExceptions: 0,
 };
 
 const CLASS_SYNTAX_TWO: CheckCount = {
   check: CLASS_SYNTAX_ADDRESS,
   answered: 2,
-  inlineExceptions: 0,
 };
 
-const TWO_ANSWERED = { answered: 2, inlineExceptions: 0, checks: [CLASS_SYNTAX_TWO] };
+const TWO_ANSWERED = { answered: 2, checks: [CLASS_SYNTAX_TWO] };
 
 const ONE_HELD_ANSWERED = {
   answered: 1,
-  inlineExceptions: 1,
-  checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1, inlineExceptions: 1 }],
+  checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
 };
 
-const NONE_ANSWERED = { answered: 0, inlineExceptions: 0, checks: [CLASS_SYNTAX_NONE] };
+const NONE_ANSWERED = { answered: 0, checks: [CLASS_SYNTAX_NONE] };
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -652,13 +649,9 @@ const NOTHING_ANSWERED = {
   unrecorded: [],
   debtCounts: [],
   debtFindingCounts: createFindingCounts({ findings: [] }),
-  heldExceptionCounts: createFindingCounts({ findings: [] }),
 };
 
-const OVER_COUNTED = { reason: "over-counted", inlineExceptions: 0 } satisfies Pick<
-  OverCountedDebt,
-  "reason" | "inlineExceptions"
->;
+const OVER_COUNTED = { reason: "over-counted" } satisfies Pick<OverCountedDebt, "reason">;
 
 describe("answerFindings with no records", () => {
   it("keeps every finding and lists nothing else", () => {
@@ -2096,9 +2089,6 @@ describe("answerFindings, natives held", () => {
       debtFindingCounts: createFindingCounts({
         findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
       }),
-      heldExceptionCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
-      }),
       held: [
         {
           exception: { ...disableInA, mechanism: AUDIT },
@@ -3486,8 +3476,7 @@ describe("answerFindings, debt counts", () => {
           place: counted.place,
           debt,
           answered: 1,
-          inlineExceptions: 0,
-          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1, inlineExceptions: 0 }],
+          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
         },
       ],
     });
@@ -3538,10 +3527,9 @@ describe("answerFindings, debt counts", () => {
       checkTotals: [],
       baselined: [],
       held: [{ exception: { ...disableInA, mechanism: AUDIT }, by: [counted] }],
-      stale: [{ ...OVER_COUNTED, ...placed, inlineExceptions: 1, recorded: 2, answered: 1 }],
+      stale: [{ ...OVER_COUNTED, ...placed, recorded: 2, answered: 1 }],
       debtCounts: [{ ...placed, ...ONE_HELD_ANSWERED }],
       debtFindingCounts: createFindingCounts({ findings: [disableInA] }),
-      heldExceptionCounts: createFindingCounts({ findings: [disableInA] }),
       debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
     });
   });
@@ -3780,8 +3768,7 @@ describe("answerFindings, debt counts", () => {
           place: counted.place,
           debt,
           answered: 1,
-          inlineExceptions: 0,
-          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1, inlineExceptions: 0 }],
+          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
         },
       ],
       stale: [{ ...OVER_COUNTED, place: counted.place, debt, answered: 1, recorded: 3 }],

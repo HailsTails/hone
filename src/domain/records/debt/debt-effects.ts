@@ -122,7 +122,6 @@ const createEffect = (request: {
   return {
     effect: "recorded",
     findings: site.findings,
-    ...(site.held === undefined ? {} : { held: site.held }),
   };
 };
 

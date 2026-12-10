@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   speed:
-    name: Whole-repo check speed against the last release or the merge base
+    name: Whole-repo check speed against the last stable release or the merge base
     if: "(github.event.action != 'edited' || github.event.changes.title) && (github.event.action != 'labeled' || github.event.label.name == 'speed-check' || github.event.label.name == 'speed-accepted') && (startsWith(github.event.pull_request.title, 'chore(release): ') || contains(github.event.pull_request.labels.*.name, 'speed-check'))"
     runs-on: ubuntu-24.04
     concurrency:
@@ -43,16 +43,16 @@ jobs:
         run: npm install --global bun@1.4.4
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Choose the baseline, the newest release holding the sample settings for a release pull request, else the merge base
+      - name: Choose the baseline, the newest stable release holding the sample settings for a release pull request, else the merge base
         id: baseline
         run: |
           if [ "$RELEASE_PULL_REQUEST" = "true" ]; then
-            revision="$(git tag --list 'v*' --sort=-v:refname | while read -r tag; do if git cat-file -e "$tag:$SAMPLE_SETTINGS" 2>/dev/null; then echo "$tag"; break; fi; done)"
+            revision="$(node delivery/speed-baseline/baseline-releases-command.ts "$(git tag --list 'v*')" | while read -r tag; do if git cat-file -e "$tag:$SAMPLE_SETTINGS" 2>/dev/null; then echo "$tag"; break; fi; done)"
           else
             revision="$(git merge-base HEAD "$BASE_SHA")"
           fi
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
-          [ -n "$revision" ] || echo "::notice::No release holds $SAMPLE_SETTINGS yet, so this release has nothing to be compared with"
+          [ -n "$revision" ] || echo "::notice::No stable release holds $SAMPLE_SETTINGS yet, so this release has nothing to be compared with"
       - name: Fetch the target at its pinned revision
         if: steps.baseline.outputs.revision != ''
         run: |
