@@ -18,8 +18,6 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import type { BoundCheckException, CheckMeasurement } from "../../runner/check-observations.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type {
@@ -140,35 +138,10 @@ const OUTSIDE_IMPORT: SymptomAddress = {
   name: "outside-import-past-a-boundary",
 };
 
-const NO_CLASS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("no-class-syntax"),
-};
-
-const NO_THIS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("no-this"),
-};
-
-const NO_FOR_OF = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("no-for-of"),
-};
-
-const IMPORT_BOUNDARIES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-19"),
-  clause: clauseIdOf("import-boundaries"),
-};
-
 const checkOf = (request: {
   readonly name: string;
   readonly symptom: SymptomAddress;
   readonly page: string;
-  readonly clause: Check["clause"];
 }): Check => ({
   ...request,
   engines: [{ name: "walker" }],
@@ -180,14 +153,12 @@ const CLASS_SYNTAX = checkOf({
   name: "class-syntax",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/class-syntax.md",
-  clause: NO_CLASS,
 });
 
 const THIS_KEYWORD = checkOf({
   name: "this-keyword",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/this-keyword.md",
-  clause: NO_THIS,
 });
 
 const IMPORT_OR_REQUIRE: Check = {
@@ -195,7 +166,6 @@ const IMPORT_OR_REQUIRE: Check = {
     name: "import-or-require",
     symptom: OUTSIDE_IMPORT,
     page: "outside-import-past-a-boundary/import-or-require.md",
-    clause: IMPORT_BOUNDARIES,
   }),
   findingSpecifics: ["outside-party"],
 };
@@ -204,7 +174,6 @@ const FOR_OF = checkOf({
   name: "for-of",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/for-of.md",
-  clause: NO_FOR_OF,
 });
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -228,12 +197,7 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [ADAPTER_PER_OUTSIDE_PARTY],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [OUTSIDE_IMPORT_SYMPTOM],
-  clauses: [
-    { clause: NO_CLASS, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
-    { clause: NO_THIS, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
-    { clause: NO_FOR_OF, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-    { clause: IMPORT_BOUNDARIES, sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT } },
-  ],
+  clauses: [],
   checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE],
   namedBans: [{ outsideDependency: "lodash" }],
 };
@@ -2485,7 +2449,6 @@ const CLASS_HERITAGE = checkOf({
   name: "class-heritage",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/class-heritage.md",
-  clause: NO_CLASS,
 });
 
 const TWO_CHECKS_ON_NO_CLASS: SymptomCatalogue = {
@@ -2692,25 +2655,12 @@ describe("answerFindings, a finding or exception that names its check", () => {
   });
 });
 
-const CLASS_IN_TYPES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("no-class-in-types"),
-};
-
-const IMPORT_IN_TYPES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-19"),
-  clause: clauseIdOf("no-import-in-types"),
-};
-
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
 const CLASS_IN_TYPES_CHECK: Check = {
   name: "class-in-types",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/class-in-types.md",
-  clause: CLASS_IN_TYPES,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
@@ -2720,7 +2670,6 @@ const IMPORT_IN_TYPES_CHECK: Check = {
   name: "import-in-types",
   symptom: OUTSIDE_IMPORT,
   page: "outside-import-past-a-boundary/import-in-types.md",
-  clause: IMPORT_IN_TYPES,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],

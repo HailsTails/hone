@@ -4,9 +4,7 @@ import { createRuleContent } from "../../language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import {
   createBaseEntryStanding,
@@ -38,16 +36,13 @@ describe("createBaseEntryStanding", () => {
     assert(paths.outcome === "ok");
     const [recordsFolder, aFile] = paths.value;
 
-    const loops = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-15"),
-      clause: clauseIdOf("loops"),
-    };
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const loopKeywordLoops: Check = {
       name: "loops",
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
       page: "loop-keyword/loops.md",
-      clause: loops,
+      clause: loops.value,
       engines: [{ name: "walker" }],
       forms: [],
       findingSpecifics: [],
@@ -59,7 +54,7 @@ describe("createBaseEntryStanding", () => {
       selection: { presence: "unreadable-in-base" },
       input: {
         kind: "authorised-location",
-        record: { clause: loops, file: aFile },
+        record: { clause: loops.value, file: aFile },
         entry,
         answer: { reach: "whole-clause" },
       },
@@ -88,12 +83,9 @@ describe("createBaseEntryStanding", () => {
     const pageFile = createRepoPath("page.ts");
     assert(recordsFolder.outcome === "ok");
     assert(pageFile.outcome === "ok");
-    const ui = { name: ruleSetNameOf("ui") };
-    const clientScripts = {
-      ruleSet: ui,
-      discipline: disciplineIdOf("UI-15"),
-      clause: clauseIdOf("client-scripts"),
-    };
+    const clientScripts = createClauseAddress("ui/UI-15#client-scripts");
+    assert(clientScripts.outcome === "ok");
+    const ui = clientScripts.value.ruleSet;
     const inlineScript: Symptom = {
       ruleSet: ui,
       name: "inline-script",
@@ -108,7 +100,7 @@ describe("createBaseEntryStanding", () => {
       name: "script-tags",
       symptom: { ruleSet: ui, name: "inline-script" },
       page: "inline-script/script-tags.md",
-      clause: clientScripts,
+      clause: clientScripts.value,
       engines: [{ name: "walker" }],
       forms: [],
       findingSpecifics: [],
@@ -124,7 +116,7 @@ describe("createBaseEntryStanding", () => {
       selection: { presence: "absent-from-base" },
       input: {
         kind: "authorised-location",
-        record: { clause: clientScripts, file: pageFile.value },
+        record: { clause: clientScripts.value, file: pageFile.value },
         entry,
         answer: { reach: "whole-clause" },
       },
@@ -154,6 +146,8 @@ describe("createBaseEntryStanding", () => {
     assert(paths.outcome === "ok");
     const [recordsFolder, aFile] = paths.value;
 
+    const goneOld = createClauseAddress("gone/GONE-1#old");
+    assert(goneOld.outcome === "ok");
     const entry = { kind: "authorised-location", clause: "gone/GONE-1#old", file: "src/a.ts" };
 
     const standing = createBaseEntryStanding({
@@ -162,11 +156,7 @@ describe("createBaseEntryStanding", () => {
       input: {
         kind: "authorised-location",
         record: {
-          clause: {
-            ruleSet: { name: ruleSetNameOf("gone") },
-            discipline: disciplineIdOf("GONE-1"),
-            clause: clauseIdOf("old"),
-          },
+          clause: goneOld.value,
           file: aFile,
         },
         entry,
@@ -180,6 +170,8 @@ describe("createBaseEntryStanding", () => {
   });
 
   it("keeps an authorised location the records mapping refuses as not held, naming its entry", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const paths = everyOk({
       entries: ["hone-records", "src/a.ts"] as const,
       resolve: createRepoPath,
@@ -193,11 +185,7 @@ describe("createBaseEntryStanding", () => {
       input: {
         kind: "authorised-location",
         record: {
-          clause: {
-            ruleSet: TOOL_RULE_SET,
-            discipline: disciplineIdOf("CD-15"),
-            clause: clauseIdOf("loops"),
-          },
+          clause: loops.value,
           file: aFile,
         },
         entry: { kind: "authorised-location", clause: "CD-15#loops" },
@@ -461,16 +449,13 @@ describe("createBaseStandingRecords", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtRebindingFile, aFile] = paths.value;
-    const loops = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-15"),
-      clause: clauseIdOf("loops"),
-    };
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const loopKeywordLoops: Check = {
       name: "loops",
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
       page: "loop-keyword/loops.md",
-      clause: loops,
+      clause: loops.value,
       engines: [{ name: "walker" }],
       forms: [],
       findingSpecifics: [],
@@ -485,7 +470,7 @@ describe("createBaseStandingRecords", () => {
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: loops, file: aFile },
+          record: { clause: loops.value, file: aFile },
           entry,
           answer: { reach: "whole-clause" },
         },
@@ -519,16 +504,13 @@ describe("createBaseStandingRecords", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtLoopKeywordFile, aFile] = paths.value;
-    const loops = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-15"),
-      clause: clauseIdOf("loops"),
-    };
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const loopKeywordLoops: Check = {
       name: "loops",
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
       page: "loop-keyword/loops.md",
-      clause: loops,
+      clause: loops.value,
       engines: [{ name: "walker" }],
       forms: [],
       findingSpecifics: [],
@@ -544,7 +526,7 @@ describe("createBaseStandingRecords", () => {
       carveOuts: [
         {
           carveOut: "read",
-          clause: loops,
+          clause: loops.value,
           file: aFile,
           entry: { kind: "file-carve-out" },
         },
@@ -557,6 +539,8 @@ describe("createBaseStandingRecords", () => {
   });
 
   it("keeps as unmapped the base's own, then the unreadable entries, then the entries not held at base, then the carve-outs that map to no debt", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const paths = everyOk({
       entries: ["hone-records", "src/a.ts"] as const,
       resolve: createRepoPath,
@@ -573,11 +557,7 @@ describe("createBaseStandingRecords", () => {
         {
           kind: "authorised-location",
           record: {
-            clause: {
-              ruleSet: TOOL_RULE_SET,
-              discipline: disciplineIdOf("CD-15"),
-              clause: clauseIdOf("loops"),
-            },
+            clause: loops.value,
             file: aFile,
           },
           entry: notHeld,

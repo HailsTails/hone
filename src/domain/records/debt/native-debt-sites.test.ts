@@ -20,9 +20,10 @@ import type {
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
+import { everyOk } from "../../settings/every-ok.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
 import { createNativeDebtSites } from "./native-debt-sites.ts";
 
@@ -240,55 +241,41 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const CLOCK_SOURCES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-17"),
-  clause: clauseIdOf("clock-sources"),
-};
-
-const TEST_BODY_LOGIC = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const CAST_EXPRESSIONS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-2"),
-  clause: clauseIdOf("cast-expressions"),
-};
-
-const CLOCK_CHECK: Check = {
+const createClockCheck = (clause: ClauseAddress): Check => ({
   name: "clock-sources",
   symptom: DATE_USED_DIRECTLY,
   page: "date-used-directly/clock-sources.md",
-  clause: CLOCK_SOURCES,
+  clause,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-};
+});
 
-const TEST_BODY_CHECK: Check = {
+const createTestBodyCheck = (clause: ClauseAddress): Check => ({
   name: "test-body",
   symptom: BRANCH_IN_A_TEST,
   page: "branch-in-a-test/test-body.md",
-  clause: TEST_BODY_LOGIC,
+  clause,
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-};
+});
 
-const CAST_CHECK: Check = {
+const createCastCheck = (clause: ClauseAddress): Check => ({
   name: "cast-expressions",
   symptom: CLAIMED_TYPE,
   page: "claimed-type/cast-expressions.md",
-  clause: CAST_EXPRESSIONS,
+  clause,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+});
 
-const REPORT_CATALOGUE: SymptomCatalogue = {
+const createReportCatalogue = (addresses: {
+  readonly clockSources: ClauseAddress;
+  readonly testBodyLogic: ClauseAddress;
+  readonly castExpressions: ClauseAddress;
+}): SymptomCatalogue => ({
   principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
   rules: [
     PORTS_DECLARED_INSIDE,
@@ -302,19 +289,23 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
   clauses: [
-    { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY } },
+    { clause: addresses.clockSources, sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY } },
     {
-      clause: TEST_BODY_LOGIC,
+      clause: addresses.testBodyLogic,
       sight: {
         kind: "symptom-by-form",
         forms: [{ form: "branching-with-if", symptom: BRANCH_IN_A_TEST }],
       },
     },
-    { clause: CAST_EXPRESSIONS, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
+    { clause: addresses.castExpressions, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
   ],
-  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
+  checks: [
+    createClockCheck(addresses.clockSources),
+    createTestBodyCheck(addresses.testBodyLogic),
+    createCastCheck(addresses.castExpressions),
+  ],
   namedBans: [{ outsideDependency: "lodash" }],
-};
+});
 
 const FILE = "src/a.ts";
 
@@ -375,11 +366,18 @@ const UNRUN_MECHANISM_EXCEPTION = {
 
 describe("createNativeDebtSites", () => {
   it("names the check and file of each exception a run's records can hold, once each, as a debt that comes from a native exception", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const aFile = createRepoPath(FILE);
     assert(aFile.outcome === "ok");
 
     const nativeDebtSites = createNativeDebtSites({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded: [
         { ...INLINE_DISABLE, file: aFile.value },
         { ...INLINE_DISABLE, file: aFile.value },
@@ -403,6 +401,13 @@ describe("createNativeDebtSites", () => {
   });
 
   it("counts an exception's debt by the findings debt there would answer, the same count a finding on that check and file gets", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const aFile = createRepoPath(FILE);
     assert(aFile.outcome === "ok");
 
@@ -420,7 +425,7 @@ describe("createNativeDebtSites", () => {
     const counts = createFindingCounts({ findings: [castLeftInTheFile] });
 
     const sites = createNativeDebtSites({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded,
       runs: [ESLINT_RUN],
       counts,
@@ -441,13 +446,20 @@ describe("createNativeDebtSites", () => {
   });
 
   it("retains the projection boundary for a native exception in the nested folder", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const folder = createRepoPath("src");
     assert(folder.outcome === "ok");
     const aFile = createRepoPath(FILE);
     assert(aFile.outcome === "ok");
 
     const nativeDebtSites = createNativeDebtSites({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded: [{ ...INLINE_DISABLE, file: aFile.value }],
       runs: [
         {
@@ -474,11 +486,18 @@ describe("createNativeDebtSites", () => {
   });
 
   it("never takes a config override for the source of a debt, though the run's records could hold it, since debt holds what is owed and an override on a clean file owes nothing", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const otherFile = createRepoPath(OTHER_FILE);
     assert(otherFile.outcome === "ok");
 
     const nativeDebtSites = createNativeDebtSites({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded: [{ ...CONFIG_OVERRIDE, file: otherFile.value }],
       runs: [ESLINT_RUN],
       counts: createFindingCounts({ findings: [] }),
@@ -497,6 +516,13 @@ describe("createNativeDebtSites", () => {
   });
 
   it("keeps the cause of a script option, since the advice depends on it", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const packageFile = createRepoPath("package.json");
     assert(packageFile.outcome === "ok");
 
@@ -507,7 +533,7 @@ describe("createNativeDebtSites", () => {
     };
 
     const sites = createNativeDebtSites({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded: [{ ...OPTION, location: packageFile.value }, wrapped],
       runs: [ESLINT_RUN],
       counts: createFindingCounts({ findings: [] }),
@@ -531,6 +557,13 @@ describe("createNativeDebtSites", () => {
   });
 
   it("names, by its kind, each exception no record can hold, with its check address", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const packageFile = createRepoPath("package.json");
     assert(packageFile.outcome === "ok");
     const aFile = createRepoPath(FILE);
@@ -539,7 +572,7 @@ describe("createNativeDebtSites", () => {
     assert(otherFile.outcome === "ok");
 
     const nativeDebtSites = createNativeDebtSites({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded: [
         { ...OPTION, location: packageFile.value },
         { ...NAMED_IGNORE, file: otherFile.value },
@@ -572,11 +605,18 @@ describe("createNativeDebtSites", () => {
   });
 
   it("names an exception of a kind the run's records do not hold by its kind, whichever kind it is", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const aFile = createRepoPath(FILE);
     assert(aFile.outcome === "ok");
 
     const nativeDebtSites = createNativeDebtSites({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded: [{ ...INLINE_DISABLE, file: aFile.value }],
       runs: [{ ...ESLINT_RUN, coverableKinds: [] }],
       counts: createFindingCounts({ findings: [] }),
@@ -595,11 +635,18 @@ describe("createNativeDebtSites", () => {
   });
 
   it("names an exception of a mechanism that did not run by its kind", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const aFile = createRepoPath(FILE);
     assert(aFile.outcome === "ok");
 
     const nativeDebtSites = createNativeDebtSites({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded: [{ ...UNRUN_MECHANISM_EXCEPTION, file: aFile.value }],
       runs: [ESLINT_RUN],
       counts: createFindingCounts({ findings: [] }),
@@ -618,8 +665,15 @@ describe("createNativeDebtSites", () => {
   });
 
   it("names nothing when no exception is unrecorded", () => {
+    const addresses = everyOk({
+      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const nativeDebtSites = createNativeDebtSites({
-      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded: [],
       runs: [ESLINT_RUN],
       counts: createFindingCounts({ findings: [] }),
