@@ -154,6 +154,7 @@ describe("runReleasePullRequest preparing a release", () => {
       parentCount: 1,
       message: "Squashed without a conventional title\n\nBREAKING CHANGE: renamed a key",
     };
+
     const run = runWith({
       arguments: [],
       changelog: CHANGELOG,
@@ -180,6 +181,7 @@ describe("runReleasePullRequest preparing a release", () => {
 
   it("counts a single subject in the singular", () => {
     const fix = { parentCount: 1, message: "fix: one" };
+
     const run = runWith({
       arguments: [],
       changelog: CHANGELOG,
