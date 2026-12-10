@@ -414,8 +414,9 @@ describe("createToolPorts", () => {
     });
 
     source.readAt({ commit: commit.value });
+    const asked = vi.mocked(node.git.textInBase).mock.calls;
 
-    expect(vi.mocked(node.git.textInBase).mock.calls).toEqual([
+    expect(asked).toEqual([
       [
         {
           repoRoot: "/repo",
