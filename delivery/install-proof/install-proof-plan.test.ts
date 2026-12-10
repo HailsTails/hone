@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import {
   consumerSettingsOf,
@@ -1194,10 +1194,15 @@ describe("the proof cases", () => {
 
   it("requires a finding from each borrowed rule in the packed Oxlint floor check", () => {
     const floor = PROOF_CASES.find(({ consumer }) => consumer === "oxlint-floor");
+    assert(floor !== undefined);
 
-    const check = floor?.actions.find(({ kind }) => kind === "check");
+    const check = floor.actions.find(
+      (action): action is Extract<ProofAction, { readonly kind: "check" }> =>
+        action.kind === "check",
+    );
 
-    expect(check?.expectation.output).toEqual(
+    assert(check !== undefined);
+    expect(check.expectation.output).toEqual(
       expect.arrayContaining([
         { kind: "exact", text: "findings for authored-class-or-this#static-members-only: 1" },
         { kind: "exact", text: "findings for name-off-its-casing#naming-convention: 1" },
