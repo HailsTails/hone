@@ -1,4 +1,4 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   consumerSettingsOf,
@@ -1177,37 +1177,56 @@ const EXPECTED_PROOF_CASES: readonly ProofCase[] = [
     setup: WORKSPACE_PACKAGE_CONFIG_SETUP,
     actions: WORKSPACE_ACTIONS,
   },
+  {
+    consumer: "oxlint-floor",
+    fixture: "eslint",
+    toolchain: "oxlint-floor",
+    typeStripping: "disabled",
+    setup: {
+      replace: ["disciplines.json", "disciplines.eslint.mjs", "eslint.config.mjs", "src/kept.ts"],
+      files: [
+        {
+          name: "hone.config.json",
+          text: '{"version":2,"ruleSets":{},"forfeiture":"elsewhere","reportOutput":"counts","checks":{"authored-class-or-this#static-members-only":"oxlint","name-off-its-casing#naming-convention":"oxlint"}}\n',
+        },
+        { name: ".oxlintrc.json", text: '{"extends":["./hone.oxlint.json"]}\n' },
+        {
+          name: "src/kept.ts",
+          text: 'export class Paths { static root = "/"; }\nexport function load_profile(): void {}\n',
+        },
+      ],
+    },
+    actions: [
+      {
+        kind: "project",
+        expectation: {
+          exitCode: 0,
+          output: [{ kind: "exact", text: "hone.oxlint.json written" }],
+        },
+      },
+      { kind: "commit", message: "project" },
+      {
+        kind: "check",
+        expectation: {
+          exitCode: 1,
+          output: [
+            { kind: "exact", text: "findings (2)" },
+            { kind: "exact", text: "available (2) informational" },
+            { kind: "exact", text: "assessment (1) informational" },
+            { kind: "exact", text: "symptoms (2) guidance" },
+            { kind: "exact", text: "findings for authored-class-or-this#static-members-only: 1" },
+            { kind: "exact", text: "findings for name-off-its-casing#naming-convention: 1" },
+            { kind: "exact", text: "verdict: fail (partial assessment)" },
+          ],
+        },
+      },
+    ],
+  },
 ];
 
 describe("the proof cases", () => {
   it("plans the supported packed consumers", () => {
-    expect(PROOF_CASES).toEqual([
-      ...EXPECTED_PROOF_CASES,
-      expect.objectContaining({
-        consumer: "oxlint-floor",
-        fixture: "eslint",
-        toolchain: "oxlint-floor",
-        typeStripping: "disabled",
-      }),
-    ]);
-  });
-
-  it("requires a finding from each borrowed rule in the packed Oxlint floor check", () => {
-    const floor = PROOF_CASES.find(({ consumer }) => consumer === "oxlint-floor");
-    assert(floor !== undefined);
-
-    const check = floor.actions.find(
-      (action): action is Extract<ProofAction, { readonly kind: "check" }> =>
-        action.kind === "check",
-    );
-
-    assert(check !== undefined);
-    expect(check.expectation.output).toEqual(
-      expect.arrayContaining([
-        { kind: "exact", text: "findings for authored-class-or-this#static-members-only: 1" },
-        { kind: "exact", text: "findings for name-off-its-casing#naming-convention: 1" },
-      ]),
-    );
+    expect(PROOF_CASES).toEqual(EXPECTED_PROOF_CASES);
   });
 
   it("name a packaged consumer's scripts after the command and its subcommands", () => {
