@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { LandingDirectivesPort } from "../../ports/engine/landing-directives-port.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import type { RecordsSource } from "../../ports/records/records-source.ts";
@@ -14,16 +14,14 @@ describe("createBaseReads", () => {
     assert(repoRoot.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
+    const changed = createRepoPath("src/a.ts");
+    assert(changed.outcome === "ok");
 
     const changedSince = vi.fn<GitPort["changedSince"]>();
     const renamedSince = vi.fn<GitPort["renamedSince"]>();
 
     createBaseReads({
-      base: {
-        measured: "yes",
-        commit: measuredCommit.value,
-        provenance: "in-history",
-      },
+      base: { measured: "yes", commit: measuredCommit.value, provenance: "in-history" },
       repoRoot: repoRoot.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
@@ -91,10 +89,12 @@ describe("createBaseReads", () => {
     assert(repoRoot.outcome === "ok");
     const measuredCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(measuredCommit.outcome === "ok");
+    const changed = createRepoPath("src/a.ts");
+    assert(changed.outcome === "ok");
 
     const changedSince = vi
       .fn<GitPort["changedSince"]>()
-      .mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
+      .mockReturnValue({ outcome: "ok", value: [changed.value] });
     const renamedSince = vi
       .fn<GitPort["renamedSince"]>()
       .mockReturnValue({ outcome: "ok", value: new Map() });
@@ -102,11 +102,7 @@ describe("createBaseReads", () => {
       .fn<RecordsSource["readAt"]>()
       .mockReturnValue({ outcome: "ok", value: { documents: [], unmapped: [] } });
     const reads = createBaseReads({
-      base: {
-        measured: "yes",
-        commit: measuredCommit.value,
-        provenance: "in-history",
-      },
+      base: { measured: "yes", commit: measuredCommit.value, provenance: "in-history" },
       repoRoot: repoRoot.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
@@ -146,11 +142,7 @@ describe("createBaseReads", () => {
     assert(measuredCommit.outcome === "ok");
 
     const reads = createBaseReads({
-      base: {
-        measured: "yes",
-        commit: measuredCommit.value,
-        provenance: "in-history",
-      },
+      base: { measured: "yes", commit: measuredCommit.value, provenance: "in-history" },
       repoRoot: repoRoot.value,
       git: {
         changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({
@@ -245,10 +237,12 @@ describe("createBaseReads, the landing directives", () => {
     assert(repoRoot.outcome === "ok");
     const measuredCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(measuredCommit.outcome === "ok");
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
     const pair = {
       check: "claimed-type#unlisted-cast-site",
-      file: repoPathOf("src/order.ts"),
-      landingFile: repoPathOf("src/order.ts"),
+      file: order.value,
+      landingFile: order.value,
     } as const;
     const read = vi
       .fn<LandingDirectivesPort["read"]>()
@@ -285,10 +279,12 @@ describe("createBaseReads, the landing directives", () => {
   it("leaves each pair unread, asking nothing, when the base is unmeasured", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
     const pair = {
       check: "claimed-type#unlisted-cast-site",
-      file: repoPathOf("src/order.ts"),
-      landingFile: repoPathOf("src/order.ts"),
+      file: order.value,
+      landingFile: order.value,
     } as const;
     const read = vi.fn<LandingDirectivesPort["read"]>();
     const reads = createBaseReads({

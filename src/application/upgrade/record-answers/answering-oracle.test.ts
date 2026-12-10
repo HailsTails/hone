@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
 import type {
@@ -12,12 +12,14 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   EngineFindings,
   EnginePass,
@@ -150,41 +152,41 @@ const CATALOGUES: readonly RuleSetCatalogue[] = [
   { ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE },
 ];
 
-const SRC_A = repoPathOf("src/a.ts");
+const SRC_A = "src/a.ts";
 
-const CARVE_OUT: ExceptionRecord = {
+const createCarveOut = (file: RepoPath): ExceptionRecord => ({
   kind: "file-carve-out",
   clause: LOOPS_CLAUSE,
   mechanism: AUDIT,
-  file: SRC_A,
+  file,
   reason: "legacy loop",
-};
+});
 
-const LOOP_FINDING: Finding = {
+const createLoopFinding = (file: RepoPath): Finding => ({
   clause: LOOPS_CLAUSE,
-  file: SRC_A,
+  file,
   anchor: { line: 3, column: 1 },
   snippet: "the loop line",
   mechanism: AUDIT,
   check: "loop-keyword#loops",
-};
+});
 
 const QUIET_RUN: GovernedRun = { mechanism: AUDIT, nativeExceptions: [], coverableKinds: [] };
 
-const SUPPRESSING_RUN: GovernedRun = {
+const createSuppressingRun = (file: RepoPath): GovernedRun => ({
   mechanism: AUDIT,
   nativeExceptions: [
     {
       kind: "inline-disable",
       clause: LOOPS_CLAUSE,
-      file: SRC_A,
+      file,
       line: 3,
       text: "// @ts-expect-error legacy interop",
       reach: "one-clause",
     },
   ],
   coverableKinds: ["inline-disable"],
-};
+});
 
 const oracleOver = (request: { readonly pass: Result<EngineFindings, EnginePassFailure> }) => {
   const enginePass: EnginePass = {
@@ -195,18 +197,22 @@ const oracleOver = (request: { readonly pass: Result<EngineFindings, EnginePassF
 
 describe("createAnsweringOracle", () => {
   it("credits a carve-out with the check of a finding the version 1 answerer let it exempt", async () => {
+    const file = createRepoPath(SRC_A);
+    assert(file.outcome === "ok");
+    const carveOut = createCarveOut(file.value);
+    const finding = createLoopFinding(file.value);
     const { oracle } = oracleOver({
-      pass: { outcome: "ok", value: { findings: [LOOP_FINDING], runs: [QUIET_RUN] } },
+      pass: { outcome: "ok", value: { findings: [finding], runs: [QUIET_RUN] } },
     });
 
-    const answers = await oracle.answer({ records: [CARVE_OUT] });
+    const answers = await oracle.answer({ records: [carveOut] });
 
     expect(answers).toEqual({
       outcome: "ok",
       value: [
         {
           kind: "file-carve-out",
-          record: CARVE_OUT,
+          record: carveOut,
           answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
@@ -214,31 +220,38 @@ describe("createAnsweringOracle", () => {
   });
 
   it("answers nothing for a carve-out no finding and no suppression reached", async () => {
+    const file = createRepoPath(SRC_A);
+    assert(file.outcome === "ok");
+    const carveOut = createCarveOut(file.value);
     const { oracle } = oracleOver({
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
 
-    const answers = await oracle.answer({ records: [CARVE_OUT] });
+    const answers = await oracle.answer({ records: [carveOut] });
 
     expect(answers).toEqual({
       outcome: "ok",
-      value: [{ kind: "file-carve-out", record: CARVE_OUT, answer: { credit: "nothing" } }],
+      value: [{ kind: "file-carve-out", record: carveOut, answer: { credit: "nothing" } }],
     });
   });
 
   it("answers suppression-only for a carve-out only a native suppression at its clause and file reached", async () => {
+    const file = createRepoPath(SRC_A);
+    assert(file.outcome === "ok");
+    const carveOut = createCarveOut(file.value);
+    const suppressingRun = createSuppressingRun(file.value);
     const { oracle } = oracleOver({
-      pass: { outcome: "ok", value: { findings: [], runs: [SUPPRESSING_RUN] } },
+      pass: { outcome: "ok", value: { findings: [], runs: [suppressingRun] } },
     });
 
-    const answers = await oracle.answer({ records: [CARVE_OUT] });
+    const answers = await oracle.answer({ records: [carveOut] });
 
     expect(answers).toEqual({
       outcome: "ok",
       value: [
         {
           kind: "file-carve-out",
-          record: CARVE_OUT,
+          record: carveOut,
           answer: { credit: "suppression-only", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
@@ -246,23 +259,30 @@ describe("createAnsweringOracle", () => {
   });
 
   it("asks the engine pass for the findings with every record the file holds", async () => {
+    const paths = everyOk({ entries: [SRC_A, "src/b.ts"] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [file, otherFile] = paths.value;
+    const carveOut = createCarveOut(file);
     const authorised: ExceptionRecord = {
       kind: "authorised-location",
       clause: LOOPS_CLAUSE,
       mechanism: AUDIT,
-      file: repoPathOf("src/b.ts"),
+      file: otherFile,
       reason: "kept",
     };
     const { oracle, enginePass } = oracleOver({
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
 
-    await oracle.answer({ records: [authorised, CARVE_OUT] });
+    await oracle.answer({ records: [authorised, carveOut] });
 
-    expect(enginePass.findingsFor).toHaveBeenCalledWith({ records: [authorised, CARVE_OUT] });
+    expect(enginePass.findingsFor).toHaveBeenCalledWith({ records: [authorised, carveOut] });
   });
 
   it("fails as the engine pass did when it could not run", async () => {
+    const file = createRepoPath(SRC_A);
+    assert(file.outcome === "ok");
+    const carveOut = createCarveOut(file.value);
     const { oracle } = oracleOver({
       pass: {
         outcome: "failed",
@@ -270,7 +290,7 @@ describe("createAnsweringOracle", () => {
       },
     });
 
-    const answers = await oracle.answer({ records: [CARVE_OUT] });
+    const answers = await oracle.answer({ records: [carveOut] });
 
     expect(answers).toEqual({
       outcome: "failed",

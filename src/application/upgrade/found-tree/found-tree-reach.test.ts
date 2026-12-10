@@ -13,10 +13,12 @@ import type {
 import type { PlacedEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { DirectoryPort } from "../../ports/file-system/directory-port.ts";
 import type { GitPort, GitTreePort } from "../../ports/git-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -170,27 +172,33 @@ const ENTRY = {
   reason: "kept",
 } as const;
 
-const PLACED: PlacedEntry = {
-  place: { layout: "single-file", file: repoPathOf("discipline-exceptions.json"), index: 0 },
-  entry: ENTRY,
-};
+const EXCEPTIONS_FILE = "discipline-exceptions.json";
 
-const AUTHORISED_DOCUMENT: RecordsDocument = {
-  file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
+const AUTHORISED_FILE = "hone-records/authorised-locations/loop-keyword.json";
+
+const FOUND_FILE = "disciplines.json";
+
+const TRACKED = "src/a.ts";
+
+const WRITTEN = "hone.eslint.d.mts";
+
+const createPlaced = (file: RepoPath): PlacedEntry => ({
+  place: { layout: "single-file", file, index: 0 },
+  entry: ENTRY,
+});
+
+const createAuthorisedDocument = (file: RepoPath): RecordsDocument => ({
+  file,
   document: {
     version: 2,
     records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: ENTRY }],
   },
-};
+});
 
-const TRACKED = repoPathOf("src/a.ts");
-
-const WRITTEN = repoPathOf("hone.eslint.d.mts");
-
-const createGitPort = (): GitPort => ({
+const createGitPort = (tracked: readonly RepoPath[]): GitPort => ({
   trackedPaths: vi
     .fn<GitPort["trackedPaths"]>()
-    .mockReturnValue({ outcome: "ok", value: [TRACKED] }),
+    .mockReturnValue({ outcome: "ok", value: tracked }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),
@@ -201,8 +209,8 @@ const fileText = (): VersionOneCheckInput["fileText"] => ({
   exists: vi.fn<VersionOneCheckInput["fileText"]["exists"]>(),
 });
 
-const createExceptions = (): ExceptionRepository => ({
-  read: vi.fn<ExceptionRepository["read"]>().mockReturnValue({ outcome: "ok", value: [PLACED] }),
+const createExceptions = (placed: readonly PlacedEntry[]): ExceptionRepository => ({
+  read: vi.fn<ExceptionRepository["read"]>().mockReturnValue({ outcome: "ok", value: placed }),
   add: vi.fn<ExceptionRepository["add"]>(),
   remove: vi.fn<ExceptionRepository["remove"]>(),
   moveToSplitLayout: vi.fn<ExceptionRepository["moveToSplitLayout"]>(),
@@ -212,7 +220,13 @@ describe("createFoundTreeCheckReach", () => {
   it("gives a version 1 check the entries and file texts of the tree the upgrade found, reading the working tree for the base", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const underlyingExceptions = createExceptions();
+    const paths = everyOk({
+      entries: [EXCEPTIONS_FILE, FOUND_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [exceptionsFile, foundFile] = paths.value;
+    const underlyingExceptions = createExceptions([createPlaced(exceptionsFile)]);
     const treeText: VersionOneCheckInput["fileText"] = {
       read: vi.fn<VersionOneCheckInput["fileText"]["read"]>(),
       exists: vi.fn<VersionOneCheckInput["fileText"]["exists"]>().mockReturnValue("absent"),
@@ -233,7 +247,7 @@ describe("createFoundTreeCheckReach", () => {
       entriesAtBase: reach.exceptions.readAt(),
       textAtBase: reach.foundTree.readText({
         repoRoot: repoRoot.value,
-        file: repoPathOf("disciplines.json"),
+        file: foundFile,
       }),
       askedTree: vi.mocked(treeText.exists).mock.calls,
     };
@@ -246,28 +260,31 @@ describe("createFoundTreeCheckReach", () => {
   });
 });
 
-const FOUND_RECORDS_SOURCE: FoundTreeRecordsSource = {
+const createFoundRecordsSource = (documents: readonly RecordsDocument[]): FoundTreeRecordsSource => ({
   read: vi.fn<FoundTreeRecordsSource["read"]>(),
   readAt: vi
     .fn<FoundTreeRecordsSource["readAt"]>()
-    .mockReturnValue({ outcome: "ok", value: { documents: [AUTHORISED_DOCUMENT], unmapped: [] } }),
-};
+    .mockReturnValue({ outcome: "ok", value: { documents, unmapped: [] } }),
+});
 
 describe("createFoundTreeRunReach", () => {
   it("gives a version 2 run git that tracks the files the upgrade wrote and not those it removes", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const paths = everyOk({ entries: [WRITTEN, TRACKED] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [written, trackedFile] = paths.value;
     const reach = createFoundTreeRunReach({
-      written: [WRITTEN],
-      removed: [TRACKED],
+      written: [written],
+      removed: [trackedFile],
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
       createFoundTreeRecordsSourceFactory: vi.fn<FoundTreeRecordsSourceOf>(),
       loadFailureDetail,
       command: {
-        git: createGitPort(),
+        git: createGitPort([trackedFile]),
         fileText: fileText(),
         path: PATH,
-        exceptionRepositoryOf: () => createExceptions(),
+        exceptionRepositoryOf: () => createExceptions([]),
       },
     });
 
@@ -276,29 +293,31 @@ describe("createFoundTreeRunReach", () => {
     expect(tracked).toEqual({ outcome: "ok", value: [WRITTEN] });
   });
 
-  it("gives a version 2 run records at the base made from the working tree's entries, asking neither the records folder nor the entries at the base", () => {
+  it("gives a version 2 run records at the base made from the working tree's entries, asking not the records folder", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const paths = everyOk({ entries: [WRITTEN, AUTHORISED_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [written, authorisedFile] = paths.value;
+    const authorisedDocument = createAuthorisedDocument(authorisedFile);
     const underlyingSource: RecordsSource = {
       read: vi.fn<RecordsSource["read"]>(),
       readAt: vi.fn<RecordsSource["readAt"]>(),
     };
-    const underlyingExceptions = createExceptions();
-    const recordsSourceOf = vi.fn<RecordsSourceOf>().mockReturnValue(underlyingSource);
     const createFoundTreeRecordsSourceFactory = vi
       .fn<FoundTreeRecordsSourceOf>()
-      .mockReturnValue(() => FOUND_RECORDS_SOURCE);
+      .mockReturnValue(() => createFoundRecordsSource([authorisedDocument]));
     const reach = createFoundTreeRunReach({
-      written: [WRITTEN],
+      written: [written],
       removed: [],
-      recordsSourceOf,
+      recordsSourceOf: vi.fn<RecordsSourceOf>().mockReturnValue(underlyingSource),
       createFoundTreeRecordsSourceFactory,
       loadFailureDetail,
       command: {
-        git: createGitPort(),
+        git: createGitPort([]),
         fileText: fileText(),
         path: PATH,
-        exceptionRepositoryOf: () => underlyingExceptions,
+        exceptionRepositoryOf: () => createExceptions([]),
       },
     });
 
@@ -313,52 +332,79 @@ describe("createFoundTreeRunReach", () => {
       })
       .readAt();
 
+    expect({ recordsAtBase, askedRecords: vi.mocked(underlyingSource.readAt).mock.calls }).toEqual({
+      recordsAtBase: { outcome: "ok", value: { documents: [authorisedDocument], unmapped: [] } },
+      askedRecords: [],
+    });
+  });
+
+  it("hands the factory the run's records source and the working tree's entries to read at the base", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({ entries: [WRITTEN, EXCEPTIONS_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [written, exceptionsFile] = paths.value;
+    const recordsSourceOf = vi.fn<RecordsSourceOf>();
+    const createFoundTreeRecordsSourceFactory = vi
+      .fn<FoundTreeRecordsSourceOf>()
+      .mockReturnValue(() => createFoundRecordsSource([]));
+    createFoundTreeRunReach({
+      written: [written],
+      removed: [],
+      recordsSourceOf,
+      createFoundTreeRecordsSourceFactory,
+      loadFailureDetail,
+      command: {
+        git: createGitPort([]),
+        fileText: fileText(),
+        path: PATH,
+        exceptionRepositoryOf: () => createExceptions([createPlaced(exceptionsFile)]),
+      },
+    });
     const [[handed]] = createFoundTreeRecordsSourceFactory.mock.calls;
 
     const entriesAtBase = handed.exceptionsOf({ repoRoot: repoRoot.value }).readAt();
 
-    expect({
-      recordsAtBase,
-      handedOver: { recordsSourceOf: handed.recordsSourceOf, entriesAtBase },
-      askedRecords: vi.mocked(underlyingSource.readAt).mock.calls,
-    }).toEqual({
-      recordsAtBase: { outcome: "ok", value: { documents: [AUTHORISED_DOCUMENT], unmapped: [] } },
-      handedOver: { recordsSourceOf, entriesAtBase: { outcome: "ok", value: [ENTRY] } },
-      askedRecords: [],
+    expect({ recordsSourceOf: handed.recordsSourceOf, entriesAtBase }).toEqual({
+      recordsSourceOf,
+      entriesAtBase: { outcome: "ok", value: [ENTRY] },
     });
   });
 
   it("gives a version 2 run's records the working tree's file at the joined path as the found tree", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const paths = everyOk({ entries: [WRITTEN, FOUND_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [written, foundFile] = paths.value;
     const treeText: VersionOneCheckInput["fileText"] = {
       read: vi.fn<VersionOneCheckInput["fileText"]["read"]>(),
       exists: vi.fn<VersionOneCheckInput["fileText"]["exists"]>().mockReturnValue("absent"),
     };
     const createFoundTreeRecordsSourceFactory = vi
       .fn<FoundTreeRecordsSourceOf>()
-      .mockReturnValue(() => FOUND_RECORDS_SOURCE);
+      .mockReturnValue(() => createFoundRecordsSource([]));
     createFoundTreeRunReach({
-      written: [WRITTEN],
+      written: [written],
       removed: [],
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
       createFoundTreeRecordsSourceFactory,
       loadFailureDetail,
       command: {
-        git: createGitPort(),
+        git: createGitPort([]),
         fileText: treeText,
         path: {
           ...PATH,
           join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/disciplines.json"),
         },
-        exceptionRepositoryOf: () => createExceptions(),
+        exceptionRepositoryOf: () => createExceptions([]),
       },
     });
     const [[handed]] = createFoundTreeRecordsSourceFactory.mock.calls;
 
     const text = handed.foundTree.readText({
       repoRoot: repoRoot.value,
-      file: repoPathOf("disciplines.json"),
+      file: foundFile,
     });
 
     expect({ text, askedTree: vi.mocked(treeText.exists).mock.calls }).toEqual({

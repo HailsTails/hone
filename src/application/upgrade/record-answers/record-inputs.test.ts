@@ -1,13 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { VersionOneWhyChain } from "../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileCarveOutRecord } from "../../ports/upgrade/record-answer-oracle.ts";
 import { recordInputsOf } from "./record-inputs.ts";
 
@@ -71,21 +73,23 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   owner: "capture 01a0b421",
 };
 
-const CARVE_OUT: FileCarveOutRecord = {
+const createCarveOut = (file: RepoPath): FileCarveOutRecord => ({
   kind: "file-carve-out",
   clause: LOOPS_CLAUSE,
   mechanism: AUDIT,
-  file: repoPathOf("src/a.ts"),
+  file,
   reason: "legacy loop",
-};
+});
 
-const AUTHORISED: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
+const createAuthorised = (
+  file: RepoPath,
+): Extract<ExceptionRecord, { readonly kind: "authorised-location" }> => ({
   kind: "authorised-location",
   clause: LOOPS_CLAUSE,
   mechanism: AUDIT,
-  file: repoPathOf("src/b.ts"),
+  file,
   reason: "kept",
-};
+});
 
 const CLAUSE_WIDE: Extract<ExceptionRecord, { readonly kind: "clause-wide-carve-out" }> = {
   kind: "clause-wide-carve-out",
@@ -95,87 +99,119 @@ const CLAUSE_WIDE: Extract<ExceptionRecord, { readonly kind: "clause-wide-carve-
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
 };
 
-const CARVE_OUT_HEAD: HeadRecord = {
+const createCarveOutHead = (record: FileCarveOutRecord): HeadRecord => ({
   kind: "file-carve-out",
-  record: CARVE_OUT,
+  record,
   entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts", reason: "legacy loop" },
-};
+});
 
-const AUTHORISED_HEAD: HeadRecord = {
+const createAuthorisedHead = (
+  record: Extract<ExceptionRecord, { readonly kind: "authorised-location" }>,
+): HeadRecord => ({
   kind: "authorised-location",
-  record: AUTHORISED,
+  record,
   entry: { kind: "authorised-location", clause: "CD-15#loops", file: "src/b.ts", reason: "kept" },
-};
+});
 
 const CLAUSE_WIDE_HEAD: HeadRecord = { kind: "clause-wide-carve-out", record: CLAUSE_WIDE };
 
 describe("recordInputsOf", () => {
   it("gives a file carve-out the answer the oracle gave for that very record", () => {
-    expect(
-      recordInputsOf({
-        heads: [CARVE_OUT_HEAD],
-        answered: [
-          {
-            kind: "file-carve-out",
-            record: CARVE_OUT,
-            answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
-          },
-        ],
-      }),
-    ).toEqual({
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const carveOut = createCarveOut(file.value);
+    const carveOutHead = createCarveOutHead(carveOut);
+
+    const inputs = recordInputsOf({
+      heads: [carveOutHead],
+      answered: [
+        {
+          kind: "file-carve-out",
+          record: carveOut,
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
+        },
+      ],
+    });
+
+    expect(inputs).toEqual({
       outcome: "ok",
-      value: [{ ...CARVE_OUT_HEAD, answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] } }],
+      value: [{ ...carveOutHead, answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] } }],
     });
   });
 
   it("gives an authorised location the answer the oracle gave for that very record", () => {
-    expect(
-      recordInputsOf({
-        heads: [AUTHORISED_HEAD],
-        answered: [
-          {
-            kind: "authorised-location",
-            record: AUTHORISED,
-            answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] },
-          },
-        ],
-      }),
-    ).toEqual({
+    const file = createRepoPath("src/b.ts");
+    assert(file.outcome === "ok");
+    const authorised = createAuthorised(file.value);
+    const authorisedHead = createAuthorisedHead(authorised);
+
+    const inputs = recordInputsOf({
+      heads: [authorisedHead],
+      answered: [
+        {
+          kind: "authorised-location",
+          record: authorised,
+          answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] },
+        },
+      ],
+    });
+
+    expect(inputs).toEqual({
       outcome: "ok",
       value: [
-        { ...AUTHORISED_HEAD, answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] } },
+        { ...authorisedHead, answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] } },
       ],
     });
   });
 
   it("passes a clause-wide carve-out through as it was read, and keeps every record in the order it came", () => {
-    expect(
-      recordInputsOf({
-        heads: [AUTHORISED_HEAD, CARVE_OUT_HEAD, CLAUSE_WIDE_HEAD],
-        answered: [
-          { kind: "file-carve-out", record: CARVE_OUT, answer: { credit: "nothing" } },
-          { kind: "authorised-location", record: AUTHORISED, answer: { reach: "whole-clause" } },
-        ],
-      }),
-    ).toEqual({
+    const paths = everyOk({ entries: ["src/a.ts", "src/b.ts"] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [carveOutFile, authorisedFile] = paths.value;
+    const carveOut = createCarveOut(carveOutFile);
+    const authorised = createAuthorised(authorisedFile);
+    const carveOutHead = createCarveOutHead(carveOut);
+    const authorisedHead = createAuthorisedHead(authorised);
+
+    const inputs = recordInputsOf({
+      heads: [authorisedHead, carveOutHead, CLAUSE_WIDE_HEAD],
+      answered: [
+        { kind: "file-carve-out", record: carveOut, answer: { credit: "nothing" } },
+        { kind: "authorised-location", record: authorised, answer: { reach: "whole-clause" } },
+      ],
+    });
+
+    expect(inputs).toEqual({
       outcome: "ok",
       value: [
-        { ...AUTHORISED_HEAD, answer: { reach: "whole-clause" } },
-        { ...CARVE_OUT_HEAD, answer: { credit: "nothing" } },
+        { ...authorisedHead, answer: { reach: "whole-clause" } },
+        { ...carveOutHead, answer: { credit: "nothing" } },
         CLAUSE_WIDE_HEAD,
       ],
     });
   });
 
   it("fails naming the clause and file of an authorised location the oracle gave no answer for", () => {
-    expect(recordInputsOf({ heads: [AUTHORISED_HEAD], answered: [] })).toEqual({
+    const file = createRepoPath("src/b.ts");
+    assert(file.outcome === "ok");
+    const authorisedHead = createAuthorisedHead(createAuthorised(file.value));
+
+    const inputs = recordInputsOf({ heads: [authorisedHead], answered: [] });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: { kind: "location-unanswered", clause: "CD-15#loops", file: "src/b.ts" },
     });
   });
 
   it("fails naming the clause and file of a file carve-out the oracle gave no answer for", () => {
-    expect(recordInputsOf({ heads: [CARVE_OUT_HEAD], answered: [] })).toEqual({
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const carveOutHead = createCarveOutHead(createCarveOut(file.value));
+
+    const inputs = recordInputsOf({ heads: [carveOutHead], answered: [] });
+
+    expect(inputs).toEqual({
       outcome: "failed",
       error: { kind: "carve-out-unanswered", clause: "CD-15#loops", file: "src/a.ts" },
     });

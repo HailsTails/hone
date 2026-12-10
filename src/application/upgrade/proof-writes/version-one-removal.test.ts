@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { absoluteWithin } from "../../../domain/repository/absolute-within.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort, RelativeLocation } from "../../ports/host/path-port.ts";
@@ -278,14 +278,14 @@ describe("removalEffectsOf", () => {
     const [root, carveOutFile, authorisedFile, projection, settings] = built.value;
     const windowsRoot = createAbsoluteRoot("C:\\repo\\discipline-exceptions");
     assert(windowsRoot.outcome === "ok");
-    const windowsFolder = absoluteWithin({
-      root: windowsRoot.value,
-      file: repoPathOf("file-carve-outs"),
+    const windowsPaths = everyOk({
+      entries: ["file-carve-outs", "file-carve-outs/cd-15.json"] as const,
+      resolve: createRepoPath,
     });
-    const windowsFile = absoluteWithin({
-      root: windowsRoot.value,
-      file: repoPathOf("file-carve-outs/cd-15.json"),
-    });
+    assert(windowsPaths.outcome === "ok");
+    const [folderPath, filePath] = windowsPaths.value;
+    const windowsFolder = absoluteWithin({ root: windowsRoot.value, file: folderPath });
+    const windowsFile = absoluteWithin({ root: windowsRoot.value, file: filePath });
     const path = {
       join: vi.fn<PathPort["join"]>().mockReturnValueOnce(windowsFolder),
       relative: vi

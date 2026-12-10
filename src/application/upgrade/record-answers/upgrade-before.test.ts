@@ -10,7 +10,7 @@ import type {
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
@@ -159,12 +159,13 @@ const SOURCES = {
   }),
 };
 
-const INSPECTED: VersionOneProjectionInspection = {
-  files: [repoPathOf("disciplines.eslint.mjs"), repoPathOf("packages/a/disciplines.eslint.mjs")],
+const INSPECTED = {
   ruleIds: new Map([["CD-15#loops", "hone/no-loops"]]),
-};
+} satisfies Omit<VersionOneProjectionInspection, "files">;
 
-const PROJECTION = repoPathOf("disciplines.eslint.mjs");
+const PROJECTION = "disciplines.eslint.mjs";
+
+const PACKAGE_A = "packages/a/disciplines.eslint.mjs";
 
 const VERSION_ONE_TEXT =
   'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n';
@@ -175,6 +176,7 @@ const createUpgradeInputs = (request: {
   readonly read: SelectionRepository["read"];
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
+  readonly projectionFile: RepoPath;
 }): Parameters<typeof createUpgradeBefore>[0] => ({
   selection: SELECTION,
   catalogues: [],
@@ -214,7 +216,7 @@ const createUpgradeInputs = (request: {
   readPiece: vi.fn(),
   projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() },
   loadFailureDetail: () => "selection is absent",
-  projectionFile: PROJECTION,
+  projectionFile: request.projectionFile,
 });
 
 describe("createUpgradeBefore", () => {
@@ -222,10 +224,12 @@ describe("createUpgradeBefore", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const file = createRepoPath(PROJECTION);
+    assert(file.outcome === "ok");
     const read = vi
       .fn<SelectionRepository["read"]>()
       .mockReturnValue({ outcome: "failed", error: ABSENT });
-    const input = createUpgradeInputs({ read, repoRoot, installRoot });
+    const input = createUpgradeInputs({ read, repoRoot, installRoot, projectionFile: file.value });
 
     const before = createUpgradeBefore(input);
     const readsBeforeUse = [...read.mock.calls];
@@ -234,7 +238,7 @@ describe("createUpgradeBefore", () => {
     const projections = await before.prepareProjections([]);
     const projectionImports = await before.mapProjectionImports({
       records: [],
-      file: PROJECTION,
+      file: file.value,
       text: VERSION_ONE_TEXT,
     });
 
@@ -258,8 +262,10 @@ describe("createUpgradeBefore", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const projectionFile = createRepoPath("packages/a/disciplines.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
+    const paths = everyOk({ entries: [PROJECTION, PACKAGE_A] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [rootProjection, projectionFile] = paths.value;
+    const inspection = { ...INSPECTED, files: [rootProjection, projectionFile] };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const piece = createPiece(firstEdition.value);
@@ -267,7 +273,7 @@ describe("createUpgradeBefore", () => {
       outcome: "ok",
       value: createEslintSelection(firstEdition.value),
     });
-    const input = createUpgradeInputs({ read, repoRoot, installRoot });
+    const input = createUpgradeInputs({ read, repoRoot, installRoot, projectionFile });
     const measureVersionOne = vi
       .fn<typeof input.measureVersionOne>()
       .mockResolvedValue({ outcome: "ok", value: ESLINT_MEASURED });
@@ -278,12 +284,11 @@ describe("createUpgradeBefore", () => {
       sources: SOURCES,
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: piece }),
       projection: {
-        inspect: async () => ({ outcome: "ok", value: INSPECTED }),
+        inspect: async () => ({ outcome: "ok", value: inspection }),
         prepare: vi.fn(),
         mapImportsToVersionTwo: vi.fn(),
       },
       measureVersionOne,
-      projectionFile: projectionFile.value,
       engine: {
         load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
           outcome: "ok",
@@ -321,13 +326,15 @@ describe("createUpgradeBefore", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const file = createRepoPath(PROJECTION);
+    assert(file.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
       value: createEslintSelection(firstEdition.value),
     });
-    const input = createUpgradeInputs({ read, repoRoot, installRoot });
+    const input = createUpgradeInputs({ read, repoRoot, installRoot, projectionFile: file.value });
     const mapImportsToVersionTwo = vi
       .fn<typeof input.projection.mapImportsToVersionTwo>()
       .mockResolvedValue({ outcome: "ok", value: VERSION_TWO_TEXT });
@@ -338,7 +345,7 @@ describe("createUpgradeBefore", () => {
 
     const mapped = await before.mapProjectionImports({
       records: [],
-      file: PROJECTION,
+      file: file.value,
       text: VERSION_ONE_TEXT,
     });
 
@@ -370,13 +377,15 @@ describe("createUpgradeBefore", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const file = createRepoPath(PROJECTION);
+    assert(file.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
       value: createEslintSelection(firstEdition.value),
     });
-    const input = createUpgradeInputs({ read, repoRoot, installRoot });
+    const input = createUpgradeInputs({ read, repoRoot, installRoot, projectionFile: file.value });
     const failure = {
       kind: "tool-failed",
       detail:
@@ -395,7 +404,7 @@ describe("createUpgradeBefore", () => {
 
     const mapped = await before.mapProjectionImports({
       records: [],
-      file: PROJECTION,
+      file: file.value,
       text: VERSION_ONE_TEXT,
     });
 
@@ -409,13 +418,17 @@ describe("createUpgradeBefore", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const paths = everyOk({ entries: [PROJECTION, PACKAGE_A] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [projection, packageFile] = paths.value;
+    const inspection = { ...INSPECTED, files: [projection, packageFile] };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
       value: createEslintSelection(firstEdition.value),
     });
-    const input = createUpgradeInputs({ read, repoRoot, installRoot });
+    const input = createUpgradeInputs({ read, repoRoot, installRoot, projectionFile: projection });
     const parseExceptionEntries = vi.fn().mockReturnValue({ records: [], invalid: [] });
     const before = createUpgradeBefore({
       ...input,
@@ -431,9 +444,7 @@ describe("createUpgradeBefore", () => {
       sources: SOURCES,
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(firstEdition.value) }),
       projection: {
-        inspect: vi
-          .fn<typeof input.projection.inspect>()
-          .mockResolvedValue({ outcome: "ok", value: INSPECTED }),
+        inspect: async () => ({ outcome: "ok", value: inspection }),
         prepare: vi.fn(),
         mapImportsToVersionTwo: vi.fn(),
       },

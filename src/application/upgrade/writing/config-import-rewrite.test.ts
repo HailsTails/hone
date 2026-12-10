@@ -1,60 +1,76 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { projectionImportingOf, rewrittenConfigOf } from "./config-import-rewrite.ts";
 
-const VERSION_ONE = repoPathOf("disciplines.eslint.mjs");
+const CONFIG = "eslint.config.mjs";
 
-const VERSION_TWO = repoPathOf("hone.eslint.mjs");
+const VERSION_ONE = "disciplines.eslint.mjs";
 
-const PAIR = { versionOneProjection: VERSION_ONE, versionTwoProjection: VERSION_TWO };
+const VERSION_TWO = "hone.eslint.mjs";
 
 describe("rewrittenConfigOf rewriting the one import of the version 1 projection", () => {
   it.each([
     {
       name: "a config at the repository root",
-      file: repoPathOf("eslint.config.mjs"),
+      file: "eslint.config.mjs",
       text: 'import projection from "./disciplines.eslint.mjs";\nexport default [...projection];\n',
       rewritten: 'import projection from "./hone.eslint.mjs";\nexport default [...projection];\n',
     },
     {
       name: "a config in a folder, single-quoted",
-      file: repoPathOf("web/eslint.config.mjs"),
+      file: "web/eslint.config.mjs",
       text: "import base from '../disciplines.eslint.mjs';\nexport default [...base, { files: ['**/*.ts'] }];\n",
       rewritten:
         "import base from '../hone.eslint.mjs';\nexport default [...base, { files: ['**/*.ts'] }];\n",
     },
     {
       name: "a config two folders deep, among other imports",
-      file: repoPathOf("packages/web/eslint.config.mjs"),
+      file: "packages/web/eslint.config.mjs",
       text: 'import js from "@eslint/js";\nimport rules from "../../disciplines.eslint.mjs";\nexport default [js.configs.recommended, ...rules];\n',
       rewritten:
         'import js from "@eslint/js";\nimport rules from "../../hone.eslint.mjs";\nexport default [js.configs.recommended, ...rules];\n',
     },
     {
       name: "a config whose import spans several lines",
-      file: repoPathOf("eslint.config.mjs"),
+      file: "eslint.config.mjs",
       text: 'import projection\n  from "./disciplines.eslint.mjs";\nexport default [...projection];\n',
       rewritten:
         'import projection\n  from "./hone.eslint.mjs";\nexport default [...projection];\n',
     },
-  ])("rewrites only the specifier in $name", ({ file, text, rewritten }) => {
-    expect(rewrittenConfigOf({ file, text, pairs: [PAIR] })).toEqual({
-      outcome: "ok",
-      value: rewritten,
+  ] as const)("rewrites only the specifier in $name", ({ file, text, rewritten }) => {
+    const paths = everyOk({
+      entries: [file, VERSION_ONE, VERSION_TWO] as const,
+      resolve: createRepoPath,
     });
+    assert(paths.outcome === "ok");
+    const [configFile, versionOne, versionTwo] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+
+    const result = rewrittenConfigOf({ file: configFile, text, pairs: [pair] });
+
+    expect(result).toEqual({ outcome: "ok", value: rewritten });
   });
 });
 
 describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
   it("refuses a config with no import of the version 1 projection, naming the file", () => {
-    expect(
-      rewrittenConfigOf({
-        file: repoPathOf("eslint.config.mjs"),
-        text: 'import js from "@eslint/js";\nexport default [js.configs.recommended];\n',
-        pairs: [PAIR],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [CONFIG, VERSION_ONE, VERSION_TWO] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, versionOne, versionTwo] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+
+    const result = rewrittenConfigOf({
+      file,
+      text: 'import js from "@eslint/js";\nexport default [js.configs.recommended];\n',
+      pairs: [pair],
+    });
+
+    expect(result).toEqual({
       outcome: "failed",
       error: {
         kind: "no-projection-import",
@@ -65,13 +81,21 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
   });
 
   it("refuses a config whose only import of that name resolves to another folder's file", () => {
-    expect(
-      rewrittenConfigOf({
-        file: repoPathOf("eslint.config.mjs"),
-        text: 'import other from "./web/disciplines.eslint.mjs";\nexport default [...other];\n',
-        pairs: [PAIR],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [CONFIG, VERSION_ONE, VERSION_TWO] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, versionOne, versionTwo] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+
+    const result = rewrittenConfigOf({
+      file,
+      text: 'import other from "./web/disciplines.eslint.mjs";\nexport default [...other];\n',
+      pairs: [pair],
+    });
+
+    expect(result).toEqual({
       outcome: "failed",
       error: {
         kind: "no-projection-import",
@@ -82,13 +106,21 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
   });
 
   it("refuses a config that imports the version 1 projection twice, naming the file and the count", () => {
-    expect(
-      rewrittenConfigOf({
-        file: repoPathOf("eslint.config.mjs"),
-        text: 'import first from "./disciplines.eslint.mjs";\nimport second from "./disciplines.eslint.mjs";\nexport default [...first, ...second];\n',
-        pairs: [PAIR],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [CONFIG, VERSION_ONE, VERSION_TWO] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, versionOne, versionTwo] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+
+    const result = rewrittenConfigOf({
+      file,
+      text: 'import first from "./disciplines.eslint.mjs";\nimport second from "./disciplines.eslint.mjs";\nexport default [...first, ...second];\n',
+      pairs: [pair],
+    });
+
+    expect(result).toEqual({
       outcome: "failed",
       error: { kind: "several-projection-imports", file: "eslint.config.mjs", count: 2 },
     });
@@ -115,12 +147,20 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
       name: "a type import",
       text: 'import type projection from "./disciplines.eslint.mjs";\nexport default [];\n',
     },
-  ])(
+  ] as const)(
     "refuses a config whose only mention of the projection is $name, naming the file",
     ({ text }) => {
-      expect(
-        rewrittenConfigOf({ file: repoPathOf("eslint.config.mjs"), text, pairs: [PAIR] }),
-      ).toEqual({
+      const paths = everyOk({
+        entries: [CONFIG, VERSION_ONE, VERSION_TWO] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [file, versionOne, versionTwo] = paths.value;
+      const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+
+      const result = rewrittenConfigOf({ file, text, pairs: [pair] });
+
+      expect(result).toEqual({
         outcome: "failed",
         error: {
           kind: "no-projection-import",
@@ -132,13 +172,21 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
   );
 
   it("refuses a config whose import follows a string holding two slashes on its line, as the comment blanking hides it", () => {
-    expect(
-      rewrittenConfigOf({
-        file: repoPathOf("eslint.config.mjs"),
-        text: 'const docs = "https://example.test"; import projection from "./disciplines.eslint.mjs";\nexport default [...projection];\n',
-        pairs: [PAIR],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [CONFIG, VERSION_ONE, VERSION_TWO] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, versionOne, versionTwo] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+
+    const result = rewrittenConfigOf({
+      file,
+      text: 'const docs = "https://example.test"; import projection from "./disciplines.eslint.mjs";\nexport default [...projection];\n',
+      pairs: [pair],
+    });
+
+    expect(result).toEqual({
       outcome: "failed",
       error: {
         kind: "no-projection-import",
@@ -149,39 +197,63 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
   });
 
   it("refuses a config whose second import of the projection a string holding two slashes hides, never rewriting only the first", () => {
-    expect(
-      rewrittenConfigOf({
-        file: repoPathOf("eslint.config.mjs"),
-        text: 'import first from "./disciplines.eslint.mjs";\nconst docs = "https://example.test"; import second from "./disciplines.eslint.mjs";\n',
-        pairs: [PAIR],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [CONFIG, VERSION_ONE, VERSION_TWO] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, versionOne, versionTwo] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+
+    const result = rewrittenConfigOf({
+      file,
+      text: 'import first from "./disciplines.eslint.mjs";\nconst docs = "https://example.test"; import second from "./disciplines.eslint.mjs";\n',
+      pairs: [pair],
+    });
+
+    expect(result).toEqual({
       outcome: "failed",
       error: { kind: "projection-named-elsewhere", file: "eslint.config.mjs" },
     });
   });
 
   it("refuses a config that names the projection in a string beside its import, naming the file", () => {
-    expect(
-      rewrittenConfigOf({
-        file: repoPathOf("eslint.config.mjs"),
-        text: 'import projection from "./disciplines.eslint.mjs";\nconst named = "disciplines.eslint.mjs";\nexport default [...projection];\n',
-        pairs: [PAIR],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [CONFIG, VERSION_ONE, VERSION_TWO] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, versionOne, versionTwo] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+
+    const result = rewrittenConfigOf({
+      file,
+      text: 'import projection from "./disciplines.eslint.mjs";\nconst named = "disciplines.eslint.mjs";\nexport default [...projection];\n',
+      pairs: [pair],
+    });
+
+    expect(result).toEqual({
       outcome: "failed",
       error: { kind: "projection-named-elsewhere", file: "eslint.config.mjs" },
     });
   });
 
   it("refuses a config that names the projection anywhere else, naming the file", () => {
-    expect(
-      rewrittenConfigOf({
-        file: repoPathOf("eslint.config.mjs"),
-        text: 'import projection from "./disciplines.eslint.mjs";\nexport default [...projection]; // see disciplines.eslint.mjs\n',
-        pairs: [PAIR],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [CONFIG, VERSION_ONE, VERSION_TWO] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, versionOne, versionTwo] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+
+    const result = rewrittenConfigOf({
+      file,
+      text: 'import projection from "./disciplines.eslint.mjs";\nexport default [...projection]; // see disciplines.eslint.mjs\n',
+      pairs: [pair],
+    });
+
+    expect(result).toEqual({
       outcome: "failed",
       error: { kind: "projection-named-elsewhere", file: "eslint.config.mjs" },
     });
@@ -189,22 +261,28 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
 });
 
 describe("rewrittenConfigOf over a config that imports several version 1 projections of the same file name", () => {
-  const PACKAGE_PAIR = {
-    versionOneProjection: repoPathOf("packages/a/disciplines.eslint.mjs"),
-    versionTwoProjection: repoPathOf("packages/a/hone.eslint.mjs"),
-  };
+  const PACKAGE_ONE = "packages/a/disciplines.eslint.mjs";
+
+  const PACKAGE_TWO = "packages/a/hone.eslint.mjs";
+
+  const OTHER_ONE = "other/disciplines.eslint.mjs";
 
   const TEXT =
     'import root from "./disciplines.eslint.mjs";\nimport slice from "./packages/a/disciplines.eslint.mjs";\nexport default [...slice, ...root];\n';
 
   it("renames every import to the version 2 projection of its own pair", () => {
-    expect(
-      rewrittenConfigOf({
-        file: repoPathOf("eslint.config.mjs"),
-        text: TEXT,
-        pairs: [PAIR, PACKAGE_PAIR],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [CONFIG, VERSION_ONE, VERSION_TWO, PACKAGE_ONE, PACKAGE_TWO] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, versionOne, versionTwo, packageOne, packageTwo] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+    const packagePair = { versionOneProjection: packageOne, versionTwoProjection: packageTwo };
+
+    const result = rewrittenConfigOf({ file, text: TEXT, pairs: [pair, packagePair] });
+
+    expect(result).toEqual({
       outcome: "ok",
       value:
         'import root from "./hone.eslint.mjs";\nimport slice from "./packages/a/hone.eslint.mjs";\nexport default [...slice, ...root];\n',
@@ -212,25 +290,35 @@ describe("rewrittenConfigOf over a config that imports several version 1 project
   });
 
   it("refuses a config that imports a projection of that file name no pair holds, naming the file", () => {
-    expect(
-      rewrittenConfigOf({ file: repoPathOf("eslint.config.mjs"), text: TEXT, pairs: [PAIR] }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [CONFIG, VERSION_ONE, VERSION_TWO] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, versionOne, versionTwo] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+
+    const result = rewrittenConfigOf({ file, text: TEXT, pairs: [pair] });
+
+    expect(result).toEqual({
       outcome: "failed",
       error: { kind: "projection-named-elsewhere", file: "eslint.config.mjs" },
     });
   });
 
   it("refuses a config that imports none of a pair's projection, naming that projection", () => {
-    expect(
-      rewrittenConfigOf({
-        file: repoPathOf("eslint.config.mjs"),
-        text: TEXT,
-        pairs: [
-          PAIR,
-          { ...PACKAGE_PAIR, versionOneProjection: repoPathOf("other/disciplines.eslint.mjs") },
-        ],
-      }),
-    ).toEqual({
+    const paths = everyOk({
+      entries: [CONFIG, VERSION_ONE, VERSION_TWO, PACKAGE_TWO, OTHER_ONE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, versionOne, versionTwo, packageTwo, otherOne] = paths.value;
+    const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
+    const otherPair = { versionOneProjection: otherOne, versionTwoProjection: packageTwo };
+
+    const result = rewrittenConfigOf({ file, text: TEXT, pairs: [pair, otherPair] });
+
+    expect(result).toEqual({
       outcome: "failed",
       error: {
         kind: "no-projection-import",
@@ -259,12 +347,12 @@ describe("projectionImportingOf", () => {
       importing: "does-not-import",
     },
   ] as const)("reads $name as $importing", ({ text, importing }) => {
-    expect(
-      projectionImportingOf({
-        file: repoPathOf("eslint.config.mjs"),
-        text,
-        versionOneProjection: VERSION_ONE,
-      }),
-    ).toBe(importing);
+    const paths = everyOk({ entries: [CONFIG, VERSION_ONE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [file, versionOneProjection] = paths.value;
+
+    const result = projectionImportingOf({ file, text, versionOneProjection });
+
+    expect(result).toBe(importing);
   });
 });

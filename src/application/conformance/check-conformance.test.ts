@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
@@ -74,19 +74,19 @@ describe("readCheckUnderTest", () => {
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const edition = firstEdition.value;
+    const firstFile = createRepoPath("src/first.ts");
+    assert(firstFile.outcome === "ok");
+    const example = { ...FIRST_EXAMPLE, fileName: firstFile.value };
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "ok",
         value: {
           piece: {
             ...PIECE,
-            editions: {
-              declared: [firstEdition.value],
-              default: firstEdition.value,
-              latest: firstEdition.value,
-            },
+            editions: { declared: [edition], default: edition, latest: edition },
           },
-          examples: [FIRST_EXAMPLE],
+          examples: [example],
         },
       }),
     };
@@ -139,10 +139,9 @@ const PIECE = {
 
 const FIRST_EXAMPLE = {
   name: "first edition",
-  fileName: repoPathOf("src/first.ts"),
   source: "const first = 1;",
   expectedLines: [],
-};
+} satisfies Omit<NamedCheckExamples["examples"][number], "fileName">;
 
 describe("readCheckUnderTest on a team's rule set", () => {
   it("reads the team's examples from its resolved root", () => {
@@ -151,19 +150,19 @@ describe("readCheckUnderTest on a team's rule set", () => {
     const [installRoot, acme] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const edition = firstEdition.value;
+    const firstFile = createRepoPath("src/first.ts");
+    assert(firstFile.outcome === "ok");
+    const example = { ...FIRST_EXAMPLE, fileName: firstFile.value };
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "ok",
         value: {
           piece: {
             ...PIECE,
-            editions: {
-              declared: [firstEdition.value],
-              default: firstEdition.value,
-              latest: firstEdition.value,
-            },
+            editions: { declared: [edition], default: edition, latest: edition },
           },
-          examples: [FIRST_EXAMPLE],
+          examples: [example],
         },
       }),
     };
@@ -357,7 +356,9 @@ describe("runCheckConformance", () => {
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const [first, second] = editions.value;
-    const example = { ...FIRST_EXAMPLE, edition: second };
+    const firstFile = createRepoPath("src/first.ts");
+    assert(firstFile.outcome === "ok");
+    const example = { ...FIRST_EXAMPLE, fileName: firstFile.value, edition: second };
     const runner = { conform: vi.fn() };
     const enginePort: NamedConformancePort = {
       load: () => Promise.resolve({ outcome: "ok", value: runner }),
@@ -415,6 +416,10 @@ describe("runCheckConformance", () => {
     const [installRoot, acme] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const edition = firstEdition.value;
+    const firstFile = createRepoPath("src/first.ts");
+    assert(firstFile.outcome === "ok");
+    const example = { ...FIRST_EXAMPLE, fileName: firstFile.value };
     const runner = { conform: vi.fn() };
     const enginePort: NamedConformancePort = {
       load: () => Promise.resolve({ outcome: "ok", value: runner }),
@@ -428,13 +433,9 @@ describe("runCheckConformance", () => {
         value: {
           piece: {
             ...PIECE,
-            editions: {
-              declared: [firstEdition.value],
-              default: firstEdition.value,
-              latest: firstEdition.value,
-            },
+            editions: { declared: [edition], default: edition, latest: edition },
           },
-          examples: [FIRST_EXAMPLE],
+          examples: [example],
         },
       }),
     };
@@ -467,7 +468,7 @@ describe("runCheckConformance", () => {
         checkSettings: {},
         edition: "1",
       },
-      cases: [FIRST_EXAMPLE],
+      cases: [example],
       runner,
     });
   });

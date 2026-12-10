@@ -15,8 +15,9 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { PlacedRecord } from "../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { createRecordCommands, type FoundTreeReach } from "./record-commands.ts";
 
@@ -89,11 +90,11 @@ const CURRENT_ESLINT_RUN: NamedEngineRun = {
   misnamedRuleIds: [],
 };
 
-const UNEDITED_SETTINGS = {
+const createUneditedSettings = (settingsFile: RepoPath) => ({
   settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-  settingsFile: repoPathOf("hone.config.json"),
+  settingsFile,
   excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
-};
+});
 
 const PROJECT_COMMAND = "hone project --repo /repo";
 
@@ -137,10 +138,7 @@ const createHoldingStages = (request: {
   engines: vi
     .fn<VersionTwoStages["engines"]>()
     .mockResolvedValue({ outcome: "ok", value: [request.run] }),
-  projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
-    outcome: "ok",
-    value: [{ kind: "write", file: repoPathOf("hone.eslint.mjs"), text: "the projection" }],
-  }),
+  projections: vi.fn<VersionTwoStages["projections"]>(),
   renamed: vi
     .fn<VersionTwoStages["renamed"]>()
     .mockReturnValue({ measured: "yes", renamed: new Map() }),
@@ -153,18 +151,24 @@ describe("createRecordCommands", () => {
   it("projects over the found tree of the files written, giving the projected files to write and remove", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const files = everyOk({
+      entries: ["hone.eslint.mjs", "hone.eslint.ts", "hone.config.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [projection, stale, settingsFile] = files.value;
     const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.projections).mockResolvedValue({
       outcome: "ok",
       value: [
-        { kind: "write", file: repoPathOf("hone.eslint.mjs"), text: "the projection" },
-        { kind: "remove", file: repoPathOf("hone.eslint.ts") },
+        { kind: "write", file: projection, text: "the projection" },
+        { kind: "remove", file: stale },
       ],
     });
     const reach = vi
       .fn<(request: { readonly written: readonly string[] }) => FoundTreeReach>()
       .mockReturnValue({ stages, recordsSourceFor: vi.fn() });
-    const written = { written: [repoPathOf("hone.config.json")] };
+    const written = { written: [settingsFile] };
     const commands = createRecordCommands({
       reach,
       repoRoot: repoRoot.value,
@@ -179,7 +183,7 @@ describe("createRecordCommands", () => {
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
-      ...UNEDITED_SETTINGS,
+      ...createUneditedSettings(settingsFile),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -189,8 +193,8 @@ describe("createRecordCommands", () => {
       projected: {
         outcome: "ok",
         value: {
-          write: [{ file: repoPathOf("hone.eslint.mjs"), text: "the projection" }],
-          remove: [repoPathOf("hone.eslint.ts")],
+          write: [{ file: "hone.eslint.mjs", text: "the projection" }],
+          remove: ["hone.eslint.ts"],
         },
       },
       reachedFor: [[written]],
@@ -200,14 +204,23 @@ describe("createRecordCommands", () => {
   it("removes each carried record in a written file that answers nothing, giving the edited records file to write", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const recordsFile = repoPathOf("hone-records/authorised-locations/loop-keyword.json");
+    const files = everyOk({
+      entries: [
+        "hone-records/authorised-locations/loop-keyword.json",
+        "src/a.ts",
+        "hone.config.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [recordsFile, source, settingsFile] = files.value;
     const carried: PlacedRecord = {
       place: { file: recordsFile, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: LOOP_KEYWORD,
         reach: { reaches: "one-check", check: { symptom: LOOP_KEYWORD, name: "loops" } },
-        file: repoPathOf("src/a.ts"),
+        file: source,
         holding: {
           held: "carried",
           entry: {},
@@ -240,7 +253,7 @@ describe("createRecordCommands", () => {
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved,
       },
-      ...UNEDITED_SETTINGS,
+      ...createUneditedSettings(settingsFile),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -264,6 +277,8 @@ describe("createRecordCommands", () => {
   it("asks for no base when removing carried records, reading from the base left unmeasured", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     const commands = createRecordCommands({
       reach: () => ({
@@ -283,16 +298,18 @@ describe("createRecordCommands", () => {
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-      settingsFile: repoPathOf("hone.config.json"),
+      settingsFile: settingsFile.value,
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
 
     await commands.removeCarried({ written: [] });
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+    const readsCalls = vi.mocked(stages.reads).mock.calls;
 
     expect({
-      base: vi.mocked(stages.base).mock.calls,
-      reads: vi.mocked(stages.reads).mock.calls,
+      base: baseCalls,
+      reads: readsCalls,
     }).toEqual({
       base: [[{ request: { kind: "none" } }]],
       reads: [[{ base: { measured: "no", base: { state: "not-given" } } }]],
@@ -302,6 +319,8 @@ describe("createRecordCommands", () => {
   it("asks for no base when removing carried records, though hone.config.json names a target", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.settings).mockReturnValue({
       outcome: "ok",
@@ -325,14 +344,15 @@ describe("createRecordCommands", () => {
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
       },
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-      settingsFile: repoPathOf("hone.config.json"),
+      settingsFile: settingsFile.value,
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
       projectCommand: PROJECT_COMMAND,
     });
 
     const removed = await commands.removeCarried({ written: [] });
+    const baseCalls = vi.mocked(stages.base).mock.calls;
 
-    expect({ removed, base: vi.mocked(stages.base).mock.calls }).toEqual({
+    expect({ removed, base: baseCalls }).toEqual({
       removed: { outcome: "ok", value: { changes: { write: [], remove: [] }, done: [] } },
       base: [[{ request: { kind: "none" } }]],
     });
@@ -341,6 +361,8 @@ describe("createRecordCommands", () => {
   it("refuses to remove carried records when the found tree's settings hold debt to its count, which needs a landing revision the upgrade has none of", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const stages: VersionTwoStages = {
       ...createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN }),
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
@@ -371,13 +393,14 @@ describe("createRecordCommands", () => {
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
       },
-      ...UNEDITED_SETTINGS,
+      ...createUneditedSettings(settingsFile.value),
       projectCommand: PROJECT_COMMAND,
     });
 
     const removed = await commands.removeCarried({ written: [] });
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
 
-    expect({ removed, engines: vi.mocked(stages.engines).mock.calls }).toEqual({
+    expect({ removed, engines: enginesCalls }).toEqual({
       removed: {
         outcome: "failed",
         error: {
@@ -392,6 +415,12 @@ describe("createRecordCommands", () => {
   it("refuses to judge carried records when the run leaves something unmeasured, reading no records", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const files = everyOk({
+      entries: ["hone.eslint.mjs", "hone.config.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [projectionFile, settingsFile] = files.value;
     const read = vi.fn<RecordsSource["read"]>();
     const commands = createRecordCommands({
       reach: () => ({
@@ -400,7 +429,7 @@ describe("createRecordCommands", () => {
           run: {
             ...CURRENT_ESLINT_RUN,
             projection: "missing",
-            projectionFile: repoPathOf("hone.eslint.mjs"),
+            projectionFile,
           },
         }),
         recordsSourceFor: () => ({ read, readAt: vi.fn<RecordsSource["readAt"]>() }),
@@ -417,7 +446,7 @@ describe("createRecordCommands", () => {
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
-      ...UNEDITED_SETTINGS,
+      ...createUneditedSettings(settingsFile),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -433,7 +462,7 @@ describe("createRecordCommands", () => {
               kind: "engine-not-run",
               engine: { name: "eslint" },
               projection: "missing",
-              file: repoPathOf("hone.eslint.mjs"),
+              file: "hone.eslint.mjs",
             },
           ],
         },
@@ -445,14 +474,19 @@ describe("createRecordCommands", () => {
   it("gives the records edit prune-debt makes as files to write, without writing them, with both the debt it removed and the counts it lowered", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const recordsFile = repoPathOf("hone-records/debt/loop-keyword.json");
+    const files = everyOk({
+      entries: ["hone-records/debt/loop-keyword.json", "src/a.ts", "hone.config.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [recordsFile, source, settingsFile] = files.value;
     const debt: PlacedRecord = {
       place: { file: recordsFile, index: 0 },
       record: {
         kind: "debt",
         symptom: LOOP_KEYWORD,
         reach: { reaches: "whole-symptom" },
-        file: repoPathOf("src/a.ts"),
+        file: source,
         holding: { held: "stated" },
       },
     };
@@ -479,7 +513,7 @@ describe("createRecordCommands", () => {
           .fn<RecordsEditor["documentsWithRemoved"]>()
           .mockReturnValue({ outcome: "ok", value: { write: [], remove: [recordsFile] } }),
       },
-      ...UNEDITED_SETTINGS,
+      ...createUneditedSettings(settingsFile),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -505,15 +539,19 @@ describe("createRecordCommands", () => {
   it("gives the settings edit prune-debt makes for an exclude entry matching no tracked file as a write to the settings file it is handed, without writing it", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const settingsFile = createRepoPath("config/hone.config.json");
-    assert(settingsFile.outcome === "ok");
+    const files = everyOk({
+      entries: ["config/hone.config.json", "dist"] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [settingsFile, dist] = files.value;
     const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.tree).mockReturnValue({
       outcome: "ok",
       value: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
-        unmatchedExcludes: [repoPathOf("dist")],
+        unmatchedExcludes: [dist],
       },
     });
     const settingsText: SettingsText = {
@@ -541,7 +579,7 @@ describe("createRecordCommands", () => {
         mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
       },
       settingsText,
-      settingsFile: settingsFile.value,
+      settingsFile,
       excludeEntriesEditor: {
         remove: vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
       },
@@ -560,7 +598,7 @@ describe("createRecordCommands", () => {
         done: {
           debts: { removed: [], recounted: [], unraised: [] },
           records: [],
-          excludes: [repoPathOf("dist")],
+          excludes: ["dist"],
         },
       },
     });
@@ -570,6 +608,12 @@ describe("createRecordCommands", () => {
   it("refuses to record debt over a stale projection, naming the project command", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const files = everyOk({
+      entries: ["hone.eslint.mjs", "hone.config.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [projectionFile, settingsFile] = files.value;
     const commands = createRecordCommands({
       reach: () => ({
         stages: createHoldingStages({
@@ -577,7 +621,7 @@ describe("createRecordCommands", () => {
           run: {
             ...CURRENT_ESLINT_RUN,
             projection: "out-of-date",
-            projectionFile: repoPathOf("hone.eslint.mjs"),
+            projectionFile,
           },
         }),
         recordsSourceFor: vi.fn(),
@@ -594,7 +638,7 @@ describe("createRecordCommands", () => {
         replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
-      ...UNEDITED_SETTINGS,
+      ...createUneditedSettings(settingsFile),
       projectCommand: PROJECT_COMMAND,
     });
 
@@ -612,7 +656,7 @@ describe("createRecordCommands", () => {
               scope: "projection",
               engine: { name: "eslint" },
               state: "out-of-date",
-              file: repoPathOf("hone.eslint.mjs"),
+              file: "hone.eslint.mjs",
             },
             projectCommand: PROJECT_COMMAND,
           },

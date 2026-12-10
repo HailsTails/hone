@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -14,7 +14,7 @@ import {
   versionOneObservationsOf,
 } from "./version-one-observations.ts";
 
-const PATH = repoPathOf("src/sample.test.ts");
+const PATH = "src/sample.test.ts";
 const CLAUSE: ClauseAddress = {
   ruleSet: "hone",
   discipline: disciplineIdOf("CD-27"),
@@ -26,6 +26,8 @@ const NAMES = new Map([[WALKER, new Map([[CHECK, CLAUSE]])]]);
 
 describe("versionOneObservationsOf", () => {
   it("restores a clause finding and the version one reach of an inline exception", () => {
+    const path = createRepoPath(PATH);
+    assert(path.outcome === "ok");
     const observed = versionOneObservationsOf({
       names: NAMES,
       runs: [
@@ -34,7 +36,7 @@ describe("versionOneObservationsOf", () => {
           hits: [
             {
               check: CHECK,
-              file: PATH,
+              file: path.value,
               anchor: { line: 2, column: 0 },
               snippet: "let sample = 1",
             },
@@ -43,7 +45,7 @@ describe("versionOneObservationsOf", () => {
             {
               kind: "inline-disable",
               check: CHECK,
-              file: PATH,
+              file: path.value,
               line: 1,
               text: "// @ts-ignore",
               reach: "one-check",
@@ -88,6 +90,8 @@ describe("versionOneObservationsOf", () => {
   });
 
   it("refuses an observation whose check has no selected clause on the reporting engine", () => {
+    const path = createRepoPath(PATH);
+    assert(path.outcome === "ok");
     const observed = versionOneObservationsOf({
       names: NAMES,
       runs: [
@@ -96,7 +100,7 @@ describe("versionOneObservationsOf", () => {
           hits: [
             {
               check: CHECK,
-              file: PATH,
+              file: path.value,
               anchor: { line: 2, column: 0 },
               snippet: "let sample = 1",
             },
@@ -119,11 +123,20 @@ describe("versionOneObservationsOf", () => {
 
 describe("versionOneAnsweredFilesOf", () => {
   it("answers a carve-out's file with each check of its clause, owned by the clause's rule set", () => {
+    const path = createRepoPath(PATH);
+    assert(path.outcome === "ok");
     const teamClause: ClauseAddress = { ...CLAUSE, ruleSet: { name: ruleSetNameOf("acme") } };
 
     const answered = versionOneAnsweredFilesOf({
       names: new Map([[WALKER, new Map([[CHECK, teamClause]])]]),
-      records: [{ kind: "file-carve-out", clause: teamClause, mechanism: WALKER, file: PATH }],
+      records: [
+        {
+          kind: "file-carve-out",
+          clause: teamClause,
+          mechanism: WALKER,
+          file: path.value,
+        },
+      ],
     });
 
     expect(answered).toEqual([

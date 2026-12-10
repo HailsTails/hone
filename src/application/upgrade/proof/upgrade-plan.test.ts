@@ -13,7 +13,7 @@ import type {
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
@@ -22,8 +22,10 @@ import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
-import type { FileCarveOutRecord } from "../../ports/upgrade/record-answer-oracle.ts";
-import type { VersionOneReading } from "../../ports/upgrade/version-one-reading.ts";
+import type {
+  CarveOutAnswered,
+  FileCarveOutRecord,
+} from "../../ports/upgrade/record-answer-oracle.ts";
 import {
   type PlannedProjection,
   type ProjectionFilesOf,
@@ -156,7 +158,17 @@ const CATALOGUES: readonly RuleSetCatalogue[] = [
   { ruleSet: TOOL_RULE_SET, catalogue: { ...SETTINGS_CATALOGUE, checks: [LOOP_KEYWORD_LOOPS] } },
 ];
 
-const SRC_A = repoPathOf("src/a.ts");
+const SOURCE = "src/a.ts";
+
+const SETTINGS_FILE = "hone.config.json";
+
+const RECORDS_FOLDER = "hone-records";
+
+const PROJECTION_FILE = "hone.eslint.mjs";
+
+const IDS_FILE = "src/adapters/ids.ts";
+
+const CONFIG_ROOT = "packages/a";
 
 const SELECTION: ConsumerSelectionFile = {
   version: 1,
@@ -171,37 +183,37 @@ const SELECTION: ConsumerSelectionFile = {
   checkEditions: "pinned",
 };
 
-const CARVE_OUT: FileCarveOutRecord = {
+const createCarveOut = (file: RepoPath): FileCarveOutRecord => ({
   kind: "file-carve-out",
   clause: LOOPS_CLAUSE,
   mechanism: AUDIT,
-  file: SRC_A,
+  file,
   reason: "legacy loop",
-};
+});
 
-const CARVE_OUT_HEAD: HeadRecord = {
+const createCarveOutHead = (
+  carveOut: FileCarveOutRecord,
+): Extract<HeadRecord, { kind: "file-carve-out" }> => ({
   kind: "file-carve-out",
-  record: CARVE_OUT,
+  record: carveOut,
   entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts", reason: "legacy loop" },
-};
+});
 
-const READING: VersionOneReading = { selection: SELECTION, heads: [CARVE_OUT_HEAD] };
-
-const FINDINGS_ON_LOOPS = {
+const createFindingsOnLoops = (carveOut: FileCarveOutRecord): CarveOutAnswered => ({
   kind: "file-carve-out",
-  record: CARVE_OUT,
+  record: carveOut,
   answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
-} as const;
+});
 
-const CARVE_OUT_INPUT: RecordInput = {
-  ...CARVE_OUT_HEAD,
+const createCarveOutInput = (file: RepoPath): RecordInput => ({
+  ...createCarveOutHead(createCarveOut(file)),
   answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
-};
+});
 
 const DEBT_LINE = {
   recordKind: "file-carve-out",
   clause: LOOPS_CLAUSE,
-  file: repoPathOf("src/a.ts"),
+  file: "src/a.ts",
   newKind: "debt",
   check: LOOP_KEYWORD_LOOPS,
   holding: "stated",
@@ -246,26 +258,34 @@ const LOOPS_SETTINGS = {
   },
 };
 
-const PLANNED_PROJECTION = { file: repoPathOf("hone.eslint.mjs"), text: "projection text" };
+const PLANNED_PROJECTION = { file: "hone.eslint.mjs", text: "projection text" };
 
-const PROJECTION_PLAN: PlannedProjection = {
-  entries: [{ ...PLANNED_PROJECTION, kind: "write" }],
-  projections: [PLANNED_PROJECTION],
-};
+const createProjectionPlan = (file: RepoPath): PlannedProjection => ({
+  entries: [{ ...PLANNED_PROJECTION, file, kind: "write" }],
+  projections: [{ ...PLANNED_PROJECTION, file }],
+});
 
 const projecting = (planned: PlannedProjection) =>
   vi.fn<ProjectionFilesOf>().mockResolvedValue({ outcome: "ok", value: planned });
 
-const createPlanRequest = (overrides: Partial<UpgradePlanRequest>): UpgradePlanRequest => ({
-  reading: READING,
-  answered: [FINDINGS_ON_LOOPS],
-  catalogues: CATALOGUES,
-  projectionFilesOf: projecting(PROJECTION_PLAN),
-  settingsFormat: settingsFormatWriting(),
-  settingsFile: repoPathOf("hone.config.json"),
-  recordsFolder: repoPathOf("hone-records"),
-  ...overrides,
-});
+const createPlanRequest = (
+  request: Partial<UpgradePlanRequest> &
+    Pick<UpgradePlanRequest, "settingsFile" | "recordsFolder"> & {
+      readonly source: RepoPath;
+      readonly projection: RepoPath;
+    },
+): UpgradePlanRequest => {
+  const { source, projection, ...overrides } = request;
+  const carveOut = createCarveOut(source);
+  return {
+    reading: { selection: SELECTION, heads: [createCarveOutHead(carveOut)] },
+    answered: [createFindingsOnLoops(carveOut)],
+    catalogues: CATALOGUES,
+    projectionFilesOf: projecting(createProjectionPlan(projection)),
+    settingsFormat: settingsFormatWriting(),
+    ...overrides,
+  };
+};
 
 const CLAUSE_WIDE_WHY = {
   why: "a loop was written",
@@ -331,13 +351,34 @@ const IMPORT_CATALOGUES: readonly RuleSetCatalogue[] = [
   },
 ];
 
-const IDS_LOCATION: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
+const createIdsLocation = (
+  file: RepoPath,
+): Extract<ExceptionRecord, { readonly kind: "authorised-location" }> => ({
   kind: "authorised-location",
   clause: IMPORTS_CLAUSE,
   mechanism: "eslint",
-  file: repoPathOf("src/adapters/ids.ts"),
+  file,
   reason: "the ids adapter",
-};
+});
+
+const createKeptLocationHead = (
+  file: RepoPath,
+): Extract<HeadRecord, { readonly kind: "authorised-location" }> => ({
+  kind: "authorised-location",
+  record: {
+    kind: "authorised-location",
+    clause: LOOPS_CLAUSE,
+    mechanism: AUDIT,
+    file,
+    reason: "kept",
+  },
+  entry: {
+    kind: "authorised-location",
+    clause: "CD-15#loops",
+    file: "src/a.ts",
+    reason: "kept",
+  },
+});
 
 const IDS_ENTRY = {
   kind: "authorised-location",
@@ -348,75 +389,113 @@ const IDS_ENTRY = {
 
 describe("createUpgradePlan", () => {
   it("plans a clause-wide carve-out with its check running and its settings kept, and the file carve-out on its clause as debt", async () => {
-    const settingsFormat = settingsFormatWriting();
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
+    const carveOut = createCarveOut(source);
+    const carveOutInput = createCarveOutInput(source);
 
     const planned = await createUpgradePlan(
       createPlanRequest({
-        settingsFormat,
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
         reading: {
           selection: { ...SELECTION, clauseSettings: [[LOOPS_CLAUSE, { edition: "1" }]] },
-          heads: [CLAUSE_WIDE_HEAD, CARVE_OUT_HEAD],
+          heads: [CLAUSE_WIDE_HEAD, createCarveOutHead(carveOut)],
         },
+        answered: [createFindingsOnLoops(carveOut)],
       }),
     );
 
-    expect({ planned, written: vi.mocked(settingsFormat.textOf).mock.calls }).toEqual({
-      planned: {
-        outcome: "ok",
-        value: {
-          inputs: [CLAUSE_WIDE_HEAD, CARVE_OUT_INPUT],
-          lines: [
-            {
-              recordKind: "clause-wide-carve-out",
-              clause: LOOPS_CLAUSE,
-              newKind: "debt-by-file",
-              reason: "generated code",
-              owner: "the team",
-            },
-            DEBT_LINE,
-          ],
-          files: [PLANNED_SETTINGS, PLANNED_DEBT],
-          projected: [PLANNED_PROJECTION],
-          projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
-        },
-      },
-      written: [
-        [
+    expect(planned).toEqual({
+      outcome: "ok",
+      value: {
+        inputs: [CLAUSE_WIDE_HEAD, carveOutInput],
+        lines: [
           {
-            settings: {
-              ...LOOPS_SETTINGS,
-              checkSettings: [
-                {
-                  address: { ruleSet: "hone", check: "loop-keyword#loops" },
-                  values: { edition: "1" },
-                },
-              ],
-            },
+            recordKind: "clause-wide-carve-out",
+            clause: LOOPS_CLAUSE,
+            newKind: "debt-by-file",
+            reason: "generated code",
+            owner: "the team",
           },
+          DEBT_LINE,
         ],
-      ],
+        files: [PLANNED_SETTINGS, PLANNED_DEBT],
+        projected: [PLANNED_PROJECTION],
+        projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
+      },
     });
   });
 
-  it("plans the settings at the settings file it is handed, the debt records in the records folder it is handed and the projection for a repository that carries over, naming the projection it planned", async () => {
-    const handedPaths = ["config/hone.config.json", "config/records"] as const;
-    const paths = everyOk({ entries: handedPaths, resolve: createRepoPath });
+  it("hands the settings format the settings with the clause's edition kept as its check setting", async () => {
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder] = paths.value;
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
+    const carveOut = createCarveOut(source);
+    const settingsFormat = settingsFormatWriting();
+
+    await createUpgradePlan(
+      createPlanRequest({
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
+        settingsFormat,
+        reading: {
+          selection: { ...SELECTION, clauseSettings: [[LOOPS_CLAUSE, { edition: "1" }]] },
+          heads: [CLAUSE_WIDE_HEAD, createCarveOutHead(carveOut)],
+        },
+        answered: [createFindingsOnLoops(carveOut)],
+      }),
+    );
+    const written = vi.mocked(settingsFormat.textOf).mock.calls;
+
+    expect(written).toEqual([
+      [
+        {
+          settings: {
+            ...LOOPS_SETTINGS,
+            checkSettings: [
+              {
+                address: { ruleSet: "hone", check: "loop-keyword#loops" },
+                values: { edition: "1" },
+              },
+            ],
+          },
+        },
+      ],
+    ]);
+  });
+
+  it("plans the settings at the settings file it is handed, the debt records in the records folder it is handed and the projection for a repository that carries over, naming the projection it planned", async () => {
+    const paths = everyOk({
+      entries: [SOURCE, PROJECTION_FILE, "config/hone.config.json", "config/records"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, projection, settingsFile, recordsFolder] = paths.value;
+    const carveOutInput = createCarveOutInput(source);
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
-      createPlanRequest({ settingsFormat, settingsFile, recordsFolder }),
+      createPlanRequest({ source, projection, settingsFormat, settingsFile, recordsFolder }),
     );
+    const written = vi.mocked(settingsFormat.textOf).mock.calls;
 
-    expect({
-      planned,
-      written: vi.mocked(settingsFormat.textOf).mock.calls,
-    }).toEqual({
+    expect({ planned, written }).toEqual({
       planned: {
         outcome: "ok",
         value: {
-          inputs: [CARVE_OUT_INPUT],
+          inputs: [carveOutInput],
           lines: [DEBT_LINE],
           files: [
             { file: "config/hone.config.json", text: SETTINGS_TEXT },
@@ -431,20 +510,32 @@ describe("createUpgradePlan", () => {
   });
 
   it("plans only the checks version 1 selected, leaving out the checks of an unselected discipline that share a symptom with a selected one", async () => {
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
+    const carveOutInput = createCarveOutInput(source);
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
         settingsFormat,
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE }],
       }),
     );
+    const written = vi.mocked(settingsFormat.textOf).mock.calls;
 
-    expect({ planned, written: vi.mocked(settingsFormat.textOf).mock.calls }).toEqual({
+    expect({ planned, written }).toEqual({
       planned: {
         outcome: "ok",
         value: {
-          inputs: [CARVE_OUT_INPUT],
+          inputs: [carveOutInput],
           lines: [DEBT_LINE],
           files: [PLANNED_SETTINGS, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
@@ -470,25 +561,39 @@ describe("createUpgradePlan", () => {
   });
 
   it("carries the declared eslintConfigRoots into the settings it plans, and into the settings the projection is asked over", async () => {
-    const projectionFilesOf = projecting(PROJECTION_PLAN);
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, CONFIG_ROOT] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection, configRoot] = paths.value;
+    const carveOut = createCarveOut(source);
+    const carveOutInput = createCarveOutInput(source);
+    const projectionFilesOf = projecting(createProjectionPlan(projection));
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
         projectionFilesOf,
         settingsFormat,
         reading: {
-          ...READING,
-          selection: { ...SELECTION, eslintConfigRoots: [repoPathOf("packages/a")] },
+          selection: { ...SELECTION, eslintConfigRoots: [configRoot] },
+          heads: [createCarveOutHead(carveOut)],
         },
+        answered: [createFindingsOnLoops(carveOut)],
       }),
     );
+    const written = vi.mocked(settingsFormat.textOf).mock.calls;
 
-    expect({ planned, written: vi.mocked(settingsFormat.textOf).mock.calls }).toEqual({
+    expect({ planned, written }).toEqual({
       planned: {
         outcome: "ok",
         value: {
-          inputs: [CARVE_OUT_INPUT],
+          inputs: [carveOutInput],
           lines: [DEBT_LINE],
           files: [PLANNED_SETTINGS, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
@@ -505,9 +610,15 @@ describe("createUpgradePlan", () => {
   });
 
   it("asks for the projection files over the settings and the record documents it planned", async () => {
-    const projectionFilesOf = projecting(PROJECTION_PLAN);
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
+    const projectionFilesOf = projecting(createProjectionPlan(projection));
 
-    await createUpgradePlan(createPlanRequest({ projectionFilesOf }));
+    await createUpgradePlan(createPlanRequest({ source, settingsFile, recordsFolder, projection, projectionFilesOf }));
 
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: LOOPS_SETTINGS,
@@ -522,6 +633,13 @@ describe("createUpgradePlan", () => {
   });
 
   it("carries a CD-19 authorised location as one record for each package its clause confined, then one for node modules", async () => {
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, IDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection, idsFile] = paths.value;
+    const idsLocation = createIdsLocation(idsFile);
     const idsRecord = {
       answers: "outside-import-past-a-boundary#import-or-require",
       file: "src/adapters/ids.ts",
@@ -531,6 +649,10 @@ describe("createUpgradePlan", () => {
 
     await createUpgradePlan(
       createPlanRequest({
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
         projectionFilesOf,
         catalogues: IMPORT_CATALOGUES,
         reading: {
@@ -539,10 +661,10 @@ describe("createUpgradePlan", () => {
             clauses: [[IMPORTS_CLAUSE, { state: "run", mechanism: "eslint" }]],
             clauseSettings: [[IMPORTS_CLAUSE, { confinedPackages: ["uuid", "zod"] }]],
           },
-          heads: [{ kind: "authorised-location", record: IDS_LOCATION, entry: IDS_ENTRY }],
+          heads: [{ kind: "authorised-location", record: idsLocation, entry: IDS_ENTRY }],
         },
         answered: [
-          { kind: "authorised-location", record: IDS_LOCATION, answer: { reach: "whole-clause" } },
+          { kind: "authorised-location", record: idsLocation, answer: { reach: "whole-clause" } },
         ],
       }),
     );
@@ -565,7 +687,18 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses to plan when the packages CD-19 confines are not package names", async () => {
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, IDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection, idsFile] = paths.value;
+    const idsLocation = createIdsLocation(idsFile);
     const request = createPlanRequest({
+      source,
+      settingsFile,
+      recordsFolder,
+      projection,
       projectionFilesOf: projecting({ entries: [], projections: [] }),
       catalogues: IMPORT_CATALOGUES,
       reading: {
@@ -574,10 +707,10 @@ describe("createUpgradePlan", () => {
           clauses: [[IMPORTS_CLAUSE, { state: "run", mechanism: "eslint" }]],
           clauseSettings: [[IMPORTS_CLAUSE, { confinedPackages: [""] }]],
         },
-        heads: [{ kind: "authorised-location", record: IDS_LOCATION, entry: IDS_ENTRY }],
+        heads: [{ kind: "authorised-location", record: idsLocation, entry: IDS_ENTRY }],
       },
       answered: [
-        { kind: "authorised-location", record: IDS_LOCATION, answer: { reach: "whole-clause" } },
+        { kind: "authorised-location", record: idsLocation, answer: { reach: "whole-clause" } },
       ],
     });
 
@@ -593,14 +726,27 @@ describe("createUpgradePlan", () => {
   });
 
   it("plans no projection file when the engines project none", async () => {
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
+    const carveOutInput = createCarveOutInput(source);
     const plan = createUpgradePlan(
-      createPlanRequest({ projectionFilesOf: projecting({ entries: [], projections: [] }) }),
+      createPlanRequest({
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
+        projectionFilesOf: projecting({ entries: [], projections: [] }),
+      }),
     );
 
     await expect(plan).resolves.toEqual({
       outcome: "ok",
       value: {
-        inputs: [CARVE_OUT_INPUT],
+        inputs: [carveOutInput],
         lines: [DEBT_LINE],
         files: [PLANNED_SETTINGS, PLANNED_DEBT],
         projected: [],
@@ -610,6 +756,12 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses when the projection could not be made", async () => {
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
     const failed = vi.fn<ProjectionFilesOf>().mockResolvedValue({
       outcome: "failed",
       error: {
@@ -621,7 +773,13 @@ describe("createUpgradePlan", () => {
       },
     });
 
-    const plan = createUpgradePlan(createPlanRequest({ projectionFilesOf: failed }));
+    const plan = createUpgradePlan(createPlanRequest({
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
+        projectionFilesOf: failed,
+      }));
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -636,7 +794,20 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses a file carve-out the oracle gave no answer for", async () => {
-    const plan = createUpgradePlan(createPlanRequest({ answered: [] }));
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
+
+    const plan = createUpgradePlan(createPlanRequest({
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
+        answered: [],
+      }));
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -645,26 +816,23 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses an authorised location the oracle gave no answer for", async () => {
-    const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
-      kind: "authorised-location",
-      clause: LOOPS_CLAUSE,
-      mechanism: AUDIT,
-      file: SRC_A,
-      reason: "kept",
-    };
-    const head: HeadRecord = {
-      kind: "authorised-location",
-      record: location,
-      entry: {
-        kind: "authorised-location",
-        clause: "CD-15#loops",
-        file: "src/a.ts",
-        reason: "kept",
-      },
-    };
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
+    const head = createKeptLocationHead(source);
 
     const plan = createUpgradePlan(
-      createPlanRequest({ reading: { ...READING, heads: [head] }, answered: [] }),
+      createPlanRequest({
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
+        reading: { selection: SELECTION, heads: [head] },
+        answered: [],
+      }),
     );
 
     await expect(plan).resolves.toEqual({
@@ -674,23 +842,13 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses with the mapping's own refusal when an authorised location is at a check whose symptom no catalogue holds", async () => {
-    const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
-      kind: "authorised-location",
-      clause: LOOPS_CLAUSE,
-      mechanism: AUDIT,
-      file: SRC_A,
-      reason: "kept",
-    };
-    const head: HeadRecord = {
-      kind: "authorised-location",
-      record: location,
-      entry: {
-        kind: "authorised-location",
-        clause: "CD-15#loops",
-        file: "src/a.ts",
-        reason: "kept",
-      },
-    };
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
+    const head = createKeptLocationHead(source);
     const symptomUnheldCatalogues: readonly RuleSetCatalogue[] = [
       {
         ruleSet: TOOL_RULE_SET,
@@ -700,10 +858,14 @@ describe("createUpgradePlan", () => {
 
     const planned = await createUpgradePlan(
       createPlanRequest({
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
         catalogues: symptomUnheldCatalogues,
-        reading: { ...READING, heads: [head] },
+        reading: { selection: SELECTION, heads: [head] },
         answered: [
-          { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
+          { kind: "authorised-location", record: head.record, answer: { reach: "whole-clause" } },
         ],
       }),
     );
@@ -718,14 +880,18 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses with the settings, confined packages and records refusals together, in that order", async () => {
-    const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
-      kind: "authorised-location",
-      clause: LOOPS_CLAUSE,
-      mechanism: AUDIT,
-      file: SRC_A,
-      reason: "kept",
-    };
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
+    const head = createKeptLocationHead(source);
     const request = createPlanRequest({
+      source,
+      settingsFile,
+      recordsFolder,
+      projection,
       catalogues: [
         {
           ruleSet: TOOL_RULE_SET,
@@ -741,21 +907,10 @@ describe("createUpgradePlan", () => {
           ],
           clauseSettings: [[LAYERING_CLAUSE, { confinedPackages: [""] }]],
         },
-        heads: [
-          {
-            kind: "authorised-location",
-            record: location,
-            entry: {
-              kind: "authorised-location",
-              clause: "CD-15#loops",
-              file: "src/a.ts",
-              reason: "kept",
-            },
-          },
-        ],
+        heads: [head],
       },
       answered: [
-        { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
+        { kind: "authorised-location", record: head.record, answer: { reach: "whole-clause" } },
       ],
     });
 
@@ -775,11 +930,17 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses with both the settings' and the records' own refusals when an authorised location's clause has no check", async () => {
+    const paths = everyOk({
+      entries: [SOURCE, SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, settingsFile, recordsFolder, projection] = paths.value;
     const location = {
       kind: "authorised-location",
       clause: LOOPS_CLAUSE,
       mechanism: AUDIT,
-      file: repoPathOf("src/a.ts"),
+      file: source,
       reason: "the one place",
     } as const;
     const entry = {
@@ -791,8 +952,12 @@ describe("createUpgradePlan", () => {
 
     const plan = await createUpgradePlan(
       createPlanRequest({
+        source,
+        settingsFile,
+        recordsFolder,
+        projection,
         reading: {
-          ...READING,
+          selection: SELECTION,
           heads: [{ kind: "authorised-location", record: location, entry }],
         },
         answered: [

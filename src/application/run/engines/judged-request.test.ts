@@ -1,55 +1,73 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { mapRequestToJudgedRequest } from "./judged-request.ts";
 
 describe("mapRequestToJudgedRequest", () => {
   it("leaves the listed outputs out of the files judged and the tracked paths", () => {
+    const paths = everyOk({
+      entries: ["src/source.ts", "hone.eslint.mjs", "hone.eslint.d.mts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, module, declarations] = paths.value;
+
     const judged = mapRequestToJudgedRequest({
       engineRequest: {
-        files: [repoPathOf("src/source.ts"), repoPathOf("hone.eslint.d.mts")],
-        trackedPaths: [
-          repoPathOf("src/source.ts"),
-          repoPathOf("hone.eslint.mjs"),
-          repoPathOf("hone.eslint.d.mts"),
-        ],
+        files: [source, declarations],
+        trackedPaths: [source, module, declarations],
       },
-      outputs: [repoPathOf("hone.eslint.mjs"), repoPathOf("hone.eslint.d.mts")],
+      outputs: [module, declarations],
     });
 
     expect(judged).toEqual({
-      files: [repoPathOf("src/source.ts")],
-      trackedPaths: [repoPathOf("src/source.ts")],
+      files: ["src/source.ts"],
+      trackedPaths: ["src/source.ts"],
     });
   });
 
   it("keeps an authored file named as an output elsewhere", () => {
+    const paths = everyOk({
+      entries: ["hone.eslint.d.mts", "src/hone.eslint.d.mts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [rootDeclarations, authored] = paths.value;
+
     const judged = mapRequestToJudgedRequest({
       engineRequest: {
-        files: [repoPathOf("hone.eslint.d.mts"), repoPathOf("src/hone.eslint.d.mts")],
-        trackedPaths: [repoPathOf("hone.eslint.d.mts"), repoPathOf("src/hone.eslint.d.mts")],
+        files: [rootDeclarations, authored],
+        trackedPaths: [rootDeclarations, authored],
       },
-      outputs: [repoPathOf("hone.eslint.d.mts")],
+      outputs: [rootDeclarations],
     });
 
     expect(judged).toEqual({
-      files: [repoPathOf("src/hone.eslint.d.mts")],
-      trackedPaths: [repoPathOf("src/hone.eslint.d.mts")],
+      files: ["src/hone.eslint.d.mts"],
+      trackedPaths: ["src/hone.eslint.d.mts"],
     });
   });
 
   it("gives back the request unchanged when no output is listed", () => {
+    const paths = everyOk({
+      entries: ["src/source.ts", "package.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, manifest] = paths.value;
+
     const judged = mapRequestToJudgedRequest({
       engineRequest: {
-        files: [repoPathOf("src/source.ts")],
-        trackedPaths: [repoPathOf("src/source.ts"), repoPathOf("package.json")],
+        files: [source],
+        trackedPaths: [source, manifest],
       },
       outputs: [],
     });
 
     expect(judged).toEqual({
-      files: [repoPathOf("src/source.ts")],
-      trackedPaths: [repoPathOf("src/source.ts"), repoPathOf("package.json")],
+      files: ["src/source.ts"],
+      trackedPaths: ["src/source.ts", "package.json"],
     });
   });
 });

@@ -1,26 +1,29 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createCommit } from "../../../domain/repository/commit.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { BaseComparability, ChangesSinceBase } from "../../ports/base-reads.ts";
 import { createForfeitureTouchedSet } from "./forfeiture-touched-set.ts";
 
-const ORDER_FILE = repoPathOf("src/orders/charge-order.ts");
+const ORDER_FILE = "src/orders/charge-order.ts";
 
-const MOVED_BASKET = repoPathOf("src/basket/basket.ts");
+const MOVED_BASKET = "src/basket/basket.ts";
 
-const BASKET = repoPathOf("src/basket.ts");
+const BASKET = "src/basket.ts";
 
 describe("the change a run measures to assess forfeiture, by the forfeiture setting", () => {
   it("measures the files changed since the base", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
+    const order = createRepoPath(ORDER_FILE);
+    assert(order.outcome === "ok");
 
     const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([ORDER_FILE]),
+        paths: new Set([order.value]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
@@ -33,20 +36,26 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
   it("leaves out a file only moved since the base, keeping one moved and edited", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
+    const paths = everyOk({
+      entries: [MOVED_BASKET, ORDER_FILE, BASKET, "src/charge-order.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [moved, order, basket, base] = paths.value;
 
     const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([MOVED_BASKET, ORDER_FILE]),
+        paths: new Set([moved, order]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: {
         measured: "yes",
         renamed: new Map([
-          [MOVED_BASKET, { basePath: BASKET, content: "unchanged" }],
-          [ORDER_FILE, { basePath: repoPathOf("src/charge-order.ts"), content: "edited" }],
+          [moved, { basePath: basket, content: "unchanged" }],
+          [order, { basePath: base, content: "edited" }],
         ]),
       },
     });
@@ -57,12 +66,14 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
   it("is unmeasured, carrying git's message, when the renames since the base are unmeasured", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
+    const order = createRepoPath(ORDER_FILE);
+    assert(order.outcome === "ok");
 
     const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([ORDER_FILE]),
+        paths: new Set([order.value]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
@@ -94,18 +105,24 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
   it("pins the landing at the base commit, after dropping an unchanged move", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
+    const paths = everyOk({
+      entries: [MOVED_BASKET, ORDER_FILE, BASKET] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [moved, order, basket] = paths.value;
 
     const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "no-new-findings" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([MOVED_BASKET, ORDER_FILE]),
+        paths: new Set([moved, order]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: {
         measured: "yes",
-        renamed: new Map([[MOVED_BASKET, { basePath: BASKET, content: "unchanged" }]]),
+        renamed: new Map([[moved, { basePath: basket, content: "unchanged" }]]),
       },
     });
 
@@ -119,12 +136,14 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
   it("is left to a later change when the base holds no hone.config.json, after reading the changes", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
+    const order = createRepoPath(ORDER_FILE);
+    assert(order.outcome === "ok");
 
     const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([ORDER_FILE]),
+        paths: new Set([order.value]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi
@@ -139,13 +158,15 @@ describe("the change a run measures to assess forfeiture, by the forfeiture sett
   it("measures a landing without asking whether its base holds hone.config.json, so the landing comparison judges it", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
+    const order = createRepoPath(ORDER_FILE);
+    assert(order.outcome === "ok");
     const comparability = vi.fn<() => BaseComparability>();
 
     const touched = createForfeitureTouchedSet({
       scope: { forfeiture: "no-new-findings" },
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([ORDER_FILE]),
+        paths: new Set([order.value]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability,

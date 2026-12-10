@@ -1,12 +1,14 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ImportsRewrittenOf,
   VersionOnePiece,
@@ -15,52 +17,76 @@ import { pieceFolderFilesOf } from "./piece-folders.ts";
 
 const ACME = { name: ruleSetNameOf("acme") };
 
-const createPiece = (edition: Edition): VersionOnePiece => ({
+const FOLDER = "acme/mechanisms/audit/ACME-2";
+
+const SCRATCH = "scratch.ts";
+
+const PATTERN = "helpers/pattern.ts";
+
+const DRAFTS = "drafts.ts";
+
+type PiecePaths = {
+  readonly edition: Edition;
+  readonly folder: RepoPath;
+  readonly scratch: RepoPath;
+  readonly pattern: RepoPath;
+};
+
+type DraftsPiecePaths = PiecePaths & { readonly drafts: RepoPath };
+
+const createPiece = (request: PiecePaths): VersionOnePiece => ({
   mechanism: "walker",
   settings: { module: "scratch.ts" },
   checkSettings: {},
-  editions: { declared: [edition], default: edition, latest: edition },
-  folder: repoPathOf("acme/mechanisms/audit/ACME-2"),
-  module: repoPathOf("scratch.ts"),
+  editions: { declared: [request.edition], default: request.edition, latest: request.edition },
+  folder: request.folder,
+  module: request.scratch,
   files: [
-    { file: repoPathOf("scratch.ts"), text: 'import "./helpers/pattern.ts";\n' },
-    { file: repoPathOf("helpers/pattern.ts"), text: "export const pattern = 1;\n" },
+    { file: request.scratch, text: 'import "./helpers/pattern.ts";\n' },
+    { file: request.pattern, text: "export const pattern = 1;\n" },
   ],
 });
 
-const createScratch = (edition: Edition) => ({
+const createScratch = (request: PiecePaths) => ({
   clause: {
     ruleSet: ACME,
     discipline: disciplineIdOf("ACME-2"),
     clause: clauseIdOf("scratch-files"),
   },
-  piece: createPiece(edition),
+  piece: createPiece(request),
 });
 
-const createDraftsPiece = (edition: Edition): VersionOnePiece => ({
-  ...createPiece(edition),
+const createDraftsPiece = (request: DraftsPiecePaths): VersionOnePiece => ({
+  ...createPiece(request),
   settings: { module: "drafts.ts" },
-  module: repoPathOf("drafts.ts"),
+  module: request.drafts,
   files: [
-    ...createPiece(edition).files,
-    { file: repoPathOf("drafts.ts"), text: 'import "./helpers/pattern.ts";\n' },
+    ...createPiece(request).files,
+    { file: request.drafts, text: 'import "./helpers/pattern.ts";\n' },
   ],
 });
 
-const createDrafts = (edition: Edition) => ({
+const createDrafts = (request: DraftsPiecePaths) => ({
   clause: {
     ruleSet: ACME,
     discipline: disciplineIdOf("ACME-2"),
     clause: clauseIdOf("draft-files"),
   },
-  piece: createDraftsPiece(edition),
+  piece: createDraftsPiece(request),
 });
 
 describe("pieceFolderFilesOf", () => {
   it("moves a folder only one clause uses into that clause's check, each file through the import rewriter", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const scratch = createScratch(firstEdition.value);
+    const paths = everyOk({
+      entries: [FOLDER, SCRATCH, PATTERN] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [folder, scratchModule, pattern] = paths.value;
+    const request = { edition: firstEdition.value, folder, scratch: scratchModule, pattern };
+    const scratch = createScratch(request);
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
     const scratchFiles = createCatalogueName("scratch-files");
@@ -106,10 +132,23 @@ describe("pieceFolderFilesOf", () => {
   it("moves each clause's module to its own check and the shared files once to the clause first by name, with the moved files' imports rewritten", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const scratch = createScratch(firstEdition.value);
-    const draftsPiece = createDraftsPiece(firstEdition.value);
-    const piece = createPiece(firstEdition.value);
-    const drafts = createDrafts(firstEdition.value);
+    const paths = everyOk({
+      entries: [FOLDER, SCRATCH, PATTERN, DRAFTS] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [folder, scratchModule, pattern, draftsModule] = paths.value;
+    const request = {
+      edition: firstEdition.value,
+      folder,
+      scratch: scratchModule,
+      pattern,
+      drafts: draftsModule,
+    };
+    const scratch = createScratch(request);
+    const draftsPiece = createDraftsPiece(request);
+    const piece = createPiece(request);
+    const drafts = createDrafts(request);
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
     const scratchFiles = createCatalogueName("scratch-files");
@@ -148,9 +187,22 @@ describe("pieceFolderFilesOf", () => {
   it("refuses a folder whose one module serves several clauses, naming the module and the clauses", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const scratch = createScratch(firstEdition.value);
-    const drafts = createDrafts(firstEdition.value);
-    const piece = createPiece(firstEdition.value);
+    const paths = everyOk({
+      entries: [FOLDER, SCRATCH, PATTERN, DRAFTS] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [folder, scratchModule, pattern, draftsModule] = paths.value;
+    const request = {
+      edition: firstEdition.value,
+      folder,
+      scratch: scratchModule,
+      pattern,
+      drafts: draftsModule,
+    };
+    const scratch = createScratch(request);
+    const drafts = createDrafts(request);
+    const piece = createPiece(request);
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
     const scratchFiles = createCatalogueName("scratch-files");
@@ -186,7 +238,14 @@ describe("pieceFolderFilesOf", () => {
   it("refuses a moved file whose imports the rewriter cannot follow, naming the file and line", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const scratch = createScratch(firstEdition.value);
+    const paths = everyOk({
+      entries: [FOLDER, SCRATCH, PATTERN] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [folder, scratchModule, pattern] = paths.value;
+    const request = { edition: firstEdition.value, folder, scratch: scratchModule, pattern };
+    const scratch = createScratch(request);
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
     const scratchFiles = createCatalogueName("scratch-files");

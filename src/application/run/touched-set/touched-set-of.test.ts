@@ -6,12 +6,16 @@ import type {
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { BaseComparability, ChangesSinceBase } from "../../ports/base-reads.ts";
 import { createTouchedSet } from "./touched-set-of.ts";
 
-const FILE_A = repoPathOf("src/a.ts");
+const FILE_A = "src/a.ts";
+
+const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
@@ -57,24 +61,31 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const DEBT: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+const createDebt = (request: {
+  readonly recordsFile: RepoPath;
+  readonly file: RepoPath;
+}): PlacedRecord => ({
+  place: { file: request.recordsFile, index: 0 },
   record: {
     kind: "debt",
     symptom: CLAIMED_TYPE,
     reach: WHOLE_SYMPTOM,
-    file: FILE_A,
+    file: request.file,
     holding: { held: "stated" },
   },
-};
+});
 
 describe("createTouchedSet", () => {
   it("leaves the touched set to another run when forfeiture is assessed elsewhere, measuring no changes", () => {
+    const paths = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [file, recordsFile] = paths.value;
+    const debt = createDebt({ recordsFile, file });
     const changes = vi.fn<() => ChangesSinceBase>();
 
     const touched = createTouchedSet({
       scope: { forfeiture: "elsewhere" },
-      records: [DEBT],
+      records: [debt],
       changes,
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
       renamed: { measured: "yes", renamed: new Map() },
@@ -89,13 +100,17 @@ describe("createTouchedSet", () => {
   it("measures the files changed since the base when records hold debt", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
+    const paths = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [file, recordsFile] = paths.value;
+    const debt = createDebt({ recordsFile, file });
 
     const touched = createTouchedSet({
       scope: { forfeiture: "this-run", measuring: "when-debt-held" },
-      records: [DEBT],
+      records: [debt],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([FILE_A]),
+        paths: new Set([file]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
@@ -106,9 +121,13 @@ describe("createTouchedSet", () => {
   });
 
   it("says no base was given when records hold debt and none was passed", () => {
+    const paths = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [file, recordsFile] = paths.value;
+    const debt = createDebt({ recordsFile, file });
     const touched = createTouchedSet({
       scope: { forfeiture: "this-run", measuring: "when-debt-held" },
-      records: [DEBT],
+      records: [debt],
       changes: vi
         .fn<() => ChangesSinceBase>()
         .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
@@ -139,13 +158,15 @@ describe("createTouchedSet", () => {
   it("measures the changed files even when no record is debt, for a command that records debt", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
 
     const touched = createTouchedSet({
       scope: { forfeiture: "this-run", measuring: "always" },
       records: [],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([FILE_A]),
+        paths: new Set([file.value]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
@@ -158,13 +179,15 @@ describe("createTouchedSet", () => {
   it("pins the landing for the landing comparison even with an empty ledger", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
 
     const touched = createTouchedSet({
       scope: { forfeiture: "no-new-findings" },
       records: [],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([FILE_A]),
+        paths: new Set([file.value]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
@@ -181,13 +204,17 @@ describe("createTouchedSet", () => {
   it("is left to a later change when records hold debt and the base holds no hone.config.json", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");
+    const paths = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [file, recordsFile] = paths.value;
+    const debt = createDebt({ recordsFile, file });
 
     const touched = createTouchedSet({
       scope: { forfeiture: "this-run", measuring: "when-debt-held" },
-      records: [DEBT],
+      records: [debt],
       changes: vi.fn<() => ChangesSinceBase>().mockReturnValue({
         measured: "yes",
-        paths: new Set([FILE_A]),
+        paths: new Set([file]),
         landingRevision: landingRevisionCommit.value,
       }),
       comparability: vi

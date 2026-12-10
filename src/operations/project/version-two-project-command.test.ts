@@ -5,7 +5,7 @@ import type { FileRemovalPort } from "../../application/ports/file-system/file-r
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { versionTwoProjectedOf } from "./version-two-project-command.ts";
 
@@ -94,22 +94,26 @@ const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): Version
       unmatchedExcludes: [],
     },
   }),
-  projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
-    outcome: "ok",
-    value: [{ kind: "remove", file: repoPathOf("hone.eslint.ts") }],
-  }),
 });
 
 describe("versionTwoProjectedOf", () => {
   it("passes a projected removal to the file removal port", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const file = createRepoPath("hone.eslint.ts");
+    assert(file.outcome === "ok");
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
 
     const projected = await versionTwoProjectedOf({
-      stages: loadProjectionStages(emptyCatalogue),
+      stages: {
+        ...loadProjectionStages(emptyCatalogue),
+        projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
+          outcome: "ok",
+          value: [{ kind: "remove", file: file.value }],
+        }),
+      },
       fileRemoval: { remove },
       fileText: { read: vi.fn(), exists: vi.fn(), write: vi.fn() },
       path: { join: vi.fn().mockReturnValue("/repo/hone.eslint.ts") },

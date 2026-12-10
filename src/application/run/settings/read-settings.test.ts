@@ -14,7 +14,6 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -357,6 +356,8 @@ describe("readNamedSettings and the settings document", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
 
     const settingsRead = readNamedSettings({
       settingsFormat: formatGiving({
@@ -370,7 +371,7 @@ describe("readNamedSettings and the settings document", () => {
                 {
                   name: "domain",
                   role: "domain",
-                  folders: [repoPathOf("src/domain")],
+                  folders: [domainFolder.value],
                   reaches: [],
                 },
               ],
@@ -780,6 +781,8 @@ describe("readNamedSettings", () => {
         first: firstEdition.value,
         second: secondEdition.value,
       });
+      const teamRules = createRepoPath("team-rules");
+      assert(teamRules.outcome === "ok");
       const sources = {
         ...createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
         catalogue: vi.fn<SettingsSources["catalogue"]>().mockReturnValue({
@@ -792,7 +795,7 @@ describe("readNamedSettings", () => {
         value: {
           ...SETTINGS_FILE,
           ruleSets: [
-            { name: acme.name, location: { location: "folder", path: repoPathOf("team-rules") } },
+            { name: acme.name, location: { location: "folder", path: teamRules.value } },
           ],
           checks: [
             {

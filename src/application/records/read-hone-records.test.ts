@@ -15,8 +15,10 @@ import type {
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
@@ -64,7 +66,7 @@ const CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
+const FILE = "hone-records/authorised-locations/claimed-type.json";
 
 const CARRIED = {
   answers: "claimed-type",
@@ -77,8 +79,8 @@ const CARRIED = {
   },
 };
 
-const DOCUMENTS: readonly RecordsDocument[] = [
-  { file: FILE, document: { version: 2, records: [CARRIED] } },
+const createDocuments = (file: RepoPath): readonly RecordsDocument[] => [
+  { file, document: { version: 2, records: [CARRIED] } },
 ];
 
 const READING: RecordsReading = {
@@ -96,17 +98,20 @@ const readerGiving = (
 
 describe("readHoneRecords", () => {
   it("judges the working records against the reading at the base it is given, with the entries it could not map", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const documents = createDocuments(file.value);
     const unmapped = [{ kind: "file-carve-out", clause: "CD-99#unknown", file: "src/a.ts" }];
     const recordsReader = readerGiving({ outcome: "ok", value: READING });
 
     const reading = readHoneRecords({
       recordsReader,
       source: {
-        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
       },
       readAtBase: () => ({
         outcome: "ok",
-        value: { measured: "yes", documents: DOCUMENTS, unmapped },
+        value: { measured: "yes", documents, unmapped },
       }),
       catalogue: CATALOGUE,
     });
@@ -116,9 +121,9 @@ describe("readHoneRecords", () => {
       judged: [
         [
           {
-            documents: DOCUMENTS,
+            documents,
             catalogue: CATALOGUE,
-            base: { measured: "yes", documents: DOCUMENTS, unmapped },
+            base: { measured: "yes", documents, unmapped },
           },
         ],
       ],
@@ -126,6 +131,8 @@ describe("readHoneRecords", () => {
   });
 
   it("fails with the folder's failure when the working records cannot be read, reading nothing at the base", () => {
+    const notes = createRepoPath("hone-records/notes.md");
+    assert(notes.outcome === "ok");
     const readAtBase = vi.fn<() => Result<RecordsAtBase, HoneRecordsFailure>>();
 
     const reading = readHoneRecords({
@@ -133,7 +140,7 @@ describe("readHoneRecords", () => {
       source: {
         read: vi.fn<RecordsSource["read"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") },
+          error: { kind: "not-a-records-file", file: notes.value },
         }),
       },
       readAtBase,
@@ -153,16 +160,19 @@ describe("readHoneRecords", () => {
   });
 
   it("fails with the failure reading at the base gave", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const documents = createDocuments(file.value);
     const reading = readHoneRecords({
       recordsReader: readerGiving({ outcome: "ok", value: READING }),
       source: {
-        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: DOCUMENTS }),
+        read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
       },
       readAtBase: () => ({
         outcome: "failed",
         error: {
           kind: "records-folder",
-          failure: { kind: "records-file-not-json", file: FILE, detail: "Unexpected end" },
+          failure: { kind: "records-file-not-json", file: file.value, detail: "Unexpected end" },
         },
       }),
       catalogue: CATALOGUE,
@@ -178,15 +188,17 @@ describe("readHoneRecords", () => {
   });
 
   it("fails with each document refused", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
     const reading = readHoneRecords({
       recordsReader: readerGiving({
         outcome: "failed",
-        error: [{ kind: "document-refused", file: FILE, issues: [] }],
+        error: [{ kind: "document-refused", file: file.value, issues: [] }],
       }),
       source: {
         read: vi
           .fn<RecordsSource["read"]>()
-          .mockReturnValue({ outcome: "ok", value: [{ file: FILE, document: [] }] }),
+          .mockReturnValue({ outcome: "ok", value: [{ file: file.value, document: [] }] }),
       },
       readAtBase: () => ({
         outcome: "ok",
@@ -209,11 +221,14 @@ describe("readRecordsAtBase", () => {
   it("reads the records and unmapped entries at the commit given", () => {
     const recordsAtCommit = createCommit("0123456789abcdef0123456789abcdef01234567");
     assert(recordsAtCommit.outcome === "ok");
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+    const documents = createDocuments(file.value);
 
     const unmapped = [{ kind: "file-carve-out", clause: "CD-99#unknown", file: "src/a.ts" }];
     const readAt = vi
       .fn<RecordsSource["readAt"]>()
-      .mockReturnValue({ outcome: "ok", value: { documents: DOCUMENTS, unmapped } });
+      .mockReturnValue({ outcome: "ok", value: { documents, unmapped } });
 
     const atBase = readRecordsAtBase({
       source: { readAt },
@@ -221,7 +236,7 @@ describe("readRecordsAtBase", () => {
     });
 
     expect({ atBase, readAt: readAt.mock.calls }).toEqual({
-      atBase: { outcome: "ok", value: { measured: "yes", documents: DOCUMENTS, unmapped } },
+      atBase: { outcome: "ok", value: { measured: "yes", documents, unmapped } },
       readAt: [[{ commit: "0123456789abcdef0123456789abcdef01234567" }]],
     });
   });
@@ -256,10 +271,13 @@ describe("readRecordsAtBase", () => {
 
 describe("createRecordsAtBase", () => {
   it("fails with the folder's failure when a base records file cannot be read", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
     const atBase = createRecordsAtBase({
       read: {
         outcome: "failed",
-        error: { kind: "records-file-not-json", file: FILE, detail: "Unexpected end" },
+        error: { kind: "records-file-not-json", file: file.value, detail: "Unexpected end" },
       },
       revision: "the tree the upgrade found",
     });
@@ -296,43 +314,44 @@ describe("createRecordsAtBase", () => {
   });
 });
 
-const DEBT_ON_A: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+const createDebtOnA = (request: {
+  readonly recordsFile: RepoPath;
+  readonly file: RepoPath;
+}): PlacedRecord => ({
+  place: { file: request.recordsFile, index: 0 },
   record: {
     kind: "debt",
     symptom: CLAIMED_TYPE,
     reach: { reaches: "whole-symptom" },
-    file: repoPathOf("src/a.ts"),
+    file: request.file,
     holding: { held: "stated" },
   },
-};
+});
 
-const READING_DEBT_ON_A: RecordsReading = {
-  records: [DEBT_ON_A],
+const createReadingHolding = (record: PlacedRecord): RecordsReading => ({
+  records: [record],
   refused: [],
   notes: [],
   base: { measured: "yes", placements: [] },
-};
+});
 
 describe("readingFollowingRenames", () => {
   it("points each record on a file git saw renamed at the file's path now, and refuses it where it is held", () => {
+    const paths = everyOk({
+      entries: ["hone-records/debt/claimed-type.json", "src/a.ts", "src/moved/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFile, file, movedFile] = paths.value;
+    const debt = createDebtOnA({ recordsFile, file });
+
     const reading = readingFollowingRenames({
-      reading: READING_DEBT_ON_A,
+      reading: createReadingHolding(debt),
       renamed: {
         measured: "yes",
-        renamed: new Map([
-          [
-            repoPathOf("src/moved/a.ts"),
-            { basePath: repoPathOf("src/a.ts"), content: "unchanged" },
-          ],
-        ]),
+        renamed: new Map([[movedFile, { basePath: file, content: "unchanged" }]]),
       },
-      moved: [
-        {
-          place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-          file: repoPathOf("src/moved/a.ts"),
-        },
-      ],
+      moved: [{ place: { file: recordsFile, index: 0 }, file: movedFile }],
     });
 
     expect(reading).toEqual({
@@ -360,8 +379,16 @@ describe("readingFollowingRenames", () => {
   });
 
   it("follows no rename and leaves the base unmeasured, carrying git's message, when the renames are unmeasured", () => {
+    const paths = everyOk({
+      entries: ["hone-records/debt/claimed-type.json", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFile, file] = paths.value;
+    const debt = createDebtOnA({ recordsFile, file });
+
     const reading = readingFollowingRenames({
-      reading: READING_DEBT_ON_A,
+      reading: createReadingHolding(debt),
       renamed: {
         measured: "no",
         base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad object" },
@@ -370,7 +397,7 @@ describe("readingFollowingRenames", () => {
     });
 
     expect(reading).toEqual({
-      records: [DEBT_ON_A],
+      records: [debt],
       refused: [],
       notes: [],
       base: {
@@ -381,8 +408,14 @@ describe("readingFollowingRenames", () => {
   });
 
   it("keeps the reading's own unmeasured base when no base revision was given", () => {
+    const paths = everyOk({
+      entries: ["hone-records/debt/claimed-type.json", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFile, file] = paths.value;
     const unmeasured: RecordsReading = {
-      ...READING_DEBT_ON_A,
+      ...createReadingHolding(createDebtOnA({ recordsFile, file })),
       base: { measured: "no", base: { state: "not-given" } },
     };
 

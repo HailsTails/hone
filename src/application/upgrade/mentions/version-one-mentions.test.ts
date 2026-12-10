@@ -1,18 +1,28 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import { mentionsInText, versionOneMentionsOf } from "./version-one-mentions.ts";
 
-const CI = repoPathOf(".github/workflows/ci.yml");
+const CI = ".github/workflows/ci.yml";
+
+const TRACKED = [
+  "package.json",
+  ".claude/agents/reviewer.md",
+  "disciplines.json",
+  "vendor-sub",
+] as const;
 
 describe("mentionsInText", () => {
   it("names each line that holds a version 1 file name, once, by its line number", () => {
+    const ci = createRepoPath(CI);
+    assert(ci.outcome === "ok");
+
     const mentions = mentionsInText({
-      file: CI,
+      file: ci.value,
       text: "run: hone check\nrun: cat disciplines.json disciplines.eslint.mjs\nname: x\ncp discipline-exceptions/a.json .\n",
     });
 
@@ -23,8 +33,11 @@ describe("mentionsInText", () => {
   });
 
   it("names every version 1 ESLint file, its declaration file included", () => {
+    const ci = createRepoPath(CI);
+    assert(ci.outcome === "ok");
+
     const mentions = mentionsInText({
-      file: CI,
+      file: ci.value,
       text: "ignores: ['disciplines.eslint.d.mts']\nimport './disciplines.eslint.mjs'\n",
     });
 
@@ -35,19 +48,31 @@ describe("mentionsInText", () => {
   });
 
   it("names the assessment page", () => {
-    const mentions = mentionsInText({ file: CI, text: "see disciplines.assessment.md" });
+    const ci = createRepoPath(CI);
+    assert(ci.outcome === "ok");
+
+    const mentions = mentionsInText({ file: ci.value, text: "see disciplines.assessment.md" });
 
     expect(mentions).toEqual([{ file: CI, line: 1 }]);
   });
 
   it("names nothing in a file holding a NUL character", () => {
-    const mentions = mentionsInText({ file: CI, text: "disciplines.json\u0000" });
+    const ci = createRepoPath(CI);
+    assert(ci.outcome === "ok");
+
+    const mentions = mentionsInText({ file: ci.value, text: "disciplines.json\u0000" });
 
     expect(mentions).toEqual([]);
   });
 
   it("names nothing in a file that mentions only version 2 names", () => {
-    const mentions = mentionsInText({ file: CI, text: "hone.config.json\nhone-records\n" });
+    const ci = createRepoPath(CI);
+    assert(ci.outcome === "ok");
+
+    const mentions = mentionsInText({
+      file: ci.value,
+      text: "hone.config.json\nhone-records\n",
+    });
 
     expect(mentions).toEqual([]);
   });
@@ -61,6 +86,8 @@ describe("versionOneMentionsOf", () => {
     });
     assert(roots.outcome === "ok");
     const [repoRoot, disciplinesJson] = roots.value;
+    const tracked = everyOk({ entries: TRACKED, resolve: createRepoPath });
+    assert(tracked.outcome === "ok");
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: '{ "files": ["disciplines.json"] }' })
@@ -81,12 +108,7 @@ describe("versionOneMentionsOf", () => {
       .mockReturnValueOnce("/repo/vendor-sub");
 
     const mentions = versionOneMentionsOf({
-      tracked: [
-        repoPathOf("package.json"),
-        repoPathOf(".claude/agents/reviewer.md"),
-        repoPathOf("disciplines.json"),
-        repoPathOf("vendor-sub"),
-      ],
+      tracked: tracked.value,
       removed: [disciplinesJson],
       repoRoot,
       fileText: { read },

@@ -25,11 +25,12 @@ import type {
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
+import type { CheckNames } from "../../domain/language-layer/check-address-text.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
@@ -50,6 +51,13 @@ import {
 const REPO_ROOT = "/repo";
 const INSTALL_ROOT = "/install";
 const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
+const UPGRADE_FILES = [
+  "hone-records",
+  "hone.config.json",
+  "disciplines.eslint.mjs",
+  "vendor",
+  "disciplines.json",
+] as const;
 
 const SELECTION_ABSENT: LoadFailure = { kind: "selection-absent", repo: "/repo" };
 
@@ -121,7 +129,10 @@ const PORTS: UpgradePorts = {
 
 const TRACKED: ReturnType<GitPort["trackedPaths"]> = { outcome: "ok", value: [] };
 
-const VERSION_ONE_READ_EXCLUDING_VENDOR: ReturnType<VersionOneReadOf> = {
+const createVersionOneRead = (request: {
+  readonly vendor: RepoPath;
+  readonly settings: RepoPath;
+}): ReturnType<VersionOneReadOf> => ({
   outcome: "ok",
   value: {
     reading: {
@@ -129,7 +140,7 @@ const VERSION_ONE_READ_EXCLUDING_VENDOR: ReturnType<VersionOneReadOf> = {
         version: 1,
         ruleSets: [],
         clauses: [],
-        exclude: [repoPathOf("vendor")],
+        exclude: [request.vendor],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
@@ -143,10 +154,10 @@ const VERSION_ONE_READ_EXCLUDING_VENDOR: ReturnType<VersionOneReadOf> = {
       recordsFiles: [],
       recordsFolders: [],
       recordsRoot: { kind: "repository" },
-      settings: repoPathOf("disciplines.json"),
+      settings: request.settings,
     },
   },
-};
+});
 
 const RECORDS_ON_DISK: ReturnType<RecordsOnDiskOf> = {
   outcome: "ok",
@@ -172,7 +183,7 @@ const CONFIG_ABSENT_REACH = {
   recordsSourceFor: vi.fn(),
 } satisfies FoundTreeReach;
 
-const UNMATCHED_EXCLUDE_REACH = {
+const createUnmatchedExcludeReach = (dist: RepoPath) => ({
   stages: {
     catalogue: () => ({
       outcome: "ok",
@@ -223,7 +234,7 @@ const UNMATCHED_EXCLUDE_REACH = {
       outcome: "ok",
       value: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
-        unmatchedExcludes: [repoPathOf("dist")],
+        unmatchedExcludes: [dist],
         nestedRepositories: [],
       },
     }),
@@ -233,23 +244,30 @@ const UNMATCHED_EXCLUDE_REACH = {
     touched: () => ({ measured: "yes", paths: new Set() }),
   },
   recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: [] }), readAt: vi.fn() }),
-} satisfies FoundTreeReach;
+}) satisfies FoundTreeReach;
 
 const createUpgradeInput = ({
   repoRoot,
   installRoot,
+  files,
   ...request
 }: Partial<UpgradeInput> & {
   readonly git: GitPort;
   readonly path?: Partial<PathPort> | undefined;
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
+  readonly files: {
+    readonly records: RepoPath;
+    readonly settings: RepoPath;
+    readonly projection: RepoPath;
+    readonly vendor: RepoPath;
+    readonly versionOneSettings: RepoPath;
+  };
 }): UpgradeInput => ({
   command: commandOver({ git: request.git, path: request.path }),
   ports: PORTS,
   measureVersionOne: vi.fn<UpgradeInput["measureVersionOne"]>(),
   located: { repoRoot, installRoot },
-  recordsFolder: repoPathOf("hone-records"),
   runSettingsOf: vi.fn<RunSettingsOf>().mockReturnValue(SETTINGS_READ),
   settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
   excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
@@ -261,7 +279,8 @@ const createUpgradeInput = ({
     .fn<UpgradeInput["importsRewriterOf"]>()
     .mockResolvedValue({ outcome: "ok", value: vi.fn<ImportsRewrittenOf>() }),
   recordsOnDiskOf: () => RECORDS_ON_DISK,
-  versionOneReadOf: () => VERSION_ONE_READ_EXCLUDING_VENDOR,
+  versionOneReadOf: () =>
+    createVersionOneRead({ vendor: files.vendor, settings: files.versionOneSettings }),
   proofRunsOf: vi.fn(),
   proofOf: vi.fn(),
   foundTreeReach: vi.fn(),
@@ -270,8 +289,9 @@ const createUpgradeInput = ({
     pruneCommand: "hone prune-debt --repo /repo",
     projectCommand: "hone project --repo /repo",
   },
-  settingsFile: repoPathOf("hone.config.json"),
-  versionOneProjectionFile: repoPathOf("disciplines.eslint.mjs"),
+  recordsFolder: files.records,
+  settingsFile: files.settings,
+  versionOneProjectionFile: files.projection,
   ...request,
 });
 
@@ -281,19 +301,25 @@ const CONSOLE_CLAUSE = {
   clause: clauseIdOf("console-calls"),
 };
 
-const TEAM_LAYOUT: VersionOneTeamLayout = {
+type TeamLayoutPaths = {
+  readonly folder: RepoPath;
+  readonly namesFile: RepoPath;
+  readonly versionOneFile: RepoPath;
+};
+
+const createTeamLayout = (request: TeamLayoutPaths): VersionOneTeamLayout => ({
   ruleSet: { name: ruleSetNameOf("acme") },
-  location: { location: "folder", path: repoPathOf("acme") },
-  namesFile: repoPathOf("acme/version-two-names.json"),
+  location: { location: "folder", path: request.folder },
+  namesFile: request.namesFile,
   clauses: [],
   definitions: [
     { kind: "principle", name: "repository-ready", title: "Ready", facts: {}, refers: [] },
   ],
-  versionOneFiles: [repoPathOf("acme/rules/ACME-1/discipline.json")],
-};
+  versionOneFiles: [request.versionOneFile],
+});
 
-const UNPIECED_LAYOUT: VersionOneTeamLayout = {
-  ...TEAM_LAYOUT,
+const createUnpiecedLayout = (request: TeamLayoutPaths): VersionOneTeamLayout => ({
+  ...createTeamLayout(request),
   clauses: [
     {
       clause: CONSOLE_CLAUSE,
@@ -305,10 +331,16 @@ const UNPIECED_LAYOUT: VersionOneTeamLayout = {
       pieces: [],
     },
   ],
-};
+});
 
-const createPiecedLayout = (edition: Edition): VersionOneTeamLayout => ({
-  ...UNPIECED_LAYOUT,
+const createPiecedLayout = (
+  request: TeamLayoutPaths & {
+    readonly edition: Edition;
+    readonly pieceFolder: RepoPath;
+    readonly module: RepoPath;
+  },
+): VersionOneTeamLayout => ({
+  ...createUnpiecedLayout(request),
   clauses: [
     {
       clause: CONSOLE_CLAUSE,
@@ -322,15 +354,49 @@ const createPiecedLayout = (edition: Edition): VersionOneTeamLayout => ({
           mechanism: "walker",
           settings: { module: "console.ts" },
           checkSettings: {},
-          editions: { declared: [edition], default: edition, latest: edition },
-          folder: repoPathOf("acme/mechanisms/audit/ACME-1"),
-          module: repoPathOf("console.ts"),
-          files: [{ file: repoPathOf("console.ts"), text: "export const check = {};\n" }],
+          editions: {
+            declared: [request.edition],
+            default: request.edition,
+            latest: request.edition,
+          },
+          folder: request.pieceFolder,
+          module: request.module,
+          files: [{ file: request.module, text: "export const check = {};\n" }],
         },
       ],
     },
   ],
 });
+
+const createLayoutInput = ({
+  layout,
+  ...request
+}: Parameters<typeof createUpgradeInput>[0] & {
+  readonly layout: VersionOneTeamLayout;
+}): UpgradeInput => {
+  const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
+  kindOf.mockReturnValueOnce("absent").mockReturnValueOnce("absent").mockReturnValueOnce("absent");
+  const join = vi.fn<PathPort["join"]>();
+  join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
+  join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
+  join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
+  return createUpgradeInput({
+    path: { join, directoryOf: () => "/repo/acme/rules" },
+    ports: {
+      ...PORTS,
+      entryKind: { kindOf },
+      fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
+    },
+    createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
+      { extension: ".md", text: "# Ready\n" },
+      { extension: ".json", text: "{}\n" },
+    ]),
+    versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
+    ...request,
+  });
+};
+
+const OK = { outcome: "ok", value: undefined } as const;
 
 const EMPTY_PROOF: ProofCarriedOver = {
   written: [],
@@ -352,12 +418,16 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
     const git = createListingGit({ tracked: TRACKED });
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
         git,
         runSettingsOf: vi
           .fn<RunSettingsOf>()
@@ -376,6 +446,9 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
     const git = createListingGit({
       tracked: {
         outcome: "failed",
@@ -383,7 +456,14 @@ describe("runUpgrade", () => {
       },
     });
 
-    const upgrade = await runUpgrade(createUpgradeInput({ repoRoot, installRoot, git }));
+    const upgrade = await runUpgrade(
+      createUpgradeInput({
+        repoRoot,
+        installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
+        git,
+      }),
+    );
 
     expect(upgrade).toEqual({
       outcome: "failed",
@@ -398,12 +478,16 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
     const recordsOnDiskOf = vi.fn<RecordsOnDiskOf>();
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
         git: createListingGit({ tracked: TRACKED }),
         catalogues: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
         recordsOnDiskOf,
@@ -421,6 +505,9 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
     const recordsOnDiskOf = vi.fn<RecordsOnDiskOf>().mockReturnValue({
       outcome: "ok",
       value: { files: [], folders: [], root: { kind: "repository" } },
@@ -434,6 +521,7 @@ describe("runUpgrade", () => {
       createUpgradeInput({
         repoRoot,
         installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
         git: createListingGit({ tracked: TRACKED }),
         recordsOnDiskOf,
         versionOneReadOf,
@@ -453,12 +541,16 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
         git: createListingGit({ tracked: TRACKED }),
         versionOneTeamLayoutsOf: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
         proofOf,
@@ -476,15 +568,38 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const team = everyOk({
+      entries: [
+        "acme",
+        "acme/version-two-names.json",
+        "acme/rules/ACME-1/discipline.json",
+        "acme/mechanisms/audit/ACME-1",
+        "console.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(team.outcome === "ok");
+    const [folder, namesFile, versionOneFile, pieceFolder, module] = team.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const piecedLayout = createPiecedLayout(firstEdition.value);
+    const piecedLayout = createPiecedLayout({
+      edition: firstEdition.value,
+      folder,
+      namesFile,
+      versionOneFile,
+      pieceFolder,
+      module,
+    });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
     const upgrade = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
         git: createListingGit({ tracked: TRACKED }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [piecedLayout] }),
         importsRewriterOf: vi
@@ -505,6 +620,20 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const team = everyOk({
+      entries: [
+        "acme",
+        "acme/version-two-names.json",
+        "acme/rules/ACME-1/discipline.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(team.outcome === "ok");
+    const [folder, namesFile, versionOneFile] = team.value;
+    const unpiecedLayout = createUnpiecedLayout({ folder, namesFile, versionOneFile });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
     const importsRewriterOf = vi.fn<UpgradeInput["importsRewriterOf"]>();
 
@@ -512,11 +641,9 @@ describe("runUpgrade", () => {
       createUpgradeInput({
         repoRoot,
         installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
         git: createListingGit({ tracked: TRACKED }),
-        versionOneTeamLayoutsOf: () => ({
-          outcome: "ok",
-          value: [UNPIECED_LAYOUT],
-        }),
+        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [unpiecedLayout] }),
         importsRewriterOf,
         proofOf,
       }),
@@ -530,13 +657,7 @@ describe("runUpgrade", () => {
           kind: "plan-refused",
           refusal: {
             kind: "team-names-missing",
-            missing: [
-              {
-                missing: "clause",
-                clause: CONSOLE_CLAUSE,
-                namesFile: "acme/version-two-names.json",
-              },
-            ],
+            missing: [{ missing: "clause", clause: CONSOLE_CLAUSE, namesFile }],
           },
           unrestored: [],
           removedByVersionOne: [],
@@ -552,12 +673,16 @@ describe("runUpgrade", () => {
       const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
       const [repoRoot, installRoot] = roots.value;
-      const git = createListingGit({
-        tracked: {
-          outcome: "ok",
-          value: [repoPathOf("package.json"), repoPathOf("vendor/x.md")],
-        },
+      const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+      assert(resolved.outcome === "ok");
+      const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+      const tracked = everyOk({
+        entries: ["package.json", "vendor/x.md"] as const,
+        resolve: createRepoPath,
       });
+      assert(tracked.outcome === "ok");
+      const [manifest, vendorNote] = tracked.value;
+      const git = createListingGit({ tracked: { outcome: "ok", value: [manifest, vendorNote] } });
       const read = vi
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({ outcome: "ok", value: '"lint": "cat disciplines.json"' })
@@ -573,6 +698,7 @@ describe("runUpgrade", () => {
         createUpgradeInput({
           repoRoot,
           installRoot,
+          files: { records, settings, projection, vendor, versionOneSettings },
           git,
           command: { ...command, fileText: { ...command.fileText, read } },
           proofOf,
@@ -600,15 +726,18 @@ describe("runUpgrade", () => {
       const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
       const [repoRoot, installRoot] = roots.value;
-      const git = createListingGit({
-        tracked: { outcome: "ok", value: [repoPathOf("package.json")] },
-      });
+      const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+      assert(resolved.outcome === "ok");
+      const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+      const manifest = createRepoPath("package.json");
+      assert(manifest.outcome === "ok");
+      const git = createListingGit({ tracked: { outcome: "ok", value: [manifest.value] } });
       const read = vi.fn<FileTextPort["read"]>();
       const proofOf = vi.fn().mockResolvedValue({
         outcome: "failed",
         error: {
           kind: "unplaceable-path",
-          file: repoPathOf("package.json"),
+          file: manifest.value,
           unrestored: [],
           removedByVersionOne: [],
         },
@@ -619,6 +748,7 @@ describe("runUpgrade", () => {
         createUpgradeInput({
           repoRoot,
           installRoot,
+          files: { records, settings, projection, vendor, versionOneSettings },
           git,
           command: { ...command, fileText: { ...command.fileText, read } },
           proofOf,
@@ -648,8 +778,6 @@ describe("runUpgrade", () => {
       "/repo/hone.config.json",
     ] as const;
 
-    const OK = { outcome: "ok", value: undefined } as const;
-
     const ORACLE_FAILED = {
       outcome: "failed",
       error: {
@@ -660,33 +788,28 @@ describe("runUpgrade", () => {
       },
     } as const;
 
-    it("applies each kind of effect through the ports the upgrade was given", async () => {
+    it("applies the effects that make a directory or a file through the ports the upgrade was given", async () => {
       const roots = everyOk({ entries: EFFECT_ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
       const [repoRoot, installRoot, folder, file] = roots.value;
+      const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+      assert(resolved.outcome === "ok");
+      const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
       const git = createListingGit({ tracked: TRACKED });
       const command = commandOver({ git });
       const write = vi.fn<FileTextPort["write"]>().mockReturnValue(OK);
       const create = vi.fn<DirectoryPort["create"]>().mockReturnValue(OK);
-      const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({ outcome: "ok", value: [] });
       const createNew = vi.fn<FileCreationPort["createNew"]>().mockReturnValue(OK);
-      const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(OK);
-      const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(OK);
       const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(ORACLE_FAILED);
 
       await runUpgrade(
         createUpgradeInput({
           repoRoot,
           installRoot,
+          files: { records, settings, projection, vendor, versionOneSettings },
           git,
           command: { ...command, fileText: { ...command.fileText, write } },
-          ports: {
-            ...PORTS,
-            directory: { list, create },
-            fileCreation: { createNew },
-            fileRemoval: { remove },
-            directoryRemoval: { removeEmpty },
-          },
+          ports: { ...PORTS, directory: { list: vi.fn(), create }, fileCreation: { createNew } },
           proofOf,
         }),
       );
@@ -696,22 +819,52 @@ describe("runUpgrade", () => {
           { kind: "create-directory", path: folder },
           { kind: "create-file", path: file, text: "settings" },
           { kind: "replace-file", path: file, text: "new", original: "old" },
+        ],
+      });
+
+      expect([create.mock.calls, createNew.mock.calls, write.mock.calls]).toEqual([
+        [[{ path: folder }]],
+        [[{ path: file, text: "settings" }]],
+        [[{ path: file, text: "new" }]],
+      ]);
+    });
+
+    it("applies the effects that remove a file or an empty directory through the ports the upgrade was given", async () => {
+      const roots = everyOk({ entries: EFFECT_ROOTS, resolve: createAbsoluteRoot });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot, folder, file] = roots.value;
+      const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+      assert(resolved.outcome === "ok");
+      const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+      const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({ outcome: "ok", value: [] });
+      const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(OK);
+      const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(OK);
+      const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(ORACLE_FAILED);
+
+      await runUpgrade(
+        createUpgradeInput({
+          repoRoot,
+          installRoot,
+          files: { records, settings, projection, vendor, versionOneSettings },
+          git: createListingGit({ tracked: TRACKED }),
+          ports: {
+            ...PORTS,
+            directory: { list, create: vi.fn() },
+            fileRemoval: { remove },
+            directoryRemoval: { removeEmpty },
+          },
+          proofOf,
+        }),
+      );
+      const [[proofRequest]] = proofOf.mock.calls;
+      proofRequest.effects.apply({
+        effects: [
           { kind: "remove-file", path: file },
           { kind: "remove-directory-if-empty", path: folder },
         ],
       });
 
-      expect([
-        create.mock.calls,
-        createNew.mock.calls,
-        write.mock.calls,
-        remove.mock.calls,
-        list.mock.calls,
-        removeEmpty.mock.calls,
-      ]).toEqual([
-        [[{ path: folder }]],
-        [[{ path: file, text: "settings" }]],
-        [[{ path: file, text: "new" }]],
+      expect([remove.mock.calls, list.mock.calls, removeEmpty.mock.calls]).toEqual([
         [[{ path: file }]],
         [[{ path: folder }]],
         [[{ path: folder }]],
@@ -722,6 +875,9 @@ describe("runUpgrade", () => {
       const roots = everyOk({ entries: EFFECT_ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
       const [repoRoot, installRoot, folder, file] = roots.value;
+      const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+      assert(resolved.outcome === "ok");
+      const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
       const git = createListingGit({ tracked: TRACKED });
       const command = commandOver({ git });
       const write = vi.fn<FileTextPort["write"]>().mockReturnValue(OK);
@@ -733,6 +889,7 @@ describe("runUpgrade", () => {
         createUpgradeInput({
           repoRoot,
           installRoot,
+          files: { records, settings, projection, vendor, versionOneSettings },
           git,
           command: { ...command, fileText: { ...command.fileText, write } },
           ports: { ...PORTS, fileRemoval: { remove }, directoryRemoval: { removeEmpty } },
@@ -762,30 +919,26 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const git = createListingGit({ tracked: TRACKED });
-    const command = commandOver({ git });
-    const projection = createAbsoluteRoot("/repo/disciplines.eslint.mjs");
-    assert(projection.outcome === "ok");
-    const write = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
+    const projected = createAbsoluteRoot("/repo/disciplines.eslint.mjs");
+    assert(projected.outcome === "ok");
+    const write = vi.fn<FileTextPort["write"]>().mockReturnValue(OK);
     const versionOneProjectionOf = vi
       .fn<UpgradePorts["versionOneProjectionOf"]>()
       .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "unplaceable-path",
-        file: repoPathOf("a"),
-        unrestored: [],
-        removedByVersionOne: [],
-      },
+      error: { kind: "unplaceable-path", file: settings, unrestored: [], removedByVersionOne: [] },
     });
     await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
-        git,
+        files: { records, settings, projection, vendor, versionOneSettings },
+        git: command.git,
         command: {
           ...command,
           fileText: { read: vi.fn(), exists: () => "absent", write },
@@ -794,51 +947,46 @@ describe("runUpgrade", () => {
           }),
         },
         ports: { ...PORTS, versionOneProjectionOf, loadFailureDetail: () => "selection is absent" },
-        recordsOnDiskOf: vi.fn<RecordsOnDiskOf>().mockReturnValue(RECORDS_ON_DISK),
-        versionOneReadOf: vi
-          .fn<VersionOneReadOf>()
-          .mockReturnValue(VERSION_ONE_READ_EXCLUDING_VENDOR),
         proofOf,
       }),
     );
     const [[platform]] = versionOneProjectionOf.mock.calls;
     const [[proofRequest]] = proofOf.mock.calls;
 
-    platform.fileText.write({ path: projection.value, text: "projected" });
+    platform.fileText.write({ path: projected.value, text: "projected" });
     const reading = await proofRequest.versionOneProjectionsOf();
 
     expect(reading).toEqual({
-      written: [{ kind: "file-created", path: projection.value }],
+      written: [{ kind: "file-created", path: projected.value }],
       removed: [],
       outcome: {
         outcome: "failed",
         error: { kind: "project-failed", detail: "selection is absent" },
       },
     });
-    expect(write.mock.calls).toEqual([[{ path: projection.value, text: "projected" }]]);
+    expect(write.mock.calls).toEqual([[{ path: projected.value, text: "projected" }]]);
   });
 
   it("hands the proof a mapping of version 1 projection imports that names version 1's load failure", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
     const git = createListingGit({ tracked: TRACKED });
     const command = commandOver({ git });
     const mapImportsToVersionTwo = vi.fn();
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "unplaceable-path",
-        file: repoPathOf("a"),
-        unrestored: [],
-        removedByVersionOne: [],
-      },
+      error: { kind: "unplaceable-path", file: settings, unrestored: [], removedByVersionOne: [] },
     });
 
     await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
         git,
         command: {
           ...command,
@@ -854,16 +1002,13 @@ describe("runUpgrade", () => {
           loadFailureDetail: () => "selection is absent",
         },
         recordsOnDiskOf: vi.fn<RecordsOnDiskOf>().mockReturnValue(RECORDS_ON_DISK),
-        versionOneReadOf: vi
-          .fn<VersionOneReadOf>()
-          .mockReturnValue(VERSION_ONE_READ_EXCLUDING_VENDOR),
         proofOf,
       }),
     );
     const [[proofRequest]] = proofOf.mock.calls;
 
     const mapped = await proofRequest.mapVersionOneImports({
-      file: repoPathOf("disciplines.eslint.mjs"),
+      file: projection,
       text: "export default [];\n",
     });
 
@@ -875,34 +1020,31 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const team = everyOk({
+      entries: [
+        "acme",
+        "acme/version-two-names.json",
+        "acme/rules/ACME-1/discipline.json",
+        "hone.eslint.d.mts",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(team.outcome === "ok");
+    const [folder, namesFile, versionOneFile, written] = team.value;
+    const layout = createTeamLayout({ folder, namesFile, versionOneFile });
     const proofRunsOf = vi.fn<ProofRunsOf>();
     const foundTreeReach = vi
       .fn<UpgradeInput["foundTreeReach"]>()
       .mockReturnValue(CONFIG_ABSENT_REACH);
-    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
-    kindOf
-      .mockReturnValueOnce("absent")
-      .mockReturnValueOnce("absent")
-      .mockReturnValueOnce("absent");
-    const join = vi.fn<PathPort["join"]>();
-    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
-    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
-    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
-    const input = createUpgradeInput({
+    const input = createLayoutInput({
       repoRoot,
       installRoot,
+      files: { records, settings, projection, vendor, versionOneSettings },
       git: createListingGit({ tracked: TRACKED }),
-      path: { join, directoryOf: () => "/repo/acme/rules" },
-      ports: {
-        ...PORTS,
-        entryKind: { kindOf },
-        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
-      },
-      createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
-        { extension: ".md", text: "# Ready\n" },
-        { extension: ".json", text: "{}\n" },
-      ]),
-      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      layout,
       proofRunsOf,
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
       foundTreeReach,
@@ -911,7 +1053,7 @@ describe("runUpgrade", () => {
     await runUpgrade(input);
     const [[sources]] = proofRunsOf.mock.calls;
 
-    const run = await sources.versionTwo({ written: [repoPathOf("hone.eslint.d.mts")] });
+    const run = await sources.versionTwo({ written: [written] });
 
     expect(run).toEqual({
       outcome: "failed",
@@ -923,32 +1065,28 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const team = everyOk({
+      entries: [
+        "acme",
+        "acme/version-two-names.json",
+        "acme/rules/ACME-1/discipline.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(team.outcome === "ok");
+    const [folder, namesFile, versionOneFile] = team.value;
+    const layout = createTeamLayout({ folder, namesFile, versionOneFile });
     const proofRunsOf = vi.fn<ProofRunsOf>();
     const foundTreeReach = vi.fn<UpgradeInput["foundTreeReach"]>();
-    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
-    kindOf
-      .mockReturnValueOnce("absent")
-      .mockReturnValueOnce("absent")
-      .mockReturnValueOnce("absent");
-    const join = vi.fn<PathPort["join"]>();
-    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
-    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
-    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
-    const input = createUpgradeInput({
+    const input = createLayoutInput({
       repoRoot,
       installRoot,
+      files: { records, settings, projection, vendor, versionOneSettings },
       git: createListingGit({ tracked: TRACKED }),
-      path: { join, directoryOf: () => "/repo/acme/rules" },
-      ports: {
-        ...PORTS,
-        entryKind: { kindOf },
-        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
-      },
-      createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
-        { extension: ".md", text: "# Ready\n" },
-        { extension: ".json", text: "{}\n" },
-      ]),
-      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      layout,
       proofRunsOf,
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
       foundTreeReach,
@@ -965,34 +1103,31 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const team = everyOk({
+      entries: [
+        "acme",
+        "acme/version-two-names.json",
+        "acme/rules/ACME-1/discipline.json",
+        "hone.eslint.d.mts",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(team.outcome === "ok");
+    const [folder, namesFile, versionOneFile, written] = team.value;
+    const layout = createTeamLayout({ folder, namesFile, versionOneFile });
     const proofRunsOf = vi.fn<ProofRunsOf>();
     const foundTreeReach = vi
       .fn<UpgradeInput["foundTreeReach"]>()
       .mockReturnValue(CONFIG_ABSENT_REACH);
-    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
-    kindOf
-      .mockReturnValueOnce("absent")
-      .mockReturnValueOnce("absent")
-      .mockReturnValueOnce("absent");
-    const join = vi.fn<PathPort["join"]>();
-    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
-    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
-    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
-    const input = createUpgradeInput({
+    const input = createLayoutInput({
       repoRoot,
       installRoot,
+      files: { records, settings, projection, vendor, versionOneSettings },
       git: createListingGit({ tracked: TRACKED }),
-      path: { join, directoryOf: () => "/repo/acme/rules" },
-      ports: {
-        ...PORTS,
-        entryKind: { kindOf },
-        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
-      },
-      createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
-        { extension: ".md", text: "# Ready\n" },
-        { extension: ".json", text: "{}\n" },
-      ]),
-      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      layout,
       proofRunsOf,
       proofOf: async () => ({ outcome: "ok", value: EMPTY_PROOF }),
       foundTreeReach,
@@ -1001,7 +1136,7 @@ describe("runUpgrade", () => {
     await runUpgrade(input);
     const [[sources]] = proofRunsOf.mock.calls;
 
-    await sources.versionTwo({ written: [repoPathOf("hone.eslint.d.mts")] });
+    await sources.versionTwo({ written: [written] });
 
     expect(foundTreeReach.mock.calls).toEqual([
       [
@@ -1022,8 +1157,18 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const recordsFolder = createRepoPath("config/records");
-    assert(recordsFolder.outcome === "ok");
+    const resolved = everyOk({
+      entries: [
+        "config/records",
+        "hone.config.json",
+        "disciplines.eslint.mjs",
+        "vendor",
+        "disciplines.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
     const proofOf = vi
       .fn<UpgradeInput["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
@@ -1032,9 +1177,9 @@ describe("runUpgrade", () => {
       createUpgradeInput({
         repoRoot,
         installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
         git: createListingGit({ tracked: TRACKED }),
         proofOf,
-        recordsFolder: recordsFolder.value,
       }),
     );
 
@@ -1047,36 +1192,33 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const team = everyOk({
+      entries: [
+        "acme",
+        "acme/version-two-names.json",
+        "acme/rules/ACME-1/discipline.json",
+        "hone.eslint.d.mts",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(team.outcome === "ok");
+    const [folder, namesFile, versionOneFile, written] = team.value;
+    const layout = createTeamLayout({ folder, namesFile, versionOneFile });
     const proofOf = vi
       .fn<UpgradeInput["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
     const foundTreeReach = vi
       .fn<UpgradeInput["foundTreeReach"]>()
       .mockReturnValue(CONFIG_ABSENT_REACH);
-    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
-    kindOf
-      .mockReturnValueOnce("absent")
-      .mockReturnValueOnce("absent")
-      .mockReturnValueOnce("absent");
-    const join = vi.fn<PathPort["join"]>();
-    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
-    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
-    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
-    const input = createUpgradeInput({
+    const input = createLayoutInput({
       repoRoot,
       installRoot,
+      files: { records, settings, projection, vendor, versionOneSettings },
       git: createListingGit({ tracked: TRACKED }),
-      path: { join, directoryOf: () => "/repo/acme/rules" },
-      ports: {
-        ...PORTS,
-        entryKind: { kindOf },
-        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
-      },
-      createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
-        { extension: ".md", text: "# Ready\n" },
-        { extension: ".json", text: "{}\n" },
-      ]),
-      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      layout,
       proofOf,
       foundTreeReach,
     });
@@ -1084,9 +1226,7 @@ describe("runUpgrade", () => {
     await runUpgrade(input);
     const [[proof]] = proofOf.mock.calls;
 
-    const projected = await proof.recordCommands.project({
-      written: [repoPathOf("hone.eslint.d.mts")],
-    });
+    const projected = await proof.recordCommands.project({ written: [written] });
 
     expect(projected).toEqual({
       outcome: "failed",
@@ -1101,36 +1241,32 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const proofOf = vi
-      .fn<UpgradeInput["proofOf"]>()
-      .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const team = everyOk({
+      entries: [
+        "acme",
+        "acme/version-two-names.json",
+        "acme/rules/ACME-1/discipline.json",
+        "hone.eslint.d.mts",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(team.outcome === "ok");
+    const [folder, namesFile, versionOneFile, written] = team.value;
+    const layout = createTeamLayout({ folder, namesFile, versionOneFile });
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>();
+    proofOf.mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
     const foundTreeReach = vi
       .fn<UpgradeInput["foundTreeReach"]>()
       .mockReturnValue(CONFIG_ABSENT_REACH);
-    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory");
-    kindOf
-      .mockReturnValueOnce("absent")
-      .mockReturnValueOnce("absent")
-      .mockReturnValueOnce("absent");
-    const join = vi.fn<PathPort["join"]>();
-    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.md");
-    join.mockReturnValueOnce("/repo/acme/rules/principles/repository-ready.json");
-    join.mockReturnValueOnce("/repo/acme/rules/version-one-names.json");
-    const input = createUpgradeInput({
+    const input = createLayoutInput({
       repoRoot,
       installRoot,
+      files: { records, settings, projection, vendor, versionOneSettings },
       git: createListingGit({ tracked: TRACKED }),
-      path: { join, directoryOf: () => "/repo/acme/rules" },
-      ports: {
-        ...PORTS,
-        entryKind: { kindOf },
-        fileCreation: { createNew: () => ({ outcome: "ok", value: undefined }) },
-      },
-      createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>().mockReturnValue([
-        { extension: ".md", text: "# Ready\n" },
-        { extension: ".json", text: "{}\n" },
-      ]),
-      versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [TEAM_LAYOUT] }),
+      layout,
       proofOf,
       foundTreeReach,
     });
@@ -1138,7 +1274,7 @@ describe("runUpgrade", () => {
     await runUpgrade(input);
     const [[proof]] = proofOf.mock.calls;
 
-    await proof.recordCommands.project({ written: [repoPathOf("hone.eslint.d.mts")] });
+    await proof.recordCommands.project({ written: [written] });
 
     expect(foundTreeReach.mock.calls).toEqual([
       [
@@ -1159,45 +1295,64 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const settingsFile = createRepoPath("config/hone.config.json");
-    assert(settingsFile.outcome === "ok");
-    const projectionFile = createRepoPath("packages/a/disciplines.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
+    const resolved = everyOk({
+      entries: [
+        "hone-records",
+        "config/hone.config.json",
+        "packages/a/disciplines.eslint.mjs",
+        "vendor",
+        "disciplines.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
     const proofOf = vi
       .fn<UpgradeInput["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
     const input = createUpgradeInput({
       repoRoot,
       installRoot,
+      files: { records, settings, projection, vendor, versionOneSettings },
       git: createListingGit({ tracked: TRACKED }),
-      settingsFile: settingsFile.value,
-      versionOneProjectionFile: projectionFile.value,
       proofOf,
     });
 
     await runUpgrade(input);
     const [[proof]] = proofOf.mock.calls;
 
-    expect(proof.settingsFile).toBe(settingsFile.value);
+    expect(proof.settingsFile).toBe(settings);
   });
 
   it("writes the settings edit prune-debt makes to the settings file it was given, apart from the version 1 projection file", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const settingsFile = createRepoPath("config/hone.config.json");
-    assert(settingsFile.outcome === "ok");
+    const resolved = everyOk({
+      entries: [
+        "hone-records",
+        "config/hone.config.json",
+        "disciplines.eslint.mjs",
+        "vendor",
+        "disciplines.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
     const proofOf = vi
       .fn<UpgradeInput["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
     const input = createUpgradeInput({
       repoRoot,
       installRoot,
+      files: { records, settings, projection, vendor, versionOneSettings },
       git: createListingGit({ tracked: TRACKED }),
-      settingsFile: settingsFile.value,
       settingsText: { read: () => ({ outcome: "ok", value: "{}" }), write: vi.fn() },
       excludeEntriesEditor: { remove: () => '{ "exclude": [] }' },
-      foundTreeReach: () => UNMATCHED_EXCLUDE_REACH,
+      foundTreeReach: () => createUnmatchedExcludeReach(dist.value),
       proofOf,
     });
 
@@ -1216,6 +1371,11 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
     const proofOf = vi
       .fn<UpgradeInput["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: EMPTY_PROOF });
@@ -1223,13 +1383,14 @@ describe("runUpgrade", () => {
     const input = createUpgradeInput({
       repoRoot,
       installRoot,
+      files: { records, settings, projection, vendor, versionOneSettings },
       git: createListingGit({ tracked: TRACKED }),
       settingsText: {
         read: () => ({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
         write: vi.fn(),
       },
       excludeEntriesEditor: { remove },
-      foundTreeReach: () => UNMATCHED_EXCLUDE_REACH,
+      foundTreeReach: () => createUnmatchedExcludeReach(dist.value),
       proofOf,
     });
 
@@ -1239,7 +1400,7 @@ describe("runUpgrade", () => {
     await proof.recordCommands.pruneDebt({ written: [] });
 
     expect(remove.mock.calls).toEqual([
-      [{ text: '{ "exclude": ["dist"] }', entries: [repoPathOf("dist")] }],
+      [{ text: '{ "exclude": ["dist"] }', entries: [dist.value] }],
     ]);
   });
 
@@ -1247,19 +1408,27 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const settingsFile = createRepoPath("config/hone.config.json");
-    assert(settingsFile.outcome === "ok");
-    const projectionFile = createRepoPath("packages/a/disciplines.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    assert(VERSION_ONE_READ_EXCLUDING_VENDOR.outcome === "ok");
+    const resolved = everyOk({
+      entries: [
+        "hone-records",
+        "config/hone.config.json",
+        "packages/a/disciplines.eslint.mjs",
+        "vendor",
+        "disciplines.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const read = createVersionOneRead({ vendor, settings: versionOneSettings });
+    assert(read.outcome === "ok");
     const git = createListingGit({ tracked: TRACKED });
     const command = commandOver({ git });
     const input = createUpgradeInput({
       repoRoot,
       installRoot,
+      files: { records, settings, projection, vendor, versionOneSettings },
       git,
-      settingsFile: settingsFile.value,
-      versionOneProjectionFile: projectionFile.value,
     });
 
     const beforeInput = createUpgradeBeforeInput({
@@ -1275,13 +1444,13 @@ describe("runUpgrade", () => {
           selectionRepository: { read: vi.fn() },
           exceptionRepository: { read: vi.fn() },
         },
-        read: VERSION_ONE_READ_EXCLUDING_VENDOR.value,
+        read: read.value,
         catalogues: [],
         trackedPaths: [],
       },
     });
 
-    expect(beforeInput.projectionFile).toBe(projectionFile.value);
+    expect(beforeInput.projectionFile).toBe(projection);
   });
 });
 
@@ -1354,13 +1523,21 @@ const DRAFT_TEAM_CLAUSE: VersionOneTeamClause = {
   pieces: [],
 };
 
-const NAMES_LAYOUT = {
+const createNamedLayout = (request: {
+  readonly folder: RepoPath;
+  readonly namesFile: RepoPath;
+  readonly check: CheckNames;
+}): VersionOneTeamLayout => ({
   ruleSet: { name: ruleSetNameOf("acme") },
-  location: { location: "folder", path: repoPathOf("acme") },
-  namesFile: repoPathOf("acme/version-two-names.json"),
+  location: { location: "folder", path: request.folder },
+  namesFile: request.namesFile,
   definitions: [],
   versionOneFiles: [],
-} satisfies Omit<VersionOneTeamLayout, "clauses">;
+  clauses: [
+    { ...CONSOLE_TEAM_CLAUSE, naming: { ...CONSOLE_NAMING, check: request.check } },
+    DRAFT_TEAM_CLAUSE,
+  ],
+});
 
 describe("what the upgrade takes from Hone's own catalogue", () => {
   it.each<{
@@ -1378,6 +1555,9 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
       const [repoRoot, installRoot] = roots.value;
+      const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+      assert(resolved.outcome === "ok");
+      const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
       const versionOneTeamLayoutsOf = vi
         .fn<UpgradeInput["versionOneTeamLayoutsOf"]>()
         .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT });
@@ -1400,9 +1580,10 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
         createUpgradeInput({
           repoRoot,
           installRoot,
+          files: { records, settings, projection, vendor, versionOneSettings },
           git: createListingGit({ tracked: TRACKED }),
           catalogues: () => ({ outcome: "ok", value: [catalogue] }),
-          versionOneTeamLayoutsOf,
+            versionOneTeamLayoutsOf,
         }),
       );
 
@@ -1411,7 +1592,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
           version: 1,
           ruleSets: [],
           clauses: [],
-          exclude: [repoPathOf("vendor")],
+          exclude: ["vendor"],
           eslintConfigRoots: [],
           fileExceptionWhyChains: "required",
           reportOutput: "full",
@@ -1432,41 +1613,36 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const team = everyOk({
+      entries: ["acme", "acme/version-two-names.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(team.outcome === "ok");
+    const [folder, namesFile] = team.value;
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
     assert(consoleCalls.outcome === "ok");
     const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
     const missing: readonly TeamNameMissing[] = [
-      {
-        missing: "own-check-name",
-        clause: CONSOLE_CLAUSE,
-        check: consoleCheck,
-        namesFile: repoPathOf("acme/version-two-names.json"),
-      },
+      { missing: "own-check-name", clause: CONSOLE_CLAUSE, check: consoleCheck, namesFile },
       {
         missing: "clause",
         clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
-        namesFile: repoPathOf("acme/version-two-names.json"),
+        namesFile,
       },
-      {
-        missing: "definition",
-        definition: { kind: "symptom", name: "direct-console" },
-        namesFile: repoPathOf("acme/version-two-names.json"),
-      },
+      { missing: "definition", definition: { kind: "symptom", name: "direct-console" }, namesFile },
     ];
-    const layout: VersionOneTeamLayout = {
-      ...NAMES_LAYOUT,
-      clauses: [
-        { ...CONSOLE_TEAM_CLAUSE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
-        DRAFT_TEAM_CLAUSE,
-      ],
-    };
+    const layout = createNamedLayout({ folder, namesFile, check: consoleCheck });
 
     const upgraded = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
         git: createListingGit({ tracked: TRACKED }),
         catalogues: () => ({ outcome: "ok", value: [HONE_CHECK_CATALOGUE] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
@@ -1491,6 +1667,15 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const resolved = everyOk({ entries: UPGRADE_FILES, resolve: createRepoPath });
+    assert(resolved.outcome === "ok");
+    const [records, settings, projection, vendor, versionOneSettings] = resolved.value;
+    const team = everyOk({
+      entries: ["acme", "acme/version-two-names.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(team.outcome === "ok");
+    const [folder, namesFile] = team.value;
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
@@ -1500,26 +1685,17 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       {
         missing: "clause",
         clause: { ...CONSOLE_CLAUSE, clause: clauseIdOf("draft-calls") },
-        namesFile: repoPathOf("acme/version-two-names.json"),
+        namesFile,
       },
-      {
-        missing: "definition",
-        definition: { kind: "symptom", name: "direct-console" },
-        namesFile: repoPathOf("acme/version-two-names.json"),
-      },
+      { missing: "definition", definition: { kind: "symptom", name: "direct-console" }, namesFile },
     ];
-    const layout: VersionOneTeamLayout = {
-      ...NAMES_LAYOUT,
-      clauses: [
-        { ...CONSOLE_TEAM_CLAUSE, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
-        DRAFT_TEAM_CLAUSE,
-      ],
-    };
+    const layout = createNamedLayout({ folder, namesFile, check: consoleCheck });
 
     const upgraded = await runUpgrade(
       createUpgradeInput({
         repoRoot,
         installRoot,
+        files: { records, settings, projection, vendor, versionOneSettings },
         git: createListingGit({ tracked: TRACKED }),
         catalogues: () => ({ outcome: "ok", value: [TEAM_CHECK_CATALOGUE] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),

@@ -2,7 +2,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
@@ -18,14 +19,25 @@ const WRITTEN = "/repo/acme/rules/principles/acme.md";
 
 const PRINCIPLES_FOLDER = "/repo/acme/rules/principles";
 
-const PLAN = {
-  files: [{ file: repoPathOf("acme/rules/principles/acme.md"), text: "# acme\n" }],
-  removed: [repoPathOf("acme/rules/ACME-1/discipline.json")],
-  folders: [repoPathOf("acme/rules/ACME-1")],
-};
+const LAYOUT_FILE = "acme/rules/principles/acme.md";
 
-const CARRIED: ProofCarriedOver = {
-  written: [repoPathOf("hone.config.json")],
+const REMOVED_FILE = "acme/rules/ACME-1/discipline.json";
+
+const LAYOUT_FOLDER = "acme/rules/ACME-1";
+
+const CONFIG_FILE = "hone.config.json";
+
+const createPlan = (request: {
+  readonly file: RepoPath;
+  readonly removed: RepoPath;
+  readonly folder: RepoPath;
+}): TeamLayoutProofRequest["plan"] => ({
+  files: [{ file: request.file, text: "# acme\n" }],
+  removed: [request.removed],
+  folders: [request.folder],
+});
+
+const CARRIED = {
   replaced: [],
   removed: { files: [], folders: [] },
   records: [],
@@ -37,7 +49,7 @@ const CARRIED: ProofCarriedOver = {
     recountedDebt: [],
     projected: [],
   },
-};
+} satisfies Omit<ProofCarriedOver, "written">;
 
 const CATALOGUES: readonly RuleSetCatalogue[] = [];
 
@@ -57,11 +69,18 @@ describe("provenWithTeamLayout", () => {
     });
     assert(roots.outcome === "ok");
     const [repo, written, principlesFolder] = roots.value;
+    const paths = everyOk({
+      entries: [LAYOUT_FILE, REMOVED_FILE, LAYOUT_FOLDER, CONFIG_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, removed, folder, config] = paths.value;
+    const carried = { ...CARRIED, written: [config] };
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(createLayoutCreated(written));
     const undo = vi.fn<ProofEffects["undo"]>();
     const proofOf = vi
       .fn<TeamLayoutProofRequest["proofOf"]>()
-      .mockResolvedValue({ outcome: "ok", value: CARRIED });
+      .mockResolvedValue({ outcome: "ok", value: carried });
 
     const proven = await provenWithTeamLayout({
       queries: {
@@ -83,15 +102,62 @@ describe("provenWithTeamLayout", () => {
       },
       effects: { apply, undo },
       repoRoot: repo,
-      plan: PLAN,
+      plan: createPlan({ file, removed, folder }),
       cataloguesAfterWriting: () => ({ outcome: "ok", value: CATALOGUES }),
       proofOf,
     });
 
     expect(proven).toEqual({
       outcome: "ok",
-      value: { ...CARRIED, written: ["acme/rules/principles/acme.md", "hone.config.json"] },
+      value: { ...CARRIED, written: [LAYOUT_FILE, CONFIG_FILE] },
     });
+  });
+
+  it("writes the layout files in one apply and proves over the catalogues read after writing them, undoing nothing", async () => {
+    const roots = everyOk({
+      entries: [REPO, WRITTEN, PRINCIPLES_FOLDER] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, written, principlesFolder] = roots.value;
+    const paths = everyOk({
+      entries: [LAYOUT_FILE, REMOVED_FILE, LAYOUT_FOLDER, CONFIG_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, removed, folder, config] = paths.value;
+    const carried = { ...CARRIED, written: [config] };
+    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(createLayoutCreated(written));
+    const undo = vi.fn<ProofEffects["undo"]>();
+    const proofOf = vi
+      .fn<TeamLayoutProofRequest["proofOf"]>()
+      .mockResolvedValue({ outcome: "ok", value: carried });
+
+    const proven = await provenWithTeamLayout({
+      queries: {
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>(),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
+        entryKind: {
+          kindOf: vi
+            .fn<EntryKindPort["kindOf"]>()
+            .mockReturnValueOnce("absent")
+            .mockReturnValueOnce("directory"),
+        },
+        path: {
+          join: vi.fn<PathPort["join"]>().mockReturnValueOnce(written),
+          relative: vi.fn<PathPort["relative"]>(),
+          directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(principlesFolder),
+        },
+      },
+      effects: { apply, undo },
+      repoRoot: repo,
+      plan: createPlan({ file, removed, folder }),
+      cataloguesAfterWriting: () => ({ outcome: "ok", value: CATALOGUES }),
+      proofOf,
+    });
+
     expect([apply.mock.calls, proofOf.mock.calls]).toEqual([
       [[{ effects: [{ kind: "create-file", path: written, text: "# acme\n" }] }]],
       [[CATALOGUES]],
@@ -106,6 +172,12 @@ describe("provenWithTeamLayout", () => {
     });
     assert(roots.outcome === "ok");
     const [repo, written, principlesFolder] = roots.value;
+    const paths = everyOk({
+      entries: [LAYOUT_FILE, REMOVED_FILE, LAYOUT_FOLDER] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, removed, folder] = paths.value;
     const undo = vi
       .fn<ProofEffects["undo"]>()
       .mockReturnValueOnce([{ written: "file-created", path: written, detail: "EBUSY" }]);
@@ -134,7 +206,7 @@ describe("provenWithTeamLayout", () => {
         undo,
       },
       repoRoot: repo,
-      plan: PLAN,
+      plan: createPlan({ file, removed, folder }),
       cataloguesAfterWriting: () => ({
         outcome: "failed",
         error: { kind: "rule-set-not-upgraded", path: "/repo/acme" },
@@ -168,6 +240,12 @@ describe("provenWithTeamLayout", () => {
     assert(roots.outcome === "ok");
     const [repo, written, principlesFolder] = roots.value;
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
+    const paths = everyOk({
+      entries: [LAYOUT_FILE, REMOVED_FILE, LAYOUT_FOLDER, CONFIG_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, removed, folder, config] = paths.value;
 
     const proven = await provenWithTeamLayout({
       queries: {
@@ -192,13 +270,13 @@ describe("provenWithTeamLayout", () => {
         undo,
       },
       repoRoot: repo,
-      plan: PLAN,
+      plan: createPlan({ file, removed, folder }),
       cataloguesAfterWriting: () => ({ outcome: "ok", value: CATALOGUES }),
       proofOf: vi.fn<TeamLayoutProofRequest["proofOf"]>().mockResolvedValue({
         outcome: "failed",
         error: {
           kind: "unplaceable-path",
-          file: repoPathOf("hone.config.json"),
+          file: config,
           unrestored: [],
           removedByVersionOne: [],
         },
@@ -211,7 +289,7 @@ describe("provenWithTeamLayout", () => {
         stopped: "refused",
         failure: {
           kind: "unplaceable-path",
-          file: repoPathOf("hone.config.json"),
+          file: CONFIG_FILE,
           unrestored: [],
           removedByVersionOne: [],
         },
@@ -224,6 +302,12 @@ describe("provenWithTeamLayout", () => {
     const roots = everyOk({ entries: [REPO, WRITTEN] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, written] = roots.value;
+    const paths = everyOk({
+      entries: [LAYOUT_FILE, REMOVED_FILE, LAYOUT_FOLDER] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, removed, folder] = paths.value;
     const apply = vi.fn<ProofEffects["apply"]>();
     const proofOf = vi.fn<TeamLayoutProofRequest["proofOf"]>();
 
@@ -242,7 +326,7 @@ describe("provenWithTeamLayout", () => {
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       repoRoot: repo,
-      plan: PLAN,
+      plan: createPlan({ file, removed, folder }),
       cataloguesAfterWriting: () => ({ outcome: "ok", value: CATALOGUES }),
       proofOf,
     });

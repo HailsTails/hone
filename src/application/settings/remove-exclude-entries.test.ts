@@ -1,12 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ExcludeEntriesEditor } from "../ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../ports/settings/settings-text.ts";
 import { removeExcludeEntries } from "./remove-exclude-entries.ts";
 
 describe("removeExcludeEntries", () => {
   it("writes the settings text with the entries removed and gives the entries back", () => {
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
     const settingsText: SettingsText = {
       read: vi
         .fn<SettingsText["read"]>()
@@ -17,13 +19,15 @@ describe("removeExcludeEntries", () => {
       remove: vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
     };
 
-    const removed = removeExcludeEntries({ settingsText, editor, entries: [repoPathOf("dist")] });
+    const removed = removeExcludeEntries({ settingsText, editor, entries: [dist.value] });
 
-    expect(removed).toEqual({ outcome: "ok", value: [repoPathOf("dist")] });
-    expect(vi.mocked(editor.remove).mock.calls).toEqual([
-      [{ text: '{ "exclude": ["dist"] }', entries: [repoPathOf("dist")] }],
+    expect(removed).toEqual({ outcome: "ok", value: ["dist"] });
+    const removeCalls = vi.mocked(editor.remove).mock.calls;
+    const writeCalls = vi.mocked(settingsText.write).mock.calls;
+    expect(removeCalls).toEqual([
+      [{ text: '{ "exclude": ["dist"] }', entries: ["dist"] }],
     ]);
-    expect(vi.mocked(settingsText.write).mock.calls).toEqual([[{ text: '{ "exclude": [] }' }]]);
+    expect(writeCalls).toEqual([[{ text: '{ "exclude": [] }' }]]);
   });
 
   it("neither reads nor writes the settings when there is nothing to remove", () => {
@@ -41,6 +45,8 @@ describe("removeExcludeEntries", () => {
   });
 
   it("gives the read failure and writes nothing when the settings cannot be read", () => {
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
     const settingsText: SettingsText = {
       read: vi.fn<SettingsText["read"]>().mockReturnValue({
         outcome: "failed",
@@ -50,7 +56,7 @@ describe("removeExcludeEntries", () => {
     };
     const editor: ExcludeEntriesEditor = { remove: vi.fn<ExcludeEntriesEditor["remove"]>() };
 
-    const removed = removeExcludeEntries({ settingsText, editor, entries: [repoPathOf("dist")] });
+    const removed = removeExcludeEntries({ settingsText, editor, entries: [dist.value] });
 
     expect(removed).toEqual({
       outcome: "failed",
@@ -60,6 +66,8 @@ describe("removeExcludeEntries", () => {
   });
 
   it("gives the write failure when the settings cannot be written", () => {
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
     const settingsText: SettingsText = {
       read: vi
         .fn<SettingsText["read"]>()
@@ -73,7 +81,7 @@ describe("removeExcludeEntries", () => {
       remove: vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
     };
 
-    const removed = removeExcludeEntries({ settingsText, editor, entries: [repoPathOf("dist")] });
+    const removed = removeExcludeEntries({ settingsText, editor, entries: [dist.value] });
 
     expect(removed).toEqual({
       outcome: "failed",

@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PlacedEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ExceptionRepository } from "../../ports/records/exception-repository.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import { foundTreeExceptionsOf } from "./found-tree-exceptions.ts";
@@ -14,10 +15,10 @@ const ENTRY: PlacedEntry["entry"] = {
   reason: "legacy loop",
 };
 
-const PLACED: PlacedEntry = {
-  place: { layout: "single-file", file: repoPathOf("discipline-exceptions.json"), index: 0 },
+const createPlaced = (file: RepoPath): PlacedEntry => ({
+  place: { layout: "single-file", file, index: 0 },
   entry: ENTRY,
-};
+});
 
 const loadFailureDetail: LoadFailureDetail = () =>
   "file-unreadable discipline-exceptions.json EACCES";
@@ -33,7 +34,10 @@ const createReadingRepository = (request: {
 
 describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade found", () => {
   it("gives the entries of the working tree as the entries at the base", () => {
-    const repository = createReadingRepository({ read: { outcome: "ok", value: [PLACED] } });
+    const file = createRepoPath("discipline-exceptions.json");
+    assert(file.outcome === "ok");
+    const placed = createPlaced(file.value);
+    const repository = createReadingRepository({ read: { outcome: "ok", value: [placed] } });
 
     const atBase = foundTreeExceptionsOf({ repository, loadFailureDetail }).readAt();
 
@@ -61,13 +65,16 @@ describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade f
   });
 
   it("reads the working tree's own entries as they are", () => {
-    const repository = createReadingRepository({ read: { outcome: "ok", value: [PLACED] } });
+    const file = createRepoPath("discipline-exceptions.json");
+    assert(file.outcome === "ok");
+    const placed = createPlaced(file.value);
+    const repository = createReadingRepository({ read: { outcome: "ok", value: [placed] } });
 
     const exceptions = foundTreeExceptionsOf({ repository, loadFailureDetail }).read();
 
     expect(exceptions).toEqual({
       outcome: "ok",
-      value: [PLACED],
+      value: [placed],
     });
   });
 });

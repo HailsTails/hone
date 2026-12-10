@@ -8,7 +8,7 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
@@ -116,7 +116,7 @@ const CATALOGUE_HELD = {
 
 const PROJECTION = {
   settingsFile: "disciplines.json",
-  projectionFile: repoPathOf("disciplines.eslint.mjs"),
+  projectionFile: "disciplines.eslint.mjs",
   packageFiles: [],
   rules: new Map(),
 };
@@ -326,8 +326,12 @@ describe("createNamedVersionOneEnginePass", () => {
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
     const loopBinding: CheckBinding = { ...LOOP_BINDING, edition: firstEdition.value };
-    const declaration = repoPathOf("hone.eslint.d.mts");
-    const source = repoPathOf("src/a.ts");
+    const paths = everyOk({
+      entries: ["hone.eslint.d.mts", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [declaration, source] = paths.value;
     const run = vi
       .fn<LoadedEngine["run"]>()
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
