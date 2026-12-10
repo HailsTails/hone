@@ -5,7 +5,7 @@ import { createCommit } from "../../repository/commit.ts";
 import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
@@ -804,9 +804,12 @@ it("compares a selection from a team rule set like Hone's own", () => {
     ledger,
   });
 
+  const name = createRuleSetName("acme");
+  assert(name.outcome === "ok");
+
   const compared = compareWithoutAllowances({
     ...measuredInput,
-    ruleSets: [{ name: ruleSetNameOf("acme") }],
+    ruleSets: [{ name: name.value }],
   });
 
   expect(compared.issues).toEqual([]);

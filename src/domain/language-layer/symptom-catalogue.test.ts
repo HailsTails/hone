@@ -1,19 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
+import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { clauseIdOf } from "../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
+import { createClauseAddress } from "../rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
+import { everyOk } from "../settings/every-ok.ts";
 import {
   type Case,
   type Check,
-  type ClauseAndRemedy,
   type Principle,
   type Recipe,
   type Rule,
   type Symptom,
   type SymptomCatalogue,
-  type SymptomReading,
   mapCheckToAddress,
   mapContentToCatalogue,
   mapPointsToNames,
@@ -108,7 +107,12 @@ const REBINDING: Symptom = {
   correctUses: [],
 };
 
-const CATALOGUE: SymptomCatalogue = {
+const createCatalogue = (addresses: {
+  readonly parameterReassignment: ClauseAddress;
+  readonly testBodyLogic: ClauseAddress;
+  readonly resultFailures: ClauseAddress;
+  readonly piiRedaction: ClauseAddress;
+}): SymptomCatalogue => ({
   principles: [NO_HIDDEN_EFFECTS],
   rules: [STRAIGHT_THROUGH_TESTS],
   cases: [CHECKS_A_VALUE, MAKES_A_NEW_VALUE],
@@ -117,19 +121,11 @@ const CATALOGUE: SymptomCatalogue = {
   symptoms: [BRANCH_IN_A_TEST, REBINDING],
   clauses: [
     {
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-44"),
-        clause: clauseIdOf("parameter-reassignment"),
-      },
+      clause: addresses.parameterReassignment,
       sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
     },
     {
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-27"),
-        clause: clauseIdOf("test-body-logic"),
-      },
+      clause: addresses.testBodyLogic,
       sight: {
         kind: "symptom-by-form",
         forms: [
@@ -142,11 +138,7 @@ const CATALOGUE: SymptomCatalogue = {
       },
     },
     {
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-9"),
-        clause: clauseIdOf("result-failures"),
-      },
+      clause: addresses.resultFailures,
       sight: {
         kind: "method",
         recipe: RESULT_UNION,
@@ -154,130 +146,95 @@ const CATALOGUE: SymptomCatalogue = {
       },
     },
     {
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-32"),
-        clause: clauseIdOf("pii-redaction"),
-      },
+      clause: addresses.piiRedaction,
       sight: { kind: "outside-the-cases" },
     },
   ],
   checks: [],
   namedBans: [],
-};
-
-type ReadingRow = {
-  readonly name: string;
-  readonly finding: ClauseAndRemedy;
-  readonly reading: SymptomReading;
-};
+});
 
 describe("symptomReadingOf", () => {
-  it.each<ReadingRow>([
+  it.each([
     {
       name: "names the one symptom a clause sees",
-      finding: {
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-44"),
-          clause: clauseIdOf("parameter-reassignment"),
-        },
-      },
+      address: "CD-44#parameter-reassignment",
+      remedied: {},
       reading: { reading: "named", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
     },
     {
       name: "names the symptom of the form a by-form clause's finding gives as its form",
-      finding: {
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-27"),
-          clause: clauseIdOf("test-body-logic"),
-        },
-        remedy: { fix: "write one test per case", form: "branching-with-if" },
-      },
+      address: "CD-27#test-body-logic",
+      remedied: { remedy: { fix: "write one test per case", form: "branching-with-if" } },
       reading: { reading: "named", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
     },
     {
       name: "names another form's symptom for another section of the same clause",
-      finding: {
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-27"),
-          clause: clauseIdOf("test-body-logic"),
-        },
-        remedy: { fix: "write the values out", form: "a-let" },
-      },
+      address: "CD-27#test-body-logic",
+      remedied: { remedy: { fix: "write the values out", form: "a-let" } },
       reading: { reading: "named", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
     },
     {
       name: "is not in the catalogue for a by-form clause's form the catalogue does not list",
-      finding: {
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-27"),
-          clause: clauseIdOf("test-body-logic"),
-        },
-        remedy: { fix: "write it out", form: "a-new-form" },
-      },
+      address: "CD-27#test-body-logic",
+      remedied: { remedy: { fix: "write it out", form: "a-new-form" } },
       reading: { reading: "not-in-catalogue" },
     },
     {
       name: "is not in the catalogue for a by-form clause's finding with no form",
-      finding: {
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-27"),
-          clause: clauseIdOf("test-body-logic"),
-        },
-      },
+      address: "CD-27#test-body-logic",
+      remedied: {},
       reading: { reading: "not-in-catalogue" },
     },
     {
       name: "sees no symptom for a clause that demands a method",
-      finding: {
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-9"),
-          clause: clauseIdOf("result-failures"),
-        },
-      },
+      address: "CD-9#result-failures",
+      remedied: {},
       reading: { reading: "sees-no-symptom" },
     },
     {
       name: "sees no symptom for a clause outside the cases",
-      finding: {
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-32"),
-          clause: clauseIdOf("pii-redaction"),
-        },
-      },
+      address: "CD-32#pii-redaction",
+      remedied: {},
       reading: { reading: "sees-no-symptom" },
     },
     {
       name: "is not in the catalogue for a clause the catalogue does not list",
-      finding: {
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-17"),
-          clause: clauseIdOf("clock-sources"),
-        },
-      },
+      address: "CD-17#clock-sources",
+      remedied: {},
       reading: { reading: "not-in-catalogue" },
     },
     {
       name: "is not in the catalogue for the same clause in a team's rule set",
-      finding: {
-        clause: {
-          ruleSet: { name: ruleSetNameOf("team") },
-          discipline: disciplineIdOf("CD-44"),
-          clause: clauseIdOf("parameter-reassignment"),
-        },
-      },
+      address: "team/CD-44#parameter-reassignment",
+      remedied: {},
       reading: { reading: "not-in-catalogue" },
     },
-  ])("$name", ({ finding, reading }) => {
-    const symptomReading = symptomReadingOf({ catalogue: CATALOGUE, finding });
+  ] as const)("$name", ({ address, remedied, reading }) => {
+    const listed = everyOk({
+      entries: [
+        "CD-44#parameter-reassignment",
+        "CD-27#test-body-logic",
+        "CD-9#result-failures",
+        "CD-32#pii-redaction",
+      ] as const,
+      resolve: createClauseAddress,
+    });
+    assert(listed.outcome === "ok");
+    const [parameterReassignment, testBodyLogic, resultFailures, piiRedaction] = listed.value;
+    const catalogue = createCatalogue({
+      parameterReassignment,
+      testBodyLogic,
+      resultFailures,
+      piiRedaction,
+    });
+    const found = createClauseAddress(address);
+    assert(found.outcome === "ok");
+
+    const symptomReading = symptomReadingOf({
+      catalogue,
+      finding: { ...remedied, clause: found.value },
+    });
 
     expect(symptomReading).toEqual(reading);
   });
@@ -353,10 +310,9 @@ describe("mapContentToCatalogue", () => {
 
 describe("mapPointsToNames", () => {
   it("names each rule and principle pointed at once, by its owned name, in the order they are first pointed at", () => {
-    const teamPrinciple: Principle = {
-      ...NO_HIDDEN_EFFECTS,
-      ruleSet: { name: ruleSetNameOf("acme") },
-    };
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const teamPrinciple: Principle = { ...NO_HIDDEN_EFFECTS, ruleSet: { name: acme.value } };
 
     const names = mapPointsToNames({
       points: [

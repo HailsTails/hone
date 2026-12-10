@@ -4,9 +4,8 @@ import type { Check, Recipe, SymptomAddress } from "../../language-layer/symptom
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
+import type { RuleSetName } from "../../rule-set/identifier-types.ts";
 import type {
   AuthorisedLocation,
   Debt,
@@ -46,11 +45,6 @@ const CAST_CHECK: Check = {
   name: "cast-expressions",
   symptom: CLAIMED_TYPE,
   page: "claimed-type/cast-expressions.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-2"),
-    clause: clauseIdOf("cast-expressions"),
-  },
   engines: [{ name: "eslint" }],
   forms: [],
   findingSpecifics: [],
@@ -402,42 +396,46 @@ describe("recordsReachingSites", () => {
   });
 });
 
+const TEAM_DEBT = {
+  kind: "debt",
+  reach: WHOLE_SYMPTOM,
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file" | "symptom">;
+
+const TEAM_CAST_DEBT = {
+  kind: "debt",
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file" | "symptom" | "reach">;
+
+const createTeamClaimedType = (request: { readonly name: RuleSetName }): SymptomAddress => ({
+  ruleSet: { name: request.name },
+  name: "claimed-type",
+});
+
 describe("recordsReachingSites, a team's symptom sharing a name with one of Hone's", () => {
-  const TEAM_CLAIMED_TYPE: SymptomAddress = {
-    ruleSet: { name: ruleSetNameOf("acme") },
-    name: "claimed-type",
-  };
-
-  const TEAM_CAST_CHECK: Check = { ...CAST_CHECK, symptom: TEAM_CLAIMED_TYPE };
-
-  const TEAM_DEBT = {
-    kind: "debt",
-    symptom: TEAM_CLAIMED_TYPE,
-    reach: WHOLE_SYMPTOM,
-    holding: { held: "stated" },
-  } satisfies Omit<Debt, "file">;
-
-  const TEAM_CAST_DEBT = {
-    kind: "debt",
-    symptom: TEAM_CLAIMED_TYPE,
-    reach: { reaches: "one-check", check: TEAM_CAST_CHECK },
-    holding: { held: "stated" },
-  } satisfies Omit<Debt, "file">;
-
   it("gives the team's records for a site of the team's symptom", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const teamClaimedType = createTeamClaimedType({ name: name.value });
+    const teamCastCheck: Check = { ...CAST_CHECK, symptom: teamClaimedType };
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
     const teamDebt = createPlacedRecord({
       recordsFile: recordsFile.value,
       index: 0,
-      record: { ...TEAM_DEBT, file: adapter.value },
+      record: { ...TEAM_DEBT, symptom: teamClaimedType, file: adapter.value },
     });
     const teamCastDebt = createPlacedRecord({
       recordsFile: recordsFile.value,
       index: 1,
-      record: { ...TEAM_CAST_DEBT, file: adapter.value },
+      record: {
+        ...TEAM_CAST_DEBT,
+        symptom: teamClaimedType,
+        reach: { reaches: "one-check", check: teamCastCheck },
+        file: adapter.value,
+      },
     });
     const teamByPlace = recordsByPlaceOf({ records: [teamDebt, teamCastDebt] });
 
@@ -446,8 +444,8 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       sites: [
         createSite({
           file: adapter.value,
-          symptom: TEAM_CLAIMED_TYPE,
-          check: TEAM_CAST_CHECK,
+          symptom: teamClaimedType,
+          check: teamCastCheck,
           recipes: [],
         }),
       ],
@@ -459,17 +457,26 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
   it("gives none of the team's records for a site of Hone's symptom of the same name", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const teamClaimedType = createTeamClaimedType({ name: name.value });
+    const teamCastCheck: Check = { ...CAST_CHECK, symptom: teamClaimedType };
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
     const teamDebt = createPlacedRecord({
       recordsFile: recordsFile.value,
       index: 0,
-      record: { ...TEAM_DEBT, file: adapter.value },
+      record: { ...TEAM_DEBT, symptom: teamClaimedType, file: adapter.value },
     });
     const teamCastDebt = createPlacedRecord({
       recordsFile: recordsFile.value,
       index: 1,
-      record: { ...TEAM_CAST_DEBT, file: adapter.value },
+      record: {
+        ...TEAM_CAST_DEBT,
+        symptom: teamClaimedType,
+        reach: { reaches: "one-check", check: teamCastCheck },
+        file: adapter.value,
+      },
     });
     const teamByPlace = recordsByPlaceOf({ records: [teamDebt, teamCastDebt] });
 
@@ -484,6 +491,10 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
   it("gives none of Hone's records for a site of the team's symptom of the same name", () => {
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const teamClaimedType = createTeamClaimedType({ name: name.value });
+    const teamCastCheck: Check = { ...CAST_CHECK, symptom: teamClaimedType };
     const otherAdapter = createRepoPath(OTHER_ADAPTER);
     assert(otherAdapter.outcome === "ok");
     const domain = createRepoPath(DOMAIN);
@@ -503,8 +514,8 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       sites: [
         createSite({
           file: adapter.value,
-          symptom: TEAM_CLAIMED_TYPE,
-          check: TEAM_CAST_CHECK,
+          symptom: teamClaimedType,
+          check: teamCastCheck,
           recipes: [],
         }),
       ],
@@ -528,19 +539,21 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
     const byPlace = recordsByPlaceOf({ records: placed.records });
 
     const sites = [
       createSite({
         file: domain.value,
-        symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "module-or-global-patched" },
+        symptom: { ruleSet: { name: name.value }, name: "module-or-global-patched" },
         check: {
           ...MOCK_CALL_CHECK,
-          symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "module-or-global-patched" },
+          symptom: { ruleSet: { name: name.value }, name: "module-or-global-patched" },
         },
         recipes: [
           {
-            ruleSet: { name: ruleSetNameOf("acme") },
+            ruleSet: { name: name.value },
             name: "stub-with-vi-fn",
             title: "Stub with vi.fn",
             standing: "accepted",
@@ -570,10 +583,12 @@ describe("recordsReachingSites, a team's symptom sharing a name with one of Hone
       otherAdapter: otherAdapter.value,
       domain: domain.value,
     });
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
     const byPlace = recordsByPlaceOf({ records: placed.records });
 
     const teamImport: SymptomAddress = {
-      ruleSet: { name: ruleSetNameOf("acme") },
+      ruleSet: { name: name.value },
       name: "outside-import-past-a-boundary",
     };
 
@@ -622,8 +637,6 @@ describe("placedInRecordOrder", () => {
 });
 
 describe("answeredAt", () => {
-  const acme = { name: ruleSetNameOf("acme") };
-
   it.each([
     {
       file: "src/a.ts",
@@ -655,20 +668,6 @@ describe("answeredAt", () => {
     },
     {
       file: "src/a.ts",
-      ruleSet: acme,
-      symptom: "claimed-type",
-      address: "claimed-type#cast-expressions",
-      expected: "does-not-hold",
-    },
-    {
-      file: "src/a.ts",
-      ruleSet: acme,
-      symptom: "loop-keyword",
-      address: "loop-keyword#loops",
-      expected: "holds",
-    },
-    {
-      file: "src/a.ts",
       ruleSet: TOOL_RULE_SET,
       symptom: "loop-keyword",
       address: "loop-keyword#loops",
@@ -677,6 +676,8 @@ describe("answeredAt", () => {
   ] as const)(
     "checks the answer for $address of $ruleSet in $file",
     ({ file, ruleSet, symptom, address, expected }) => {
+      const name = createRuleSetName("acme");
+      assert(name.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
       assert(aFile.outcome === "ok");
       const bFile = createRepoPath("src/b.ts");
@@ -692,11 +693,62 @@ describe("answeredAt", () => {
             check: "cast-expressions",
           },
           { ruleSet: TOOL_RULE_SET, file: bFile.value, symptom: "claimed-type" },
-          { ruleSet: acme, file: aFile.value, symptom: "loop-keyword" },
+          { ruleSet: { name: name.value }, file: aFile.value, symptom: "loop-keyword" },
         ],
       });
 
       const holding = answeredAt({ byPlace, file: answeredFile.value, ruleSet, symptom, address });
+
+      expect(holding).toBe(expected);
+    },
+  );
+
+  it.each([
+    {
+      file: "src/a.ts",
+      ruleSet: { name: "acme" },
+      symptom: "claimed-type",
+      address: "claimed-type#cast-expressions",
+      expected: "does-not-hold",
+    },
+    {
+      file: "src/a.ts",
+      ruleSet: { name: "acme" },
+      symptom: "loop-keyword",
+      address: "loop-keyword#loops",
+      expected: "holds",
+    },
+  ] as const)(
+    "checks the answer for $address of $ruleSet in $file",
+    ({ file, ruleSet, symptom, address, expected }) => {
+      const name = createRuleSetName(ruleSet.name);
+      assert(name.outcome === "ok");
+      const aFile = createRepoPath("src/a.ts");
+      assert(aFile.outcome === "ok");
+      const bFile = createRepoPath("src/b.ts");
+      assert(bFile.outcome === "ok");
+      const answeredFile = createRepoPath(file);
+      assert(answeredFile.outcome === "ok");
+      const byPlace = answeredByPlaceOf({
+        answered: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            file: aFile.value,
+            symptom: "claimed-type",
+            check: "cast-expressions",
+          },
+          { ruleSet: TOOL_RULE_SET, file: bFile.value, symptom: "claimed-type" },
+          { ruleSet: { name: name.value }, file: aFile.value, symptom: "loop-keyword" },
+        ],
+      });
+
+      const holding = answeredAt({
+        byPlace,
+        file: answeredFile.value,
+        ruleSet: { name: name.value },
+        symptom,
+        address,
+      });
 
       expect(holding).toBe(expected);
     },
