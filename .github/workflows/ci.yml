@@ -96,6 +96,19 @@ jobs:
           tarballs=(artefacts/*.tgz)
           test "${#tarballs[@]}" -eq 1
           pnpm run install-proof --tarball "${tarballs[0]}"
+      - name: Run Vitest on Windows
+        shell: pwsh
+        run: |
+          $isolatedFiles = @(
+            'delivery/adopter-repositories/upgrade-command.integration.test.ts'
+            'delivery/packaging/recipe-examples/shipped-recipe-examples.integration.test.ts'
+          )
+          corepack pnpm run test @isolatedFiles
+          $isolatedStatus = $LASTEXITCODE
+          $remainingSelection = @($isolatedFiles | ForEach-Object { "--exclude=$_" })
+          corepack pnpm run test @remainingSelection
+          if ($isolatedStatus -ne 0) { exit $isolatedStatus }
+          exit $LASTEXITCODE
 
   same-tarball:
     name: Packed tarball is the same on Linux and Windows
