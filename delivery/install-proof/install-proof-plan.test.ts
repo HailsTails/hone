@@ -1192,6 +1192,19 @@ describe("the proof cases", () => {
     ]);
   });
 
+  it("requires a finding from each borrowed rule in the packed Oxlint floor check", () => {
+    const floor = PROOF_CASES.find(({ consumer }) => consumer === "oxlint-floor");
+
+    const check = floor?.actions.find(({ kind }) => kind === "check");
+
+    expect(check?.expectation.output).toEqual(
+      expect.arrayContaining([
+        { kind: "exact", text: "findings for authored-class-or-this#static-members-only: 1" },
+        { kind: "exact", text: "findings for name-off-its-casing#naming-convention: 1" },
+      ]),
+    );
+  });
+
   it("name a packaged consumer's scripts after the command and its subcommands", () => {
     const packagedScripts = packagedScriptsOf({
       identity: {
