@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { type WriteSpeedSidesStages, writeSpeedSides } from "./write-speed-sides.ts";
 
@@ -16,8 +17,13 @@ const ADOPTION_FILES = [
   ":(glob)**/hone.eslint.checks.ts",
 ];
 
+const SAMPLE_SETTINGS = "delivery/speed-baseline/oxlint-sample-settings.json";
+
 describe("writeSpeedSides", () => {
   it("hands each side's tarball and the target tree to the installs", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: [
         "/work/b.tgz",
@@ -58,7 +64,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample,
       headRoot: honeRoot,
     });
 
@@ -74,6 +80,9 @@ describe("writeSpeedSides", () => {
   });
 
   it("hands back the installs, each side's tree and what it made, with the trees' leftovers", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/i", "/i/hone.js", "/x", "/b", "/b.tgz", "/h.tgz", "/h", "/y", "/t"] as const,
       resolve: createAbsoluteRoot,
@@ -108,7 +117,7 @@ describe("writeSpeedSides", () => {
       repo,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample,
       headRoot: hone,
     });
 
@@ -129,6 +138,9 @@ describe("writeSpeedSides", () => {
   });
 
   it("hands each side's install and Hone root, with the target base, to the trees", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/work/install", "/work/install/hone.js", "/work/baseline", "/b.tgz"] as const,
       resolve: createAbsoluteRoot,
@@ -141,12 +153,7 @@ describe("writeSpeedSides", () => {
     });
     assert(moreRoots.outcome === "ok");
     const [headTarball, honeRoot, targetRoot] = moreRoots.value;
-
-    const install = {
-      directory: installRoot,
-      command: installedEntry,
-      resolvedHone: "/work/install/node_modules/hone",
-    };
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
     const writeSideTrees = vi.fn<WriteSpeedSidesStages["writeSideTrees"]>().mockReturnValue({
       trees: { outcome: "ok", value: { baseline: "5d1e0a2c", head: "9a7f3b10" } },
       leftovers: [],
@@ -177,7 +184,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample,
       headRoot: honeRoot,
     });
 
@@ -186,13 +193,16 @@ describe("writeSpeedSides", () => {
         {
           installs: { baseline: install, head: install },
           roots: { baseline: "/work/baseline", head: "/work/hone" },
-          baseRevision: "a4af1c897",
+          sample,
         },
       ],
     ]);
   });
 
   it("removes the installs and checkouts it made when a side's records cannot be written", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/i", "/i/hone.js", "/b", "/b.tgz", "/h.tgz", "/h", "/x", "/t"] as const,
       resolve: createAbsoluteRoot,
@@ -240,7 +250,7 @@ describe("writeSpeedSides", () => {
       repo,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample,
       headRoot: hone,
     });
 
@@ -248,6 +258,9 @@ describe("writeSpeedSides", () => {
   });
 
   it("hands back the side's refusal, with the trees' leftovers before the clean-up's", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/i", "/i/hone.js", "/b", "/b.tgz", "/h.tgz", "/h", "/x", "/t"] as const,
       resolve: createAbsoluteRoot,
@@ -291,7 +304,7 @@ describe("writeSpeedSides", () => {
       repo: target,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample,
       headRoot: hone,
     });
 
@@ -308,6 +321,9 @@ describe("writeSpeedSides", () => {
   });
 
   it("removes what the installs made, and hands back the refusal, when a side cannot be installed", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/b", "/b.tgz", "/h.tgz", "/h", "/i/baseline", "/t"] as const,
       resolve: createAbsoluteRoot,
@@ -346,7 +362,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample,
       headRoot: honeRoot,
     });
 
@@ -363,6 +379,9 @@ describe("writeSpeedSides", () => {
   });
 
   it("packs the pinned baseline revision in the mode it is asked for", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/work/large-repo", "/work/hone"] as const,
       resolve: createAbsoluteRoot,
@@ -391,7 +410,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "calibrate",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample,
       headRoot: honeRoot,
     });
 
@@ -401,6 +420,9 @@ describe("writeSpeedSides", () => {
   });
 
   it("removes the checkout, and installs nothing, when a tarball cannot be packed", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/work/baseline", "/work/large-repo", "/work/hone"] as const,
       resolve: createAbsoluteRoot,
@@ -430,7 +452,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample,
       headRoot: honeRoot,
     });
 
@@ -452,6 +474,9 @@ describe("writeSpeedSides", () => {
   });
 
   it("reads the target's tree without the adoption files, and packs nothing when it cannot be read, handing back the target's failure and what the tree left", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/work/index", "/work/large-repo", "/work/hone"] as const,
       resolve: createAbsoluteRoot,
@@ -479,7 +504,7 @@ describe("writeSpeedSides", () => {
       repo: targetRoot,
       mode: "compare",
       revision: "v2.0.0-pre.4",
-      baseRevision: "a4af1c897",
+      sample,
       headRoot: honeRoot,
     });
 

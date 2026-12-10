@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { DirectoryRemovalPort } from "./directory-removal-port.ts";
 import type { HoneCommandPort } from "./hone-command-port.ts";
@@ -9,15 +10,19 @@ import type { TargetTreePort } from "./target-tree-port.ts";
 import type { TemporaryFolderPort } from "./temporary-folder-port.ts";
 import { writeSideTree } from "./write-side-tree.ts";
 
+const SAMPLE_SETTINGS = "delivery/speed-baseline/oxlint-sample-settings.json";
+
 describe("writeSideTree", () => {
   it("writes the side's own settings, then projects, records debt and prunes stale debt against the target base, and projects again, so the side starts green", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/x", "/i", "/i/hone.js", "/b"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
     const [indexFolder, installRoot, installedEntry, baselineRoot] = roots.value;
-
     const settingsWrite = vi
       .fn<SampleSettingsPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: null });
@@ -47,11 +52,11 @@ describe("writeSideTree", () => {
         resolvedHone: "/i/node_modules/hone",
       },
       root: baselineRoot,
-      baseRevision: "a4af1c897",
+      sample,
     });
 
     expect({ settings: settingsWrite.mock.calls, hone: honeRun.mock.calls }).toEqual({
-      settings: [[{ honeRoot: "/b", copy: "/i" }]],
+      settings: [[{ honeRoot: "/b", copy: "/i", settings: settings.value }]],
       hone: [
         [{ command: "/i/hone.js", repo: "/i", step: { subcommand: "project" } }],
         [
@@ -74,6 +79,9 @@ describe("writeSideTree", () => {
   });
 
   it("reads the install's whole tree through a temporary index, then removes the index", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: [
         "/tmp/hone-i7",
@@ -85,7 +93,6 @@ describe("writeSideTree", () => {
     });
     assert(roots.outcome === "ok");
     const [indexFolder, installRoot, installedEntry, baselineRoot] = roots.value;
-
     const folderWrite = vi
       .fn<TemporaryFolderPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: indexFolder });
@@ -116,7 +123,7 @@ describe("writeSideTree", () => {
         resolvedHone: "/work/install/node_modules/hone",
       },
       root: baselineRoot,
-      baseRevision: "a4af1c897",
+      sample,
     });
 
     expect({
@@ -133,6 +140,9 @@ describe("writeSideTree", () => {
   });
 
   it("stops at the first hone command that fails, and reads no tree", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/work/install", "/work/install/hone.js", "/work/hone"] as const,
       resolve: createAbsoluteRoot,
@@ -171,7 +181,7 @@ describe("writeSideTree", () => {
         resolvedHone: "/work/install/node_modules/hone",
       },
       root: honeRoot,
-      baseRevision: "a4af1c897",
+      sample,
     });
 
     expect({ side, runs: honeRun.mock.calls.length, reads: treesRead.mock.calls }).toEqual({
@@ -192,6 +202,9 @@ describe("writeSideTree", () => {
   });
 
   it("runs no hone command when the side's settings cannot be written", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
       entries: ["/work/install", "/work/install/hone.js", "/work/baseline"] as const,
       resolve: createAbsoluteRoot,
@@ -224,7 +237,7 @@ describe("writeSideTree", () => {
         resolvedHone: "/work/install/node_modules/hone",
       },
       root: baselineRoot,
-      baseRevision: "a4af1c897",
+      sample,
     });
 
     expect({ side, runs: honeRun.mock.calls }).toEqual({

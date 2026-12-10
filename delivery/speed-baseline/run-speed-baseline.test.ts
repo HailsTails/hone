@@ -1,14 +1,27 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createCommandLineArgumentsPort } from "./command-line-adapter.ts";
 import { runSpeedBaseline, type SpeedBaselinePhases } from "./run-speed-baseline.ts";
-import type { SpeedBaselineArgumentsPort } from "./speed-baseline-arguments-port.ts";
+import type {
+  SpeedBaselineArgumentsPort,
+  SpeedMeasurement,
+} from "./speed-baseline-arguments-port.ts";
+
+const SAMPLE_SETTINGS = "delivery/speed-baseline/oxlint-sample-settings.json";
+
+const FIVE_PERCENT_ALLOWANCES: SpeedMeasurement = {
+  mode: "compare",
+  allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
+};
 
 describe("runSpeedBaseline", () => {
   it("hands prepare the given baseline revision, the mode and the target base", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
     const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [targetRoot] = roots.value;
@@ -30,6 +43,7 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "origin/main",
               baselineRevision: "9f1c2e7",
+              sampleSettings: settings.value,
               measurement: { mode: "calibrate" },
             },
           }),
@@ -49,13 +63,15 @@ describe("runSpeedBaseline", () => {
           repo: "/work/large-repo",
           mode: "calibrate",
           revision: "9f1c2e7",
-          baseRevision: "origin/main",
+          sample: { baseRevision: "origin/main", settings: settings.value },
         },
       ],
     ]);
   });
 
   it("hands measure each side's install and tree, the target base and the pair count", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
     const roots = everyOk({
       entries: ["/work/install", "/work/install/hone.js", "/work/large-repo"] as const,
       resolve: createAbsoluteRoot,
@@ -83,6 +99,7 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "origin/main",
               baselineRevision: "9f1c2e7",
+              sampleSettings: settings.value,
               measurement: { mode: "calibrate" },
             },
           }),
@@ -120,23 +137,15 @@ describe("runSpeedBaseline", () => {
   });
 
   it("hands clean-up what was prepared once the pairs end", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
     const roots = everyOk({
-      entries: [
-        "/work/install",
-        "/work/install/hone.js",
-        "/work/large-repo",
-        "/work/baseline",
-      ] as const,
+      entries: ["/i", "/i/hone.js", "/t", "/b"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
     const [installRoot, installedEntry, targetRoot, baselineRoot] = roots.value;
-
-    const install = {
-      directory: installRoot,
-      command: installedEntry,
-      resolvedHone: "/work/install/node_modules/hone",
-    };
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
     const cleanUp = vi.fn<SpeedBaselinePhases["cleanUp"]>().mockReturnValue([]);
 
     runSpeedBaseline({
@@ -148,10 +157,8 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "HEAD",
               baselineRevision: "origin/main",
-              measurement: {
-                mode: "compare",
-                allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
-              },
+              sampleSettings: settings.value,
+              measurement: FIVE_PERCENT_ALLOWANCES,
             },
           }),
         },
@@ -181,12 +188,12 @@ describe("runSpeedBaseline", () => {
       pairCount: 5,
     });
 
-    expect(cleanUp.mock.calls).toEqual([
-      [{ repo: "/work/large-repo", installs: ["/work/install"], checkouts: ["/work/baseline"] }],
-    ]);
+    expect(cleanUp.mock.calls).toEqual([[{ repo: "/t", installs: ["/i"], checkouts: ["/b"] }]]);
   });
 
   it("judges the measured pairs against the allowances read from the command line", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
     const roots = everyOk({
       entries: ["/i", "/i/hone.js", "/t"] as const,
       resolve: createAbsoluteRoot,
@@ -208,6 +215,7 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "HEAD",
               baselineRevision: "v3.0.0",
+              sampleSettings: settings.value,
               measurement: {
                 mode: "compare",
                 allowancePercents: { coldCpu: 8, coldWall: 7, warmCpu: 6, warmWall: 6.5 },
@@ -253,6 +261,8 @@ describe("runSpeedBaseline", () => {
   });
 
   it("reports the preparation's, the pairs' and the clean-up's leftovers in that order", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
     const roots = everyOk({
       entries: ["/i", "/i/hone.js", "/t", "/i", "/s", "/b"] as const,
       resolve: createAbsoluteRoot,
@@ -261,11 +271,7 @@ describe("runSpeedBaseline", () => {
     const [installRoot, installedEntry, targetRoot, installFolder, sampleRoot, baselineFolder] =
       roots.value;
 
-    const install = {
-      directory: installRoot,
-      command: installedEntry,
-      resolvedHone: "/i/node_modules/hone",
-    };
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
 
     const outcome = runSpeedBaseline({
       ports: {
@@ -276,10 +282,8 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "HEAD",
               baselineRevision: "origin/main",
-              measurement: {
-                mode: "compare",
-                allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
-              },
+              sampleSettings: settings.value,
+              measurement: FIVE_PERCENT_ALLOWANCES,
             },
           }),
         },
@@ -324,6 +328,8 @@ describe("runSpeedBaseline", () => {
     });
   });
   it("measures nothing and reports the preparation's refusal when the sides cannot be prepared", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
     const roots = everyOk({
       entries: ["/work/index", "/work/large-repo"] as const,
       resolve: createAbsoluteRoot,
@@ -349,6 +355,7 @@ describe("runSpeedBaseline", () => {
               repo: targetRoot,
               targetBaseRevision: "HEAD",
               baselineRevision: "origin/main",
+              sampleSettings: settings.value,
               measurement: { mode: "calibrate" },
             },
           }),
@@ -370,7 +377,7 @@ describe("runSpeedBaseline", () => {
             repo: "/work/large-repo",
             mode: "calibrate",
             revision: "origin/main",
-            baseRevision: "HEAD",
+            sample: { baseRevision: "HEAD", settings: settings.value },
           },
         ],
       ],

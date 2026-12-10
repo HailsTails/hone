@@ -7,6 +7,7 @@ import {
   BASE_REVISION_OPTION,
   REPO_OPTION,
 } from "../../src/infrastructure/command-line/arguments/command-line.ts";
+import { repoPathSchema } from "../../src/infrastructure/hone-records-folder/repo-path.ts";
 import type {
   SpeedBaselineArguments,
   SpeedBaselineArgumentsPort,
@@ -20,6 +21,8 @@ const CALIBRATE_FLAG = "--calibrate";
 
 const BASELINE_REVISION_OPTION: SpeedOption = { name: "--baseline-revision", value: "<revision>" };
 
+const SAMPLE_SETTINGS_OPTION: SpeedOption = { name: "--sample-settings", value: "<path>" };
+
 const ALLOWANCE_OPTIONS: Readonly<Record<SpeedMeasure, SpeedOption>> = {
   coldCpu: { name: "--cold-cpu-allowance", value: "<percent>" },
   coldWall: { name: "--cold-wall-allowance", value: "<percent>" },
@@ -29,16 +32,20 @@ const ALLOWANCE_OPTIONS: Readonly<Record<SpeedMeasure, SpeedOption>> = {
 
 const JOINABLE_OPTIONS = [REPO_OPTION, BASE_REVISION_OPTION];
 
-const REVISION_OPTIONS: readonly SpeedOption[] = [...JOINABLE_OPTIONS, BASELINE_REVISION_OPTION];
+const SAMPLE_OPTIONS: readonly SpeedOption[] = [
+  ...JOINABLE_OPTIONS,
+  BASELINE_REVISION_OPTION,
+  SAMPLE_SETTINGS_OPTION,
+];
 
 const VALUE_OPTIONS: readonly SpeedOption[] = [
-  ...REVISION_OPTIONS,
+  ...SAMPLE_OPTIONS,
   ...Object.values(ALLOWANCE_OPTIONS),
 ];
 
 const mapOptionToUsage = (option: SpeedOption): string => `${option.name} ${option.value}`;
 
-const SPEED_BASELINE_USAGE = `usage: corepack pnpm run speed-baseline ${REVISION_OPTIONS.map(mapOptionToUsage).join(" ")} (${CALIBRATE_FLAG} | ${Object.values(ALLOWANCE_OPTIONS).map(mapOptionToUsage).join(" ")})\n`;
+const SPEED_BASELINE_USAGE = `usage: corepack pnpm run speed-baseline ${SAMPLE_OPTIONS.map(mapOptionToUsage).join(" ")} (${CALIBRATE_FLAG} | ${Object.values(ALLOWANCE_OPTIONS).map(mapOptionToUsage).join(" ")})\n`;
 
 const optionValueSchema = z
   .string()
@@ -55,6 +62,7 @@ const sharedOptionsSchema = z.object({
   repo: onceSchema,
   targetBaseRevision: onceSchema,
   baselineRevision: onceSchema,
+  sampleSettings: z.tuple([repoPathSchema]).transform(([given]) => given),
   unexpected: z.array(z.string()).max(0),
 });
 
@@ -116,6 +124,7 @@ const mapArgumentsToGivenOptions = (request: {
     repo: readOptionValues(REPO_OPTION),
     targetBaseRevision: readOptionValues(BASE_REVISION_OPTION),
     baselineRevision: readOptionValues(BASELINE_REVISION_OPTION),
+    sampleSettings: readOptionValues(SAMPLE_SETTINGS_OPTION),
     calibrate: request.arguments.includes(CALIBRATE_FLAG),
     allowances: {
       coldCpu: readOptionValues(ALLOWANCE_OPTIONS.coldCpu),
@@ -161,6 +170,7 @@ export const createCommandLineArgumentsPort = (options: {
         repo: repo.value,
         targetBaseRevision: given.targetBaseRevision,
         baselineRevision: given.baselineRevision,
+        sampleSettings: given.sampleSettings,
         measurement: given.calibrate
           ? { mode: "calibrate" }
           : { mode: "compare", allowancePercents: given.allowances },

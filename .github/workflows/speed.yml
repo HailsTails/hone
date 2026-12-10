@@ -70,6 +70,7 @@ jobs:
             --repo "$RUNNER_TEMP/target" \
             --base-revision "$TARGET_REVISION" \
             --baseline-revision "$BASELINE_REVISION" \
+            --sample-settings "$SAMPLE_SETTINGS" \
             --cold-cpu-allowance "$COLD_CPU_ALLOWANCE" \
             --cold-wall-allowance "$COLD_WALL_ALLOWANCE" \
             --warm-cpu-allowance "$WARM_CPU_ALLOWANCE" \

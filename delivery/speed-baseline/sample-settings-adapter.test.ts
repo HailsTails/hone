@@ -2,12 +2,17 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createSampleSettingsPort } from "./sample-settings-adapter.ts";
 
+const SAMPLE_SETTINGS = "delivery/speed-baseline/oxlint-sample-settings.json";
+
 describe("createSampleSettingsPort write", () => {
   it("writes the side's own sample settings as the copy's hone.config.json", () => {
+    const sampleSettings = createRepoPath(SAMPLE_SETTINGS);
+    assert(sampleSettings.outcome === "ok");
     const roots = everyOk({
       entries: ["/work/baseline", "/work/install"] as const,
       resolve: createAbsoluteRoot,
@@ -26,16 +31,22 @@ describe("createSampleSettingsPort write", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
-    const written = settings.write({ honeRoot: baselineRoot, copy: installRoot });
+    const written = settings.write({
+      honeRoot: baselineRoot,
+      copy: installRoot,
+      settings: sampleSettings.value,
+    });
 
     expect({ written, read: read.mock.calls, write: write.mock.calls }).toEqual({
       written: { outcome: "ok", value: null },
-      read: [[{ path: "/work/baseline/delivery/speed-baseline/sample-settings.json" }]],
+      read: [[{ path: "/work/baseline/delivery/speed-baseline/oxlint-sample-settings.json" }]],
       write: [[{ path: "/work/install/hone.config.json", text: '{ "version": 2 }\n' }]],
     });
   });
 
   it("writes nothing, and names the file, when the side holds no sample settings", () => {
+    const sampleSettings = createRepoPath(SAMPLE_SETTINGS);
+    assert(sampleSettings.outcome === "ok");
     const roots = everyOk({
       entries: ["/work/baseline", "/work/install"] as const,
       resolve: createAbsoluteRoot,
@@ -50,7 +61,7 @@ describe("createSampleSettingsPort write", () => {
           outcome: "failed",
           error: {
             kind: "unreadable",
-            path: "/work/baseline/delivery/speed-baseline/sample-settings.json",
+            path: "/work/baseline/delivery/speed-baseline/oxlint-sample-settings.json",
             detail: "ENOENT",
           },
         }),
@@ -59,14 +70,18 @@ describe("createSampleSettingsPort write", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
-    const written = settings.write({ honeRoot: baselineRoot, copy: installRoot });
+    const written = settings.write({
+      honeRoot: baselineRoot,
+      copy: installRoot,
+      settings: sampleSettings.value,
+    });
 
     expect({ written, writes: write.mock.calls }).toEqual({
       written: {
         outcome: "failed",
         error: {
           kind: "sample-settings-unread",
-          path: "/work/baseline/delivery/speed-baseline/sample-settings.json",
+          path: "/work/baseline/delivery/speed-baseline/oxlint-sample-settings.json",
           detail: "ENOENT",
         },
       },
@@ -75,6 +90,8 @@ describe("createSampleSettingsPort write", () => {
   });
 
   it("names the copy's settings file when it cannot be written", () => {
+    const sampleSettings = createRepoPath(SAMPLE_SETTINGS);
+    assert(sampleSettings.outcome === "ok");
     const roots = everyOk({
       entries: ["/work/hone", "/work/install"] as const,
       resolve: createAbsoluteRoot,
@@ -93,7 +110,11 @@ describe("createSampleSettingsPort write", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
-    const written = settings.write({ honeRoot: honeRoot, copy: installRoot });
+    const written = settings.write({
+      honeRoot: honeRoot,
+      copy: installRoot,
+      settings: sampleSettings.value,
+    });
 
     expect(written).toEqual({
       outcome: "failed",
