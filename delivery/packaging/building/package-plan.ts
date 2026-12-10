@@ -14,7 +14,7 @@ import {
 } from "../../../src/infrastructure/node/modules/install-layout.ts";
 import { CHANGELOG_FILE } from "../../release/changelog.ts";
 import type { ModuleExport } from "../published-manifest/published-manifest.ts";
-import { dataShippingOf } from "../shipped-files/shipped-data.ts";
+import { mapPathToDataShipping } from "../shipped-files/shipped-data.ts";
 import { PUBLIC_TYPE_ENTRIES } from "../type-declarations/package-declarations.ts";
 
 export type PlanFailure = {
@@ -319,7 +319,7 @@ const copiedPathsIn = (request: { readonly sourcePaths: readonly string[] }): re
     (path) =>
       SHIPPED_DOCUMENTS.has(path) ||
       documentAuthorOf({ path }) === "release" ||
-      dataShippingOf({ path }) === "shipped",
+      mapPathToDataShipping({ path }) === "shipped",
   );
 
 export const packagePlanOf = (request: {

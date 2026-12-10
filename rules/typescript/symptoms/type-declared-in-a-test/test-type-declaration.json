@@ -1,0 +1,4 @@
+{
+  "misses": "Inline type literals and declarations in ordinary source files imported only by tests.",
+  "settingsTracedTo": "None."
+}

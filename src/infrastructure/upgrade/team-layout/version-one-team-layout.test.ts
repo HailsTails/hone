@@ -452,19 +452,24 @@ describe("versionOneTeamLayoutsOf", () => {
           ...FILES,
           "/repo/acme/rules/principles/repository-ready.md": {
             outcome: "ok",
-            value: "# Repository ready\n\n```json\n{}\n```\n",
+            value: "# Repository ready\n",
           },
+          "/repo/acme/rules/principles/repository-ready.json": { outcome: "ok", value: "{}\n" },
         },
         extraPresent: {
           "/repo/acme/rules/principles": "present",
           "/repo/acme/rules/principles/repository-ready.md": "present",
+          "/repo/acme/rules/principles/repository-ready.json": "present",
         },
         listings: {
           "/repo/acme/rules": [
             { name: "ACME-1", kind: "directory" },
             { name: "principles", kind: "directory" },
           ],
-          "/repo/acme/rules/principles": [{ name: "repository-ready.md", kind: "file" }],
+          "/repo/acme/rules/principles": [
+            { name: "repository-ready.json", kind: "file" },
+            { name: "repository-ready.md", kind: "file" },
+          ],
         },
       }),
       repoRoot,

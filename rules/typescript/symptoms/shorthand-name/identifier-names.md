@@ -1,12 +1,5 @@
 # identifier-names
 
-```json
-{
-  "misses": "shorthand not on the list.",
-  "settingsTracedTo": "shorthand and filler list: Whole words recipe."
-}
-```
-
 A binding named from a fixed shorthand or filler list.
 
 ## Flags

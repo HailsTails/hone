@@ -1,0 +1,5 @@
+{
+  "principle": "tests-are-ours",
+  "standing": "accepted",
+  "lenses": ["ports-handed-in", "test-structure"]
+}

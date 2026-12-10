@@ -1,0 +1,17 @@
+{
+  "standing": "accepted",
+  "owes": [
+    {
+      "principle": "tests-are-ours"
+    },
+    {
+      "principle": "one-place-decides"
+    },
+    {
+      "rule": "straight-through-tests"
+    },
+    {
+      "rule": "arrange-act-assert-apart"
+    }
+  ]
+}

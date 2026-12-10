@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { type DataShipping, dataShippingOf } from "./shipped-data.ts";
+import { type DataShipping, mapPathToDataShipping } from "./shipped-data.ts";
 
 type ShippingRow = { readonly path: string; readonly shipping: DataShipping };
 
-describe("dataShippingOf", () => {
+describe("mapPathToDataShipping", () => {
   it.each<ShippingRow>([
     { path: "rules/CD-14/discipline.json", shipping: "shipped" },
     { path: "src/infrastructure/disciplines-file/version-one-names.json", shipping: "shipped" },
     { path: "rules/typescript/symptoms/date-used-directly/clock-sources.md", shipping: "shipped" },
+    {
+      path: "rules/typescript/symptoms/date-used-directly/clock-sources.json",
+      shipping: "shipped",
+    },
+    { path: "rules/principles/tests-are-ours.json", shipping: "shipped" },
+    { path: "principles/tests-are-ours.json", shipping: "not-shipped" },
     { path: "rules/README.md", shipping: "shipped" },
     { path: "rules/CD-14/CHECKS.md", shipping: "shipped" },
     { path: "methods/lenses/naming.md", shipping: "shipped" },
@@ -35,7 +41,7 @@ describe("dataShippingOf", () => {
     },
     { path: "README.md", shipping: "not-shipped" },
   ])("$path is $shipping as data", ({ path, shipping }) => {
-    const dataShipping = dataShippingOf({ path });
+    const dataShipping = mapPathToDataShipping({ path });
 
     expect(dataShipping).toBe(shipping);
   });

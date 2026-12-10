@@ -1,12 +1,5 @@
 # class-keyword
 
-```json
-{
-  "misses": "`this` outside a class.",
-  "settingsTracedTo": "none."
-}
-```
-
 A class declaration or expression outside ambient code.
 
 ## Flags

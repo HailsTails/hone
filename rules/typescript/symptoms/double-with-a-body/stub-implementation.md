@@ -1,12 +1,5 @@
 # stub-implementation
 
-```json
-{
-  "misses": "Hand-written doubles, aliased factories, computed members and mockImplementationOnce. Edition 1 also misses jest.fn calls with an implementation.",
-  "settingsTracedTo": "test files are what `testFiles` declares: the adopter's convention."
-}
-```
-
 `vi.fn(<implementation>)` and `.mockImplementation(...)`. Edition 2 adds `jest.fn(<implementation>)`.
 
 ## Flags

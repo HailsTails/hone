@@ -1,12 +1,5 @@
 # logic-in-a-passed-function
 
-```json
-{
-  "misses": "hand-written doubles.",
-  "settingsTracedTo": "test files are what `testFiles` declares: the adopter's convention."
-}
-```
-
 A construct any other test-body check flags, inside a function a test passes on. See the other [test-body checks](../../../README.md#checks-the-test-body-checks).
 
 ## Flags

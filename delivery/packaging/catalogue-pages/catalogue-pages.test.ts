@@ -16,9 +16,14 @@ const NAMES = {
   text: '{ "version": 1, "clauses": [], "recordKinds": {} }',
 };
 
-const PRINCIPLE = {
+const PRINCIPLE_PAGE = {
   path: "rules/principles/one-place-decides.md",
-  text: "# One place decides\n\n```json\n{}\n```\n\n- **Must hold:** One decision, one unit.\n",
+  text: "# One place decides\n\n- **Must hold:** One decision, one unit.\n",
+};
+
+const PRINCIPLE_FACTS = {
+  path: "rules/principles/one-place-decides.json",
+  text: "{}",
 };
 
 const README = { path: "rules/README.md", text: "# Rules\n\nNo item.\n" };
@@ -31,20 +36,46 @@ const NO_CLAUSES: CatalogueClausesPort = {
   read: () => ({ outcome: "ok", value: { clauses: [], checkForms: new Map() } }),
 };
 
-const CASE = {
+const CASE_PAGE = {
   path: "rules/cases/does-one-job.md",
-  text: '# Does one job\n\n```json\n{ "standing": "accepted", "owes": [{ "principle": "one-place-decides" }] }\n```\n',
+  text: "# Does one job\n",
 };
 
-const SYMPTOM = {
+const CASE_FACTS = {
+  path: "rules/cases/does-one-job.json",
+  text: '{ "standing": "accepted", "owes": [{ "principle": "one-place-decides" }] }',
+};
+
+const SYMPTOM_PAGE = {
   path: "rules/typescript/symptoms/ambient-randomness.md",
-  text: '# Ambient randomness\n\n```json\n{ "group": "World", "seen": "A call.", "mayIndicate": [{ "case": "does-one-job", "points": [{ "principle": "one-place-decides" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": [], "correctUses": [] }\n```\n',
+  text: "# Ambient randomness\n",
 };
 
-const CHECK = {
-  path: "rules/typescript/symptoms/ambient-randomness/random-call.md",
-  text: "# random-call\n\n```json\n{}\n```\n",
+const SYMPTOM_FACTS = {
+  path: "rules/typescript/symptoms/ambient-randomness.json",
+  text: '{ "group": "World", "seen": "A call.", "mayIndicate": [{ "case": "does-one-job", "points": [{ "principle": "one-place-decides" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": [], "correctUses": [] }',
 };
+
+const CHECK_PAGE = {
+  path: "rules/typescript/symptoms/ambient-randomness/random-call.md",
+  text: "# random-call\n",
+};
+
+const CHECK_FACTS = {
+  path: "rules/typescript/symptoms/ambient-randomness/random-call.json",
+  text: "{}",
+};
+
+const ITEM_FILES = [
+  PRINCIPLE_PAGE,
+  PRINCIPLE_FACTS,
+  CASE_PAGE,
+  CASE_FACTS,
+  SYMPTOM_PAGE,
+  SYMPTOM_FACTS,
+  CHECK_PAGE,
+  CHECK_FACTS,
+];
 
 describe("cataloguePagesOf", () => {
   it("renders the six pages from the item files under rules and the version 1 names", () => {
@@ -52,7 +83,7 @@ describe("cataloguePagesOf", () => {
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
-      files: [NAMES, README, PRINCIPLE, OUTSIDE_RULES],
+      files: [NAMES, README, PRINCIPLE_PAGE, PRINCIPLE_FACTS, OUTSIDE_RULES],
     });
 
     expect(pages).toEqual({
@@ -81,7 +112,7 @@ describe("cataloguePagesOf", () => {
           value: new Map([["ambient-randomness#random-call", [{ name: "walker" }]]]),
         }),
       },
-      files: [NAMES, PRINCIPLE, CASE, SYMPTOM, CHECK],
+      files: [NAMES, ...ITEM_FILES],
     });
 
     expect(pages).toMatchObject({
@@ -114,7 +145,7 @@ describe("cataloguePagesOf", () => {
           },
         }),
       },
-      files: [NAMES, PRINCIPLE, CASE, SYMPTOM, CHECK],
+      files: [NAMES, ...ITEM_FILES],
     });
 
     expect(pages).toMatchObject({
@@ -155,7 +186,7 @@ describe("cataloguePagesOf", () => {
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: { read },
-      files: [names, PRINCIPLE, CASE, SYMPTOM, CHECK],
+      files: [names, ...ITEM_FILES],
     });
 
     expect(pages).toEqual({
@@ -209,7 +240,7 @@ describe("cataloguePagesOf", () => {
           error: { kind: "file-malformed", path: "/package/piece.json", detail: "no anchor" },
         }),
       },
-      files: [NAMES, PRINCIPLE],
+      files: [NAMES, PRINCIPLE_PAGE, PRINCIPLE_FACTS],
     });
 
     expect(pages).toEqual({
@@ -223,7 +254,7 @@ describe("cataloguePagesOf", () => {
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
-      files: [PRINCIPLE],
+      files: [PRINCIPLE_PAGE, PRINCIPLE_FACTS],
     });
 
     expect(pages).toEqual({
@@ -232,23 +263,33 @@ describe("cataloguePagesOf", () => {
     });
   });
 
-  it("fails naming the file when an item has no facts", () => {
+  it("fails naming the page when an item has no facts file beside it", () => {
     const pages = cataloguePagesOf({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
-      files: [
-        NAMES,
-        {
-          path: "rules/principles/one-place-decides.md",
-          text: "# One place decides\n\nNo facts.\n",
-        },
-      ],
+      files: [NAMES, PRINCIPLE_PAGE],
     });
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: "rules/principles/one-place-decides.md holds no fenced json block of facts",
+      error:
+        "rules/principles/one-place-decides.md has no one-place-decides.json beside it to hold its facts",
+    });
+  });
+
+  it("fails naming the facts file when it has no page beside it", () => {
+    const pages = cataloguePagesOf({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [NAMES, PRINCIPLE_FACTS],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error:
+        "rules/principles/one-place-decides.json has no one-place-decides.md beside it to hold its title and prose",
     });
   });
 });

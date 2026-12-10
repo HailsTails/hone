@@ -1,9 +1,5 @@
 # The type checker proves it
 
-```json
-{}
-```
-
 - **Must hold:** Every fact the code relies on about a value is proven by the type checker.
 - **Protects:** A wrong shape, an unhandled case or an unhandled failure fails the build, not production.
 - **Reason to change:** A type gains a case or changes shape.
