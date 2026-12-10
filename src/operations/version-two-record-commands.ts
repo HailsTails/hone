@@ -10,7 +10,7 @@ import type { RecordsStoreOf } from "../application/ports/records/records-store.
 import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
 import {
-  authoriseOf,
+  authorise,
   pruneDebt,
   type RecordCommandFailure,
   recordDebt,
@@ -231,7 +231,7 @@ export const runVersionTwoPruneDebt = async (
       };
 };
 
-export const versionTwoAuthoriseOf = (
+export const runVersionTwoAuthorise = (
   request: VersionTwoRecordInput & {
     readonly intent: AuthoriseIntent;
     readonly authorising: AuthoriseRequest;
@@ -243,7 +243,7 @@ export const versionTwoAuthoriseOf = (
   }
   const { catalogue } = settled.value;
   return recordFailureOf({
-    recorded: authoriseOf({
+    recorded: authorise({
       ports: {
         catalogue,
         source: request.recordsSourceFor({ catalogue }),

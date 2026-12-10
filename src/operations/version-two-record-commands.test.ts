@@ -37,7 +37,7 @@ import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import {
   type RecordsSourceFor,
   type VersionTwoRecordInput,
-  versionTwoAuthoriseOf,
+  runVersionTwoAuthorise,
   runVersionTwoPruneDebt,
   runVersionTwoRecordDebt,
 } from "./version-two-record-commands.ts";
@@ -998,7 +998,7 @@ describe("runVersionTwoRecordDebt, no-new-findings in the config file", () => {
   });
 });
 
-describe("versionTwoAuthoriseOf", () => {
+describe("runVersionTwoAuthorise", () => {
   it("gives the catalogue's load failure and reads no records", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -1009,7 +1009,7 @@ describe("versionTwoAuthoriseOf", () => {
       recordsFolder: recordsFolder.value,
     });
 
-    const authorised = versionTwoAuthoriseOf({
+    const authorised = runVersionTwoAuthorise({
       ...input,
       intent: "add",
       authorising: AUTHORISING,
@@ -1050,7 +1050,7 @@ describe("versionTwoAuthoriseOf", () => {
       }),
     });
 
-    versionTwoAuthoriseOf({
+    runVersionTwoAuthorise({
       ...base,
       stages: {
         ...base.stages,
@@ -1286,6 +1286,84 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
 
     expect(pruned.value.debts.recounted).toEqual([
       { place: counted.place, debt: counted.record, findings: 1 },
+    ]);
+  });
+});
+
+describe("the records folder the input hands in", () => {
+  it("records the run's new debt in that folder", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
+    const counted = createCountedDebt({ findings: 1 });
+    const records: RecordsReading = {
+      ...RENAME_RECORDS,
+      records: [counted],
+      base: { measured: "yes", placements: [counted] },
+    };
+    const settings: NamedSettingsReading = {
+      ...createRenameSettings(firstEdition.value),
+      runSettings: { reportOutput: "actionable", assessment: { forfeiture: "no-new-findings" } },
+    };
+    const stages: VersionTwoStages = {
+      ...input.stages,
+      settings: () => ({ outcome: "ok", value: settings }),
+      records: () => ({ outcome: "ok", value: records }),
+      renamed: () => ({ measured: "yes", renamed: new Map() }),
+      touched: () => ({
+        measured: "pinned-ancestor",
+        paths: new Set([BASKET, MOVED_BASKET]),
+        landingRevision: landingRevisionCommit.value,
+      }),
+    };
+
+    await runVersionTwoRecordDebt({
+      ...input,
+      stages,
+      recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: records }) },
+      requested: { kind: "given", base: { kind: "target", target: "origin/main" } },
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+    const added = vi.mocked(input.recordsEditor.documentsWithAdded).mock.calls;
+
+    expect(added).toMatchObject([
+      [{ additions: [{ file: "config/records/debt/claimed-type.json" }] }],
+    ]);
+  });
+
+  it("authorises a location in that folder", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
+
+    runVersionTwoAuthorise({
+      ...input,
+      intent: "add",
+      authorising: { ...AUTHORISING, answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
+    });
+    const added = vi.mocked(input.recordsEditor.documentsWithAdded).mock.calls;
+
+    expect(added).toMatchObject([
+      [{ additions: [{ file: "config/records/authorised-locations/claimed-type.json" }] }],
     ]);
   });
 });
