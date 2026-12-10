@@ -3,7 +3,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
-import type { Chain } from "../domain/language-layer/rule-chain.ts";
 import type {
   Case,
   Principle,
@@ -108,18 +107,38 @@ const createTeam = (name: RuleSetName) => {
   return { principle, effectCase, symptom, settings };
 };
 
+const INSTALL_LOCATIONS = {
+  locations: { repoRoot: "/work/shop", installRoot: "/install", moduleExtension: ".ts" },
+};
+
+const createCatalogueStagesOver = (request: { readonly settings: NamedSettingsReading }) =>
+  vi.fn<CatalogueStagesOver>().mockReturnValue({
+    catalogue: vi
+      .fn<VersionTwoStages["catalogue"]>()
+      .mockReturnValue({ outcome: "ok", value: TOOL_CATALOGUE }),
+    settings: vi
+      .fn<VersionTwoStages["settings"]>()
+      .mockReturnValue({ outcome: "ok", value: request.settings }),
+  });
+
 describe("readChains", () => {
-  it.each<{
-    readonly name: string;
-    readonly chains: (team: {
-      readonly principle: Principle;
-      readonly effectCase: Case;
-      readonly symptom: Symptom;
-    }) => readonly Chain[];
-  }>([
-    {
+  it("gives no-hidden-effects its chain over the catalogue read for the API's install, the team's rule set included", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeam(acme.value);
+    const catalogueStagesOver = createCatalogueStagesOver({ settings: team.settings });
+
+    const read = readChains({
+      path: PATH,
+      catalogueStagesOver,
+      moduleUrl: MODULE_URL,
+      repo: "shop",
       name: "no-hidden-effects",
-      chains: () => [
+    });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: [
         {
           kind: "principle",
           principle: NO_HIDDEN_EFFECTS,
@@ -128,10 +147,27 @@ describe("readChains", () => {
           symptoms: [HIDDEN_WRITE],
         },
       ],
-    },
-    {
+    });
+    expect(catalogueStagesOver).toHaveBeenCalledExactlyOnceWith(INSTALL_LOCATIONS);
+  });
+
+  it("gives acme/no-hidden-effects its chain over the catalogue read for the API's install, the team's rule set included", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeam(acme.value);
+    const catalogueStagesOver = createCatalogueStagesOver({ settings: team.settings });
+
+    const read = readChains({
+      path: PATH,
+      catalogueStagesOver,
+      moduleUrl: MODULE_URL,
+      repo: "shop",
       name: "acme/no-hidden-effects",
-      chains: (team) => [
+    });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: [
         {
           kind: "principle",
           principle: team.principle,
@@ -140,45 +176,51 @@ describe("readChains", () => {
           symptoms: [team.symptom],
         },
       ],
-    },
-    {
+    });
+    expect(catalogueStagesOver).toHaveBeenCalledExactlyOnceWith(INSTALL_LOCATIONS);
+  });
+
+  it("gives acme/causes-an-effect its chain over the catalogue read for the API's install, the team's rule set included", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeam(acme.value);
+    const catalogueStagesOver = createCatalogueStagesOver({ settings: team.settings });
+
+    const read = readChains({
+      path: PATH,
+      catalogueStagesOver,
+      moduleUrl: MODULE_URL,
+      repo: "shop",
       name: "acme/causes-an-effect",
-      chains: (team) => [{ kind: "case", case: team.effectCase, symptoms: [team.symptom] }],
-    },
-    {
+    });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: [{ kind: "case", case: team.effectCase, symptoms: [team.symptom] }],
+    });
+    expect(catalogueStagesOver).toHaveBeenCalledExactlyOnceWith(INSTALL_LOCATIONS);
+  });
+
+  it("gives acme/team-write its chain over the catalogue read for the API's install, the team's rule set included", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeam(acme.value);
+    const catalogueStagesOver = createCatalogueStagesOver({ settings: team.settings });
+
+    const read = readChains({
+      path: PATH,
+      catalogueStagesOver,
+      moduleUrl: MODULE_URL,
+      repo: "shop",
       name: "acme/team-write",
-      chains: (team) => [{ kind: "symptom", symptom: team.symptom, checks: [] }],
-    },
-  ])(
-    "gives $name its chain over the catalogue read for the API's install, the team's rule set included",
-    ({ name, chains }) => {
-      const acme = createRuleSetName("acme");
-      assert(acme.outcome === "ok");
-      const team = createTeam(acme.value);
-      const expected = chains(team);
-      const catalogueStagesOver = vi.fn<CatalogueStagesOver>().mockReturnValue({
-        catalogue: vi
-          .fn<VersionTwoStages["catalogue"]>()
-          .mockReturnValue({ outcome: "ok", value: TOOL_CATALOGUE }),
-        settings: vi
-          .fn<VersionTwoStages["settings"]>()
-          .mockReturnValue({ outcome: "ok", value: team.settings }),
-      });
+    });
 
-      const read = readChains({
-        path: PATH,
-        catalogueStagesOver,
-        moduleUrl: MODULE_URL,
-        repo: "shop",
-        name,
-      });
-
-      expect(read).toEqual({ outcome: "ok", value: expected });
-      expect(catalogueStagesOver).toHaveBeenCalledExactlyOnceWith({
-        locations: { repoRoot: "/work/shop", installRoot: "/install", moduleExtension: ".ts" },
-      });
-    },
-  );
+    expect(read).toEqual({
+      outcome: "ok",
+      value: [{ kind: "symptom", symptom: team.symptom, checks: [] }],
+    });
+    expect(catalogueStagesOver).toHaveBeenCalledExactlyOnceWith(INSTALL_LOCATIONS);
+  });
 
   it.each<{
     readonly failure: string;

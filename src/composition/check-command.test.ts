@@ -966,6 +966,7 @@ verdict: fail
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
@@ -1070,6 +1071,7 @@ verdict: fail
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+
     const ran = await runCheckCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo", "--target", "origin/main"],

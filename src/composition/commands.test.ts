@@ -2003,11 +2003,6 @@ describe("versionTwoPruneDebtCommandOf", () => {
       stages: createStubStages({
         reportParts,
         edition: firstEdition.value,
-        settings: createSettingsStage({
-          reportParts,
-          edition: firstEdition.value,
-          forfeiture: "this-run",
-        }),
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),

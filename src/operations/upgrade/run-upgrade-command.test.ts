@@ -1387,73 +1387,91 @@ const NAMES_LAYOUT = {
   versionOneFiles: [],
 } satisfies Omit<VersionOneTeamLayout, "clauses" | "ruleSet">;
 
-describe("what the upgrade takes from Hone's own catalogue", () => {
-  it.each<{
-    readonly ruleSet: (acme: RuleSetName) => RuleSetCatalogue["ruleSet"];
-    readonly toolRecordKinds: readonly RecordKind[];
-  }>([
-    {
-      ruleSet: () => "hone",
-      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
-    },
-    { ruleSet: (acme) => ({ name: acme }), toolRecordKinds: [] },
-  ])(
-    "hands the team layouts the record kinds only Hone's own catalogue gives",
-    async ({ ruleSet, toolRecordKinds }) => {
-      const acme = createRuleSetName("acme");
-      assert(acme.outcome === "ok");
-      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
-      const versionOneTeamLayoutsOf = vi
-        .fn<UpgradeInput["versionOneTeamLayoutsOf"]>()
-        .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT });
-      const catalogue: RuleSetCatalogue = {
-        ruleSet: ruleSet(acme.value),
-        catalogue: {
-          principles: [],
-          rules: [],
-          cases: [],
-          recipes: [],
-          recordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
-          symptoms: [],
-          clauses: [],
-          namedBans: [],
-          checks: [],
-        },
-      };
+const HANDED_SELECTION = {
+  version: 1,
+  ruleSets: [],
+  clauses: [],
+  exclude: ["vendor"],
+  eslintConfigRoots: [],
+  fileExceptionWhyChains: "required",
+  reportOutput: "full",
+  assessment: { forfeiture: "this-run" },
+  clauseSettings: [],
+  checkEditions: "pinned",
+};
 
-      const upgraded = await runUpgrade(
-        createUpgradeInput({
-          repoRoot,
-          installRoot,
-          git: createListingGit({ tracked: TRACKED }),
-          catalogues: () => ({ outcome: "ok", value: [catalogue] }),
-          versionOneTeamLayoutsOf,
-        }),
-      );
+const DEBT_ONLY_CATALOGUE: RuleSetCatalogue["catalogue"] = {
+  principles: [],
+  rules: [],
+  cases: [],
+  recipes: [],
+  recordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+  symptoms: [],
+  clauses: [],
+  namedBans: [],
+  checks: [],
+};
 
-      expect(versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
-        selection: {
-          version: 1,
-          ruleSets: [],
-          clauses: [],
-          exclude: [repoPathOf("vendor")],
-          eslintConfigRoots: [],
-          fileExceptionWhyChains: "required",
-          reportOutput: "full",
-          assessment: { forfeiture: "this-run" },
-          clauseSettings: [],
-          checkEditions: "pinned",
-        },
-        toolRecordKinds,
-      });
-      expect(upgraded).toEqual({
-        outcome: "failed",
-        error: { stopped: "load-failed", failure: SELECTION_ABSENT },
-      });
-    },
+const SELECTION_ABSENT_STOP = {
+  outcome: "failed",
+  error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+};
+
+const runUpgradeOverCatalogue = async (request: {
+  readonly catalogue: RuleSetCatalogue;
+  readonly repoRoot: AbsolutePath;
+  readonly installRoot: AbsolutePath;
+}) => {
+  const versionOneTeamLayoutsOf = vi
+    .fn<UpgradeInput["versionOneTeamLayoutsOf"]>()
+    .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT });
+  const upgraded = await runUpgrade(
+    createUpgradeInput({
+      repoRoot: request.repoRoot,
+      installRoot: request.installRoot,
+      git: createListingGit({ tracked: TRACKED }),
+      catalogues: () => ({ outcome: "ok", value: [request.catalogue] }),
+      versionOneTeamLayoutsOf,
+    }),
   );
+  return { upgraded, versionOneTeamLayoutsOf };
+};
+
+describe("what the upgrade takes from Hone's own catalogue", () => {
+  it("hands the team layouts the record kinds Hone's own catalogue gives", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const catalogue: RuleSetCatalogue = { ruleSet: "hone", catalogue: DEBT_ONLY_CATALOGUE };
+
+    const ran = await runUpgradeOverCatalogue({ catalogue, repoRoot, installRoot });
+
+    expect(ran.versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
+      selection: HANDED_SELECTION,
+      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+    });
+    expect(ran.upgraded).toEqual(SELECTION_ABSENT_STOP);
+  });
+
+  it("hands the team layouts no record kinds from a team's own catalogue", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const catalogue: RuleSetCatalogue = {
+      ruleSet: { name: acme.value },
+      catalogue: DEBT_ONLY_CATALOGUE,
+    };
+
+    const ran = await runUpgradeOverCatalogue({ catalogue, repoRoot, installRoot });
+
+    expect(ran.versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
+      selection: HANDED_SELECTION,
+      toolRecordKinds: [],
+    });
+    expect(ran.upgraded).toEqual(SELECTION_ABSENT_STOP);
+  });
 
   it("refuses a team check named as one of Hone's own checks", async () => {
     const acme = createRuleSetName("acme");
