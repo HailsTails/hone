@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { createItemFileTexts, mapTextToItemPage } from "./item-text.ts";
+import {
+  createItemFileTexts,
+  mapFactsPageToItemFileTexts,
+  mapTextToItemPage,
+  type PageRefusal,
+} from "./item-text.ts";
 
 describe("mapTextToItemPage", () => {
   it("gives the first heading as the title and what follows it as the prose", () => {
@@ -33,26 +38,26 @@ describe("mapTextToItemPage", () => {
     });
   });
 
-  it.each<{ readonly name: string; readonly text: string; readonly refusal: string }>([
+  it.each<{ readonly name: string; readonly text: string; readonly refusal: PageRefusal }>([
     {
       name: "a page with no heading first",
       text: "Some prose\n",
-      refusal: "does not start with a title line, # <title>",
+      refusal: { kind: "malformed", detail: "does not start with a title line, # <title>" },
     },
     {
       name: "a heading with no title",
       text: "# \n\nProse.\n",
-      refusal: "does not start with a title line, # <title>",
+      refusal: { kind: "malformed", detail: "does not start with a title line, # <title>" },
     },
     {
       name: "a page that still holds its facts as a fenced json block",
       text: '# Debt\n\n```json\n{ "phrase": "debt" }\n```\n',
-      refusal: "holds a fenced json block; an item's facts sit in its .json file beside it",
+      refusal: { kind: "facts-in-page" },
     },
     {
       name: "a block that is never closed",
       text: "# Debt\n\n```ts\nconst a = 1;\n",
-      refusal: "has a fenced block that is never closed",
+      refusal: { kind: "malformed", detail: "has a fenced block that is never closed" },
     },
   ])("refuses $name", ({ text, refusal }) => {
     const page = mapTextToItemPage({ text });
@@ -71,5 +76,62 @@ describe("createItemFileTexts", () => {
       { extension: ".md", text: "# Debt\n" },
       { extension: ".json", text: '{\n  "phrase": "debt"\n}\n' },
     ]);
+  });
+});
+
+describe("mapFactsPageToItemFileTexts", () => {
+  it("keeps the title and prose on the page and moves the json block's lines, unchanged, to the facts file", () => {
+    const text = '# Debt\n\n```json\n{\n  "phrase": "debt"\n}\n```\n\nWhy debt is held.\n';
+
+    const texts = mapFactsPageToItemFileTexts({ text });
+
+    expect(texts).toEqual({
+      outcome: "ok",
+      value: [
+        { extension: ".md", text: "# Debt\n\nWhy debt is held.\n" },
+        { extension: ".json", text: '{\n  "phrase": "debt"\n}\n' },
+      ],
+    });
+  });
+
+  it("leaves only the title on a page with no prose", () => {
+    const text = "# Tests are ours\n\n```json\n{}\n```\n";
+
+    const texts = mapFactsPageToItemFileTexts({ text });
+
+    expect(texts).toEqual({
+      outcome: "ok",
+      value: [
+        { extension: ".md", text: "# Tests are ours\n" },
+        { extension: ".json", text: "{}\n" },
+      ],
+    });
+  });
+
+  it.each<{ readonly name: string; readonly text: string; readonly refusal: string }>([
+    {
+      name: "a page with no json block",
+      text: "# Debt\n\nProse.\n",
+      refusal: "holds no closed json block of facts",
+    },
+    {
+      name: "a block never closed",
+      text: "# Debt\n\n```json\n{}\n",
+      refusal: "holds no closed json block of facts",
+    },
+    {
+      name: "prose above the block",
+      text: "# Debt\n\nProse.\n\n```json\n{}\n```\n",
+      refusal: "holds more than its title line above its json block of facts",
+    },
+    {
+      name: "no title above the block",
+      text: "```json\n{}\n```\n",
+      refusal: "holds more than its title line above its json block of facts",
+    },
+  ])("refuses $name", ({ text, refusal }) => {
+    const texts = mapFactsPageToItemFileTexts({ text });
+
+    expect(texts).toEqual({ outcome: "failed", error: refusal });
   });
 });

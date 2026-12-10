@@ -15,12 +15,12 @@ import {
 } from "../records/record-command-lines.ts";
 import { recordSubjectText } from "../records/record-lines.ts";
 
-export const NO_VERSION_ONE_FILES: CommandOutcome = {
+const NO_VERSION_ONE_FILES: CommandOutcome = {
   code: 0,
   text: "no version 1 files; nothing to upgrade\n",
 };
 
-export const LAYERS_LIST_WRITTEN: CommandOutcome = {
+const LAYERS_LIST_WRITTEN: CommandOutcome = {
   code: 0,
   text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\n",
 };
@@ -32,6 +32,26 @@ const shownOf = (request: {
 }): string => {
   const location = request.path.relative({ from: request.repoRoot, to: request.target });
   return location.relation === "within-root" ? location.path : request.target;
+};
+
+export const mapVersionTwoUpgradeToOutcome = (request: {
+  readonly layers: "unchanged" | "rewritten";
+  readonly moved: readonly AbsolutePath[];
+  readonly repoRoot: AbsolutePath;
+  readonly path: Pick<PathPort, "relative">;
+}): CommandOutcome => {
+  if (request.layers === "unchanged" && request.moved.length === 0) {
+    return NO_VERSION_ONE_FILES;
+  }
+  const layers = request.layers === "rewritten" ? LAYERS_LIST_WRITTEN.text : "";
+  const moved =
+    request.moved.length === 0
+      ? ""
+      : [
+          ...request.moved.map((target) => `wrote ${shownOf({ ...request, target })}\n`),
+          `items whose facts moved out of their page into the .json file beside it: ${request.moved.length / 2}; commit what it wrote\n`,
+        ].join("");
+  return { code: 0, text: `${layers}${moved}` };
 };
 
 const SEPARATE_WORDS = /\s+/;

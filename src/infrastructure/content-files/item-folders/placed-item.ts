@@ -2,8 +2,13 @@ import type { Result } from "../../../domain/result.ts";
 import { parsedJson } from "../parsed-json.ts";
 import type { PlacedItem } from "./item-document.ts";
 import { itemFactsOf } from "./item-facts.ts";
-import { createAbsentFactsRefusal, type ItemFileRefusal, type ItemFiles } from "./item-identity.ts";
-import { mapTextToItemPage } from "./item-text.ts";
+import {
+  createAbsentFactsRefusal,
+  createFactsFileName,
+  type ItemFileRefusal,
+  type ItemFiles,
+} from "./item-identity.ts";
+import { mapTextToItemPage, type PageRefusal } from "./item-text.ts";
 
 export type FactsText =
   | { readonly file: "present"; readonly text: string }
@@ -11,20 +16,40 @@ export type FactsText =
 
 export type ProsedItem = { readonly placed: PlacedItem; readonly prose: string };
 
-const createRefusal = (request: ItemFileRefusal): Result<never, ItemFileRefusal> => ({
+export type PlacedItemRefusal =
+  | ({ readonly kind: "malformed" } & ItemFileRefusal)
+  | { readonly kind: "facts-in-page"; readonly path: string };
+
+const createRefusal = (request: ItemFileRefusal): Result<never, PlacedItemRefusal> => ({
   outcome: "failed",
-  error: request,
+  error: { kind: "malformed", ...request },
 });
+
+const mapPageRefusalToPlacedItemRefusal = (request: {
+  readonly files: ItemFiles;
+  readonly refusal: PageRefusal;
+}): Result<never, PlacedItemRefusal> => {
+  const { files, refusal } = request;
+  if (refusal.kind === "malformed") {
+    return createRefusal({ path: files.page, refusal: refusal.detail });
+  }
+  return files.factsFile === "absent"
+    ? { outcome: "failed", error: { kind: "facts-in-page", path: files.page } }
+    : createRefusal({
+        path: files.page,
+        refusal: `holds a fenced json block, and its facts sit in ${createFactsFileName({ files })} beside it`,
+      });
+};
 
 export const createPlacedItem = (request: {
   readonly files: ItemFiles;
   readonly page: string;
   readonly facts: FactsText;
-}): Result<ProsedItem, ItemFileRefusal> => {
+}): Result<ProsedItem, PlacedItemRefusal> => {
   const { files } = request;
   const page = mapTextToItemPage({ text: request.page });
   if (page.outcome === "failed") {
-    return createRefusal({ path: files.page, refusal: page.error });
+    return mapPageRefusalToPlacedItemRefusal({ files, refusal: page.error });
   }
   if (request.facts.file === "absent") {
     return createRefusal({ path: files.page, refusal: createAbsentFactsRefusal({ files }) });

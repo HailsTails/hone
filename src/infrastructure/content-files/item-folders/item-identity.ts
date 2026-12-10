@@ -204,5 +204,8 @@ export const mapPathsToItemFiles = (request: {
       };
 };
 
+export const createFactsFileName = (request: { readonly files: ItemFiles }): string =>
+  fileOf({ path: request.files.facts });
+
 export const createAbsentFactsRefusal = (request: { readonly files: ItemFiles }): string =>
-  `has no ${fileOf({ path: request.files.facts })} beside it to hold its facts`;
+  `has no ${createFactsFileName(request)} beside it to hold its facts`;

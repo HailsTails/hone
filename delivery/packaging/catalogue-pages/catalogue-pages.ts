@@ -9,6 +9,7 @@ import {
 import {
   createPlacedItem,
   type FactsText,
+  type PlacedItemRefusal,
   type ProsedItem,
 } from "../../../src/infrastructure/content-files/item-folders/placed-item.ts";
 import { parsedJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
@@ -38,6 +39,11 @@ const NAMES_PATH = VERSION_ONE_NAMES_SEGMENTS.join("/");
 
 const mapRefusalToError = (request: ItemFileRefusal): string =>
   `${RULES_FOLDER}${request.path} ${request.refusal}`;
+
+const mapPlacedItemRefusalToError = (request: PlacedItemRefusal): string =>
+  request.kind === "facts-in-page"
+    ? `${RULES_FOLDER}${request.path} holds its facts in a fenced json block; move them into the .json file beside it`
+    : mapRefusalToError(request);
 
 const readSourceText = (request: {
   readonly texts: ReadonlyMap<string, string>;
@@ -77,7 +83,7 @@ const readCataloguePageItem = (request: {
   }
   const prosedItem = createPlacedItem({ files, page: page.value, facts: facts.value });
   return prosedItem.outcome === "failed"
-    ? { outcome: "failed", error: mapRefusalToError(prosedItem.error) }
+    ? { outcome: "failed", error: mapPlacedItemRefusalToError(prosedItem.error) }
     : { outcome: "ok", value: { ...prosedItem.value, path: files.page } };
 };
 
