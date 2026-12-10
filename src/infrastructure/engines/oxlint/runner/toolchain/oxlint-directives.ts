@@ -1,3 +1,4 @@
+import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
   createToolFailure,
@@ -75,16 +76,11 @@ export const createDisableInspection = (run: typeof runOxlintProcess) => {
         diagnostic,
       ]),
     );
-    return [...directives.values()].reduce<Result<readonly DirectiveRange[], RunnerFailure>>(
-      (ranges, diagnostic) => {
-        if (ranges.outcome === "failed") return ranges;
-        const mapped = mapDiagnosticToDirective({ ...request, diagnostic });
-        return mapped.outcome === "failed"
-          ? mapped
-          : { outcome: "ok", value: [...ranges.value, mapped.value] };
-      },
-      { outcome: "ok", value: [] },
-    );
+    return gatheredOutcomes({
+      outcomes: [...directives.values()].map((diagnostic) =>
+        listedOutcome({ outcome: mapDiagnosticToDirective({ ...request, diagnostic }) }),
+      ),
+    });
   };
   return {
     read: (request: DisableInspection): Result<readonly DisableDirective[], RunnerFailure> => {

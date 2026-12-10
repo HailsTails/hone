@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
@@ -65,29 +66,26 @@ export const readOxlintDiagnostics = (request: {
   }
   const parsed = outputSchema.safeParse(document);
   if (!parsed.success) return createToolFailure({ detail: parsed.error.message });
-  return parsed.data.diagnostics.reduce<Result<DiagnosticOutput, RunnerFailure>>(
-    (accepted, diagnostic) => {
-      if (accepted.outcome === "failed") return accepted;
-      const { filename, code, labels, message } = diagnostic;
-      if (filename === undefined) return createToolFailure({ detail: message });
-      if (
-        filename === "" &&
-        code === undefined &&
-        labels.length === 0 &&
-        (message === "There are new violations not covered by the suppressions file." ||
-          (purpose !== "lint" && message === "There are suppressions that do not occur anymore."))
-      )
-        return accepted;
-      return {
-        outcome: "ok",
-        value: {
-          ...accepted.value,
-          diagnostics: [...accepted.value.diagnostics, { ...diagnostic, filename }],
-        },
-      };
-    },
-    { outcome: "ok", value: { ...parsed.data, diagnostics: [] } },
-  );
+  const diagnostics = gatheredOutcomes({
+    outcomes: parsed.data.diagnostics.map(
+      (diagnostic): Result<readonly Diagnostic[], RunnerFailure> => {
+        const { filename, code, labels, message } = diagnostic;
+        if (filename === undefined) return createToolFailure({ detail: message });
+        if (
+          filename === "" &&
+          code === undefined &&
+          labels.length === 0 &&
+          (message === "There are new violations not covered by the suppressions file." ||
+            (purpose !== "lint" && message === "There are suppressions that do not occur anymore."))
+        )
+          return { outcome: "ok", value: [] };
+        return { outcome: "ok", value: [{ ...diagnostic, filename }] };
+      },
+    ),
+  });
+  return diagnostics.outcome === "failed"
+    ? diagnostics
+    : { outcome: "ok", value: { ...parsed.data, diagnostics: diagnostics.value } };
 };
 
 export const runOxlintProcess = (
@@ -117,25 +115,28 @@ export const mapDiagnosticsToSites = (request: {
   readonly sources: readonly { readonly fileName: string; readonly source: string }[];
   readonly rules: readonly string[];
 }): Result<readonly OxlintSite[], RunnerFailure> => {
-  const indices = new Map(request.files.map((file, index) => [file, index]));
-  return request.diagnostics.reduce<Result<readonly OxlintSite[], RunnerFailure>>(
-    (sites, diagnostic) => {
-      if (sites.outcome === "failed") return sites;
-      const index = indices.get(diagnostic.filename.replaceAll("\\", "/"));
-      const rule = request.rules.find((name) => diagnostic.code === name.replace("/", "(") + ")");
-      const span = diagnostic.labels[0]?.span;
-      if (rule === undefined || index === undefined || span === undefined) {
-        return createToolFailure({
-          detail: `${index === undefined ? diagnostic.filename : request.sources[index].fileName}: ${diagnostic.message}`,
-        });
-      }
-      const prefix = Buffer.from(request.sources[index].source).subarray(0, span.offset).toString();
-      const linePrefix = prefix.split(/\r\n|[\n\r\u2028\u2029]/u).at(-1) ?? "";
-      return {
-        outcome: "ok",
-        value: [...sites.value, { rule, index, line: span.line, column: linePrefix.length + 1 }],
-      };
-    },
-    { outcome: "ok", value: [] },
+  const sources = new Map(
+    request.sources.map((source, index) => [request.files[index], { source, index }]),
   );
+  return gatheredOutcomes({
+    outcomes: request.diagnostics.map(
+      (diagnostic): Result<readonly OxlintSite[], RunnerFailure> => {
+        const indexed = sources.get(diagnostic.filename.replaceAll("\\", "/"));
+        const rule = request.rules.find((name) => diagnostic.code === name.replace("/", "(") + ")");
+        const span = diagnostic.labels[0]?.span;
+        if (rule === undefined || indexed === undefined || span === undefined) {
+          return createToolFailure({
+            detail: `${indexed?.source.fileName ?? diagnostic.filename}: ${diagnostic.message}`,
+          });
+        }
+        const { source, index } = indexed;
+        const prefix = Buffer.from(source.source).subarray(0, span.offset).toString();
+        const linePrefix = prefix.split(/\r\n|[\n\r\u2028\u2029]/u).at(-1) ?? "";
+        return {
+          outcome: "ok",
+          value: [{ rule, index, line: span.line, column: linePrefix.length + 1 }],
+        };
+      },
+    ),
+  });
 };
