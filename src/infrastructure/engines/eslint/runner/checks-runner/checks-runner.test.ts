@@ -25,10 +25,7 @@ import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
-import {
-  createChecksModuleText,
-  createChecksProjectionText,
-} from "../projection/checks-projection.ts";
+import { createChecksProjectionText } from "../projection/checks-projection.ts";
 import {
   createEslintProjectionFiles,
   type EslintProjectionFiles,
@@ -3344,51 +3341,41 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
   });
 });
 
-const TEAM_FILE_NAMES = [
+const TEAM_MJS_FILE_NAMES = [
   "team.eslint.mjs",
   "team.eslint.d.mts",
   "team.checks.mjs",
   "team.checks.d.mts",
-  "team.eslint.ts",
-  "team.checks.ts",
-  "team.version-one.mjs",
 ] as const;
 
-const TEAM_CHECKS_TEXT = createChecksModuleText({
-  kind: "mjs",
-  typedFiles: ["team.eslint.d.mts", "team.checks.d.mts"],
-  pluginImport: "../../src/eslint-plugin.ts",
-  namespacePluginImport: "../../src/namespace-plugin.ts",
-  checks: [CLASS_PROJECTED],
-});
-
-const TEAM_PROJECTION_TEXT = createChecksProjectionText({
-  kind: "mjs",
-  checksImport: "./team.checks.mjs",
-  checks: [CLASS_PROJECTED],
-  answered: [],
-});
+const TEAM_OTHER_FILE_NAMES = ["team.eslint.ts", "team.checks.ts", "team.version-one.mjs"] as const;
 
 const mapTeamPathsToProjectionFiles = (request: {
-  readonly paths: readonly RepoPath[];
+  readonly configuration: RepoPath;
+  readonly declaration: RepoPath;
+  readonly checks: RepoPath;
+  readonly checksDeclaration: RepoPath;
+  readonly tsConfiguration: RepoPath;
+  readonly tsChecks: RepoPath;
+  readonly versionOne: RepoPath;
 }): EslintProjectionFiles => ({
   checks: {
     mjs: {
       kind: "mjs",
-      configuration: request.paths[0],
-      declaration: request.paths[1],
-      checks: request.paths[2],
-      checksDeclaration: request.paths[3],
+      configuration: request.configuration,
+      declaration: request.declaration,
+      checks: request.checks,
+      checksDeclaration: request.checksDeclaration,
       checksImport: "team.checks.mjs",
     },
     ts: {
       kind: "ts",
-      configuration: request.paths[4],
-      checks: request.paths[5],
+      configuration: request.tsConfiguration,
+      checks: request.tsChecks,
       checksImport: "team.checks.js",
     },
   },
-  versionOne: request.paths[6],
+  versionOne: request.versionOne,
 });
 
 describe("createRequestChecksRunner, over the projection files it is handed", () => {
@@ -3398,10 +3385,23 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
     const paths = { kept: built.value };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const teamPaths = everyOk({ entries: TEAM_FILE_NAMES, resolve: createRepoPath });
-    assert(teamPaths.outcome === "ok");
+    const mjsPaths = everyOk({ entries: TEAM_MJS_FILE_NAMES, resolve: createRepoPath });
+    assert(mjsPaths.outcome === "ok");
+    const otherPaths = everyOk({ entries: TEAM_OTHER_FILE_NAMES, resolve: createRepoPath });
+    assert(otherPaths.outcome === "ok");
+    const [configuration, declaration, checks, checksDeclaration] = mjsPaths.value;
+    const [tsConfiguration, tsChecks, versionOne] = otherPaths.value;
+    const teamPathFields = {
+      configuration,
+      declaration,
+      checks,
+      checksDeclaration,
+      tsConfiguration,
+      tsChecks,
+      versionOne,
+    };
     const { runnerOver } = createProjectingRunner({
-      projectionFiles: mapTeamPathsToProjectionFiles({ paths: teamPaths.value }),
+      projectionFiles: mapTeamPathsToProjectionFiles(teamPathFields),
     });
 
     const projected = await runnerOver.project({
@@ -3434,10 +3434,23 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
     const paths = { kept: built.value };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const teamPaths = everyOk({ entries: TEAM_FILE_NAMES, resolve: createRepoPath });
-    assert(teamPaths.outcome === "ok");
+    const mjsPaths = everyOk({ entries: TEAM_MJS_FILE_NAMES, resolve: createRepoPath });
+    assert(mjsPaths.outcome === "ok");
+    const otherPaths = everyOk({ entries: TEAM_OTHER_FILE_NAMES, resolve: createRepoPath });
+    assert(otherPaths.outcome === "ok");
+    const [configuration, declaration, checks, checksDeclaration] = mjsPaths.value;
+    const [tsConfiguration, tsChecks, versionOne] = otherPaths.value;
+    const teamPathFields = {
+      configuration,
+      declaration,
+      checks,
+      checksDeclaration,
+      tsConfiguration,
+      tsChecks,
+      versionOne,
+    };
     const { runnerOver } = createProjectingRunner({
-      projectionFiles: mapTeamPathsToProjectionFiles({ paths: teamPaths.value }),
+      projectionFiles: mapTeamPathsToProjectionFiles(teamPathFields),
       fileText: fileTextWithPresence(
         new Map([
           [path.join({ segments: [SCRATCH_REPO_ROOT, "team.eslint.mjs"] }), "present"],
@@ -3464,62 +3477,55 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
     });
   });
 
-  it("reads the mjs files it is handed, naming the ts files it is handed as left over", async () => {
+  it("reads the mjs files it is handed, naming them out of date and the ts checks file it is handed as left over", async () => {
     const built = createRepoPath("kept.ts");
     assert(built.outcome === "ok");
     const paths = { kept: built.value };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const teamPaths = everyOk({ entries: TEAM_FILE_NAMES, resolve: createRepoPath });
-    assert(teamPaths.outcome === "ok");
-    const teamFiles = mapTeamPathsToProjectionFiles({ paths: teamPaths.value });
-    const currentOf = vi.fn<ProjectionFiles["currentOf"]>().mockReturnValue({
-      outcome: "ok",
-      value: new Map([
-        [teamFiles.checks.mjs.configuration, { presence: "present", text: TEAM_PROJECTION_TEXT }],
-        [teamFiles.checks.mjs.checks, { presence: "present", text: TEAM_CHECKS_TEXT }],
-        [teamFiles.checks.mjs.declaration, DECLARATION_PRESENT],
-        [teamFiles.checks.mjs.checksDeclaration, DECLARATION_PRESENT],
+    const mjsPaths = everyOk({ entries: TEAM_MJS_FILE_NAMES, resolve: createRepoPath });
+    assert(mjsPaths.outcome === "ok");
+    const otherPaths = everyOk({ entries: TEAM_OTHER_FILE_NAMES, resolve: createRepoPath });
+    assert(otherPaths.outcome === "ok");
+    const [configuration, declaration, checks, checksDeclaration] = mjsPaths.value;
+    const [tsConfiguration, tsChecks, versionOne] = otherPaths.value;
+    const teamPathFields = {
+      configuration,
+      declaration,
+      checks,
+      checksDeclaration,
+      tsConfiguration,
+      tsChecks,
+      versionOne,
+    };
+
+    const outcome = await createProjectionReadingRunner({
+      projectionFiles: mapTeamPathsToProjectionFiles(teamPathFields),
+      currents: new Map([
+        [configuration, { presence: "present", text: "" }],
+        [declaration, DECLARATION_PRESENT],
       ]),
-    });
-    const runner = createQueryRunner({
-      currents: new Map(),
+      ruleState: CONFIGURED_ON,
+      governance: lintingNothing(),
       fileText: fileTextWithPresence(
         new Map([[path.join({ segments: [SCRATCH_REPO_ROOT, "team.checks.ts"] }), "present"]]),
       ),
-      query: queryInstanceOver(CONFIGURED_ON),
-      governance: lintingNothing(),
-      projectionFiles: teamFiles,
-      repository: {
-        projectionFiles: {
-          currentOf,
-          writeAt: vi.fn<ProjectionFiles["writeAt"]>(),
-          removeAt: vi.fn<ProjectionFiles["removeAt"]>(),
-        },
-      },
-    });
-
-    const outcome = await runner.run({
+    }).run({
       ...createClassCheckRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
 
-    expect({ outcome, compared: currentOf.mock.calls }).toEqual({
-      outcome: {
-        outcome: "ok",
-        value: {
-          ...NOTHING_FOUND,
-          projection: "current",
-          slices: [{ file: "team.checks.ts", state: "left-over" }],
-        },
-      },
-      compared: [
-        [
-          {
-            files: ["team.eslint.mjs", "team.checks.mjs", "team.eslint.d.mts", "team.checks.d.mts"],
-          },
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        projection: "out-of-date",
+        projectionFile: "team.eslint.mjs",
+        slices: [
+          { file: "team.checks.mjs", state: "out-of-date" },
+          { file: "team.checks.ts", state: "left-over" },
         ],
-      ],
+      },
     });
   });
 });
