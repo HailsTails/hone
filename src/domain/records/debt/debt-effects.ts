@@ -62,7 +62,7 @@ export const debtAddressOf = (request: { readonly debt: Debt }): string =>
         : request.debt.symptom.name,
   });
 
-const heldDebtsIn = (
+const mapRecordsToHeldDebts = (
   request: Pick<DebtEffectsRequest, "records" | "refused">,
 ): readonly HeldDebt[] =>
   [
@@ -139,7 +139,7 @@ const createEffect = (request: {
 };
 
 export const debtOutcomesOf = (request: DebtEffectsRequest): readonly DebtOutcome[] => {
-  const held = heldByFileOf({ held: heldDebtsIn(request) });
+  const held = heldByFileOf({ held: mapRecordsToHeldDebts(request) });
   const decided = request.sites.map((site): DebtOutcome => ({
     ruleSet: site.ruleSet,
     address: site.address,

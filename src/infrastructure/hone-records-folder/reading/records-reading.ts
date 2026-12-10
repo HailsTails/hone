@@ -11,7 +11,6 @@ import type {
   RecordsDocument,
   RecordsDocumentRefusal,
   RecordsReading,
-  RecordRefusal,
   RefusedRecord,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import {
@@ -95,11 +94,7 @@ const UNJUDGED_BASE: CarriedBase = { measured: "no" };
 const createWrittenRecord = (request: {
   readonly placed: PlacedEntry;
   readonly lookups: RecordLookups;
-  readonly refusals: readonly RecordRefusal[];
 }): Pick<RefusedRecord, "written"> => {
-  if (!request.refusals.every((refusal) => refusal.kind === "carried-changed-since-base")) {
-    return {};
-  }
   const { place, filedUnder, entry } = request.placed;
   const written = createRecord({
     ...request.lookups,
@@ -130,7 +125,7 @@ const createJudgedEntry = (request: {
         refused: {
           place,
           refusals: record.error,
-          ...createWrittenRecord({ ...request, refusals: record.error }),
+          ...createWrittenRecord(request),
         },
       }
     : { placed: "record", record: { place, record: record.value } };
