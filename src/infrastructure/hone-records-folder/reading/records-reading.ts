@@ -11,6 +11,7 @@ import type {
   RecordsDocument,
   RecordsDocumentRefusal,
   RecordsReading,
+  RecordRefusal,
   RefusedRecord,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import {
@@ -89,7 +90,28 @@ const mapDocumentToEntries = (request: {
   };
 };
 
-const judgedEntry = (request: {
+const UNJUDGED_BASE: CarriedBase = { measured: "no" };
+
+const createWrittenRecord = (request: {
+  readonly placed: PlacedEntry;
+  readonly lookups: RecordLookups;
+  readonly refusals: readonly RecordRefusal[];
+}): Pick<RefusedRecord, "written"> => {
+  if (!request.refusals.every((refusal) => refusal.kind === "carried-changed-since-base")) {
+    return {};
+  }
+  const { place, filedUnder, entry } = request.placed;
+  const written = createRecord({
+    ...request.lookups,
+    base: UNJUDGED_BASE,
+    file: place.file,
+    entry,
+    filedUnder,
+  });
+  return written.outcome === "ok" ? { written: written.value } : {};
+};
+
+const createJudgedEntry = (request: {
   readonly placed: PlacedEntry;
   readonly lookups: RecordLookups;
   readonly carriedBase: CarriedBase;
@@ -103,7 +125,14 @@ const judgedEntry = (request: {
     filedUnder,
   });
   return record.outcome === "failed"
-    ? { placed: "refused", refused: { place, refusals: record.error } }
+    ? {
+        placed: "refused",
+        refused: {
+          place,
+          refusals: record.error,
+          ...createWrittenRecord({ ...request, refusals: record.error }),
+        },
+      }
     : { placed: "record", record: { place, record: record.value } };
 };
 
@@ -179,7 +208,7 @@ const createBaseMeasurement = (request: {
   );
   const judged = listed.flatMap((entries) =>
     entries.outcome === "ok"
-      ? entries.value.map((placed) => judgedEntry({ placed, lookups, carriedBase }))
+      ? entries.value.map((placed) => createJudgedEntry({ placed, lookups, carriedBase }))
       : [],
   );
   const incomplete =
@@ -234,7 +263,7 @@ export const readRecords = (
   }
   const placed = entries.flatMap((listed) => (listed.outcome === "ok" ? listed.value : []));
   const carriedBase = createCarriedBase({ base });
-  const judged = placed.map((entry) => judgedEntry({ placed: entry, lookups, carriedBase }));
+  const judged = placed.map((entry) => createJudgedEntry({ placed: entry, lookups, carriedBase }));
   return {
     outcome: "ok",
     value: createRecordsReading({

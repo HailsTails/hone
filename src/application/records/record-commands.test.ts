@@ -521,6 +521,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       answered: [],
       unrecorded: [],
       stale: [],
+      refused: [],
       debtCounts: [],
       debtFindingCounts: createFindingCounts({ findings: [CLOCK_FINDING] }),
     },
@@ -696,6 +697,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         records: [{ place, record: debt }],
         report: {
           findings: [],
+          refused: [],
           answered: [],
           unrecorded: [],
           debtFindingCounts: createFindingCounts({ findings: [CLOCK_FINDING] }),
@@ -1081,6 +1083,53 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
     });
     expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing beside carried debt the run refused as changed since its base, leaving the refusal for the person to settle", () => {
+    const { apply, store } = storeOf();
+
+    const recorded = recordDebt({
+      ports: {
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsEditor: createAddingEditor({ added: [] }),
+        source: sourceOf({ documents: [DEBT_DOCUMENT] }),
+        store,
+      },
+      run: {
+        ...request,
+        report: {
+          ...request.report,
+          refused: [
+            {
+              place: HELD_CLOCK_DEBT.place,
+              refusals: [{ kind: "carried-changed-since-base" }],
+              written: HELD_CLOCK_DEBT.record,
+            },
+          ],
+        },
+      },
+    });
+
+    expect({ recorded, applied: apply.mock.calls }).toEqual({
+      recorded: {
+        outcome: "ok",
+        value: {
+          outcomes: [
+            {
+              ruleSet: TOOL_RULE_SET,
+              address: "date-used-directly#clock-sources",
+              file: ORDER_FILE,
+              effect: "already-recorded",
+              heldIn: DEBT_FILE,
+            },
+          ],
+          recounted: [],
+          unraised: [],
+          increased: [],
+        },
+      },
+      applied: [],
+    });
   });
 
   it("writes nothing the second time, when the first run's records are held", () => {
@@ -1480,6 +1529,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         ...request,
         report: {
           findings: [],
+          refused: [],
           answered: [],
           unrecorded: [],
           stale: [
