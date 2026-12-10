@@ -65,7 +65,7 @@ const FILE: CatalogueFile = {
 };
 
 describe("rulesPageOf", () => {
-  it("renders each rule under its principle with its prose, the cases it serves and its recipes, leaving out a principle with no rules", () => {
+  it("renders each rule under its principle with its prose and the cases it serves, leaving out a principle with no rules", () => {
     const rulesPage = rulesPageOf({
       file: FILE,
       path: PATH,
@@ -79,11 +79,11 @@ describe("rulesPageOf", () => {
 
     expect(rulesPage).toEqual({
       path: "rules/rules.md",
-      text: "# Rules\n\n## One place decides\n\n### Doer or orchestrator\n\n- **What must hold:** A doer does. See [the case](cases/does-one-job.md).\n\n- **Cases served:** Does one job; Takes a dependency (proposed).\n- **Recipes:** [Composition root](typescript/recipes.md#composition-root).\n\n### One job\n\nProposed, not accepted.\n",
+      text: "# Rules\n\n## One place decides\n\n### Doer or orchestrator\n\n- **What must hold:** A doer does. See [the case](cases/does-one-job.md).\n\n- **Cases served:** Does one job; Takes a dependency (proposed).\n\n### One job\n\nProposed, not accepted.\n",
     });
   });
 
-  it("lists a recipe under each rule it serves", () => {
+  it("names no recipe under a rule a recipe serves, since a rule names nothing of one language", () => {
     const page = rulesPageOf({
       file: {
         ...FILE,
@@ -104,7 +104,7 @@ describe("rulesPageOf", () => {
 
     expect(page).toEqual({
       path: "rules/rules.md",
-      text: "# Rules\n\n## One place decides\n\n### Doer or orchestrator\n\n- **Recipes:** [Composition root](typescript/recipes.md#composition-root).\n\n### One job\n\nProposed, not accepted.\n\n- **Recipes:** [Composition root](typescript/recipes.md#composition-root).\n",
+      text: "# Rules\n\n## One place decides\n\n### Doer or orchestrator\n\n### One job\n\nProposed, not accepted.\n",
     });
   });
 });
