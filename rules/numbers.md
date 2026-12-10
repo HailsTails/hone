@@ -61,7 +61,7 @@ Rules, principles, cases, recipes and symptoms are named, not numbered. This is 
 
 ## Every mechanical clause
 
-Each mechanical clause and the [symptom](typescript/symptoms.md) it sees.
+Each mechanical clause and the [symptom](typescript/symptoms/) it sees.
 
 | Clause | Symptom |
 |---|---|
@@ -97,7 +97,7 @@ Each mechanical clause and the [symptom](typescript/symptoms.md) it sees.
 
 The test-logic check, CD-27#test-body-logic, also sees the `let` form of [Answer set in a hook](typescript/symptoms/answer-set-in-a-hook.md), and `try`, a form of [Throw or catch in a test](typescript/symptoms/throw-or-catch-in-a-test.md).
 
-Review clauses that demand a method (CD-4, CD-9, CD-11, CD-12, CD-21 and CD-22) map to their [recipes](typescript/recipes.md). The outcome each protects is seen by Schema past its adapter, Throw between our units, Failure shaped as success, Port beside its adapter, Adapter built outside the root and Default for a required value.
+Review clauses that demand a method (CD-4, CD-9, CD-11, CD-12, CD-21 and CD-22) map to their [recipes](typescript/recipes/). The outcome each protects is seen by Schema past its adapter, Throw between our units, Failure shaped as success, Port beside its adapter, Adapter built outside the root and Default for a required value.
 
 Sensitive data and citation clauses (CD-32, CD-33, CD-34 and CD-39) are outside the 2.0 model, as safety (CD-32, CD-33 and CD-34) and process (CD-39): they are outside Hone's catalogue, with no item, symptom or check, and no Hone lens applies them.
 
