@@ -1,60 +1,54 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import type { ClauseAddress } from "./clause-address-types.ts";
 import {
   type ClauseAddressParts,
   clauseAddressOf,
   clauseAddressPartsOf,
   clauseAddressText,
 } from "./clause-address.ts";
-import { clauseIdOf } from "./clause-id-of.ts";
-import { disciplineIdOf } from "./discipline-id-of.ts";
-import { ruleSetNameOf } from "./rule-set-name-of.ts";
+import { createClauseId } from "./create-clause-id.ts";
+import { createDisciplineId } from "./create-discipline-id.ts";
+import { createRuleSetName } from "./create-rule-set-name.ts";
 
 describe("clauseAddressText", () => {
   it("writes an address in Hone's own rule set without an owner", () => {
-    const address: ClauseAddress = {
-      ruleSet: "hone",
-      discipline: disciplineIdOf("CD-1"),
-      clause: clauseIdOf("casts"),
-    };
+    const discipline = createDisciplineId("CD-1");
+    assert(discipline.outcome === "ok");
+    const clause = createClauseId("casts");
+    assert(clause.outcome === "ok");
 
-    const text = clauseAddressText({ address });
+    const text = clauseAddressText({
+      address: { ruleSet: "hone", discipline: discipline.value, clause: clause.value },
+    });
 
     expect(text).toBe("CD-1#casts");
   });
 
   it("writes an address in a team's rule set after its owner", () => {
-    const address: ClauseAddress = {
-      ruleSet: { name: ruleSetNameOf("acme") },
-      discipline: disciplineIdOf("CD-1"),
-      clause: clauseIdOf("casts"),
-    };
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const discipline = createDisciplineId("CD-1");
+    assert(discipline.outcome === "ok");
+    const clause = createClauseId("casts");
+    assert(clause.outcome === "ok");
 
-    const text = clauseAddressText({ address });
+    const text = clauseAddressText({
+      address: {
+        ruleSet: { name: name.value },
+        discipline: discipline.value,
+        clause: clause.value,
+      },
+    });
 
     expect(text).toBe("acme/CD-1#casts");
   });
 });
 
 describe("clauseAddressOf", () => {
-  it.each<readonly [string, ClauseAddress | "not-a-clause-address"]>([
-    [
-      "CD-1#casts",
-      { ruleSet: "hone", discipline: disciplineIdOf("CD-1"), clause: clauseIdOf("casts") },
-    ],
-    [
-      "hone/CD-1#casts",
-      { ruleSet: "hone", discipline: disciplineIdOf("CD-1"), clause: clauseIdOf("casts") },
-    ],
-    [
-      "acme/CD-1#casts",
-      {
-        ruleSet: { name: ruleSetNameOf("acme") },
-        discipline: disciplineIdOf("CD-1"),
-        clause: clauseIdOf("casts"),
-      },
-    ],
+  it.each<readonly [string, ClauseAddressParts | "not-a-clause-address"]>([
+    ["CD-1#casts", { ruleSet: "hone", discipline: "CD-1", clause: "casts" }],
+    ["hone/CD-1#casts", { ruleSet: "hone", discipline: "CD-1", clause: "casts" }],
+    ["acme/CD-1#casts", { ruleSet: { name: "acme" }, discipline: "CD-1", clause: "casts" }],
     ["Acme/CD-1#casts", "not-a-clause-address"],
     ["acme/cd-1#casts", "not-a-clause-address"],
     ["CD-1", "not-a-clause-address"],
