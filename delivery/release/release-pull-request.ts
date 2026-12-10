@@ -194,19 +194,26 @@ const mergedHistoryOf = (request: {
       };
 };
 
-const nextReleaseOf = (request: {
+const mapHistoryToNextRelease = (request: {
   readonly history: MergedHistory;
   readonly requestedChannel: ReleaseChannel | undefined;
 }): Prepared<NextRelease> => {
   const { line, entries, lineEntries } = request.history;
   const size = releaseSizeOf({ entries: lineEntries });
-  if (entries.length === 0 || size === "nothing") {
+  const latestChannel = channelOf({ version: line.latest.version });
+  const channel = request.requestedChannel ?? latestChannel;
+  if (size === "nothing") {
     return {
       outcome: "failed",
-      error: `nothing is merged since ${line.latest.tag}, so there is nothing to release.`,
+      error: `nothing is merged since ${line.start.tag}, so the line has no change to size and there is nothing to release.`,
     };
   }
-  const channel = request.requestedChannel ?? channelOf({ version: line.latest.version });
+  if (entries.length === 0 && channel === latestChannel) {
+    return {
+      outcome: "failed",
+      error: `nothing is merged since ${line.latest.tag} and it stays on the ${channel} channel, so there is nothing to release.`,
+    };
+  }
   const version = versionText({
     version: nextVersionOf({ current: line.latest.version, size, channel }),
   });
@@ -314,7 +321,7 @@ const preparedRelease = (
   if (history.outcome === "failed") {
     return history;
   }
-  const next = nextReleaseOf({
+  const next = mapHistoryToNextRelease({
     history: history.value,
     requestedChannel: request.requestedChannel,
   });
