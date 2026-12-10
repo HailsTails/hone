@@ -18,7 +18,7 @@ import {
   type Release,
   type ReleaseChannel,
   type ReleaseLine,
-  releaseLineOf,
+  mapTagsToReleaseLine,
   type ReleaseSize,
   releaseSizeOf,
   versionText,
@@ -177,7 +177,7 @@ const mergedHistoryOf = (request: {
   if (tags.outcome === "failed") {
     return { outcome: "failed", error: gitFailureText({ failure: tags.error }) };
   }
-  const line = releaseLineOf({ tags: tags.value });
+  const line = mapTagsToReleaseLine({ tags: tags.value });
   if (line.outcome === "failed") {
     return line;
   }

@@ -94,12 +94,17 @@ const releaseOfTag = (request: { readonly tag: string }): readonly Release[] => 
   return version.outcome === "ok" ? [{ tag: request.tag, version: version.value }] : [];
 };
 
-export const releaseLineOf = (request: {
+export const mapTagsToRankedReleases = (request: {
   readonly tags: readonly string[];
-}): Result<ReleaseLine, string> => {
-  const releases = request.tags
+}): readonly Release[] =>
+  request.tags
     .flatMap((tag) => releaseOfTag({ tag }))
     .toSorted((left, right) => precedence({ left: right.version, right: left.version }));
+
+export const mapTagsToReleaseLine = (request: {
+  readonly tags: readonly string[];
+}): Result<ReleaseLine, string> => {
+  const releases = mapTagsToRankedReleases({ tags: request.tags });
   const [latest] = releases;
   const start =
     releases.find((release) => channelOf({ version: release.version }) === "stable") ??
