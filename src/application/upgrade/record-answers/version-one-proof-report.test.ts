@@ -82,16 +82,16 @@ describe("versionOneProofReportOf", () => {
       },
     });
 
-    await expect(
-      versionOneProofReportOf({
-        selection: { ...SELECTION, excluded: [] },
-        exceptions: { records: [], invalid: [] },
-        touched: { measured: "elsewhere" },
-        assessment: [],
-        unmeasured: [],
-        pass: { findingsFor },
-      }),
-    ).resolves.toEqual({
+    const report = await versionOneProofReportOf({
+      selection: { ...SELECTION, excluded: [] },
+      exceptions: { records: [], invalid: [] },
+      touched: { measured: "elsewhere" },
+      assessment: [],
+      unmeasured: [],
+      pass: { findingsFor },
+    });
+
+    expect(report).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",

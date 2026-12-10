@@ -18,8 +18,8 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { recordAnswersOf } from "./record-answers.ts";
 
 const AUDIT = "walker" as const;

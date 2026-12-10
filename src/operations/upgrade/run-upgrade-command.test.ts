@@ -183,68 +183,73 @@ const CONFIG_ABSENT_REACH = {
   recordsSourceFor: vi.fn(),
 } satisfies FoundTreeReach;
 
-const createUnmatchedExcludeReach = (dist: RepoPath) => ({
-  stages: {
-    catalogue: () => ({
-      outcome: "ok",
-      value: {
-        principles: [],
-        rules: [],
-        cases: [],
-        recipes: [],
-        recordKinds: [],
-        symptoms: [],
-        clauses: [],
-        namedBans: [],
-        checks: [],
-      },
-    }),
-    settings: () => ({
-      outcome: "ok",
-      value: {
-        available: [],
-        selection: {
-          selected: [],
-          notAdopted: [],
-          notRun: [],
-          excluded: [],
-          eslintConfigRoots: [],
-        },
-        runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
-        eslintConfigLookup: { lookup: "detected" },
-        eslintProjectionKind: "mjs",
-        target: undefined,
-        conventions: DEFAULT_CONVENTIONS,
-        notes: [],
-      },
-    }),
-    base: () => ({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
-    reads: () => ({
-      records: vi.fn(),
-      renamed: vi.fn(),
-      changes: vi.fn(),
-      comparability: vi.fn(),
-      landing: vi.fn(),
-    }),
-    records: () => ({
-      outcome: "ok",
-      value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
-    }),
-    tree: () => ({
-      outcome: "ok",
-      value: {
-        tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
-        unmatchedExcludes: [dist],
-        nestedRepositories: [],
-      },
-    }),
-    engines: () => Promise.resolve({ outcome: "ok", value: [] }),
-    projections: vi.fn(),
-    renamed: () => ({ measured: "yes", renamed: new Map() }),
-    touched: () => ({ measured: "yes", paths: new Set() }),
+const EMPTY_CATALOGUE: ReturnType<FoundTreeReach["stages"]["catalogue"]> = {
+  outcome: "ok",
+  value: {
+    principles: [],
+    rules: [],
+    cases: [],
+    recipes: [],
+    recordKinds: [],
+    symptoms: [],
+    clauses: [],
+    namedBans: [],
+    checks: [],
   },
-  recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: [] }), readAt: vi.fn() }),
-}) satisfies FoundTreeReach;
+};
+
+const EMPTY_SETTINGS: ReturnType<FoundTreeReach["stages"]["settings"]> = {
+  outcome: "ok",
+  value: {
+    available: [],
+    selection: {
+      selected: [],
+      notAdopted: [],
+      notRun: [],
+      excluded: [],
+      eslintConfigRoots: [],
+    },
+    runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
+    eslintConfigLookup: { lookup: "detected" },
+    eslintProjectionKind: "mjs",
+    target: undefined,
+    conventions: DEFAULT_CONVENTIONS,
+    notes: [],
+  },
+};
+
+const createUnmatchedExcludeReach = (dist: RepoPath) =>
+  ({
+    stages: {
+      catalogue: () => EMPTY_CATALOGUE,
+      settings: () => EMPTY_SETTINGS,
+      base: () => ({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
+      reads: () => ({
+        records: vi.fn(),
+        renamed: vi.fn(),
+        changes: vi.fn(),
+        comparability: vi.fn(),
+        landing: vi.fn(),
+      }),
+      records: () => ({
+        outcome: "ok",
+        value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
+      }),
+      tree: () => ({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+          unmatchedExcludes: [dist],
+          nestedRepositories: [],
+        },
+      }),
+      engines: () => Promise.resolve({ outcome: "ok", value: [] }),
+      projections: vi.fn(),
+      renamed: () => ({ measured: "yes", renamed: new Map() }),
+      touched: () => ({ measured: "yes", paths: new Set() }),
+    },
+    recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: [] }), readAt: vi.fn() }),
+  }) satisfies FoundTreeReach;
 
 const createUpgradeInput = ({
   repoRoot,
@@ -301,13 +306,11 @@ const CONSOLE_CLAUSE = {
   clause: clauseIdOf("console-calls"),
 };
 
-type TeamLayoutPaths = {
+const createTeamLayout = (request: {
   readonly folder: RepoPath;
   readonly namesFile: RepoPath;
   readonly versionOneFile: RepoPath;
-};
-
-const createTeamLayout = (request: TeamLayoutPaths): VersionOneTeamLayout => ({
+}): VersionOneTeamLayout => ({
   ruleSet: { name: ruleSetNameOf("acme") },
   location: { location: "folder", path: request.folder },
   namesFile: request.namesFile,
@@ -318,7 +321,9 @@ const createTeamLayout = (request: TeamLayoutPaths): VersionOneTeamLayout => ({
   versionOneFiles: [request.versionOneFile],
 });
 
-const createUnpiecedLayout = (request: TeamLayoutPaths): VersionOneTeamLayout => ({
+const createUnpiecedLayout = (
+  request: Parameters<typeof createTeamLayout>[0],
+): VersionOneTeamLayout => ({
   ...createTeamLayout(request),
   clauses: [
     {
@@ -334,7 +339,7 @@ const createUnpiecedLayout = (request: TeamLayoutPaths): VersionOneTeamLayout =>
 });
 
 const createPiecedLayout = (
-  request: TeamLayoutPaths & {
+  request: Parameters<typeof createTeamLayout>[0] & {
     readonly edition: Edition;
     readonly pieceFolder: RepoPath;
     readonly module: RepoPath;
@@ -1583,7 +1588,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
           files: { records, settings, projection, vendor, versionOneSettings },
           git: createListingGit({ tracked: TRACKED }),
           catalogues: () => ({ outcome: "ok", value: [catalogue] }),
-            versionOneTeamLayoutsOf,
+          versionOneTeamLayoutsOf,
         }),
       );
 

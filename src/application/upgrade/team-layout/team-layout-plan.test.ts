@@ -140,12 +140,10 @@ const CONSOLE_NAMING = { naming: "named", title: "Console calls" } as const;
 
 const DRAFT_NAMING = { naming: "named", title: "Draft calls" } as const;
 
-const createLayout = ([
-  folder,
-  namesFile,
-  discipline,
-  piece,
-]: readonly RepoPath[]): Omit<VersionOneTeamLayout, "clauses"> => ({
+const createLayout = ([folder, namesFile, discipline, piece]: readonly RepoPath[]): Omit<
+  VersionOneTeamLayout,
+  "clauses"
+> => ({
   ruleSet: { name: ruleSetNameOf("acme") },
   location: { location: "folder", path: folder },
   namesFile,
@@ -489,7 +487,7 @@ describe("teamLayoutPlanOf", () => {
     });
   });
 
-  it("moves each clause's module and its test to the clause's own check, the rest of a shared piece folder once to the first clause by name, and rewrites the moved files' imports", () => {
+  it("moves a clause's module and its test to the clause's own check", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const layoutPaths = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
@@ -499,7 +497,106 @@ describe("teamLayoutPlanOf", () => {
     assert(sharing.outcome === "ok");
     const draftSharingPieces = createDraftSharingPieces(firstEdition.value, sharing.value);
     const consoleSharing = createConsoleSharing(firstEdition.value, sharing.value);
-    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
+    const sharingLayout: VersionOneTeamLayout = {
+      ...layoutBase,
+      clauses: [
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck }, pieces: draftSharingPieces },
+        { ...consoleSharing, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+      ],
+    };
+
+    const plan = teamLayoutPlanOf({
+      layouts: [sharingLayout],
+      toolChecks: [],
+      createItemFileTexts: mapTitleToItemFileTexts,
+      importsRewrittenOf: importsRewritten,
+    });
+
+    expect(plan).toMatchObject({
+      outcome: "ok",
+      value: {
+        files: expect.arrayContaining([
+          {
+            file: "acme/engines/eslint/direct-console/console-calls/plugin.ts",
+            text: "rewritten\n",
+          },
+          {
+            file: "acme/engines/eslint/direct-console/console-calls/plugin.test.ts",
+            text: "rewritten\n",
+          },
+        ]),
+      },
+    });
+  });
+
+  it("moves a clause's module to its own check and the rest of a shared piece folder once to the first clause by name", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const layoutPaths = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
+    assert(layoutPaths.outcome === "ok");
+    const layoutBase = createLayout(layoutPaths.value);
+    const sharing = everyOk({ entries: SHARING_PATHS, resolve: createRepoPath });
+    assert(sharing.outcome === "ok");
+    const draftSharingPieces = createDraftSharingPieces(firstEdition.value, sharing.value);
+    const consoleSharing = createConsoleSharing(firstEdition.value, sharing.value);
+    const directConsole = createCatalogueName("direct-console");
+    assert(directConsole.outcome === "ok");
+    const consoleCalls = createCatalogueName("console-calls");
+    assert(consoleCalls.outcome === "ok");
+    const draftCalls = createCatalogueName("draft-calls");
+    assert(draftCalls.outcome === "ok");
+    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
+    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
+    const sharingLayout: VersionOneTeamLayout = {
+      ...layoutBase,
+      clauses: [
+        { ...DRAFT, naming: { ...DRAFT_NAMING, check: draftCheck }, pieces: draftSharingPieces },
+        { ...consoleSharing, naming: { ...CONSOLE_NAMING, check: consoleCheck } },
+      ],
+    };
+
+    const plan = teamLayoutPlanOf({
+      layouts: [sharingLayout],
+      toolChecks: [],
+      createItemFileTexts: mapTitleToItemFileTexts,
+      importsRewrittenOf: importsRewritten,
+    });
+
+    expect(plan).toMatchObject({
+      outcome: "ok",
+      value: {
+        files: expect.arrayContaining([
+          {
+            file: "acme/engines/eslint/direct-console/draft-calls/draft.ts",
+            text: "rewritten\n",
+          },
+          {
+            file: "acme/engines/eslint/direct-console/console-calls/helpers/names.ts",
+            text: "rewritten\n",
+          },
+        ]),
+      },
+    });
+  });
+
+  it("rewrites the moved files' imports", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const layoutPaths = everyOk({ entries: LAYOUT_PATHS, resolve: createRepoPath });
+    assert(layoutPaths.outcome === "ok");
+    const layoutBase = createLayout(layoutPaths.value);
+    const sharing = everyOk({ entries: SHARING_PATHS, resolve: createRepoPath });
+    assert(sharing.outcome === "ok");
+    const draftSharingPieces = createDraftSharingPieces(firstEdition.value, sharing.value);
+    const consoleSharing = createConsoleSharing(firstEdition.value, sharing.value);
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const consoleCalls = createCatalogueName("console-calls");
@@ -519,36 +616,13 @@ describe("teamLayoutPlanOf", () => {
       .fn<ImportsRewrittenOf>()
       .mockReturnValue({ outcome: "ok", value: "rewritten\n" });
 
-    const plan = teamLayoutPlanOf({
+    teamLayoutPlanOf({
       layouts: [sharingLayout],
       toolChecks: [],
-      createItemFileTexts,
+      createItemFileTexts: mapTitleToItemFileTexts,
       importsRewrittenOf,
     });
 
-    expect(plan).toMatchObject({
-      outcome: "ok",
-      value: {
-        files: expect.arrayContaining([
-          {
-            file: "acme/engines/eslint/direct-console/console-calls/plugin.ts",
-            text: "rewritten\n",
-          },
-          {
-            file: "acme/engines/eslint/direct-console/console-calls/plugin.test.ts",
-            text: "rewritten\n",
-          },
-          {
-            file: "acme/engines/eslint/direct-console/draft-calls/draft.ts",
-            text: "rewritten\n",
-          },
-          {
-            file: "acme/engines/eslint/direct-console/console-calls/helpers/names.ts",
-            text: "rewritten\n",
-          },
-        ]),
-      },
-    });
     expect(importsRewrittenOf).toHaveBeenCalledWith({
       text: 'import { names } from "./helpers/names.ts";\n',
       file: "acme/mechanisms/eslint/ACME-1/draft.ts",

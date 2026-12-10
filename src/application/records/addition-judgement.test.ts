@@ -289,7 +289,10 @@ describe("reading the records with edited documents in place of the files they r
 
     expect(reading).toEqual({
       outcome: "failed",
-      error: { kind: "records-documents", refusals: [{ kind: "not-a-records-file", file: file.value }] },
+      error: {
+        kind: "records-documents",
+        refusals: [{ kind: "not-a-records-file", file: file.value }],
+      },
     });
   });
 });

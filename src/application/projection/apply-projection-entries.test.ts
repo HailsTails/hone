@@ -124,7 +124,10 @@ describe("applyProjectionEntries", () => {
       fileRemoval: { remove },
       path: POSIX_PATH,
       repoRoot: repo.value,
-      files: [{ kind: "remove", file: staleFile }, { ...FILE, file: projectedFile }],
+      files: [
+        { kind: "remove", file: staleFile },
+        { ...FILE, file: projectedFile },
+      ],
     });
 
     expect(written).toEqual({

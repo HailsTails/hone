@@ -254,7 +254,11 @@ describe("runNamedEngines", () => {
       createEnginesRequest({
         installRoot: install,
         repoRoot: repo,
-        selected: [walker, eslint, walker].map(createSelectedCheck),
+        selected: [
+          createSelectedCheck(walker),
+          createSelectedCheck(eslint),
+          createSelectedCheck(walker),
+        ],
         lookup: DETECTED,
         engine: { load },
         paths: { source, readme, recordsFile },

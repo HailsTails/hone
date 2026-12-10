@@ -25,16 +25,12 @@ const PATTERN = "helpers/pattern.ts";
 
 const DRAFTS = "drafts.ts";
 
-type PiecePaths = {
+const createPiece = (request: {
   readonly edition: Edition;
   readonly folder: RepoPath;
   readonly scratch: RepoPath;
   readonly pattern: RepoPath;
-};
-
-type DraftsPiecePaths = PiecePaths & { readonly drafts: RepoPath };
-
-const createPiece = (request: PiecePaths): VersionOnePiece => ({
+}): VersionOnePiece => ({
   mechanism: "walker",
   settings: { module: "scratch.ts" },
   checkSettings: {},
@@ -47,7 +43,7 @@ const createPiece = (request: PiecePaths): VersionOnePiece => ({
   ],
 });
 
-const createScratch = (request: PiecePaths) => ({
+const createScratch = (request: Parameters<typeof createPiece>[0]) => ({
   clause: {
     ruleSet: ACME,
     discipline: disciplineIdOf("ACME-2"),
@@ -56,7 +52,7 @@ const createScratch = (request: PiecePaths) => ({
   piece: createPiece(request),
 });
 
-const createDraftsPiece = (request: DraftsPiecePaths): VersionOnePiece => ({
+const createDraftsPiece = (request: Parameters<typeof createPiece>[0] & { readonly drafts: RepoPath }): VersionOnePiece => ({
   ...createPiece(request),
   settings: { module: "drafts.ts" },
   module: request.drafts,
@@ -66,7 +62,7 @@ const createDraftsPiece = (request: DraftsPiecePaths): VersionOnePiece => ({
   ],
 });
 
-const createDrafts = (request: DraftsPiecePaths) => ({
+const createDrafts = (request: Parameters<typeof createPiece>[0] & { readonly drafts: RepoPath }) => ({
   clause: {
     ruleSet: ACME,
     discipline: disciplineIdOf("ACME-2"),

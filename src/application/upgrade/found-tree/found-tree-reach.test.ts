@@ -196,9 +196,7 @@ const createAuthorisedDocument = (file: RepoPath): RecordsDocument => ({
 });
 
 const createGitPort = (tracked: readonly RepoPath[]): GitPort => ({
-  trackedPaths: vi
-    .fn<GitPort["trackedPaths"]>()
-    .mockReturnValue({ outcome: "ok", value: tracked }),
+  trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: tracked }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),
@@ -260,7 +258,9 @@ describe("createFoundTreeCheckReach", () => {
   });
 });
 
-const createFoundRecordsSource = (documents: readonly RecordsDocument[]): FoundTreeRecordsSource => ({
+const createFoundRecordsSource = (
+  documents: readonly RecordsDocument[],
+): FoundTreeRecordsSource => ({
   read: vi.fn<FoundTreeRecordsSource["read"]>(),
   readAt: vi
     .fn<FoundTreeRecordsSource["readAt"]>()
@@ -296,7 +296,10 @@ describe("createFoundTreeRunReach", () => {
   it("gives a version 2 run records at the base made from the working tree's entries, asking not the records folder", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({ entries: [WRITTEN, AUTHORISED_FILE] as const, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: [WRITTEN, AUTHORISED_FILE] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [written, authorisedFile] = paths.value;
     const authorisedDocument = createAuthorisedDocument(authorisedFile);
@@ -341,7 +344,10 @@ describe("createFoundTreeRunReach", () => {
   it("hands the factory the run's records source and the working tree's entries to read at the base", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({ entries: [WRITTEN, EXCEPTIONS_FILE] as const, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: [WRITTEN, EXCEPTIONS_FILE] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [written, exceptionsFile] = paths.value;
     const recordsSourceOf = vi.fn<RecordsSourceOf>();

@@ -78,18 +78,10 @@ describe("readCheckUnderTest", () => {
     const firstFile = createRepoPath("src/first.ts");
     assert(firstFile.outcome === "ok");
     const example = { ...FIRST_EXAMPLE, fileName: firstFile.value };
-    const examples: NamedCheckExamplesRepository = {
-      read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
-        outcome: "ok",
-        value: {
-          piece: {
-            ...PIECE,
-            editions: { declared: [edition], default: edition, latest: edition },
-          },
-          examples: [example],
-        },
-      }),
-    };
+    const examples = createExamplesRepository({
+      example,
+      editions: { declared: [edition], default: edition, latest: edition },
+    });
 
     const request = {
       ruleSet: "hone",
@@ -143,6 +135,26 @@ const FIRST_EXAMPLE = {
   expectedLines: [],
 } satisfies Omit<NamedCheckExamples["examples"][number], "fileName">;
 
+const createExamplesRepository = (request: {
+  readonly example: NamedCheckExamples["examples"][number];
+  readonly editions: NamedCheckExamples["piece"]["editions"];
+}): NamedCheckExamplesRepository => ({
+  read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
+    outcome: "ok",
+    value: {
+      piece: { ...PIECE, editions: request.editions },
+      examples: [request.example],
+    },
+  }),
+});
+
+const createEnginePort = (
+  runner: Parameters<NamedConformancePort["conform"]>[0]["runner"],
+): NamedConformancePort => ({
+  load: () => Promise.resolve({ outcome: "ok", value: runner }),
+  conform: vi.fn<NamedConformancePort["conform"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+});
+
 describe("readCheckUnderTest on a team's rule set", () => {
   it("reads the team's examples from its resolved root", () => {
     const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
@@ -154,18 +166,10 @@ describe("readCheckUnderTest on a team's rule set", () => {
     const firstFile = createRepoPath("src/first.ts");
     assert(firstFile.outcome === "ok");
     const example = { ...FIRST_EXAMPLE, fileName: firstFile.value };
-    const examples: NamedCheckExamplesRepository = {
-      read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
-        outcome: "ok",
-        value: {
-          piece: {
-            ...PIECE,
-            editions: { declared: [edition], default: edition, latest: edition },
-          },
-          examples: [example],
-        },
-      }),
-    };
+    const examples = createExamplesRepository({
+      example,
+      editions: { declared: [edition], default: edition, latest: edition },
+    });
     const resolve = vi
       .fn<PathPort["resolve"]>()
       .mockReturnValueOnce({ outcome: "ok", value: acme });
@@ -360,24 +364,11 @@ describe("runCheckConformance", () => {
     assert(firstFile.outcome === "ok");
     const example = { ...FIRST_EXAMPLE, fileName: firstFile.value, edition: second };
     const runner = { conform: vi.fn() };
-    const enginePort: NamedConformancePort = {
-      load: () => Promise.resolve({ outcome: "ok", value: runner }),
-      conform: vi
-        .fn<NamedConformancePort["conform"]>()
-        .mockResolvedValue({ outcome: "ok", value: [] }),
-    };
-    const examples: NamedCheckExamplesRepository = {
-      read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
-        outcome: "ok",
-        value: {
-          piece: {
-            ...PIECE,
-            editions: { declared: [first, second], default: first, latest: second },
-          },
-          examples: [example],
-        },
-      }),
-    };
+    const enginePort = createEnginePort(runner);
+    const examples = createExamplesRepository({
+      example,
+      editions: { declared: [first, second], default: first, latest: second },
+    });
 
     await runCheckConformance({
       ruleSet: "hone",
@@ -421,24 +412,11 @@ describe("runCheckConformance", () => {
     assert(firstFile.outcome === "ok");
     const example = { ...FIRST_EXAMPLE, fileName: firstFile.value };
     const runner = { conform: vi.fn() };
-    const enginePort: NamedConformancePort = {
-      load: () => Promise.resolve({ outcome: "ok", value: runner }),
-      conform: vi
-        .fn<NamedConformancePort["conform"]>()
-        .mockResolvedValue({ outcome: "ok", value: [] }),
-    };
-    const examples: NamedCheckExamplesRepository = {
-      read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
-        outcome: "ok",
-        value: {
-          piece: {
-            ...PIECE,
-            editions: { declared: [edition], default: edition, latest: edition },
-          },
-          examples: [example],
-        },
-      }),
-    };
+    const enginePort = createEnginePort(runner);
+    const examples = createExamplesRepository({
+      example,
+      editions: { declared: [edition], default: edition, latest: edition },
+    });
 
     await runCheckConformance({
       ruleSet: { name: "acme", root: "tools/acme" },

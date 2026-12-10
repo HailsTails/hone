@@ -138,13 +138,8 @@ describe("replacementsOf", () => {
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [
-      rootConfig,
-      rootProjection,
-      sliceProjection,
-      rootProjected,
-      sliceProjected,
-    ] = paths.value;
+    const [rootConfig, rootProjection, sliceProjection, rootProjected, sliceProjected] =
+      paths.value;
     const rootEntry = {
       file: rootConfig,
       text: `import root from "./disciplines.eslint.mjs";
@@ -255,13 +250,8 @@ export default [...slice, ...root];
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [
-      rootProjection,
-      sliceProjection,
-      sliceConfig,
-      rootProjected,
-      sliceProjected,
-    ] = paths.value;
+    const [rootProjection, sliceProjection, sliceConfig, rootProjected, sliceProjected] =
+      paths.value;
     const replacements = replacementsOf({
       projections: [
         { projection: rootProjection, teamConfigs: [] },

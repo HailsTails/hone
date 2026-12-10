@@ -48,9 +48,9 @@ describe("rewrittenConfigOf rewriting the one import of the version 1 projection
     const [configFile, versionOne, versionTwo] = paths.value;
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
 
-    const result = rewrittenConfigOf({ file: configFile, text, pairs: [pair] });
+    const rewriting = rewrittenConfigOf({ file: configFile, text, pairs: [pair] });
 
-    expect(result).toEqual({ outcome: "ok", value: rewritten });
+    expect(rewriting).toEqual({ outcome: "ok", value: rewritten });
   });
 });
 
@@ -64,13 +64,13 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
     const [file, versionOne, versionTwo] = paths.value;
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
 
-    const result = rewrittenConfigOf({
+    const rewriting = rewrittenConfigOf({
       file,
       text: 'import js from "@eslint/js";\nexport default [js.configs.recommended];\n',
       pairs: [pair],
     });
 
-    expect(result).toEqual({
+    expect(rewriting).toEqual({
       outcome: "failed",
       error: {
         kind: "no-projection-import",
@@ -89,13 +89,13 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
     const [file, versionOne, versionTwo] = paths.value;
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
 
-    const result = rewrittenConfigOf({
+    const rewriting = rewrittenConfigOf({
       file,
       text: 'import other from "./web/disciplines.eslint.mjs";\nexport default [...other];\n',
       pairs: [pair],
     });
 
-    expect(result).toEqual({
+    expect(rewriting).toEqual({
       outcome: "failed",
       error: {
         kind: "no-projection-import",
@@ -114,13 +114,13 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
     const [file, versionOne, versionTwo] = paths.value;
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
 
-    const result = rewrittenConfigOf({
+    const rewriting = rewrittenConfigOf({
       file,
       text: 'import first from "./disciplines.eslint.mjs";\nimport second from "./disciplines.eslint.mjs";\nexport default [...first, ...second];\n',
       pairs: [pair],
     });
 
-    expect(result).toEqual({
+    expect(rewriting).toEqual({
       outcome: "failed",
       error: { kind: "several-projection-imports", file: "eslint.config.mjs", count: 2 },
     });
@@ -158,9 +158,9 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
       const [file, versionOne, versionTwo] = paths.value;
       const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
 
-      const result = rewrittenConfigOf({ file, text, pairs: [pair] });
+      const rewriting = rewrittenConfigOf({ file, text, pairs: [pair] });
 
-      expect(result).toEqual({
+      expect(rewriting).toEqual({
         outcome: "failed",
         error: {
           kind: "no-projection-import",
@@ -180,13 +180,13 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
     const [file, versionOne, versionTwo] = paths.value;
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
 
-    const result = rewrittenConfigOf({
+    const rewriting = rewrittenConfigOf({
       file,
       text: 'const docs = "https://example.test"; import projection from "./disciplines.eslint.mjs";\nexport default [...projection];\n',
       pairs: [pair],
     });
 
-    expect(result).toEqual({
+    expect(rewriting).toEqual({
       outcome: "failed",
       error: {
         kind: "no-projection-import",
@@ -205,13 +205,13 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
     const [file, versionOne, versionTwo] = paths.value;
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
 
-    const result = rewrittenConfigOf({
+    const rewriting = rewrittenConfigOf({
       file,
       text: 'import first from "./disciplines.eslint.mjs";\nconst docs = "https://example.test"; import second from "./disciplines.eslint.mjs";\n',
       pairs: [pair],
     });
 
-    expect(result).toEqual({
+    expect(rewriting).toEqual({
       outcome: "failed",
       error: { kind: "projection-named-elsewhere", file: "eslint.config.mjs" },
     });
@@ -226,13 +226,13 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
     const [file, versionOne, versionTwo] = paths.value;
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
 
-    const result = rewrittenConfigOf({
+    const rewriting = rewrittenConfigOf({
       file,
       text: 'import projection from "./disciplines.eslint.mjs";\nconst named = "disciplines.eslint.mjs";\nexport default [...projection];\n',
       pairs: [pair],
     });
 
-    expect(result).toEqual({
+    expect(rewriting).toEqual({
       outcome: "failed",
       error: { kind: "projection-named-elsewhere", file: "eslint.config.mjs" },
     });
@@ -247,13 +247,13 @@ describe("rewrittenConfigOf refusing what it cannot rewrite safely", () => {
     const [file, versionOne, versionTwo] = paths.value;
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
 
-    const result = rewrittenConfigOf({
+    const rewriting = rewrittenConfigOf({
       file,
       text: 'import projection from "./disciplines.eslint.mjs";\nexport default [...projection]; // see disciplines.eslint.mjs\n',
       pairs: [pair],
     });
 
-    expect(result).toEqual({
+    expect(rewriting).toEqual({
       outcome: "failed",
       error: { kind: "projection-named-elsewhere", file: "eslint.config.mjs" },
     });
@@ -280,9 +280,9 @@ describe("rewrittenConfigOf over a config that imports several version 1 project
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
     const packagePair = { versionOneProjection: packageOne, versionTwoProjection: packageTwo };
 
-    const result = rewrittenConfigOf({ file, text: TEXT, pairs: [pair, packagePair] });
+    const rewriting = rewrittenConfigOf({ file, text: TEXT, pairs: [pair, packagePair] });
 
-    expect(result).toEqual({
+    expect(rewriting).toEqual({
       outcome: "ok",
       value:
         'import root from "./hone.eslint.mjs";\nimport slice from "./packages/a/hone.eslint.mjs";\nexport default [...slice, ...root];\n',
@@ -298,9 +298,9 @@ describe("rewrittenConfigOf over a config that imports several version 1 project
     const [file, versionOne, versionTwo] = paths.value;
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
 
-    const result = rewrittenConfigOf({ file, text: TEXT, pairs: [pair] });
+    const rewriting = rewrittenConfigOf({ file, text: TEXT, pairs: [pair] });
 
-    expect(result).toEqual({
+    expect(rewriting).toEqual({
       outcome: "failed",
       error: { kind: "projection-named-elsewhere", file: "eslint.config.mjs" },
     });
@@ -316,9 +316,9 @@ describe("rewrittenConfigOf over a config that imports several version 1 project
     const pair = { versionOneProjection: versionOne, versionTwoProjection: versionTwo };
     const otherPair = { versionOneProjection: otherOne, versionTwoProjection: packageTwo };
 
-    const result = rewrittenConfigOf({ file, text: TEXT, pairs: [pair, otherPair] });
+    const rewriting = rewrittenConfigOf({ file, text: TEXT, pairs: [pair, otherPair] });
 
-    expect(result).toEqual({
+    expect(rewriting).toEqual({
       outcome: "failed",
       error: {
         kind: "no-projection-import",
@@ -351,8 +351,8 @@ describe("projectionImportingOf", () => {
     assert(paths.outcome === "ok");
     const [file, versionOneProjection] = paths.value;
 
-    const result = projectionImportingOf({ file, text, versionOneProjection });
+    const reading = projectionImportingOf({ file, text, versionOneProjection });
 
-    expect(result).toBe(importing);
+    expect(reading).toBe(importing);
   });
 });

@@ -56,28 +56,21 @@ describe("patchedProjectionsOf", () => {
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: ORIGINAL })
       .mockReturnValueOnce({ outcome: "ok", value: ORIGINAL });
+    const replacement = {
+      kind: "replace-file",
+      path: projectionPath,
+      text: PATCHED,
+      original: ORIGINAL,
+    } as const;
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce({
       outcome: "all-applied",
-      settled: [
-        {
-          effect: {
-            kind: "replace-file",
-            path: projectionPath,
-            text: PATCHED,
-            original: ORIGINAL,
-          },
-          outcome: "applied",
-        },
-      ],
+      settled: [{ effect: replacement, outcome: "applied" }],
     });
 
     const patched = await patchedProjectionsOf({
       mapImports,
       queries: {
-        fileText: {
-          read,
-          exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
-        },
+        fileText: { read, exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present") },
         entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
         path: {
           join: vi.fn<PathPort["join"]>().mockReturnValueOnce(projectionPath),
@@ -97,15 +90,7 @@ describe("patchedProjectionsOf", () => {
     expect([mapImports.mock.calls, read.mock.calls, apply.mock.calls]).toEqual([
       [[{ file: PROJECTION, text: ORIGINAL }]],
       [[{ path: projectionPath }], [{ path: projectionPath }]],
-      [
-        [
-          {
-            effects: [
-              { kind: "replace-file", path: projectionPath, text: PATCHED, original: ORIGINAL },
-            ],
-          },
-        ],
-      ],
+      [[{ effects: [replacement] }]],
     ]);
   });
 

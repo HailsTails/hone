@@ -1,7 +1,13 @@
 import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type { UnansweringRecord } from "../../../domain/records/answering/answering.ts";
+import type { PruneOutcome } from "../../../domain/records/debt/prune-outcome.ts";
+import type { RecordedDebtEffects } from "../../../domain/records/debt/recorded-debt-effects.ts";
 import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
+import type {
+  AuthorisedLocation,
+  Debt,
+} from "../../../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -42,6 +48,29 @@ const createFakeRecordCommands = (overrides: Partial<RecordCommands>): RecordCom
   }),
   ...overrides,
 });
+
+const createDebtRecording = (done: Partial<RecordedDebtEffects>): RecordCommands["recordDebt"] =>
+  vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
+    outcome: "ok",
+    value: {
+      changes: EMPTY_CHANGES,
+      done: { outcomes: [], recounted: [], unraised: [], increased: [], ...done },
+    },
+  });
+
+const createDebtPruning = (done: Partial<PruneOutcome>): RecordCommands["pruneDebt"] =>
+  vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
+    outcome: "ok",
+    value: {
+      changes: EMPTY_CHANGES,
+      done: {
+        debts: { removed: [], recounted: [], unraised: [] },
+        records: [],
+        excludes: [],
+        ...done,
+      },
+    },
+  });
 
 const queryWith = ({
   read = vi.fn<FileTextPort["read"]>(),
@@ -115,6 +144,33 @@ const createStaleProjectionRun = (file: RepoPath) =>
       },
     },
   }) as const;
+
+const STALE_AUTHORISED_LOCATION = {
+  kind: "authorised-location",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+  reach: {
+    reaches: "one-check",
+    check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+  },
+  holding: {
+    held: "carried",
+    entry: {},
+    lacks: [],
+    standing: { judgement: "established" },
+    binding: {},
+  },
+} satisfies Omit<AuthorisedLocation, "file">;
+
+const LOWERED_DEBT = {
+  kind: "debt",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+  reach: {
+    reaches: "one-check",
+    check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+  },
+  findings: 3,
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
 
 describe("runRecordCommands", () => {
   it("projects before and after each record command, each time over the files written so far", async () => {
@@ -293,41 +349,15 @@ describe("runRecordCommands", () => {
     });
     assert(paths.outcome === "ok");
     const [placedFile, goneFile, settings] = paths.value;
-    const symptom = { ruleSet: TOOL_RULE_SET, name: "loop-keyword" };
     const staleLocation: UnansweringRecord = {
       placed: {
-        place: {
-          file: placedFile,
-          index: 0,
-        },
-        record: {
-          kind: "authorised-location",
-          symptom,
-          reach: { reaches: "one-check", check: { name: "loops", symptom } },
-          file: goneFile,
-          holding: {
-            held: "carried",
-            entry: {},
-            lacks: [],
-            standing: { judgement: "established" },
-            binding: {},
-          },
-        },
+        place: { file: placedFile, index: 0 },
+        record: { ...STALE_AUTHORISED_LOCATION, file: goneFile },
       },
       reason: "file-gone",
     };
     const commands = createFakeRecordCommands({
-      pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
-        outcome: "ok",
-        value: {
-          changes: EMPTY_CHANGES,
-          done: {
-            debts: { removed: [], recounted: [], unraised: [] },
-            records: [staleLocation],
-            excludes: [],
-          },
-        },
-      }),
+      pruneDebt: createDebtPruning({ records: [staleLocation] }),
     });
 
     const commandsDone = await runRecordCommands({
@@ -358,17 +388,9 @@ describe("runRecordCommands", () => {
     });
     assert(paths.outcome === "ok");
     const [debtFile, recordedFile, settings] = paths.value;
-    const loopKeyword = { ruleSet: TOOL_RULE_SET, name: "loop-keyword" };
     const loweredByRecording: RecountedDebt = {
       place: { file: debtFile, index: 0 },
-      debt: {
-        kind: "debt",
-        symptom: loopKeyword,
-        reach: { reaches: "one-check", check: { name: "loops", symptom: loopKeyword } },
-        file: recordedFile,
-        findings: 3,
-        holding: { held: "stated" },
-      },
+      debt: { ...LOWERED_DEBT, file: recordedFile },
       findings: 2,
     };
     const loweredByPruning: RecountedDebt = {
@@ -377,23 +399,9 @@ describe("runRecordCommands", () => {
       findings: 0,
     };
     const commands = createFakeRecordCommands({
-      recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
-        outcome: "ok",
-        value: {
-          changes: EMPTY_CHANGES,
-          done: { outcomes: [], recounted: [loweredByRecording], unraised: [], increased: [] },
-        },
-      }),
-      pruneDebt: vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
-        outcome: "ok",
-        value: {
-          changes: EMPTY_CHANGES,
-          done: {
-            debts: { removed: [], recounted: [loweredByPruning], unraised: [] },
-            records: [],
-            excludes: [],
-          },
-        },
+      recordDebt: createDebtRecording({ recounted: [loweredByRecording] }),
+      pruneDebt: createDebtPruning({
+        debts: { removed: [], recounted: [loweredByPruning], unraised: [] },
       }),
     });
 

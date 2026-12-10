@@ -24,9 +24,7 @@ describe("removeExcludeEntries", () => {
     expect(removed).toEqual({ outcome: "ok", value: ["dist"] });
     const removeCalls = vi.mocked(editor.remove).mock.calls;
     const writeCalls = vi.mocked(settingsText.write).mock.calls;
-    expect(removeCalls).toEqual([
-      [{ text: '{ "exclude": ["dist"] }', entries: ["dist"] }],
-    ]);
+    expect(removeCalls).toEqual([[{ text: '{ "exclude": ["dist"] }', entries: ["dist"] }]]);
     expect(writeCalls).toEqual([[{ text: '{ "exclude": [] }' }]]);
   });
 

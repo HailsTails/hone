@@ -38,9 +38,9 @@ import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { BoundCheckHit, BoundCheckException } from "../../domain/runner/check-observations.ts";
 import type { ChecksSliceProblem, MisnamedRuleId } from "../../domain/runner/checks-run-report.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { NamedEngineProjection, NamedEngineRun } from "../ports/engine/engine-run.ts";
 import { type RunReportRequest, namedRunReportOf } from "./run-report-of.ts";
 
@@ -363,24 +363,23 @@ const createCastFinding = (hit: BoundCheckHit) => ({
   ruleSet: TOOL_RULE_SET,
 });
 
-type ProjectionKind = "none" | "current" | "out-of-date" | "missing" | "not-included";
-
-const createProjections = (file: RepoPath) =>
-  ({
-    none: { projection: "none" },
-    current: { projection: "current-with-file", projectionFile: file },
-    "out-of-date": { projection: "out-of-date", projectionFile: file },
-    missing: { projection: "missing", projectionFile: file },
-    "not-included": {
-      projection: "not-included",
-      projectionFile: file,
-      recovery: { kind: "include-projection" },
-    },
-  }) satisfies Record<ProjectionKind, NamedEngineProjection>;
+const createProjections = (
+  file: RepoPath,
+): Record<Parameters<typeof createEslintRun>[0]["projection"], NamedEngineProjection> => ({
+  none: { projection: "none" },
+  current: { projection: "current-with-file", projectionFile: file },
+  "out-of-date": { projection: "out-of-date", projectionFile: file },
+  missing: { projection: "missing", projectionFile: file },
+  "not-included": {
+    projection: "not-included",
+    projectionFile: file,
+    recovery: { kind: "include-projection" },
+  },
+});
 
 const createEslintRun = (request: {
   readonly hits: readonly BoundCheckHit[];
-  readonly projection: ProjectionKind;
+  readonly projection: "none" | "current" | "out-of-date" | "missing" | "not-included";
   readonly candidate: RepoPath;
   readonly projectionFile: RepoPath;
 }): NamedEngineRun => ({
@@ -432,6 +431,42 @@ const createCastSelection = (edition: Edition) =>
     editions: { declared: [edition], default: edition, latest: edition },
   }) satisfies RunReportRequest["selection"]["selected"][number];
 
+const createTeamCastSelection = (
+  edition: Edition,
+): RunReportRequest["selection"]["selected"][number] => {
+  const castSelection = createCastSelection(edition);
+  return {
+    ...castSelection,
+    address: { ruleSet: ACME, check: "claimed-type#cast-expressions" },
+    check: TEAM_CAST_CHECK,
+    binding: {
+      ...castSelection.binding,
+      ruleSet: ACME,
+      engine: ESLINT,
+      checkOptions: { kind: "piece" },
+    },
+  };
+};
+
+const createClockSelection = (
+  edition: Edition,
+): RunReportRequest["selection"]["selected"][number] => ({
+  address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
+  check: CLOCK_CHECK,
+  exceptions: "allowed",
+  binding: {
+    address: "date-used-directly#clock-sources",
+    ruleSet: TOOL_RULE_SET,
+    engine: AUDIT,
+    anchor: { kind: "file" },
+    pieceRoot: "/install/pieces",
+    settings: {},
+    checkSettings: {},
+    edition,
+  },
+  editions: { declared: [edition], default: edition, latest: edition },
+});
+
 const createSelectsCast = (edition: Edition): RunReportRequest["selection"] => ({
   selected: [createCastSelection(edition)],
   notAdopted: [],
@@ -469,6 +504,33 @@ const NO_RECORDS: RecordsReading = {
   notes: [],
   base: { measured: "yes", placements: [] },
 };
+
+const ACME = { name: ruleSetNameOf("acme") };
+
+const TEAM_CLAIMED_TYPE: Symptom = { ...CLAIMED_TYPE, ruleSet: ACME };
+
+const TEAM_CAST_CHECK: Check = {
+  ...CAST_CHECK,
+  symptom: { ruleSet: ACME, name: "claimed-type" },
+  clause: { ...CAST_EXPRESSIONS, ruleSet: ACME },
+};
+
+const TEAM_CAST_CATALOGUE: SymptomCatalogue = {
+  ...REPORT_CATALOGUE,
+  symptoms: [CLAIMED_TYPE, TEAM_CLAIMED_TYPE],
+  checks: [CAST_CHECK, TEAM_CAST_CHECK],
+};
+
+const TEAM_CAST_CONTENT = createCheckEngines({
+  catalogues: [
+    {
+      checks: [
+        { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+        { ...TEAM_CAST_CHECK, heldSymptom: TEAM_CLAIMED_TYPE },
+      ],
+    },
+  ],
+});
 
 const MEASURED_NOTHING_TOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
 
@@ -685,51 +747,18 @@ describe("namedRunReportOf, findings and records", () => {
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast(firstEdition.value);
     const castSelection = createCastSelection(firstEdition.value);
-    const acme = { name: ruleSetNameOf("acme") };
-    const teamClaimedType: Symptom = { ...CLAIMED_TYPE, ruleSet: acme };
-    const teamCastCheck: Check = {
-      ...CAST_CHECK,
-      symptom: { ruleSet: acme, name: "claimed-type" },
-      clause: { ...CAST_EXPRESSIONS, ruleSet: acme },
-    };
     const selection: RunReportRequest["selection"] = {
       ...selectsCast,
-      selected: [
-        castSelection,
-        {
-          ...castSelection,
-          address: { ruleSet: acme, check: "claimed-type#cast-expressions" },
-          check: teamCastCheck,
-          binding: {
-            ...castSelection.binding,
-            ruleSet: acme,
-            engine: ESLINT,
-            checkOptions: { kind: "piece" },
-          },
-        },
-      ],
+      selected: [castSelection, createTeamCastSelection(firstEdition.value)],
     };
-    const teamHit: BoundCheckHit = { ...CAST_HIT, ruleSet: acme, file: fileB };
+    const teamHit: BoundCheckHit = { ...CAST_HIT, ruleSet: ACME, file: fileB };
 
     const report = namedRunReportOf({
       ...REQUEST,
       tracked: [fileA, fileB],
       selection,
-      catalogue: {
-        ...REPORT_CATALOGUE,
-        symptoms: [CLAIMED_TYPE, teamClaimedType],
-        checks: [CAST_CHECK, teamCastCheck],
-      },
-      content: createCheckEngines({
-        catalogues: [
-          {
-            checks: [
-              { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
-              { ...teamCastCheck, heldSymptom: teamClaimedType },
-            ],
-          },
-        ],
-      }),
+      catalogue: TEAM_CAST_CATALOGUE,
+      content: TEAM_CAST_CONTENT,
       runs: [
         createEslintRun({
           hits: [castHit, teamHit],
@@ -740,7 +769,7 @@ describe("namedRunReportOf, findings and records", () => {
       ],
     });
 
-    expect(report).toMatchObject({ symptoms: [CLAIMED_TYPE, teamClaimedType] });
+    expect(report).toMatchObject({ symptoms: [CLAIMED_TYPE, TEAM_CLAIMED_TYPE] });
   });
 
   it("keeps the selected team owner when Hone declares the same local check", () => {
@@ -756,52 +785,20 @@ describe("namedRunReportOf, findings and records", () => {
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast(firstEdition.value);
     const castSelection = createCastSelection(firstEdition.value);
-    const acme = { name: ruleSetNameOf("acme") };
-    const teamClaimedType: Symptom = { ...CLAIMED_TYPE, ruleSet: acme };
-    const teamCastCheck: Check = {
-      ...CAST_CHECK,
-      symptom: { ruleSet: acme, name: "claimed-type" },
-      clause: { ...CAST_EXPRESSIONS, ruleSet: acme },
-    };
     const selection: RunReportRequest["selection"] = {
       ...selectsCast,
-      selected: [
-        {
-          ...castSelection,
-          address: { ruleSet: acme, check: "claimed-type#cast-expressions" },
-          check: teamCastCheck,
-          binding: {
-            ...castSelection.binding,
-            ruleSet: acme,
-            engine: ESLINT,
-            checkOptions: { kind: "piece" },
-          },
-        },
-      ],
+      selected: [createTeamCastSelection(firstEdition.value)],
     };
 
     const report = namedRunReportOf({
       ...REQUEST,
       tracked: [fileA, fileB],
       selection,
-      catalogue: {
-        ...REPORT_CATALOGUE,
-        symptoms: [CLAIMED_TYPE, teamClaimedType],
-        checks: [CAST_CHECK, teamCastCheck],
-      },
-      content: createCheckEngines({
-        catalogues: [
-          {
-            checks: [
-              { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
-              { ...teamCastCheck, heldSymptom: teamClaimedType },
-            ],
-          },
-        ],
-      }),
+      catalogue: TEAM_CAST_CATALOGUE,
+      content: TEAM_CAST_CONTENT,
       runs: [
         createEslintRun({
-          hits: [{ ...castHit, ruleSet: acme }],
+          hits: [{ ...castHit, ruleSet: ACME }],
           projection: "current",
           candidate: fileA,
           projectionFile,
@@ -810,8 +807,8 @@ describe("namedRunReportOf, findings and records", () => {
     });
 
     expect(report).toMatchObject({
-      findings: [{ ...castFinding, ruleSet: acme }],
-      symptoms: [teamClaimedType],
+      findings: [{ ...castFinding, ruleSet: ACME }],
+      symptoms: [TEAM_CLAIMED_TYPE],
     });
   });
 
@@ -836,31 +833,7 @@ describe("namedRunReportOf, findings and records", () => {
     const report = namedRunReportOf({
       ...REQUEST,
       tracked: [fileA, fileB],
-      selection: {
-        ...selectsCast,
-        selected: [
-          {
-            address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
-            check: CLOCK_CHECK,
-            exceptions: "allowed",
-            binding: {
-              address: "date-used-directly#clock-sources",
-              ruleSet: TOOL_RULE_SET,
-              engine: AUDIT,
-              anchor: { kind: "file" },
-              pieceRoot: "/install/pieces",
-              settings: {},
-              checkSettings: {},
-              edition: firstEdition.value,
-            },
-            editions: {
-              declared: [firstEdition.value],
-              default: firstEdition.value,
-              latest: firstEdition.value,
-            },
-          },
-        ],
-      },
+      selection: { ...selectsCast, selected: [createClockSelection(firstEdition.value)] },
       runs: [
         {
           ...createEslintRun({
@@ -1682,9 +1655,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
           },
         },
       ],
-      unjudged: [
-        { placed: location, cause: "base-not-measured" },
-      ],
+      unjudged: [{ placed: location, cause: "base-not-measured" }],
       assessment: [
         { concern: "forfeiture", assessedBy: "elsewhere", debts: 0 },
         { concern: "carried-standing", assessedBy: "elsewhere", carried: 1 },
@@ -2018,7 +1989,7 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
   const selectsCast = createSelectsCast(firstEdition.value);
-      const run: NamedEngineRun = {
+  const run: NamedEngineRun = {
     ...createEslintRun({ hits: [], projection: "current", candidate: fileA, projectionFile }),
     coverage: {
       kind: "scoped",

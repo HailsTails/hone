@@ -618,7 +618,9 @@ describe("createUpgradePlan", () => {
     const [source, settingsFile, recordsFolder, projection] = paths.value;
     const projectionFilesOf = projecting(createProjectionPlan(projection));
 
-    await createUpgradePlan(createPlanRequest({ source, settingsFile, recordsFolder, projection, projectionFilesOf }));
+    await createUpgradePlan(
+      createPlanRequest({ source, settingsFile, recordsFolder, projection, projectionFilesOf }),
+    );
 
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: LOOPS_SETTINGS,
@@ -773,13 +775,15 @@ describe("createUpgradePlan", () => {
       },
     });
 
-    const plan = createUpgradePlan(createPlanRequest({
+    const plan = createUpgradePlan(
+      createPlanRequest({
         source,
         settingsFile,
         recordsFolder,
         projection,
         projectionFilesOf: failed,
-      }));
+      }),
+    );
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -801,13 +805,15 @@ describe("createUpgradePlan", () => {
     assert(paths.outcome === "ok");
     const [source, settingsFile, recordsFolder, projection] = paths.value;
 
-    const plan = createUpgradePlan(createPlanRequest({
+    const plan = createUpgradePlan(
+      createPlanRequest({
         source,
         settingsFile,
         recordsFolder,
         projection,
         answered: [],
-      }));
+      }),
+    );
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",

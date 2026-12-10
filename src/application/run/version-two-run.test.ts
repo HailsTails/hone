@@ -400,6 +400,40 @@ const HIT = {
   snippet: "body as Event",
 } satisfies Omit<BoundCheckHit, "file">;
 
+const createWholeSymptomDebt = (request: { readonly debtFile: RepoPath; readonly file: RepoPath }) =>
+  ({
+    place: { file: request.debtFile, index: 0 },
+    record: {
+      kind: "debt",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      reach: { reaches: "whole-symptom" },
+      file: request.file,
+      holding: { held: "stated" },
+    },
+  }) as const;
+
+const createCastExpressionsDebt = (request: {
+  readonly debtFile: RepoPath;
+  readonly file: RepoPath;
+}) =>
+  ({
+    place: { file: request.debtFile, index: 0 },
+    record: {
+      kind: "debt",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      reach: {
+        reaches: "one-check",
+        check: {
+          name: "cast-expressions",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        },
+      },
+      file: request.file,
+      findings: 1,
+      holding: { held: "stated" },
+    },
+  }) as const;
+
 const createHit = (file: RepoPath): BoundCheckHit => ({ ...HIT, file });
 
 const STAGE_CHECKS: readonly EngineCheck[] = [
@@ -746,16 +780,7 @@ describe("runVersionTwo", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const placed = {
-      place: { file: debtFile, index: 0 },
-      record: {
-        kind: "debt",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        reach: { reaches: "whole-symptom" },
-        file,
-        holding: { held: "stated" },
-      },
-    } as const;
+    const placed = createWholeSymptomDebt({ debtFile, file });
     const settings = createSettings(firstEdition.value);
     const [selected] = settings.selection.selected;
     assert(selected !== undefined, "the cast check is selected");
@@ -797,28 +822,15 @@ describe("runVersionTwo", () => {
     });
   });
 
-  it("judges the records at the paths git moved them to, refusing each where it is held, counts both paths as changed, and measures with the files as they are", async () => {
-    const paths = everyOk({
-      entries: [DEBT_FILE, BASKET, FILE_A] as const,
-      resolve: createRepoPath,
-    });
+  it("judges the records at the paths git moved them to, refusing each where it is held, and counts both paths as changed", async () => {
+    const paths = everyOk({ entries: [DEBT_FILE, BASKET, FILE_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [debtFile, basket, file] = paths.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettings(firstEdition.value);
-    const debtAtBase = {
-      place: { file: debtFile, index: 0 },
-      record: {
-        kind: "debt",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        reach: { reaches: "whole-symptom" },
-        file: basket,
-        holding: { held: "stated" },
-      },
-    } as const;
+    const debtAtBase = createWholeSymptomDebt({ debtFile, file: basket });
     const onDisk: RecordsReading = {
       ...RECORDS,
       records: [debtAtBase],
@@ -858,6 +870,43 @@ describe("runVersionTwo", () => {
         { place: debtAtBase.place, refusals: [{ kind: "held-at-moved-path", movedTo: file }] },
       ],
     });
+  });
+
+  it("measures the records at the moved paths with the files as they are", async () => {
+    const paths = everyOk({ entries: [DEBT_FILE, BASKET, FILE_A] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [debtFile, basket, file] = paths.value;
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const settings = createSettings(firstEdition.value);
+    const debtAtBase = createWholeSymptomDebt({ debtFile, file: basket });
+    const onDisk: RecordsReading = {
+      ...RECORDS,
+      records: [debtAtBase],
+      base: { measured: "yes", placements: [debtAtBase] },
+    };
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      tracked: [file],
+      records: vi
+        .fn<VersionTwoStages["records"]>()
+        .mockReturnValue({ outcome: "ok", value: onDisk }),
+      renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
+        measured: "yes",
+        renamed: new Map([[file, { basePath: basket, content: "edited" }]]),
+      }),
+      touched: vi
+        .fn<VersionTwoStages["touched"]>()
+        .mockReturnValue({ measured: "yes", paths: new Set([file]) }),
+      baseCommit: baseCommit.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
     expect(stages.engines).toHaveBeenCalledExactlyOnceWith({
       settings,
       records: onDisk,
@@ -1316,7 +1365,9 @@ describe("measureEngines", () => {
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
       tracked: [file.value],
-      engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({ outcome: "ok", value: [run] }),
+      engines: vi
+        .fn<VersionTwoStages["engines"]>()
+        .mockResolvedValue({ outcome: "ok", value: [run] }),
     });
 
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
@@ -1542,7 +1593,7 @@ it("compares a selected check from a team rule set like one shipped with Hone", 
   });
 });
 
-it("reads the landing directives of each debt pair on a touched file under no-new-findings, and baselines the pair they make file-wide", async () => {
+it("reads the landing directives of each debt pair on a touched file under no-new-findings", async () => {
   const paths = everyOk({ entries: [DEBT_FILE, FILE_A] as const, resolve: createRepoPath });
   assert(paths.outcome === "ok");
   const [debtFile, file] = paths.value;
@@ -1552,23 +1603,55 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
   assert(landingRevisionCommit.outcome === "ok");
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
-  const placed = {
-    place: { file: debtFile, index: 0 },
-    record: {
-      kind: "debt",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-      reach: {
-        reaches: "one-check",
-        check: {
-          name: "cast-expressions",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-        },
+  const placed = createCastExpressionsDebt({ debtFile, file });
+  const landing = vi
+    .fn<BaseReads["landing"]>()
+    .mockResolvedValue([{ check: HIT.check, file, landing: "file-wide" }]);
+  const stages = createStubStages({
+    baseCommit: base.value,
+    edition: firstEdition.value,
+    engines: vi
+      .fn<VersionTwoStages["engines"]>()
+      .mockResolvedValue({ outcome: "ok", value: [createRun(file)] }),
+    reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({ ...BASE_READS, landing }),
+    records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
+      outcome: "ok",
+      value: { ...RECORDS, records: [placed], base: { measured: "yes", placements: [placed] } },
+    }),
+    touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
+      measured: "pinned-ancestor",
+      paths: new Set([file]),
+      landingRevision: landingRevisionCommit.value,
+    }),
+  });
+  const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+  assert(inputs.outcome === "ok", "inputs are available");
+
+  const run = await runVersionTwo({ stages, inputs: inputs.value, plan: PLAN_COMPARING_COUNTS });
+  assert(run.outcome === "ok", "the run completes");
+
+  expect(landing.mock.calls).toEqual([
+    [
+      {
+        pairs: [{ check: HIT.check, file, landingFile: file }],
+        bindings: [{ ...CAST_BINDING, edition: firstEdition.value }],
+        checks: STAGE_CHECKS,
       },
-      file,
-      findings: 1,
-      holding: { held: "stated" },
-    },
-  } as const;
+    ],
+  ]);
+});
+
+it("baselines the pair the landing directives of a debt pair make file-wide under no-new-findings", async () => {
+  const paths = everyOk({ entries: [DEBT_FILE, FILE_A] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [debtFile, file] = paths.value;
+  const base = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+  assert(base.outcome === "ok");
+  const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
+  assert(landingRevisionCommit.outcome === "ok");
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const placed = createCastExpressionsDebt({ debtFile, file });
   const landing = vi
     .fn<BaseReads["landing"]>()
     .mockResolvedValue([{ check: HIT.check, file, landing: "file-wide" }]);
@@ -1596,18 +1679,7 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
   assert(run.outcome === "ok", "the run completes");
   assert(run.value.report.judged === "counted-debt", "the run compares counts");
 
-  expect({ asked: landing.mock.calls, baselined: run.value.report.baselined }).toEqual({
-    asked: [
-      [
-        {
-          pairs: [{ check: HIT.check, file, landingFile: file }],
-          bindings: [{ ...CAST_BINDING, edition: firstEdition.value }],
-          checks: STAGE_CHECKS,
-        },
-      ],
-    ],
-    baselined: [{ check: HIT.check, file }],
-  });
+  expect(run.value.report.baselined).toEqual([{ check: HIT.check, file }]);
 });
 
 it("reads no landing directives under this-run forfeiture", async () => {

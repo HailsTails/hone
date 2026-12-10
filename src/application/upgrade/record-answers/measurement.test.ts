@@ -98,24 +98,20 @@ const FACTORY_FILE = "src/factory.ts";
 
 const SOURCE_FILE = ".constitution-authorised-locations/cd-14.json";
 
-type FileCarveOutRecord = Extract<ExceptionRecord, { readonly kind: "file-carve-out" }>;
-
-type AuthorisedLocationRecord = Extract<ExceptionRecord, { readonly kind: "authorised-location" }>;
-
 const FILE_CARVE_OUT = {
   kind: "file-carve-out",
   clause: CLASS_SYNTAX,
   mechanism: AUDIT,
   reason: "legacy class awaiting paydown",
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-} satisfies Omit<FileCarveOutRecord, "file">;
+} satisfies Omit<Extract<ExceptionRecord, { readonly kind: "file-carve-out" }>, "file">;
 
 const REASON_ONLY_CARVE_OUT = {
   kind: "file-carve-out",
   clause: CLASS_SYNTAX,
   mechanism: AUDIT,
   reason: "legacy class awaiting paydown",
-} satisfies Omit<FileCarveOutRecord, "file">;
+} satisfies Omit<Extract<ExceptionRecord, { readonly kind: "file-carve-out" }>, "file">;
 
 const AUTHORISED_LOCATION = {
   kind: "authorised-location",
@@ -123,14 +119,14 @@ const AUTHORISED_LOCATION = {
   mechanism: AUDIT,
   reason: "the wrapping factory for the library",
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-} satisfies Omit<AuthorisedLocationRecord, "file">;
+} satisfies Omit<Extract<ExceptionRecord, { readonly kind: "authorised-location" }>, "file">;
 
 const REASON_ONLY_LOCATION = {
   kind: "authorised-location",
   clause: CLASS_SYNTAX,
   mechanism: AUDIT,
   reason: "the wrapping factory for the library",
-} satisfies Omit<AuthorisedLocationRecord, "file">;
+} satisfies Omit<Extract<ExceptionRecord, { readonly kind: "authorised-location" }>, "file">;
 
 const IMPORTED_LOCATION = {
   kind: "authorised-location",
@@ -141,7 +137,7 @@ const IMPORTED_LOCATION = {
     kind: "existing-authorisation",
     source: ".constitution-authorised-locations/cd-14.json#0",
   },
-} satisfies Omit<AuthorisedLocationRecord, "file">;
+} satisfies Omit<Extract<ExceptionRecord, { readonly kind: "authorised-location" }>, "file">;
 
 const LEGACY_CHAIN_LOCATION = {
   kind: "authorised-location",
@@ -149,7 +145,7 @@ const LEGACY_CHAIN_LOCATION = {
   mechanism: AUDIT,
   reason: "the wrapping factory for the library",
   whyChain: LEGACY_WHY_CHAIN,
-} satisfies Omit<AuthorisedLocationRecord, "file">;
+} satisfies Omit<Extract<ExceptionRecord, { readonly kind: "authorised-location" }>, "file">;
 
 const CLAUSE_WIDE_CARVE_OUT: ExceptionRecord = {
   kind: "clause-wide-carve-out",

@@ -61,6 +61,27 @@ const createLayoutCreated = (written: AbsolutePath) =>
     ],
   }) as const;
 
+const createQueries = (request: {
+  readonly written: AbsolutePath;
+  readonly principlesFolder: AbsolutePath;
+}): TeamLayoutProofRequest["queries"] => ({
+  fileText: {
+    read: vi.fn<FileTextPort["read"]>(),
+    exists: vi.fn<FileTextPort["exists"]>(),
+  },
+  entryKind: {
+    kindOf: vi
+      .fn<EntryKindPort["kindOf"]>()
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("directory"),
+  },
+  path: {
+    join: vi.fn<PathPort["join"]>().mockReturnValueOnce(request.written),
+    relative: vi.fn<PathPort["relative"]>(),
+    directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(request.principlesFolder),
+  },
+});
+
 describe("provenWithTeamLayout", () => {
   it("writes the team layout, reads the catalogues after writing it, proves over them, and names the layout first among the files written", async () => {
     const roots = everyOk({
@@ -83,23 +104,7 @@ describe("provenWithTeamLayout", () => {
       .mockResolvedValue({ outcome: "ok", value: carried });
 
     const proven = await provenWithTeamLayout({
-      queries: {
-        fileText: {
-          read: vi.fn<FileTextPort["read"]>(),
-          exists: vi.fn<FileTextPort["exists"]>(),
-        },
-        entryKind: {
-          kindOf: vi
-            .fn<EntryKindPort["kindOf"]>()
-            .mockReturnValueOnce("absent")
-            .mockReturnValueOnce("directory"),
-        },
-        path: {
-          join: vi.fn<PathPort["join"]>().mockReturnValueOnce(written),
-          relative: vi.fn<PathPort["relative"]>(),
-          directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(principlesFolder),
-        },
-      },
+      queries: createQueries({ written, principlesFolder }),
       effects: { apply, undo },
       repoRoot: repo,
       plan: createPlan({ file, removed, folder }),
@@ -134,23 +139,7 @@ describe("provenWithTeamLayout", () => {
       .mockResolvedValue({ outcome: "ok", value: carried });
 
     const proven = await provenWithTeamLayout({
-      queries: {
-        fileText: {
-          read: vi.fn<FileTextPort["read"]>(),
-          exists: vi.fn<FileTextPort["exists"]>(),
-        },
-        entryKind: {
-          kindOf: vi
-            .fn<EntryKindPort["kindOf"]>()
-            .mockReturnValueOnce("absent")
-            .mockReturnValueOnce("directory"),
-        },
-        path: {
-          join: vi.fn<PathPort["join"]>().mockReturnValueOnce(written),
-          relative: vi.fn<PathPort["relative"]>(),
-          directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(principlesFolder),
-        },
-      },
+      queries: createQueries({ written, principlesFolder }),
       effects: { apply, undo },
       repoRoot: repo,
       plan: createPlan({ file, removed, folder }),
@@ -182,35 +171,17 @@ describe("provenWithTeamLayout", () => {
       .fn<ProofEffects["undo"]>()
       .mockReturnValueOnce([{ written: "file-created", path: written, detail: "EBUSY" }]);
     const proofOf = vi.fn<TeamLayoutProofRequest["proofOf"]>();
+    const loadFailure = { kind: "rule-set-not-upgraded", path: "/repo/acme" } as const;
 
     const proven = await provenWithTeamLayout({
-      queries: {
-        fileText: {
-          read: vi.fn<FileTextPort["read"]>(),
-          exists: vi.fn<FileTextPort["exists"]>(),
-        },
-        entryKind: {
-          kindOf: vi
-            .fn<EntryKindPort["kindOf"]>()
-            .mockReturnValueOnce("absent")
-            .mockReturnValueOnce("directory"),
-        },
-        path: {
-          join: vi.fn<PathPort["join"]>().mockReturnValueOnce(written),
-          relative: vi.fn<PathPort["relative"]>(),
-          directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(principlesFolder),
-        },
-      },
+      queries: createQueries({ written, principlesFolder }),
       effects: {
         apply: vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(createLayoutCreated(written)),
         undo,
       },
       repoRoot: repo,
       plan: createPlan({ file, removed, folder }),
-      cataloguesAfterWriting: () => ({
-        outcome: "failed",
-        error: { kind: "rule-set-not-upgraded", path: "/repo/acme" },
-      }),
+      cataloguesAfterWriting: () => ({ outcome: "failed", error: loadFailure }),
       proofOf,
     });
 
@@ -220,7 +191,7 @@ describe("provenWithTeamLayout", () => {
         stopped: "refused",
         failure: {
           kind: "team-layout-unreadable",
-          failure: { kind: "rule-set-not-upgraded", path: "/repo/acme" },
+          failure: loadFailure,
           unrestored: [{ written: "file-created", path: written, detail: "EBUSY" }],
           removedByVersionOne: [],
         },
@@ -248,23 +219,7 @@ describe("provenWithTeamLayout", () => {
     const [file, removed, folder, config] = paths.value;
 
     const proven = await provenWithTeamLayout({
-      queries: {
-        fileText: {
-          read: vi.fn<FileTextPort["read"]>(),
-          exists: vi.fn<FileTextPort["exists"]>(),
-        },
-        entryKind: {
-          kindOf: vi
-            .fn<EntryKindPort["kindOf"]>()
-            .mockReturnValueOnce("absent")
-            .mockReturnValueOnce("directory"),
-        },
-        path: {
-          join: vi.fn<PathPort["join"]>().mockReturnValueOnce(written),
-          relative: vi.fn<PathPort["relative"]>(),
-          directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(principlesFolder),
-        },
-      },
+      queries: createQueries({ written, principlesFolder }),
       effects: {
         apply: vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(createLayoutCreated(written)),
         undo,

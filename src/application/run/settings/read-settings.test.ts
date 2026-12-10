@@ -794,9 +794,7 @@ describe("readNamedSettings", () => {
         outcome: "ok",
         value: {
           ...SETTINGS_FILE,
-          ruleSets: [
-            { name: acme.name, location: { location: "folder", path: teamRules.value } },
-          ],
+          ruleSets: [{ name: acme.name, location: { location: "folder", path: teamRules.value } }],
           checks: [
             {
               address: { ruleSet: acme, check: "team-loop#loops" },

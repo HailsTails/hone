@@ -119,9 +119,7 @@ describe("versionOneProjectionsOver", () => {
     });
 
     const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
-    expect(configCalls).toEqual([
-      [{ projections: ["disciplines.eslint.mjs"] }],
-    ]);
+    expect(configCalls).toEqual([[{ projections: ["disciplines.eslint.mjs"] }]]);
   });
 
   it("takes the projections from the files version 1 rewrote or created as from those it left unchanged, naming what it recorded writing", async () => {
@@ -213,13 +211,13 @@ describe("versionOneProjectionsOver", () => {
     const recorded = createRecorded(projectionFile.value);
     const sources: VersionOneProjectionSources = {
       writes: vi.fn<VersionOneProjectionSources["writes"]>().mockReturnValue(recorded),
-      project: vi
-        .fn<VersionOneProjectionSources["project"]>()
-        .mockResolvedValue({ outcome: "ok", value: [
-            { path: root, effect: "unchanged" },
-            { path: removed, effect: "removed" },
-          ],
-        }),
+      project: vi.fn<VersionOneProjectionSources["project"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [
+          { path: root, effect: "unchanged" },
+          { path: removed, effect: "removed" },
+        ],
+      }),
       teamConfigsOf: vi.fn<VersionOneProjectionSources["teamConfigsOf"]>().mockReturnValue({
         outcome: "failed",
         error: {

@@ -17,8 +17,8 @@ import type { PlacedRecord } from "../../domain/records/hone-records/hone-record
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createRecordCommands, type FoundTreeReach } from "./record-commands.ts";
 
 const DEBT_KIND: RecordKind = {
@@ -94,6 +94,16 @@ const createUneditedSettings = (settingsFile: RepoPath) => ({
   settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
   settingsFile,
   excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+});
+
+const createRecordsEditor = (edits: Partial<RecordsEditor>): RecordsEditor => ({
+  documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
+  placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
+  documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+  mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
+  replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
+  documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
+  ...edits,
 });
 
 const PROJECT_COMMAND = "hone project --repo /repo";
@@ -205,11 +215,7 @@ describe("createRecordCommands", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const files = everyOk({
-      entries: [
-        "hone-records/authorised-locations/loop-keyword.json",
-        "src/a.ts",
-        "hone.config.json",
-      ] as const,
+      entries: ["hone-records/debt/loop-keyword.json", "src/a.ts", "hone.config.json"] as const,
       resolve: createRepoPath,
     });
     assert(files.outcome === "ok");
@@ -231,9 +237,7 @@ describe("createRecordCommands", () => {
       },
     };
     const documents = [{ file: recordsFile, document: { version: 2, records: [{}] } }];
-    const read = vi
-      .fn<RecordsSource["read"]>()
-      .mockReturnValue({ outcome: "ok", value: documents });
+    const read = vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents });
     const documentsWithRemoved = vi.fn<RecordsEditor["documentsWithRemoved"]>().mockReturnValue({
       outcome: "ok",
       value: { write: [{ file: recordsFile, document: { version: 2, records: [] } }], remove: [] },
@@ -245,14 +249,7 @@ describe("createRecordCommands", () => {
       }),
       repoRoot: repoRoot.value,
       recordsReader: { recordsReadingOf: vi.fn() },
-      recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
-        mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
-        documentsWithRemoved,
-      },
+      recordsEditor: createRecordsEditor({ documentsWithRemoved }),
       ...createUneditedSettings(settingsFile),
       projectCommand: PROJECT_COMMAND,
     });
@@ -501,18 +498,14 @@ describe("createRecordCommands", () => {
       }),
       repoRoot: repoRoot.value,
       recordsReader: { recordsReadingOf: vi.fn() },
-      recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+      recordsEditor: createRecordsEditor({
         mapRecountsToDocuments: vi
           .fn<RecordsEditor["mapRecountsToDocuments"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved: vi
           .fn<RecordsEditor["documentsWithRemoved"]>()
           .mockReturnValue({ outcome: "ok", value: { write: [], remove: [recordsFile] } }),
-      },
+      }),
       ...createUneditedSettings(settingsFile),
       projectCommand: PROJECT_COMMAND,
     });
@@ -570,14 +563,7 @@ describe("createRecordCommands", () => {
       }),
       repoRoot: repoRoot.value,
       recordsReader: { recordsReadingOf: vi.fn() },
-      recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
-        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
-        mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
-      },
+      recordsEditor: createRecordsEditor({}),
       settingsText,
       settingsFile,
       excludeEntriesEditor: {
