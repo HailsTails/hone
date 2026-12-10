@@ -761,6 +761,45 @@ it("refuses whole-check suppression even when the file check was inapplicable", 
   ]);
 });
 
+it("names the team check when a command-line option suppresses it", () => {
+  const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landing.outcome === "ok");
+  const order = repoPathOf(ORDER);
+  const ruleSet = { name: ruleSetNameOf("acme") };
+  const pair = { check: LOOP_STATEMENT, file: order, ruleSet };
+  const measuredInput = createMeasuredInput({
+    landing: landing.value,
+    order,
+    receipt: repoPathOf(RECEIPT),
+    ledger: repoPathOf(LEDGER),
+  });
+
+  const compared = compareWithoutAllowances({
+    ...measuredInput,
+    base: { measured: "yes", placements: [] },
+    records: [],
+    findings: [],
+    measured: [],
+    coverage: { kind: "scoped", pairs: [pair], inapplicable: [pair] },
+    exceptions: [
+      {
+        kind: "command-line-option",
+        ruleSet,
+        check: LOOP_STATEMENT,
+        location: repoPathOf("package.json"),
+        script: "typecheck",
+        option: "--noCheck",
+        cause: { kind: "weakens-run" },
+      },
+    ],
+    totals: [],
+  });
+
+  expect(compared.issues).toEqual([
+    { check: "acme/loop-keyword#loop-statement", file: order, kind: "suppressed" },
+  ]);
+});
+
 it("refuses measured changes without proof of the pinned landing", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");

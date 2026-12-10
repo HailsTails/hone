@@ -187,12 +187,11 @@ type ComparedCheck = SelectedEngineCheck & Pick<CheckBinding, "ruleSet">;
 
 const mapMeasurementsToChecks = (request: {
   readonly bindings: ReadonlyMap<ComparedCheck["address"], ComparedCheck>;
-  readonly engine: ComparedCheck["engine"];
   readonly measurements: readonly CheckMeasurement[];
 }): readonly BoundCheckMeasurement[] =>
   request.measurements.flatMap((pair) => {
     const binding = request.bindings.get(pair.check);
-    return binding?.engine === request.engine ? [{ ...pair, ruleSet: binding.ruleSet }] : [];
+    return binding === undefined ? [] : [{ ...pair, ruleSet: binding.ruleSet }];
   });
 
 const createComparisonCoverage = (request: {
@@ -221,13 +220,10 @@ const createComparisonCoverage = (request: {
         pairs: [...request.bindings.values()].flatMap(({ address: check, engine, ruleSet }) =>
           (candidates.get(engine) ?? []).map((file) => ({ check, file, ruleSet })),
         ),
-        inapplicable: scoped.flatMap(({ inapplicable, mechanism }) =>
-          mapMeasurementsToChecks({
-            bindings: request.bindings,
-            engine: mechanism,
-            measurements: inapplicable,
-          }),
-        ),
+        inapplicable: mapMeasurementsToChecks({
+          bindings: request.bindings,
+          measurements: scoped.flatMap(({ inapplicable }) => inapplicable),
+        }),
       };
 };
 
@@ -244,9 +240,13 @@ const createComparisonEvidence = (
     base: request.records.base,
     checks: [...bindings.keys()],
     coverage: createComparisonCoverage({ runs: request.runs, bindings }),
-    measured: request.measurements.runs.flatMap(({ measured, mechanism }) =>
-      mapMeasurementsToChecks({ bindings, engine: mechanism, measurements: measured }),
-    ),
+    measured: request.measurements.runs.flatMap(({ measured, selected }) => {
+      const chosen = new Set(selected);
+      return mapMeasurementsToChecks({
+        bindings,
+        measurements: measured.filter(({ check }) => chosen.has(check)),
+      });
+    }),
     exceptions: request.runs.flatMap(({ nativeExceptions }) => nativeExceptions),
     landing: request.landing,
     changed: request.changed,

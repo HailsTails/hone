@@ -3920,6 +3920,59 @@ describe("answerCountedFindings, a count just written", () => {
     });
   });
 
+  it("baselines a pair whose landing held a file-wide directive the head no longer holds, leaving it out of the check totals", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const [fileA, debtFile] = built.value;
+    const noClassInA = createNoClassInA({ fileA });
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
+    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+    const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 1 } };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
+
+    const answering = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: MIXED_CHECK_ENGINES,
+      records: [counted],
+      findings: [noClassInA, { ...noClassInA, anchor: { line: 12, column: 1 } }],
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([fileA]),
+        landingRevision: landingCommit.value,
+      },
+      runs: [],
+      measurements: {
+        runs: [createWalkerRun({ file: fileA })],
+        tracked: [fileA],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [landed] },
+        checks: [pair.check],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        ...NO_DIRECTIVES,
+        landing: [{ ...pair, landing: "file-wide" }],
+        changed: new Set([fileA]),
+        renamed: new Map(),
+      }),
+    });
+
+    expect({
+      checkTotals: answering.checkTotals,
+      baselined: answering.baselined,
+      debtComparison: answering.debtComparison,
+    }).toEqual({
+      checkTotals: [],
+      baselined: [{ check: pair.check, file: fileA }],
+      debtComparison: { revision: landingCommit.value, issues: [] },
+    });
+  });
+
   it("omits the team pair from totals when a file-wide directive held at landing is removed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
