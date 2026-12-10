@@ -24,7 +24,6 @@ export type ProofRuns = {
 };
 
 export type CheckReportPointers = {
-  readonly symptomPage: string;
   readonly showPage: ShownPathOf;
   readonly pruneCommand: string;
   readonly projectCommand: string;

@@ -7,7 +7,6 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 
 export const symptomUnheldText = (request: { readonly failure: SymptomUnheld }): string =>
@@ -39,23 +38,23 @@ const recipeSentence = (request: { readonly recipes: readonly Recipe[] }): strin
   return ` ${titles.length === 1 ? "Recipe" : "Recipes"}: ${titles.join("; ")}.`;
 };
 
-export const mapSymptomToSource = (request: {
-  readonly symptom: Pick<Symptom, "ruleSet" | "name" | "sourceFile">;
-  readonly page: string;
+export const mapSymptomToPage = (request: {
+  readonly symptom: Pick<Symptom, "sourceFile">;
   readonly showPage: ShownPathOf;
-}): string =>
-  request.symptom.ruleSet === TOOL_RULE_SET || request.symptom.sourceFile === undefined
-    ? `${request.showPage({ target: request.page })}#${request.symptom.name}`
+}): string | undefined =>
+  request.symptom.sourceFile === undefined
+    ? undefined
     : request.showPage({ target: request.symptom.sourceFile });
 
-export const symptomLine = (request: {
+export const mapSymptomToLine = (request: {
   readonly symptom: Symptom;
-  readonly page: string;
   readonly showPage: ShownPathOf;
 }): string => {
   const { symptom } = request;
   const indications = symptom.mayIndicate
     .map((indication) => indicationText({ indication }))
     .join("; ");
-  return `${symptom.name}: ${symptom.title}. May indicate: ${indications}. The breach usually sits ${symptom.breachUsuallySits}.${recipeSentence(symptom)} Read ${mapSymptomToSource(request)}`;
+  const page = mapSymptomToPage(request);
+  const reading = page === undefined ? "" : ` Read ${page}`;
+  return `${symptom.name}: ${symptom.title}. May indicate: ${indications}. The breach usually sits ${symptom.breachUsuallySits}.${recipeSentence(symptom)}${reading}`;
 };

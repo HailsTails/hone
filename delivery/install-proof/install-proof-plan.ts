@@ -169,7 +169,7 @@ export default [...checks];
 const CLASS_SYMPTOM_LINE: ExpectedLine = {
   kind: "page-prose",
   opens: "authored-class-or-this: ",
-  closes: " Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this",
+  closes: " Read node_modules/@hailstails/hone/rules/typescript/symptoms/authored-class-or-this.md",
 };
 
 const ESLINT_CHECK: ProofAction = {
@@ -180,7 +180,7 @@ const ESLINT_CHECK: ProofAction = {
       { kind: "exact", text: "findings (1)" },
       {
         kind: "exact",
-        text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
+        text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms/authored-class-or-this.md) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
       },
       { kind: "exact", text: "symptoms (1)" },
       CLASS_SYMPTOM_LINE,
@@ -283,7 +283,7 @@ const AUDIT_CONSUMER_ACTIONS: readonly ProofAction[] = [
         { kind: "exact", text: "findings (1)" },
         {
           kind: "exact",
-          text: "unit-without-a-running-test#companion-test-file walker src/kept.ts:1:0 missing co-located *.test.ts(x) sibling symptom: unit-without-a-running-test (node_modules/@hailstails/hone/rules/typescript/symptoms.md#unit-without-a-running-test) may indicate: tested-where-its-owned",
+          text: "unit-without-a-running-test#companion-test-file walker src/kept.ts:1:0 missing co-located *.test.ts(x) sibling symptom: unit-without-a-running-test (node_modules/@hailstails/hone/rules/typescript/symptoms/unit-without-a-running-test.md) may indicate: tested-where-its-owned",
         },
         { kind: "exact", text: "answered (1)" },
         {
@@ -303,7 +303,7 @@ const AUDIT_CONSUMER_ACTIONS: readonly ProofAction[] = [
           kind: "page-prose",
           opens: "unit-without-a-running-test: ",
           closes:
-            " Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#unit-without-a-running-test",
+            " Read node_modules/@hailstails/hone/rules/typescript/symptoms/unit-without-a-running-test.md",
         },
         { kind: "exact", text: "findings for unit-without-a-running-test#companion-test-file: 1" },
         { kind: "exact", text: "verdict: fail (partial assessment)" },
@@ -360,7 +360,7 @@ const CLASS_KEYWORD_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
         { kind: "exact", text: "findings (1)" },
         {
           kind: "exact",
-          text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
+          text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms/authored-class-or-this.md) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
         },
         { kind: "exact", text: "available (1)" },
         { kind: "exact", text: "authored-class-or-this#static-members-only" },
@@ -412,7 +412,7 @@ const WORKSPACE_REPORT: readonly ExpectedLine[] = [
   { kind: "exact", text: "findings (1)" },
   {
     kind: "exact",
-    text: "authored-class-or-this#class-keyword eslint packages/web/src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms.md#authored-class-or-this) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
+    text: "authored-class-or-this#class-keyword eslint packages/web/src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms/authored-class-or-this.md) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
   },
   { kind: "exact", text: "answered (1)" },
   {

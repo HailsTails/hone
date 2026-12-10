@@ -32,7 +32,7 @@ import type { ScriptOptionCause } from "../../../domain/runner/runner-result-typ
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
 import { scriptOptionAdviceOf } from "../records/script-option-advice.ts";
-import { mapSymptomToSource } from "../symptoms/symptom-lines.ts";
+import { mapSymptomToPage } from "../symptoms/symptom-lines.ts";
 
 type CatalogueRequest = { readonly catalogue: SymptomCatalogue };
 
@@ -48,7 +48,7 @@ const locatedText = (request: {
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
 
 export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe"> &
-  CheckEngines<HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">>;
+  CheckEngines<HeldCheck<"name" | "sourceFile" | "mayIndicate" | "correctUses">>;
 
 const mapCorrectUseToText = (request: { readonly use: CorrectUse }): string => {
   const { kind, situation, at } = request.use;
@@ -61,25 +61,19 @@ const mapCorrectUsesToText = (request: { readonly correctUses: readonly CorrectU
     : ` correct uses: ${request.correctUses.map((use) => mapCorrectUseToText({ use })).join("; ")}`;
 
 const mapSiteToSymptomNote = (request: {
-  readonly site: CheckSite<
-    HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">
-  >;
-  readonly symptomPage: string;
+  readonly site: CheckSite<HeldCheck<"name" | "sourceFile" | "mayIndicate" | "correctUses">>;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
 }): string => {
   if (request.site.sited !== "check") return "";
   const { check } = request.site;
   const symptom = check.heldSymptom;
-  const source = mapSymptomToSource({
-    symptom,
-    page: request.symptomPage,
-    showPage: request.showPage,
-  });
+  const page = mapSymptomToPage({ symptom, showPage: request.showPage });
+  const source = page === undefined ? "" : ` (${page})`;
   const indicated = mapPointsToNames({
     points: symptom.mayIndicate.flatMap(({ points }) => points),
   }).join(", ");
-  return ` symptom: ${symptom.name} (${source}) may indicate: ${indicated}${mapCorrectUsesToText({ correctUses: symptom.correctUses })}`;
+  return ` symptom: ${symptom.name}${source} may indicate: ${indicated}${mapCorrectUsesToText({ correctUses: symptom.correctUses })}`;
 };
 
 const RECIPE_PAGE_EXTENSION = ".md";
@@ -124,9 +118,8 @@ const fixNote = (request: {
   return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ content, examples, showPage: request.showPage })}`;
 };
 
-export const findingLine = (request: {
+export const mapFindingToLine = (request: {
   readonly finding: CheckFinding;
-  readonly symptomPage: string;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
 }): string => {

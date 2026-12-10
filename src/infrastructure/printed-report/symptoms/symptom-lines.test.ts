@@ -18,14 +18,11 @@ import type {
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
-import { symptomLine, symptomUnheldText } from "./symptom-lines.ts";
+import { mapSymptomToLine, symptomUnheldText } from "./symptom-lines.ts";
 
 const WALKER: Engine = { name: "walker" };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
-
-const SYMPTOM_PAGE = "node_modules/@hailstails/hone/rules/typescript/symptoms.md";
 
 const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
 
@@ -301,28 +298,27 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-describe("symptomLine", () => {
-  it("names a symptom's title, what it may indicate, where the breach sits, its recipe and its page", () => {
-    const line = symptomLine({
-      symptom: DATE_USED_DIRECTLY,
-      page: SYMPTOM_PAGE,
-      showPage: ({ target }) => target,
-    });
+describe("mapSymptomToLine", () => {
+  it("names a symptom's title, what it may indicate, where the breach sits, its recipe and its own page", () => {
+    const symptom = {
+      ...DATE_USED_DIRECTLY,
+      sourceFile: "/install/rules/typescript/symptoms/date-used-directly.md",
+    };
+
+    const line = mapSymptomToLine({ symptom, showPage: ({ target }) => target });
 
     expect(line).toBe(
-      "date-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#date-used-directly",
+      "date-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read /install/rules/typescript/symptoms/date-used-directly.md",
     );
   });
 
-  it("names several recipes when the symptom has them", () => {
-    const line = symptomLine({
-      symptom: BRANCH_IN_A_TEST,
-      page: SYMPTOM_PAGE,
-      showPage: ({ target }) => target,
-    });
+  it("names several recipes when the symptom has them, and no page when it has none", () => {
+    const symptom = BRANCH_IN_A_TEST;
+
+    const line = mapSymptomToLine({ symptom, showPage: ({ target }) => target });
 
     expect(line).toBe(
-      "branch-in-a-test: Branch in a test. May indicate: checks a value that may be one of several outcomes → Straight-through tests, No hidden effects. The breach usually sits in the unit's output type, where optional or loose shapes force the test to branch. Recipes: Assert to narrow; it.each over typed rows. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#branch-in-a-test",
+      "branch-in-a-test: Branch in a test. May indicate: checks a value that may be one of several outcomes → Straight-through tests, No hidden effects. The breach usually sits in the unit's output type, where optional or loose shapes force the test to branch. Recipes: Assert to narrow; it.each over typed rows.",
     );
   });
 
@@ -330,46 +326,30 @@ describe("symptomLine", () => {
     const showPage = vi
       .fn<ShownPathOf>()
       .mockReturnValue("team-rules/rules/typescript/symptoms/claimed-type.md");
-    const line = symptomLine({
-      symptom: {
-        ...CLAIMED_TYPE,
-        ruleSet: { name: ruleSetNameOf("acme") },
-        sourceFile: "/repo/team-rules/rules/typescript/symptoms/claimed-type.md",
-      },
-      page: SYMPTOM_PAGE,
-      showPage,
-    });
+    const symptom = {
+      ...CLAIMED_TYPE,
+      sourceFile: "/repo/team-rules/rules/typescript/symptoms/claimed-type.md",
+    };
+
+    const line = mapSymptomToLine({ symptom, showPage });
 
     expect(showPage).toHaveBeenCalledWith({
       target: "/repo/team-rules/rules/typescript/symptoms/claimed-type.md",
     });
     expect(line).toBe(
-      `claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read team-rules/rules/typescript/symptoms/claimed-type.md`,
-    );
-  });
-
-  it("shows the tool's own symptom on the symptoms page, though it is read from its own file", () => {
-    const symptom: Symptom = {
-      ...CLAIMED_TYPE,
-      sourceFile: "/install/rules/typescript/symptoms/claimed-type.md",
-    };
-
-    const line = symptomLine({ symptom, page: SYMPTOM_PAGE, showPage: ({ target }) => target });
-
-    expect(line).toBe(
-      "claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#claimed-type",
+      "claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read team-rules/rules/typescript/symptoms/claimed-type.md",
     );
   });
 });
 
 describe("symptomUnheldText", () => {
   it("names the symptom no catalogue holds", () => {
-    const text = symptomUnheldText({
-      failure: {
-        kind: "symptom-unheld",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "console-output" },
-      },
-    });
+    const failure = {
+      kind: "symptom-unheld",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "console-output" },
+    } as const;
+
+    const text = symptomUnheldText({ failure });
 
     expect(text).toBe(
       "console-output: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it",
