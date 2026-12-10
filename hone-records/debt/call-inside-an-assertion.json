@@ -13,26 +13,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/records/authorising.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/mapping/written-reach.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/answering-oracle.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/record-answers.test.ts",
-      "findings": 19
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/record-answers/record-inputs.test.ts",
       "findings": 5
     },
@@ -500,11 +480,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/printed-text.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/records/record-lines.test.ts",
-      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",

@@ -24,16 +24,22 @@ import {
   type UnboundRecordKind,
 } from "./symptom-catalogue.ts";
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const STRAIGHT_THROUGH_TESTS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "straight-through-tests",
   title: "Straight-through tests",
-  principle: { name: "tests-are-ours", title: "Tests are ours" },
+  principle: { ruleSet: TOOL_RULE_SET, name: "tests-are-ours", title: "Tests are ours" },
   standing: "accepted",
 };
 
 const CHECKS_A_VALUE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "checks-a-value-that-may-be-one-of-several-outcomes",
   title: "Checks a value that may be one of several outcomes",
   standing: "accepted",
@@ -41,6 +47,7 @@ const CHECKS_A_VALUE: Case = {
 };
 
 const MAKES_A_NEW_VALUE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "makes-a-new-value-from-what-it-has",
   title: "Makes a new value from what it has",
   standing: "accepted",
@@ -345,16 +352,26 @@ describe("mapContentToCatalogue", () => {
 });
 
 describe("mapPointsToNames", () => {
-  it("names each rule and principle pointed at once, in the order they are first pointed at", () => {
+  it("names each rule and principle pointed at once, by its owned name, in the order they are first pointed at", () => {
+    const teamPrinciple: Principle = {
+      ...NO_HIDDEN_EFFECTS,
+      ruleSet: { name: ruleSetNameOf("acme") },
+    };
+
     const names = mapPointsToNames({
       points: [
         { kind: "principle", principle: NO_HIDDEN_EFFECTS },
         { kind: "rule", rule: STRAIGHT_THROUGH_TESTS },
+        { kind: "principle", principle: teamPrinciple },
         { kind: "principle", principle: NO_HIDDEN_EFFECTS },
       ],
     });
 
-    expect(names).toEqual(["no-hidden-effects", "straight-through-tests"]);
+    expect(names).toEqual([
+      "no-hidden-effects",
+      "straight-through-tests",
+      "acme/no-hidden-effects",
+    ]);
   });
 });
 

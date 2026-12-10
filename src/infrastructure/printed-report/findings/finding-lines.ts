@@ -28,6 +28,7 @@ import type {
 } from "../../../domain/records/answering/answering.ts";
 import type { CheckEdition } from "../../../domain/report/run-report.ts";
 import type { Result } from "../../../domain/result.ts";
+import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
@@ -48,7 +49,7 @@ const locatedText = (request: {
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
 
 export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe"> &
-  CheckEngines<HeldCheck<"name" | "sourceFile" | "mayIndicate" | "correctUses">>;
+  CheckEngines<HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">>;
 
 const mapCorrectUseToText = (request: { readonly use: CorrectUse }): string => {
   const { kind, situation, at } = request.use;
@@ -61,7 +62,9 @@ const mapCorrectUsesToText = (request: { readonly correctUses: readonly CorrectU
     : ` correct uses: ${request.correctUses.map((use) => mapCorrectUseToText({ use })).join("; ")}`;
 
 const mapSiteToSymptomNote = (request: {
-  readonly site: CheckSite<HeldCheck<"name" | "sourceFile" | "mayIndicate" | "correctUses">>;
+  readonly site: CheckSite<
+    HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">
+  >;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
 }): string => {
@@ -73,7 +76,7 @@ const mapSiteToSymptomNote = (request: {
   const indicated = mapPointsToNames({
     points: symptom.mayIndicate.flatMap(({ points }) => points),
   }).join(", ");
-  return ` symptom: ${symptom.name}${source} may indicate: ${indicated}${mapCorrectUsesToText({ correctUses: symptom.correctUses })}`;
+  return ` symptom: ${ownedNameText(symptom)}${source} may indicate: ${indicated}${mapCorrectUsesToText({ correctUses: symptom.correctUses })}`;
 };
 
 const RECIPE_PAGE_EXTENSION = ".md";

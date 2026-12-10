@@ -53,18 +53,32 @@ const WALKER: Engine = { name: "walker" };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
-const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
+const TESTS_ARE_OURS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "tests-are-ours",
+  title: "Tests are ours",
+};
 
 const AT_A_BOUNDARY: Principle = {
+  ruleSet: TOOL_RULE_SET,
   name: "external-behaviour-sits-at-a-boundary",
   title: "External behaviour sits at a boundary",
 };
 
-const ONE_PLACE_DECIDES: Principle = { name: "one-place-decides", title: "One place decides" };
+const ONE_PLACE_DECIDES: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "one-place-decides",
+  title: "One place decides",
+};
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const PORTS_DECLARED_INSIDE: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "ports-declared-inside",
   title: "Ports declared inside",
   principle: AT_A_BOUNDARY,
@@ -72,6 +86,7 @@ const PORTS_DECLARED_INSIDE: Rule = {
 };
 
 const WRITTEN_OUT_ANSWERS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "written-out-answers",
   title: "Written-out answers",
   principle: TESTS_ARE_OURS,
@@ -79,6 +94,7 @@ const WRITTEN_OUT_ANSWERS: Rule = {
 };
 
 const DOER_OR_ORCHESTRATOR: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "doer-or-orchestrator",
   title: "Doer or orchestrator",
   principle: ONE_PLACE_DECIDES,
@@ -86,6 +102,7 @@ const DOER_OR_ORCHESTRATOR: Rule = {
 };
 
 const STRAIGHT_THROUGH_TESTS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "straight-through-tests",
   title: "Straight-through tests",
   principle: TESTS_ARE_OURS,
@@ -93,6 +110,7 @@ const STRAIGHT_THROUGH_TESTS: Rule = {
 };
 
 const DECLARED_NOT_ASSERTED: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "declared-not-asserted",
   title: "Declared, not asserted",
   principle: ONE_PLACE_DECIDES,
@@ -100,6 +118,7 @@ const DECLARED_NOT_ASSERTED: Rule = {
 };
 
 const NEEDS_THE_CURRENT_TIME: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "needs-the-current-time-a-random-value-a-new-id-or-an-outside-ordering",
   title: "Needs the current time, a random value, a new id or an outside ordering",
   standing: "accepted",
@@ -107,6 +126,7 @@ const NEEDS_THE_CURRENT_TIME: Case = {
 };
 
 const DOES_ONE_JOB: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "does-one-job",
   title: "Does one job",
   standing: "accepted",
@@ -114,6 +134,7 @@ const DOES_ONE_JOB: Case = {
 };
 
 const CHECKS_A_VALUE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "checks-a-value-that-may-be-one-of-several-outcomes",
   title: "Checks a value that may be one of several outcomes",
   standing: "accepted",
@@ -123,6 +144,7 @@ const CHECKS_A_VALUE: Case = {
 const OWED_DECLARED_NOT_ASSERTED: Pointed = { kind: "rule", rule: DECLARED_NOT_ASSERTED };
 
 const GIVES_A_VALUE_ITS_TYPE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "gives-a-value-its-type",
   title: "Gives a value its type",
   standing: "accepted",
@@ -476,6 +498,18 @@ const ACME_REMEDY_SYMPTOM: Symptom = {
   ...BRANCH_IN_A_TEST,
   ruleSet: ACME_REMEDY_RULE_SET,
   sourceFile: "/repo/team-rules/rules/typescript/symptoms/branch-in-a-test.md",
+  mayIndicate: [
+    {
+      case: { ...CHECKS_A_VALUE, ruleSet: ACME_REMEDY_RULE_SET },
+      points: [
+        { kind: "rule", rule: { ...STRAIGHT_THROUGH_TESTS, ruleSet: ACME_REMEDY_RULE_SET } },
+        {
+          kind: "principle",
+          principle: { ...NO_HIDDEN_EFFECTS, ruleSet: ACME_REMEDY_RULE_SET },
+        },
+      ],
+    },
+  ],
   recipes: [],
 };
 const ACME_REMEDY_CHECK: Check = {
@@ -685,7 +719,7 @@ describe("mapFindingToLine", () => {
     );
   });
 
-  it("names after a team finding's fix the team's example by its own file", () => {
+  it("names a team finding's symptom and what it may indicate by their owned names, and after its fix the team's example by its own file", () => {
     const showPage = vi
       .fn<ShownPathOf>()
       .mockReturnValueOnce("team-rules/rules/typescript/symptoms/branch-in-a-test.md")
@@ -711,7 +745,7 @@ describe("mapFindingToLine", () => {
       [{ target: "/repo/team-rules/rules/typescript/recipes/it-each-over-typed-rows.md" }],
     ]);
     expect(line).toBe(
-      "acme/branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (team-rules/rules/typescript/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (team-rules/rules/typescript/checks/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (team-rules/rules/typescript/recipes/it-each-over-typed-rows.md#branching)",
+      "acme/branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: acme/branch-in-a-test (team-rules/rules/typescript/symptoms/branch-in-a-test.md) may indicate: acme/straight-through-tests, acme/no-hidden-effects form: branching-with-if (team-rules/rules/typescript/checks/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (team-rules/rules/typescript/recipes/it-each-over-typed-rows.md#branching)",
     );
   });
 
@@ -754,7 +788,7 @@ describe("mapFindingToLine", () => {
     {
       held: "no correct use, and names none",
       correctUses: [],
-      line: "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator",
+      line: "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: acme/outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator",
     },
     {
       held: "two correct uses, and names each by kind and situation, then where it sits when the use says",
@@ -767,7 +801,7 @@ describe("mapFindingToLine", () => {
         },
         { situation: "a vendored copy", kind: AUTHORISED_LOCATION_KIND, binds: [] },
       ],
-      line: "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the adapter for dates; authorised-location (a vendored copy)",
+      line: "acme/outside-import-past-a-boundary#no-moment eslint src/orders/charge-order.ts:1:0 moment() symptom: acme/outside-import-past-a-boundary (rules/team/symptoms/outside-import-past-a-boundary.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the adapter for dates; authorised-location (a vendored copy)",
     },
   ])(
     "uses the team symptom's own page in its finding when the symptom holds $held",

@@ -7,6 +7,7 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { BaseComparability, ChangesSinceBase } from "../../ports/base-reads.ts";
 import { createTouchedSet } from "./touched-set-of.ts";
 
@@ -15,9 +16,10 @@ const FILE_A = repoPathOf("src/a.ts");
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
 const DECLARED_NOT_ASSERTED: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "declared-not-asserted",
   title: "Declared, not asserted",
-  principle: { name: "one-place-decides", title: "One place decides" },
+  principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides", title: "One place decides" },
   standing: "accepted",
 };
 
@@ -29,6 +31,7 @@ const CLAIMED_TYPE: Symptom = {
   mayIndicate: [
     {
       case: {
+        ruleSet: TOOL_RULE_SET,
         name: "gives-a-value-its-type",
         title: "Gives a value its type",
         standing: "accepted",

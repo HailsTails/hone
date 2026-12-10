@@ -14,6 +14,7 @@ import type {
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import {
   mapAuthoriseOutcomeToLines,
@@ -37,6 +38,7 @@ const DATE_USED_DIRECTLY: Symptom = {
   mayIndicate: [
     {
       case: {
+        ruleSet: TOOL_RULE_SET,
         name: "needs-the-current-time-a-random-value-a-new-id-or-an-outside-ordering",
         title: "Needs the current time, a random value, a new id or an outside ordering",
         standing: "accepted",
@@ -44,6 +46,7 @@ const DATE_USED_DIRECTLY: Symptom = {
           {
             kind: "principle",
             principle: {
+              ruleSet: TOOL_RULE_SET,
               name: "external-behaviour-sits-at-a-boundary",
               title: "External behaviour sits at a boundary",
             },
@@ -54,9 +57,11 @@ const DATE_USED_DIRECTLY: Symptom = {
         {
           kind: "rule",
           rule: {
+            ruleSet: TOOL_RULE_SET,
             name: "ports-declared-inside",
             title: "Ports declared inside",
             principle: {
+              ruleSet: TOOL_RULE_SET,
               name: "external-behaviour-sits-at-a-boundary",
               title: "External behaviour sits at a boundary",
             },
@@ -66,9 +71,10 @@ const DATE_USED_DIRECTLY: Symptom = {
         {
           kind: "rule",
           rule: {
+            ruleSet: TOOL_RULE_SET,
             name: "written-out-answers",
             title: "Written-out answers",
-            principle: { name: "tests-are-ours", title: "Tests are ours" },
+            principle: { ruleSet: TOOL_RULE_SET, name: "tests-are-ours", title: "Tests are ours" },
             standing: "accepted",
           },
         },
@@ -76,13 +82,18 @@ const DATE_USED_DIRECTLY: Symptom = {
     },
     {
       case: {
+        ruleSet: TOOL_RULE_SET,
         name: "does-one-job",
         title: "Does one job",
         standing: "accepted",
         owes: [
           {
             kind: "principle",
-            principle: { name: "one-place-decides", title: "One place decides" },
+            principle: {
+              ruleSet: TOOL_RULE_SET,
+              name: "one-place-decides",
+              title: "One place decides",
+            },
           },
         ],
       },
@@ -90,9 +101,14 @@ const DATE_USED_DIRECTLY: Symptom = {
         {
           kind: "rule",
           rule: {
+            ruleSet: TOOL_RULE_SET,
             name: "doer-or-orchestrator",
             title: "Doer or orchestrator",
-            principle: { name: "one-place-decides", title: "One place decides" },
+            principle: {
+              ruleSet: TOOL_RULE_SET,
+              name: "one-place-decides",
+              title: "One place decides",
+            },
             standing: "accepted",
           },
         },
