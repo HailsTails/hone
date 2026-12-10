@@ -73,6 +73,7 @@ describe("the record a person's authorise arguments state", () => {
       readback: "The root, therefore five.",
       owner: "capture 01a0b421",
     };
+
     const addition = createAuthorisedAddition({ request, recordsFolder });
 
     assert(addition.outcome === "ok");
