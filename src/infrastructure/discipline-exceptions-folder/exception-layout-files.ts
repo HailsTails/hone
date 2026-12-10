@@ -1,9 +1,4 @@
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-
-export const SINGLE_FILE = repoPathOf("discipline-exceptions.json");
-
-export const SPLIT_FOLDER = repoPathOf("discipline-exceptions");
 
 export const RECORDS_FILE_EXTENSION = ".json";
 
@@ -21,8 +16,11 @@ export const sortInTextOrder = (request: {
 
 export const mapPathToRecordsFileStanding = (request: {
   readonly path: RepoPath;
+  readonly exceptionsFile: RepoPath;
+  readonly exceptionsFolder: RepoPath;
 }): "records-file" | "other-file" =>
-  request.path === SINGLE_FILE ||
-  (request.path.startsWith(`${SPLIT_FOLDER}/`) && request.path.endsWith(RECORDS_FILE_EXTENSION))
+  request.path === request.exceptionsFile ||
+  (request.path.startsWith(`${request.exceptionsFolder}/`) &&
+    request.path.endsWith(RECORDS_FILE_EXTENSION))
     ? "records-file"
     : "other-file";
