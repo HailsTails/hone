@@ -7,6 +7,7 @@ import type {
   Rule,
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import {
   mapChainsToJson,
   mapChainsToLines,
@@ -15,12 +16,14 @@ import {
 } from "./chain-lines.ts";
 
 const ONE_PLACE_DECIDES: Principle = {
+  ruleSet: TOOL_RULE_SET,
   name: "one-place-decides",
   sourceFile: "/install/rules/principles/one-place-decides.md",
   title: "One place decides",
 };
 
 const DOER_OR_ORCHESTRATOR: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "doer-or-orchestrator",
   sourceFile: "/install/rules/rules/doer-or-orchestrator.md",
   title: "Doer or orchestrator",
@@ -29,6 +32,7 @@ const DOER_OR_ORCHESTRATOR: Rule = {
 };
 
 const DOES_ONE_JOB: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "does-one-job",
   sourceFile: "/install/rules/cases/does-one-job.md",
   title: "Does one job",
@@ -81,7 +85,7 @@ describe("mapChainsToLines", () => {
     const chains: readonly Chain[] = [
       {
         kind: "principle",
-        principle: { name: "unplaced", title: "Unplaced" },
+        principle: { ruleSet: TOOL_RULE_SET, name: "unplaced", title: "Unplaced" },
         rules: [],
         cases: [],
         symptoms: [],

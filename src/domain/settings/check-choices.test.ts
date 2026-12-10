@@ -23,7 +23,11 @@ import {
 } from "./check-choices.ts";
 import type { GivenCheckSettings, ListedCheck } from "./settings-file.ts";
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const DEBT: UnboundRecordKind = {
   name: "debt",

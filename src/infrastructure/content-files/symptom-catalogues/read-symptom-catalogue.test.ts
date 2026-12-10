@@ -52,7 +52,11 @@ const REBINDING_TEXT =
 
 const PARAMETER_REASSIGNMENT_TEXT = "# parameter-reassignment\n\n```json\n{}\n```\n";
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const AUTHORISED_LOCATION: AuthorisedLocationKind = {
   name: "authorised-location",
@@ -69,6 +73,7 @@ const DEBT: UnboundRecordKind = {
 };
 
 const MAKES_A_NEW_VALUE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "makes-a-new-value-from-what-it-has",
   title: "Makes a new value from what it has",
   standing: "accepted",
@@ -338,14 +343,25 @@ const TEAM_CLAUSE = {
   clause: clauseIdOf("reassigned"),
 };
 
+const TEAM_NO_HIDDEN_EFFECTS: Principle = { ...NO_HIDDEN_EFFECTS, ruleSet: TEAM };
+
+const TEAM_MAKES_A_NEW_VALUE: Case = {
+  ...MAKES_A_NEW_VALUE,
+  ruleSet: TEAM,
+  owes: [{ kind: "principle", principle: TEAM_NO_HIDDEN_EFFECTS }],
+};
+
 const CONTENT_NAMED_BY_THE_TEAM: CatalogueContent = {
   principles: [
-    { ...NO_HIDDEN_EFFECTS, sourceFile: "/repo/team-rules/rules/principles/no-hidden-effects.md" },
+    {
+      ...TEAM_NO_HIDDEN_EFFECTS,
+      sourceFile: "/repo/team-rules/rules/principles/no-hidden-effects.md",
+    },
   ],
   rules: [],
   cases: [
     {
-      ...MAKES_A_NEW_VALUE,
+      ...TEAM_MAKES_A_NEW_VALUE,
       sourceFile: "/repo/team-rules/rules/cases/makes-a-new-value-from-what-it-has.md",
     },
   ],
@@ -355,6 +371,12 @@ const CONTENT_NAMED_BY_THE_TEAM: CatalogueContent = {
     {
       ...REBINDING,
       ruleSet: TEAM,
+      mayIndicate: [
+        {
+          case: TEAM_MAKES_A_NEW_VALUE,
+          points: [{ kind: "principle", principle: TEAM_NO_HIDDEN_EFFECTS }],
+        },
+      ],
       sourceFile: "/repo/team-rules/rules/typescript/symptoms/rebinding.md",
     },
   ],

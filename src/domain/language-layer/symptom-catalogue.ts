@@ -2,19 +2,21 @@ import type { Finding } from "../finding/governance.ts";
 import type { ClauseAddress, RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import { sameClauseAddress } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
-import type { OwnedName } from "../rule-set/rule-set-identity.ts";
+import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { Remedy } from "../runner/runner-result-types.ts";
 import type { RecordKindName, Specific, Standing } from "./authored-item-types.ts";
 
 export type TodaysRecordFormat = "authorised-location" | "file-carve-out" | "none-yet";
 
 export type Principle = {
+  readonly ruleSet: RuleSetIdentity;
   readonly name: string;
   readonly sourceFile?: string;
   readonly title: string;
 };
 
 export type Rule = {
+  readonly ruleSet: RuleSetIdentity;
   readonly name: string;
   readonly sourceFile?: string;
   readonly title: string;
@@ -63,6 +65,7 @@ export type Pointed =
   | { readonly kind: "principle"; readonly principle: Principle };
 
 export type Case = {
+  readonly ruleSet: RuleSetIdentity;
   readonly name: string;
   readonly sourceFile?: string;
   readonly title: string;
@@ -165,9 +168,14 @@ export type SymptomReading =
 export const pointedNameOf = (request: { readonly point: Pointed }): string =>
   request.point.kind === "rule" ? request.point.rule.name : request.point.principle.name;
 
+const mapPointToOwnedName = (request: { readonly point: Pointed }): OwnedName =>
+  request.point.kind === "rule" ? request.point.rule : request.point.principle;
+
 export const mapPointsToNames = (request: {
   readonly points: readonly Pointed[];
-}): readonly string[] => [...new Set(request.points.map((point) => pointedNameOf({ point })))];
+}): readonly string[] => [
+  ...new Set(request.points.map((point) => ownedNameText(mapPointToOwnedName({ point })))),
+];
 
 export const mapContentToCatalogue = (request: {
   readonly holding: ContentHolding;

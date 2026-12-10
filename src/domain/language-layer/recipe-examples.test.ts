@@ -13,11 +13,20 @@ import type {
   Symptom,
 } from "./symptom-catalogue.ts";
 
-const TESTS_ARE_OURS: Principle = { name: "tests-are-ours", title: "Tests are ours" };
+const TESTS_ARE_OURS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "tests-are-ours",
+  title: "Tests are ours",
+};
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const WRITTEN_OUT_ANSWERS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "written-out-answers",
   title: "Written-out answers",
   principle: TESTS_ARE_OURS,
@@ -25,6 +34,7 @@ const WRITTEN_OUT_ANSWERS: Rule = {
 };
 
 const STRAIGHT_THROUGH_TESTS: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "straight-through-tests",
   title: "Straight-through tests",
   principle: TESTS_ARE_OURS,
@@ -32,6 +42,7 @@ const STRAIGHT_THROUGH_TESTS: Rule = {
 };
 
 const KEEPS_STATE: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "keeps-state",
   title: "Keeps state",
   standing: "accepted",

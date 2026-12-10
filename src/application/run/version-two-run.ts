@@ -45,10 +45,7 @@ import { mapHeldChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import type { PlannedAssessment } from "./planned-assessment.ts";
 import { namedRunReportOf } from "./run-report-of.ts";
-import {
-  catalogueWithExternalChecks,
-  type NamedSettingsReading,
-} from "./settings/read-settings.ts";
+import { mapSettingsToCatalogue, type NamedSettingsReading } from "./settings/read-settings.ts";
 import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-scope.ts";
 
 export type RunContent = RuleContent & CheckEngines<HeldCheck>;
@@ -155,7 +152,7 @@ export const settledCatalogueOf = (request: {
     : {
         outcome: "ok",
         value: {
-          catalogue: catalogueWithExternalChecks({
+          catalogue: mapSettingsToCatalogue({
             catalogue: catalogue.value,
             settings: settings.value,
           }),

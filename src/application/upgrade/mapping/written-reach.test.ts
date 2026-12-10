@@ -24,7 +24,11 @@ import { reachBeyondEntriesOf } from "./written-reach.ts";
 
 const AUDIT = "walker" as const;
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const DEBT_KIND: UnboundRecordKind = {
   name: "debt",
@@ -175,60 +179,60 @@ const CONTENT = createRuleContent({
 
 describe("reachBeyondEntriesOf", () => {
   it("finds no record beyond the entries when each sits at a check of one entry's clause and file", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [
-          DEBT,
-          {
-            answers: "rebinding#test-body",
-            file: "src/a.ts",
-            carried: { kind: "authorised-location" },
-          },
-        ],
-        inputs: BOTH_INPUTS,
-      }),
-    ).toEqual([]);
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [
+        DEBT,
+        {
+          answers: "rebinding#test-body",
+          file: "src/a.ts",
+          carried: { kind: "authorised-location" },
+        },
+      ],
+      inputs: BOTH_INPUTS,
+    });
+
+    expect(reachBeyondEntries).toEqual([]);
   });
 
   it("names a whole-symptom record, which reaches every check of the symptom", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [{ answers: "loop-keyword", file: "src/a.ts", note: "x" }],
-        inputs: BOTH_INPUTS,
-      }),
-    ).toEqual([{ symptom: "loop-keyword", file: "src/a.ts" }]);
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [{ answers: "loop-keyword", file: "src/a.ts", note: "x" }],
+      inputs: BOTH_INPUTS,
+    });
+
+    expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword", file: "src/a.ts" }]);
   });
 
   it("names a record at a file no entry holds", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [{ ...DEBT, file: "src/b.ts" }],
-        inputs: BOTH_INPUTS,
-      }),
-    ).toEqual([{ symptom: "loop-keyword#loops", file: "src/b.ts" }]);
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [{ ...DEBT, file: "src/b.ts" }],
+      inputs: BOTH_INPUTS,
+    });
+
+    expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword#loops", file: "src/b.ts" }]);
   });
 
   it("names a record at a check of a clause no entry holds at that file", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [{ answers: "rebinding#test-body", file: "src/a.ts", note: "x" }],
-        inputs: [CARVE_OUT_INPUT],
-      }),
-    ).toEqual([{ symptom: "rebinding#test-body", file: "src/a.ts" }]);
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [{ answers: "rebinding#test-body", file: "src/a.ts", note: "x" }],
+      inputs: [CARVE_OUT_INPUT],
+    });
+
+    expect(reachBeyondEntries).toEqual([{ symptom: "rebinding#test-body", file: "src/a.ts" }]);
   });
 
   it("names a record at a check the catalogue does not hold", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [{ answers: "loop-keyword#unknown", file: "src/a.ts", note: "x" }],
-        inputs: BOTH_INPUTS,
-      }),
-    ).toEqual([{ symptom: "loop-keyword#unknown", file: "src/a.ts" }]);
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [{ answers: "loop-keyword#unknown", file: "src/a.ts", note: "x" }],
+      inputs: BOTH_INPUTS,
+    });
+
+    expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword#unknown", file: "src/a.ts" }]);
   });
 
   it("holds a record within a team's entry when Hone holds a check of the same address on another clause", () => {
@@ -259,12 +263,12 @@ describe("reachBeyondEntriesOf", () => {
   });
 
   it("names every record when no entry was held", () => {
-    expect(
-      reachBeyondEntriesOf({
-        content: CONTENT,
-        written: [DEBT],
-        inputs: [],
-      }),
-    ).toEqual([{ symptom: "loop-keyword#loops", file: "src/a.ts" }]);
+    const reachBeyondEntries = reachBeyondEntriesOf({
+      content: CONTENT,
+      written: [DEBT],
+      inputs: [],
+    });
+
+    expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword#loops", file: "src/a.ts" }]);
   });
 });

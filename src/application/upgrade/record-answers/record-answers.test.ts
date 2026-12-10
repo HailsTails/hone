@@ -27,7 +27,11 @@ const ESLINT = "eslint" as const;
 
 const SRC_A = repoPathOf("src/a.ts");
 
-const NO_HIDDEN_EFFECTS: Principle = { name: "no-hidden-effects", title: "No hidden effects" };
+const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
+  name: "no-hidden-effects",
+  title: "No hidden effects",
+};
 
 const DEBT_KIND: UnboundRecordKind = {
   name: "debt",
@@ -233,14 +237,14 @@ const catalogues: readonly RuleSetCatalogue[] = [
 
 describe("recordAnswersOf crediting a file carve-out with the findings it exempted", () => {
   it("credits the check a finding names", () => {
-    expect(
-      recordAnswersOf({
-        records: [CARVE_OUT],
-        governed: { ...NOTHING_GOVERNED, exempted: [{ finding: LOOP_FINDING, by: [CARVE_OUT] }] },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+    const recordAnswers = recordAnswersOf({
+      records: [CARVE_OUT],
+      governed: { ...NOTHING_GOVERNED, exempted: [{ finding: LOOP_FINDING, by: [CARVE_OUT] }] },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -264,20 +268,21 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
       clause: TEST_BODY_CLAUSE,
       check: "rebinding#test-body",
     };
-    expect(
-      recordAnswersOf({
-        records: [carveOut],
-        governed: {
-          ...NOTHING_GOVERNED,
-          exempted: [
-            { finding: forLoop, by: [carveOut] },
-            { finding: rebinding, by: [carveOut] },
-          ],
-        },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+
+    const recordAnswers = recordAnswersOf({
+      records: [carveOut],
+      governed: {
+        ...NOTHING_GOVERNED,
+        exempted: [
+          { finding: forLoop, by: [carveOut] },
+          { finding: rebinding, by: [carveOut] },
+        ],
+      },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -290,19 +295,19 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 
   it("credits the one check of the clause run by the finding's mechanism when the finding names none", () => {
-    expect(
-      recordAnswersOf({
-        records: [CARVE_OUT],
-        governed: {
-          ...NOTHING_GOVERNED,
-          exempted: [
-            { finding: { ...LOOP_FINDING, mechanism: ESLINT, check: undefined }, by: [CARVE_OUT] },
-          ],
-        },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+    const recordAnswers = recordAnswersOf({
+      records: [CARVE_OUT],
+      governed: {
+        ...NOTHING_GOVERNED,
+        exempted: [
+          { finding: { ...LOOP_FINDING, mechanism: ESLINT, check: undefined }, by: [CARVE_OUT] },
+        ],
+      },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -316,22 +321,23 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
 
   it("fails when a finding names no check and its mechanism runs two checks of the clause", () => {
     const carveOut: ExceptionRecord = { ...CARVE_OUT, clause: TEST_BODY_CLAUSE };
-    expect(
-      recordAnswersOf({
-        records: [carveOut],
-        governed: {
-          ...NOTHING_GOVERNED,
-          exempted: [
-            {
-              finding: { ...LOOP_FINDING, clause: TEST_BODY_CLAUSE, check: undefined },
-              by: [carveOut],
-            },
-          ],
-        },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+
+    const recordAnswers = recordAnswersOf({
+      records: [carveOut],
+      governed: {
+        ...NOTHING_GOVERNED,
+        exempted: [
+          {
+            finding: { ...LOOP_FINDING, clause: TEST_BODY_CLAUSE, check: undefined },
+            by: [carveOut],
+          },
+        ],
+      },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "failed",
       error: {
         kind: "finding-not-attributable",
@@ -350,14 +356,15 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
       check: undefined,
       remedy: { fix: "bind it once", form: "a-let" },
     };
-    expect(
-      recordAnswersOf({
-        records: [carveOut],
-        governed: { ...NOTHING_GOVERNED, exempted: [{ finding: letFinding, by: [carveOut] }] },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+
+    const recordAnswers = recordAnswersOf({
+      records: [carveOut],
+      governed: { ...NOTHING_GOVERNED, exempted: [{ finding: letFinding, by: [carveOut] }] },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -377,14 +384,15 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
       mechanism: ESLINT,
       check: "rebinding#test-body",
     };
-    expect(
-      recordAnswersOf({
-        records: [carveOut],
-        governed: { ...NOTHING_GOVERNED, exempted: [{ finding: eslintFinding, by: [carveOut] }] },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+
+    const recordAnswers = recordAnswersOf({
+      records: [carveOut],
+      governed: { ...NOTHING_GOVERNED, exempted: [{ finding: eslintFinding, by: [carveOut] }] },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "failed",
       error: {
         kind: "finding-not-attributable",
@@ -396,14 +404,14 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 
   it("fails when a finding's clause belongs to a rule set with no catalogue", () => {
-    expect(
-      recordAnswersOf({
-        records: [CARVE_OUT],
-        governed: { ...NOTHING_GOVERNED, exempted: [{ finding: LOOP_FINDING, by: [CARVE_OUT] }] },
-        runs: [],
-        catalogues: [],
-      }),
-    ).toEqual({
+    const recordAnswers = recordAnswersOf({
+      records: [CARVE_OUT],
+      governed: { ...NOTHING_GOVERNED, exempted: [{ finding: LOOP_FINDING, by: [CARVE_OUT] }] },
+      runs: [],
+      catalogues: [],
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "failed",
       error: {
         kind: "finding-not-attributable",
@@ -415,19 +423,17 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 
   it("fails when a finding names a check the clause does not hold", () => {
-    expect(
-      recordAnswersOf({
-        records: [CARVE_OUT],
-        governed: {
-          ...NOTHING_GOVERNED,
-          exempted: [
-            { finding: { ...LOOP_FINDING, check: "rebinding#test-body" }, by: [CARVE_OUT] },
-          ],
-        },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+    const recordAnswers = recordAnswersOf({
+      records: [CARVE_OUT],
+      governed: {
+        ...NOTHING_GOVERNED,
+        exempted: [{ finding: { ...LOOP_FINDING, check: "rebinding#test-body" }, by: [CARVE_OUT] }],
+      },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "failed",
       error: {
         kind: "finding-not-attributable",
@@ -441,34 +447,34 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
 
 describe("recordAnswersOf answering a file carve-out that exempted no finding", () => {
   it("answers nothing for a carve-out the governance found stale", () => {
-    expect(
-      recordAnswersOf({
-        records: [CARVE_OUT],
-        governed: { ...NOTHING_GOVERNED, stale: [CARVE_OUT] },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+    const recordAnswers = recordAnswersOf({
+      records: [CARVE_OUT],
+      governed: { ...NOTHING_GOVERNED, stale: [CARVE_OUT] },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [{ kind: "file-carve-out", record: CARVE_OUT, answer: { credit: "nothing" } }],
     });
   });
 
   it("answers suppression-only with the check of the native suppression a carve-out held up", () => {
-    expect(
-      recordAnswersOf({
-        records: [CARVE_OUT],
-        governed: NOTHING_GOVERNED,
-        runs: [
-          {
-            mechanism: AUDIT,
-            nativeExceptions: [SUPPRESSION_IN_A],
-            coverableKinds: ["inline-disable"],
-          },
-        ],
-        catalogues,
-      }),
-    ).toEqual({
+    const recordAnswers = recordAnswersOf({
+      records: [CARVE_OUT],
+      governed: NOTHING_GOVERNED,
+      runs: [
+        {
+          mechanism: AUDIT,
+          nativeExceptions: [SUPPRESSION_IN_A],
+          coverableKinds: ["inline-disable"],
+        },
+      ],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -481,9 +487,14 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
   });
 
   it("answers suppression-only with no check when no recordable suppression sits at the carve-out's file", () => {
-    expect(
-      recordAnswersOf({ records: [CARVE_OUT], governed: NOTHING_GOVERNED, runs: [], catalogues }),
-    ).toEqual({
+    const recordAnswers = recordAnswersOf({
+      records: [CARVE_OUT],
+      governed: NOTHING_GOVERNED,
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -497,16 +508,17 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
 
   it("leaves a suppression in another file out of the checks a carve-out held up", () => {
     const elsewhere = { ...SUPPRESSION_IN_A, file: repoPathOf("src/b.ts") };
-    expect(
-      recordAnswersOf({
-        records: [CARVE_OUT],
-        governed: NOTHING_GOVERNED,
-        runs: [
-          { mechanism: AUDIT, nativeExceptions: [elsewhere], coverableKinds: ["inline-disable"] },
-        ],
-        catalogues,
-      }),
-    ).toEqual({
+
+    const recordAnswers = recordAnswersOf({
+      records: [CARVE_OUT],
+      governed: NOTHING_GOVERNED,
+      runs: [
+        { mechanism: AUDIT, nativeExceptions: [elsewhere], coverableKinds: ["inline-disable"] },
+      ],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -519,17 +531,17 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
   });
 
   it("fails for a carve-out on a clause and file an authorised location also holds", () => {
-    expect(
-      recordAnswersOf({
-        records: [CARVE_OUT],
-        governed: {
-          ...NOTHING_GOVERNED,
-          doublyHeld: [{ clause: LOOPS_CLAUSE, file: SRC_A, mechanism: AUDIT }],
-        },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+    const recordAnswers = recordAnswersOf({
+      records: [CARVE_OUT],
+      governed: {
+        ...NOTHING_GOVERNED,
+        doublyHeld: [{ clause: LOOPS_CLAUSE, file: SRC_A, mechanism: AUDIT }],
+      },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "failed",
       error: { kind: "record-doubly-held", clause: "CD-15#loops", file: "src/a.ts" },
     });
@@ -540,17 +552,17 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
   const authorisedOnLoops: ExceptionRecord = { ...AUTHORISED, clause: LOOPS_CLAUSE };
 
   it("credits the check a finding names, and no other check of the clause", () => {
-    expect(
-      recordAnswersOf({
-        records: [authorisedOnLoops],
-        governed: {
-          ...NOTHING_GOVERNED,
-          exempted: [{ finding: LOOP_FINDING, by: [authorisedOnLoops] }],
-        },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+    const recordAnswers = recordAnswersOf({
+      records: [authorisedOnLoops],
+      governed: {
+        ...NOTHING_GOVERNED,
+        exempted: [{ finding: LOOP_FINDING, by: [authorisedOnLoops] }],
+      },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -573,20 +585,21 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
       clause: TEST_BODY_CLAUSE,
       check: "rebinding#test-body",
     };
-    expect(
-      recordAnswersOf({
-        records: [AUTHORISED],
-        governed: {
-          ...NOTHING_GOVERNED,
-          exempted: [
-            { finding: forLoop, by: [AUTHORISED] },
-            { finding: rebinding, by: [AUTHORISED] },
-          ],
-        },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+
+    const recordAnswers = recordAnswersOf({
+      records: [AUTHORISED],
+      governed: {
+        ...NOTHING_GOVERNED,
+        exempted: [
+          { finding: forLoop, by: [AUTHORISED] },
+          { finding: rebinding, by: [AUTHORISED] },
+        ],
+      },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
         {
@@ -602,22 +615,26 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
   });
 
   it("keeps the whole clause for a location that exempted no finding, stale or held up by a native suppression", () => {
-    expect(
-      recordAnswersOf({
-        records: [AUTHORISED],
-        governed: { ...NOTHING_GOVERNED, stale: [AUTHORISED] },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+    const staleAnswers = recordAnswersOf({
+      records: [AUTHORISED],
+      governed: { ...NOTHING_GOVERNED, stale: [AUTHORISED] },
+      runs: [],
+      catalogues,
+    });
+    const unusedAnswers = recordAnswersOf({
+      records: [AUTHORISED],
+      governed: NOTHING_GOVERNED,
+      runs: [],
+      catalogues,
+    });
+
+    expect(staleAnswers).toEqual({
       outcome: "ok",
       value: [
         { kind: "authorised-location", record: AUTHORISED, answer: { reach: "whole-clause" } },
       ],
     });
-    expect(
-      recordAnswersOf({ records: [AUTHORISED], governed: NOTHING_GOVERNED, runs: [], catalogues }),
-    ).toEqual({
+    expect(unusedAnswers).toEqual({
       outcome: "ok",
       value: [
         { kind: "authorised-location", record: AUTHORISED, answer: { reach: "whole-clause" } },
@@ -626,19 +643,19 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
   });
 
   it("fails when a finding it exempted cannot be sited at a check", () => {
-    expect(
-      recordAnswersOf({
-        records: [authorisedOnLoops],
-        governed: {
-          ...NOTHING_GOVERNED,
-          exempted: [
-            { finding: { ...LOOP_FINDING, check: "rebinding#test-body" }, by: [authorisedOnLoops] },
-          ],
-        },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+    const recordAnswers = recordAnswersOf({
+      records: [authorisedOnLoops],
+      governed: {
+        ...NOTHING_GOVERNED,
+        exempted: [
+          { finding: { ...LOOP_FINDING, check: "rebinding#test-body" }, by: [authorisedOnLoops] },
+        ],
+      },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "failed",
       error: {
         kind: "finding-not-attributable",
@@ -660,14 +677,15 @@ describe("recordAnswersOf over every record of the file", () => {
       reason: "generated",
       whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
     };
-    expect(
-      recordAnswersOf({
-        records: [AUTHORISED, CARVE_OUT, clauseWide, second],
-        governed: { ...NOTHING_GOVERNED, stale: [CARVE_OUT, second] },
-        runs: [],
-        catalogues,
-      }),
-    ).toEqual({
+
+    const recordAnswers = recordAnswersOf({
+      records: [AUTHORISED, CARVE_OUT, clauseWide, second],
+      governed: { ...NOTHING_GOVERNED, stale: [CARVE_OUT, second] },
+      runs: [],
+      catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
         { kind: "authorised-location", record: AUTHORISED, answer: { reach: "whole-clause" } },

@@ -140,7 +140,13 @@ describe("EXPLAIN when the catalogue cannot be read", () => {
     };
 
     expect(output).toEqual({
-      writes: [[{ text: expect.stringContaining("/install/rules") }]],
+      writes: [
+        [
+          {
+            text: "load failure: catalogue-not-read /install/rules: the symptom catalogue is missing from this install; reinstall @hailstails/hone\n",
+          },
+        ],
+      ],
       exits: [[{ code: 2 }]],
     });
   });

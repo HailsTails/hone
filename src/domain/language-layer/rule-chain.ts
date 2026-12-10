@@ -72,8 +72,8 @@ const listCheckSymptoms = (request: {
 
 const mapPointToKey = (request: { readonly point: Pointed }): string =>
   request.point.kind === "rule"
-    ? `rule/${request.point.rule.name}`
-    : `principle/${request.point.principle.name}`;
+    ? `rule/${ownedNameText(request.point.rule)}`
+    : `principle/${ownedNameText(request.point.principle)}`;
 
 const mapPointsToKeys = (request: { readonly points: readonly Pointed[] }): readonly string[] =>
   request.points.map((point) => mapPointToKey({ point }));
@@ -124,43 +124,52 @@ const mapSymptomToNamedChain = (request: {
 const mapRuleToNamedChain = (request: {
   readonly catalogue: SymptomCatalogue;
   readonly rule: Rule;
-}): NamedChain => ({
-  name: request.rule.name,
-  chain: {
-    kind: "rule",
-    rule: request.rule,
-    cases: listOwingCases({ ...request, kind: "rule", name: request.rule.name }),
-    symptoms: listPointingSymptoms({ ...request, kind: "rule", name: request.rule.name }),
-  },
-});
+}): NamedChain => {
+  const name = ownedNameText(request.rule);
+  return {
+    name,
+    chain: {
+      kind: "rule",
+      rule: request.rule,
+      cases: listOwingCases({ ...request, kind: "rule", name }),
+      symptoms: listPointingSymptoms({ ...request, kind: "rule", name }),
+    },
+  };
+};
 
 const mapCaseToNamedChain = (request: {
   readonly catalogue: SymptomCatalogue;
   readonly owing: Case;
-}): NamedChain => ({
-  name: request.owing.name,
-  chain: {
-    kind: "case",
-    case: request.owing,
-    symptoms: request.catalogue.symptoms.filter((symptom) =>
-      symptom.mayIndicate.some((indication) => indication.case.name === request.owing.name),
-    ),
-  },
-});
+}): NamedChain => {
+  const name = ownedNameText(request.owing);
+  return {
+    name,
+    chain: {
+      kind: "case",
+      case: request.owing,
+      symptoms: request.catalogue.symptoms.filter((symptom) =>
+        symptom.mayIndicate.some((indication) => ownedNameText(indication.case) === name),
+      ),
+    },
+  };
+};
 
 const mapPrincipleToNamedChain = (request: {
   readonly catalogue: SymptomCatalogue;
   readonly principle: Principle;
-}): NamedChain => ({
-  name: request.principle.name,
-  chain: {
-    kind: "principle",
-    principle: request.principle,
-    rules: request.catalogue.rules.filter((rule) => rule.principle.name === request.principle.name),
-    cases: listOwingCases({ ...request, kind: "principle", name: request.principle.name }),
-    symptoms: listPointingSymptoms({ ...request, kind: "principle", name: request.principle.name }),
-  },
-});
+}): NamedChain => {
+  const name = ownedNameText(request.principle);
+  return {
+    name,
+    chain: {
+      kind: "principle",
+      principle: request.principle,
+      rules: request.catalogue.rules.filter((rule) => ownedNameText(rule.principle) === name),
+      cases: listOwingCases({ ...request, kind: "principle", name }),
+      symptoms: listPointingSymptoms({ ...request, kind: "principle", name }),
+    },
+  };
+};
 
 const mapCatalogueToNamedChains = (request: {
   readonly catalogue: SymptomCatalogue;

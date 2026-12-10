@@ -16,18 +16,21 @@ import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { mapChainToLinks } from "./chain-links.ts";
 
 const ONE_PLACE_DECIDES: Principle = {
+  ruleSet: TOOL_RULE_SET,
   name: "one-place-decides",
   sourceFile: "/install/rules/principles/one-place-decides.md",
   title: "One place decides",
 };
 
 const NO_HIDDEN_EFFECTS: Principle = {
+  ruleSet: TOOL_RULE_SET,
   name: "no-hidden-effects",
   sourceFile: "/install/rules/principles/no-hidden-effects.md",
   title: "No hidden effects",
 };
 
 const PORTS_DECLARED_INSIDE: Rule = {
+  ruleSet: TOOL_RULE_SET,
   name: "ports-declared-inside",
   sourceFile: "/install/rules/rules/ports-declared-inside.md",
   title: "Ports declared inside",
@@ -36,6 +39,7 @@ const PORTS_DECLARED_INSIDE: Rule = {
 };
 
 const NEEDS_THE_CURRENT_TIME: Case = {
+  ruleSet: TOOL_RULE_SET,
   name: "needs-the-current-time",
   sourceFile: "/install/rules/cases/needs-the-current-time.md",
   title: "Needs the current time",
@@ -101,9 +105,31 @@ const CLOCK_SOURCES: Check = {
   findingSpecifics: [],
 };
 
+const ACME = { name: ruleSetNameOf("acme") };
+
+const TEAM_ONE_PLACE_DECIDES: Principle = {
+  ...ONE_PLACE_DECIDES,
+  ruleSet: ACME,
+  sourceFile: "/repo/team/rules/principles/one-place-decides.md",
+};
+
+const TEAM_PORTS_DECLARED_INSIDE: Rule = {
+  ...PORTS_DECLARED_INSIDE,
+  ruleSet: ACME,
+  sourceFile: "/repo/team/rules/rules/ports-declared-inside.md",
+  principle: TEAM_ONE_PLACE_DECIDES,
+};
+
+const TEAM_NEEDS_THE_CURRENT_TIME: Case = {
+  ...NEEDS_THE_CURRENT_TIME,
+  ruleSet: ACME,
+  sourceFile: "/repo/team/rules/cases/needs-the-current-time.md",
+  owes: [{ kind: "rule", rule: TEAM_PORTS_DECLARED_INSIDE }],
+};
+
 const TEAM_SYMPTOM: Symptom = {
   ...DATE_USED_DIRECTLY,
-  ruleSet: { name: ruleSetNameOf("acme") },
+  ruleSet: ACME,
   name: "moment-imported",
   sourceFile: "/repo/team/rules/typescript/symptoms/moment-imported.md",
   title: "Moment imported",
@@ -113,9 +139,9 @@ const TEAM_SYMPTOM: Symptom = {
 };
 
 const CATALOGUE: SymptomCatalogue = {
-  principles: [ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
-  rules: [PORTS_DECLARED_INSIDE],
-  cases: [NEEDS_THE_CURRENT_TIME],
+  principles: [ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS, TEAM_ONE_PLACE_DECIDES],
+  rules: [PORTS_DECLARED_INSIDE, TEAM_PORTS_DECLARED_INSIDE],
+  cases: [NEEDS_THE_CURRENT_TIME, TEAM_NEEDS_THE_CURRENT_TIME],
   recipes: [WORLD_VALUES],
   recordKinds: [AUTHORISED_LOCATION_KIND],
   symptoms: [DATE_USED_DIRECTLY, TEAM_SYMPTOM],
@@ -249,6 +275,42 @@ describe("mapChainToLinks", () => {
         name: "date-used-directly",
         page: "/install/rules/typescript/symptoms/date-used-directly.md",
         title: "Date used directly",
+      },
+    ]);
+  });
+
+  it("gives a team rule, its principle and the case that owes it their owned names and the pages of the team's own files, apart from Hone's items of the same names", () => {
+    const chain: Chain = {
+      kind: "rule",
+      rule: TEAM_PORTS_DECLARED_INSIDE,
+      cases: [TEAM_NEEDS_THE_CURRENT_TIME],
+      symptoms: [],
+    };
+
+    const links = mapChainToLinks({
+      chain,
+      catalogue: CATALOGUE,
+      showPage: ({ target }) => target,
+    });
+
+    expect(links).toEqual([
+      {
+        kind: "rule",
+        name: "acme/ports-declared-inside",
+        page: "/repo/team/rules/rules/ports-declared-inside.md",
+        title: "Ports declared inside",
+      },
+      {
+        kind: "principle",
+        name: "acme/one-place-decides",
+        page: "/repo/team/rules/principles/one-place-decides.md",
+        title: "One place decides",
+      },
+      {
+        kind: "case",
+        name: "acme/needs-the-current-time",
+        page: "/repo/team/rules/cases/needs-the-current-time.md",
+        title: "Needs the current time",
       },
     ]);
   });
