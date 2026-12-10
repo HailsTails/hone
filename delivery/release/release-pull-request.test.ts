@@ -106,30 +106,28 @@ describe("runReleasePullRequest preparing a release", () => {
       lineCommits: COMMITS,
     });
 
-    expect(run).toMatchObject({
-      fileWrites: [
-        [
-          {
-            path: "/repo/CHANGELOG.md",
-            text: "# Changelog\n\nIntro.\n\n## 0.1.0-pre.4\n\n### Features\n\n- release: prepare release pull requests (#33)\n\n### Other changes\n\n- Keep versions out of the docs (#20)\n\n## 0.1.0-pre.3\n\n### Fixes\n\n- stage releases\n",
-          },
-        ],
-        [
-          {
-            path: "/repo/package.json",
-            text: '{\n  "version": "0.1.0-pre.4",\n  "private": true\n}\n',
-          },
-        ],
+    expect(run.fileWrites).toEqual([
+      [
+        {
+          path: "/repo/CHANGELOG.md",
+          text: "# Changelog\n\nIntro.\n\n## 0.1.0-pre.4\n\n### Features\n\n- release: prepare release pull requests (#33)\n\n### Other changes\n\n- Keep versions out of the docs (#20)\n\n## 0.1.0-pre.3\n\n### Fixes\n\n- stage releases\n",
+        },
       ],
-      writes: [
-        [
-          {
-            text: "release-pull-request: 0.1.0-pre.3 to 0.1.0-pre.4, a minor change on the pre-release channel, sized from 2 subjects since v0.1.0-pre.1, with 2 subjects since v0.1.0-pre.3 in its section. CHANGELOG.md and package.json are updated in the working tree; no tag was made and nothing was published.\n",
-          },
-        ],
+      [
+        {
+          path: "/repo/package.json",
+          text: '{\n  "version": "0.1.0-pre.4",\n  "private": true\n}\n',
+        },
       ],
-      exits: [[{ code: 0 }]],
-    });
+    ]);
+    expect(run.writes).toEqual([
+      [
+        {
+          text: "release-pull-request: 0.1.0-pre.3 to 0.1.0-pre.4, a minor change on the pre-release channel, sized from 2 subjects since v0.1.0-pre.1, with 2 subjects since v0.1.0-pre.3 in its section. CHANGELOG.md and package.json are updated in the working tree; no tag was made and nothing was published.\n",
+        },
+      ],
+    ]);
+    expect(run.exits).toEqual([[{ code: 0 }]]);
   });
 
   it("warns about each subject that is not conventional, which it lists as a patch under other changes", () => {
@@ -152,23 +150,17 @@ describe("runReleasePullRequest preparing a release", () => {
   });
 
   it("warns that a subject that is not conventional but carries a breaking footer counts as a major", () => {
+    const squashedWithFooter = {
+      parentCount: 1,
+      message: "Squashed without a conventional title\n\nBREAKING CHANGE: renamed a key",
+    };
     const run = runWith({
       arguments: [],
       changelog: CHANGELOG,
       manifest: MANIFEST,
       tags: TAGS,
-      commits: [
-        {
-          parentCount: 1,
-          message: "Squashed without a conventional title\n\nBREAKING CHANGE: renamed a key",
-        },
-      ],
-      lineCommits: [
-        {
-          parentCount: 1,
-          message: "Squashed without a conventional title\n\nBREAKING CHANGE: renamed a key",
-        },
-      ],
+      commits: [squashedWithFooter],
+      lineCommits: [squashedWithFooter],
     });
 
     expect(run.errors).toEqual([
@@ -178,7 +170,7 @@ describe("runReleasePullRequest preparing a release", () => {
         },
       ],
     ]);
-    expect(run.fileWrites).toContainEqual([
+    expect(run.fileWrites[1]).toEqual([
       {
         path: "/repo/package.json",
         text: '{\n  "version": "1.0.0-pre.1",\n  "private": true\n}\n',
@@ -187,13 +179,14 @@ describe("runReleasePullRequest preparing a release", () => {
   });
 
   it("counts a single subject in the singular", () => {
+    const fix = { parentCount: 1, message: "fix: one" };
     const run = runWith({
       arguments: [],
       changelog: CHANGELOG,
       manifest: MANIFEST,
       tags: TAGS,
-      commits: [{ parentCount: 1, message: "fix: one" }],
-      lineCommits: [{ parentCount: 1, message: "fix: one" }],
+      commits: [fix],
+      lineCommits: [fix],
     });
 
     expect(run.writes).toEqual([
@@ -322,7 +315,7 @@ describe("runReleasePullRequest finishing the 0.1.0 pre-release line", () => {
   it("starts 1.0.0's pre-release line when no channel is asked for, staying on the latest tag's channel", () => {
     const run = runFromPre7({ arguments: [] });
 
-    expect(run.fileWrites).toContainEqual([
+    expect(run.fileWrites[1]).toEqual([
       { path: "/repo/package.json", text: manifestAt({ version: "1.0.0-pre.1" }) },
     ]);
   });
@@ -375,25 +368,23 @@ describe("runReleasePullRequest finishing a pre-release line with sections in th
       lineCommits: [squashed("feat!: first (#1)"), squashed("fix: second (#2)")],
     });
 
-    expect(run).toMatchObject({
-      fileWrites: [
-        [
-          {
-            path: "/repo/CHANGELOG.md",
-            text: "# Changelog\n\n## 2.0.0\n\n### Breaking changes\n\n- first (#1)\n\n### Fixes\n\n- second (#2)\n\n## 1.0.0\n\nOld.\n",
-          },
-        ],
-        [{ path: "/repo/package.json", text: manifestAt({ version: "2.0.0" }) }],
+    expect(run.fileWrites).toEqual([
+      [
+        {
+          path: "/repo/CHANGELOG.md",
+          text: "# Changelog\n\n## 2.0.0\n\n### Breaking changes\n\n- first (#1)\n\n### Fixes\n\n- second (#2)\n\n## 1.0.0\n\nOld.\n",
+        },
       ],
-      writes: [
-        [
-          {
-            text: "release-pull-request: 2.0.0-pre.2 to 2.0.0, a major change on the stable channel, sized from 2 subjects since v1.0.0, with 0 subjects since v2.0.0-pre.2 and 2 entries folded from its pre-releases in its section. CHANGELOG.md and package.json are updated in the working tree; no tag was made and nothing was published.\n",
-          },
-        ],
+      [{ path: "/repo/package.json", text: manifestAt({ version: "2.0.0" }) }],
+    ]);
+    expect(run.writes).toEqual([
+      [
+        {
+          text: "release-pull-request: 2.0.0-pre.2 to 2.0.0, a major change on the stable channel, sized from 2 subjects since v1.0.0, with 0 subjects since v2.0.0-pre.2 and 2 entries folded from its pre-releases in its section. CHANGELOG.md and package.json are updated in the working tree; no tag was made and nothing was published.\n",
+        },
       ],
-      exits: [[{ code: 0 }]],
-    });
+    ]);
+    expect(run.exits).toEqual([[{ code: 0 }]]);
   });
 
   it("refuses a further pre-release when nothing is merged since the latest pre-release", () => {
@@ -444,7 +435,7 @@ describe("runReleasePullRequest from the stable 1.0.0", () => {
   ])("releases $next on the stable channel by default", ({ commits, next }) => {
     const run = runFrom100({ arguments: [], commits });
 
-    expect(run.fileWrites).toContainEqual([
+    expect(run.fileWrites[1]).toEqual([
       { path: "/repo/package.json", text: manifestAt({ version: next }) },
     ]);
   });
@@ -456,26 +447,30 @@ describe("runReleasePullRequest from the stable 1.0.0", () => {
   ])("starts a pre-release line at $next when asked", ({ commits, next }) => {
     const run = runFrom100({ arguments: ["pre-release"], commits });
 
-    expect(run.fileWrites).toContainEqual([
+    expect(run.fileWrites[1]).toEqual([
       { path: "/repo/package.json", text: manifestAt({ version: next }) },
     ]);
   });
 
-  it("refuses with nothing merged since it, naming the channel it stays on", () => {
-    const run = runFrom100({ arguments: [], commits: [] });
+  it.each([[[]], [["pre-release"]]])(
+    "refuses with nothing merged since it, whatever the channel, for the arguments %j",
+    (releaseArguments) => {
+      const run = runFrom100({ arguments: releaseArguments, commits: [] });
 
-    expect(run).toMatchObject({
-      fileWrites: [],
-      errors: [
-        [
-          {
-            text: "release-pull-request: nothing is merged since v1.0.0 and it stays on the stable channel, so there is nothing to release.\n",
-          },
+      expect(run).toMatchObject({
+        fileWrites: [],
+        writes: [],
+        errors: [
+          [
+            {
+              text: "release-pull-request: nothing is merged since v1.0.0, so the line has no change to size and there is nothing to release.\n",
+            },
+          ],
         ],
-      ],
-      exits: [[{ code: 1 }]],
-    });
-  });
+        exits: [[{ code: 1 }]],
+      });
+    },
+  );
 });
 
 describe("runReleasePullRequest on a pre-release line after 1.0.0", () => {
@@ -495,7 +490,7 @@ describe("runReleasePullRequest on a pre-release line after 1.0.0", () => {
   it("moves to the next pre-release number while the line's changes since 1.0.0 fit the minor it is numbered towards", () => {
     const run = runOn110Pre1({ arguments: [], latest: squashed("fix: two (#2)") });
 
-    expect(run.fileWrites).toContainEqual([
+    expect(run.fileWrites[1]).toEqual([
       { path: "/repo/package.json", text: manifestAt({ version: "1.1.0-pre.2" }) },
     ]);
   });
@@ -503,7 +498,7 @@ describe("runReleasePullRequest on a pre-release line after 1.0.0", () => {
   it("finishes the line as 1.1.0 when asked for the stable release", () => {
     const run = runOn110Pre1({ arguments: ["stable"], latest: squashed("fix: two (#2)") });
 
-    expect(run.fileWrites).toContainEqual([
+    expect(run.fileWrites[1]).toEqual([
       { path: "/repo/package.json", text: manifestAt({ version: "1.1.0" }) },
     ]);
   });
@@ -511,7 +506,7 @@ describe("runReleasePullRequest on a pre-release line after 1.0.0", () => {
   it("starts 2.0.0's line when a breaking change lands", () => {
     const run = runOn110Pre1({ arguments: [], latest: squashed("fix!: two (#2)") });
 
-    expect(run.fileWrites).toContainEqual([
+    expect(run.fileWrites[1]).toEqual([
       { path: "/repo/package.json", text: manifestAt({ version: "2.0.0-pre.1" }) },
     ]);
   });
