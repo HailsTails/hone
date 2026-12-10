@@ -289,13 +289,8 @@ describe("recounting debt in the documents hone-records holds", () => {
   it.each([
     {
       recorded: { ...SECOND, findings: 1, note: "kept" },
-      recount: { findings: 2, held: 1 },
-      written: { ...SECOND, findings: 2, note: "kept", held: 1 },
-    },
-    {
-      recorded: { ...SECOND, findings: 1, held: 1, note: "kept" },
-      recount: { findings: 3, held: 2 },
-      written: { ...SECOND, findings: 3, held: 2, note: "kept" },
+      recount: { findings: 2 },
+      written: { ...SECOND, findings: 2, note: "kept" },
     },
     {
       recorded: { ...SECOND, findings: 3, held: 2, note: "kept" },
@@ -303,7 +298,7 @@ describe("recounting debt in the documents hone-records holds", () => {
       written: { ...SECOND, findings: 1, note: "kept" },
     },
   ])(
-    "writes $recount over $recorded, dropping held when the count holds no inline exception",
+    "writes $recount over $recorded, dropping a held key Hone 3.0.0 wrote",
     ({ recorded, recount, written }) => {
       const documents = [{ file: DEBT_FILE, document: { version: 2, records: [recorded] } }];
 

@@ -127,7 +127,7 @@ export const mapRecountedToLine = (request: { readonly recounted: RecountedDebt 
   const { recounted } = request;
   const address = debtAddressOf({ debt: recounted.debt });
   if ("raisedFrom" in recounted) {
-    return `${address} raised ${recounted.debt.file}: from ${recounted.raisedFrom} to ${counted({ count: recounted.findings, noun: "finding" })}, counting each inline exception it holds`;
+    return `${address} raised ${recounted.debt.file}: from ${recounted.raisedFrom} to ${counted({ count: recounted.findings, noun: "finding" })} on a file this change does not touch`;
   }
   return "findings" in recounted
     ? `${address} counted ${recounted.debt.file}: ${counted({ count: recounted.findings, noun: "finding" })}`
@@ -135,17 +135,12 @@ export const mapRecountedToLine = (request: { readonly recounted: RecountedDebt 
 };
 
 const UNRAISED_DETAIL: Readonly<Record<UnraisedBecause, string>> = {
-  touched:
-    "this change touches the file; raise the count with prune-debt in a change that touches nothing else",
-  "beyond-inline-exceptions":
-    "the inline exceptions it holds do not explain the difference, so the count is not raised; fix the findings that grew",
-  "inline-exceptions-counted":
-    "its held count says the count already includes the inline exceptions it holds, so the count is not raised; fix the findings that grew",
+  touched: "this change touches the file, so its findings are held to the landing count",
 };
 
 export const mapUnraisedToLine = (request: { readonly unraised: UnraisedDebt }): string => {
   const { unraised } = request;
-  return `${debtAddressOf({ debt: unraised.debt })} left ${unraised.debt.file}: counts ${unraised.recorded}, this run answers ${unraised.answered} with it, ${counted({ count: unraised.inlineExceptions, noun: "inline exception" })} included; ${UNRAISED_DETAIL[unraised.because]}`;
+  return `${debtAddressOf({ debt: unraised.debt })} left ${unraised.debt.file}: counts ${unraised.recorded}, this run answers ${unraised.answered} with it; ${UNRAISED_DETAIL[unraised.because]}`;
 };
 
 const authorisingLines = (request: {

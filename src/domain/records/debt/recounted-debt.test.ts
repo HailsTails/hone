@@ -45,7 +45,6 @@ describe("createRecountedDebt", () => {
         kind: "record",
         record: {
           reason: "over-counted",
-          inlineExceptions: 0,
           place: { file: ledger.value, index: 0 },
           debt,
           recorded: 3,
@@ -79,7 +78,6 @@ describe("createRecountedDebt", () => {
         kind: "record",
         record: {
           reason: "over-counted",
-          inlineExceptions: 0,
           place: { file: ledger.value, index: 1 },
           debt,
           recorded: 2,
@@ -151,8 +149,7 @@ describe("createRecountedDebt", () => {
         place: { file: ledger.value, index: 0 },
         debt: { ...UNCOUNTED_DEBT, file: order.value, findings: 1 },
         answered: 1,
-        inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 1, inlineExceptions: 0 }],
+        checks: [{ check: "loop-keyword#loop-statement", answered: 1 }],
       },
     ];
 
@@ -181,8 +178,7 @@ describe("createRecountedDebt", () => {
         place: { file: ledger.value, index: 2 },
         debt,
         answered: 2,
-        inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 2, inlineExceptions: 0 }],
+        checks: [{ check: "loop-keyword#loop-statement", answered: 2 }],
       },
     ];
 
@@ -212,8 +208,7 @@ describe("createRecountedDebt", () => {
         place: { file: ledger.value, index: 0 },
         debt: { ...UNCOUNTED_DEBT, file: order.value },
         answered: 1,
-        inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 1, inlineExceptions: 0 }],
+        checks: [{ check: "loop-keyword#loop-statement", answered: 1 }],
       },
     ];
 
@@ -241,8 +236,7 @@ describe("createRecountedDebt", () => {
         place: { file: ledger.value, index: 0 },
         debt: { ...UNCOUNTED_DEBT, file: order.value },
         answered: 1,
-        inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 1, inlineExceptions: 0 }],
+        checks: [{ check: "loop-keyword#loop-statement", answered: 1 }],
       },
     ];
 
@@ -279,10 +273,9 @@ describe("createRecountedDebt", () => {
         place,
         debt: whole,
         answered: 3,
-        inlineExceptions: 0,
         checks: [
-          { check: "loop-keyword#loop-statement", answered: 3, inlineExceptions: 0 },
-          { check: "loop-keyword#for-each-call", answered: 0, inlineExceptions: 0 },
+          { check: "loop-keyword#loop-statement", answered: 3 },
+          { check: "loop-keyword#for-each-call", answered: 0 },
         ],
       },
     ];
@@ -321,8 +314,7 @@ describe("createRecountedDebt", () => {
         place: { file: ledger.value, index: 1 },
         debt: whole,
         answered: 3,
-        inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 3, inlineExceptions: 0 }],
+        checks: [{ check: "loop-keyword#loop-statement", answered: 3 }],
       },
     ];
 
@@ -351,8 +343,7 @@ describe("createRecountedDebt", () => {
         place,
         debt: whole,
         answered: 3,
-        inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 3, inlineExceptions: 0 }],
+        checks: [{ check: "loop-keyword#loop-statement", answered: 3 }],
       },
     ];
 
@@ -388,8 +379,7 @@ describe("createRecountedDebt", () => {
         place: { file: ledger.value, index: 1 },
         debt: whole,
         answered: 0,
-        inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 0, inlineExceptions: 0 }],
+        checks: [{ check: "loop-keyword#loop-statement", answered: 0 }],
       },
     ];
 
@@ -426,7 +416,6 @@ describe("createRecountedDebt", () => {
         kind: "record",
         record: {
           reason: "over-counted",
-          inlineExceptions: 0,
           place,
           debt: whole,
           recorded: 5,
@@ -439,8 +428,7 @@ describe("createRecountedDebt", () => {
         place,
         debt: whole,
         answered: 2,
-        inlineExceptions: 0,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 2, inlineExceptions: 0 }],
+        checks: [{ check: "loop-keyword#loop-statement", answered: 2 }],
       },
     ];
 
@@ -456,21 +444,19 @@ describe("createRecountedDebt", () => {
   });
 });
 
-describe("createRecountedDebt and createUnraisedDebt, a count written before inline exceptions counted", () => {
+describe("createRecountedDebt and createUnraisedDebt, a count below what the run answers", () => {
   it.each<{
     readonly file: string;
-    readonly paths: readonly RepoPath[];
+    readonly touched: TouchedSet;
     readonly recorded: number;
-    readonly holding: number;
     readonly answered: number;
     readonly baselined: readonly CheckMeasurement[];
     readonly raised: readonly RecountedDebt[];
   }>([
     {
       file: "untouched",
-      paths: [],
+      touched: UNTOUCHED,
       recorded: 0,
-      holding: 1,
       answered: 1,
       baselined: [],
       raised: [
@@ -478,60 +464,45 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
           place: { file: repoPathOf(LEDGER), index: 0 },
           debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 0 },
           findings: 1,
-          held: 1,
           raisedFrom: 0,
         },
       ],
     },
     {
       file: "untouched",
-      paths: [],
-      recorded: 0,
-      holding: 2,
-      answered: 2,
+      touched: UNTOUCHED,
+      recorded: 1,
+      answered: 4,
       baselined: [],
       raised: [
         {
           place: { file: repoPathOf(LEDGER), index: 0 },
-          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 0 },
-          findings: 2,
-          held: 2,
-          raisedFrom: 0,
+          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 1 },
+          findings: 4,
+          raisedFrom: 1,
         },
       ],
     },
     {
-      file: "touched",
-      paths: [repoPathOf(ORDER)],
-      recorded: 0,
-      holding: 1,
-      answered: 1,
-      baselined: [],
-      raised: [],
-    },
-    {
       file: "untouched",
-      paths: [],
-      recorded: 0,
-      holding: 1,
-      answered: 3,
-      baselined: [],
-      raised: [],
-    },
-    {
-      file: "untouched",
-      paths: [],
-      recorded: 1,
-      holding: 2,
+      touched: UNTOUCHED,
+      recorded: 2,
       answered: 2,
       baselined: [],
       raised: [],
     },
     {
       file: "touched",
-      paths: [repoPathOf(ORDER)],
+      touched: { measured: "yes", paths: new Set([repoPathOf(ORDER)]) },
+      recorded: 1,
+      answered: 4,
+      baselined: [],
+      raised: [],
+    },
+    {
+      file: "touched",
+      touched: { measured: "yes", paths: new Set([repoPathOf(ORDER)]) },
       recorded: 0,
-      holding: 3,
       answered: 5,
       baselined: [{ check: "loop-keyword#loop-statement", file: repoPathOf(ORDER) }],
       raised: [
@@ -539,42 +510,32 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
           place: { file: repoPathOf(LEDGER), index: 0 },
           debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 0 },
           findings: 5,
-          held: 3,
         },
       ],
     },
     {
-      file: "touched",
-      paths: [repoPathOf(ORDER)],
-      recorded: 0,
-      holding: 3,
-      answered: 5,
+      file: "unjudged",
+      touched: { measured: "elsewhere" },
+      recorded: 1,
+      answered: 4,
       baselined: [],
       raised: [],
     },
   ])(
-    "raises a count of $recorded on a $file file holding $holding inline exceptions and answering $answered only by exactly what it holds, or to what it answers where the comparison baselined the pair",
+    "raises a count of $recorded answering $answered on a $file file to what it answers only when the change leaves the file untouched or the comparison baselined the pair",
     (row) => {
       const debtCounts: readonly DebtCount[] = [
         {
           place: { file: repoPathOf(LEDGER), index: 0 },
           debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: row.recorded },
           answered: row.answered,
-          inlineExceptions: row.holding,
-          checks: [
-            {
-              check: "loop-keyword#loop-statement",
-              answered: row.answered,
-              inlineExceptions: row.holding,
-            },
-          ],
+          checks: [{ check: "loop-keyword#loop-statement", answered: row.answered }],
         },
       ];
-      const touched: TouchedSet = { measured: "yes", paths: new Set(row.paths) };
 
       const recounted = createRecountedDebt({
         report: { stale: [], debtCounts },
-        touched,
+        touched: row.touched,
         baselined: row.baselined,
       });
 
@@ -585,110 +546,39 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
   it.each<{
     readonly file: string;
     readonly paths: readonly RepoPath[];
-    readonly recorded: number;
-    readonly holding: number;
-    readonly answered: number;
     readonly baselined: readonly CheckMeasurement[];
     readonly left: readonly UnraisedDebt[];
   }>([
-    { file: "untouched", paths: [], recorded: 0, holding: 1, answered: 1, baselined: [], left: [] },
+    { file: "untouched", paths: [], baselined: [], left: [] },
     {
       file: "touched",
       paths: [repoPathOf(ORDER)],
-      recorded: 0,
-      holding: 1,
-      answered: 1,
-      baselined: [],
-      left: [
-        {
-          place: { file: repoPathOf(LEDGER), index: 0 },
-          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 0 },
-          answered: 1,
-          inlineExceptions: 1,
-          recorded: 0,
-          because: "touched",
-        },
-      ],
-    },
-    {
-      file: "untouched",
-      paths: [],
-      recorded: 0,
-      holding: 1,
-      answered: 3,
-      baselined: [],
-      left: [
-        {
-          place: { file: repoPathOf(LEDGER), index: 0 },
-          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 0 },
-          answered: 3,
-          inlineExceptions: 1,
-          recorded: 0,
-          because: "beyond-inline-exceptions",
-        },
-      ],
-    },
-    {
-      file: "untouched",
-      paths: [],
-      recorded: 1,
-      holding: 2,
-      answered: 2,
       baselined: [],
       left: [
         {
           place: { file: repoPathOf(LEDGER), index: 0 },
           debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 1 },
-          answered: 2,
-          inlineExceptions: 2,
+          answered: 4,
           recorded: 1,
-          because: "beyond-inline-exceptions",
+          because: "touched",
         },
       ],
     },
     {
       file: "touched",
       paths: [repoPathOf(ORDER)],
-      recorded: 0,
-      holding: 3,
-      answered: 5,
       baselined: [{ check: "loop-keyword#loop-statement", file: repoPathOf(ORDER) }],
       left: [],
     },
-    {
-      file: "touched",
-      paths: [repoPathOf(ORDER)],
-      recorded: 0,
-      holding: 3,
-      answered: 5,
-      baselined: [],
-      left: [
-        {
-          place: { file: repoPathOf(LEDGER), index: 0 },
-          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 0 },
-          answered: 5,
-          inlineExceptions: 3,
-          recorded: 0,
-          because: "beyond-inline-exceptions",
-        },
-      ],
-    },
   ])(
-    "leaves a count of $recorded on a $file file holding $holding inline exceptions and answering $answered unraised only when the change touched it or what it holds does not explain the difference and the comparison did not baseline the pair",
+    "leaves a count of 1 answering 4 on a $file file unraised only when the change touched it and the comparison did not baseline the pair",
     (row) => {
       const debtCounts: readonly DebtCount[] = [
         {
           place: { file: repoPathOf(LEDGER), index: 0 },
-          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: row.recorded },
-          answered: row.answered,
-          inlineExceptions: row.holding,
-          checks: [
-            {
-              check: "loop-keyword#loop-statement",
-              answered: row.answered,
-              inlineExceptions: row.holding,
-            },
-          ],
+          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 1 },
+          answered: 4,
+          checks: [{ check: "loop-keyword#loop-statement", answered: 4 }],
         },
       ];
       const touched: TouchedSet = { measured: "yes", paths: new Set(row.paths) };
@@ -702,157 +592,4 @@ describe("createRecountedDebt and createUnraisedDebt, a count written before inl
       expect(unraised).toEqual(row.left);
     },
   );
-});
-
-describe("createRecountedDebt and createUnraisedDebt, a count that says the inline exceptions it holds", () => {
-  it.each<{
-    readonly held: string;
-    readonly debt: Debt;
-    readonly raised: readonly RecountedDebt[];
-    readonly left: readonly UnraisedDebt[];
-  }>([
-    {
-      held: "no held",
-      debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 1 },
-      raised: [
-        {
-          place: { file: repoPathOf(LEDGER), index: 0 },
-          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 1 },
-          findings: 2,
-          held: 1,
-          raisedFrom: 1,
-        },
-      ],
-      left: [],
-    },
-    {
-      held: "held 1",
-      debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 1, held: 1 },
-      raised: [],
-      left: [
-        {
-          place: { file: repoPathOf(LEDGER), index: 0 },
-          debt: { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 1, held: 1 },
-          answered: 2,
-          inlineExceptions: 1,
-          recorded: 1,
-          because: "inline-exceptions-counted",
-        },
-      ],
-    },
-  ])(
-    "raises a count of 1 answering 2 with one inline exception held on an untouched file only when the record does not say held, with $held",
-    (row) => {
-      const debtCounts: readonly DebtCount[] = [
-        {
-          place: { file: repoPathOf(LEDGER), index: 0 },
-          debt: row.debt,
-          answered: 2,
-          inlineExceptions: 1,
-          checks: [{ check: "loop-keyword#loop-statement", answered: 2, inlineExceptions: 1 }],
-        },
-      ];
-
-      const recounted = createRecountedDebt({
-        report: { stale: [], debtCounts },
-        touched: UNTOUCHED,
-        baselined: [],
-      });
-      const unraised = createUnraisedDebt({
-        report: { debtCounts },
-        touched: UNTOUCHED,
-        baselined: [],
-      });
-
-      expect({ recounted, unraised }).toEqual({ recounted: row.raised, unraised: row.left });
-    },
-  );
-
-  it("lowers an over-counted count to what it answers, saying the inline exceptions the over-counted record carries", () => {
-    const place = { file: repoPathOf(LEDGER), index: 0 };
-    const debt: Debt = { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER), findings: 4, held: 2 };
-    const stale: readonly StaleEntry[] = [
-      {
-        kind: "record",
-        record: {
-          reason: "over-counted",
-          inlineExceptions: 1,
-          place,
-          debt,
-          recorded: 4,
-          answered: 2,
-        },
-      },
-    ];
-
-    const recounted = createRecountedDebt({
-      report: { stale, debtCounts: [] },
-      touched: { measured: "yes", paths: new Set([repoPathOf(ORDER)]) },
-      baselined: [],
-    });
-
-    expect(recounted).toEqual([{ place, debt, findings: 2, held: 1 }]);
-  });
-
-  it("fills a missing count on an untouched file, saying the inline exceptions that count holds", () => {
-    const place = { file: repoPathOf(LEDGER), index: 0 };
-    const debt: Debt = { ...UNCOUNTED_DEBT, file: repoPathOf(ORDER) };
-    const debtCounts: readonly DebtCount[] = [
-      {
-        place,
-        debt,
-        answered: 3,
-        inlineExceptions: 1,
-        checks: [{ check: "loop-keyword#loop-statement", answered: 3, inlineExceptions: 1 }],
-      },
-    ];
-
-    const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
-      touched: UNTOUCHED,
-      baselined: [],
-    });
-
-    expect(recounted).toEqual([{ place, debt, findings: 3, held: 1 }]);
-  });
-
-  it("replaces whole-symptom debt with counted debt per check, each saying the inline exceptions its count holds", () => {
-    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-    assert(landing.outcome === "ok");
-    const place = { file: repoPathOf(LEDGER), index: 0 };
-    const whole: Debt = {
-      ...UNCOUNTED_DEBT,
-      reach: { reaches: "whole-symptom" },
-      file: repoPathOf(ORDER),
-    };
-    const debtCounts: readonly DebtCount[] = [
-      {
-        place,
-        debt: whole,
-        answered: 3,
-        inlineExceptions: 1,
-        checks: [
-          { check: "loop-keyword#loop-statement", answered: 2, inlineExceptions: 1 },
-          { check: "loop-keyword#for-each-call", answered: 1, inlineExceptions: 0 },
-        ],
-      },
-    ];
-
-    const recounted = createRecountedDebt({
-      report: { stale: [], debtCounts },
-      touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: landing.value },
-      baselined: [],
-    });
-
-    expect(recounted).toEqual([
-      {
-        place,
-        debt: whole,
-        checks: [
-          { check: "loop-keyword#loop-statement", findings: 2, held: 1 },
-          { check: "loop-keyword#for-each-call", findings: 1 },
-        ],
-      },
-    ]);
-  });
 });

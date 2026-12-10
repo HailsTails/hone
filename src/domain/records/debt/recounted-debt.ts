@@ -5,13 +5,7 @@ import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import { mapDebtToCountedPlace } from "../answering/check-totals.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
 import { mapPairToKey } from "../answering/finding-counts.ts";
-import {
-  createWrittenCount,
-  type Debt,
-  mapDebtToInlineExceptionCounting,
-  type RecordPlace,
-  type WrittenCount,
-} from "../hone-records/hone-record.ts";
+import type { Debt, RecordPlace, WrittenCount } from "../hone-records/hone-record.ts";
 
 export type CheckFindings = WrittenCount & { readonly check: CheckAddressText };
 
@@ -43,10 +37,10 @@ const mapCountToFill = (request: {
   readonly count: DebtCount;
   readonly touched: TouchedSet;
 }): readonly RecountedDebt[] => {
-  const { place, debt, answered, inlineExceptions } = request.count;
+  const { place, debt, answered } = request.count;
   return debt.findings === undefined &&
     mapDebtToTouch({ touched: request.touched, debt }) === "untouched"
-    ? [{ place, debt, ...createWrittenCount({ findings: answered, inlineExceptions }) }]
+    ? [{ place, debt, findings: answered }]
     : [];
 };
 
@@ -56,7 +50,7 @@ type CountRaise =
   | { readonly raise: "left"; readonly recorded: number; readonly because: UnraisedBecause }
   | { readonly raise: "not-owed" };
 
-export type UnraisedBecause = "touched" | "beyond-inline-exceptions" | "inline-exceptions-counted";
+export type UnraisedBecause = "touched";
 
 export type UnraisedDebt = Omit<DebtCount, "checks"> & {
   readonly recorded: number;
@@ -70,18 +64,11 @@ type CountRequest = {
 };
 
 const createCountRaise = (request: CountRequest): CountRaise => {
-  const { debt, answered, inlineExceptions } = request.count;
+  const { debt, answered } = request.count;
   const recorded = debt.findings;
   if (recorded === undefined || answered <= recorded) return { raise: "not-owed" };
   if (mapDebtToCountedPlace(debt).some((pair) => request.baselined.has(mapPairToKey(pair)))) {
     return { raise: "baselined" };
-  }
-  if (inlineExceptions === 0) return { raise: "not-owed" };
-  if (mapDebtToInlineExceptionCounting(debt) === "inline-exceptions-counted") {
-    return { raise: "left", recorded, because: "inline-exceptions-counted" };
-  }
-  if (answered - recorded !== inlineExceptions) {
-    return { raise: "left", recorded, because: "beyond-inline-exceptions" };
   }
   switch (mapDebtToTouch({ touched: request.touched, debt })) {
     case "untouched":
@@ -94,14 +81,13 @@ const createCountRaise = (request: CountRequest): CountRaise => {
 };
 
 const mapCountToRaised = (request: CountRequest): readonly RecountedDebt[] => {
-  const { place, debt, answered, inlineExceptions } = request.count;
+  const { place, debt, answered } = request.count;
   const raise = createCountRaise(request);
-  const written = createWrittenCount({ findings: answered, inlineExceptions });
   switch (raise.raise) {
     case "raised":
-      return [{ place, debt, ...written, raisedFrom: raise.recorded }];
+      return [{ place, debt, findings: answered, raisedFrom: raise.recorded }];
     case "baselined":
-      return [{ place, debt, ...written }];
+      return [{ place, debt, findings: answered }];
     case "left":
     case "not-owed":
       return [];
@@ -122,18 +108,9 @@ export const createUnraisedDebt = (
   const baselined = createBaselinedKeys(request);
   return request.report.debtCounts.flatMap((count): readonly UnraisedDebt[] => {
     const raise = createCountRaise({ count, touched: request.touched, baselined });
-    const { place, debt, answered, inlineExceptions } = count;
+    const { place, debt, answered } = count;
     return raise.raise === "left"
-      ? [
-          {
-            place,
-            debt,
-            answered,
-            inlineExceptions,
-            recorded: raise.recorded,
-            because: raise.because,
-          },
-        ]
+      ? [{ place, debt, answered, recorded: raise.recorded, because: raise.because }]
       : [];
   });
 };
@@ -143,11 +120,8 @@ const mapCountToCheckRecords = (request: {
   readonly touched: TouchedSet;
 }): readonly RecountedDebt[] => {
   const { place, debt } = request.count;
-  const checks = request.count.checks.flatMap(
-    ({ check, answered, inlineExceptions }): readonly CheckFindings[] =>
-      answered > 0
-        ? [{ check, ...createWrittenCount({ findings: answered, inlineExceptions }) }]
-        : [],
+  const checks = request.count.checks.flatMap(({ check, answered }): readonly CheckFindings[] =>
+    answered > 0 ? [{ check, findings: answered }] : [],
   );
   return request.touched.measured === "pinned-ancestor" &&
     debt.reach.reaches === "whole-symptom" &&
@@ -174,10 +148,7 @@ export const createRecountedDebt = (
             {
               place: stale.record.place,
               debt: stale.record.debt,
-              ...createWrittenCount({
-                findings: stale.record.answered,
-                inlineExceptions: stale.record.inlineExceptions,
-              }),
+              findings: stale.record.answered,
             },
           ]
         : [],

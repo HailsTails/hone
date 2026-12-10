@@ -93,7 +93,7 @@ const mapFieldsToChanged = (request: {
   readonly fields: RecordFieldChange["fields"];
 }): EntryFields => {
   const { fields } = request;
-  if ("file" in fields || fields.held !== undefined) return { ...request.entry, ...fields };
+  if ("file" in fields) return { ...request.entry, ...fields };
   const { held: _held, ...kept } = request.entry;
   return { ...kept, ...fields };
 };
