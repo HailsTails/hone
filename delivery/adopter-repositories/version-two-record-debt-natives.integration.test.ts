@@ -38,9 +38,6 @@ const CONFIG = `{
 }
 `;
 
-const RECORDS_PROJECTED_TEXT =
-  "hone.eslint.mjs written\nhone.eslint.checks.mjs unchanged\nhone.eslint.d.mts unchanged\nhone.eslint.checks.d.mts unchanged\n";
-
 const NOTHING_PROJECTED_TEXT =
   "hone.eslint.mjs unchanged\nhone.eslint.checks.mjs unchanged\nhone.eslint.d.mts unchanged\nhone.eslint.checks.d.mts unchanged\n";
 
@@ -184,15 +181,13 @@ const PAID_FILES = [
   { file: "src/legacy-class.ts", text: FIXED_CLASS_LEGACY_SOURCE },
 ];
 
-const recordedText = (request: {
-  readonly projectCommand: string;
-}): string => `claimed-type#unlisted-cast-site recorded src/directive.ts
+const RECORDED_TEXT = `claimed-type#unlisted-cast-site recorded src/directive.ts
 authored-class-or-this#class-keyword recorded src/disabled.ts
 authored-class-or-this#class-keyword recorded src/kept.ts
 authored-class-or-this#class-keyword recorded src/legacy-class.ts
 authored-class-or-this#class-keyword unrecordable src/legacy-class.ts: ${OVERRIDE_DETAIL}
 authored-class-or-this#class-keyword unrecordable src/legacy-clean.ts: ${OVERRIDE_DETAIL}
-run ${request.projectCommand} to put the recorded debt into effect
+hone.eslint.mjs written
 `;
 
 const ADOPTED_TEXT = `${NOT_ADOPTED}answered (2)
@@ -222,11 +217,12 @@ const PRUNED_TEXT = `authored-class-or-this#class-keyword removed src/disabled.t
 authored-class-or-this#class-keyword removed src/kept.ts: stale
 authored-class-or-this#class-keyword removed src/legacy-class.ts: stale
 claimed-type#unlisted-cast-site removed src/directive.ts: stale
+hone.eslint.mjs written
 `;
 
 describe("hone record-debt over a repository that inherits a finding, an inline disable and a TypeScript directive, run as the real tool command", () => {
   it(
-    "goes red, records the debt each needs, and goes green with a base revision once projected; paying it makes the debt prunable",
+    "goes red, records the debt each needs with its projection, so a later project changes nothing, and goes green with a base revision; paying it makes the debt prunable, and pruning writes the projection",
     () => {
       const repo = useScratchRepository({ name: "native-debt-inherited" });
       assert.include(scratch.removeTree({ path: repo }), DONE, `clear ${repo}`);
@@ -266,11 +262,8 @@ describe("hone record-debt over a repository that inherits a finding, an inline 
 
       expect({ inherited, recorded, projected, adopted, paid, pruned }).toEqual({
         inherited: exited(1, INHERITED_REPORT),
-        recorded: exited(
-          0,
-          recordedText({ projectCommand: "npm exec --no -- hone project --repo ." }),
-        ),
-        projected: exited(0, RECORDS_PROJECTED_TEXT),
+        recorded: exited(0, RECORDED_TEXT),
+        projected: exited(0, NOTHING_PROJECTED_TEXT),
         adopted: exited(0, ADOPTED_TEXT),
         paid: exited(
           1,
@@ -318,13 +311,11 @@ const IGNORE_DETAIL =
 const SUPPRESSION_DETAIL =
   "an entry in the suppressions file hides a finding from the team's lint run, which no record can hold; Hone's run still finds it and records it as debt, so remove the entry from the suppressions file";
 
-const hiddenRecordedText = (request: {
-  readonly projectCommand: string;
-}): string => `authored-class-or-this#class-keyword recorded src/ignored.ts
+const HIDDEN_RECORDED_TEXT = `authored-class-or-this#class-keyword recorded src/ignored.ts
 authored-class-or-this#class-keyword unrecordable src/ignored.ts: ${IGNORE_DETAIL}
 authored-class-or-this#class-keyword recorded src/suppressed.ts
 authored-class-or-this#class-keyword unrecordable src/suppressed.ts: ${SUPPRESSION_DETAIL}
-run ${request.projectCommand} to put the recorded debt into effect
+hone.eslint.mjs written
 `;
 
 const STILL_HIDDEN_TEXT = `${NOT_ADOPTED}answered (2)
@@ -369,11 +360,9 @@ const EXCLUDED_FILES = [
   { file: "src/vendor-b.ts", text: CLASS_SOURCE },
 ];
 
-const excludedRecordedText = (request: {
-  readonly projectCommand: string;
-}): string => `authored-class-or-this#class-keyword recorded src/vendor-b.ts
+const EXCLUDED_RECORDED_TEXT = `authored-class-or-this#class-keyword recorded src/vendor-b.ts
 authored-class-or-this#class-keyword unrecordable src/vendor-b.ts: ${IGNORE_DETAIL}
-run ${request.projectCommand} to put the recorded debt into effect
+hone.eslint.mjs written
 `;
 
 describe("hone over a repository whose ESLint configuration ignores files that Hone's exclude lists only in part, run as the real tool command", () => {
@@ -401,10 +390,7 @@ describe("hone over a repository whose ESLint configuration ignores files that H
 
       expect({ checked, recorded }).toEqual({
         checked: exited(1, EXCLUDED_CHECK_REPORT),
-        recorded: exited(
-          0,
-          excludedRecordedText({ projectCommand: "npm exec --no -- hone project --repo ." }),
-        ),
+        recorded: exited(0, EXCLUDED_RECORDED_TEXT),
       });
     },
     EACH_STEP_IS_A_PROCESS_MILLISECONDS,
@@ -454,11 +440,8 @@ describe("hone record-debt over a repository whose ESLint configuration ignores 
 
       expect({ inherited, recorded, projected, stillHidden, reprojected, adopted }).toEqual({
         inherited: exited(1, HIDDEN_INHERITED_REPORT),
-        recorded: exited(
-          0,
-          hiddenRecordedText({ projectCommand: "npm exec --no -- hone project --repo ." }),
-        ),
-        projected: exited(0, RECORDS_PROJECTED_TEXT),
+        recorded: exited(0, HIDDEN_RECORDED_TEXT),
+        projected: exited(0, NOTHING_PROJECTED_TEXT),
         stillHidden: exited(1, STILL_HIDDEN_TEXT),
         reprojected: exited(0, NOTHING_PROJECTED_TEXT),
         adopted: exited(0, HIDDEN_ADOPTED_TEXT),

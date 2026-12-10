@@ -133,11 +133,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/authorise-options.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/arguments/repo-argument.test.ts",
       "findings": 3
     },
@@ -145,16 +140,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/outcomes/command-outcome.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/outcomes/record-command-outcomes.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -465,11 +450,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/check-locations.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/misnamed-lines.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",

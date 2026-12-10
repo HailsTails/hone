@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ShownPathOf } from "../../../application/ports/installation/shown-path-of.ts";
-import type { AttributedCheckException, CheckFinding } from "../../../domain/finding/governance.ts";
+import type { CheckFinding } from "../../../domain/finding/governance.ts";
 import {
   createCheckEngines,
   createRuleContent,
@@ -16,7 +16,6 @@ import type {
   Pointed,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Symptom,
   SymptomCatalogue,
@@ -24,15 +23,18 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
+  AuthorisedLocation,
+  Debt,
   PlacedRecord,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   answeredLine,
   checkLine,
@@ -352,35 +354,39 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
-const ORDER_FILE = repoPathOf("src/orders/charge-order.ts");
+const ORDER_FILE = "src/orders/charge-order.ts";
 
-const TEST_FILE = repoPathOf("src/orders/charge-order.test.ts");
+const TEST_FILE = "src/orders/charge-order.test.ts";
 
-const WEBHOOK_FILE = repoPathOf("src/adapters/stripe-webhook.ts");
+const WEBHOOK_FILE = "src/adapters/stripe-webhook.ts";
 
-const PACKAGE_FILE = repoPathOf("package.json");
+const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
-const CLOCK_FINDING: CheckFinding = {
+const TEST_BODY_DEBT_FILE = "hone-records/debt/branch-in-a-test.json";
+
+const NOTED_LOCATION_FILE = "hone-records/authorised-locations/branch-in-a-test.json";
+
+const CLOCK_LOCATION_FILE = "hone-records/authorised-locations/date-used-directly.json";
+
+const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
   mechanism: AUDIT,
-  file: ORDER_FILE,
   anchor: { line: 14, column: 0 },
   snippet: "const chargedAt = clock.now();",
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const BRANCH_FINDING: CheckFinding = {
+const BRANCH_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "branch-in-a-test#test-body",
   mechanism: AUDIT,
-  file: TEST_FILE,
   anchor: { line: 22, column: 2 },
   snippet: "if (result.ok) {\n  return;",
   remedy: {
     fix: "write one test per case, or one it.each table",
     form: "branching-with-if",
   },
-};
+} satisfies Omit<CheckFinding, "file">;
 
 const SECOND_CAST_CHECK: Check = {
   name: "cast-walker",
@@ -392,53 +398,40 @@ const SECOND_CAST_CHECK: Check = {
   findingSpecifics: [],
 };
 
-const TEAM_FINDING: CheckFinding = {
+const TEAM_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "outside-import-past-a-boundary#no-moment",
   mechanism: ESLINT,
-  file: ORDER_FILE,
   anchor: { line: 1, column: 0 },
   snippet: "moment()",
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const DEBT: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-    reach: WHOLE_SYMPTOM,
-    file: WEBHOOK_FILE,
-    holding: { held: "stated" },
-  },
-};
+const DEBT_RECORD = {
+  kind: "debt",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+  reach: WHOLE_SYMPTOM,
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
 
-const TEST_BODY_DEBT: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/branch-in-a-test.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-    reach: WHOLE_SYMPTOM,
-    file: TEST_FILE,
-    holding: { held: "stated" },
-  },
-};
+const TEST_BODY_DEBT_RECORD = {
+  kind: "debt",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
+  reach: WHOLE_SYMPTOM,
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
 
-const NOTED_TEST_BODY_LOCATION: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/authorised-locations/branch-in-a-test.json"), index: 0 },
-  record: {
-    kind: "authorised-location",
-    symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-    reach: { reaches: "unknown-check", check: "test-bodies" },
-    file: TEST_FILE,
-    holding: {
-      binding: {},
-      held: "carried",
-      entry: {},
-      lacks: ["case", "owes", "whyChain"],
-      standing: { judgement: "unjudged", cause: "base-not-measured" },
-    },
+const NOTED_TEST_BODY_LOCATION_RECORD = {
+  kind: "authorised-location",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
+  reach: { reaches: "unknown-check", check: "test-bodies" },
+  holding: {
+    binding: {},
+    held: "carried",
+    entry: {},
+    lacks: ["case", "owes", "whyChain"],
+    standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
-};
+} satisfies Omit<AuthorisedLocation, "file">;
 
 const HELD_REPORT_CHECKS: readonly HeldCheck[] = [
   { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
@@ -549,9 +542,12 @@ const ACME_REMEDY_CATALOGUE: SymptomCatalogue = {
 
 describe("mapFindingToLine", () => {
   it("leads with the check address and engine, then the place, the snippet and what the symptom may indicate", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+
     const line = mapFindingToLine({
       content: CONTENT,
-      finding: CLOCK_FINDING,
+      finding: { ...CLOCK_FINDING, file: orderFile.value },
       showPage: ({ target }) => target,
     });
 
@@ -561,6 +557,8 @@ describe("mapFindingToLine", () => {
   });
 
   it("names no page for a symptom read from no file", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
     const content = {
       ...createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
@@ -578,7 +576,7 @@ describe("mapFindingToLine", () => {
 
     const line = mapFindingToLine({
       content,
-      finding: CLOCK_FINDING,
+      finding: { ...CLOCK_FINDING, file: orderFile.value },
       showPage: ({ target }) => target,
     });
 
@@ -588,8 +586,11 @@ describe("mapFindingToLine", () => {
   });
 
   it("names each specific the finding reports after its snippet, so a record can state it as written", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
     const castFinding: CheckFinding = {
       ...CLOCK_FINDING,
+      file: orderFile.value,
       snippet: "rows as ReadonlyArray<RowShape>",
       specifics: { "target-type": "ReadonlyArray<RowShape>" },
     };
@@ -606,9 +607,12 @@ describe("mapFindingToLine", () => {
   });
 
   it("ends with the form and its check's page, then the fix, when no recipe example answers the form, and keeps a line break in the snippet on one line", () => {
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
+
     const line = mapFindingToLine({
       content: CONTENT,
-      finding: BRANCH_FINDING,
+      finding: { ...BRANCH_FINDING, file: testFile.value },
       showPage: ({ target }) => target,
     });
 
@@ -618,6 +622,8 @@ describe("mapFindingToLine", () => {
   });
 
   it("names after a Hone finding's fix each Hone example of its form, and no other form's", () => {
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
     const showPage = vi
       .fn<ShownPathOf>()
       .mockReturnValueOnce(
@@ -642,7 +648,7 @@ describe("mapFindingToLine", () => {
           catalogues: [{ checks: [{ ...HONE_REMEDY_TEST_BODY, heldSymptom: BRANCH_IN_A_TEST }] }],
         }),
       },
-      finding: BRANCH_FINDING,
+      finding: { ...BRANCH_FINDING, file: testFile.value },
       showPage,
     });
 
@@ -658,6 +664,8 @@ describe("mapFindingToLine", () => {
   });
 
   it("names after a Hone finding's fix no team example answering the team's own check of the same name", () => {
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
     const acme = { name: ruleSetNameOf("acme") };
     const teamSymptom: Symptom = {
       ...BRANCH_IN_A_TEST,
@@ -710,7 +718,7 @@ describe("mapFindingToLine", () => {
           ],
         }),
       },
-      finding: BRANCH_FINDING,
+      finding: { ...BRANCH_FINDING, file: testFile.value },
       showPage: ({ target }) => target,
     });
 
@@ -720,6 +728,8 @@ describe("mapFindingToLine", () => {
   });
 
   it("names a team finding's symptom and what it may indicate by their owned names, and after its fix the team's example by its own file", () => {
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
     const showPage = vi
       .fn<ShownPathOf>()
       .mockReturnValueOnce("team-rules/rules/typescript/symptoms/branch-in-a-test.md")
@@ -735,7 +745,7 @@ describe("mapFindingToLine", () => {
           catalogues: [{ checks: [{ ...ACME_REMEDY_CHECK, heldSymptom: ACME_REMEDY_SYMPTOM }] }],
         }),
       },
-      finding: { ...BRANCH_FINDING, ruleSet: ACME_REMEDY_RULE_SET },
+      finding: { ...BRANCH_FINDING, file: testFile.value, ruleSet: ACME_REMEDY_RULE_SET },
       showPage,
     });
 
@@ -750,6 +760,9 @@ describe("mapFindingToLine", () => {
   });
 
   it("names no fix when the catalogue has no check for the finding", () => {
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
+
     const line = mapFindingToLine({
       content: {
         ...createRuleContent({
@@ -771,7 +784,7 @@ describe("mapFindingToLine", () => {
           ],
         }),
       },
-      finding: BRANCH_FINDING,
+      finding: { ...BRANCH_FINDING, file: testFile.value },
       showPage: ({ target }) => target,
     });
 
@@ -806,6 +819,8 @@ describe("mapFindingToLine", () => {
   ])(
     "uses the team symptom's own page in its finding when the symptom holds $held",
     ({ correctUses, line }) => {
+      const orderFile = createRepoPath(ORDER_FILE);
+      assert(orderFile.outcome === "ok");
       const symptom: Symptom = {
         name: "outside-import-past-a-boundary",
         ruleSet: ACME_REMEDY_RULE_SET,
@@ -836,7 +851,7 @@ describe("mapFindingToLine", () => {
           ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
           ...createCheckEngines({ catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }] }),
         },
-        finding: { ...TEAM_FINDING, ruleSet: ACME_REMEDY_RULE_SET },
+        finding: { ...TEAM_FINDING, file: orderFile.value, ruleSet: ACME_REMEDY_RULE_SET },
         showPage: ({ target }) => target,
       });
 
@@ -845,9 +860,12 @@ describe("mapFindingToLine", () => {
   );
 
   it("leads with the check address and mechanism when the catalogue has no check for the finding, and names no symptom", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+
     const line = mapFindingToLine({
       content: UNSITED_CONTENT,
-      finding: TEAM_FINDING,
+      finding: { ...TEAM_FINDING, file: orderFile.value },
       showPage: ({ target }) => target,
     });
 
@@ -859,16 +877,23 @@ describe("mapFindingToLine", () => {
 
 describe("answeredLine", () => {
   it("names each record that answers the finding, by its kind, after the finding's place and snippet, and names no correct use", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, WEBHOOK_FILE, DEBT_FILE, CLOCK_LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, webhookFile, debtFile, clockLocationFile] = paths.value;
+    const debt: PlacedRecord = {
+      place: { file: debtFile, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile },
+    };
     const clockLocation: PlacedRecord = {
-      place: {
-        file: repoPathOf("hone-records/authorised-locations/date-used-directly.json"),
-        index: 0,
-      },
+      place: { file: clockLocationFile, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: DATE_USED_DIRECTLY,
         reach: { reaches: "one-check", check: CLOCK_CHECK },
-        file: ORDER_FILE,
+        file: orderFile,
         holding: {
           binding: {},
           held: "carried",
@@ -882,7 +907,7 @@ describe("answeredLine", () => {
     const line = answeredLine({
       content: CONTENT,
       showPage: ({ target }) => target,
-      answered: { finding: CLOCK_FINDING, by: [DEBT, clockLocation] },
+      answered: { finding: { ...CLOCK_FINDING, file: orderFile }, by: [debt, clockLocation] },
     });
 
     expect(line).toBe(
@@ -891,10 +916,28 @@ describe("answeredLine", () => {
   });
 
   it("names the form and the fix before the records when any answering record is a debt and the check names one, and names no indications", () => {
+    const paths = everyOk({
+      entries: [TEST_FILE, TEST_BODY_DEBT_FILE, NOTED_LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [testFile, debtFile, locationFile] = paths.value;
+    const notedLocation: PlacedRecord = {
+      place: { file: locationFile, index: 0 },
+      record: { ...NOTED_TEST_BODY_LOCATION_RECORD, file: testFile },
+    };
+    const testBodyDebt: PlacedRecord = {
+      place: { file: debtFile, index: 0 },
+      record: { ...TEST_BODY_DEBT_RECORD, file: testFile },
+    };
+
     const line = answeredLine({
       content: CONTENT,
       showPage: ({ target }) => target,
-      answered: { finding: BRANCH_FINDING, by: [NOTED_TEST_BODY_LOCATION, TEST_BODY_DEBT] },
+      answered: {
+        finding: { ...BRANCH_FINDING, file: testFile },
+        by: [notedLocation, testBodyDebt],
+      },
     });
 
     expect(line).toBe(
@@ -903,10 +946,21 @@ describe("answeredLine", () => {
   });
 
   it("names no fix when no debt answers the finding", () => {
+    const paths = everyOk({
+      entries: [TEST_FILE, NOTED_LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [testFile, locationFile] = paths.value;
+    const notedLocation: PlacedRecord = {
+      place: { file: locationFile, index: 0 },
+      record: { ...NOTED_TEST_BODY_LOCATION_RECORD, file: testFile },
+    };
+
     const line = answeredLine({
       content: CONTENT,
       showPage: ({ target }) => target,
-      answered: { finding: BRANCH_FINDING, by: [NOTED_TEST_BODY_LOCATION] },
+      answered: { finding: { ...BRANCH_FINDING, file: testFile }, by: [notedLocation] },
     });
 
     expect(line).toBe(
@@ -917,16 +971,23 @@ describe("answeredLine", () => {
 
 describe("heldLine", () => {
   it("prints a held inline disable that names its rule by its check, place and text without fix advice, then names each record that holds it, by its kind", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, WEBHOOK_FILE, DEBT_FILE, CLOCK_LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, webhookFile, debtFile, clockLocationFile] = paths.value;
+    const debt: PlacedRecord = {
+      place: { file: debtFile, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile },
+    };
     const clockLocation: PlacedRecord = {
-      place: {
-        file: repoPathOf("hone-records/authorised-locations/date-used-directly.json"),
-        index: 0,
-      },
+      place: { file: clockLocationFile, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: DATE_USED_DIRECTLY,
         reach: { reaches: "one-check", check: CLOCK_CHECK },
-        file: ORDER_FILE,
+        file: orderFile,
         holding: {
           binding: {},
           held: "carried",
@@ -944,14 +1005,14 @@ describe("heldLine", () => {
           ruleSet: "hone",
           kind: "inline-disable",
           check: "claimed-type#cast-expressions",
-          file: WEBHOOK_FILE,
+          file: webhookFile,
           line: 8,
           text: "// eslint-disable-next-line @typescript-eslint/consistent-type-assertions",
           reach: "one-check",
           extent: "lines",
           mechanism: ESLINT,
         },
-        by: [DEBT, clockLocation],
+        by: [debt, clockLocation],
       },
     });
 
@@ -961,16 +1022,23 @@ describe("heldLine", () => {
   });
 
   it("notes that a held inline disable naming no rule escapes every selected check", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, WEBHOOK_FILE, DEBT_FILE, CLOCK_LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, webhookFile, debtFile, clockLocationFile] = paths.value;
+    const debt: PlacedRecord = {
+      place: { file: debtFile, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile },
+    };
     const clockLocation: PlacedRecord = {
-      place: {
-        file: repoPathOf("hone-records/authorised-locations/date-used-directly.json"),
-        index: 0,
-      },
+      place: { file: clockLocationFile, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: DATE_USED_DIRECTLY,
         reach: { reaches: "one-check", check: CLOCK_CHECK },
-        file: ORDER_FILE,
+        file: orderFile,
         holding: {
           binding: {},
           held: "carried",
@@ -988,14 +1056,14 @@ describe("heldLine", () => {
           ruleSet: "hone",
           kind: "inline-disable",
           check: "claimed-type#cast-expressions",
-          file: WEBHOOK_FILE,
+          file: webhookFile,
           line: 8,
           text: "// eslint-disable-next-line",
           reach: "every-selected-check",
           extent: "lines",
           mechanism: ESLINT,
         },
-        by: [DEBT, clockLocation],
+        by: [debt, clockLocation],
       },
     });
 
@@ -1038,18 +1106,13 @@ describe("the lines that name a check", () => {
 });
 
 describe("unrecordedLines", () => {
-  it.each<{
-    readonly name: string;
-    readonly exception: AttributedCheckException;
-    readonly line: string;
-  }>([
+  it.each([
     {
       name: "an ignore",
       exception: {
         ruleSet: "hone",
         kind: "ignore",
         check: "claimed-type#cast-expressions",
-        file: WEBHOOK_FILE,
         mechanism: ESLINT,
       },
       line: "claimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts",
@@ -1060,22 +1123,9 @@ describe("unrecordedLines", () => {
         ruleSet: "hone",
         kind: "config-override",
         check: "claimed-type#cast-expressions",
-        file: WEBHOOK_FILE,
         mechanism: ESLINT,
       },
       line: "claimed-type#cast-expressions eslint config-override src/adapters/stripe-webhook.ts",
-    },
-    {
-      name: "a suppression entry",
-      exception: {
-        ruleSet: "hone",
-        kind: "suppression-entry",
-        check: "claimed-type#cast-expressions",
-        file: WEBHOOK_FILE,
-        location: repoPathOf("eslint-suppressions.json"),
-        mechanism: ESLINT,
-      },
-      line: "claimed-type#cast-expressions eslint suppression-entry src/adapters/stripe-webhook.ts eslint-suppressions.json",
     },
     {
       name: "an inline disable of one rule",
@@ -1083,7 +1133,6 @@ describe("unrecordedLines", () => {
         ruleSet: "hone",
         kind: "inline-disable",
         check: "claimed-type#cast-expressions",
-        file: WEBHOOK_FILE,
         line: 4,
         text: "// eslint-disable-next-line no-restricted-syntax",
         reach: "one-check",
@@ -1098,7 +1147,6 @@ describe("unrecordedLines", () => {
         ruleSet: "hone",
         kind: "inline-disable",
         check: "claimed-type#cast-expressions",
-        file: WEBHOOK_FILE,
         line: 4,
         text: "// eslint-disable-next-line",
         reach: "every-selected-check",
@@ -1113,20 +1161,56 @@ describe("unrecordedLines", () => {
         ruleSet: "hone",
         kind: "inline-rule-config",
         check: "claimed-type#cast-expressions",
-        file: WEBHOOK_FILE,
         line: 1,
         text: "/* eslint no-restricted-syntax: off */",
         mechanism: ESLINT,
       },
       line: "claimed-type#cast-expressions eslint inline-rule-config src/adapters/stripe-webhook.ts:1 /* eslint no-restricted-syntax: off */",
     },
+  ] as const)("prints $name led by the check it suppresses", ({ exception, line }) => {
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+
+    const lines = unrecordedLines({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      exception: { ...exception, file: webhookFile.value },
+    });
+
+    expect(lines).toEqual([line]);
+  });
+
+  it("prints a suppression entry by its check, the file it suppresses and the suppressions file", () => {
+    const paths = everyOk({
+      entries: [WEBHOOK_FILE, "eslint-suppressions.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [webhookFile, suppressionsFile] = paths.value;
+
+    const lines = unrecordedLines({
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+      exception: {
+        ruleSet: "hone",
+        kind: "suppression-entry",
+        check: "claimed-type#cast-expressions",
+        file: webhookFile,
+        location: suppressionsFile,
+        mechanism: ESLINT,
+      },
+    });
+
+    expect(lines).toEqual([
+      "claimed-type#cast-expressions eslint suppression-entry src/adapters/stripe-webhook.ts eslint-suppressions.json",
+    ]);
+  });
+
+  it.each([
     {
       name: "a command-line option that weakens the whole run",
       exception: {
         ruleSet: "hone",
         kind: "command-line-option",
         check: "claimed-type#cast-expressions",
-        location: PACKAGE_FILE,
         script: "lint",
         option: "--no-inline-config",
         cause: { kind: "weakens-run" },
@@ -1140,7 +1224,6 @@ describe("unrecordedLines", () => {
         ruleSet: "hone",
         kind: "command-line-option",
         check: "claimed-type#cast-expressions",
-        location: PACKAGE_FILE,
         script: "lint",
         option: "--rule x:off",
         cause: {
@@ -1158,7 +1241,6 @@ describe("unrecordedLines", () => {
         ruleSet: "hone",
         kind: "command-line-option",
         check: "claimed-type#cast-expressions",
-        location: PACKAGE_FILE,
         script: "lint",
         option: "--rule x:off",
         cause: { kind: "wrapped", command: "eslint", wrapper: "env" },
@@ -1172,7 +1254,6 @@ describe("unrecordedLines", () => {
         ruleSet: "hone",
         kind: "command-line-option",
         check: "claimed-type#cast-expressions",
-        location: PACKAGE_FILE,
         script: "lint",
         option: "eslint 'x",
         cause: { kind: "unreadable", command: "eslint" },
@@ -1180,23 +1261,29 @@ describe("unrecordedLines", () => {
       },
       line: "claimed-type#cast-expressions eslint command-line-option package.json lint eslint 'x: the script uses unreadable shell syntax, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; rewrite the script without that form",
     },
-  ])("prints $name led by the check it suppresses", ({ exception, line }) => {
+  ] as const)("prints $name led by the check it suppresses", ({ exception, line }) => {
+    const packageFile = createRepoPath("package.json");
+    assert(packageFile.outcome === "ok");
+
     const lines = unrecordedLines({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-      exception,
+      exception: { ...exception, location: packageFile.value },
     });
 
     expect(lines).toEqual([line]);
   });
 
   it("prints an unregistered suppression by its check address and engine", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+
     const lines = unrecordedLines({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
         check: "outside-import-past-a-boundary#no-moment",
-        file: ORDER_FILE,
+        file: orderFile.value,
         mechanism: ESLINT,
       },
     });
@@ -1207,13 +1294,16 @@ describe("unrecordedLines", () => {
   });
 
   it("gives a suppression the line for its check when another check shares the symptom", () => {
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+
     const lines = unrecordedLines({
       engines: createCheckEngines({ catalogues: [{ checks: [CAST_CHECK, SECOND_CAST_CHECK] }] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
         check: "claimed-type#cast-walker",
-        file: WEBHOOK_FILE,
+        file: webhookFile.value,
         mechanism: ESLINT,
       },
     });
