@@ -200,13 +200,14 @@ const nextReleaseOf = (request: {
 }): Prepared<NextRelease> => {
   const { line, entries, lineEntries } = request.history;
   const size = releaseSizeOf({ entries: lineEntries });
-  if (entries.length === 0 || size === "nothing") {
+  const latestChannel = channelOf({ version: line.latest.version });
+  const channel = request.requestedChannel ?? latestChannel;
+  if (size === "nothing" || (entries.length === 0 && channel === latestChannel)) {
     return {
       outcome: "failed",
-      error: `nothing is merged since ${line.latest.tag}, so there is nothing to release.`,
+      error: `nothing is merged since ${line.latest.tag} and it stays on the ${channel} channel, so there is nothing to release.`,
     };
   }
-  const channel = request.requestedChannel ?? channelOf({ version: line.latest.version });
   const version = versionText({
     version: nextVersionOf({ current: line.latest.version, size, channel }),
   });

@@ -13,11 +13,6 @@
     },
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "delivery/release/release-pull-request.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "vitest.config.test.ts",
       "findings": 2
     },
