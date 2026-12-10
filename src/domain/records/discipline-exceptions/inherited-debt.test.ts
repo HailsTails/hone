@@ -41,7 +41,7 @@ const findingAt = (request: {
   snippet: "const total = 0;",
 });
 
-const directiveAt = (request: {
+const createDirective = (request: {
   readonly clause: Finding["clause"];
   readonly file: Finding["file"];
   readonly line: number;
@@ -108,8 +108,8 @@ describe("inheritedDebtOf choosing pairs", () => {
       inBase: new Set([basket.value, legacy.value]),
       findings: [findingAt({ clause: castsAddress.value, file: basket.value, line: 2 })],
       unrecorded: [
-        directiveAt({ clause: castsAddress.value, file: basket.value, line: 7 }),
-        directiveAt({ clause: castsAddress.value, file: legacy.value, line: 1 }),
+        createDirective({ clause: castsAddress.value, file: basket.value, line: 7 }),
+        createDirective({ clause: castsAddress.value, file: legacy.value, line: 1 }),
       ],
     });
 

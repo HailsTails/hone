@@ -138,7 +138,7 @@ const OUTSIDE_IMPORT: SymptomAddress = {
   name: "outside-import-past-a-boundary",
 };
 
-const checkOf = (request: {
+const createCheck = (request: {
   readonly name: string;
   readonly symptom: SymptomAddress;
   readonly page: string;
@@ -149,20 +149,20 @@ const checkOf = (request: {
   findingSpecifics: [],
 });
 
-const CLASS_SYNTAX = checkOf({
+const CLASS_SYNTAX = createCheck({
   name: "class-syntax",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/class-syntax.md",
 });
 
-const THIS_KEYWORD = checkOf({
+const THIS_KEYWORD = createCheck({
   name: "this-keyword",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/this-keyword.md",
 });
 
 const IMPORT_OR_REQUIRE: Check = {
-  ...checkOf({
+  ...createCheck({
     name: "import-or-require",
     symptom: OUTSIDE_IMPORT,
     page: "outside-import-past-a-boundary/import-or-require.md",
@@ -170,7 +170,7 @@ const IMPORT_OR_REQUIRE: Check = {
   findingSpecifics: ["outside-party"],
 };
 
-const FOR_OF = checkOf({
+const FOR_OF = createCheck({
   name: "for-of",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/for-of.md",
@@ -2445,7 +2445,7 @@ describe("answerFindings, natives held", () => {
   });
 });
 
-const CLASS_HERITAGE = checkOf({
+const CLASS_HERITAGE = createCheck({
   name: "class-heritage",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/class-heritage.md",

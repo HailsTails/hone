@@ -146,9 +146,10 @@ describe("createBaseEntryStanding", () => {
     assert(paths.outcome === "ok");
     const [recordsFolder, aFile] = paths.value;
 
-    const goneOld = createClauseAddress("gone/GONE-1#old");
+    const goneOldText = "gone/GONE-1#old";
+    const goneOld = createClauseAddress(goneOldText);
     assert(goneOld.outcome === "ok");
-    const entry = { kind: "authorised-location", clause: "gone/GONE-1#old", file: "src/a.ts" };
+    const entry = { kind: "authorised-location", clause: goneOldText, file: "src/a.ts" };
 
     const standing = createBaseEntryStanding({
       recordsFolder,

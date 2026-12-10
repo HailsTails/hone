@@ -712,6 +712,7 @@ describe("applyGovernance rule 4, stale", () => {
     const noClassAddress = createClauseAddress("CD-14#no-class-syntax");
     assert(noClassAddress.outcome === "ok");
     const { carvedNoClassEverywhere } = createNoClassFixtures({ noClass: noClassAddress.value });
+
     const governed = applyGovernance({
       findings: [],
       records: [carvedNoClassEverywhere],

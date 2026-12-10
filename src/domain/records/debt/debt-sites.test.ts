@@ -308,6 +308,14 @@ const ORDER_FILE = "src/orders/charge-order.ts";
 
 const WEBHOOK_FILE = "src/adapters/stripe-webhook.ts";
 
+const REPORT_CLAUSES = [
+  "CD-17#clock-sources",
+  "CD-27#test-body-logic",
+  "CD-2#cast-expressions",
+] as const;
+
+const UNPROJECTED_PATHS = ["src/adapters", "src", WEBHOOK_FILE, ORDER_FILE] as const;
+
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
@@ -344,10 +352,7 @@ const ESLINT_RUN = { ...WALKER_RUN, mechanism: ESLINT };
 
 describe("the findings no debt can be written for", () => {
   it("names an unregistered finding by its check address", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -375,10 +380,7 @@ describe("the findings no debt can be written for", () => {
   });
 
   it("names an unregistered check of a known symptom", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -406,10 +408,7 @@ describe("the findings no debt can be written for", () => {
   });
 
   it("names a finding whose named check is not run by the engine that raised it", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -440,10 +439,7 @@ describe("the findings no debt can be written for", () => {
   });
 
   it("names each unrecordable check and file once", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -473,10 +469,7 @@ describe("the findings no debt can be written for", () => {
 
 describe("the debt a run's unanswered findings call for", () => {
   it("cannot record a finding when only another engine has a run result", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -503,10 +496,7 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("names a finding by its symptom and the check that found it", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -564,27 +554,18 @@ describe("the debt a run's unanswered findings call for", () => {
     ]);
   });
 
-  it("marks a finding outside the projection when its engine names the folder", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+  it("marks a finding outside the projection only when its engine names the folder", () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
-    const adaptersFolder = createRepoPath("src/adapters");
-    assert(adaptersFolder.outcome === "ok");
-    const srcFolder = createRepoPath("src");
-    assert(srcFolder.outcome === "ok");
-    const webhookFile = createRepoPath(WEBHOOK_FILE);
-    assert(webhookFile.outcome === "ok");
-    const orderFile = createRepoPath(ORDER_FILE);
-    assert(orderFile.outcome === "ok");
-
-    const unprojected = { folder: adaptersFolder.value, selectionFolder: srcFolder.value };
+    const paths = everyOk({ entries: UNPROJECTED_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [adaptersFolder, srcFolder, webhookFile, orderFile] = paths.value;
+    const unprojected = { folder: adaptersFolder, selectionFolder: srcFolder };
     const findings: readonly CheckFinding[] = [
-      { ...CAST_FINDING, file: webhookFile.value },
-      { ...CLOCK_FINDING, file: orderFile.value },
+      { ...CAST_FINDING, file: webhookFile },
+      { ...CLOCK_FINDING, file: orderFile },
     ];
 
     const sites = createDebtSites({
@@ -603,62 +584,23 @@ describe("the debt a run's unanswered findings call for", () => {
       counts: createFindingCounts({ findings }),
     });
 
-    expect(sites.recordable[0]).toEqual({
-      ruleSet: TOOL_RULE_SET,
-      address: "claimed-type#cast-expressions",
-      file: webhookFile.value,
-      origin: "finding",
-      findings: 1,
-      unprojected: { ...unprojected, mechanism: CAST_FINDING.mechanism },
-    });
-  });
-
-  it("leaves a finding unmarked when its engine does not name the folder", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
-    const adaptersFolder = createRepoPath("src/adapters");
-    assert(adaptersFolder.outcome === "ok");
-    const srcFolder = createRepoPath("src");
-    assert(srcFolder.outcome === "ok");
-    const webhookFile = createRepoPath(WEBHOOK_FILE);
-    assert(webhookFile.outcome === "ok");
-    const orderFile = createRepoPath(ORDER_FILE);
-    assert(orderFile.outcome === "ok");
-
-    const unprojected = { folder: adaptersFolder.value, selectionFolder: srcFolder.value };
-    const findings: readonly CheckFinding[] = [
-      { ...CAST_FINDING, file: webhookFile.value },
-      { ...CLOCK_FINDING, file: orderFile.value },
-    ];
-
-    const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
-      findings,
-      runs: [
-        WALKER_RUN,
-        {
-          mechanism: CAST_FINDING.mechanism,
-          nativeExceptions: [],
-          coverableKinds: [],
-          nestedConfigurations: [unprojected.selectionFolder],
-          unprojectedFolders: [unprojected],
-        },
-      ],
-      counts: createFindingCounts({ findings }),
-    });
-
-    expect(sites.recordable[1]).toEqual({
-      ruleSet: TOOL_RULE_SET,
-      address: "date-used-directly#clock-sources",
-      file: orderFile.value,
-      origin: "finding",
-      findings: 1,
-    });
+    expect(sites.recordable).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: "claimed-type#cast-expressions",
+        file: webhookFile,
+        origin: "finding",
+        findings: 1,
+        unprojected: { ...unprojected, mechanism: CAST_FINDING.mechanism },
+      },
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: "date-used-directly#clock-sources",
+        file: orderFile,
+        origin: "finding",
+        findings: 1,
+      },
+    ]);
   });
 
   it("writes a team site's address after its rule set, and Hone's as it is", () => {
@@ -680,10 +622,7 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("names the reported check even when another check could explain the symptom", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -728,10 +667,7 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("lists each symptom, check and file once with the number of its findings, ordered by file then address", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -777,10 +713,7 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("counts a site by the findings debt there would answer, among them findings another record answers beside debt", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
@@ -819,10 +752,7 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("skips findings whose checks are unregistered", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });

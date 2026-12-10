@@ -672,6 +672,7 @@ describe("createNativeDebtSites", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+
     const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded: [],
