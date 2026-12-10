@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { changeEntryOf } from "../commit-subject/conventional-subject.ts";
 import {
   channelOf,
+  mapTagsToRankedReleases,
   nextVersionOf,
   releaseLineOf,
   type ReleaseChannel,
@@ -121,6 +122,27 @@ describe("channelOf", () => {
       expect(placedOn).toBe(channel);
     },
   );
+});
+
+describe("mapTagsToRankedReleases", () => {
+  it("ranks release tags newest first by semver precedence, a stable release above its own pre-releases, and leaves out other tags", () => {
+    const tags = [
+      "v3.0.0-pre.4",
+      "v2.3.0",
+      "v3.0.0",
+      "v3.0.0-pre.10",
+      "backup-pre1-before-rewrite",
+    ];
+
+    const releases = mapTagsToRankedReleases({ tags });
+
+    expect(releases).toMatchObject([
+      { tag: "v3.0.0" },
+      { tag: "v3.0.0-pre.10" },
+      { tag: "v3.0.0-pre.4" },
+      { tag: "v2.3.0" },
+    ]);
+  });
 });
 
 describe("releaseLineOf", () => {
