@@ -19,6 +19,7 @@ import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
@@ -29,6 +30,7 @@ import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { LintCheckBinding } from "../../domain/runner/check-binding.ts";
 import type { BoundCheckHit } from "../../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
@@ -823,13 +825,19 @@ describe("runVersionTwo", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records/debt/claimed-type.json", "src/basket.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [debtFile, basketFile] = paths.value;
     const debtAtBase = {
-      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      place: { file: debtFile, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
-        file: repoPathOf("src/basket.ts"),
+        file: basketFile,
         holding: { held: "stated" },
       },
     } as const;
@@ -845,7 +853,7 @@ describe("runVersionTwo", () => {
       }),
       renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
         measured: "yes",
-        renamed: new Map([[FILE_A, { basePath: repoPathOf("src/basket.ts"), content: "edited" }]]),
+        renamed: new Map([[FILE_A, { basePath: basketFile, content: "edited" }]]),
       }),
       baseCommit: baseCommit.value,
     });

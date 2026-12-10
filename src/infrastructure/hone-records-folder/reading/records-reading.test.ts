@@ -1323,7 +1323,12 @@ describe("readRecords", () => {
   });
 
   it("establishes carried debt that the same file at the measured base holds word for word", () => {
-    const file = repoPathOf("hone-records/debt/claimed-type.json");
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
     const carried = { kind: "file-carve-out", clause: "CD-2#cast-expressions", file: ADAPTER };
     const document = {
       version: 2,
@@ -1336,7 +1341,7 @@ describe("readRecords", () => {
       checks: [],
       recipes: [],
       cases: [],
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder,
       namedBans: [],
       base: { measured: "yes", documents: [{ file, document }], unmapped: [] },
     });
@@ -1365,7 +1370,12 @@ describe("readRecords", () => {
   });
 
   it("refuses carried debt changed since the measured base, keeping the record as written so it still holds its symptom and file", () => {
-    const file = repoPathOf("hone-records/debt/claimed-type.json");
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
     const carried = { kind: "file-carve-out", clause: "CD-2#cast-expressions", file: ADAPTER };
 
     const reading = readRecords({
@@ -1379,7 +1389,7 @@ describe("readRecords", () => {
       checks: [],
       recipes: [],
       cases: [],
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder,
       namedBans: [],
       base: {
         measured: "yes",
