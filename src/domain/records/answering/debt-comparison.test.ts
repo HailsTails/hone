@@ -2,7 +2,6 @@ import { assert, expect, it } from "vitest";
 
 import type { Commit } from "../../repository/commit-types.ts";
 import { createCommit } from "../../repository/commit.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
@@ -1184,9 +1183,25 @@ it("passes a head count of 2 against a landing of 3 when the record answers 2 of
   expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
 });
 
-const ORDER_LOOP: CheckMeasurement = { check: LOOP_STATEMENT, file: repoPathOf(ORDER) };
+const ORDER_LOOP = { check: LOOP_STATEMENT, file: ORDER } as const;
 
-const RECEIPT_LOOP: CheckMeasurement = { check: LOOP_STATEMENT, file: repoPathOf(RECEIPT) };
+const RECEIPT_LOOP = { check: LOOP_STATEMENT, file: RECEIPT } as const;
+
+const createHeadCountRecords = (request: {
+  readonly ledger: RepoPath;
+  readonly file: RepoPath;
+  readonly landing: number;
+  readonly head: number;
+}) => {
+  const atLanding = {
+    place: { file: request.ledger, index: 0 },
+    record: { ...UNCOUNTED_DEBT, file: request.file, findings: request.landing },
+  };
+  return {
+    base: { measured: "yes", placements: [atLanding] },
+    records: [{ ...atLanding, record: { ...atLanding.record, findings: request.head } }],
+  } as const;
+};
 
 it.each([
   { extent: "lines", issues: [] },
@@ -1199,16 +1214,18 @@ it.each([
   ({ extent, issues }) => {
     const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingRevisionCommit.outcome === "ok");
-    const ledger = createRepoPath(LEDGER);
-    assert(ledger.outcome === "ok");
+    const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [order, receipt, ledger] = paths.value;
+    const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
     const measuredInput = createMeasuredInput({
       landing: landingRevisionCommit.value,
-      order: ORDER_LOOP.file,
-      receipt: RECEIPT_LOOP.file,
-      ledger: ledger.value,
+      order,
+      receipt,
+      ledger,
     });
     const directive = {
-      ...ORDER_LOOP,
+      ...orderLoop,
       kind: "inline-disable",
       line: 1,
       text: "// @ts-expect-error legacy shape",
@@ -1222,69 +1239,117 @@ it.each([
   },
 );
 
-it.each([
-  {
-    raisedAt: RECEIPT_LOOP,
-    recorded: 2,
-    head: 3,
-    answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
-    issues: [],
-  },
-  {
-    raisedAt: RECEIPT_LOOP,
-    recorded: 1,
-    head: 4,
-    answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
-    issues: [],
-  },
-  {
-    raisedAt: RECEIPT_LOOP,
-    recorded: 2,
-    head: 4,
-    answered: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP],
-    issues: [{ ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 4, answered: 3 }],
-  },
-  {
-    raisedAt: ORDER_LOOP,
-    recorded: 2,
-    head: 3,
-    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 3, answered: 3 }],
-  },
-])(
-  "passes a count of $recorded raised to $head on $raisedAt.file answering $answered.length only where the change leaves the file untouched and the raise is to what the record answers",
-  ({ raisedAt, recorded, head, answered, issues }) => {
-    const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-    assert(landingRevisionCommit.outcome === "ok");
-    const ledger = createRepoPath(LEDGER);
-    assert(ledger.outcome === "ok");
-    const measuredInput = createMeasuredInput({
-      landing: landingRevisionCommit.value,
-      order: ORDER_LOOP.file,
-      receipt: RECEIPT_LOOP.file,
-      ledger: ledger.value,
-    });
-    const landing = {
-      place: { file: ledger.value, index: 0 },
-      record: { ...UNCOUNTED_DEBT, file: raisedAt.file, findings: recorded },
-    };
-    const headRecord = { ...landing.record, findings: head };
+it("passes a count of 2 raised to 3 on src/receipt.ts answering 3 only where the change leaves the file untouched and the raise is to what the record answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const receiptLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: receipt };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: receipt, landing: 2, head: 3 });
 
-    const compared = compareDebt({
-      ...measuredInput,
-      base: { measured: "yes", placements: [landing] },
-      records: [{ ...landing, record: headRecord }],
-      findings: [raisedAt, raisedAt],
-      totals: [],
-      answered: createFindingCounts({ findings: answered }),
-    });
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    findings: [receiptLoop, receiptLoop],
+    totals: [],
+    answered: createFindingCounts({ findings: [receiptLoop, receiptLoop, receiptLoop] }),
+  });
 
-    expect(compared.issues).toEqual(issues);
-  },
-);
+  expect(compared.issues).toEqual([]);
+});
+
+it("passes a count of 1 raised to 4 on src/receipt.ts answering 4 only where the change leaves the file untouched and the raise is to what the record answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const receiptLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: receipt };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: receipt, landing: 1, head: 4 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    findings: [receiptLoop, receiptLoop],
+    totals: [],
+    answered: createFindingCounts({
+      findings: [receiptLoop, receiptLoop, receiptLoop, receiptLoop],
+    }),
+  });
+
+  expect(compared.issues).toEqual([]);
+});
+
+it("passes a count of 2 raised to 4 on src/receipt.ts answering 3 only where the change leaves the file untouched and the raise is to what the record answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const receiptLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: receipt };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: receipt, landing: 2, head: 4 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    findings: [receiptLoop, receiptLoop],
+    totals: [],
+    answered: createFindingCounts({ findings: [receiptLoop, receiptLoop, receiptLoop] }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...RECEIPT_LOOP, kind: "head-record-changed", recorded: 4, answered: 3 },
+  ]);
+});
+
+it("passes a count of 2 raised to 3 on src/order.ts answering 3 only where the change leaves the file untouched and the raise is to what the record answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 3 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    findings: [orderLoop, orderLoop],
+    totals: [],
+    answered: createFindingCounts({ findings: [orderLoop, orderLoop, orderLoop] }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "head-record-changed", recorded: 3, answered: 3 },
+  ]);
+});
 
 const LINE_SCOPED = {
-  ...ORDER_LOOP,
   kind: "inline-disable",
   line: 4,
   text: "// line-scoped directive",
@@ -1294,154 +1359,340 @@ const LINE_SCOPED = {
 
 const FILE_WIDE = { ...LINE_SCOPED, line: 1, extent: "to-end-of-file" } as const;
 
-it.each([
-  {
-    case: "a baselined pair counted at what the run answers",
-    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
-    baselined: [ORDER_LOOP],
-    atHead: LINE_SCOPED,
-    recorded: 5,
-    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [],
-  },
-  {
-    case: "a baselined pair still counted at the landing while the run answers more",
-    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
-    baselined: [ORDER_LOOP],
-    atHead: LINE_SCOPED,
-    recorded: 2,
-    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "baselined-under-counted", recorded: 2, answered: 5 }],
-  },
-  {
-    case: "a baselined pair counted above the landing and below what the run answers",
-    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
-    baselined: [ORDER_LOOP],
-    atHead: LINE_SCOPED,
-    recorded: 3,
-    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "baselined-under-counted", recorded: 3, answered: 5 }],
-  },
-  {
-    case: "a baselined pair counted above what the run answers",
-    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
-    baselined: [ORDER_LOOP],
-    atHead: LINE_SCOPED,
-    recorded: 7,
-    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 7, answered: 5 }],
-  },
-  {
-    case: "a baselined pair still counted at the landing while the run answers fewer",
-    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
-    baselined: [ORDER_LOOP],
-    atHead: LINE_SCOPED,
-    recorded: 2,
-    answered: [ORDER_LOOP],
-    issues: [],
-  },
-  {
-    case: "a file-wide directive at both",
-    landing: [{ ...ORDER_LOOP, landing: "file-wide" }],
+it("compares a pair landing counted at 2 with a baselined pair counted at what the run answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 5 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    exceptions: [{ ...orderLoop, ...LINE_SCOPED }],
+    landing: [{ ...orderLoop, landing: "file-wide" }],
+    baselined: [orderLoop],
+    totals: [],
+    answered: createFindingCounts({
+      findings: [orderLoop, orderLoop, orderLoop, orderLoop, orderLoop],
+    }),
+  });
+
+  expect(compared.issues).toEqual([]);
+});
+
+it("compares a pair landing counted at 2 with a baselined pair still counted at the landing while the run answers more", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 2 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    exceptions: [{ ...orderLoop, ...LINE_SCOPED }],
+    landing: [{ ...orderLoop, landing: "file-wide" }],
+    baselined: [orderLoop],
+    totals: [],
+    answered: createFindingCounts({
+      findings: [orderLoop, orderLoop, orderLoop, orderLoop, orderLoop],
+    }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "baselined-under-counted", recorded: 2, answered: 5 },
+  ]);
+});
+
+it("compares a pair landing counted at 2 with a baselined pair counted above the landing and below what the run answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 3 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    exceptions: [{ ...orderLoop, ...LINE_SCOPED }],
+    landing: [{ ...orderLoop, landing: "file-wide" }],
+    baselined: [orderLoop],
+    totals: [],
+    answered: createFindingCounts({
+      findings: [orderLoop, orderLoop, orderLoop, orderLoop, orderLoop],
+    }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "baselined-under-counted", recorded: 3, answered: 5 },
+  ]);
+});
+
+it("compares a pair landing counted at 2 with a baselined pair counted above what the run answers", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 7 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    exceptions: [{ ...orderLoop, ...LINE_SCOPED }],
+    landing: [{ ...orderLoop, landing: "file-wide" }],
+    baselined: [orderLoop],
+    totals: [],
+    answered: createFindingCounts({
+      findings: [orderLoop, orderLoop, orderLoop, orderLoop, orderLoop],
+    }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "head-record-changed", recorded: 7, answered: 5 },
+  ]);
+});
+
+it("compares a pair landing counted at 2 with a baselined pair still counted at the landing while the run answers fewer", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 2 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    exceptions: [{ ...orderLoop, ...LINE_SCOPED }],
+    landing: [{ ...orderLoop, landing: "file-wide" }],
+    baselined: [orderLoop],
+    totals: [],
+    answered: createFindingCounts({ findings: [orderLoop] }),
+  });
+
+  expect(compared.issues).toEqual([]);
+});
+
+it("compares a pair landing counted at 2 with a file-wide directive at both", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 5 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    exceptions: [{ ...orderLoop, ...FILE_WIDE }],
+    landing: [{ ...orderLoop, landing: "file-wide" }],
     baselined: [],
-    atHead: FILE_WIDE,
-    recorded: 5,
-    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "file-wide-directive", landing: "file-wide" }],
-  },
-  {
-    case: "a file-wide directive the change added",
+    totals: [],
+    answered: createFindingCounts({
+      findings: [orderLoop, orderLoop, orderLoop, orderLoop, orderLoop],
+    }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "file-wide-directive", landing: "file-wide" },
+  ]);
+});
+
+it("compares a pair landing counted at 2 with a file-wide directive the change added", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 5 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    exceptions: [{ ...orderLoop, ...FILE_WIDE }],
     landing: [],
     baselined: [],
-    atHead: FILE_WIDE,
-    recorded: 5,
-    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "file-wide-directive", landing: "not-file-wide" }],
-  },
-  {
-    case: "a file-wide directive over a landing text that could not be read",
-    landing: [{ ...ORDER_LOOP, landing: "unread" }],
+    totals: [],
+    answered: createFindingCounts({
+      findings: [orderLoop, orderLoop, orderLoop, orderLoop, orderLoop],
+    }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "file-wide-directive", landing: "not-file-wide" },
+  ]);
+});
+
+it("compares a pair landing counted at 2 with a file-wide directive over a landing text that could not be read", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 5 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    exceptions: [{ ...orderLoop, ...FILE_WIDE }],
+    landing: [{ ...orderLoop, landing: "unread" }],
     baselined: [],
-    atHead: FILE_WIDE,
-    recorded: 5,
-    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "file-wide-directive", landing: "unread" }],
-  },
-  {
-    case: "no file-wide directive at landing",
+    totals: [],
+    answered: createFindingCounts({
+      findings: [orderLoop, orderLoop, orderLoop, orderLoop, orderLoop],
+    }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "file-wide-directive", landing: "unread" },
+  ]);
+});
+
+it("compares a pair landing counted at 2 with no file-wide directive at landing", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 5 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    exceptions: [{ ...orderLoop, ...LINE_SCOPED }],
     landing: [],
     baselined: [],
-    atHead: LINE_SCOPED,
-    recorded: 5,
-    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "head-record-changed", recorded: 5, answered: 5 }],
-  },
-  {
-    case: "a landing text that could not be read",
-    landing: [{ ...ORDER_LOOP, landing: "unread" }],
+    totals: [],
+    answered: createFindingCounts({
+      findings: [orderLoop, orderLoop, orderLoop, orderLoop, orderLoop],
+    }),
+  });
+
+  expect(compared.issues).toEqual([
+    { ...ORDER_LOOP, kind: "head-record-changed", recorded: 5, answered: 5 },
+  ]);
+});
+
+it("compares a pair landing counted at 2 with a landing text that could not be read", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const orderLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: order };
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const records = createHeadCountRecords({ ledger, file: order, landing: 2, head: 5 });
+
+  const compared = compareDebt({
+    ...measuredInput,
+    ...records,
+    exceptions: [{ ...orderLoop, ...LINE_SCOPED }],
+    landing: [{ ...orderLoop, landing: "unread" }],
     baselined: [],
-    atHead: LINE_SCOPED,
-    recorded: 5,
-    answered: [ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP, ORDER_LOOP],
-    issues: [{ ...ORDER_LOOP, kind: "suppressed" }],
-  },
-] as const)(
-  "compares a pair landing counted at 2 with $case",
-  ({ landing, baselined, atHead, recorded, answered, issues }) => {
-    const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-    assert(landingRevisionCommit.outcome === "ok");
-    const ledger = createRepoPath(LEDGER);
-    assert(ledger.outcome === "ok");
-    const measuredInput = createMeasuredInput({
-      landing: landingRevisionCommit.value,
-      order: ORDER_LOOP.file,
-      receipt: RECEIPT_LOOP.file,
-      ledger: ledger.value,
-    });
-    const atLanding = {
-      place: { file: ledger.value, index: 0 },
-      record: { ...UNCOUNTED_DEBT, file: ORDER_LOOP.file, findings: 2 },
-    };
+    totals: [],
+    answered: createFindingCounts({
+      findings: [orderLoop, orderLoop, orderLoop, orderLoop, orderLoop],
+    }),
+  });
 
-    const compared = compareDebt({
-      ...measuredInput,
-      base: { measured: "yes", placements: [atLanding] },
-      records: [{ ...atLanding, record: { ...atLanding.record, findings: recorded } }],
-      exceptions: [atHead],
-      landing,
-      baselined,
-      totals: [],
-      answered: createFindingCounts({ findings: answered }),
-    });
-
-    expect(compared.issues).toEqual(issues);
-  },
-);
+  expect(compared.issues).toEqual([{ ...ORDER_LOOP, kind: "suppressed" }]);
+});
 
 it("fails a changed count on an untouched file whose inline exception reaches its end, naming its landing as not file-wide", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");
-  const ledger = createRepoPath(LEDGER);
-  assert(ledger.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const receiptLoop: CheckMeasurement = { check: LOOP_STATEMENT, file: receipt };
   const measuredInput = createMeasuredInput({
     landing: landingRevisionCommit.value,
-    order: ORDER_LOOP.file,
-    receipt: RECEIPT_LOOP.file,
-    ledger: ledger.value,
+    order,
+    receipt,
+    ledger,
   });
-  const atLanding = {
-    place: { file: ledger.value, index: 0 },
-    record: { ...UNCOUNTED_DEBT, file: RECEIPT_LOOP.file, findings: 2 },
-  };
+  const records = createHeadCountRecords({ ledger, file: receipt, landing: 2, head: 3 });
 
   const compared = compareDebt({
     ...measuredInput,
-    base: { measured: "yes", placements: [atLanding] },
-    records: [{ ...atLanding, record: { ...atLanding.record, findings: 3 } }],
-    exceptions: [{ ...FILE_WIDE, file: RECEIPT_LOOP.file }],
+    ...records,
+    exceptions: [{ ...receiptLoop, ...FILE_WIDE }],
     findings: [],
     totals: [],
-    answered: createFindingCounts({ findings: [RECEIPT_LOOP, RECEIPT_LOOP, RECEIPT_LOOP] }),
+    answered: createFindingCounts({ findings: [receiptLoop, receiptLoop, receiptLoop] }),
   });
 
   expect(compared.issues).toEqual([
