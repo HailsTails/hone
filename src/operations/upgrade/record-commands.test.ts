@@ -20,6 +20,7 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
@@ -208,22 +209,22 @@ const createLoopSettings = (edition: Edition): NamedSettingsReading => ({
   },
 });
 
-const LOOP_RUN: NamedEngineRun = {
+const createLoopRun = (loopFile: RepoPath): NamedEngineRun => ({
   ...CURRENT_ESLINT_RUN,
   mechanism: "walker",
   projection: "none",
   hits: [
     {
       check: LOOP_ADDRESS,
-      file: repoPathOf("src/loop.ts"),
+      file: loopFile,
       ruleSet: TOOL_RULE_SET,
       anchor: { line: 1, column: 0 },
       snippet: "for",
     },
   ],
-  coverage: { kind: "scoped", candidateFiles: [repoPathOf("src/loop.ts")], inapplicable: [] },
-  measured: [{ check: LOOP_ADDRESS, file: repoPathOf("src/loop.ts") }],
-};
+  coverage: { kind: "scoped", candidateFiles: [loopFile], inapplicable: [] },
+  measured: [{ check: LOOP_ADDRESS, file: loopFile }],
+});
 
 const NO_RECORDS: RecordsReading = {
   records: [],
@@ -690,7 +691,7 @@ describe("createRecordCommands", () => {
     assert(loopFile.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const holding = createHoldingStages({ records: [], run: LOOP_RUN });
+    const holding = createHoldingStages({ records: [], run: createLoopRun(loopFile.value) });
     const stages: VersionTwoStages = {
       ...holding,
       catalogue: () => ({ outcome: "ok", value: LOOP_CATALOGUE }),

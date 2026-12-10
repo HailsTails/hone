@@ -267,11 +267,11 @@ describe("the authorised location a person's arguments write", () => {
   it("hands the editor the arguments as one entry for the symptom's authorised-locations file", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
-
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
+
     createAuthorising({
       recordsFolder: recordsFolder.value,
       request: REQUEST,
@@ -280,6 +280,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
+
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
       additions: [{ file: RECORDS_FILE, entry: WEBHOOK_ENTRY }],
@@ -289,11 +290,11 @@ describe("the authorised location a person's arguments write", () => {
   it("files a record that names one check under its symptom, and keeps the check in the record", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
-
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
+
     createAuthorising({
       recordsFolder: recordsFolder.value,
       request: {
@@ -305,6 +306,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
+
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
       additions: [
@@ -319,7 +321,6 @@ describe("the authorised location a person's arguments write", () => {
   it("hands the editor the outside party a symptom that binds one is authorised for", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
-
     const outsideImport: Symptom = {
       ...CLAIMED_TYPE,
       name: "outside-import-past-a-boundary",
@@ -336,6 +337,7 @@ describe("the authorised location a person's arguments write", () => {
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
+
     createAuthorising({
       recordsFolder: recordsFolder.value,
       request: {
@@ -351,6 +353,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
+
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
       additions: [
@@ -527,11 +530,11 @@ describe("the authorised location a person's arguments write", () => {
   it("files a team's record in its rule set's authorised-locations folder, its address kept bare in the entry", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
-
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
+
     createAuthorising({
       recordsFolder: recordsFolder.value,
       request: {
@@ -543,6 +546,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
+
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
       additions: [
@@ -554,12 +558,12 @@ describe("the authorised location a person's arguments write", () => {
   it("adds to the records the file already holds, reading the other files beside the file it rewrote", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
-
     const recordsReader = readerRefusing([]);
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [BOTH_DOCUMENT] },
       place: OTHER_PLACE,
     });
+
     const authorised = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: { ...REQUEST, file: OTHER_FILE },
@@ -568,6 +572,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsReader,
       recordsEditor,
     });
+
     expect(authorised).toEqual({
       outcome: "ok",
       value: { judged: "accepted", edit: { write: [BOTH_DOCUMENT], remove: [] } },
