@@ -59,6 +59,7 @@ export type VersionTwoRun = {
   readonly output: VersionTwoReportOutput;
   readonly runs: readonly NamedGovernedRun[];
   readonly moved: readonly RecordRepointing[];
+  readonly records: RecordsReading["records"];
   readonly request: BaseRequest;
   readonly base: ResolvedBase;
 };
@@ -362,6 +363,7 @@ export const runVersionTwo = async (request: {
       changed,
       runs,
       moved,
+      records: followed.records,
       output: request.plan.reportOutput,
       request: measured.value.request,
       base,

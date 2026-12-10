@@ -818,6 +818,48 @@ describe("runVersionTwo", () => {
     });
   });
 
+  it("hands on the records it read at the paths git moved them to, so a command after it reads them no more", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const debtAtBase = {
+      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: { reaches: "whole-symptom" },
+        file: repoPathOf("src/basket.ts"),
+        holding: { held: "stated" },
+      },
+    } as const;
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...RECORDS,
+          records: [debtAtBase],
+          base: { measured: "yes", placements: [debtAtBase] },
+        },
+      }),
+      renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
+        measured: "yes",
+        renamed: new Map([[FILE_A, { basePath: repoPathOf("src/basket.ts"), content: "edited" }]]),
+      }),
+      baseCommit: baseCommit.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    assert(run.outcome === "ok", "the run completes");
+    expect(run.value.records).toEqual([
+      { place: debtAtBase.place, record: { ...debtAtBase.record, file: FILE_A } },
+    ]);
+  });
+
   it("asks the settings and the records with the catalogue, and the engines with everything read", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
