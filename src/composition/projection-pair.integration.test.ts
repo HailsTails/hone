@@ -7,10 +7,12 @@ import type { RecordsReader } from "../application/ports/records/records-reader.
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { ExceptionRecord } from "../domain/records/discipline-exceptions/exception-record.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import type { AnsweredFile } from "../domain/runner/checks-run-report.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createVersionOneProjectionPort } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
 import {
@@ -18,7 +20,10 @@ import {
   createChecksProjectionText,
 } from "../infrastructure/engines/eslint/runner/projection/checks-projection.ts";
 import { projectedNamedChecksOf } from "../infrastructure/engines/eslint/runner/projection/projected-checks.ts";
-import { createEslintProjectionFiles } from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
+import {
+  createEslintProjectionFiles,
+  type EslintProjectionFiles,
+} from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.ts";
 import { defaultEslintToolchainPeers } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
@@ -47,6 +52,9 @@ const VERSION_ONE_PLATFORM = {
   path,
   moduleExtension: ".ts",
 } as const;
+
+const createVersionOneProjection = (files: Pick<EslintProjectionFiles, "versionOne">) =>
+  createVersionOneProjectionPort({ ...VERSION_ONE_PLATFORM, projectionFile: files.versionOne });
 
 const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),
@@ -135,45 +143,41 @@ const WIDE = repoPathOf("src/wide.ts");
 
 const SKIPPING = repoPathOf("src/skipping.test.ts");
 
-const VERSION_ONE_RECORDS: readonly ExceptionRecord[] = [
+const VERSION_ONE_CLAUSES = [
+  "CD-2#non-null-assertions",
+  "CD-44#parameter-reassignment",
+  "CD-40#parameter-count",
+  "CD-27#skipped-tests",
+] as const;
+
+const createVersionOneRecords = (addresses: {
+  readonly nonNullAssertions: ClauseAddress;
+  readonly parameterReassignment: ClauseAddress;
+  readonly parameterCount: ClauseAddress;
+  readonly skippedTests: ClauseAddress;
+}): readonly ExceptionRecord[] => [
   {
     kind: "file-carve-out",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-2"),
-      clause: clauseIdOf("non-null-assertions"),
-    },
+    clause: addresses.nonNullAssertions,
     mechanism: ESLINT,
     file: LEGACY,
   },
   {
     kind: "authorised-location",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-44"),
-      clause: clauseIdOf("parameter-reassignment"),
-    },
+    clause: addresses.parameterReassignment,
     mechanism: ESLINT,
     file: LEGACY,
     reason: "a reducer rebinds its accumulator",
   },
   {
     kind: "file-carve-out",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-40"),
-      clause: clauseIdOf("parameter-count"),
-    },
+    clause: addresses.parameterCount,
     mechanism: ESLINT,
     file: WIDE,
   },
   {
     kind: "file-carve-out",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-27"),
-      clause: clauseIdOf("skipped-tests"),
-    },
+    clause: addresses.skippedTests,
     mechanism: ESLINT,
     file: SKIPPING,
   },
@@ -534,27 +538,35 @@ describe.each(ESLINT_LINES)(
     it.each(PROBED_FILES)(
       "version 1 enables the pair's rules and options on $file",
       async (expected) => {
+        const addresses = everyOk({ entries: VERSION_ONE_CLAUSES, resolve: createClauseAddress });
+        assert(addresses.outcome === "ok");
+        const [nonNullAssertions, parameterReassignment, parameterCount, skippedTests] =
+          addresses.value;
+        const records = createVersionOneRecords({
+          nonNullAssertions,
+          parameterReassignment,
+          parameterCount,
+          skippedTests,
+        });
         const scratch = absolutePathSchema.parse(`${versionOne}/${expected.scratch}`);
         expect([
           directoryTree.remove({ path: scratch }),
           directory.create({ path: scratch }),
         ]).toEqual([DONE, DONE]);
+        const selectionFile = createRepoPath("disciplines.json");
+        assert(selectionFile.outcome === "ok");
         const selection = createDiskSelectionRepository({
           repoRoot: BEFORE_ROOT,
           installRoot: INSTALL_ROOT,
           moduleExtension: ".ts",
           fileText,
           path,
-          selectionFile: repoPathOf("disciplines.json"),
+          selectionFile: selectionFile.value,
         }).read();
         assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
         const projectionFiles = createEslintProjectionFiles();
         assert(projectionFiles.outcome === "ok");
-        const versionOneProjection = createVersionOneProjectionPort({
-          ...VERSION_ONE_PLATFORM,
-          projectionFile: projectionFiles.value.versionOne,
-        });
-        const projection = await versionOneProjection.prepare({
+        const projection = await createVersionOneProjection(projectionFiles.value).prepare({
           repoRoot: scratch,
           installRoot: INSTALL_ROOT,
           declaredConfigRoots: [],
@@ -569,7 +581,7 @@ describe.each(ESLINT_LINES)(
             selection.value.bindings[6].clause,
             selection.value.bindings[7].clause,
           ],
-          records: VERSION_ONE_RECORDS,
+          records,
         });
         assert(projection.outcome === "ok", "the pair's version 1 projection is written");
         const { ESLint } = await modules.eslint();

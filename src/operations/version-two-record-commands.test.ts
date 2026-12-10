@@ -27,8 +27,8 @@ import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
+import { createRuleSetName } from "../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../domain/rule-set/edition-types.ts";
-import { ruleSetNameOf } from "../domain/rule-set/rule-set-name-of.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
 import type { CheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
@@ -962,7 +962,9 @@ describe("versionTwoAuthoriseOf", () => {
   it("reads the records against the catalogue with the team's symptoms, without reading the run's records", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const acme = { name: ruleSetNameOf("acme") };
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
     const teamSymptom: Symptom = {
       ruleSet: acme,
       name: "team-cast",

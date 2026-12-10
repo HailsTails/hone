@@ -5,7 +5,7 @@ import type { DirectoryPort } from "../application/ports/file-system/directory-p
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
-import { ruleSetNameOf } from "../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../domain/rule-set/create-rule-set-name.ts";
 import type { DeclaredRuleSet } from "../domain/settings/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { runItemFactsUpgrade } from "./item-facts-upgrade.ts";
@@ -22,14 +22,18 @@ describe("runItemFactsUpgrade", () => {
     assert(installRoot.outcome === "ok");
     const uiFolder = createRepoPath("packages/ui");
     assert(uiFolder.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const ui = createRuleSetName("ui");
+    assert(ui.outcome === "ok");
     const located: RepositoryLocated = {
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
     };
     const ruleSets: readonly DeclaredRuleSet[] = [
-      { name: ruleSetNameOf("acme"), location: { location: "repo-root" } },
+      { name: acme.value, location: { location: "repo-root" } },
       {
-        name: ruleSetNameOf("ui"),
+        name: ui.value,
         location: { location: "folder", path: uiFolder.value },
       },
     ];
@@ -103,6 +107,8 @@ describe("runItemFactsUpgrade", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(repoRoot.outcome === "ok");
     assert(installRoot.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const directory: DirectoryPort = {
       list: vi
         .fn<DirectoryPort["list"]>()
@@ -122,7 +128,7 @@ describe("runItemFactsUpgrade", () => {
     const upgraded = runItemFactsUpgrade({
       ports: { fileText, directory, path: PATH },
       located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
-      ruleSets: [{ name: ruleSetNameOf("acme"), location: { location: "repo-root" } }],
+      ruleSets: [{ name: acme.value, location: { location: "repo-root" } }],
     });
 
     expect(upgraded).toStrictEqual({

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { CommandRequest } from "../application/ports/command-request.ts";
@@ -31,11 +31,12 @@ import type {
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import type { ProjectedFile } from "../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { VERSION_TWO_PROJECT } from "./commands.ts";
 import { commandOf } from "./composed-command.ts";
@@ -265,55 +266,38 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const CLOCK_SOURCES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-17"),
-  clause: clauseIdOf("clock-sources"),
-};
-
-const TEST_BODY_LOGIC = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const CAST_EXPRESSIONS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-2"),
-  clause: clauseIdOf("cast-expressions"),
-};
-
-const CLOCK_CHECK: Check = {
+const CLOCK_CHECK = {
   name: "clock-sources",
   symptom: DATE_USED_DIRECTLY,
   page: "date-used-directly/clock-sources.md",
-  clause: CLOCK_SOURCES,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const TEST_BODY_CHECK: Check = {
+const TEST_BODY_CHECK = {
   name: "test-body",
   symptom: BRANCH_IN_A_TEST,
   page: "branch-in-a-test/test-body.md",
-  clause: TEST_BODY_LOGIC,
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const CAST_CHECK: Check = {
+const CAST_CHECK = {
   name: "cast-expressions",
   symptom: CLAIMED_TYPE,
   page: "claimed-type/cast-expressions.md",
-  clause: CAST_EXPRESSIONS,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const REPORT_CATALOGUE: SymptomCatalogue = {
+const createReportCatalogue = (addresses: {
+  readonly clockSources: ClauseAddress;
+  readonly testBodyLogic: ClauseAddress;
+  readonly castExpressions: ClauseAddress;
+}): SymptomCatalogue => ({
   principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
   rules: [
     PORTS_DECLARED_INSIDE,
@@ -327,19 +311,23 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
   clauses: [
-    { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY } },
+    { clause: addresses.clockSources, sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY } },
     {
-      clause: TEST_BODY_LOGIC,
+      clause: addresses.testBodyLogic,
       sight: {
         kind: "symptom-by-form",
         forms: [{ form: "branching-with-if", symptom: BRANCH_IN_A_TEST }],
       },
     },
-    { clause: CAST_EXPRESSIONS, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
+    { clause: addresses.castExpressions, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
   ],
-  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
+  checks: [
+    { ...CLOCK_CHECK, clause: addresses.clockSources },
+    { ...TEST_BODY_CHECK, clause: addresses.testBodyLogic },
+    { ...CAST_CHECK, clause: addresses.castExpressions },
+  ],
   namedBans: [{ outsideDependency: "lodash" }],
-};
+});
 
 const FILE: ProjectedFile = {
   kind: "write",
@@ -372,11 +360,12 @@ const RECORDS: RecordsReading = {
 };
 
 const createProjectingStages = (request: {
+  readonly catalogue: SymptomCatalogue;
   readonly projected: Awaited<ReturnType<VersionTwoStages["projections"]>>;
 }): VersionTwoStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
-    .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
+    .mockReturnValue({ outcome: "ok", value: request.catalogue }),
   settings: vi
     .fn<VersionTwoStages["settings"]>()
     .mockReturnValue({ outcome: "ok", value: SETTINGS }),
@@ -485,19 +474,35 @@ const runCommand = async ({
   };
 };
 
-const stagesOverProjecting = (request: {
+const createProjectingStagesOver = (request: {
+  readonly catalogue: SymptomCatalogue;
   readonly projected: Awaited<ReturnType<VersionTwoStages["projections"]>>;
 }) => vi.fn<StagesOver>().mockReturnValue(createProjectingStages(request));
 
+const REPORT_CLAUSES = [
+  "CD-17#clock-sources",
+  "CD-27#test-body-logic",
+  "CD-2#cast-expressions",
+] as const;
+
 describe("versionTwoProjectCommandOf", () => {
   it("writes each file the engines project into the repository, prints it as written, and exits 0", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const fileText = fileTextAbsent();
+
     const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText,
-      stagesOver: stagesOverProjecting({ projected: { outcome: "ok", value: [FILE] } }),
+      stagesOver: createProjectingStagesOver({
+        catalogue,
+        projected: { outcome: "ok", value: [FILE] },
+      }),
     });
+
     expect({ ran, written: vi.mocked(fileText.write).mock.calls }).toEqual({
       ran: { writes: [[{ text: "hone.eslint.mjs written\n" }]], exits: [[{ code: 0 }]] },
       written: [[{ path: "/repo/hone.eslint.mjs", text: "export default [];\n" }]],
@@ -505,15 +510,21 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("removes a projection returned by the engine and reports the removal", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
+
     const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText: fileTextAbsent(),
       fileRemoval: { remove },
-      stagesOver: stagesOverProjecting({
+      stagesOver: createProjectingStagesOver({
+        catalogue,
         projected: {
           outcome: "ok",
           value: [{ kind: "remove", file: repoPathOf("hone.eslint.ts") }],
@@ -528,13 +539,22 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints a file already holding the projected text as unchanged, and writes nothing", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const fileText = fileTextHolding({ current: "export default [];\n" });
+
     const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText,
-      stagesOver: stagesOverProjecting({ projected: { outcome: "ok", value: [FILE] } }),
+      stagesOver: createProjectingStagesOver({
+        catalogue,
+        projected: { outcome: "ok", value: [FILE] },
+      }),
     });
+
     expect({ ran, written: vi.mocked(fileText.write).mock.calls }).toEqual({
       ran: { writes: [[{ text: "hone.eslint.mjs unchanged\n" }]], exits: [[{ code: 0 }]] },
       written: [],
@@ -542,6 +562,10 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints the file-unwritable line and exits 2 when a file cannot be written", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const fileText: FileTextPort = {
       ...fileTextAbsent(),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({
@@ -549,12 +573,17 @@ describe("versionTwoProjectCommandOf", () => {
         error: { kind: "unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
       }),
     };
+
     const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText,
-      stagesOver: stagesOverProjecting({ projected: { outcome: "ok", value: [FILE] } }),
+      stagesOver: createProjectingStagesOver({
+        catalogue,
+        projected: { outcome: "ok", value: [FILE] },
+      }),
     });
+
     expect(ran).toEqual({
       writes: [[{ text: "load failure: file-unwritable /repo/hone.eslint.mjs ENOSPC\n" }]],
       exits: [[{ code: 2 }]],
@@ -562,17 +591,33 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints nothing and exits 0 when no engine has a file to project", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+
     const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText: fileTextAbsent(),
-      stagesOver: stagesOverProjecting({ projected: { outcome: "ok", value: [] } }),
+      stagesOver: createProjectingStagesOver({
+        catalogue,
+        projected: { outcome: "ok", value: [] },
+      }),
     });
+
     expect(ran).toEqual({ writes: [[{ text: "" }]], exits: [[{ code: 0 }]] });
   });
 
   it("builds the stages over the repository and the install the command runs from, with no base revision", async () => {
-    const stagesOver = stagesOverProjecting({ projected: { outcome: "ok", value: [] } });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const stagesOver = createProjectingStagesOver({
+      catalogue,
+      projected: { outcome: "ok", value: [] },
+    });
 
     await runCommand({
       moduleUrl: ENTRY_URL,
@@ -594,7 +639,11 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("asks git to resolve no commit when the settings name a target", async () => {
-    const stages = createProjectingStages({ projected: { outcome: "ok", value: [] } });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const stages = createProjectingStages({ catalogue, projected: { outcome: "ok", value: [] } });
     const readCommit = vi.fn<GitCommitPort["readCommit"]>();
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
 
@@ -632,6 +681,10 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints the failure of the engine's runner and exits 2", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const failed: RunLoadFailure = {
       context: "engines",
       failure: {
@@ -640,12 +693,17 @@ describe("versionTwoProjectCommandOf", () => {
         failure: { kind: "tool-failed", detail: "disk full" },
       },
     };
+
     const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo", "/repo"],
       fileText: fileTextAbsent(),
-      stagesOver: stagesOverProjecting({ projected: { outcome: "failed", error: failed } }),
+      stagesOver: createProjectingStagesOver({
+        catalogue,
+        projected: { outcome: "failed", error: failed },
+      }),
     });
+
     expect(ran).toEqual({
       writes: [[{ text: "load failure: engine-failed eslint tool-failed disk full\n" }]],
       exits: [[{ code: 2 }]],
@@ -653,13 +711,22 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints the install-root-unresolvable line as it is, and exits 2, building no stages, when the command was not started from a file", async () => {
-    const stagesOver = stagesOverProjecting({ projected: { outcome: "ok", value: [] } });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const stagesOver = createProjectingStagesOver({
+      catalogue,
+      projected: { outcome: "ok", value: [] },
+    });
+
     const ran = await runCommand({
       moduleUrl: "https://example.com/tool-command.js",
       arguments: ["--repo", "/repo"],
       fileText: fileTextAbsent(),
       stagesOver,
     });
+
     expect(ran).toEqual({
       writes: [
         [
@@ -674,13 +741,22 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
-    const stagesOver = stagesOverProjecting({ projected: { outcome: "ok", value: [] } });
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const stagesOver = createProjectingStagesOver({
+      catalogue,
+      projected: { outcome: "ok", value: [] },
+    });
+
     const ran = await runCommand({
       moduleUrl: ENTRY_URL,
       arguments: ["--repo"],
       fileText: fileTextAbsent(),
       stagesOver,
     });
+
     expect(ran).toEqual({
       writes: [
         [{ text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n" }],
