@@ -11,6 +11,7 @@ import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../../src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { createEslintProjectionFiles } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
@@ -224,8 +225,11 @@ describe.each([
               peers: { location: DEVELOPMENT_PEERS.location, modules },
             }),
             projectedKinds: ESLINT_PROJECTED_KINDS,
-            runnerOf: (toolchain) =>
-              createEslintRunner({
+            runnerOf: (toolchain) => {
+              const projectionFiles = createEslintProjectionFiles();
+              assert(projectionFiles.outcome === "ok");
+              return createEslintRunner({
+                projectionFile: projectionFiles.value.versionOne,
                 fileText: createDefaultFileTextPort({}),
                 fileRemoval: createDefaultFileRemovalPort({}),
                 modules: createDefaultModuleLoaderPort({}),
@@ -238,7 +242,8 @@ describe.each([
                   }),
                 }),
                 moduleExtension: ".ts",
-              }),
+              });
+            },
           }),
         );
 

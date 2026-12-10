@@ -8,6 +8,7 @@ import { absolutePathSchema } from "../infrastructure/content-files/absolute-pat
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
 import { createChecksRunner } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { createEslintProjectionFiles } from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
@@ -131,21 +132,27 @@ describe.each(ESLINT_MAJORS)(
               peers: { location: DEVELOPMENT_PEERS.location, modules },
             }),
             projectedKinds: ESLINT_PROJECTED_KINDS,
-            runnerOf: (toolchain) =>
-              createChecksRunner({
-                fileText: createDefaultFileTextPort({}),
-                fileRemoval: createDefaultFileRemovalPort({}),
-                modules: createDefaultModuleLoaderPort({}),
-                path,
-                eslint: createEslintPort({
-                  toolchain,
-                  reusedRuleSources: createReusedRuleSourcesPort({
-                    location: DEVELOPMENT_PEERS.location,
-                    modules,
+            runnerOf: (toolchain) => {
+              const projectionFiles = createEslintProjectionFiles();
+              assert(projectionFiles.outcome === "ok");
+              return createChecksRunner({
+                platform: {
+                  fileText: createDefaultFileTextPort({}),
+                  fileRemoval: createDefaultFileRemovalPort({}),
+                  modules: createDefaultModuleLoaderPort({}),
+                  path,
+                  eslint: createEslintPort({
+                    toolchain,
+                    reusedRuleSources: createReusedRuleSourcesPort({
+                      location: DEVELOPMENT_PEERS.location,
+                      modules,
+                    }),
                   }),
-                }),
-                moduleExtension: ".ts",
-              }),
+                  moduleExtension: ".ts",
+                },
+                projectionFiles: projectionFiles.value,
+              });
+            },
           }),
         );
 

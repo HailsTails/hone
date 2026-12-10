@@ -13,7 +13,7 @@ import type { NamespaceRule } from "../pieces/namespace-sources.ts";
 import { enabledRuleEntry } from "../toolchain/eslint-instance.ts";
 import { PROJECTION_TYPE_TEXT } from "../toolchain/eslint-major-boundary.ts";
 import { createNamespacePluginText, type NamespacePluginText } from "./namespace-plugin-text.ts";
-import { type ChecksProjectionOutputs, createChecksProjectionOutputs } from "./projection-kinds.ts";
+import type { ChecksProjectionOutputs } from "./projection-kinds.ts";
 import { escapedGlobPath } from "./projection.ts";
 
 export type ProjectedCheck = {
@@ -90,18 +90,14 @@ const codeUnitOrder = (request: { readonly left: string; readonly right: string 
 };
 
 const createChecksBlock = (request: {
-  readonly kind: ProjectionKind;
+  readonly typedFiles: readonly string[];
   readonly checks: readonly ProjectedCheck[];
   readonly plugins: readonly PluginText[];
 }): string => {
   const entries = request.plugins.map(
     ({ namespace, text }) => `${quoted({ text: namespace })}: ${text.plugin}`,
   );
-  const typedFiles = mapChecksProjectionOutputsToTypedFiles({
-    outputs: createChecksProjectionOutputs({ kind: request.kind }),
-  })
-    .map((file) => quoted({ text: file }))
-    .join(LIST_SEPARATOR);
+  const typedFiles = request.typedFiles.map((file) => quoted({ text: file })).join(LIST_SEPARATOR);
   return `{ name: ${quoted({ text: CHECKS_BLOCK })}, files: [${quoted({ text: SOURCE_FILES })}], ignores: [${typedFiles}], plugins: { ${[CHECKS_PLUGIN_NAMESPACE, ...entries].join(LIST_SEPARATOR)} }, rules: ${rulesText({ rules: enabledRules(request) })} }`;
 };
 
@@ -183,6 +179,7 @@ const createExportedListText = (request: {
 
 export const createChecksModuleText = (request: {
   readonly kind: ProjectionKind;
+  readonly typedFiles: readonly string[];
   readonly pluginImport: string;
   readonly namespacePluginImport: string;
   readonly plugins?: readonly ProjectedPlugin[];
@@ -199,7 +196,11 @@ export const createChecksModuleText = (request: {
     }),
   }));
   const imports = plugins.flatMap(({ text }) => text.imports.map((line) => `${line}\n`));
-  const block = createChecksBlock({ kind: request.kind, checks: request.checks, plugins });
+  const block = createChecksBlock({
+    typedFiles: request.typedFiles,
+    checks: request.checks,
+    plugins,
+  });
   return `import ${CHECKS_PLUGIN_NAMESPACE} from ${quoted({ text: request.pluginImport })};\n${imports.join("")}${createExportedListText({ kind: request.kind, name: CHECKS_IMPORT_NAME, entries: [block] })}`;
 };
 
