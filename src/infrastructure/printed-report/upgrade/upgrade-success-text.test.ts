@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { StatedDebt } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -31,6 +32,13 @@ const LOOP_KEYWORD_LOOPS: Check = {
   forms: [],
   findingSpecifics: [],
 };
+
+const LOOPS_DEBT = {
+  kind: "debt",
+  symptom: LOOP_KEYWORD_LOOPS.symptom,
+  reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
+  holding: { held: "stated" },
+} satisfies Omit<StatedDebt, "file">;
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -316,15 +324,21 @@ describe("mapCarriedToUpgradeOutcome", () => {
     });
   });
 
-  it("lists the debt the record commands pruned, after the mentions, and counts each", () => {
+  it("lists the debt the record commands pruned and the counts they lowered, after the mentions, and counts each, then each file it projected", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const paths = everyOk({
-      entries: ["hone-records/debt/loop-keyword.json", "src/gone.ts", "package.json"] as const,
+      entries: [
+        "hone-records/debt/loop-keyword.json",
+        "src/gone.ts",
+        "src/a.ts",
+        "hone.eslint.mjs",
+        "package.json",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [debtRecords, srcGone, packageJson] = paths.value;
+    const [debtRecords, srcGone, srcA, honeProjection, packageJson] = paths.value;
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -340,70 +354,15 @@ describe("mapCarriedToUpgradeOutcome", () => {
           prunedDebt: [
             {
               place: { file: debtRecords, index: 1 },
-              debt: {
-                kind: "debt",
-                symptom: LOOP_KEYWORD_LOOPS.symptom,
-                reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
-                file: srcGone,
-                holding: { held: "stated" },
-              },
+              debt: { ...LOOPS_DEBT, file: srcGone },
               reason: "file-gone",
             },
           ],
           prunedRecords: [],
-          recountedDebt: [],
-          projected: [],
-        },
-        mentions: [{ file: packageJson, line: 4 }],
-        unread: [],
-      },
-    });
-
-    expect(outcome).toEqual({
-      code: 0,
-      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops removed src/gone.ts: stale, its file is no longer in the repository\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 1, debt recounted 0; this version's check passes\n",
-    });
-  });
-
-  it("lists the debt counts the record commands lowered and each file they projected, after the mentions", () => {
-    const repo = createAbsoluteRoot(REPO);
-    assert(repo.outcome === "ok");
-    const paths = everyOk({
-      entries: [
-        "hone-records/debt/loop-keyword.json",
-        "src/a.ts",
-        "hone.eslint.mjs",
-        "package.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [debtRecords, srcA, honeProjection, packageJson] = paths.value;
-
-    const outcome = mapCarriedToUpgradeOutcome({
-      repoRoot: repo.value,
-      path: PATH,
-      carried: {
-        written: [],
-        replaced: [],
-        removed: { files: [], folders: [] },
-        records: [],
-        commandsDone: {
-          removedCarried: [],
-          recordedDebt: [],
-          prunedDebt: [],
-          prunedRecords: [],
           recountedDebt: [
             {
               place: { file: debtRecords, index: 0 },
-              debt: {
-                kind: "debt",
-                symptom: LOOP_KEYWORD_LOOPS.symptom,
-                reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
-                file: srcA,
-                findings: 3,
-                holding: { held: "stated" },
-              },
+              debt: { ...LOOPS_DEBT, file: srcA, findings: 3 },
               findings: 2,
             },
           ],
@@ -416,7 +375,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops counted src/a.ts: 2 findings\nprojected hone.eslint.mjs\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 1; this version's check passes\n",
+      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops removed src/gone.ts: stale, its file is no longer in the repository\nloop-keyword#loops counted src/a.ts: 2 findings\nprojected hone.eslint.mjs\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 1, debt recounted 1; this version's check passes\n",
     });
   });
 

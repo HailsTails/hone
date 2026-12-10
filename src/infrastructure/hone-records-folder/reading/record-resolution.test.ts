@@ -705,6 +705,7 @@ describe("createRecord, authorised locations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, branchInATestFile] = paths.value;
+
     const resolved = createRecord({
       symptoms: [BRANCH_IN_A_TEST],
       checks: [TEST_BODY_CHECK],
@@ -754,6 +755,7 @@ describe("createRecord, authorised locations", () => {
       });
       assert(paths.outcome === "ok");
       const [recordsFolder, authorisedFile] = paths.value;
+
       const resolved = createRecord({
         symptoms: [CLAIMED_TYPE],
         checks: [],
@@ -781,6 +783,7 @@ describe("createRecord, authorised locations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
+
     const resolved = createRecord({
       symptoms: [CLAIMED_TYPE],
       checks: [],
