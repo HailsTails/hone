@@ -2,7 +2,10 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import { splitRecordsCommandOutcome } from "./record-command-outcomes.ts";
+import {
+  mapRecordCommandToOutcome,
+  splitRecordsCommandOutcome,
+} from "./record-command-outcomes.ts";
 
 describe("splitRecordsCommandOutcome", () => {
   it("prints each file written, then the file removed, and exits 0", () => {
@@ -75,6 +78,72 @@ describe("splitRecordsCommandOutcome", () => {
     expect(outcome).toEqual({
       code: 2,
       text: "load failure: records-unsplittable discipline-exceptions.json exceptions[1] names no discipline\n",
+    });
+  });
+});
+
+describe("mapRecordCommandToOutcome", () => {
+  it("prints the command's lines alone and exits 0 when it changed no record", () => {
+    const lines = ["base: ba5eba5e (branch point with origin/main)"];
+
+    const outcome = mapRecordCommandToOutcome({
+      lines,
+      projection: { step: "not-needed" },
+      projectCommand: "hone project --repo .",
+      upgradeCommand: undefined,
+    });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: "base: ba5eba5e (branch point with origin/main)\n",
+    });
+  });
+
+  it("prints the command's lines, then each projection file written or removed, leaving out the unchanged ones, and exits 0", () => {
+    const lines = ["claimed-type#cast-expressions recorded src/a.ts"];
+    const paths = everyOk({
+      entries: ["hone.eslint.mjs", "hone.eslint.checks.mjs", "packages/shop/hone.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, checks, slice] = paths.value;
+
+    const outcome = mapRecordCommandToOutcome({
+      lines,
+      projection: {
+        step: "projected",
+        writes: [
+          { path: projection, effect: "written" },
+          { path: checks, effect: "unchanged" },
+          { path: slice, effect: "removed" },
+        ],
+      },
+      projectCommand: "hone project --repo .",
+      upgradeCommand: undefined,
+    });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: "claimed-type#cast-expressions recorded src/a.ts\nhone.eslint.mjs written\npackages/shop/hone.eslint.mjs removed\n",
+    });
+  });
+
+  it("prints the command's lines, says the records are written but the projection is not, then the projection's failure, and exits with the failure's code", () => {
+    const lines = ["claimed-type#cast-expressions recorded src/a.ts"];
+
+    const outcome = mapRecordCommandToOutcome({
+      lines,
+      projection: {
+        step: "failed",
+        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      },
+      projectCommand: "hone project --repo .",
+      upgradeCommand: undefined,
+    });
+
+    expect(outcome).toEqual({
+      code: 2,
+      text: "claimed-type#cast-expressions recorded src/a.ts\nthe records above are written, but writing the projection failed: run hone project --repo . once the failure below is fixed\nload failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
     });
   });
 });

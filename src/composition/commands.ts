@@ -15,12 +15,17 @@ import type { RepositoryLocated } from "../application/ports/command/repository-
 import type { RecordsSplit } from "../application/ports/records/exception-repository.ts";
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
+import {
+  mapPruneOutcomeToRecordsChange,
+  mapRecordedDebtToRecordsChange,
+} from "../domain/records/debt/records-change.ts";
 import type { RecountedDebt, UnraisedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
 import { ownedNameText } from "../domain/rule-set/rule-set-identity.ts";
+import type { ProjectionStep } from "../domain/runner/projection-step.ts";
 import type { ProjectionWrite } from "../domain/runner/runner-result-types.ts";
 import {
   SETTINGS_FILE_NAME,
@@ -37,13 +42,17 @@ import {
 import {
   createRemedyLocation,
   createRepositoryCommand,
+  createUpgradeRemedy,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import {
   type CommandOutcome,
   projectCommandOutcome,
 } from "../infrastructure/command-line/outcomes/command-outcome.ts";
-import { splitRecordsCommandOutcome } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
+import {
+  mapRecordCommandToOutcome,
+  splitRecordsCommandOutcome,
+} from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
 import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
@@ -53,7 +62,6 @@ import {
   mapAuthoriseOutcomeToLines,
   debtOutcomeLine,
   movedRecordLine,
-  projectNextLine,
   prunedDebtLine,
   prunedRecordLine,
   mapIncreasedToRecordDebtLine,
@@ -61,6 +69,7 @@ import {
   mapUnraisedToLine,
 } from "../infrastructure/printed-report/records/record-command-lines.ts";
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
+import { projectAfterRecords } from "../operations/project/project-after-records.ts";
 import { versionTwoProjectedOf } from "../operations/project/version-two-project-command.ts";
 import {
   type PrunedDebtRun,
@@ -101,9 +110,25 @@ type RecordedDebt = {
   readonly recounted: readonly RecountedDebt[];
   readonly unraised: readonly UnraisedDebt[];
   readonly increased: readonly IncreasedTotal[];
-  readonly projectCommand: string | undefined;
+  readonly projectCommand: string;
+  readonly projection: ProjectionStep;
   readonly base: ResolvedBase;
 };
+
+type PrunedAndProjected = PrunedDebtRun & {
+  readonly projectCommand: string;
+  readonly projection: ProjectionStep;
+};
+
+const mapCommandToUpgradeRemedy = (request: {
+  readonly command: ToolInvocation;
+  readonly ports: Pick<ToolPorts, "path">;
+}): string | undefined =>
+  createUpgradeRemedy({
+    path: request.ports.path,
+    invocation: request.command.remedyInvocation,
+    arguments: request.command.process.arguments,
+  });
 
 const linesOutcome = (request: { readonly lines: readonly string[] }): CommandOutcome => ({
   code: 0,
@@ -287,19 +312,28 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
       }),
       subcommand: "project",
     });
+    const input = createRecordInput({
+      ports,
+      command,
+      located: located.value,
+      options: parsed,
+    });
     const recorded = await runVersionTwoRecordDebt({
-      ...createRecordInput({
-        ports,
-        command,
-        located: located.value,
-        options: parsed,
-      }),
+      ...input,
       leave: parsed.leave,
       projectCommand,
     });
     if (recorded.outcome === "failed") {
       return createCommandRunFailure({ failure: recorded.error });
     }
+    const projection = await projectAfterRecords({
+      stages: input.stages,
+      fileText: ports.fileText,
+      fileRemoval: ports.fileRemoval,
+      path: ports.path,
+      repoRoot: input.repoRoot,
+      change: mapRecordedDebtToRecordsChange(recorded.value),
+    });
     return {
       outcome: "ok",
       value: {
@@ -309,35 +343,30 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         unraised: recorded.value.unraised,
         increased: recorded.value.increased,
         base: recorded.value.base,
-        projectCommand:
-          recorded.value.moved.length > 0 ||
-          recorded.value.outcomes.some((outcome) => outcome.effect === "recorded")
-            ? projectCommand
-            : undefined,
+        projectCommand,
+        projection,
       },
     };
   },
-  print: ({ produced }) => {
-    const outcomeLines = [
-      ...mapResolvedBaseToLines(produced),
-      ...produced.moved.map((moved) => movedRecordLine({ moved })),
-      ...produced.outcomes.map((outcome) => debtOutcomeLine({ outcome })),
-      ...produced.recounted.map((debt) => mapRecountedToLine({ recounted: debt })),
-      ...produced.unraised.map((debt) => mapUnraisedToLine({ unraised: debt })),
-      ...produced.increased.map((increased) => mapIncreasedToRecordDebtLine({ increased })),
-    ];
-    return linesOutcome({
-      lines:
-        produced.projectCommand === undefined
-          ? outcomeLines
-          : [...outcomeLines, projectNextLine({ projectCommand: produced.projectCommand })],
-    });
-  },
+  print: ({ command, ports, produced }) =>
+    mapRecordCommandToOutcome({
+      lines: [
+        ...mapResolvedBaseToLines(produced),
+        ...produced.moved.map((moved) => movedRecordLine({ moved })),
+        ...produced.outcomes.map((outcome) => debtOutcomeLine({ outcome })),
+        ...produced.recounted.map((debt) => mapRecountedToLine({ recounted: debt })),
+        ...produced.unraised.map((debt) => mapUnraisedToLine({ unraised: debt })),
+        ...produced.increased.map((increased) => mapIncreasedToRecordDebtLine({ increased })),
+      ],
+      projection: produced.projection,
+      projectCommand: produced.projectCommand,
+      upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
+    }),
 };
 
 export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
   PruneDebtArguments,
-  PrunedDebtRun,
+  PrunedAndProjected,
   VersionTwoRecordPorts
 > = {
   parse: parsePruneDebtArguments,
@@ -355,22 +384,24 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     if (settingsFile.outcome === "failed") {
       return loadFailed({ failure: settingsFile.error });
     }
+    const input = createRecordInput({
+      ports,
+      command,
+      located: located.value,
+      options: parsed,
+    });
+    const projectCommand = createRepositoryCommand({
+      ...createRemedyLocation({
+        path: ports.path,
+        repo: parsed.repo,
+        invocation: command.remedyInvocation,
+      }),
+      subcommand: "project",
+    });
     const pruned = await runVersionTwoPruneDebt({
-      ...createRecordInput({
-        ports,
-        command,
-        located: located.value,
-        options: parsed,
-      }),
+      ...input,
       forfeiture: parsed.forfeiture,
-      projectCommand: createRepositoryCommand({
-        ...createRemedyLocation({
-          path: ports.path,
-          repo: parsed.repo,
-          invocation: command.remedyInvocation,
-        }),
-        subcommand: "project",
-      }),
+      projectCommand,
       settingsText: createSettingsText({
         fileText: ports.fileText,
         path: ports.path,
@@ -379,12 +410,21 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
       }),
       excludeEntriesEditor,
     });
-    return pruned.outcome === "failed"
-      ? createCommandRunFailure({ failure: pruned.error })
-      : pruned;
+    if (pruned.outcome === "failed") {
+      return createCommandRunFailure({ failure: pruned.error });
+    }
+    const projection = await projectAfterRecords({
+      stages: input.stages,
+      fileText: ports.fileText,
+      fileRemoval: ports.fileRemoval,
+      path: ports.path,
+      repoRoot: input.repoRoot,
+      change: mapPruneOutcomeToRecordsChange(pruned.value),
+    });
+    return { outcome: "ok", value: { ...pruned.value, projectCommand, projection } };
   },
-  print: ({ produced }) =>
-    linesOutcome({
+  print: ({ command, ports, produced }) =>
+    mapRecordCommandToOutcome({
       lines: [
         ...mapResolvedBaseToLines(produced),
         ...produced.debts.removed.map((debt) => prunedDebtLine({ pruned: debt })),
@@ -393,6 +433,9 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
         ...produced.debts.unraised.map((debt) => mapUnraisedToLine({ unraised: debt })),
         ...produced.excludes.map((exclude) => mapRemovedExcludeToLine({ exclude })),
       ],
+      projection: produced.projection,
+      projectCommand: produced.projectCommand,
+      upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
     }),
 };
 

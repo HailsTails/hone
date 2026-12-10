@@ -1,6 +1,10 @@
 import type { RecordsSplit } from "../../../application/ports/records/exception-repository.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { ProjectionStep } from "../../../domain/runner/projection-step.ts";
+import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
+import { projectionUnwrittenLine } from "../../printed-report/records/record-command-lines.ts";
+import { mapRunLoadFailureToOutcome } from "../run-path/run-load-failure-outcome.ts";
 import { type CommandOutcome, loadFailureOutcome } from "./command-outcome.ts";
 
 const recordsSplitText = (request: { readonly split: RecordsSplit }): string => {
@@ -21,3 +25,41 @@ export const splitRecordsCommandOutcome = (request: {
   request.result.outcome === "failed"
     ? loadFailureOutcome({ failure: request.result.error })
     : { code: 0, text: recordsSplitText({ split: request.result.value }) };
+
+const mapWritesToLines = (writes: readonly ProjectionWrite[]): readonly string[] =>
+  writes.flatMap((write) =>
+    write.effect === "unchanged" ? [] : [`${write.path} ${write.effect}`],
+  );
+
+export const mapRecordCommandToOutcome = (request: {
+  readonly lines: readonly string[];
+  readonly projection: ProjectionStep;
+  readonly projectCommand: string;
+  readonly upgradeCommand: string | undefined;
+}): CommandOutcome => {
+  const { projection } = request;
+  switch (projection.step) {
+    case "not-needed":
+      return { code: 0, text: request.lines.map((line) => `${line}\n`).join("") };
+    case "projected":
+      return {
+        code: 0,
+        text: [...request.lines, ...mapWritesToLines(projection.writes)]
+          .map((line) => `${line}\n`)
+          .join(""),
+      };
+    case "failed": {
+      const failed = mapRunLoadFailureToOutcome({
+        failure: projection.failure,
+        upgradeCommand: request.upgradeCommand,
+      });
+      return {
+        code: failed.code,
+        text: [...request.lines, projectionUnwrittenLine(request)]
+          .map((line) => `${line}\n`)
+          .join("")
+          .concat(failed.text),
+      };
+    }
+  }
+};
