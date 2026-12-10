@@ -7,6 +7,7 @@ import type { RecordsReader } from "../application/ports/records/records-reader.
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { ExceptionRecord } from "../domain/records/discipline-exceptions/exception-record.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
@@ -19,7 +20,10 @@ import {
   createChecksProjectionText,
 } from "../infrastructure/engines/eslint/runner/projection/checks-projection.ts";
 import { projectedNamedChecksOf } from "../infrastructure/engines/eslint/runner/projection/projected-checks.ts";
-import { createEslintProjectionFiles } from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
+import {
+  createEslintProjectionFiles,
+  type EslintProjectionFiles,
+} from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.ts";
 import { defaultEslintToolchainPeers } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
@@ -49,6 +53,9 @@ const VERSION_ONE_PLATFORM = {
   moduleExtension: ".ts",
 } as const;
 
+const createVersionOneProjection = (files: Pick<EslintProjectionFiles, "versionOne">) =>
+  createVersionOneProjectionPort({ ...VERSION_ONE_PLATFORM, projectionFile: files.versionOne });
+
 const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),
 );
@@ -67,15 +74,6 @@ const PAIR_ROOT = path.join({
 });
 
 const BEFORE_ROOT = absolutePathSchema.parse(path.join({ segments: [PAIR_ROOT, "before"] }));
-
-const VERSION_ONE_SELECTION = createDiskSelectionRepository({
-  repoRoot: BEFORE_ROOT,
-  installRoot: INSTALL_ROOT,
-  moduleExtension: ".ts",
-  fileText,
-  path,
-  selectionFile: repoPathOf("disciplines.json"),
-});
 
 const AFTER_ROOT = absolutePathSchema.parse(path.join({ segments: [PAIR_ROOT, "after"] }));
 
@@ -555,15 +553,20 @@ describe.each(ESLINT_LINES)(
           directoryTree.remove({ path: scratch }),
           directory.create({ path: scratch }),
         ]).toEqual([DONE, DONE]);
-        const selection = VERSION_ONE_SELECTION.read();
+        const selectionFile = createRepoPath("disciplines.json");
+        assert(selectionFile.outcome === "ok");
+        const selection = createDiskSelectionRepository({
+          repoRoot: BEFORE_ROOT,
+          installRoot: INSTALL_ROOT,
+          moduleExtension: ".ts",
+          fileText,
+          path,
+          selectionFile: selectionFile.value,
+        }).read();
         assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
         const projectionFiles = createEslintProjectionFiles();
         assert(projectionFiles.outcome === "ok");
-        const versionOneProjection = createVersionOneProjectionPort({
-          ...VERSION_ONE_PLATFORM,
-          projectionFile: projectionFiles.value.versionOne,
-        });
-        const projection = await versionOneProjection.prepare({
+        const projection = await createVersionOneProjection(projectionFiles.value).prepare({
           repoRoot: scratch,
           installRoot: INSTALL_ROOT,
           declaredConfigRoots: [],
