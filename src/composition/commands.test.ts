@@ -1555,7 +1555,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
   });
 
-  it("raises a count written as 0 by the inline exception its debt holds on an untouched file, printing it raised", async () => {
+  it("raises a count written as 0 on an untouched file to what the run answers, printing it raised", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const counted: PlacedRecord = {

@@ -191,6 +191,29 @@ describe("repointing records at the path their file moved to", () => {
     });
   });
 
+  it("drops a held key Hone 3.0.0 wrote on a record it repoints", () => {
+    const counted = { answers: "claimed-type", file: "src/c.ts", findings: 2, held: 1 };
+    const documents = [{ file: DEBT_FILE, document: { version: 2, records: [counted] } }];
+
+    const repointed = documentsWithRepointed({
+      documents,
+      repointings: [{ place: { file: DEBT_FILE, index: 0 }, file: MOVED }],
+    });
+
+    expect(repointed).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          file: DEBT_FILE,
+          document: {
+            version: 2,
+            records: [{ answers: "claimed-type", file: MOVED, findings: 2 }],
+          },
+        },
+      ],
+    });
+  });
+
   it("returns one document for each records file it repointed in", () => {
     const repointed = documentsWithRepointed({
       documents: [HELD, { file: OTHER_FILE, document: { version: 2, records: [THIRD] } }],
