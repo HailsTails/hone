@@ -211,6 +211,7 @@ describe("namedCheckChoicesOf", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+
     const choices = namedCheckChoicesOf({
       catalogues: fixtures.catalogues,
       engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
@@ -311,6 +312,7 @@ describe("namedCheckChoicesOf", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+
     const choices = namedCheckChoicesOf({
       catalogues: fixtures.catalogues,
       engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
@@ -525,6 +527,7 @@ describe("namedCheckChoicesOf", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+
     const choices = namedCheckChoicesOf({
       catalogues: fixtures.catalogues,
       engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),

@@ -161,6 +161,7 @@ describe("findExampleFaults", () => {
   it("faults an example when only another rule set owns the check name", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
+
     const found = findExampleFaults({
       recipe: STUB,
       examples: [RECORDED_LET],

@@ -389,6 +389,7 @@ describe("findingSiteOf, a finding that names its check", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const site = findingSiteOf({
       engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       finding: { ...CAST_FINDING, check: "claimed-type#angle-brackets" },
@@ -409,6 +410,7 @@ describe("findingSiteOf, a finding that names its check", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const site = findingSiteOf({
       engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       finding: { ...CAST_FINDING, check: "claimed-type#loops" },
@@ -522,6 +524,7 @@ describe("findingSiteOf", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const site = findingSiteOf({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: CLOCK_FINDING,
@@ -542,6 +545,7 @@ describe("findingSiteOf", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const site = findingSiteOf({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: BRANCH_FINDING,
@@ -562,6 +566,7 @@ describe("findingSiteOf", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const site = findingSiteOf({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: UNFORMED_FINDING,
@@ -582,6 +587,7 @@ describe("findingSiteOf", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const site = findingSiteOf({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: TEAM_FINDING,
@@ -602,6 +608,7 @@ describe("findingSiteOf", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const site = findingSiteOf({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: { ...CLOCK_FINDING, mechanism: ESLINT },
@@ -688,6 +695,7 @@ describe("checkSiteText", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const text = checkSiteText({
       site: {
         sited: "check",

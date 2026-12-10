@@ -349,7 +349,7 @@ describe("pointsOfSymptom", () => {
   it("gives every point the symptom's cases make, and names a symptom only another owner holds unheld", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
-    const { acme } = createAcmeFixtures(acmeName.value);
+    const acme = { name: acmeName.value };
     const noHiddenEffects = {
       ruleSet: TOOL_RULE_SET,
       name: "no-hidden-effects",
@@ -478,7 +478,7 @@ describe("examplesOfForm", () => {
   it("lists no example for another form or another owner's check of the same name", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
-    const { acme } = createAcmeFixtures(acmeName.value);
+    const acme = { name: acmeName.value };
     const check = { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } };
     const content = createRuleContent({
       catalogues: [
@@ -528,7 +528,7 @@ describe("createCheckEngines", () => {
   it("names an address no owner holds unheld", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
-    const { acme } = createAcmeFixtures(acmeName.value);
+    const acme = { name: acmeName.value };
     const engines = createCheckEngines({ catalogues: [{ checks: [HONE_LOOPS] }] });
 
     const unheld = engines.checkWithEngines({ ruleSet: acme, check: "loop-keyword#loops" });
@@ -606,6 +606,7 @@ describe("createCheckEngines", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const { acmeLoops } = createAcmeFixtures(acmeName.value);
+
     const engines = createCheckEngines({
       catalogues: [{ checks: [HONE_LOOPS] }, { checks: [acmeLoops] }],
     });
