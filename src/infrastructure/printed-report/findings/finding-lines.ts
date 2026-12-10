@@ -18,6 +18,7 @@ import {
 import { mapSpecificsToReported } from "../../../domain/language-layer/specifics.ts";
 import {
   type Check,
+  type CorrectUse,
   mapPointsToNames,
   type SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -47,10 +48,22 @@ const locatedText = (request: {
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
 
 export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe"> &
-  CheckEngines<HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate">>;
+  CheckEngines<HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">>;
 
-const symptomNote = (request: {
-  readonly site: CheckSite<HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate">>;
+const mapCorrectUseToText = (request: { readonly use: CorrectUse }): string => {
+  const { kind, situation, at } = request.use;
+  return at === undefined ? `${kind.name} (${situation})` : `${kind.name} (${situation}) ${at}`;
+};
+
+const mapCorrectUsesToText = (request: { readonly correctUses: readonly CorrectUse[] }): string =>
+  request.correctUses.length === 0
+    ? ""
+    : ` correct uses: ${request.correctUses.map((use) => mapCorrectUseToText({ use })).join("; ")}`;
+
+const mapSiteToSymptomNote = (request: {
+  readonly site: CheckSite<
+    HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">
+  >;
   readonly symptomPage: string;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
@@ -66,7 +79,7 @@ const symptomNote = (request: {
   const indicated = mapPointsToNames({
     points: symptom.mayIndicate.flatMap(({ points }) => points),
   }).join(", ");
-  return ` symptom: ${symptom.name} (${source}) may indicate: ${indicated}`;
+  return ` symptom: ${symptom.name} (${source}) may indicate: ${indicated}${mapCorrectUsesToText({ correctUses: symptom.correctUses })}`;
 };
 
 const RECIPE_PAGE_EXTENSION = ".md";
@@ -121,7 +134,7 @@ export const findingLine = (request: {
     finding: request.finding,
     engines: request.content,
   });
-  return `${locatedText({ site, finding: request.finding })}${symptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
+  return `${locatedText({ site, finding: request.finding })}${mapSiteToSymptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
 };
 
 export const answeredLine = (request: {
