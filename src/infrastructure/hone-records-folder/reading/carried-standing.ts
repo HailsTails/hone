@@ -2,6 +2,7 @@ import type {
   CarriedStanding,
   RecordRefusal,
   RecordsAtBase,
+  RecordsDocument,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -13,26 +14,32 @@ import {
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { debtWireSchema, recordsDocumentSchema } from "../records-wire.ts";
 
-type MeasuredBase = Extract<RecordsAtBase, { readonly measured: "yes" }>;
+export type CarriedBase =
+  | { readonly measured: "no" }
+  | {
+      readonly measured: "yes";
+      readonly entriesByFile: ReadonlyMap<RepoPath, readonly ReadonlyJsonValue[]>;
+      readonly unmapped: readonly ReadonlyJsonValue[];
+    };
 
-type FileAtBase =
-  | { readonly presence: "present-in-base"; readonly entries: readonly ReadonlyJsonValue[] }
-  | { readonly presence: "absent-from-base" };
+const mapDocumentToParsedEntries = (document: RecordsDocument): readonly ReadonlyJsonValue[] => {
+  const parsed = recordsDocumentSchema.safeParse(document.document);
+  return parsed.success ? parsed.data.records : [];
+};
 
-const mapBaseToFileAtBase = (request: {
-  readonly base: MeasuredBase;
-  readonly file: RepoPath;
-}): FileAtBase => {
-  const documents = request.base.documents.filter((document) => document.file === request.file);
-  if (documents.length === 0) {
-    return { presence: "absent-from-base" };
-  }
+export const createCarriedBase = (request: { readonly base: RecordsAtBase }): CarriedBase => {
+  const { base } = request;
+  if (base.measured === "no") return { measured: "no" };
+  const documentsByFile = Map.groupBy(base.documents, (document) => document.file);
   return {
-    presence: "present-in-base",
-    entries: documents.flatMap((document) => {
-      const parsed = recordsDocumentSchema.safeParse(document.document);
-      return parsed.success ? parsed.data.records : [];
-    }),
+    measured: "yes",
+    entriesByFile: new Map(
+      [...documentsByFile].map(([file, documents]) => [
+        file,
+        documents.flatMap(mapDocumentToParsedEntries),
+      ]),
+    ),
+    unmapped: base.unmapped,
   };
 };
 
@@ -52,7 +59,7 @@ const mapValuesToSameness = (request: {
     : "different";
 
 type CarriedEntry = {
-  readonly base: RecordsAtBase;
+  readonly base: CarriedBase;
   readonly file: RepoPath;
   readonly entry: ReadonlyJsonValue;
   readonly carried: ReadonlyJsonValue;
@@ -71,21 +78,18 @@ const readCarriedStanding = (
     outcome: "failed",
     error: [{ kind: "carried-changed-since-base" }],
   };
-  const fileAtBase = mapBaseToFileAtBase({ base, file: request.file });
-  switch (fileAtBase.presence) {
-    case "present-in-base": {
-      const entry = request.mapEntry(request.entry);
-      if (entry === undefined) return changed;
-      const matches = fileAtBase.entries.some(
-        (each) => sameJsonValue({ left: entry, right: request.mapEntry(each) }) === "same",
-      );
-      return matches ? { outcome: "ok", value: { judgement: "established" } } : changed;
-    }
-    case "absent-from-base":
-      return mapValuesToSameness({ values: base.unmapped, value: request.carried }) === "same"
-        ? { outcome: "ok", value: { judgement: "unjudged", cause: "base-entry-unmapped" } }
-        : changed;
+  const entriesAtBase = base.entriesByFile.get(request.file);
+  if (entriesAtBase === undefined) {
+    return mapValuesToSameness({ values: base.unmapped, value: request.carried }) === "same"
+      ? { outcome: "ok", value: { judgement: "unjudged", cause: "base-entry-unmapped" } }
+      : changed;
   }
+  const entry = request.mapEntry(request.entry);
+  if (entry === undefined) return changed;
+  const matches = entriesAtBase.some(
+    (each) => sameJsonValue({ left: entry, right: request.mapEntry(each) }) === "same",
+  );
+  return matches ? { outcome: "ok", value: { judgement: "established" } } : changed;
 };
 
 export const createCarriedStanding = (request: CarriedEntry) =>

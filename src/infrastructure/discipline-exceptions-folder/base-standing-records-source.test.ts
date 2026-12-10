@@ -27,7 +27,10 @@ import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
-import { createCarriedStanding } from "../hone-records-folder/reading/carried-standing.ts";
+import {
+  createCarriedBase,
+  createCarriedStanding,
+} from "../hone-records-folder/reading/carried-standing.ts";
 import {
   createBaseStandingDocuments,
   createVersionOneAwareRecordsSource,
@@ -682,11 +685,13 @@ describe("createBaseStandingDocuments and what a carried record stands on", () =
     };
   }) =>
     createCarriedStanding({
-      base: {
-        measured: "yes",
-        documents: [{ ...LOOPS_DOCUMENT, file: request.file }],
-        unmapped: [],
-      },
+      base: createCarriedBase({
+        base: {
+          measured: "yes",
+          documents: [{ ...LOOPS_DOCUMENT, file: request.file }],
+          unmapped: [],
+        },
+      }),
       file: request.file,
       entry: request.entry,
       carried: request.entry.carried,
@@ -798,11 +803,13 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
     readonly entry: typeof HEAD_DEBT & { readonly note?: string };
   }) =>
     createCarriedStanding({
-      base: {
-        measured: "yes",
-        documents: [{ ...BASE_DEBT, file: request.baseFile }],
-        unmapped: [],
-      },
+      base: createCarriedBase({
+        base: {
+          measured: "yes",
+          documents: [{ ...BASE_DEBT, file: request.baseFile }],
+          unmapped: [],
+        },
+      }),
       file: request.file,
       entry: request.entry,
       carried: request.entry.carried,
@@ -1062,7 +1069,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
     };
 
     const standing = createCarriedStanding({
-      base: { measured: "yes", documents: [base], unmapped: [] },
+      base: createCarriedBase({ base: { measured: "yes", documents: [base], unmapped: [] } }),
       file: file.value,
       entry: {
         answers: "outside-import-past-a-boundary#import-or-require",
@@ -1341,7 +1348,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     assert(base.outcome === "ok");
 
     const standing = createCarriedStanding({
-      base: { measured: "yes", ...base.value },
+      base: createCarriedBase({ base: { measured: "yes", ...base.value } }),
       file,
       entry,
       carried: entry.carried,

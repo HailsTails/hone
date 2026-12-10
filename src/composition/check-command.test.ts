@@ -1210,6 +1210,7 @@ describe("mapCheckRunToReportRequest", () => {
           output: "counts",
           runs: [],
           moved: [],
+          records: [],
           changed: new Set(),
           request: { kind: "none" },
           base: { measured: "no", base: { state: "not-given" } },

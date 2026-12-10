@@ -1137,25 +1137,43 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
-  it("writes nothing the second time, printing the held debt as already recorded", async () => {
+  it("writes and prints nothing the second time, as the run reads the counted debt the first time wrote", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...NO_RECORDS,
+          records: [
+            {
+              place: HELD_DEBT.place,
+              record: {
+                kind: "debt",
+                symptom: CLAIMED_TYPE,
+                reach: WHOLE_SYMPTOM,
+                file: FILE_A,
+                holding: { held: "stated" },
+                findings: 1,
+              },
+            },
+          ],
+        },
+      }),
+    });
 
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages,
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
 
-    expect(ran.writes).toEqual([
-      [
-        {
-          text: "claimed-type#cast-expressions already-recorded src/a.ts: hone-records/debt/claimed-type.json already holds debt on this symptom and file; the check says why it does not answer\n",
-        },
-      ],
-    ]);
-    expect(ran.written).toEqual([]);
+    expect({ writes: ran.writes, written: ran.written }).toEqual({
+      writes: [[{ text: "" }]],
+      written: [],
+    });
   });
 
   it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding, printing it recorded", async () => {
