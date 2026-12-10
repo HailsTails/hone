@@ -345,12 +345,15 @@ const BRANCH_REMEDY: CheckFinding["remedy"] = {
   form: "branching-with-if",
 };
 
+const REPORT_ADDRESSES = [
+  "CD-17#clock-sources",
+  "CD-27#test-body-logic",
+  "CD-2#cast-expressions",
+] as const;
+
 describe("resolveObservedCheck", () => {
   it("a finding naming a check its engine measures resolves to that check", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -363,10 +366,7 @@ describe("resolveObservedCheck", () => {
   });
 
   it("a finding naming one of two checks of a symptom resolves to the one it names", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -379,10 +379,7 @@ describe("resolveObservedCheck", () => {
   });
 
   it("a Walker finding with a named check resolves to its catalogue entry", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -395,10 +392,7 @@ describe("resolveObservedCheck", () => {
   });
 
   it("a finding with a remedy resolves by its check address", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -474,10 +468,7 @@ describe("resolveObservedCheck", () => {
       },
     },
   ])("$name", ({ finding, resolved }) => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -489,10 +480,7 @@ describe("resolveObservedCheck", () => {
   });
 
   it("a missing check is named unheld, not resolved to another check of the same symptom", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -511,10 +499,7 @@ describe("resolveObservedCheck", () => {
   });
 
   it("resolves a finding to the held check it names, with its held symptom", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });

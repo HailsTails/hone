@@ -380,12 +380,15 @@ const CAST_FINDING = {
   snippet: "<A>b",
 } satisfies Omit<CheckFinding, "file">;
 
+const REPORT_ADDRESSES = [
+  "CD-17#clock-sources",
+  "CD-27#test-body-logic",
+  "CD-2#cast-expressions",
+] as const;
+
 describe("findingSiteOf, a finding that names its check", () => {
   it("names that check, not the first check of the symptom", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -403,10 +406,7 @@ describe("findingSiteOf, a finding that names its check", () => {
   });
 
   it("names the address and mechanism when the catalogue has no such check", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -426,10 +426,7 @@ describe("findingSiteOf, a finding that names its check", () => {
 
 describe("nativeSitesOf, an exception that names its check", () => {
   it("names only that check", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -457,10 +454,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
   });
 
   it("limits an exception to its named check when another check shares its symptom", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -488,10 +482,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
   });
 
   it("names the address and mechanism when the catalogue has no such check", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -517,10 +508,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
 
 describe("findingSiteOf", () => {
   it("names the check and engine that saw a finding", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -538,10 +526,7 @@ describe("findingSiteOf", () => {
   });
 
   it("names the selected check when the finding carries a remedy", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -559,10 +544,7 @@ describe("findingSiteOf", () => {
   });
 
   it("names the unregistered check on a known symptom", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -580,10 +562,7 @@ describe("findingSiteOf", () => {
   });
 
   it("names the address and mechanism of a finding the catalogue has no check for", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -601,10 +580,7 @@ describe("findingSiteOf", () => {
   });
 
   it("names the address and mechanism when the check runs on another engine", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -624,10 +600,7 @@ describe("findingSiteOf", () => {
 
 describe("nativeSitesOf", () => {
   it("names the check on the suppressing engine", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -655,10 +628,7 @@ describe("nativeSitesOf", () => {
   });
 
   it("names the address and mechanism when the exception is unregistered", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
@@ -688,10 +658,7 @@ describe("nativeSitesOf", () => {
 
 describe("checkSiteText", () => {
   it("prints a check's address and its engine's name", () => {
-    const addresses = everyOk({
-      entries: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-2#cast-expressions"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });

@@ -157,12 +157,11 @@ const LISTED_LOOPS: ListedCheck = {
   state: { state: "not-adopted" },
 };
 
+const CATALOGUE_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
+
 describe("namedCheckChoicesOf", () => {
   it("keeps different editions for two checks that share an implementation", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -204,10 +203,7 @@ describe("namedCheckChoicesOf", () => {
   });
 
   it("allows one check to run when another check of the same piece is off", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -240,10 +236,7 @@ describe("namedCheckChoicesOf", () => {
     });
   });
   it("runs one check while its sibling on the same piece is unlisted", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -273,10 +266,7 @@ describe("namedCheckChoicesOf", () => {
   });
 
   it("applies supplied settings only to the selected check that owns them", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -305,10 +295,7 @@ describe("namedCheckChoicesOf", () => {
   });
 
   it("offers as available every check of a listed symptom that is listed nowhere", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -379,10 +366,7 @@ describe("namedCheckChoicesOf", () => {
   });
 
   it("chooses only the listed checks when the catalogue gains a check under a listed symptom, and offers the new check as available", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -520,10 +504,7 @@ describe("namedCheckChoicesOf", () => {
       },
     },
   ] as const)("refuses $name", ({ checks, checkSettings, refusal }) => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -543,10 +524,7 @@ describe("namedCheckChoicesOf", () => {
   });
 
   it("refuses a check in a rule set with no catalogue yet", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });

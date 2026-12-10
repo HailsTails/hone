@@ -133,12 +133,11 @@ const createSettingsFixtures = (addresses: {
   };
 };
 
+const CATALOGUE_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
+
 describe("createClauseChecks", () => {
   it("holds each clause a check names under its address, with every check of that clause", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -232,10 +231,7 @@ describe("mapClauseToChecks", () => {
 
 describe("checkNamedAt", () => {
   it("is unnamed when no check is named", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -251,10 +247,7 @@ describe("checkNamedAt", () => {
   });
 
   it("is the check loop-keyword#test-body when the clause has it", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -270,10 +263,7 @@ describe("checkNamedAt", () => {
   });
 
   it("is the check rebinding#test-body when the clause has it", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -289,10 +279,7 @@ describe("checkNamedAt", () => {
   });
 
   it("is not-of-the-clause for a check of another clause", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
@@ -309,10 +296,7 @@ describe("checkNamedAt", () => {
     { name: "a clause address in place of a check address", address: "CD-27#test-body-logic" },
     { name: "a name with no hash", address: "nohash" },
   ])("is not-of-the-clause for $name", ({ address }) => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
