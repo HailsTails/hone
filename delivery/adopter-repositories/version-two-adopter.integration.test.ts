@@ -59,6 +59,7 @@ const CHECK_NO_BASE = [TOOL_COMMAND_FILE, "check", "--repo", "."];
 const CHECK = [TOOL_COMMAND_FILE, "check", "--repo", ".", "--base-revision", "HEAD"];
 
 const GIT_INIT = ["init", "-q"];
+const GIT_KEEP_LINE_ENDINGS = ["config", "--local", "core.autocrlf", "false"];
 
 const GIT_ADD = ["add", "-A"];
 
@@ -127,7 +128,8 @@ describe("a version 2 adopter's repository judged against a real git base, run a
         fileText.write({ path: `${repo}/eslint.config.mjs`, text: ESLINT_CONFIG }),
         fileText.write({ path: `${repo}/src/cast.ts`, text: CAST_SOURCE }),
         commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
-      ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, GIT_DONE]);
+        commands.run({ command: "git", arguments: GIT_KEEP_LINE_ENDINGS, directory: repo }),
+      ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, GIT_DONE, GIT_DONE]);
       const projected = commands.run({ command: "node", arguments: PROJECT, directory: repo });
       expect([
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
@@ -146,9 +148,8 @@ describe("a version 2 adopter's repository judged against a real git base, run a
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
       ]).toEqual([WRITTEN, GIT_DONE]);
       const added = commands.run({ command: "node", arguments: CHECK, directory: repo });
-      expect(fileText.write({ path: `${repo}/src/cast.ts`, text: TOUCHED_CAST_SOURCE })).toEqual(
-        WRITTEN,
-      );
+      const rewritten = fileText.write({ path: `${repo}/src/cast.ts`, text: TOUCHED_CAST_SOURCE });
+      expect(rewritten).toEqual(WRITTEN);
       const touched = commands.run({ command: "node", arguments: CHECK, directory: repo });
       const pruned = commands.run({ command: "node", arguments: PRUNE_DEBT, directory: repo });
       assert(projected.outcome === "exited", "projected ran");
@@ -185,7 +186,8 @@ describe("a version 2 adopter's repository judged against a real git base, run a
         fileText.write({ path: `${repo}/eslint.config.mjs`, text: ESLINT_CONFIG }),
         fileText.write({ path: `${repo}/src/cast.ts`, text: CAST_SOURCE }),
         commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
-      ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, GIT_DONE]);
+        commands.run({ command: "git", arguments: GIT_KEEP_LINE_ENDINGS, directory: repo }),
+      ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, GIT_DONE, GIT_DONE]);
       const projected = commands.run({ command: "node", arguments: PROJECT, directory: repo });
       expect([
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
@@ -202,9 +204,8 @@ describe("a version 2 adopter's repository judged against a real git base, run a
       const repointed = commands.run({ command: "node", arguments: RECORD_DEBT, directory: repo });
       const debtRepointed = fileText.read({ path: debtFile });
       const kept = commands.run({ command: "node", arguments: CHECK, directory: repo });
-      expect(fileText.write({ path: `${repo}/src/moved.ts`, text: TOUCHED_CAST_SOURCE })).toEqual(
-        WRITTEN,
-      );
+      const rewritten = fileText.write({ path: `${repo}/src/moved.ts`, text: TOUCHED_CAST_SOURCE });
+      expect(rewritten).toEqual(WRITTEN);
       const edited = commands.run({ command: "node", arguments: CHECK, directory: repo });
       const pruned = commands.run({ command: "node", arguments: PRUNE_DEBT, directory: repo });
       assert(projected.outcome === "exited", "projected ran");

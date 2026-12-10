@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/adopter-repositories/version-two-adopter.integration.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/ports/host/module-extension.test.ts",
       "findings": 4
     },

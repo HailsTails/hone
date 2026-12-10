@@ -5,11 +5,6 @@
       "answers": "double-with-a-body#logic-in-a-passed-function",
       "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "double-with-a-body#logic-in-a-passed-function",
-      "file": "delivery/release/release-pull-request.test.ts",
-      "findings": 5
     }
   ]
 }
