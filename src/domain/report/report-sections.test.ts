@@ -6,9 +6,8 @@ import { createFindingCounts } from "../records/answering/finding-counts.ts";
 import type { PlacedRecord } from "../records/hone-records/hone-record.ts";
 import { createRepoPath } from "../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { clauseIdOf } from "../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
+import { createClauseAddress } from "../rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import {
   countFindingsByCheck,
   RUN_SECTION_NAMES,
@@ -177,7 +176,9 @@ it("counts findings by qualified check in first appearance order", () => {
     anchor: { line: 1, column: 0 },
     snippet: "record as Person",
   };
-  const acme = { name: ruleSetNameOf("acme") };
+  const acmeName = createRuleSetName("acme");
+  assert(acmeName.outcome === "ok");
+  const acme = { name: acmeName.value };
 
   const counts = countFindingsByCheck({
     findings: [finding, { ...finding, ruleSet: acme }, { ...finding, file: bFile.value }],
@@ -259,15 +260,13 @@ describe("runVerdictOf", () => {
   });
 
   it("passes a run whose only entries are checks available to list, since an offer never fails a run", () => {
+    const clause = createClauseAddress("CD-2#cast-expressions");
+    assert(clause.outcome === "ok");
     const castExpressions: Check = {
       name: "cast-expressions",
       symptom: CLAIMED_TYPE,
       page: "claimed-type/cast-expressions.md",
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-2"),
-        clause: clauseIdOf("cast-expressions"),
-      },
+      clause: clause.value,
       engines: [{ name: "eslint" }],
       forms: [],
       findingSpecifics: [],

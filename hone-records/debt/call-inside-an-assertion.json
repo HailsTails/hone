@@ -123,11 +123,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/listed-address.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/report-output.test.ts",
       "findings": 4
     },
