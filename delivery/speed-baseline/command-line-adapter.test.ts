@@ -17,7 +17,7 @@ describe("createCommandLineArgumentsPort read", () => {
         "--baseline-revision",
         "4b825dc6",
         "--sample-settings",
-        "delivery/speed-baseline/sample-settings.json",
+        "delivery/speed-baseline/oxlint-sample-settings.json",
         "--cold-cpu-allowance",
         "8",
         "--cold-wall-allowance",
@@ -38,7 +38,7 @@ describe("createCommandLineArgumentsPort read", () => {
         repo: "/work/large-repo",
         targetBaseRevision: "a4af1c897",
         baselineRevision: "4b825dc6",
-        sampleSettings: "delivery/speed-baseline/sample-settings.json",
+        sampleSettings: "delivery/speed-baseline/oxlint-sample-settings.json",
         measurement: {
           mode: "compare",
           allowancePercents: { coldCpu: 8, coldWall: 7, warmCpu: 6, warmWall: 6.5 },
