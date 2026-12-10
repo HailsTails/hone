@@ -150,7 +150,29 @@ describe("createFlaggedFormsPort", () => {
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      readChangedFiles: expect.any(Function),
     });
+  });
+
+  it("runs the walker with the changed files unavailable, since a block has no base revision", async () => {
+    const tenthEdition = createEdition("10");
+    assert(tenthEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
+    const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "broken" },
+    });
+    const path = { join: () => "/repo/recipe-example.test.ts" };
+
+    await createFlaggedFormsPort({ createRunner: () => ({ run }), path, repoRoot: REPO }).read({
+      source: "if (a) {}\n",
+      check: "branch-in-a-test#test-body",
+      bindings: [binding],
+    });
+    const [[request]] = run.mock.calls;
+    const changed = request.readChangedFiles();
+
+    expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
   it("fails with the kind of the walker's failure", async () => {

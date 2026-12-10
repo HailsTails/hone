@@ -20,17 +20,20 @@ export const createBaseReads = (request: {
     return {
       records: () => ({ outcome: "ok", value: unmeasured }),
       renamed: () => unmeasured,
+      changedFiles: () => unmeasured,
       changes: () => unmeasured,
       comparability: () => ({ comparable: "no", touched: unmeasured }),
       landing: ({ pairs }) =>
         Promise.resolve(pairs.map(({ check, file }) => ({ check, file, landing: "unread" }))),
     };
   }
+  const changedFiles = () => readDiffSinceCommit({ repoRoot, since: base.commit, git });
   return {
     records: ({ source }) => readRecordsAtBase({ source, recordsAt: base.commit }),
     renamed: () => readRenamedSinceBase({ repoRoot, since: base.commit, git }),
+    changedFiles,
     changes: () => {
-      const changed = readDiffSinceCommit({ repoRoot, since: base.commit, git });
+      const changed = changedFiles();
       return changed.measured === "no"
         ? changed
         : { measured: "yes", paths: changed.paths, landingRevision: base.commit };

@@ -1,5 +1,6 @@
 import { createClauseChecks } from "../../../domain/language-layer/clause-checks.ts";
 import { mappedSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
@@ -30,7 +31,7 @@ import {
 
 export type NamedVersionOnePassRequest = Omit<
   NamedEnginesRequest,
-  "settings" | "checks" | "answered"
+  "settings" | "checks" | "answered" | "readChangedFiles"
 > &
   Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece"> & {
     readonly selected: Parameters<typeof versionOneNamesOf>[0]["selected"];
@@ -130,6 +131,7 @@ const findingsFor = async (
     checks: checks.value,
     settings: settings.value,
     answered: versionOneAnsweredFilesOf({ names: names.value, records: request.records }),
+    readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     runEngine: (loaded) =>
       loaded.mechanism === "eslint" && projection !== undefined
         ? request.measureVersionOne({ run: loaded.run, projection })

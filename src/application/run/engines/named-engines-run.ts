@@ -1,5 +1,6 @@
 import { gatheredOutcomes, listedOutcome } from "../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import { type CheckedTree, typescriptFilesOf } from "../../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -35,6 +36,7 @@ type EnginesRequest = Omit<RunnerLocation, "mechanism"> & {
   readonly tree: CheckedTree;
   readonly checks: readonly EngineCheck[];
   readonly answered: readonly AnsweredFile[];
+  readonly readChangedFiles: NamedEngineRunRequest["readChangedFiles"];
 };
 
 export type NamedEnginesRequest = EnginesRequest & {
@@ -45,7 +47,7 @@ export type NamedEnginesRequest = EnginesRequest & {
 export const mapEnginesRequestToRunRequest = (
   request: Pick<
     EnginesRequest,
-    "repoRoot" | "installRoot" | "tree" | "settings" | "checks" | "answered"
+    "repoRoot" | "installRoot" | "tree" | "settings" | "checks" | "answered" | "readChangedFiles"
   >,
 ): NamedEngineRunRequest => ({
   repoRoot: request.repoRoot,
@@ -64,6 +66,7 @@ export const mapEnginesRequestToRunRequest = (
   testFiles: request.settings.conventions.testFiles,
   layers: request.settings.conventions.layers,
   generated: request.settings.conventions.generated,
+  readChangedFiles: request.readChangedFiles,
 });
 
 type CallEngine<Value> = {
@@ -207,9 +210,14 @@ export const runNamedEngines = async (
     : { outcome: "ok", value: measured.value.map(({ report }) => report) };
 };
 
+export type NamedProjectionRequest = Omit<NamedEnginesRequest, "readChangedFiles">;
+
 export const projectNamedEngines = async (
-  request: NamedEnginesRequest,
+  request: NamedProjectionRequest,
 ): Promise<Result<readonly ProjectionEntry[], NamedEngineFailure>> => {
-  const loaded = await loadNamedEngines(request);
+  const loaded = await loadNamedEngines({
+    ...request,
+    readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+  });
   return loaded.outcome === "failed" ? loaded : projectLoadedEngines(loaded.value);
 };

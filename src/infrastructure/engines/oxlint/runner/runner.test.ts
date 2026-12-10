@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
@@ -69,6 +70,7 @@ const PLAIN_RUN_REQUEST = {
   testFiles: DEFAULT_TEST_FILES,
   layers: [],
   generated: [],
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   uncheckedPaths: [],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths" | "repoRoot">;
 
@@ -109,6 +111,7 @@ describe("createOxlintRunner", () => {
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
@@ -209,6 +212,7 @@ describe("createOxlintRunner", () => {
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
@@ -589,6 +593,7 @@ describe("createOxlintRunner", () => {
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
         { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },

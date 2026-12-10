@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
@@ -26,6 +27,7 @@ const BINDING: CheckBinding = {
 
 const REPOSITORY = {
   readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   disk: textsDisk({ root: "/repo", texts: {} }),
   testFiles: DEFAULT_TEST_FILES,
 } satisfies Omit<WalkerRepository, "files">;

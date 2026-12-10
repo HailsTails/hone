@@ -54,6 +54,7 @@ describe("createBaseReads", () => {
     const read = {
       records: reads.records({ source: { readAt } }),
       renamed: reads.renamed(),
+      changedFiles: reads.changedFiles(),
       changes: reads.changes(),
     };
 
@@ -75,6 +76,10 @@ describe("createBaseReads", () => {
           measured: "no",
           base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
         },
+        changedFiles: {
+          measured: "no",
+          base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
+        },
         changes: {
           measured: "no",
           base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
@@ -86,7 +91,7 @@ describe("createBaseReads", () => {
     });
   });
 
-  it("reads the records at the base commit, and the renames and changes since it", () => {
+  it("reads the records at the base commit, and the renames, changed files and changes since it", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const measuredCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -115,6 +120,7 @@ describe("createBaseReads", () => {
     const read = {
       records: reads.records({ source: { readAt } }),
       renamed: reads.renamed(),
+      changedFiles: reads.changedFiles(),
       changes: reads.changes(),
     };
 
@@ -127,6 +133,7 @@ describe("createBaseReads", () => {
       read: {
         records: { outcome: "ok", value: { measured: "yes", documents: [], unmapped: [] } },
         renamed: { measured: "yes", renamed: new Map() },
+        changedFiles: { measured: "yes", paths: new Set(["src/a.ts"]) },
         changes: {
           measured: "yes",
           paths: new Set(["src/a.ts"]),
@@ -134,7 +141,10 @@ describe("createBaseReads", () => {
         },
       },
       readAt: [[{ commit: "1234567890abcdef1234567890abcdef12345678" }]],
-      changed: [[{ repoRoot: "/repo", since: "1234567890abcdef1234567890abcdef12345678" }]],
+      changed: [
+        [{ repoRoot: "/repo", since: "1234567890abcdef1234567890abcdef12345678" }],
+        [{ repoRoot: "/repo", since: "1234567890abcdef1234567890abcdef12345678" }],
+      ],
       renamedSince: [[{ repoRoot: "/repo", since: "1234567890abcdef1234567890abcdef12345678" }]],
     });
   });

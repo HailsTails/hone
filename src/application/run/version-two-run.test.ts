@@ -459,6 +459,7 @@ const GIVEN_BASE: RequestedBase = {
 const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
   renamed: vi.fn<BaseReads["renamed"]>(),
+  changedFiles: vi.fn<BaseReads["changedFiles"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
   comparability: vi.fn<BaseReads["comparability"]>(),
   landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
@@ -756,7 +757,7 @@ describe("runVersionTwo", () => {
     });
   });
 
-  it("judges the records at the paths git moved them to, refusing each where it is held, counts both paths as changed, and measures with the files as they are", async () => {
+  it("judges the records at the paths git moved them to, refusing each where it is held, and counts both paths as changed", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -810,11 +811,54 @@ describe("runVersionTwo", () => {
         { place: debtAtBase.place, refusals: [{ kind: "held-at-moved-path", movedTo: FILE_A }] },
       ],
     });
+  });
+
+  it("measures the records moved by git with the files as they are", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const settings = createSettings(firstEdition.value);
+    const debtAtBase = {
+      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: { reaches: "whole-symptom" },
+        file: repoPathOf("src/basket.ts"),
+        holding: { held: "stated" },
+      },
+    } as const;
+    const onDisk: RecordsReading = {
+      ...RECORDS,
+      records: [debtAtBase],
+      base: { measured: "yes", placements: [debtAtBase] },
+    };
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      records: vi
+        .fn<VersionTwoStages["records"]>()
+        .mockReturnValue({ outcome: "ok", value: onDisk }),
+      renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
+        measured: "yes",
+        renamed: new Map([[FILE_A, { basePath: repoPathOf("src/basket.ts"), content: "edited" }]]),
+      }),
+      touched: vi
+        .fn<VersionTwoStages["touched"]>()
+        .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+      baseCommit: baseCommit.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
     expect(stages.engines).toHaveBeenCalledExactlyOnceWith({
       settings,
       records: onDisk,
       tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
       checks: STAGE_CHECKS,
+      readChangedFiles: BASE_READS.changedFiles,
     });
   });
 
@@ -862,6 +906,7 @@ describe("runVersionTwo", () => {
             records: RECORDS,
             tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
             checks: STAGE_CHECKS,
+            readChangedFiles: BASE_READS.changedFiles,
           },
         ],
       ],
@@ -1300,6 +1345,23 @@ describe("measureEngines", () => {
       },
     });
     expect(vi.mocked(stages.touched).mock.calls).toEqual([]);
+  });
+
+  it("hands the engines the base's read of the changed files, unread", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({ baseCommit: baseCommit.value, edition: firstEdition.value });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    await measureEngines({ stages, inputs: inputs.value });
+
+    expect(stages.engines).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ readChangedFiles: BASE_READS.changedFiles }),
+    );
+    expect(BASE_READS.changedFiles).not.toHaveBeenCalled();
   });
 
   it("fails with the engines' failure", async () => {

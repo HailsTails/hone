@@ -14,7 +14,7 @@ import { readHoneRecords } from "../application/records/read-hone-records.ts";
 import { createReadsStage } from "../application/run/base-stages.ts";
 import { readCheckedTree } from "../application/run/checked-tree-of.ts";
 import {
-  type NamedEnginesRequest,
+  type NamedProjectionRequest,
   projectNamedEngines,
   runNamedEngines,
 } from "../application/run/engines/named-engines-run.ts";
@@ -24,7 +24,10 @@ import {
 } from "../application/run/settings/read-settings.ts";
 import { toolCatalogueOf } from "../application/run/tool-catalogue.ts";
 import { createTouchedSet } from "../application/run/touched-set/touched-set-of.ts";
-import type { EngineStageRequest, VersionTwoStages } from "../application/run/version-two-run.ts";
+import type {
+  ProjectionStageRequest,
+  VersionTwoStages,
+} from "../application/run/version-two-run.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../domain/records/answering/answered-files.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
@@ -148,11 +151,11 @@ const treeStage = (
     : tree;
 };
 
-export const mapEngineStageToEnginesRequest = (request: {
+export const mapEngineStageToEnginesRequest = <Stage extends ProjectionStageRequest>(request: {
   readonly ports: Pick<VersionTwoPorts, "path" | "modules" | "namedEngine">;
   readonly locations: Pick<VersionTwoLocations, "repoRoot" | "installRoot" | "moduleExtension">;
-  readonly stage: EngineStageRequest;
-}): NamedEnginesRequest => ({
+  readonly stage: Stage;
+}): Stage & NamedProjectionRequest => ({
   ...request.stage,
   repoRoot: request.locations.repoRoot,
   installRoot: request.locations.installRoot,
