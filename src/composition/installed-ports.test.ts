@@ -26,6 +26,7 @@ import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
+import { createPathPort, type WorkingDirectory } from "../infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 import type { ToolPaths } from "./tool-ports.ts";
@@ -374,6 +375,83 @@ describe("createToolPorts", () => {
           },
         ],
       ],
+    });
+  });
+
+  it("reads the base's version 1 exceptions from the exceptions file it is handed, not the default one", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+    const treeTexts = [
+      "config/exceptions.json",
+      "discipline-exceptions.json",
+      "config/exceptions",
+    ] as const;
+    const paths = everyOk({ entries: treeTexts, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [movedFile, defaultFile, movedFolder] = paths.value;
+    const node = createNodePorts();
+    vi.mocked(node.gitTree.pathsAt).mockReturnValue({
+      outcome: "ok",
+      value: [movedFile, defaultFile],
+    });
+    vi.mocked(node.git.textInBase).mockReturnValue({
+      outcome: "ok",
+      value: { presence: "absent-from-base" },
+    });
+    const source = createToolPorts({
+      ...node,
+      exceptionsFile: movedFile,
+      exceptionsFolder: movedFolder,
+    }).recordsSourceOf({
+      fileText: { exists: vi.fn<FileTextPort["exists"]>(), read: vi.fn<FileTextPort["read"]>() },
+      directory: { list: vi.fn<DirectoryPort["list"]>() },
+      git: { textInBase: () => ({ outcome: "ok", value: { presence: "absent-from-base" } }) },
+      gitTree: { pathsAt: () => ({ outcome: "ok", value: [] }) },
+      repoRoot: repoRoot.value,
+      catalogue: EMPTY_CATALOGUE,
+    });
+
+    source.readAt({ commit: commit.value });
+
+    expect(vi.mocked(node.git.textInBase).mock.calls).toEqual([
+      [
+        {
+          repoRoot: "/repo",
+          commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+          file: "config/exceptions.json",
+        },
+      ],
+    ]);
+  });
+
+  it("finds the working exceptions under the exceptions file and folder it is handed", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const movedTexts = ["config/exceptions.json", "config/exceptions"] as const;
+    const paths = everyOk({ entries: movedTexts, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const node = createNodePorts();
+    vi.mocked(node.fileText.exists).mockReturnValue("present");
+    const ports = createToolPorts({
+      ...node,
+      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
+      exceptionsFile,
+      exceptionsFolder,
+    });
+    const repository = ports.exceptionRepositoryOf({ repoRoot: repoRoot.value });
+
+    const entries = repository.read();
+
+    expect(entries).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "records-in-both-layouts",
+        path: "/repo/config/exceptions.json",
+        folder: "/repo/config/exceptions",
+      },
     });
   });
 

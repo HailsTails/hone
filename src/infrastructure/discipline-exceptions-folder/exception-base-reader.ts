@@ -17,7 +17,12 @@ export type ExceptionBaseReaderPorts = {
   readonly gitTree: GitTreePort;
 };
 
-type ReadingAt = ExceptionBaseReaderPorts & {
+type ExceptionBaseReaderRequest = ExceptionBaseReaderPorts & {
+  readonly exceptionsFile: RepoPath;
+  readonly exceptionsFolder: RepoPath;
+};
+
+type ReadingAt = ExceptionBaseReaderRequest & {
   readonly repoRoot: AbsolutePath;
   readonly commit: Commit;
 };
@@ -50,7 +55,14 @@ const readEntriesAt = (
     return paths;
   }
   const files = sortInTextOrder({
-    paths: paths.value.filter((path) => mapPathToRecordsFileStanding({ path }) === "records-file"),
+    paths: paths.value.filter(
+      (path) =>
+        mapPathToRecordsFileStanding({
+          path,
+          exceptionsFile: request.exceptionsFile,
+          exceptionsFolder: request.exceptionsFolder,
+        }) === "records-file",
+    ),
   });
   return files.reduce<Result<readonly StructuralExceptionEntry[], GitFailure>>(
     (sofar, file) => {
@@ -67,7 +79,7 @@ const readEntriesAt = (
 };
 
 export const createExceptionBaseReader =
-  (ports: ExceptionBaseReaderPorts): CreateExceptionBaseReader =>
+  (request: ExceptionBaseReaderRequest): CreateExceptionBaseReader =>
   ({ repoRoot }): ExceptionBaseReader => ({
-    readAt: ({ commit }) => readEntriesAt({ ...ports, repoRoot, commit }),
+    readAt: ({ commit }) => readEntriesAt({ ...request, repoRoot, commit }),
   });

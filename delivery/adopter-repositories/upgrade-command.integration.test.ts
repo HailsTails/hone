@@ -13,7 +13,6 @@ import type { ToolPorts } from "../../src/composition/tool-ports.ts";
 import type { Subcommand } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import { shownPathOfRepository } from "../../src/infrastructure/command-line/installation/shown-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { createDefaultExceptionRepository } from "../../src/infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { eslintRunnerModuleOver } from "../../src/infrastructure/engines/eslint/runner/eslint-runner-module.ts";
 import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
@@ -201,7 +200,7 @@ const runRepoSubcommand = async (request: {
     fileText,
     modules: createDefaultModuleLoaderPort({}),
     git: createDefaultGitPort(),
-    exceptionRepositoryOf: createDefaultExceptionRepository(),
+    exceptionRepositoryOf: request.ports.exceptionRepositoryOf,
     exceptionEntryParser,
     selectionRepositoryOf: request.ports.selectionRepositoryOf,
     shownPathOfRepository,
