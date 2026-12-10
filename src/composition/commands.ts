@@ -50,6 +50,7 @@ import {
   projectCommandOutcome,
 } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import {
+  mapLinesToOutcome,
   mapRecordCommandToOutcome,
   splitRecordsCommandOutcome,
 } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
@@ -129,11 +130,6 @@ const mapCommandToUpgradeRemedy = (request: {
     invocation: request.command.remedyInvocation,
     arguments: request.command.process.arguments,
   });
-
-const linesOutcome = (request: { readonly lines: readonly string[] }): CommandOutcome => ({
-  code: 0,
-  text: request.lines.map((line) => `${line}\n`).join(""),
-});
 
 const createRecordInput = (request: {
   readonly ports: VersionTwoRecordPorts;
@@ -468,7 +464,7 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTw
     );
   },
   print: ({ parsed, produced }) =>
-    linesOutcome({
+    mapLinesToOutcome({
       lines: mapAuthoriseOutcomeToLines({
         address: ownedNameText(parsed.authorising.answers),
         file: parsed.authorising.file,

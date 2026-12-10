@@ -3,7 +3,7 @@ import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProjectionStep } from "../../../domain/runner/projection-step.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
-import { projectionUnwrittenLine } from "../../printed-report/records/record-command-lines.ts";
+import { createProjectionUnwrittenLine } from "../../printed-report/records/record-command-lines.ts";
 import { mapRunLoadFailureToOutcome } from "../run-path/run-load-failure-outcome.ts";
 import { type CommandOutcome, loadFailureOutcome } from "./command-outcome.ts";
 
@@ -26,6 +26,16 @@ export const splitRecordsCommandOutcome = (request: {
     ? loadFailureOutcome({ failure: request.result.error })
     : { code: 0, text: recordsSplitText({ split: request.result.value }) };
 
+const mapLinesToText = (lines: readonly string[]): string =>
+  lines.map((line) => `${line}\n`).join("");
+
+export const mapLinesToOutcome = (request: {
+  readonly lines: readonly string[];
+}): CommandOutcome => ({
+  code: 0,
+  text: mapLinesToText(request.lines),
+});
+
 const mapWritesToLines = (writes: readonly ProjectionWrite[]): readonly string[] =>
   writes.flatMap((write) =>
     write.effect === "unchanged" ? [] : [`${write.path} ${write.effect}`],
@@ -40,13 +50,11 @@ export const mapRecordCommandToOutcome = (request: {
   const { projection } = request;
   switch (projection.step) {
     case "not-needed":
-      return { code: 0, text: request.lines.map((line) => `${line}\n`).join("") };
+      return mapLinesToOutcome(request);
     case "projected":
       return {
         code: 0,
-        text: [...request.lines, ...mapWritesToLines(projection.writes)]
-          .map((line) => `${line}\n`)
-          .join(""),
+        text: mapLinesToText([...request.lines, ...mapWritesToLines(projection.writes)]),
       };
     case "failed": {
       const failed = mapRunLoadFailureToOutcome({
@@ -55,10 +63,9 @@ export const mapRecordCommandToOutcome = (request: {
       });
       return {
         code: failed.code,
-        text: [...request.lines, projectionUnwrittenLine(request)]
-          .map((line) => `${line}\n`)
-          .join("")
-          .concat(failed.text),
+        text: mapLinesToText([...request.lines, createProjectionUnwrittenLine(request)]).concat(
+          failed.text,
+        ),
       };
     }
   }

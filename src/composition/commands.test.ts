@@ -1632,6 +1632,31 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
   });
 
+  it("writes no projection when it removes nothing", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi
+      .fn<VersionTwoStages["projections"]>()
+      .mockResolvedValue({ outcome: "ok", value: [] });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages: createStubStages({ edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({
+      writes: ran.writes,
+      exits: ran.exits,
+      projected: projections.mock.calls.length,
+    }).toEqual({
+      writes: [[{ text: "" }]],
+      exits: [[{ code: 0 }]],
+      projected: 0,
+    });
+  });
+
   it("lowers the count of debt its file now holds fewer findings for, printing the new count", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

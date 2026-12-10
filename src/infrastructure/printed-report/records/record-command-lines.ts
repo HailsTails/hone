@@ -100,7 +100,9 @@ export const debtOutcomeLine = (request: { readonly outcome: DebtOutcome }): str
 export const movedRecordLine = (request: { readonly moved: RecordRepointing }): string =>
   `${recordPlaceText(request.moved)} repointed to ${request.moved.file}`;
 
-export const projectionUnwrittenLine = (request: { readonly projectCommand: string }): string =>
+export const createProjectionUnwrittenLine = (request: {
+  readonly projectCommand: string;
+}): string =>
   `the records above are written, but writing the projection failed: run ${request.projectCommand} once the failure below is fixed`;
 
 const PRUNED_REASON_TEXT: Readonly<Record<PrunedReason, string>> = {

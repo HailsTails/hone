@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
+  mapLinesToOutcome,
   mapRecordCommandToOutcome,
   splitRecordsCommandOutcome,
 } from "./record-command-outcomes.ts";
@@ -78,6 +79,19 @@ describe("splitRecordsCommandOutcome", () => {
     expect(outcome).toEqual({
       code: 2,
       text: "load failure: records-unsplittable discipline-exceptions.json exceptions[1] names no discipline\n",
+    });
+  });
+});
+
+describe("mapLinesToOutcome", () => {
+  it("prints each line on its own and exits 0", () => {
+    const lines = ["claimed-type removed src/a.ts: stale", "hone.eslint.mjs written"];
+
+    const outcome = mapLinesToOutcome({ lines });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: "claimed-type removed src/a.ts: stale\nhone.eslint.mjs written\n",
     });
   });
 });
