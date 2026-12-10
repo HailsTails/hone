@@ -24,9 +24,7 @@ export const runBaselineReleases = (request: { readonly process: ProcessPort }):
     return;
   }
   const [tagList] = parsed.data;
-  const tags = mapTagsToBaselineReleaseTags({
-    tags: tagList.split("\n").filter((tag) => tag !== ""),
-  });
+  const tags = mapTagsToBaselineReleaseTags({ tags: tagList.split("\n") });
   request.process.writeOut({ text: tags.map((tag) => `${tag}\n`).join("") });
   request.process.exitWith({ code: 0 });
 };
