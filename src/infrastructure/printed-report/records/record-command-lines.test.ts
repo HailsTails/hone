@@ -17,7 +17,7 @@ import {
   mapAuthoriseOutcomeToLines,
   debtOutcomeLine,
   movedRecordLine,
-  projectNextLine,
+  createProjectionUnwrittenLine,
   prunedDebtLine,
   prunedRecordLine,
   mapIncreasedToRecordDebtLine,
@@ -337,11 +337,13 @@ describe("the line hone record-debt prints for a record it repointed", () => {
   });
 });
 
-describe("the line hone record-debt prints after the debt it recorded", () => {
-  it("names the command that puts the recorded debt into effect", () => {
-    const nextLine = projectNextLine({ projectCommand: "node hone.ts project --repo ." });
+describe("the line both debt commands print when the projection fails after their records are written", () => {
+  it("says the records are written and names the command that writes the projection", () => {
+    const line = createProjectionUnwrittenLine({ projectCommand: "node hone.ts project --repo ." });
 
-    expect(nextLine).toBe("run node hone.ts project --repo . to put the recorded debt into effect");
+    expect(line).toBe(
+      "the records above are written, but writing the projection failed: run node hone.ts project --repo . once the failure below is fixed",
+    );
   });
 });
 
