@@ -271,6 +271,24 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     });
   });
 
+  it("pins Oxlint and the typescript-eslint floor for an Oxlint floor consumer", () => {
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest: packageFiles["../../package.json"],
+      toolchain: "oxlint-floor",
+    });
+
+    expect(toolchainPins).toEqual({
+      outcome: "ok",
+      value: {
+        typescript: "4.8.4",
+        eslint: "9.39.5",
+        oxlint: "1.95.0",
+        "@typescript-eslint/parser": "8.58.0",
+        "@typescript-eslint/eslint-plugin": "8.58.0",
+      },
+    });
+  });
+
   it("pins every peer and the jiti config loader at the development versions for a TypeScript config consumer", () => {
     const pins = toolchainPinsOf({
       developmentManifest: packageFiles["../../package.json"],
@@ -1163,7 +1181,15 @@ const EXPECTED_PROOF_CASES: readonly ProofCase[] = [
 
 describe("the proof cases", () => {
   it("plans the supported packed consumers", () => {
-    expect(PROOF_CASES).toEqual(EXPECTED_PROOF_CASES);
+    expect(PROOF_CASES).toEqual([
+      ...EXPECTED_PROOF_CASES,
+      expect.objectContaining({
+        consumer: "oxlint-floor",
+        fixture: "eslint",
+        toolchain: "oxlint-floor",
+        typeStripping: "disabled",
+      }),
+    ]);
   });
 
   it("name a packaged consumer's scripts after the command and its subcommands", () => {
