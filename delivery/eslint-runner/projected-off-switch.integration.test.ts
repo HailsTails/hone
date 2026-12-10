@@ -2,6 +2,7 @@ import { assert, afterAll, describe, expect, it } from "vitest";
 
 import type { ExceptionRecord } from "../../src/domain/records/discipline-exceptions/exception-record.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../src/domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
@@ -12,6 +13,7 @@ import {
   createEslintRunner,
   ESLINT_PROJECTED_KINDS,
 } from "../../src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { createEslintProjectionFiles } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
@@ -55,46 +57,40 @@ const ESLINT_9_TOOLCHAIN = loadEslintToolchain({
 const LINES = [
   {
     line: "eslint-10",
-    embeddedRunner: toolchainBoundEmbeddedRunner({
-      toolchain: ESLINT_10_TOOLCHAIN,
-      projectedKinds: ESLINT_PROJECTED_KINDS,
-      runnerOf: (toolchain) =>
-        createEslintRunner({
-          fileText,
-          fileRemoval,
-          modules,
-          path,
-          eslint: createEslintPort({
-            toolchain,
-            reusedRuleSources: createReusedRuleSourcesPort(DEVELOPMENT_PEERS),
-          }),
-          moduleExtension: ".ts",
-        }),
-    }),
+    toolchain: ESLINT_10_TOOLCHAIN,
+    reusedRuleSources: createReusedRuleSourcesPort(DEVELOPMENT_PEERS),
   },
   {
     line: "eslint-9",
-    embeddedRunner: toolchainBoundEmbeddedRunner({
-      toolchain: ESLINT_9_TOOLCHAIN,
-      projectedKinds: ESLINT_PROJECTED_KINDS,
-      runnerOf: (toolchain) =>
-        createEslintRunner({
-          fileText,
-          fileRemoval,
-          modules,
-          path,
-          eslint: createEslintPort({
-            toolchain,
-            reusedRuleSources: createReusedRuleSourcesPort({
-              location: DEVELOPMENT_PEERS.location,
-              modules: eslint9ToolchainModules,
-            }),
-          }),
-          moduleExtension: ".ts",
-        }),
+    toolchain: ESLINT_9_TOOLCHAIN,
+    reusedRuleSources: createReusedRuleSourcesPort({
+      location: DEVELOPMENT_PEERS.location,
+      modules: eslint9ToolchainModules,
     }),
   },
 ];
+
+const createEmbeddedRunner = (request: {
+  readonly line: (typeof LINES)[number];
+  readonly projectionFile: RepoPath;
+}) =>
+  toolchainBoundEmbeddedRunner({
+    toolchain: request.line.toolchain,
+    projectedKinds: ESLINT_PROJECTED_KINDS,
+    runnerOf: (toolchain) =>
+      createEslintRunner({
+        projectionFile: request.projectionFile,
+        fileText,
+        fileRemoval,
+        modules,
+        path,
+        eslint: createEslintPort({
+          toolchain,
+          reusedRuleSources: request.line.reusedRuleSources,
+        }),
+        moduleExtension: ".ts",
+      }),
+  });
 
 const SCRATCH = absolutePathSchema.parse(
   path.join({ segments: [INSTALL_ROOT, "artefacts", "projected-off-switch"] }),
@@ -190,7 +186,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/route/i.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
 
-      const run = await line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = await embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
@@ -244,7 +247,14 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/route/i.ts`, text: KEPT_CLASS }),
       ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
 
-      const run = await line.embeddedRunner.run({
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const embeddedRunner = createEmbeddedRunner({
+        line,
+        projectionFile: projectionFiles.value.versionOne,
+      });
+
+      const run = await embeddedRunner.run({
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],

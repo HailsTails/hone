@@ -12,12 +12,13 @@ import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
 import type { AnsweredFile } from "../domain/runner/checks-run-report.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
-import { versionOneProjectionOver } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { createVersionOneProjectionPort } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
 import {
   createChecksModuleText,
   createChecksProjectionText,
 } from "../infrastructure/engines/eslint/runner/projection/checks-projection.ts";
 import { projectedNamedChecksOf } from "../infrastructure/engines/eslint/runner/projection/projected-checks.ts";
+import { createEslintProjectionFiles } from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.ts";
 import { defaultEslintToolchainPeers } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
@@ -40,12 +41,12 @@ const directory = createDefaultDirectoryPort({});
 
 const directoryTree = createDefaultDirectoryTreePort({});
 
-const VERSION_ONE_PROJECTION = versionOneProjectionOver({
+const VERSION_ONE_PLATFORM = {
   fileText,
   fileRemoval: createDefaultFileRemovalPort({}),
   path,
   moduleExtension: ".ts",
-});
+} as const;
 
 const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),
@@ -547,7 +548,13 @@ describe.each(ESLINT_LINES)(
           selectionFile: repoPathOf("disciplines.json"),
         }).read();
         assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
-        const projection = await VERSION_ONE_PROJECTION.prepare({
+        const projectionFiles = createEslintProjectionFiles();
+        assert(projectionFiles.outcome === "ok");
+        const versionOneProjection = createVersionOneProjectionPort({
+          ...VERSION_ONE_PLATFORM,
+          projectionFile: projectionFiles.value.versionOne,
+        });
+        const projection = await versionOneProjection.prepare({
           repoRoot: scratch,
           installRoot: INSTALL_ROOT,
           declaredConfigRoots: [],
@@ -607,6 +614,7 @@ describe.each(ESLINT_LINES)(
         assert(checks.outcome === "ok", "the pair's version 2 checks project");
         const checksText = createChecksModuleText({
           kind: "mjs",
+          typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
           pluginImport: PLUGIN_IMPORT,
           namespacePluginImport: import.meta.resolve("../namespace-plugin.ts"),
           checks: checks.value,

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { RunnerModuleOf } from "../application/ports/engine/runner-location.ts";
 import type { DirectoryRemovalPort } from "../application/ports/file-system/directory-removal-port.ts";
@@ -17,6 +17,10 @@ import type { EngineId } from "../domain/rule-set/identifier-types.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createChecksRunner } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import {
+  createEslintProjectionFiles,
+  type EslintProjectionFiles,
+} from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { createEslintPort } from "../infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
@@ -146,22 +150,27 @@ const ESLINT_PEERS_NOT_INSTALLED = {
   location: eslintNotInstalled,
 };
 
-const createEslintRunnerWithoutPeers = () =>
+const createEslintRunnerWithoutPeers = (request: {
+  readonly projectionFiles: EslintProjectionFiles;
+}) =>
   toolchainBoundNamedChecksRunner({
     fileScope: "tracked",
     toolchain: loadEslintToolchain({ peers: ESLINT_PEERS_NOT_INSTALLED }),
     projectedKinds: ESLINT_PROJECTED_KINDS,
     runnerOf: (toolchain) =>
       createChecksRunner({
-        fileText: SOURCE_FILES,
-        fileRemoval: createDefaultFileRemovalPort({}),
-        modules: createDefaultModuleLoaderPort({}),
-        path,
-        eslint: createEslintPort({
-          toolchain,
-          reusedRuleSources: createReusedRuleSourcesPort(ESLINT_PEERS_NOT_INSTALLED),
-        }),
-        moduleExtension: ".ts",
+        platform: {
+          fileText: SOURCE_FILES,
+          fileRemoval: createDefaultFileRemovalPort({}),
+          modules: createDefaultModuleLoaderPort({}),
+          path,
+          eslint: createEslintPort({
+            toolchain,
+            reusedRuleSources: createReusedRuleSourcesPort(ESLINT_PEERS_NOT_INSTALLED),
+          }),
+          moduleExtension: ".ts",
+        },
+        projectionFiles: request.projectionFiles,
       }),
   });
 
@@ -194,10 +203,12 @@ const ESLINT_UNLOADABLE: ModuleLoad = {
   },
 };
 
-const ESLINT_WITHOUT_PEERS: ModuleLoad = {
+const createEslintWithoutPeers = (request: {
+  readonly projectionFiles: EslintProjectionFiles;
+}): ModuleLoad => ({
   outcome: "ok",
-  value: { namedChecksRunner: createEslintRunnerWithoutPeers() },
-};
+  value: { namedChecksRunner: createEslintRunnerWithoutPeers(request) },
+});
 
 const createFixtureRunnerLoader = (eslint: ModuleLoad): RunnerModuleOf => {
   const replies: Readonly<Record<EngineId, ModuleLoad>> = {
@@ -280,8 +291,11 @@ const WHOLE_WALKER_ONLY_REPORT = {
 
 describe("adopting named checks with an ESLint check adopted but not run, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer resolvable, listing the check as not run", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+
     const checked = await runCheck({
-      eslint: ESLINT_WITHOUT_PEERS,
+      eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
       settings: NOT_RUNNING_NAMING_CONVENTION,
     });
 
@@ -337,8 +351,11 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
 
 describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+
     const checked = await runCheck({
-      eslint: ESLINT_WITHOUT_PEERS,
+      eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
       settings: RUNNING_NAMING_CONVENTION,
     });
 
