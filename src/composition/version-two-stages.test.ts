@@ -28,6 +28,7 @@ import type {
 import type { RecordsReading, SymptomReach } from "../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
@@ -457,6 +458,7 @@ describe("mapEngineStageToEnginesRequest", () => {
         ],
       },
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [
         {
           name: "clock-sources",
@@ -582,6 +584,7 @@ describe("createVersionTwoStages", () => {
       },
       records: { records: [] },
       tree: { tracked: [repoPathOf("src/clock.ts")], unchecked: [], declaredConfigRoots: [] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [{ name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] }],
     });
 
@@ -1028,6 +1031,7 @@ describe("createChildMeasuredStagesOver", () => {
       settings: SETTINGS,
       records: { records: [] },
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [],
     });
 

@@ -459,6 +459,7 @@ const GIVEN_BASE: RequestedBase = {
 const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
   renamed: vi.fn<BaseReads["renamed"]>(),
+  changedFiles: vi.fn<BaseReads["changedFiles"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
   comparability: vi.fn<BaseReads["comparability"]>(),
   landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
@@ -815,6 +816,7 @@ describe("runVersionTwo", () => {
       records: onDisk,
       tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
       checks: STAGE_CHECKS,
+      readChangedFiles: BASE_READS.changedFiles,
     });
   });
 
@@ -862,6 +864,7 @@ describe("runVersionTwo", () => {
             records: RECORDS,
             tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
             checks: STAGE_CHECKS,
+            readChangedFiles: BASE_READS.changedFiles,
           },
         ],
       ],
@@ -1300,6 +1303,23 @@ describe("measureEngines", () => {
       },
     });
     expect(vi.mocked(stages.touched).mock.calls).toEqual([]);
+  });
+
+  it("hands the engines the base's read of the changed files, unread", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({ baseCommit: baseCommit.value, edition: firstEdition.value });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    await measureEngines({ stages, inputs: inputs.value });
+
+    expect(stages.engines).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ readChangedFiles: BASE_READS.changedFiles }),
+    );
+    expect(BASE_READS.changedFiles).not.toHaveBeenCalled();
   });
 
   it("fails with the engines' failure", async () => {

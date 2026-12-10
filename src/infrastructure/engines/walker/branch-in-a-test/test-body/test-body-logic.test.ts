@@ -2,6 +2,7 @@ import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
@@ -84,6 +85,7 @@ const REPOSITORY = {
   readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
   disk: EMPTY_DISK,
   testFiles: TEST_FILES,
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<WalkerRepository, "files">;
 
 describe("the TypeScript line", () => {
@@ -134,6 +136,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             folders: [],
             integrationSuffixes: ["integration"],
           },
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         },
         syntaxApi,
       });
@@ -1075,6 +1078,7 @@ describe("own API imported through a package of the repository", () => {
           },
         }),
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
     });
@@ -1129,6 +1133,7 @@ describe("own API imported through a package of the repository", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: { "package.json": '{ "name": "app" }' } }),
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
     });
@@ -1187,6 +1192,7 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
         readPresence: vi.fn().mockReturnValue("present"),
         disk: PATHS_ALIAS_DISK,
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: {
         ...syntaxApi,
@@ -1266,6 +1272,7 @@ it("package receiver", () => {
           },
         }),
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
     });
@@ -1329,6 +1336,7 @@ describe("the repository's declared test files", () => {
           folders: ["__tests__"],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
     });

@@ -7,6 +7,7 @@ import type {
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
@@ -101,6 +102,7 @@ const REQUEST = {
   layers: [],
   generated: [],
   uncheckedPaths: [],
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
 
 const NOTHING_FOUND = {
@@ -256,6 +258,7 @@ const SELECTING_THE_CLASS_CHECK = {
   layers: [],
   generated: [],
   uncheckedPaths: [],
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<NamedEslintRunRequest, "bindings" | "files" | "trackedPaths">;
 
 const createClassCheckRequest = (paths: { readonly kept: RepoPath }) => ({

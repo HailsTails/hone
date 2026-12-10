@@ -75,6 +75,7 @@ const createCatalogueFailingInput = (repoRoot: AbsolutePath): VersionTwoRecordIn
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
       comparability: vi.fn<BaseReads["comparability"]>(),
+      changedFiles: vi.fn<BaseReads["changedFiles"]>(),
       landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     }),
     records: vi.fn<VersionTwoStages["records"]>(),
@@ -199,6 +200,7 @@ const createOutOfDateProjectionInput = (repoRoot: AbsolutePath): VersionTwoRecor
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
       comparability: vi.fn<BaseReads["comparability"]>(),
+      changedFiles: vi.fn<BaseReads["changedFiles"]>(),
       landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     }),
     records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
@@ -614,6 +616,7 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
       comparability: vi.fn<BaseReads["comparability"]>(),
+      changedFiles: vi.fn<BaseReads["changedFiles"]>(),
       landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     };
     const stages: VersionTwoStages = {
@@ -701,6 +704,7 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
       renamed: vi.fn<BaseReads["renamed"]>(),
       changes: vi.fn<BaseReads["changes"]>(),
       comparability: vi.fn<BaseReads["comparability"]>(),
+      changedFiles: vi.fn<BaseReads["changedFiles"]>(),
       landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     };
     const stages: VersionTwoStages = {
@@ -1114,6 +1118,7 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
           renamed: vi.fn<BaseReads["renamed"]>(),
           changes: vi.fn<BaseReads["changes"]>(),
           comparability: vi.fn<BaseReads["comparability"]>(),
+          changedFiles: vi.fn<BaseReads["changedFiles"]>(),
           landing: vi
             .fn<BaseReads["landing"]>()
             .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
@@ -1171,6 +1176,7 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
           renamed: vi.fn<BaseReads["renamed"]>(),
           changes: vi.fn<BaseReads["changes"]>(),
           comparability: vi.fn<BaseReads["comparability"]>(),
+          changedFiles: vi.fn<BaseReads["changedFiles"]>(),
           landing: vi
             .fn<BaseReads["landing"]>()
             .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),

@@ -5,6 +5,7 @@ import type {
   NamedEslintRunRequest,
 } from "../../src/application/ports/engine/engine-run.ts";
 import { applyProjectionEntries } from "../../src/application/projection/apply-projection-entries.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../src/domain/repository/changed-files.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
@@ -130,6 +131,7 @@ const RUNNER_PORTS = {
 const MJS_RUN = {
   installRoot: INSTALL_ROOT,
   uncheckedPaths: [],
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   checks: CHECKS,
   declaredConfigRoots: [],
   projectionKind: "mjs",

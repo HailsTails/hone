@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
@@ -41,6 +42,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -111,6 +113,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -169,6 +172,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -209,6 +213,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -247,6 +252,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -305,6 +311,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -369,6 +376,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -427,6 +435,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -467,6 +476,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -531,6 +541,7 @@ describe("raw reads", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loaded.value.syntaxApi,
     });

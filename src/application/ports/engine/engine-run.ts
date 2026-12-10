@@ -1,5 +1,6 @@
 import type { Engine, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import type { ChangedFiles } from "../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
@@ -39,6 +40,7 @@ export type NamedEngineRunRequest = {
   readonly testFiles: TestFiles;
   readonly layers: readonly Layer[];
   readonly generated: readonly GeneratedFiles[];
+  readonly readChangedFiles: () => ChangedFiles;
   readonly bindings: readonly CheckBinding[];
   readonly checks?: readonly EngineCheck[];
 };

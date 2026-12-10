@@ -5,6 +5,7 @@ import type { FileRemovalPort } from "../../../../application/ports/file-system/
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { ruleSetNameOf } from "../../../../domain/rule-set/rule-set-name-of.ts";
@@ -84,6 +85,7 @@ describe("eslintRunnerModuleOver", () => {
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
         layers: [],
         generated: [],
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         bindings: [],
       },
       names: {
@@ -131,6 +133,7 @@ describe("eslintRunnerModuleOver", () => {
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       uncheckedPaths: [],
       projectionKind: "mjs",
       bindings: [],
