@@ -16,13 +16,13 @@ describe("rule-set.ts, the chain lookup wired over the default ports", () => {
           check: {
             name: "random-call",
             page: expect.stringMatching(
-              /rules\/typescript\/symptoms\/ambient-randomness\/random-call\.md$/,
+              /rules[\\/]typescript[\\/]symptoms[\\/]ambient-randomness[\\/]random-call\.md$/,
             ),
           },
           symptom: {
             name: "ambient-randomness",
             sourceFile: expect.stringMatching(
-              /rules\/typescript\/symptoms\/ambient-randomness\.md$/,
+              /rules[\\/]typescript[\\/]symptoms[\\/]ambient-randomness\.md$/,
             ),
             correctUses: [{ kind: { name: "authorised-location" } }],
           },
@@ -43,7 +43,7 @@ describe("rule-set.ts, the chain lookup wired over the default ports", () => {
           kind: "rule",
           rule: {
             name: "doer-or-orchestrator",
-            sourceFile: expect.stringMatching(/rules\/rules\/doer-or-orchestrator\.md$/),
+            sourceFile: expect.stringMatching(/rules[\\/]rules[\\/]doer-or-orchestrator\.md$/),
           },
           symptoms: expect.arrayContaining([expect.objectContaining({ name: "tangled-function" })]),
         },
