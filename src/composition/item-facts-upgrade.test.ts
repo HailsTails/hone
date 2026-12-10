@@ -56,6 +56,7 @@ describe("runItemFactsUpgrade", () => {
       { path: "/repo/packages/ui/rules/cases/second.md", text: "# Title\n\nProse.\n" },
       { path: "/repo/packages/ui/rules/cases/second.json", text: "{}\n" },
     ];
+    const writes = vi.mocked(fileText.write).mock.calls;
 
     const upgraded = runItemFactsUpgrade({
       ports: { fileText, directory, path: PATH },
@@ -64,7 +65,7 @@ describe("runItemFactsUpgrade", () => {
     });
 
     expect(upgraded).toStrictEqual({ outcome: "ok", value: expectedFiles });
-    expect(vi.mocked(fileText.write).mock.calls).toStrictEqual([
+    expect(writes).toStrictEqual([
       [expectedFiles[0]],
       [expectedFiles[1]],
       [expectedFiles[2]],

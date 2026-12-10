@@ -144,6 +144,11 @@ describe("mapFactsPageToItemFileTexts", () => {
       refusal: "holds more than its title line above its json block of facts",
     },
     {
+      name: "a fenced example of another language above the json block",
+      text: "# Debt\n\n```ts\nconst a = 1;\n```\n\n```json\n{}\n```\n",
+      refusal: "holds more than its title line above its json block of facts",
+    },
+    {
       name: "no title above the block",
       text: "```json\n{}\n```\n",
       refusal: "holds more than its title line above its json block of facts",
