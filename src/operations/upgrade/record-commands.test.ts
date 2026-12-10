@@ -237,7 +237,9 @@ describe("createRecordCommands", () => {
       },
     };
     const documents = [{ file: recordsFile, document: { version: 2, records: [{}] } }];
-    const read = vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents });
+    const read = vi
+      .fn<RecordsSource["read"]>()
+      .mockReturnValue({ outcome: "ok", value: documents });
     const documentsWithRemoved = vi.fn<RecordsEditor["documentsWithRemoved"]>().mockReturnValue({
       outcome: "ok",
       value: { write: [{ file: recordsFile, document: { version: 2, records: [] } }], remove: [] },

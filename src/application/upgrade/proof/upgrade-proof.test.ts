@@ -783,9 +783,7 @@ const createPassingPorts = ({
   "oracle" | "runs" | "projectionFilesOf" | "versionOneProjectionsOf"
 > => ({
   oracle: {
-    answer: vi
-      .fn<RecordAnswerOracle["answer"]>()
-      .mockResolvedValue(createAnswered(carveOut)),
+    answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(createAnswered(carveOut)),
   },
   runs: {
     versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),

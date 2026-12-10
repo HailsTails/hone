@@ -4,10 +4,7 @@ import type { UnansweringRecord } from "../../../domain/records/answering/answer
 import type { PruneOutcome } from "../../../domain/records/debt/prune-outcome.ts";
 import type { RecordedDebtEffects } from "../../../domain/records/debt/recorded-debt-effects.ts";
 import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
-import type {
-  AuthorisedLocation,
-  Debt,
-} from "../../../domain/records/hone-records/hone-record.ts";
+import type { AuthorisedLocation, Debt } from "../../../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";

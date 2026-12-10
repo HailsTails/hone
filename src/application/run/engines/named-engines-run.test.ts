@@ -181,7 +181,7 @@ describe("mapEnginesRequestToRunRequest", () => {
     expect(mapped).toMatchObject({ trackedPaths: [TYPESCRIPT], uncheckedPaths: [proof] });
   });
 
-  it("passes on the selected bindings and the declared config roots", () => {
+  it("passes on the selected bindings, the declared test files and config roots", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, install] = roots.value;
@@ -198,19 +198,42 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+        conventions: {
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
+          layers: [],
+          generated: [],
+        },
       },
       checks: [],
       answered: [],
     });
 
-    expect(mapped).toMatchObject({
+    expect(mapped).toEqual({
+      repoRoot: repo,
+      installRoot: install,
+      files: [],
+      trackedPaths: [],
+      uncheckedPaths: [],
+      checks: [],
       bindings: [binding],
+      answered: [],
       declaredConfigRoots: [appRoot.value],
+      declaredConfigLookup: undefined,
+      testFiles: {
+        suffixes: ["spec"],
+        folders: ["__tests__"],
+        integrationSuffixes: ["integration"],
+      },
+      layers: [],
+      generated: [],
     });
   });
 
-  it("passes on the declared test files, layers and generated files", () => {
+  it("passes on the declared layers and generated files", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, install] = roots.value;
@@ -223,11 +246,6 @@ describe("mapEnginesRequestToRunRequest", () => {
       reaches: [],
     };
     const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
-    const testFiles: TestFiles = {
-      suffixes: ["spec"],
-      folders: ["__tests__"],
-      integrationSuffixes: ["integration"],
-    };
 
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
@@ -236,13 +254,27 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles, layers: [domain], generated },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [domain], generated },
       },
       checks: [],
       answered: [],
     });
 
-    expect(mapped).toMatchObject({ testFiles, layers: [domain], generated });
+    expect(mapped).toEqual({
+      repoRoot: repo,
+      installRoot: install,
+      files: [],
+      trackedPaths: [],
+      uncheckedPaths: [],
+      checks: [],
+      bindings: [],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: TEST_SUFFIX_FILES,
+      layers: [domain],
+      generated,
+    });
   });
 });
 

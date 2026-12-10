@@ -8,21 +8,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/record-inputs.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/version-one-proof-report.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/writing/config-import-rewrite.test.ts",
-      "findings": 13
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/writing/relative-specifier.test.ts",
       "findings": 4
     },

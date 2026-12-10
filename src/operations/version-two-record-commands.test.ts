@@ -418,7 +418,11 @@ const createRenameAnsweringInput = (request: {
   const heldDocuments = createHeldDocuments(request.files.debtFile);
   return {
     ...input,
-    stages: createRenameStages({ edition: request.edition, files: request.files, stages: input.stages }),
+    stages: createRenameStages({
+      edition: request.edition,
+      files: request.files,
+      stages: input.stages,
+    }),
     recordsSourceFor: vi.fn<RecordsSourceFor>().mockReturnValue({
       read: vi.fn().mockReturnValue({ outcome: "ok", value: heldDocuments }),
     }),
@@ -489,7 +493,9 @@ const createBaseStages = (request: {
   readonly reads: BaseReads;
 }): VersionTwoStages => ({
   ...request.stages,
-  base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({ outcome: "ok", value: request.landing }),
+  base: vi
+    .fn<VersionTwoStages["base"]>()
+    .mockReturnValue({ outcome: "ok", value: request.landing }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(request.reads),
   touched: vi
     .fn<VersionTwoStages["touched"]>()

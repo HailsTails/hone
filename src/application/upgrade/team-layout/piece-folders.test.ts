@@ -52,7 +52,9 @@ const createScratch = (request: Parameters<typeof createPiece>[0]) => ({
   piece: createPiece(request),
 });
 
-const createDraftsPiece = (request: Parameters<typeof createPiece>[0] & { readonly drafts: RepoPath }): VersionOnePiece => ({
+const createDraftsPiece = (
+  request: Parameters<typeof createPiece>[0] & { readonly drafts: RepoPath },
+): VersionOnePiece => ({
   ...createPiece(request),
   settings: { module: "drafts.ts" },
   module: request.drafts,
@@ -62,7 +64,9 @@ const createDraftsPiece = (request: Parameters<typeof createPiece>[0] & { readon
   ],
 });
 
-const createDrafts = (request: Parameters<typeof createPiece>[0] & { readonly drafts: RepoPath }) => ({
+const createDrafts = (
+  request: Parameters<typeof createPiece>[0] & { readonly drafts: RepoPath },
+) => ({
   clause: {
     ruleSet: ACME,
     discipline: disciplineIdOf("ACME-2"),

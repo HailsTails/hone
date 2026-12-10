@@ -400,7 +400,10 @@ const HIT = {
   snippet: "body as Event",
 } satisfies Omit<BoundCheckHit, "file">;
 
-const createWholeSymptomDebt = (request: { readonly debtFile: RepoPath; readonly file: RepoPath }) =>
+const createWholeSymptomDebt = (request: {
+  readonly debtFile: RepoPath;
+  readonly file: RepoPath;
+}) =>
   ({
     place: { file: request.debtFile, index: 0 },
     record: {
@@ -823,7 +826,10 @@ describe("runVersionTwo", () => {
   });
 
   it("judges the records at the paths git moved them to, refusing each where it is held, and counts both paths as changed", async () => {
-    const paths = everyOk({ entries: [DEBT_FILE, BASKET, FILE_A] as const, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: [DEBT_FILE, BASKET, FILE_A] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [debtFile, basket, file] = paths.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -873,7 +879,10 @@ describe("runVersionTwo", () => {
   });
 
   it("measures the records at the moved paths with the files as they are", async () => {
-    const paths = everyOk({ entries: [DEBT_FILE, BASKET, FILE_A] as const, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: [DEBT_FILE, BASKET, FILE_A] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [debtFile, basket, file] = paths.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -1406,18 +1415,25 @@ describe("measureEngines", () => {
     assert(inputs.outcome === "ok", "inputs are available");
 
     const measured = await measureEngines({ stages, inputs: inputs.value });
+    assert(measured.outcome === "ok");
+    const { content } = measured.value;
 
-    expect(measured).toMatchObject({
-      outcome: "ok",
-      value: {
-        content: {
-          checks: [
-            { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
-            { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
-            { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
-          ],
-        },
-      },
+    expect(content).toEqual({
+      symptom: expect.any(Function),
+      check: expect.any(Function),
+      recipe: expect.any(Function),
+      case: expect.any(Function),
+      namedBan: expect.any(Function),
+      pointsOfSymptom: expect.any(Function),
+      checksOfSymptom: expect.any(Function),
+      examplesOfForm: expect.any(Function),
+      checks: [
+        { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+        { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+        { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
+      ],
+      checkWithEngines: expect.any(Function),
+      checkOnEngine: expect.any(Function),
     });
   });
 
