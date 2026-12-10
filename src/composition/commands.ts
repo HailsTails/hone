@@ -75,7 +75,7 @@ import { versionTwoProjectedOf } from "../operations/project/version-two-project
 import {
   type PrunedDebtRun,
   type VersionTwoRecordInput,
-  versionTwoAuthoriseOf,
+  runVersionTwoAuthorise,
   runVersionTwoPruneDebt,
   runVersionTwoRecordDebt,
 } from "../operations/version-two-record-commands.ts";
@@ -448,7 +448,7 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTw
     if (located.outcome === "failed") {
       return Promise.resolve(loadFailed({ failure: located.error }));
     }
-    const authorised = versionTwoAuthoriseOf({
+    const authorised = runVersionTwoAuthorise({
       ...createRecordInput({
         ports,
         command,

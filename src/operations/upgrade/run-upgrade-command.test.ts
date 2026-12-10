@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { NamedEngineRun } from "../../application/ports/engine/engine-run.ts";
 import type { DirectoryPort } from "../../application/ports/file-system/directory-port.ts";
 import type { DirectoryRemovalPort } from "../../application/ports/file-system/directory-removal-port.ts";
 import type { EntryKindPort } from "../../application/ports/file-system/entry-kind-port.ts";
@@ -24,14 +25,22 @@ import type {
   VersionOneTeamLayout,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
+import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
-import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
+import type {
+  Check,
+  RecordKind,
+  Symptom,
+  SymptomCatalogue,
+} from "../../domain/language-layer/symptom-catalogue.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
@@ -173,41 +182,39 @@ const CONFIG_ABSENT_REACH = {
   recordsSourceFor: vi.fn(),
 } satisfies FoundTreeReach;
 
+const FOUND_TREE_CATALOGUE: SymptomCatalogue = {
+  principles: [],
+  rules: [],
+  cases: [],
+  recipes: [],
+  recordKinds: [],
+  symptoms: [],
+  clauses: [],
+  namedBans: [],
+  checks: [],
+};
+
+const FOUND_TREE_SETTINGS: NamedSettingsReading = {
+  available: [],
+  selection: {
+    selected: [],
+    notAdopted: [],
+    notRun: [],
+    excluded: [],
+    eslintConfigRoots: [],
+  },
+  runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
+  eslintConfigLookup: { lookup: "detected" },
+  eslintProjectionKind: "mjs",
+  target: undefined,
+  conventions: DEFAULT_CONVENTIONS,
+  notes: [],
+};
+
 const UNMATCHED_EXCLUDE_REACH = {
   stages: {
-    catalogue: () => ({
-      outcome: "ok",
-      value: {
-        principles: [],
-        rules: [],
-        cases: [],
-        recipes: [],
-        recordKinds: [],
-        symptoms: [],
-        clauses: [],
-        namedBans: [],
-        checks: [],
-      },
-    }),
-    settings: () => ({
-      outcome: "ok",
-      value: {
-        available: [],
-        selection: {
-          selected: [],
-          notAdopted: [],
-          notRun: [],
-          excluded: [],
-          eslintConfigRoots: [],
-        },
-        runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
-        eslintConfigLookup: { lookup: "detected" },
-        eslintProjectionKind: "mjs",
-        target: undefined,
-        conventions: DEFAULT_CONVENTIONS,
-        notes: [],
-      },
-    }),
+    catalogue: () => ({ outcome: "ok", value: FOUND_TREE_CATALOGUE }),
+    settings: () => ({ outcome: "ok", value: FOUND_TREE_SETTINGS }),
     base: () => ({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
     reads: () => ({
       records: vi.fn(),
@@ -236,6 +243,107 @@ const UNMATCHED_EXCLUDE_REACH = {
   },
   recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: [] }), readAt: vi.fn() }),
 } satisfies FoundTreeReach;
+
+const LOOP_ADDRESS = "loop-keyword#for-statements";
+
+const LOOP_KEYWORD: Symptom = {
+  ruleSet: TOOL_RULE_SET,
+  name: "loop-keyword",
+  title: "Loop keyword",
+  seen: "`for` or `while`.",
+  mayIndicate: [],
+  breachUsuallySits: "in the unit",
+  recipes: [],
+  correctUses: [],
+};
+
+const LOOP_CHECK: Check = {
+  name: "for-statements",
+  symptom: LOOP_KEYWORD,
+  page: "loop-keyword/for-statements.md",
+  engines: [{ name: "walker" }],
+  forms: [],
+  findingSpecifics: [],
+};
+
+const NO_RECORDS = {
+  records: [],
+  refused: [],
+  notes: [],
+  base: { measured: "yes", placements: [] },
+} as const;
+
+const createLoopSettings = (edition: Edition): NamedSettingsReading => ({
+  ...FOUND_TREE_SETTINGS,
+  selection: {
+    ...FOUND_TREE_SETTINGS.selection,
+    selected: [
+      {
+        address: { ruleSet: TOOL_RULE_SET, check: LOOP_ADDRESS },
+        check: LOOP_CHECK,
+        exceptions: "allowed",
+        binding: {
+          address: LOOP_ADDRESS,
+          ruleSet: TOOL_RULE_SET,
+          engine: "walker",
+          pieceRoot: "/install/loop",
+          settings: {},
+          checkSettings: {},
+          anchor: { kind: "file" },
+          edition,
+        },
+        editions: { declared: [edition], default: edition, latest: edition },
+      },
+    ],
+  },
+});
+
+const createLoopRun = (loopFile: RepoPath): NamedEngineRun => ({
+  mechanism: "walker",
+  hits: [
+    {
+      check: LOOP_ADDRESS,
+      file: loopFile,
+      ruleSet: TOOL_RULE_SET,
+      anchor: { line: 1, column: 0 },
+      snippet: "for",
+    },
+  ],
+  nativeExceptions: [],
+  coverableKinds: [],
+  projection: "none",
+  coverage: { kind: "scoped", candidateFiles: [loopFile], inapplicable: [] },
+  comparedOutputs: [],
+  slices: [],
+  measured: [{ check: LOOP_ADDRESS, file: loopFile }],
+  nestedConfigurations: [],
+  unprojectedFolders: [],
+  misnamedRuleIds: [],
+});
+
+const createLoopReach = (request: {
+  readonly edition: Edition;
+  readonly loopFile: RepoPath;
+}): FoundTreeReach => ({
+  stages: {
+    ...UNMATCHED_EXCLUDE_REACH.stages,
+    catalogue: () => ({
+      outcome: "ok",
+      value: { ...FOUND_TREE_CATALOGUE, symptoms: [LOOP_KEYWORD], checks: [LOOP_CHECK] },
+    }),
+    settings: () => ({ outcome: "ok", value: createLoopSettings(request.edition) }),
+    tree: () => ({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [request.loopFile], unchecked: [], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        nestedRepositories: [],
+      },
+    }),
+    engines: () => Promise.resolve({ outcome: "ok", value: [createLoopRun(request.loopFile)] }),
+  },
+  recordsSourceFor: UNMATCHED_EXCLUDE_REACH.recordsSourceFor,
+});
 
 const createUpgradeInput = ({
   repoRoot,
@@ -1066,6 +1174,51 @@ describe("runUpgrade", () => {
     expect(proofOf).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ recordsFolder: "config/records" }),
     );
+  });
+
+  it("records debt through the record commands in the records folder it is given", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const paths = everyOk({
+      entries: ["config/records", "src/loop.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, loopFile] = paths.value;
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const documentsWithAdded = vi
+      .fn<UpgradePorts["recordsEditor"]["documentsWithAdded"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
+    const input = createUpgradeInput({
+      repoRoot,
+      installRoot,
+      git: createListingGit({ tracked: TRACKED }),
+      ports: {
+        ...PORTS,
+        recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: NO_RECORDS }) },
+        recordsEditor: {
+          ...PORTS.recordsEditor,
+          documentsWithAdded,
+          documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
+          mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
+        },
+      },
+      foundTreeReach: () => createLoopReach({ edition: edition.value, loopFile }),
+      recordsFolder,
+      proofOf,
+    });
+
+    await runUpgrade(input);
+    const [[proof]] = proofOf.mock.calls;
+
+    await proof.recordCommands.recordDebt({ written: [] });
+
+    expect(documentsWithAdded.mock.calls).toMatchObject([
+      [{ additions: [{ file: "config/records/debt/loop-keyword.json" }] }],
+    ]);
   });
 
   it("fails the record commands' projection with the found tree's own load failure", async () => {

@@ -48,7 +48,7 @@ import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import type { RecordsStore, RecordsUnwritable } from "../ports/records/records-store.ts";
-import { type AuthorisingPorts, authorisingOf } from "./authorising.ts";
+import { type AuthorisingPorts, createAuthorising } from "./authorising.ts";
 import { createEvidenceRepointing, type EvidenceRepointingPorts } from "./evidence-repointing.ts";
 import { createRecordsEdit, type RecordsEditStep } from "./records-edit-steps.ts";
 
@@ -143,7 +143,7 @@ const mapUnmeasuredBaseToCommanded = (request: {
   readonly base: BaseRevisionAvailability;
 }): Commanded<never> => ({ outcome: "failed", error: mapUnmeasuredBaseToFailure(request) });
 
-const heldDebtOf = (request: {
+const readHeldDebt = (request: {
   readonly ports: RecordDebtPorts;
   readonly documents: readonly RecordsDocument[];
 }): Commanded<RecordsReading> => {
@@ -338,7 +338,7 @@ const mapRunToOutcomes = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly debtFindings: readonly CheckFinding[];
 }): Commanded<readonly DebtOutcome[]> => {
-  const held = heldDebtOf(request);
+  const held = readHeldDebt(request);
   if (held.outcome === "failed") {
     return held;
   }
@@ -462,7 +462,7 @@ const addLocation = (
   command: Documented & { readonly request: AuthoriseRequest },
 ): Commanded<AuthoriseOutcome> => {
   const { ports } = command;
-  const authorising = authorisingOf({
+  const authorising = createAuthorising({
     recordsFolder: ports.recordsFolder,
     recordsReader: ports.recordsReader,
     recordsEditor: ports.recordsEditor,
@@ -504,7 +504,7 @@ const repointLocation = (
   return stored.outcome === "failed" ? stored : { outcome: "ok", value: outcome };
 };
 
-export const authoriseOf = (command: {
+export const authorise = (command: {
   readonly ports: AuthorisePorts;
   readonly intent: AuthoriseIntent;
   readonly request: AuthoriseRequest;

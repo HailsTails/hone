@@ -46,7 +46,7 @@ import type { RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import type { RecordsStore } from "../ports/records/records-store.ts";
-import { authoriseOf, pruneDebt, type RecordDebtRequest, recordDebt } from "./record-commands.ts";
+import { authorise, pruneDebt, type RecordDebtRequest, recordDebt } from "./record-commands.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -2312,7 +2312,7 @@ describe("hone authorise over the person's arguments", () => {
   it("writes the one record when the reading accepts it", () => {
     const { apply, store } = storeOf();
 
-    const authorised = authoriseOf({
+    const authorised = authorise({
       ports: {
         recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
@@ -2338,7 +2338,7 @@ describe("hone authorise over the person's arguments", () => {
   it("writes nothing when the reading refuses the chain", () => {
     const { apply, store } = storeOf();
 
-    const authorised = authoriseOf({
+    const authorised = authorise({
       ports: {
         recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
@@ -2373,7 +2373,7 @@ describe("hone authorise over the person's arguments", () => {
   it("writes nothing for a record already held", () => {
     const { apply, store } = storeOf();
 
-    const authorised = authoriseOf({
+    const authorised = authorise({
       ports: {
         recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
@@ -2430,7 +2430,7 @@ describe("hone authorise over the person's arguments", () => {
         }),
     };
 
-    const authorised = authoriseOf({
+    const authorised = authorise({
       ports: {
         recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
@@ -2460,7 +2460,7 @@ describe("hone authorise over the person's arguments", () => {
   it("with the intent to repoint, writes nothing when no location with that identity is held", () => {
     const { apply, store } = storeOf();
 
-    const authorised = authoriseOf({
+    const authorised = authorise({
       ports: {
         recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
@@ -2484,7 +2484,7 @@ describe("hone authorise over the person's arguments", () => {
     const { apply, store } = storeOf();
     const recordsReader = readerHolding({ records: [] });
 
-    const authorised = authoriseOf({
+    const authorised = authorise({
       ports: {
         recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
@@ -2516,4 +2516,32 @@ describe("hone authorise over the person's arguments", () => {
     expect(recordsReader.recordsReadingOf).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
   });
+
+  it.each(["add", "repoint"] as const)(
+    "with the intent to %s, judges the location in the records folder the ports carry",
+    (intent) => {
+      const recordsFolder = createRepoPath("config/records");
+      assert(recordsFolder.outcome === "ok");
+      const { store } = storeOf();
+      const recordsEditor = createAddingEditor({ added: [] });
+
+      authorise({
+        ports: {
+          recordsFolder: recordsFolder.value,
+          catalogue: REPORT_CATALOGUE,
+          recordsReader: READER_HOLDING_NOTHING,
+          recordsEditor,
+          source: sourceOf({ documents: [] }),
+          store,
+        },
+        intent,
+        request: AUTHORISE,
+      });
+      const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
+
+      expect(added).toMatchObject([
+        [{ additions: [{ file: "config/records/authorised-locations/claimed-type.json" }] }],
+      ]);
+    },
+  );
 });

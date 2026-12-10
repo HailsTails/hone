@@ -37,6 +37,7 @@ import type {
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../domain/repository/touched-set.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
@@ -736,6 +737,12 @@ const createStubStages = ({
   ...request,
 });
 
+const GIT_REVISION_FAILED = {
+  kind: "git-failed",
+  command: "git rev-parse",
+  detail: "fatal: bad revision",
+} as const;
+
 const runCommandHandler = async (request: {
   readonly handler: typeof versionTwoRecordDebtCommandOf;
   readonly arguments: readonly string[];
@@ -749,10 +756,9 @@ const runCommandHandler = async (request: {
   const { held } = request;
   const recordsFolder = repoPathOf("hone-records");
   const stagesOver = vi.fn<StagesOver>().mockReturnValue(request.stages);
-  const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
-    outcome: "failed",
-    error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
-  });
+  const readCommit = vi
+    .fn<GitCommitPort["readCommit"]>()
+    .mockReturnValue({ outcome: "failed", error: GIT_REVISION_FAILED });
   const process = {
     arguments: request.arguments,
     writeOut: vi.fn<ProcessPort["writeOut"]>(),
@@ -914,6 +920,48 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
     expect(ran.written).toEqual([
       [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
+    ]);
+  });
+
+  it("writes the debt under the records folder its ports carry", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const held = nothingHeld();
+    const process = {
+      arguments: RECORD_ARGUMENTS,
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const command = versionTwoRecordDebtCommandOf({
+      namedEngine: { load: vi.fn() },
+      gitCommit: {
+        readCommit: () => ({ outcome: "failed", error: GIT_REVISION_FAILED }),
+        readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+      },
+      gitTree: gitTreeStub(),
+      directory: held.directory,
+      fileRemoval: held.fileRemoval,
+      recordsSourceOf: (request) =>
+        createRecordsFolder({ ...request, recordsFolder: recordsFolder.value }),
+      settingsSourcesOf: createSettingsSources,
+      stagesOver: () => createStubStages({ reportParts, edition: firstEdition.value }),
+      recordsFolder: recordsFolder.value,
+      recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
+      recordsEditor,
+    });
+
+    await command(createCommandRequest({ process, fileText: held.fileText }));
+    const written = vi.mocked(held.fileText.write).mock.calls;
+
+    expect(written).toEqual([
+      [{ path: "/repo/config/records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
     ]);
   });
 

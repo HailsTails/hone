@@ -26,7 +26,7 @@ import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
-import { authorisingOf } from "./authorising.ts";
+import { createAuthorising } from "./authorising.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -249,7 +249,7 @@ describe("the authorised location a person's arguments write", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
@@ -272,7 +272,7 @@ describe("the authorised location a person's arguments write", () => {
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    authorisingOf({
+    createAuthorising({
       recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
@@ -294,7 +294,7 @@ describe("the authorised location a person's arguments write", () => {
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    authorisingOf({
+    createAuthorising({
       recordsFolder: recordsFolder.value,
       request: {
         ...REQUEST,
@@ -336,7 +336,7 @@ describe("the authorised location a person's arguments write", () => {
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    authorisingOf({
+    createAuthorising({
       recordsFolder: recordsFolder.value,
       request: {
         ...REQUEST,
@@ -385,7 +385,7 @@ describe("the authorised location a person's arguments write", () => {
       place: ADDED_PLACE,
     });
 
-    authorisingOf({
+    createAuthorising({
       recordsFolder: recordsFolder.value,
       request: { ...REQUEST, targetType: "ReadonlyArray<RowShape>" },
       documents: [],
@@ -419,7 +419,7 @@ describe("the authorised location a person's arguments write", () => {
       specific: "outside-party",
     };
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: {
         ...REQUEST,
@@ -472,7 +472,7 @@ describe("the authorised location a person's arguments write", () => {
     });
     const refusal: RecordRefusal = { kind: "no-authorised-correct-use", symptom: "loop-keyword" };
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
       documents: [],
@@ -509,7 +509,7 @@ describe("the authorised location a person's arguments write", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
@@ -532,7 +532,7 @@ describe("the authorised location a person's arguments write", () => {
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    authorisingOf({
+    createAuthorising({
       recordsFolder: recordsFolder.value,
       request: {
         ...REQUEST,
@@ -560,7 +560,7 @@ describe("the authorised location a person's arguments write", () => {
       added: { outcome: "ok", value: [BOTH_DOCUMENT] },
       place: OTHER_PLACE,
     });
-    const authorised = authorisingOf({
+    const authorised = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: { ...REQUEST, file: OTHER_FILE },
       documents: [WEBHOOK_DOCUMENT, UNRELATED_DOCUMENT],
@@ -583,7 +583,7 @@ describe("the authorised location a person's arguments write", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [WEBHOOK_DOCUMENT],
@@ -607,7 +607,7 @@ describe("the authorised location a person's arguments write", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
@@ -631,7 +631,7 @@ describe("the authorised location a person's arguments write", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: { ...REQUEST, rootCause: "no" },
       documents: [],
@@ -658,7 +658,7 @@ describe("the authorised location a person's arguments write", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
@@ -691,7 +691,7 @@ describe("the authorised location a person's arguments write", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "no-such-symptom" } },
       documents: [],
@@ -723,7 +723,7 @@ describe("the authorised location a person's arguments write", () => {
       place: ADDED_PLACE,
     });
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" } },
       documents: [],
@@ -752,7 +752,7 @@ describe("the authorised location a person's arguments write", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [{ file: RECORDS_FILE, document: { records: [] } }],
@@ -771,7 +771,7 @@ describe("the authorised location a person's arguments write", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
       recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
