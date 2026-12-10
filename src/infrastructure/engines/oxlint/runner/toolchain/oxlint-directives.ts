@@ -1,3 +1,8 @@
+import type { Result } from "../../../../../domain/result.ts";
+import {
+  createToolFailure,
+  type RunnerFailure,
+} from "../../../../../domain/runner/runner-failure.ts";
 import { runOxlintProcess, type Diagnostic, type OxlintInvocation } from "./oxlint-diagnostics.ts";
 
 const disableMarker = /(?:oxlint|eslint)-disable/u;
@@ -9,14 +14,16 @@ export type DisableDirective = {
   readonly text: string;
 };
 
-const mapDiagnosticToDirective = (request: {
-  readonly diagnostic: Diagnostic;
-  readonly sources: ReadonlyMap<string, Buffer>;
-}): DisableDirective & {
+type DirectiveRange = DisableDirective & {
   readonly source: Buffer;
   readonly start: number;
   readonly end: number;
-} => {
+};
+
+const mapDiagnosticToDirective = (request: {
+  readonly diagnostic: Diagnostic;
+  readonly sources: ReadonlyMap<string, Buffer>;
+}): Result<DirectiveRange, RunnerFailure> => {
   const { diagnostic } = request;
   const filename = diagnostic.filename.replaceAll("\\", "/");
   const source = request.sources.get(filename);
@@ -27,18 +34,22 @@ const mapDiagnosticToDirective = (request: {
     span === undefined ||
     span.offset + span.length > source.length
   )
-    throw new Error(`${filename}: ${diagnostic.message}`);
+    return createToolFailure({ detail: `${filename}: ${diagnostic.message}` });
   const comment = source.subarray(span.offset, span.offset + span.length).toString();
   const marker = disableMarker.exec(comment);
-  if (marker === null) throw new Error(`${filename}: Oxlint reported an unknown directive`);
+  if (marker === null)
+    return createToolFailure({ detail: `${filename}: Oxlint reported an unknown directive` });
   const start = span.offset + Buffer.byteLength(comment.slice(0, marker.index));
   return {
-    fileName: filename,
-    line: span.line,
-    text: comment,
-    source,
-    start,
-    end: start + marker[0].length,
+    outcome: "ok",
+    value: {
+      fileName: filename,
+      line: span.line,
+      text: comment,
+      source,
+      start,
+      end: start + marker[0].length,
+    },
   };
 };
 
@@ -57,33 +68,54 @@ export const createDisableInspection = (run: typeof runOxlintProcess) => {
       options: OXLINT_DIRECTIVE_OPTIONS,
       rules: 0,
     });
+    if (diagnostics.outcome === "failed") return diagnostics;
     const directives = new Map(
-      diagnostics.map((diagnostic) => [
+      diagnostics.value.map((diagnostic) => [
         `${diagnostic.filename}:${diagnostic.labels[0]?.span.offset}`,
         diagnostic,
       ]),
     );
-    return [...directives.values()].map((diagnostic) =>
-      mapDiagnosticToDirective({ ...request, diagnostic }),
+    const ranges: DirectiveRange[] = [];
+    const failed = [...directives.values()].reduce<Result<never, RunnerFailure> | undefined>(
+      (previous, diagnostic) => {
+        if (previous !== undefined) return previous;
+        const mapped = mapDiagnosticToDirective({ ...request, diagnostic });
+        if (mapped.outcome === "failed") return mapped;
+        ranges.push(mapped.value);
+        return undefined;
+      },
+      undefined,
     );
+    return failed ?? { outcome: "ok", value: ranges };
   };
   return {
-    read: (request: DisableInspection): readonly DisableDirective[] =>
-      inspect(request).map(({ fileName, line, text }) => ({ fileName, line, text })),
-    createSourcesWithoutDisables: (request: DisableInspection): ReadonlyMap<string, Buffer> => {
+    read: (request: DisableInspection): Result<readonly DisableDirective[], RunnerFailure> => {
+      const inspected = inspect(request);
+      return inspected.outcome === "failed"
+        ? inspected
+        : {
+            outcome: "ok",
+            value: inspected.value.map(({ fileName, line, text }) => ({ fileName, line, text })),
+          };
+    },
+    createSourcesWithoutDisables: (
+      request: DisableInspection,
+    ): Result<ReadonlyMap<string, Buffer>, RunnerFailure> => {
       const updated = new Map<string, Buffer>();
       if (
         ![...request.sources.values()].some(
           (source) => findDisableMarker(source.toString()) !== null,
         )
       )
-        return updated;
-      inspect(request).forEach(({ fileName, source, start, end }) => {
+        return { outcome: "ok", value: updated };
+      const inspected = inspect(request);
+      if (inspected.outcome === "failed") return inspected;
+      inspected.value.forEach(({ fileName, source, start, end }) => {
         const copy = updated.get(fileName) ?? Buffer.from(source);
         copy.fill(32, start, end);
         updated.set(fileName, copy);
       });
-      return updated;
+      return { outcome: "ok", value: updated };
     },
   };
 };
