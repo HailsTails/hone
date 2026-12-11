@@ -2,6 +2,7 @@ import { assert, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import { createBaselinedPairs, createLandingPairs } from "./landing-escapes.ts";
@@ -39,11 +40,16 @@ it("asks for the landing of each one-check debt pair on a changed file, at its p
 
   const pairs = createLandingPairs({ records, changed: new Set([order]), renamed });
 
-  expect(pairs).toEqual([{ check: CAST, file: "src/order.ts", landingFile: "src/old-order.ts" }]);
+  expect(pairs).toEqual([
+    { check: CAST, file: "src/order.ts", landingFile: "src/old-order.ts", ruleSet: "hone" },
+  ]);
 });
 
 it.each([
-  { atHead: "lines", baselined: [{ check: CAST, file: "src/order.ts" }] },
+  {
+    atHead: "lines",
+    baselined: [{ check: CAST, file: "src/order.ts", ruleSet: { name: "acme" } }],
+  },
   { atHead: "to-end-of-file", baselined: [] },
 ] as const)(
   "baselines a pair file-wide at landing only where its head directive reaches $atHead",
@@ -54,14 +60,18 @@ it.each([
     });
     assert(paths.outcome === "ok");
     const [order, unread] = paths.value;
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const ruleSet = { name: name.value };
     const landing = [
-      { check: CAST, file: order, landing: "file-wide" },
-      { check: CAST, file: unread, landing: "unread" },
+      { check: CAST, file: order, ruleSet, landing: "file-wide" },
+      { check: CAST, file: unread, ruleSet, landing: "unread" },
     ] as const;
     const exceptions = [
       {
         kind: "inline-disable",
         check: CAST,
+        ruleSet,
         file: order,
         line: 3,
         text: "// directive",

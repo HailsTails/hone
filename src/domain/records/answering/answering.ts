@@ -659,7 +659,7 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
     judged: "counted-debt",
     unmeasured: [],
     checkTotals,
-    baselined,
+    baselined: baselined.map(({ check, file }) => ({ check, file })),
     debtComparison: compareDebt({
       ...comparison,
       records: request.records,

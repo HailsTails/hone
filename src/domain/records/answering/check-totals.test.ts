@@ -2,11 +2,11 @@ import { assert, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import {
   type CheckTotal,
   createCheckTotals,
-  mapDebtToCountedPlace,
   mapTotalsToIncreased,
   mapTotalToStanding,
   type TotalStanding,
@@ -41,10 +41,10 @@ it("sums one check's landing counts and findings across the changed paths", () =
       { ...LOOP_DEBT, file: ledger.value, findings: 2 },
     ],
     observed: [
-      { check: LOOP, file: receipt.value },
-      { check: LOOP, file: order.value },
-      { check: LOOP, file: receipt.value },
-      { check: LOOP, file: ledger.value },
+      { ruleSet: "hone", check: LOOP, file: receipt.value },
+      { ruleSet: "hone", check: LOOP, file: order.value },
+      { ruleSet: "hone", check: LOOP, file: receipt.value },
+      { ruleSet: "hone", check: LOOP, file: ledger.value },
     ],
     changed: new Set([order.value, receipt.value]),
     baselined: [],
@@ -54,6 +54,42 @@ it("sums one check's landing counts and findings across the changed paths", () =
 
   expect(totals).toEqual([
     { check: LOOP, landing: 3, observed: 3, files: [order.value, receipt.value] },
+  ]);
+});
+
+it("compares same-named team and Hone checks against their own landing counts", () => {
+  const order = createRepoPath(ORDER);
+  assert(order.outcome === "ok");
+  const team = { name: ruleSetNameOf("acme") };
+  const teamSymptom = { ruleSet: team, name: "loop-keyword" };
+  const request: Parameters<typeof createCheckTotals>[0] = {
+    landing: [
+      { ...LOOP_DEBT, file: order.value, findings: 2 },
+      {
+        ...LOOP_DEBT,
+        symptom: teamSymptom,
+        reach: {
+          reaches: "one-check",
+          check: { name: "loop-statement", symptom: teamSymptom },
+        },
+        file: order.value,
+        findings: 1,
+      },
+    ],
+    observed: [
+      { ruleSet: "hone", check: LOOP, file: order.value },
+      { ruleSet: team, check: LOOP, file: order.value },
+      { ruleSet: team, check: LOOP, file: order.value },
+    ],
+    changed: new Set([order.value]),
+    baselined: [],
+  };
+
+  const totals = createCheckTotals(request);
+
+  expect(totals).toEqual([
+    { check: "acme/loop-keyword#loop-statement", landing: 1, observed: 2, files: [order.value] },
+    { check: LOOP, landing: 2, observed: 1, files: [order.value] },
   ]);
 });
 
@@ -68,13 +104,13 @@ it("leaves a baselined pair out of both sides of its check's total", () => {
       { ...LOOP_DEBT, file: receipt.value, findings: 2 },
     ],
     observed: [
-      { check: LOOP, file: order.value },
-      { check: LOOP, file: order.value },
-      { check: LOOP, file: order.value },
-      { check: LOOP, file: receipt.value },
+      { ruleSet: "hone", check: LOOP, file: order.value },
+      { ruleSet: "hone", check: LOOP, file: order.value },
+      { ruleSet: "hone", check: LOOP, file: order.value },
+      { ruleSet: "hone", check: LOOP, file: receipt.value },
     ],
     changed: new Set([order.value, receipt.value]),
-    baselined: [{ check: LOOP, file: order.value }],
+    baselined: [{ ruleSet: "hone", check: LOOP, file: order.value }],
   };
 
   const totals = createCheckTotals(request);
@@ -108,7 +144,7 @@ it("gives a check found only at head a landing total of zero and skips whole-sym
   const whole: Debt = { ...LOOP_DEBT, file: order.value, reach: { reaches: "whole-symptom" } };
   const request: Parameters<typeof createCheckTotals>[0] = {
     landing: [whole],
-    observed: [{ check: "line-count#file-lines", file: order.value }],
+    observed: [{ ruleSet: "hone", check: "line-count#file-lines", file: order.value }],
     changed: new Set([order.value]),
     baselined: [],
   };

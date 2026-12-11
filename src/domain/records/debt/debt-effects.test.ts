@@ -715,19 +715,22 @@ describe("what record-debt does with each symptom and file the check finds", () 
     const newFile = createRepoPath(NEW_FILE);
     assert(newFile.outcome === "ok");
 
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const team = { name: name.value };
     const request: DebtEffectsRequest = {
       ...REQUEST,
       changed: new Set([touchedFile.value, newFile.value]),
       sites: [
         {
-          ruleSet: TOOL_RULE_SET,
+          ruleSet: team,
           address: CLOCK_ADDRESS,
           file: touchedFile.value,
           origin: "finding",
           findings: 2,
         },
         {
-          ruleSet: TOOL_RULE_SET,
+          ruleSet: team,
           address: CLOCK_ADDRESS,
           file: newFile.value,
           origin: "finding",
@@ -741,7 +744,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
       },
       totals: [
         {
-          check: CLOCK_ADDRESS,
+          check: "acme/date-used-directly#clock-sources",
           landing: 3,
           observed: 3,
           files: [touchedFile.value, newFile.value],
@@ -753,14 +756,14 @@ describe("what record-debt does with each symptom and file the check finds", () 
 
     expect(outcomes).toEqual([
       {
-        ruleSet: TOOL_RULE_SET,
+        ruleSet: team,
         address: CLOCK_ADDRESS,
         file: touchedFile.value,
         effect: "recorded",
         findings: 2,
       },
       {
-        ruleSet: TOOL_RULE_SET,
+        ruleSet: team,
         address: CLOCK_ADDRESS,
         file: newFile.value,
         effect: "recorded",

@@ -19,7 +19,7 @@ const BINDING = {
 } satisfies Omit<CheckBinding, "edition">;
 
 describe("checkedObservations", () => {
-  it("keeps the selected rule-set owner of a hit and an inline exception", () => {
+  it("keeps the selected rule-set owner of hits, pairs and inline exceptions", () => {
     const file = createRepoPath("src/sample.ts");
     assert(file.outcome === "ok");
     const edition = createEdition("1");
@@ -50,14 +50,19 @@ describe("checkedObservations", () => {
       hits: [hit],
       measured: [{ check: BINDING.address, file: file.value }],
       nativeExceptions: [inline],
-      inapplicable: [],
+      inapplicable: [{ check: BINDING.address, file: file.value }],
     };
 
     const observed = checkedObservations({ requested, report });
 
     expect(observed).toEqual({
       outcome: "ok",
-      value: { ...report, hits: [{ ...hit, ruleSet }], nativeExceptions: [{ ...inline, ruleSet }] },
+      value: {
+        hits: [{ ...hit, ruleSet }],
+        measured: [{ check: BINDING.address, file: file.value, ruleSet }],
+        inapplicable: [{ check: BINDING.address, file: file.value, ruleSet }],
+        nativeExceptions: [{ ...inline, ruleSet }],
+      },
     });
   });
 

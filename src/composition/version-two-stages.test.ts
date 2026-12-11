@@ -827,6 +827,7 @@ describe("createVersionTwoStages", () => {
       check: "claimed-type#unlisted-cast-site",
       file: repoPathOf("src/cart.ts"),
       landingFile: repoPathOf("src/basket.ts"),
+      ruleSet: "hone",
     } as const;
 
     const landing = await reads.landing({ pairs: [pair], bindings: [], checks: [] });

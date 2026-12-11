@@ -7,18 +7,25 @@ import {
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
-import { type OwnedName, sameOwnedName } from "../../rule-set/rule-set-identity.ts";
-import type { CheckMeasurement, CheckNativeException } from "../../runner/check-observations.ts";
+import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
+import type {
+  BoundCheckException,
+  BoundCheckMeasurement,
+  CheckMeasurement,
+} from "../../runner/check-observations.ts";
 import type { Debt, RecordsReading } from "../hone-records/hone-record.ts";
 import {
   type CheckTotal,
   type CountedPlace,
   type IncreasedTotal,
   mapDebtToCountedPlace,
+  mapOwnedCheckToAddress,
+  mapOwnedPairToKey,
+  mapOwnedPairToMeasurement,
   mapTotalsToIncreased,
 } from "./check-totals.ts";
 import { filterFileWideExceptions } from "./file-wide-exceptions.ts";
-import { type FindingCounts, mapPairToKey, mapPlacesToFindingCount } from "./finding-counts.ts";
+import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
 import type { LandingEscape } from "./landing-escapes.ts";
 
 type ComparisonScope = "base-unavailable" | "base-refused" | "projection-unmeasured" | "no-checks";
@@ -62,8 +69,8 @@ export type DebtComparison = {
 
 type ScopedComparison = {
   readonly kind: "scoped";
-  readonly pairs: readonly CheckMeasurement[];
-  readonly inapplicable: readonly CheckMeasurement[];
+  readonly pairs: readonly BoundCheckMeasurement[];
+  readonly inapplicable: readonly BoundCheckMeasurement[];
 };
 
 type ComparisonCoverage =
@@ -71,10 +78,10 @@ type ComparisonCoverage =
   | { readonly kind: "scope-unavailable"; readonly engines: readonly EngineId[] };
 
 export type DebtComparisonEvidence = Pick<RecordsReading, "base"> & {
-  readonly ruleSets: readonly OwnedName["ruleSet"][];
+  readonly checks: readonly CheckAddressText[];
   readonly coverage: ComparisonCoverage;
-  readonly measured: readonly CheckMeasurement[];
-  readonly exceptions: readonly CheckNativeException[];
+  readonly measured: readonly BoundCheckMeasurement[];
+  readonly exceptions: readonly BoundCheckException[];
   readonly landing: readonly LandingEscape[];
   readonly projection: "current" | "unmeasured";
   readonly changed: ReadonlySet<RepoPath>;
@@ -84,10 +91,10 @@ export type DebtComparisonEvidence = Pick<RecordsReading, "base"> & {
 type Comparing = DebtComparisonEvidence &
   Pick<RecordsReading, "records"> & {
     readonly touched: TouchedSet;
-    readonly findings: readonly CheckMeasurement[];
+    readonly findings: readonly BoundCheckMeasurement[];
     readonly answered: FindingCounts;
     readonly totals: readonly CheckTotal[];
-    readonly baselined: readonly CheckMeasurement[];
+    readonly baselined: readonly BoundCheckMeasurement[];
   };
 
 type PairCoverage =
@@ -114,16 +121,16 @@ type PairReading = {
 };
 
 const mapPairToCoverage = (request: {
-  readonly pair: CheckMeasurement;
+  readonly pair: BoundCheckMeasurement;
   readonly reading: PairReading;
 }): PairCoverage => {
   const { pair, reading } = request;
-  const address = mapPairToKey(pair);
+  const address = mapOwnedPairToKey(pair);
   if (reading.fileWide.has(address)) return "file-wide-directive";
   if (
     reading.unread.has(address) ||
     reading.suppressed.has(address) ||
-    reading.suppressedChecks.has(pair.check)
+    reading.suppressedChecks.has(mapOwnedCheckToAddress(pair))
   ) {
     return "suppressed";
   }
@@ -136,16 +143,17 @@ const mapPairToCoverage = (request: {
 };
 
 const createFileWideDirectiveIssue = (request: {
-  readonly pair: CheckMeasurement;
+  readonly pair: BoundCheckMeasurement;
   readonly reading: PairReading;
 }): DebtComparisonIssue => {
   const { pair, reading } = request;
-  const address = mapPairToKey(pair);
+  const address = mapOwnedPairToKey(pair);
+  const measurement = mapOwnedPairToMeasurement(pair);
   if (reading.fileWideAtLanding.has(address)) {
-    return { ...pair, kind: "file-wide-directive", landing: "file-wide" };
+    return { ...measurement, kind: "file-wide-directive", landing: "file-wide" };
   }
   return {
-    ...pair,
+    ...measurement,
     kind: "file-wide-directive",
     landing: reading.unread.has(address) ? "unread" : "not-file-wide",
   };
@@ -198,18 +206,20 @@ const listWholeSymptomDebt = (request: {
 };
 
 const compareChangedPair = (request: {
-  readonly pair: CheckMeasurement;
+  readonly pair: BoundCheckMeasurement;
   readonly reading: PairReading;
 }): readonly DebtComparisonIssue[] => {
   const { pair, reading } = request;
   const coverage = mapPairToCoverage(request);
   if (coverage === "file-wide-directive") return [createFileWideDirectiveIssue(request)];
-  if (coverage === "suppressed") return [{ ...pair, kind: coverage }];
-  const recorded = reading.counted.get(mapPairToKey(pair));
+  if (coverage === "suppressed") return [{ ...mapOwnedPairToMeasurement(pair), kind: coverage }];
+  const recorded = reading.counted.get(mapOwnedPairToKey(pair));
   if (recorded !== undefined && recorded.findings === undefined) {
-    return [{ ...pair, kind: "base-count-missing" }];
+    return [{ ...mapOwnedPairToMeasurement(pair), kind: "base-count-missing" }];
   }
-  return coverage === "unmeasured" ? [{ ...pair, kind: "unmeasured" }] : [];
+  return coverage === "unmeasured"
+    ? [{ ...mapOwnedPairToMeasurement(pair), kind: "unmeasured" }]
+    : [];
 };
 
 const mapHeadCountToLanding = (request: {
@@ -218,7 +228,7 @@ const mapHeadCountToLanding = (request: {
   readonly reading: PairReading;
 }): "within" | "beyond" => {
   const { place, landing, reading } = request;
-  if (landing?.findings === undefined || reading.baselined.has(mapPairToKey(place))) {
+  if (landing?.findings === undefined || reading.baselined.has(mapOwnedPairToKey(place))) {
     return "within";
   }
   if (place.findings === undefined) return "beyond";
@@ -232,10 +242,11 @@ const compareHeadCount = (request: {
   readonly reading: PairReading;
 }): readonly DebtComparisonIssue[] => {
   const { place, reading } = request;
-  const pair = { check: place.check, file: place.file };
+  const { check, file, ruleSet } = place;
+  const pair = { check, file, ruleSet };
   const landing = reading.counted.get(
-    mapPairToKey({
-      check: place.check,
+    mapOwnedPairToKey({
+      ...pair,
       file: basePathOf({ file: place.file, basePathOfRenamed: reading.renamed }),
     }),
   );
@@ -243,7 +254,7 @@ const compareHeadCount = (request: {
   if (
     landing !== undefined &&
     landing.findings === place.findings &&
-    (!reading.baselined.has(mapPairToKey(pair)) ||
+    (!reading.baselined.has(mapOwnedPairToKey(pair)) ||
       (landing.findings !== undefined && answered <= landing.findings))
   ) {
     return [];
@@ -257,7 +268,7 @@ const compareHeadCount = (request: {
     if (reading.changed.has(pair.file)) return [];
     return coverage === "file-wide-directive"
       ? [createFileWideDirectiveIssue({ pair, reading })]
-      : [{ ...pair, kind: coverage }];
+      : [{ ...mapOwnedPairToMeasurement(pair), kind: coverage }];
   }
   if (
     place.findings === answered &&
@@ -265,11 +276,12 @@ const compareHeadCount = (request: {
   ) {
     return [];
   }
-  return reading.baselined.has(mapPairToKey(pair)) &&
+  const measurement = mapOwnedPairToMeasurement(pair);
+  return reading.baselined.has(mapOwnedPairToKey(pair)) &&
     place.findings !== undefined &&
     place.findings < answered
-    ? [{ ...pair, kind: "baselined-under-counted", recorded: place.findings, answered }]
-    : [{ ...pair, kind: "head-record-changed", recorded: place.findings, answered }];
+    ? [{ ...measurement, kind: "baselined-under-counted", recorded: place.findings, answered }]
+    : [{ ...measurement, kind: "head-record-changed", recorded: place.findings, answered }];
 };
 
 type MeasuredComparing = Comparing & {
@@ -283,34 +295,38 @@ const createPairReading = (
 ): PairReading => ({
   counted: request.counted,
   answered: request.answered,
-  measured: new Set(request.measured.map(mapPairToKey)),
-  inapplicable: new Set(request.coverage.inapplicable.map(mapPairToKey)),
-  found: new Set(request.findings.map(mapPairToKey)),
-  fileWide: new Set(filterFileWideExceptions(request.exceptions).map(mapPairToKey)),
+  measured: new Set(request.measured.map(mapOwnedPairToKey)),
+  inapplicable: new Set(request.coverage.inapplicable.map(mapOwnedPairToKey)),
+  found: new Set(request.findings.map(mapOwnedPairToKey)),
+  fileWide: new Set(filterFileWideExceptions(request.exceptions).map(mapOwnedPairToKey)),
   fileWideAtLanding: new Set(
-    request.landing.flatMap((pair) => (pair.landing === "file-wide" ? [mapPairToKey(pair)] : [])),
+    request.landing.flatMap((pair) =>
+      pair.landing === "file-wide" ? [mapOwnedPairToKey(pair)] : [],
+    ),
   ),
-  baselined: new Set(request.baselined.map(mapPairToKey)),
+  baselined: new Set(request.baselined.map(mapOwnedPairToKey)),
   unread: new Set(
-    request.landing.flatMap((pair) => (pair.landing === "unread" ? [mapPairToKey(pair)] : [])),
+    request.landing.flatMap((pair) => (pair.landing === "unread" ? [mapOwnedPairToKey(pair)] : [])),
   ),
   suppressed: new Set(
     request.exceptions
       .flatMap((exception) =>
         "file" in exception && exception.kind !== "inline-disable" ? [exception] : [],
       )
-      .map(mapPairToKey),
+      .map(mapOwnedPairToKey),
   ),
   suppressedChecks: new Set(
-    request.exceptions.flatMap((exception) => ("file" in exception ? [] : [exception.check])),
+    request.exceptions.flatMap((exception) =>
+      "file" in exception ? [] : [mapOwnedCheckToAddress(exception)],
+    ),
   ),
   changed: request.changed,
   renamed: request.renamed,
 });
 
 const listChangedPairs = (
-  request: MeasuredComparing & { readonly places: readonly CheckMeasurement[] },
-): readonly CheckMeasurement[] => [
+  request: MeasuredComparing & { readonly places: readonly BoundCheckMeasurement[] },
+): readonly BoundCheckMeasurement[] => [
   ...new Map(
     [
       ...request.places,
@@ -319,9 +335,9 @@ const listChangedPairs = (
       ...request.exceptions.flatMap((exception) => ("file" in exception ? [exception] : [])),
     ]
       .filter(({ file }) => request.changed.has(file))
-      .map(({ check, file }) => {
-        const pair = { check, file };
-        return [mapPairToKey(pair), pair];
+      .map(({ check, file, ruleSet }) => {
+        const pair = { check, file, ruleSet };
+        return [mapOwnedPairToKey(pair), pair];
       }),
   ).values(),
 ];
@@ -334,7 +350,7 @@ const compareMeasuredDebt = (request: MeasuredComparing): readonly DebtCompariso
     record.kind === "debt" ? [record] : [],
   );
   const basePlaces = baseDebts.flatMap(mapDebtToCountedPlace);
-  const counted = new Map(basePlaces.map((pair) => [mapPairToKey(pair), pair]));
+  const counted = new Map(basePlaces.map((pair) => [mapOwnedPairToKey(pair), pair]));
   if (counted.size !== basePlaces.length) return [{ kind: "base-refused" }];
   const headPlaces = currentDebts.flatMap(mapDebtToCountedPlace);
   const reading = createPairReading({ ...request, counted });
@@ -369,7 +385,7 @@ export const compareDebt = (request: Comparing): DebtComparison => {
   if (base.measured === "no") return { revision, issues: [{ kind: "base-unavailable" }] };
   const issues: DebtComparisonIssue[] = [];
   if (request.projection === "unmeasured") issues.push({ kind: "projection-unmeasured" });
-  if (request.ruleSets.length === 0) issues.push({ kind: "no-checks" });
+  if (request.checks.length === 0) issues.push({ kind: "no-checks" });
   if (base.measured === "partial") {
     return { revision, issues: [{ kind: "base-refused" }, ...issues] };
   }

@@ -289,10 +289,13 @@ describe("createBaseReads, the landing directives", () => {
       check: "claimed-type#unlisted-cast-site",
       file: repoPathOf("src/order.ts"),
       landingFile: repoPathOf("src/order.ts"),
+      ruleSet: "hone",
     } as const;
     const read = vi
       .fn<LandingDirectivesPort["read"]>()
-      .mockResolvedValue([{ check: pair.check, file: pair.file, landing: "file-wide" }]);
+      .mockResolvedValue([
+        { check: pair.check, file: pair.file, ruleSet: pair.ruleSet, landing: "file-wide" },
+      ]);
     const reads = createBaseReads({
       base: { measured: "yes", commit: measuredCommit.value, provenance: "in-history" },
       repoRoot: repoRoot.value,
@@ -307,7 +310,9 @@ describe("createBaseReads, the landing directives", () => {
     const landing = await reads.landing({ pairs: [pair], bindings: [], checks: [] });
 
     expect({ landing, asked: read.mock.calls }).toEqual({
-      landing: [{ check: pair.check, file: pair.file, landing: "file-wide" }],
+      landing: [
+        { check: pair.check, file: pair.file, ruleSet: pair.ruleSet, landing: "file-wide" },
+      ],
       asked: [
         [
           {
@@ -329,6 +334,7 @@ describe("createBaseReads, the landing directives", () => {
       check: "claimed-type#unlisted-cast-site",
       file: repoPathOf("src/order.ts"),
       landingFile: repoPathOf("src/order.ts"),
+      ruleSet: "hone",
     } as const;
     const read = vi.fn<LandingDirectivesPort["read"]>();
     const reads = createBaseReads({
@@ -345,7 +351,7 @@ describe("createBaseReads, the landing directives", () => {
     const landing = await reads.landing({ pairs: [pair], bindings: [], checks: [] });
 
     expect({ landing, asked: read.mock.calls }).toEqual({
-      landing: [{ check: pair.check, file: pair.file, landing: "unread" }],
+      landing: [{ check: pair.check, file: pair.file, ruleSet: pair.ruleSet, landing: "unread" }],
       asked: [],
     });
   });

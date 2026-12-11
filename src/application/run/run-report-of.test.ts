@@ -561,7 +561,7 @@ describe("namedRunReportOf, findings and records", () => {
       runs: [
         {
           ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
-          measured: [{ check: CAST_HIT.check, file: FILE_A }],
+          measured: [{ check: CAST_HIT.check, file: FILE_A, ruleSet: TOOL_RULE_SET }],
           nestedConfigurations: [nested],
         },
       ],
@@ -721,6 +721,63 @@ describe("namedRunReportOf, findings and records", () => {
     });
   });
 
+  it("counts measured findings for both owners of the same local check", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landing.outcome === "ok");
+    const cast = createCastSelection(edition.value);
+    const acme = { name: ruleSetNameOf("acme") };
+    const teamCheck = {
+      ...CAST_CHECK,
+      symptom: { ...CAST_CHECK.symptom, ruleSet: acme },
+      clause: { ...CAST_EXPRESSIONS, ruleSet: acme },
+      heldSymptom: { ...CLAIMED_TYPE, ruleSet: acme },
+      engines: [WALKER],
+    };
+    const selected: RunReportRequest["selection"]["selected"][number] = {
+      ...cast,
+      check: teamCheck,
+      address: { ruleSet: acme, check: CAST_HIT.check },
+      binding: { ...cast.binding, ruleSet: acme, engine: "walker" },
+    };
+    const teamHit = { ...CAST_HIT, ruleSet: acme };
+
+    const report = namedRunReportOf({
+      ...REQUEST,
+      answer: answerCountedFindings,
+      catalogue: { ...REPORT_CATALOGUE, checks: [CAST_CHECK, teamCheck] },
+      content: createCheckEngines({
+        catalogues: [{ checks: [{ ...CAST_CHECK, heldSymptom: CLAIMED_TYPE }, teamCheck] }],
+      }),
+      selection: { ...REQUEST.selection, selected: [cast, selected] },
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landing.value,
+      },
+      changed: new Set([FILE_A]),
+      runs: [
+        eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
+        { ...eslintRunOf({ hits: [teamHit], projection: "none" }), mechanism: "walker" },
+      ],
+    });
+
+    expect(report).toMatchObject({
+      debtComparison: {
+        issues: [
+          {
+            kind: "increased",
+            check: "acme/claimed-type#cast-expressions",
+            ceiling: 0,
+            observed: 1,
+          },
+          { kind: "increased", check: "claimed-type#cast-expressions", ceiling: 0, observed: 1 },
+        ],
+      },
+    });
+  });
+
   it("reports a Walker finding with the named check’s catalogue symptom", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -853,8 +910,8 @@ describe("namedRunReportOf, findings and records", () => {
         {
           ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
           measured: [
-            { check: CAST_HIT.check, file: FILE_A },
-            { check: CAST_HIT.check, file: FILE_B },
+            { check: CAST_HIT.check, file: FILE_A, ruleSet: TOOL_RULE_SET },
+            { check: CAST_HIT.check, file: FILE_B, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -924,8 +981,8 @@ describe("namedRunReportOf, findings and records", () => {
         {
           ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
           measured: [
-            { check: CAST_HIT.check, file: FILE_A },
-            { check: CAST_HIT.check, file: FILE_B },
+            { check: CAST_HIT.check, file: FILE_A, ruleSet: TOOL_RULE_SET },
+            { check: CAST_HIT.check, file: FILE_B, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1046,7 +1103,9 @@ describe("namedRunReportOf, findings and records", () => {
       runs: [
         {
           ...eslintRunOf({ hits: [], projection: "current" }),
-          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+          measured: [
+            { check: "claimed-type#cast-expressions", file: FILE_B, ruleSet: TOOL_RULE_SET },
+          ],
         },
       ],
     });
@@ -1071,7 +1130,9 @@ describe("namedRunReportOf, findings and records", () => {
       runs: [
         {
           ...eslintRunOf({ hits: [], projection: "current" }),
-          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+          measured: [
+            { check: "claimed-type#cast-expressions", file: FILE_B, ruleSet: TOOL_RULE_SET },
+          ],
         },
       ],
     });
@@ -1097,7 +1158,9 @@ describe("namedRunReportOf, findings and records", () => {
       runs: [
         {
           ...eslintRunOf({ hits: [], projection: "current" }),
-          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+          measured: [
+            { check: "claimed-type#cast-expressions", file: FILE_B, ruleSet: TOOL_RULE_SET },
+          ],
         },
       ],
     });
@@ -1127,7 +1190,9 @@ describe("namedRunReportOf, findings and records", () => {
       runs: [
         {
           ...eslintRunOf({ hits: [], projection: "current" }),
-          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+          measured: [
+            { check: "claimed-type#cast-expressions", file: FILE_B, ruleSet: TOOL_RULE_SET },
+          ],
         },
       ],
     });
@@ -1154,7 +1219,9 @@ describe("namedRunReportOf, findings and records", () => {
       runs: [
         {
           ...eslintRunOf({ hits: [], projection: "current" }),
-          measured: [{ check: "claimed-type#cast-expressions", file: FILE_B }],
+          measured: [
+            { check: "claimed-type#cast-expressions", file: FILE_B, ruleSet: TOOL_RULE_SET },
+          ],
         },
       ],
     });
@@ -1179,7 +1246,9 @@ describe("namedRunReportOf, findings and records", () => {
       runs: [
         {
           ...eslintRunOf({ hits: [], projection: "current" }),
-          measured: [{ check: "claimed-type#cast-expressions", file: FILE_A }],
+          measured: [
+            { check: "claimed-type#cast-expressions", file: FILE_A, ruleSet: TOOL_RULE_SET },
+          ],
         },
       ],
     });
@@ -1605,7 +1674,7 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
     coverage: {
       kind: "scoped",
       candidateFiles: [FILE_A, FILE_B, config, output],
-      inapplicable: [{ check: CAST_HIT.check, file: FILE_B }],
+      inapplicable: [{ check: CAST_HIT.check, file: FILE_B, ruleSet: TOOL_RULE_SET }],
     },
     measured: [CAST_HIT],
     comparedOutputs: [output],
@@ -1682,7 +1751,9 @@ it("hands the landing's file-wide directives to the comparison, which baselines 
       landingRevision: landingCommit.value,
     },
     records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
-    landing: [{ check: CAST_HIT.check, file: FILE_A, landing: "file-wide" }],
+    landing: [
+      { check: CAST_HIT.check, file: FILE_A, ruleSet: CAST_HIT.ruleSet, landing: "file-wide" },
+    ],
   };
 
   const report = namedRunReportOf(request);

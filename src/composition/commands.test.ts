@@ -1703,7 +1703,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
           {
             ...runOf({ hits: [] }),
             coverage: { kind: "scoped", candidateFiles: [FILE_A], inapplicable: [] },
-            measured: [{ check: CAST.check, file: FILE_A }],
+            measured: [{ check: CAST.check, file: FILE_A, ruleSet: TOOL_RULE_SET }],
           },
         ],
       }),
@@ -1883,7 +1883,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         value: [
           {
             ...runHoldingNatives({ nativeExceptions: [INLINE_DISABLE] }),
-            measured: [{ check: INLINE_DISABLE.check, file: FILE_A }],
+            measured: [{ check: INLINE_DISABLE.check, file: FILE_A, ruleSet: TOOL_RULE_SET }],
           },
         ],
       }),
@@ -2182,7 +2182,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     assert(firstEdition.outcome === "ok");
     const measured: NamedEngineRun = {
       ...runOf({ hits: [] }),
-      measured: [{ check: "claimed-type#cast-expressions", file: FILE_A }],
+      measured: [{ check: "claimed-type#cast-expressions", file: FILE_A, ruleSet: TOOL_RULE_SET }],
     };
 
     const pruned = await runPruneWhileEngineRan({

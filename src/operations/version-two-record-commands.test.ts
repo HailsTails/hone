@@ -30,7 +30,7 @@ import { createEdition } from "../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
-import type { CheckMeasurement } from "../domain/runner/check-observations.ts";
+import type { BoundCheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import {
   type RecordsSourceFor,
@@ -288,13 +288,17 @@ const COUNTED_DEBT_LOWERED = { place: COUNTED_DEBT.place, debt: COUNTED_DEBT.rec
 
 const CAST_ADDRESS = "claimed-type#cast-expressions";
 
-const MOVED_BASKET_MEASUREMENT: CheckMeasurement = { check: CAST_ADDRESS, file: MOVED_BASKET };
+const MOVED_CAST: BoundCheckMeasurement = {
+  check: CAST_ADDRESS,
+  file: MOVED_BASKET,
+  ruleSet: TOOL_RULE_SET,
+};
 
 const CAST_IN_MOVED_BASKET_RUN: NamedEngineRun = {
   mechanism: "walker",
   hits: [
     {
-      ...MOVED_BASKET_MEASUREMENT,
+      ...MOVED_CAST,
       ruleSet: TOOL_RULE_SET,
       anchor: { line: 3, column: 0 },
       snippet: "as Basket",
@@ -306,7 +310,7 @@ const CAST_IN_MOVED_BASKET_RUN: NamedEngineRun = {
   coverage: { kind: "scoped", candidateFiles: [MOVED_BASKET], inapplicable: [] },
   comparedOutputs: [],
   slices: [],
-  measured: [MOVED_BASKET_MEASUREMENT],
+  measured: [MOVED_CAST],
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
@@ -1126,7 +1130,7 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
           changedFiles: vi.fn<BaseReads["changedFiles"]>(),
           landing: vi
             .fn<BaseReads["landing"]>()
-            .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
+            .mockResolvedValue([{ ...MOVED_CAST, ruleSet: "hone", landing: "file-wide" }]),
         }),
         records: vi
           .fn<VersionTwoStages["records"]>()
@@ -1179,7 +1183,7 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
           changedFiles: vi.fn<BaseReads["changedFiles"]>(),
           landing: vi
             .fn<BaseReads["landing"]>()
-            .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
+            .mockResolvedValue([{ ...MOVED_CAST, ruleSet: "hone", landing: "file-wide" }]),
         }),
         records: vi
           .fn<VersionTwoStages["records"]>()

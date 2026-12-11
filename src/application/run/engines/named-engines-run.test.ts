@@ -455,7 +455,7 @@ describe("runNamedEngines", () => {
       misnamedRuleIds: [],
       hits: [],
       nativeExceptions: [],
-      measured: [{ check: "held-value#named-check", file: TYPESCRIPT }],
+      measured: [{ check: "held-value#named-check", file: TYPESCRIPT, ruleSet: TOOL_RULE_SET }],
     };
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -503,7 +503,7 @@ describe("runNamedEngines", () => {
     };
     const measured: NamedEngineRun = {
       ...EMPTY_RUN,
-      measured: [{ check: "held-value#named-check", file: TYPESCRIPT }],
+      measured: [{ check: "held-value#named-check", file: TYPESCRIPT, ruleSet: TOOL_RULE_SET }],
     };
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -544,7 +544,9 @@ describe("runNamedEngines", () => {
           coverage: {
             kind: "scoped",
             candidateFiles: [],
-            inapplicable: [{ check: "held-value#named-check", file: TYPESCRIPT }],
+            inapplicable: [
+              { check: "held-value#named-check", file: TYPESCRIPT, ruleSet: TOOL_RULE_SET },
+            ],
           },
         },
       ],

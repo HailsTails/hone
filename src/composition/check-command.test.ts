@@ -46,7 +46,7 @@ import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
 import type { Edition } from "../domain/rule-set/edition-types.ts";
-import type { CheckMeasurement } from "../domain/runner/check-observations.ts";
+import type { BoundCheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
@@ -412,7 +412,11 @@ const CLEAN_RUN: NamedEngineRun = {
 
 const CAST_CHECK_ADDRESS = "claimed-type#cast-expressions";
 
-const CAST_MEASUREMENT: CheckMeasurement = { check: CAST_CHECK_ADDRESS, file: FILE_A };
+const CAST_MEASUREMENT: BoundCheckMeasurement = {
+  check: CAST_CHECK_ADDRESS,
+  file: FILE_A,
+  ruleSet: TOOL_RULE_SET,
+};
 
 const FAILING_RUN: NamedEngineRun = {
   ...CLEAN_RUN,
