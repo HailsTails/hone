@@ -453,6 +453,30 @@ describe("readNamedSettings and the settings document", () => {
     });
   });
 
+  it("binds a selected check with the scope its piece declares", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
+    const settingsRead = readNamedSettings({
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...loopsPiece, scope: "production" },
+      }),
+    });
+
+    expect(settingsRead).toMatchObject({
+      outcome: "ok",
+      value: { selection: { selected: [{ binding: { scope: "production" } }] } },
+    });
+  });
+
   it("refuses a selected check that reads layers when none are declared, naming the check and the key", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
