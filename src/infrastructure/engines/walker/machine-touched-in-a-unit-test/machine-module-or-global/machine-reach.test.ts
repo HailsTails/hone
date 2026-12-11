@@ -85,7 +85,7 @@ describe("machine reach in a unit test", () => {
     });
   });
 
-  it("skips a test named by a declared integration suffix", () => {
+  it("reports a machine module in a file it is handed under a declared integration suffix", () => {
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse("src/store.slow.test.ts");
     const binding: CheckBinding = {
@@ -98,6 +98,7 @@ describe("machine reach in a unit test", () => {
       edition: FIRST_EDITION,
       settings: { module: "machine-reach.ts" },
     };
+    const source = 'import { readFileSync } from "node:fs";';
     const prepared = check.createCheck({
       bindings: [binding],
       repository: {
@@ -111,12 +112,28 @@ describe("machine reach in a unit test", () => {
     });
     assert(prepared.outcome === "ok");
 
-    const fileCheck = prepared.value.createFileCheck({
-      file,
-      readText: () => ({ outcome: "ok", value: 'import { readFileSync } from "node:fs";' }),
+    const observed = observeWalkerFile({
+      file: { file, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath: "/install/walker/machine-touched-in-a-unit-test/machine-reach.ts",
+          bindings: [binding],
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
     });
 
-    expect(fileCheck).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual([
+      {
+        file,
+        check: binding.address,
+        anchor: { line: 1, column: 0 },
+        snippet: source,
+      },
+    ]);
   });
 
   it("refuses to prepare with a malformed machine package list, naming the check", () => {
