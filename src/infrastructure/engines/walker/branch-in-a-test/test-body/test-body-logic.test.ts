@@ -103,58 +103,39 @@ describe("the TypeScript line", () => {
 
 describe("CD-27 existing whole-test-file logic observations", () => {
   it.each([
-    { name: "all-depth exclusion", fileName: "src/node_modules/logic.test.ts", kind: "skipped" },
-    { name: "root-only exclusion", fileName: "vendor/logic.test.ts", kind: "skipped" },
-    { name: "nested root-only directory", fileName: "src/vendor/logic.test.ts", kind: "syntax" },
-    { name: "TSX test", fileName: "src/logic.test.tsx", kind: "syntax" },
-    { name: "integration test", fileName: "src/logic.integration.test.ts", kind: "syntax" },
-    { name: "physical script test", fileName: "scripts/logic.test.ts", kind: "syntax" },
-    { name: "ordinary source", fileName: "src/logic.ts", kind: "skipped" },
-    { name: "non-TypeScript test", fileName: "src/logic.test.js", kind: "skipped" },
-  ])(
-    "preserves own test-family eligibility without reading for $name",
-    async ({ fileName, kind }) => {
-      const firstEdition = createEdition("1");
-      assert(firstEdition.outcome === "ok");
-      const loaded = await loadParsePort({
-        peers: defaultTypeScriptPeers({
-          installRoot: `${import.meta.dirname}/../../../../../..`,
-          installForm: "source",
-        }),
-      });
-      assert(loaded.outcome === "ok");
-      const { syntaxApi } = loaded.value;
-      const file = repoPathSchema.parse(fileName);
-      const prepared = check.createCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-        repository: {
-          files: [file],
-          readPresence: vi.fn().mockReturnValue("present"),
-          disk: EMPTY_DISK,
-          testFiles: {
-            suffixes: ["test", "spec"],
-            folders: [],
-            integrationSuffixes: ["integration"],
-          },
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        },
-        syntaxApi,
-      });
-      assert(prepared.outcome === "ok");
-      const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
-        outcome: "failed",
-        error: { kind: "file-unreadable", file, detail: "unexpected read" },
-      });
+    { name: "a test file", fileName: "src/logic.test.ts" },
+    { name: "a production file", fileName: "src/logic.ts" },
+  ])("prepares $name it is handed without reading it", async ({ fileName }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const { syntaxApi } = loaded.value;
+    const file = repoPathSchema.parse(fileName);
+    const prepared = check.createCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: { ...REPOSITORY, files: [file] },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file, detail: "unexpected read" },
+    });
 
-      const selection = prepared.value.createFileCheck({ file, readText });
+    const selection = prepared.value.createFileCheck({ file, readText });
 
-      expect(selection).toMatchObject({
-        outcome: "ok",
-        value: { kind },
-      });
-      expect(readText).not.toHaveBeenCalled();
-    },
-  );
+    expect(selection).toMatchObject({
+      outcome: "ok",
+      value: { kind: "syntax" },
+    });
+    expect(readText).not.toHaveBeenCalled();
+  });
 
   it.each([
     {
@@ -1303,49 +1284,6 @@ it("package receiver", () => {
         inapplicable: [],
       },
     });
-  });
-});
-
-describe("the repository's declared test files", () => {
-  it.each([
-    { fileName: "src/order.spec.ts", kind: "syntax" },
-    { fileName: "src/__tests__/order.ts", kind: "syntax" },
-    { fileName: "src/order.test.ts", kind: "skipped" },
-  ])("prepares $fileName as $kind under spec and __tests__", async ({ fileName, kind }) => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
-    });
-    assert(loaded.outcome === "ok");
-    const { syntaxApi } = loaded.value;
-    const file = repoPathSchema.parse(fileName);
-    const prepared = check.createCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["spec"],
-          folders: ["__tests__"],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
-      syntaxApi,
-    });
-    assert(prepared.outcome === "ok");
-
-    const selection = prepared.value.createFileCheck({
-      file,
-      readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: "" }),
-    });
-
-    expect(selection).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });
 
