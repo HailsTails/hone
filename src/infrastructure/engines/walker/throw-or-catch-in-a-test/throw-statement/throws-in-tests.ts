@@ -1,3 +1,3 @@
 import { throwStatementCheck } from "../../runner/pieces/throw-statement-check.ts";
 
-export const check = throwStatementCheck("test");
+export const check = throwStatementCheck();

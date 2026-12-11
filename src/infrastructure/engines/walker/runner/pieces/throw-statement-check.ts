@@ -1,13 +1,13 @@
-import { typeScriptSourceKindOf } from "./source-scope.ts";
+import { typeScriptSourceEligibility } from "./source-scope.ts";
 import { sourceSnippetOf } from "./source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "./walker-piece.ts";
 
-export const throwStatementCheck = (scope: "production" | "test"): WalkerPiece => ({
-  createCheck: ({ bindings, repository, syntaxApi }) => ({
+export const throwStatementCheck = (): WalkerPiece => ({
+  createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {
-        if (typeScriptSourceKindOf({ file, testFiles: repository.testFiles }) !== scope) {
+        if (typeScriptSourceEligibility({ file }) === "skipped") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
         return {
