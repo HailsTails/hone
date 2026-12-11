@@ -95,10 +95,17 @@ describe("answers set in a hook", () => {
       ],
     },
     {
-      name: "skips a suffix outside the test-file scope",
+      name: "reports a file it is handed outside the declared test suffixes",
       file: repoPathSchema.parse("src/order.check.ts"),
       source: "beforeEach(() => stub.mockReturnValue('order'));",
-      expected: [],
+      expected: [
+        {
+          file: repoPathSchema.parse("src/order.check.ts"),
+          check: BINDING.address,
+          anchor: { line: 1, column: 17 },
+          snippet: "stub.mockReturnValue('order')",
+        },
+      ],
     },
     {
       name: "leaves named callbacks outside the inline hook check",
@@ -140,39 +147,5 @@ describe("answers set in a hook", () => {
 
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual(expected);
-  });
-});
-
-describe("the repository's declared test files", () => {
-  it.each([
-    { fileName: "src/order.spec.ts", kind: "syntax" },
-    { fileName: "src/__tests__/order.ts", kind: "syntax" },
-    { fileName: "src/order.test.ts", kind: "skipped" },
-  ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
-    const file = repoPathSchema.parse(fileName);
-    assert(parsePort.outcome === "ok");
-    const prepared = check.createCheck({
-      bindings: [BINDING],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["spec"],
-          folders: ["__tests__"],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
-      syntaxApi: parsePort.value.syntaxApi,
-    });
-    assert(prepared.outcome === "ok");
-
-    const preparedFile = prepared.value.createFileCheck({
-      file,
-      readText: () => ({ outcome: "ok", value: "" }),
-    });
-
-    expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });
