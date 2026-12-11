@@ -302,9 +302,21 @@ describe("prepareWalkerPieces", () => {
     });
 
     expect(preparation.outcome).toBe("ok");
-    expect(createCheck.mock.calls.map(([request]) => request.bindings)).toEqual([
-      [everywhere],
-      [inTests],
+    expect(createCheck.mock.calls).toEqual([
+      [
+        {
+          bindings: [everywhere],
+          repository: { ...REPOSITORY, files: paths.value },
+          syntaxApi: loadedParsePort.value.syntaxApi,
+        },
+      ],
+      [
+        {
+          bindings: [inTests],
+          repository: { ...REPOSITORY, files: paths.value },
+          syntaxApi: loadedParsePort.value.syntaxApi,
+        },
+      ],
     ]);
   });
 
