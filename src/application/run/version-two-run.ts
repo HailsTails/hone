@@ -38,6 +38,7 @@ import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
+import { type AssessmentRequest, checksUnderForfeiture } from "../../domain/settings/assessment.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -148,6 +149,26 @@ type ReadStageInputs = {
 
 type Inputs = Omit<EngineStageRequest, "tree" | "readChangedFiles" | keyof ReadStageInputs> &
   ReadStageInputs & { readonly content: RunContent };
+
+export const inputsUnderForfeiture = (request: {
+  readonly inputs: Inputs;
+  readonly requested: AssessmentRequest;
+}): Inputs => {
+  const { settings } = request.inputs;
+  return {
+    ...request.inputs,
+    settings: {
+      ...settings,
+      selection: {
+        ...settings.selection,
+        selected: checksUnderForfeiture({
+          requested: request.requested,
+          checks: settings.selection.selected,
+        }),
+      },
+    },
+  };
+};
 
 export const settledCatalogueOf = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;

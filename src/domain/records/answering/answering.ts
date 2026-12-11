@@ -28,8 +28,8 @@ import { type CheckTotal, createCheckTotals } from "./check-totals.ts";
 import {
   type CountedChecks,
   filterCountedTotals,
-  holdsDebtToCount,
-  holdsIssueToCount,
+  debtCountHoldingOf,
+  filterCountedIssues,
 } from "./counted-checks.ts";
 import {
   compareDebt,
@@ -690,7 +690,9 @@ export const answerFindingsCountedFor =
     const answering = countFindings({
       ...request,
       forfeited: mapTouchedSetToForfeitedRecords(request).filter(
-        ({ record }) => record.kind === "debt" && !holdsDebtToCount({ counted, debt: record }),
+        ({ record }) =>
+          record.kind === "debt" &&
+          debtCountHoldingOf({ counted, debt: record }) === "pays-on-touch",
       ),
     });
     return {
@@ -698,9 +700,7 @@ export const answerFindingsCountedFor =
       checkTotals: filterCountedTotals({ counted, totals: answering.checkTotals }),
       debtComparison: {
         ...answering.debtComparison,
-        issues: answering.debtComparison.issues.filter((issue) =>
-          holdsIssueToCount({ counted, issue }),
-        ),
+        issues: filterCountedIssues({ counted, issues: answering.debtComparison.issues }),
       },
     };
   };

@@ -29,6 +29,23 @@ export const assessmentInEffect = (request: {
   forfeiture: request.requested.forfeiture ?? request.configured.forfeiture,
 });
 
+const withoutForfeiture = <Check extends { readonly forfeiture?: OverrideForfeiture }>(
+  check: Check,
+): Omit<Check, "forfeiture"> => {
+  const { forfeiture, ...rest } = check;
+  return rest;
+};
+
+export const checksUnderForfeiture = <
+  Check extends { readonly forfeiture?: OverrideForfeiture },
+>(request: {
+  readonly requested: AssessmentRequest;
+  readonly checks: readonly Check[];
+}): readonly Omit<Check, "forfeiture">[] =>
+  request.requested.forfeiture === undefined
+    ? request.checks
+    : request.checks.map((check) => withoutForfeiture(check));
+
 export const WAIVED_CLAUSES_REPLACEMENT = `in clauses, mark a clause "${NOT_RUN}" when its mechanism does not run, or "${NOT_ADOPTED}" when its rule does not apply; see MIGRATING.md section 12`;
 
 export const removedText = (request: {

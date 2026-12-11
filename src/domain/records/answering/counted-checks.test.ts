@@ -4,9 +4,10 @@ import { createRepoPath } from "../../repository/repo-path.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import {
   type CountedChecks,
+  type CountHolding,
+  debtCountHoldingOf,
+  filterCountedIssues,
   filterCountedTotals,
-  holdsDebtToCount,
-  holdsIssueToCount,
 } from "./counted-checks.ts";
 import type { DebtComparisonIssue } from "./debt-comparison.ts";
 
@@ -26,32 +27,32 @@ it.each([
     debt: "a one-check debt of a counted check",
     symptom: LOOP_SYMPTOM,
     reach: { reaches: "one-check", check: { name: "loop-statement", symptom: LOOP_SYMPTOM } },
-    held: true,
+    holding: "held-to-count",
   },
   {
     debt: "a whole-symptom debt of a counted symptom",
     symptom: LOOP_SYMPTOM,
     reach: { reaches: "whole-symptom" },
-    held: true,
+    holding: "held-to-count",
   },
   {
     debt: "a one-check debt of a check that pays on touch",
     symptom: CAST_SYMPTOM,
     reach: { reaches: "one-check", check: { name: "cast-expressions", symptom: CAST_SYMPTOM } },
-    held: false,
+    holding: "pays-on-touch",
   },
   {
     debt: "a whole-symptom debt of a symptom that pays on touch",
     symptom: CAST_SYMPTOM,
     reach: { reaches: "whole-symptom" },
-    held: false,
+    holding: "pays-on-touch",
   },
 ] satisfies readonly {
   readonly debt: string;
   readonly symptom: Debt["symptom"];
   readonly reach: Debt["reach"];
-  readonly held: boolean;
-}[])("holds $debt to its count: $held", ({ symptom, reach, held }) => {
+  readonly holding: CountHolding;
+}[])("finds $debt $holding", ({ symptom, reach, holding }) => {
   assert(ORDER.outcome === "ok");
   const debt: Debt = {
     kind: "debt",
@@ -61,9 +62,9 @@ it.each([
     holding: { held: "stated" },
   };
 
-  const holds = holdsDebtToCount({ counted: COUNTED, debt });
+  const found = debtCountHoldingOf({ counted: COUNTED, debt });
 
-  expect(holds).toBe(held);
+  expect(found).toBe(holding);
 });
 
 it("keeps the comparison issues of counted checks and the run-wide ones", () => {
@@ -100,9 +101,7 @@ it("keeps the comparison issues of counted checks and the run-wide ones", () => 
     },
   ];
 
-  const issues = [...kept, ...dropped].filter((issue) =>
-    holdsIssueToCount({ counted: COUNTED, issue }),
-  );
+  const issues = filterCountedIssues({ counted: COUNTED, issues: [...kept, ...dropped] });
 
   expect(issues).toEqual(kept);
 });

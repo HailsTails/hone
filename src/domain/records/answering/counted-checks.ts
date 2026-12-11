@@ -62,29 +62,47 @@ export const createCheckCounting = (request: {
   };
 };
 
-export const holdsDebtToCount = (request: {
+export type CountHolding = "held-to-count" | "pays-on-touch";
+
+const holdingOf = (request: {
+  readonly names: ReadonlySet<string>;
+  readonly name: string;
+}): CountHolding => (request.names.has(request.name) ? "held-to-count" : "pays-on-touch");
+
+export const debtCountHoldingOf = (request: {
   readonly counted: CountedChecks;
   readonly debt: Debt;
-}): boolean => {
+}): CountHolding => {
   const { counted, debt } = request;
   return debt.reach.reaches === "one-check"
-    ? counted.checks.has(
-        qualifiedAddressOf({
+    ? holdingOf({
+        names: counted.checks,
+        name: qualifiedAddressOf({
           ruleSet: debt.reach.check.symptom.ruleSet,
           address: checkAddressOf({ check: debt.reach.check }),
         }),
-      )
-    : counted.symptoms.has(debt.symptom.name);
+      })
+    : holdingOf({ names: counted.symptoms, name: debt.symptom.name });
 };
 
-export const holdsIssueToCount = (request: {
+const issueCountHoldingOf = (request: {
   readonly counted: CountedChecks;
   readonly issue: DebtComparisonIssue;
-}): boolean => {
+}): CountHolding => {
   const { counted, issue } = request;
-  if ("check" in issue) return counted.checks.has(issue.check);
-  return issue.kind === "whole-symptom" ? counted.symptoms.has(issue.symptom) : true;
+  if ("check" in issue) return holdingOf({ names: counted.checks, name: issue.check });
+  return issue.kind === "whole-symptom"
+    ? holdingOf({ names: counted.symptoms, name: issue.symptom })
+    : "held-to-count";
 };
+
+export const filterCountedIssues = (request: {
+  readonly counted: CountedChecks;
+  readonly issues: readonly DebtComparisonIssue[];
+}): readonly DebtComparisonIssue[] =>
+  request.issues.filter(
+    (issue) => issueCountHoldingOf({ counted: request.counted, issue }) === "held-to-count",
+  );
 
 export const filterCountedTotals = (request: {
   readonly counted: CountedChecks;
