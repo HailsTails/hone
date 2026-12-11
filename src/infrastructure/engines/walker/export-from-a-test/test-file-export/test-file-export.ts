@@ -1,4 +1,4 @@
-import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
+import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
 import { type SyntaxVisit, syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 
 const exportAt = ({ syntaxApi, node, sourceFile }: SyntaxVisit) => {
@@ -18,7 +18,7 @@ const exportAt = ({ syntaxApi, node, sourceFile }: SyntaxVisit) => {
 };
 
 export const check = syntaxNodeCheck({
-  eligibility: testFileEligibility,
+  eligibility: typeScriptSourceEligibility,
   found: (visit) => {
     const at = exportAt(visit);
     return at === undefined ? undefined : { at, snippet: "export" };
