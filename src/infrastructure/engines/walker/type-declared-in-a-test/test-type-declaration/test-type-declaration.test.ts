@@ -15,6 +15,8 @@ import { check } from "./test-type-declaration.ts";
 
 const TEST_FILE = repoPathSchema.parse("src/orders.test.ts");
 const TSX_TEST_FILE = repoPathSchema.parse("src/orders.test.tsx");
+const MTS_TEST_FILE = repoPathSchema.parse("src/orders.test.mts");
+const SOURCE_FILE = repoPathSchema.parse("src/orders.ts");
 const ADDRESS = "type-declared-in-a-test#test-type-declaration";
 const APPLICABLE = { applicable: [ADDRESS], inapplicable: [] };
 const INAPPLICABLE = { applicable: [], inapplicable: [ADDRESS] };
@@ -69,22 +71,33 @@ describe("test-type declarations", () => {
       ],
     },
     {
-      name: "leaves a type declaration in a source file outside the test-file scope",
-      file: repoPathSchema.parse("src/orders.ts"),
+      name: "reports a type declaration in a source file the walker hands over",
+      file: SOURCE_FILE,
+      coverage: APPLICABLE,
+      source: "type Amount = number;",
+      hits: [
+        { file: SOURCE_FILE, check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: "Amount" },
+      ],
+    },
+    {
+      name: "reports a type declaration in an .mts test the walker hands over",
+      file: MTS_TEST_FILE,
+      coverage: APPLICABLE,
+      source: "type Amount = number;",
+      hits: [
+        { file: MTS_TEST_FILE, check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: "Amount" },
+      ],
+    },
+    {
+      name: "leaves a type declaration in a declaration file",
+      file: repoPathSchema.parse("src/orders.test.d.ts"),
       coverage: INAPPLICABLE,
       source: "type Amount = number;",
       hits: [],
     },
     {
-      name: "leaves a type declaration in an .mts test outside the test-file scope",
-      file: repoPathSchema.parse("src/orders.test.mts"),
-      coverage: INAPPLICABLE,
-      source: "type Amount = number;",
-      hits: [],
-    },
-    {
-      name: "leaves a type declaration in a .cts test outside the test-file scope",
-      file: repoPathSchema.parse("src/orders.test.cts"),
+      name: "leaves a type declaration in a generated folder",
+      file: repoPathSchema.parse("dist/orders.test.ts"),
       coverage: INAPPLICABLE,
       source: "type Amount = number;",
       hits: [],
