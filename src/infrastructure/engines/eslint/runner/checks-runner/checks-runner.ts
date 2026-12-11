@@ -22,6 +22,7 @@ import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts"
 import type {
   ProjectedFile,
   ProjectionEntry,
+  ProjectionMiss,
 } from "../../../../../domain/runner/checks-run-report.ts";
 import type {
   ChecksProjectionProblem,
@@ -80,6 +81,7 @@ import {
 import {
   queriedFiles,
   projectionEffectOf,
+  projectionMissesOf,
   namedQueryExceptionsOf,
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
@@ -476,16 +478,28 @@ export type ProjectionStatus = {
   readonly slices: readonly ChecksProjectionProblem[];
 };
 
+const judgedOf = (request: {
+  readonly misses: readonly ProjectionMiss[];
+}): { readonly judged?: ProjectionMiss } => {
+  const [judged] = request.misses;
+  return judged === undefined ? {} : { judged };
+};
+
 const reportProjection = (request: {
   readonly projection: ChecksProjectionState;
   readonly projectionFile: RepoPath;
+  readonly misses?: readonly ProjectionMiss[];
 }): ChecksRunProjection => {
   const { projection, projectionFile } = request;
   switch (projection) {
     case "current":
       return { projection };
     case "not-included":
-      return { projection, projectionFile, recovery: { kind: "include-projection" } };
+      return {
+        projection,
+        projectionFile,
+        recovery: { kind: "include-projection", ...judgedOf({ misses: request.misses ?? [] }) },
+      };
     case "missing":
     case "out-of-date":
       return { projection, projectionFile };
@@ -974,12 +988,14 @@ const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
     answeredByPlace: answeredByPlaceOf({ answered: request.run.answered }),
     queried: queried.value,
   };
+  const misses = projectionMissesOf(inspected);
   const report =
-    projectionEffectOf(inspected) === "not-in-effect"
+    misses.length > 0
       ? reportAs({
           projection: reportProjection({
             ...request.status,
             projection: projectionWhenNotInEffect(request),
+            misses,
           }),
           slices: request.status.slices,
         })

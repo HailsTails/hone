@@ -20,6 +20,7 @@ import type {
 } from "../toolchain/eslint-instance.ts";
 import {
   projectionEffectOf,
+  projectionMissesOf,
   queriedFiles,
   namedQueryExceptionsOf,
 } from "./checks-queried-files.ts";
@@ -381,5 +382,62 @@ describe("projectionEffectOf", () => {
     });
 
     expect(projectionEffect).toBe("not-in-effect");
+  });
+});
+
+describe("projectionMissesOf", () => {
+  it("names no miss when the projection is in effect", () => {
+    const b = createRepoPath(B);
+    assert(b.outcome === "ok");
+
+    const misses = projectionMissesOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({
+        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
+      }),
+      queried: { ignored: [], checked: [checkedWith({ file: b.value, state: OFF })] },
+    });
+
+    expect(misses).toEqual([]);
+  });
+
+  it("names the selected rule that no checked file has configured", () => {
+    const a = createRepoPath(A);
+    assert(a.outcome === "ok");
+
+    const misses = projectionMissesOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ABSENT })] },
+    });
+
+    expect(misses).toEqual([
+      { reason: "rule-unconfigured", ruleId: "hone/untyped-value#explicit-any" },
+    ]);
+  });
+
+  it("names the answered file and rule the configuration leaves on", () => {
+    const a = createRepoPath(A);
+    const b = createRepoPath(B);
+    assert(a.outcome === "ok");
+    assert(b.outcome === "ok");
+
+    const misses = projectionMissesOf({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({
+        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
+      }),
+      queried: {
+        ignored: [],
+        checked: [
+          checkedWith({ file: a.value, state: ENFORCED }),
+          checkedWith({ file: b.value, state: ENFORCED }),
+        ],
+      },
+    });
+
+    expect(misses).toEqual([
+      { reason: "record-unapplied", file: "src/b.ts", ruleId: "hone/untyped-value#explicit-any" },
+    ]);
   });
 });
