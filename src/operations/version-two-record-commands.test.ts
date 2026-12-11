@@ -655,7 +655,7 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
     });
   });
 
-  it("refuses to record with no base option and no target key, running no engine", async () => {
+  it("records with no base option and no target key, leaving forfeiture to the check", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -672,16 +672,11 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
       projectCommand: PROJECT_COMMAND,
     });
 
-    expect({ recorded, engines: vi.mocked(input.stages.engines).mock.calls }).toEqual({
-      recorded: {
-        outcome: "failed",
-        error: {
-          context: "change",
-          failure: { kind: "base-required" },
-        },
-      },
-      engines: [],
-    });
+    expect({
+      outcome: recorded.outcome,
+      base: vi.mocked(input.stages.base).mock.calls,
+      engines: vi.mocked(input.stages.engines).mock.calls.length,
+    }).toEqual({ outcome: "ok", base: [[{ request: { kind: "none" } }]], engines: 1 });
   });
 });
 
@@ -1018,12 +1013,12 @@ describe("versionTwoAuthoriseOf", () => {
 const SPLIT_LANDINGS: readonly { readonly landing: number; readonly effect: DecidedDebtEffect }[] =
   [
     { landing: 1, effect: { effect: "recorded", findings: 1 } },
-    { landing: 0, effect: { effect: "touched", of: "finding" } },
+    { landing: 0, effect: { effect: "recorded", findings: 1 } },
   ];
 
 describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
   it.each(SPLIT_LANDINGS)(
-    "judges the new file's site against a landing total of $landing across the changed files",
+    "records the new file's site whatever the landing total of $landing across the changed files",
     async ({ landing, effect }) => {
       const repoRoot = createAbsoluteRoot(REPO_ROOT);
       assert(repoRoot.outcome === "ok");

@@ -151,7 +151,7 @@ options:
   --repo <dir>
       the folder that holds hone.config.json, usually the repository root
   --base-revision <revision>
-      an explicit commit to measure from, overriding target in hone.config.json; for a branch, give --target origin/main or set target in hone.config.json instead; a file it does not hold gets no debt; record-debt needs a base from one of these
+      an explicit commit to measure from, overriding target in hone.config.json; for a branch, give --target origin/main or set target in hone.config.json instead; a file it does not hold gets no debt
   --target <ref>
       the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in hone.config.json
   --leave <path>
