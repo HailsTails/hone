@@ -1,5 +1,5 @@
 import { sourceBindingsPerFile } from "../../runner/pieces/source-bindings.ts";
-import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
+import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
 import { type SyntaxVisit, syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 import { withoutParentheses } from "../../runner/pieces/syntax-parentheses.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
@@ -255,7 +255,7 @@ export const check: WalkerPiece = {
   createCheck: (request) => {
     const fileBindingsOf = sourceBindingsPerFile();
     return syntaxNodeCheck({
-      eligibility: testFileEligibility,
+      eligibility: typeScriptSourceEligibility,
       found: (visit) => {
         const at = readPathOf({ ...visit, bindingsOf: () => fileBindingsOf(visit) });
         return at === undefined ? undefined : { at, snippet: at.getText(visit.sourceFile) };
