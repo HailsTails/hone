@@ -314,8 +314,6 @@ const UNCATALOGUED_FINDING: CheckFinding = {
   check: "unknown-symptom#nowhere",
 };
 
-const NEW_FILE_FINDING: CheckFinding = { ...CLOCK_FINDING, file: NEW_FILE };
-
 const TOUCHED_FINDING: CheckFinding = {
   ruleSet: TOOL_RULE_SET,
   check: "claimed-type#cast-expressions",
@@ -535,7 +533,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
     },
     runs: [walkerRun, { ...walkerRun, mechanism: ESLINT }],
     touched: NOTHING_CHANGED,
-    changed: new Set(),
     totals: [],
     baselined: [],
     moved: [],
@@ -1176,123 +1173,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it("declines debt on a file the change created or changed when this run assesses forfeiture, as the check forfeits the same debt", () => {
-    const { apply, store } = storeOf();
-
-    const recorded = recordDebt({
-      ports: {
-        catalogue: REPORT_CATALOGUE,
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
-        recordsEditor: createAddingEditor({ added: [] }),
-        source: sourceOf({ documents: [] }),
-        store,
-      },
-      run: {
-        ...request,
-        report: {
-          ...request.report,
-          findings: [NEW_FILE_FINDING, TOUCHED_FINDING],
-          debtFindingCounts: createFindingCounts({ findings: [NEW_FILE_FINDING, TOUCHED_FINDING] }),
-        },
-        touched: NEW_AND_WEBHOOK_CHANGED,
-      },
-    });
-
-    expect(recorded).toEqual({
-      outcome: "ok",
-      value: {
-        outcomes: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "claimed-type#cast-expressions",
-            file: TOUCHED_FILE,
-            effect: "touched",
-            of: "finding",
-          },
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "date-used-directly#clock-sources",
-            file: NEW_FILE,
-            effect: "touched",
-            of: "finding",
-          },
-        ],
-        recounted: [],
-        unraised: [],
-        increased: [],
-      },
-    });
-    expect(apply).not.toHaveBeenCalled();
-  });
-
-  it("writes a changed file's debt under no-new-findings only while its check's total across the changed files stays at landing", () => {
-    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(landingRevisionCommit.outcome === "ok");
-    const { apply, store } = storeOf();
-    const recordsEditor = createAddingEditor({ added: [WEBHOOK_DEBT_DOCUMENT] });
-    const run: RecordDebtRequest = {
-      ...request,
-      report: {
-        ...request.report,
-        findings: [NEW_FILE_FINDING, TOUCHED_FINDING],
-        debtFindingCounts: createFindingCounts({ findings: [NEW_FILE_FINDING, TOUCHED_FINDING] }),
-      },
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([TOUCHED_FILE, NEW_FILE]),
-        landingRevision: landingRevisionCommit.value,
-      },
-      changed: new Set([TOUCHED_FILE, NEW_FILE]),
-      totals: [
-        { check: TOUCHED_FINDING.check, landing: 1, observed: 1, files: [TOUCHED_FILE] },
-        { check: NEW_FILE_FINDING.check, landing: 0, observed: 1, files: [NEW_FILE] },
-      ],
-    };
-
-    const recorded = recordDebt({
-      ports: {
-        catalogue: REPORT_CATALOGUE,
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
-        recordsEditor,
-        source: sourceOf({ documents: [] }),
-        store,
-      },
-      run,
-    });
-
-    expect(recorded).toEqual({
-      outcome: "ok",
-      value: {
-        ...NO_EFFECTS,
-        outcomes: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "claimed-type#cast-expressions",
-            file: TOUCHED_FILE,
-            effect: "recorded",
-            findings: 1,
-          },
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "date-used-directly#clock-sources",
-            file: NEW_FILE,
-            effect: "touched",
-            of: "finding",
-          },
-        ],
-        increased: [{ check: NEW_FILE_FINDING.check, files: [NEW_FILE], ceiling: 0, observed: 1 }],
-      },
-    });
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith(
-      expect.objectContaining({
-        additions: [{ file: WEBHOOK_DEBT_FILE, entry: WEBHOOK_DEBT_ENTRY }],
-      }),
-    );
-    expect(apply).toHaveBeenCalledWith({ edit: { write: [WEBHOOK_DEBT_DOCUMENT], remove: [] } });
-  });
-
   it("names each check whose total across the changed files grew past landing under no-new-findings, writing nothing, when debt answers every finding", () => {
     const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landingRevisionCommit.outcome === "ok");
@@ -1305,7 +1185,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
         paths: new Set([ORDER_FILE]),
         landingRevision: landingRevisionCommit.value,
       },
-      changed: new Set([ORDER_FILE]),
       totals: [
         { check: "date-used-directly#clock-sources", landing: 4, observed: 5, files: [ORDER_FILE] },
         { check: "claimed-type#cast-expressions", landing: 2, observed: 2, files: [ORDER_FILE] },
@@ -1345,55 +1224,62 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
   });
 
-  it("writes debt on a file the change changed when another run assesses forfeiture, as the check answers the finding by it", () => {
-    const { apply, store } = storeOf();
-    const recordsEditor = createAddingEditor({ added: [WEBHOOK_DEBT_DOCUMENT] });
+  it.each<{ readonly assessed: string; readonly touched: TouchedSet }>([
+    { assessed: "this run assesses forfeiture", touched: NEW_AND_WEBHOOK_CHANGED },
+    { assessed: "another run assesses forfeiture", touched: LEFT_TO_ANOTHER_RUN },
+    { assessed: "no base was given", touched: { measured: "no", base: { state: "not-given" } } },
+  ])(
+    "writes debt on a file the change changed when $assessed, leaving forfeiture to the check",
+    ({ touched }) => {
+      const { apply, store } = storeOf();
+      const recordsEditor = createAddingEditor({ added: [WEBHOOK_DEBT_DOCUMENT] });
 
-    const recorded = recordDebt({
-      ports: {
-        catalogue: REPORT_CATALOGUE,
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
-        recordsEditor,
-        source: sourceOf({ documents: [] }),
-        store,
-      },
-      run: {
-        ...request,
-        report: {
-          ...request.report,
-          findings: [TOUCHED_FINDING],
-          debtFindingCounts: createFindingCounts({ findings: [TOUCHED_FINDING] }),
+      const recorded = recordDebt({
+        ports: {
+          catalogue: REPORT_CATALOGUE,
+          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+          recordsReader: READER_HOLDING_NOTHING,
+          recordsEditor,
+          source: sourceOf({ documents: [] }),
+          store,
         },
-        touched: LEFT_TO_ANOTHER_RUN,
-      },
-    });
-
-    expect(recorded).toEqual({
-      outcome: "ok",
-      value: {
-        outcomes: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "claimed-type#cast-expressions",
-            file: TOUCHED_FILE,
-            effect: "recorded",
-            findings: 1,
+        run: {
+          ...request,
+          report: {
+            ...request.report,
+            findings: [TOUCHED_FINDING],
+            debtFindingCounts: createFindingCounts({ findings: [TOUCHED_FINDING] }),
           },
-        ],
-        recounted: [],
-        unraised: [],
-        increased: [],
-      },
-    });
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith(
-      expect.objectContaining({
-        documents: [],
-        additions: [{ file: WEBHOOK_DEBT_FILE, entry: WEBHOOK_DEBT_ENTRY }],
-      }),
-    );
-    expect(apply).toHaveBeenCalledWith({ edit: { write: [WEBHOOK_DEBT_DOCUMENT], remove: [] } });
-  });
+          touched,
+        },
+      });
+
+      expect(recorded).toEqual({
+        outcome: "ok",
+        value: {
+          outcomes: [
+            {
+              ruleSet: TOOL_RULE_SET,
+              address: "claimed-type#cast-expressions",
+              file: TOUCHED_FILE,
+              effect: "recorded",
+              findings: 1,
+            },
+          ],
+          recounted: [],
+          unraised: [],
+          increased: [],
+        },
+      });
+      expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith(
+        expect.objectContaining({
+          documents: [],
+          additions: [{ file: WEBHOOK_DEBT_FILE, entry: WEBHOOK_DEBT_ENTRY }],
+        }),
+      );
+      expect(apply).toHaveBeenCalledWith({ edit: { write: [WEBHOOK_DEBT_DOCUMENT], remove: [] } });
+    },
+  );
 
   it("gives a line to a finding it cannot record debt for, and records the others", () => {
     const { apply, store } = storeOf();
@@ -1665,27 +1551,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
         outcome: "failed",
         error: { kind: "revision-without-merge-base", revision: "origin/main" },
       },
-      stored: [],
-    });
-  });
-
-  it("fails asking for a base when the run was given none", () => {
-    const { apply, store } = storeOf();
-
-    const recorded = recordDebt({
-      ports: {
-        catalogue: REPORT_CATALOGUE,
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
-        recordsEditor: createAddingEditor({ added: [] }),
-        source: sourceOf({ documents: [] }),
-        store,
-      },
-      run: { ...request, touched: { measured: "no", base: { state: "not-given" } } },
-    });
-
-    expect({ recorded, stored: apply.mock.calls }).toEqual({
-      recorded: { outcome: "failed", error: { kind: "base-required" } },
       stored: [],
     });
   });
