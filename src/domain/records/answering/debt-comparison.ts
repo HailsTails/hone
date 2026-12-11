@@ -7,7 +7,7 @@ import {
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
-import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
+import { ownedNameText, sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type {
   BoundCheckException,
   BoundCheckMeasurement,
@@ -165,7 +165,7 @@ const createWholeSymptomIssue = (request: {
 }): DebtComparisonIssue => ({
   kind: "whole-symptom",
   file: request.debt.file,
-  symptom: request.debt.symptom.name,
+  symptom: ownedNameText(request.debt.symptom),
   held: request.held,
 });
 
