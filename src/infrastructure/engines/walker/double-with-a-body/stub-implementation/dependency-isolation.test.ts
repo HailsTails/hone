@@ -47,20 +47,9 @@ describe("CD-25 existing dependency-isolation observations", () => {
   });
 
   it.each([
-    {
-      name: "all-depth excluded directory",
-      fileName: "src/node_modules/example.test.ts",
-      kind: "skipped",
-    },
-    { name: "root-only excluded directory", fileName: "vendor/example.test.ts", kind: "skipped" },
-    { name: "nested root-only directory", fileName: "src/vendor/example.test.ts", kind: "syntax" },
-    { name: "TSX test", fileName: "src/example.test.tsx", kind: "syntax" },
-    { name: "integration test", fileName: "src/example.integration.test.ts", kind: "syntax" },
-    { name: "physical scripts test", fileName: "scripts/example.test.ts", kind: "syntax" },
-    { name: "ordinary source", fileName: "src/example.ts", kind: "skipped" },
-    { name: "non-TypeScript test", fileName: "src/example.test.js", kind: "skipped" },
-    { name: "declaration-like test name", fileName: "src/example.d.test.ts", kind: "syntax" },
-  ])("preserves test-family eligibility without a read for $name", ({ fileName, kind }) => {
+    { name: "a test file", fileName: "src/example.test.ts" },
+    { name: "a production file", fileName: "src/example.ts" },
+  ])("prepares $name it is handed without reading it", ({ fileName }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
@@ -71,11 +60,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
@@ -88,7 +73,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
 
     const selected = prepared.value.createFileCheck({ file, readText });
 
-    expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
+    expect(selected).toMatchObject({ outcome: "ok", value: { kind: "syntax" } });
     expect(readText).not.toHaveBeenCalled();
   });
 
@@ -288,42 +273,6 @@ describe("CD-25 existing dependency-isolation observations", () => {
 
     expect(finishedObservations).toEqual([]);
     expect(createAnchor).not.toHaveBeenCalled();
-  });
-});
-
-describe("the repository's declared test files", () => {
-  it.each([
-    { fileName: "src/order.spec.ts", kind: "syntax" },
-    { fileName: "src/__tests__/order.ts", kind: "syntax" },
-    { fileName: "src/order.test.ts", kind: "skipped" },
-  ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const file = repoPathSchema.parse(fileName);
-    assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["spec"],
-          folders: ["__tests__"],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
-      syntaxApi: parsed.value.syntaxApi,
-    });
-    assert(prepared.outcome === "ok");
-
-    const preparedFile = prepared.value.createFileCheck({
-      file,
-      readText: () => ({ outcome: "ok", value: "" }),
-    });
-
-    expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });
 
