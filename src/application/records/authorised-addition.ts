@@ -1,7 +1,8 @@
 import type { RecordRefusal } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordAddition } from "../../domain/records/hone-records/records-edit.ts";
-import { createNamedRecordsFileUnderRoot } from "../../domain/records/hone-records/records-layout.ts";
+import { createNamedRecordsFile } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 
@@ -32,9 +33,11 @@ const createEntry = (request: { readonly request: AuthoriseRequest }): RecordAdd
 
 export const createAuthorisedAddition = (request: {
   readonly request: AuthoriseRequest;
+  readonly recordsFolder: RepoPath;
 }): Result<RecordAddition, RecordRefusal> => {
   const { answers } = request.request;
-  const file = createNamedRecordsFileUnderRoot({
+  const file = createNamedRecordsFile({
+    recordsFolder: request.recordsFolder,
     ruleSet: answers.ruleSet,
     kind: "authorised-locations",
     name: symptomNameOf({ address: answers.name }),

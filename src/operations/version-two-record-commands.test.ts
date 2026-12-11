@@ -24,6 +24,8 @@ import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
@@ -35,7 +37,7 @@ import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import {
   type RecordsSourceFor,
   type VersionTwoRecordInput,
-  versionTwoAuthoriseOf,
+  runVersionTwoAuthorise,
   runVersionTwoPruneDebt,
   runVersionTwoRecordDebt,
 } from "./version-two-record-commands.ts";
@@ -61,7 +63,10 @@ const SETTINGS_ABSENT: RunLoadFailure = {
 
 const REPO_ROOT = "/repo";
 
-const createCatalogueFailingInput = (repoRoot: AbsolutePath): VersionTwoRecordInput => ({
+const createCatalogueFailingInput = (request: {
+  readonly repoRoot: AbsolutePath;
+  readonly recordsFolder: RepoPath;
+}): VersionTwoRecordInput => ({
   stages: {
     catalogue: vi
       .fn<VersionTwoStages["catalogue"]>()
@@ -87,7 +92,8 @@ const createCatalogueFailingInput = (repoRoot: AbsolutePath): VersionTwoRecordIn
       .mockReturnValue({ measured: "yes", renamed: new Map() }),
     touched: vi.fn<VersionTwoStages["touched"]>(),
   },
-  repoRoot,
+  repoRoot: request.repoRoot,
+  recordsFolder: request.recordsFolder,
   requested: { kind: "given", base: { kind: "none" } },
   recordsSourceFor: vi.fn<RecordsSourceFor>(),
   recordsStoreOf: vi.fn<RecordsStoreOf>(),
@@ -106,7 +112,12 @@ describe("runVersionTwoRecordDebt", () => {
   it("gives the run's load failure and opens no records store", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const input = createCatalogueFailingInput(repoRoot.value);
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const input = createCatalogueFailingInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
 
     const recorded = await runVersionTwoRecordDebt({
       ...input,
@@ -181,8 +192,18 @@ const PROJECTION_SETTINGS: NamedSettingsReading = {
   notes: [],
 };
 
-const createOutOfDateProjectionInput = (repoRoot: AbsolutePath): VersionTwoRecordInput => ({
-  ...createCatalogueFailingInput(repoRoot),
+const NO_RECORDS_READING: RecordsReading = {
+  records: [],
+  refused: [],
+  notes: [],
+  base: { measured: "yes", placements: [] },
+};
+
+const createOutOfDateProjectionInput = (request: {
+  readonly repoRoot: AbsolutePath;
+  readonly recordsFolder: RepoPath;
+}): VersionTwoRecordInput => ({
+  ...createCatalogueFailingInput(request),
   stages: {
     catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
       outcome: "ok",
@@ -203,15 +224,9 @@ const createOutOfDateProjectionInput = (repoRoot: AbsolutePath): VersionTwoRecor
       changedFiles: vi.fn<BaseReads["changedFiles"]>(),
       landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
     }),
-    records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        records: [],
-        refused: [],
-        notes: [],
-        base: { measured: "yes", placements: [] },
-      },
-    }),
+    records: vi
+      .fn<VersionTwoStages["records"]>()
+      .mockReturnValue({ outcome: "ok", value: NO_RECORDS_READING }),
     tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -286,9 +301,25 @@ const COUNTED_DEBT: PlacedRecord = {
 
 const COUNTED_DEBT_LOWERED = { place: COUNTED_DEBT.place, debt: COUNTED_DEBT.record, findings: 1 };
 
+const COUNTED_DEBT_READING: RecordsReading = {
+  records: [COUNTED_DEBT],
+  refused: [],
+  notes: [],
+  base: { measured: "yes", placements: [COUNTED_DEBT] },
+};
+
 const CAST_ADDRESS = "claimed-type#cast-expressions";
 
 const MOVED_BASKET_MEASUREMENT: CheckMeasurement = { check: CAST_ADDRESS, file: MOVED_BASKET };
+
+const FILE_WIDE_LANDING_READS: BaseReads = {
+  records: vi.fn<BaseReads["records"]>(),
+  renamed: vi.fn<BaseReads["renamed"]>(),
+  changes: vi.fn<BaseReads["changes"]>(),
+  comparability: vi.fn<BaseReads["comparability"]>(),
+  changedFiles: vi.fn<BaseReads["changedFiles"]>(),
+  landing: () => Promise.resolve([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
+};
 
 const CAST_IN_MOVED_BASKET_RUN: NamedEngineRun = {
   mechanism: "walker",
@@ -350,8 +381,9 @@ const RENAME_RECORDS: RecordsReading = {
 const createRenameAnsweringInput = (request: {
   readonly edition: Edition;
   readonly repoRoot: AbsolutePath;
+  readonly recordsFolder: RepoPath;
 }): VersionTwoRecordInput => {
-  const input = createOutOfDateProjectionInput(request.repoRoot);
+  const input = createOutOfDateProjectionInput(request);
   return {
     ...input,
     stages: {
@@ -417,11 +449,14 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
   it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing and writing the count it was missing", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
     });
 
     const recorded = await runVersionTwoRecordDebt({
@@ -473,22 +508,15 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
   it("lowers the over-counted debt with no new finding to record, recording nothing", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
     });
-    const counted: PlacedRecord = {
-      place: DEBT_ON_BASKET.place,
-      record: { ...DEBT_ON_BASKET.record, file: MOVED_BASKET, findings: 3 },
-    };
-    const records: RecordsReading = {
-      records: [counted],
-      refused: [],
-      notes: [],
-      base: { measured: "yes", placements: [counted] },
-    };
     const mapRecountsToDocuments = vi
       .fn<RecordsEditor["mapRecountsToDocuments"]>()
       .mockReturnValue({ outcome: "ok", value: HELD_DOCUMENTS });
@@ -499,7 +527,7 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
         ...input.stages,
         records: vi
           .fn<VersionTwoStages["records"]>()
-          .mockReturnValue({ outcome: "ok", value: records }),
+          .mockReturnValue({ outcome: "ok", value: COUNTED_DEBT_READING }),
         renamed: vi
           .fn<VersionTwoStages["renamed"]>()
           .mockReturnValue({ measured: "yes", renamed: new Map() }),
@@ -507,7 +535,7 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
       recordsReader: {
         recordsReadingOf: vi
           .fn<RecordsReader["recordsReadingOf"]>()
-          .mockReturnValue({ outcome: "ok", value: records }),
+          .mockReturnValue({ outcome: "ok", value: COUNTED_DEBT_READING }),
       },
       recordsEditor: { ...input.recordsEditor, mapRecountsToDocuments },
       leave: [],
@@ -521,13 +549,13 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
           base: { measured: "no", base: { state: "not-given" } },
           outcomes: [],
           moved: [],
-          recounted: [{ place: counted.place, debt: counted.record, findings: 1 }],
+          recounted: [COUNTED_DEBT_LOWERED],
           unraised: [],
           increased: [],
         },
       },
       recounts: [
-        [{ documents: HELD_DOCUMENTS, recounts: [{ place: counted.place, findings: 1 }] }],
+        [{ documents: HELD_DOCUMENTS, recounts: [{ place: COUNTED_DEBT.place, findings: 1 }] }],
       ],
     });
   });
@@ -537,18 +565,15 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
   it("recounts the debt against the run's touched set, removing nothing", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
     });
-    const records: RecordsReading = {
-      records: [COUNTED_DEBT],
-      refused: [],
-      notes: [],
-      base: { measured: "yes", placements: [COUNTED_DEBT] },
-    };
     const touched = vi
       .fn<VersionTwoStages["touched"]>()
       .mockReturnValue({ measured: "yes", paths: new Set() });
@@ -562,7 +587,7 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
         ...input.stages,
         records: vi
           .fn<VersionTwoStages["records"]>()
-          .mockReturnValue({ outcome: "ok", value: records }),
+          .mockReturnValue({ outcome: "ok", value: COUNTED_DEBT_READING }),
         renamed: vi
           .fn<VersionTwoStages["renamed"]>()
           .mockReturnValue({ measured: "yes", renamed: new Map() }),
@@ -597,14 +622,16 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
   it("resolves the base it is given, follows renames from it and measures the touched set from it", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
-
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
     });
     const landing: ResolvedBase = {
       measured: "yes",
@@ -635,7 +662,6 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
-
     const [[measured]] = vi.mocked(stages.touched).mock.calls;
 
     expect({
@@ -654,11 +680,14 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
   it("refuses to record with no base option and no target key, running no engine", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
     });
 
     const recorded = await runVersionTwoRecordDebt({
@@ -685,14 +714,16 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
   it("resolves the base it is given and measures the touched set from it", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
-
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
     });
     const landing: ResolvedBase = {
       measured: "yes",
@@ -710,10 +741,7 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
     const stages: VersionTwoStages = {
       ...input.stages,
       reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(reads),
-      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
-        outcome: "ok",
-        value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
-      }),
+      records: () => ({ outcome: "ok", value: NO_RECORDS_READING }),
       base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({ outcome: "ok", value: landing }),
       touched: vi
         .fn<VersionTwoStages["touched"]>()
@@ -729,7 +757,6 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
     });
-
     const [[measured]] = vi.mocked(stages.touched).mock.calls;
 
     expect({
@@ -748,7 +775,12 @@ describe("runVersionTwoRecordDebt, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and opens no records store", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const input = createOutOfDateProjectionInput(repoRoot.value);
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const input = createOutOfDateProjectionInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
 
     const recorded = await runVersionTwoRecordDebt({
       ...input,
@@ -780,7 +812,12 @@ describe("runVersionTwoPruneDebt", () => {
   it("gives the run's load failure and opens no records store", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const input = createCatalogueFailingInput(repoRoot.value);
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const input = createCatalogueFailingInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
 
     const pruned = await runVersionTwoPruneDebt({
       ...input,
@@ -805,7 +842,12 @@ describe("runVersionTwoPruneDebt, an out-of-date projection", () => {
   it("refuses with projection-stale naming the project command and writes no records", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const input = createOutOfDateProjectionInput(repoRoot.value);
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const input = createOutOfDateProjectionInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
 
     const pruned = await runVersionTwoPruneDebt({
       ...input,
@@ -846,7 +888,12 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
   it("removes the entry from the settings file and gives it back beside the pruned debt", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const input = createOutOfDateProjectionInput(repoRoot.value);
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const input = createOutOfDateProjectionInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
     const settingsText: SettingsText = {
       read: vi
         .fn<SettingsText["read"]>()
@@ -896,7 +943,12 @@ describe("runVersionTwoPruneDebt, no-new-findings without a landing commit", () 
   it("refuses with landing-revision-required and runs no engine", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const input = createOutOfDateProjectionInput(repoRoot.value);
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const input = createOutOfDateProjectionInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
 
     const pruned = await runVersionTwoPruneDebt({
       ...input,
@@ -918,7 +970,12 @@ describe("runVersionTwoRecordDebt, no-new-findings in the config file", () => {
   it("refuses a base revision that is not a full commit SHA and runs no engine", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const input = createOutOfDateProjectionInput(repoRoot.value);
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const input = createOutOfDateProjectionInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
     const settings = vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -943,13 +1000,18 @@ describe("runVersionTwoRecordDebt, no-new-findings in the config file", () => {
   });
 });
 
-describe("versionTwoAuthoriseOf", () => {
+describe("runVersionTwoAuthorise", () => {
   it("gives the catalogue's load failure and reads no records", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const input = createCatalogueFailingInput(repoRoot.value);
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const input = createCatalogueFailingInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
 
-    const authorised = versionTwoAuthoriseOf({
+    const authorised = runVersionTwoAuthorise({
       ...input,
       intent: "add",
       authorising: AUTHORISING,
@@ -962,6 +1024,8 @@ describe("versionTwoAuthoriseOf", () => {
   it("reads the records against the catalogue with the team's symptoms, without reading the run's records", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
@@ -975,7 +1039,10 @@ describe("versionTwoAuthoriseOf", () => {
       recipes: [],
       correctUses: [],
     };
-    const base = createOutOfDateProjectionInput(repoRoot.value);
+    const base = createOutOfDateProjectionInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
     const settings = base.stages.settings({ catalogue: CATALOGUE });
     assert(settings.outcome === "ok");
     const recordsSourceFor = vi.fn<RecordsSourceFor>().mockReturnValue({
@@ -985,7 +1052,7 @@ describe("versionTwoAuthoriseOf", () => {
       }),
     });
 
-    versionTwoAuthoriseOf({
+    runVersionTwoAuthorise({
       ...base,
       stages: {
         ...base.stages,
@@ -1011,6 +1078,17 @@ describe("versionTwoAuthoriseOf", () => {
   });
 });
 
+const CAST_ON_MOVED_BASKET = {
+  ruleSet: TOOL_RULE_SET,
+  address: CAST_ADDRESS,
+  file: MOVED_BASKET,
+};
+
+const createCountedDebt = (request: { readonly findings: number }): PlacedRecord => ({
+  ...DEBT_ON_BASKET,
+  record: { ...DEBT_ON_BASKET.record, findings: request.findings },
+});
+
 const SPLIT_LANDINGS: readonly { readonly landing: number; readonly effect: DecidedDebtEffect }[] =
   [
     { landing: 1, effect: { effect: "recorded", findings: 1 } },
@@ -1023,6 +1101,8 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
     async ({ landing, effect }) => {
       const repoRoot = createAbsoluteRoot(REPO_ROOT);
       assert(repoRoot.outcome === "ok");
+      const recordsFolder = createRepoPath("hone-records");
+      assert(recordsFolder.outcome === "ok");
       const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
       assert(landingRevisionCommit.outcome === "ok");
       const firstEdition = createEdition("1");
@@ -1030,11 +1110,9 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
       const input = createRenameAnsweringInput({
         edition: firstEdition.value,
         repoRoot: repoRoot.value,
+        recordsFolder: recordsFolder.value,
       });
-      const counted: PlacedRecord = {
-        ...DEBT_ON_BASKET,
-        record: { ...DEBT_ON_BASKET.record, findings: landing },
-      };
+      const counted = createCountedDebt({ findings: landing });
       const records: RecordsReading = {
         ...RENAME_RECORDS,
         records: [counted],
@@ -1077,9 +1155,7 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
       expect(recorded).toMatchObject({
         outcome: "ok",
         value: {
-          outcomes: [
-            { ruleSet: TOOL_RULE_SET, address: CAST_ADDRESS, file: MOVED_BASKET, ...effect },
-          ],
+          outcomes: [{ ...CAST_ON_MOVED_BASKET, ...effect }],
         },
       });
     },
@@ -1090,6 +1166,8 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
   it("writes the count the run answers, which the comparison baselined", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landingRevisionCommit.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -1097,6 +1175,7 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
     });
     const counted: PlacedRecord = {
       place: DEBT_ON_BASKET.place,
@@ -1118,16 +1197,7 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
             },
           },
         }),
-        reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
-          records: vi.fn<BaseReads["records"]>(),
-          renamed: vi.fn<BaseReads["renamed"]>(),
-          changes: vi.fn<BaseReads["changes"]>(),
-          comparability: vi.fn<BaseReads["comparability"]>(),
-          changedFiles: vi.fn<BaseReads["changedFiles"]>(),
-          landing: vi
-            .fn<BaseReads["landing"]>()
-            .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
-        }),
+        reads: () => FILE_WIDE_LANDING_READS,
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: records }),
@@ -1153,6 +1223,8 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
   it("raises the count to what the run answers, which the comparison baselined", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landingRevisionCommit.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -1160,6 +1232,7 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
     });
     const counted: PlacedRecord = {
       place: DEBT_ON_BASKET.place,
@@ -1171,16 +1244,7 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
       ...input,
       stages: {
         ...input.stages,
-        reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
-          records: vi.fn<BaseReads["records"]>(),
-          renamed: vi.fn<BaseReads["renamed"]>(),
-          changes: vi.fn<BaseReads["changes"]>(),
-          comparability: vi.fn<BaseReads["comparability"]>(),
-          changedFiles: vi.fn<BaseReads["changedFiles"]>(),
-          landing: vi
-            .fn<BaseReads["landing"]>()
-            .mockResolvedValue([{ ...MOVED_BASKET_MEASUREMENT, landing: "file-wide" }]),
-        }),
+        reads: () => FILE_WIDE_LANDING_READS,
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: records }),
@@ -1206,6 +1270,84 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
 
     expect(pruned.value.debts.recounted).toEqual([
       { place: counted.place, debt: counted.record, findings: 1 },
+    ]);
+  });
+});
+
+describe("the records folder the input hands in", () => {
+  it("records the run's new debt in that folder", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landingRevisionCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
+    const counted = createCountedDebt({ findings: 1 });
+    const records: RecordsReading = {
+      ...RENAME_RECORDS,
+      records: [counted],
+      base: { measured: "yes", placements: [counted] },
+    };
+    const settings: NamedSettingsReading = {
+      ...createRenameSettings(firstEdition.value),
+      runSettings: { reportOutput: "actionable", assessment: { forfeiture: "no-new-findings" } },
+    };
+    const stages: VersionTwoStages = {
+      ...input.stages,
+      settings: () => ({ outcome: "ok", value: settings }),
+      records: () => ({ outcome: "ok", value: records }),
+      renamed: () => ({ measured: "yes", renamed: new Map() }),
+      touched: () => ({
+        measured: "pinned-ancestor",
+        paths: new Set([BASKET, MOVED_BASKET]),
+        landingRevision: landingRevisionCommit.value,
+      }),
+    };
+
+    await runVersionTwoRecordDebt({
+      ...input,
+      stages,
+      recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: records }) },
+      requested: { kind: "given", base: { kind: "target", target: "origin/main" } },
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+    const added = vi.mocked(input.recordsEditor.documentsWithAdded).mock.calls;
+
+    expect(added).toMatchObject([
+      [{ additions: [{ file: "config/records/debt/claimed-type.json" }] }],
+    ]);
+  });
+
+  it("authorises a location in that folder", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
+
+    runVersionTwoAuthorise({
+      ...input,
+      intent: "add",
+      authorising: { ...AUTHORISING, answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
+    });
+    const added = vi.mocked(input.recordsEditor.documentsWithAdded).mock.calls;
+
+    expect(added).toMatchObject([
+      [{ additions: [{ file: "config/records/authorised-locations/claimed-type.json" }] }],
     ]);
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   Case,
@@ -13,6 +13,7 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditor } from "../ports/records/records-editor.ts";
@@ -155,8 +156,11 @@ describe("hone authorise --repoint over a held location", () => {
           },
         }),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const repointing = createEvidenceRepointing({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: REQUEST,
@@ -221,8 +225,11 @@ describe("hone authorise --repoint over a held location", () => {
           },
         }),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const repointing = createEvidenceRepointing({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: { ...REQUEST, rootEvidence: WHY_CHAIN.rootEvidence, owner: "capture 02b0c532" },
@@ -244,8 +251,11 @@ describe("hone authorise --repoint over a held location", () => {
         .mockReturnValueOnce({ outcome: "ok", value: HELD_AND_DUPLICATED })
         .mockReturnValueOnce({ outcome: "ok", value: { ...HELD_AND_DUPLICATED, refused: [] } }),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const repointing = createEvidenceRepointing({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: { ...REQUEST, rootEvidence: WHY_CHAIN.rootEvidence },
@@ -266,8 +276,11 @@ describe("hone authorise --repoint over a held location", () => {
         .fn<RecordsReader["recordsReadingOf"]>()
         .mockReturnValue({ outcome: "ok", value: { ...HELD_AND_DUPLICATED, refused: [] } }),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const repointing = createEvidenceRepointing({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: REQUEST,
@@ -295,8 +308,11 @@ describe("hone authorise --repoint over a held location", () => {
         },
       }),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const repointing = createEvidenceRepointing({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: REQUEST,
@@ -336,8 +352,11 @@ describe("hone authorise --repoint over a held location", () => {
           },
         }),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const repointing = createEvidenceRepointing({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: REQUEST,
@@ -367,8 +386,11 @@ describe("hone authorise --repoint over a held location", () => {
           value: { ...HELD_AND_DUPLICATED, records: [], refused: [] },
         }),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const repointing = createEvidenceRepointing({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: REQUEST,

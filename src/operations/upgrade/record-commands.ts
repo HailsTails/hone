@@ -40,6 +40,7 @@ export type FoundTreeReach = {
 export type RecordCommandsRequest = {
   readonly reach: (request: WrittenFiles) => FoundTreeReach;
   readonly repoRoot: AbsolutePath;
+  readonly recordsFolder: RepoPath;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
   readonly settingsText: SettingsText;
@@ -116,6 +117,7 @@ const createRecordInput = (
     requested: NO_BASE_REQUESTED,
     recordsSourceFor: reach.recordsSourceFor,
     recordsStoreOf: () => request.store,
+    recordsFolder: request.recordsFolder,
     recordsReader: request.recordsReader,
     recordsEditor: request.recordsEditor,
   };

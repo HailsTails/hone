@@ -31,7 +31,7 @@ import type {
   RecordRepointing,
   RecordsEdit,
 } from "../../domain/records/hone-records/records-edit.ts";
-import { createNamedRecordsFileUnderRoot } from "../../domain/records/hone-records/records-layout.ts";
+import { createNamedRecordsFile } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type {
@@ -48,7 +48,7 @@ import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import type { RecordsStore, RecordsUnwritable } from "../ports/records/records-store.ts";
-import { type AuthorisingPorts, authorisingOf } from "./authorising.ts";
+import { type AuthorisingPorts, createAuthorising } from "./authorising.ts";
 import { createEvidenceRepointing, type EvidenceRepointingPorts } from "./evidence-repointing.ts";
 import { createRecordsEdit, type RecordsEditStep } from "./records-edit-steps.ts";
 
@@ -60,6 +60,7 @@ export type RecordCommandFailure =
   | { readonly kind: "git-failed"; readonly detail: string };
 
 export type RecordDebtPorts = {
+  readonly recordsFolder: RepoPath;
   readonly catalogue: SymptomCatalogue;
   readonly engines: CheckEngines;
   readonly source: Pick<RecordsSource, "read">;
@@ -142,7 +143,7 @@ const mapUnmeasuredBaseToCommanded = (request: {
   readonly base: BaseRevisionAvailability;
 }): Commanded<never> => ({ outcome: "failed", error: mapUnmeasuredBaseToFailure(request) });
 
-const heldDebtOf = (request: {
+const readHeldDebt = (request: {
   readonly ports: RecordDebtPorts;
   readonly documents: readonly RecordsDocument[];
 }): Commanded<RecordsReading> => {
@@ -158,9 +159,11 @@ const heldDebtOf = (request: {
 
 const createAddition = (request: {
   readonly outcome: Extract<DebtOutcome, { readonly effect: "recorded" }>;
+  readonly recordsFolder: RepoPath;
 }): Commanded<readonly RecordAddition[]> => {
   const { ruleSet } = request.outcome;
-  const file = createNamedRecordsFileUnderRoot({
+  const file = createNamedRecordsFile({
+    recordsFolder: request.recordsFolder,
     ruleSet,
     kind: "debt",
     name: symptomNameOf({ address: request.outcome.address }),
@@ -185,11 +188,13 @@ const createAddition = (request: {
       };
 };
 
-const additionsOf = (request: {
+const createAdditions = (request: {
   readonly outcomes: readonly DebtOutcome[];
+  readonly recordsFolder: RepoPath;
 }): Commanded<readonly RecordAddition[]> => {
+  const { recordsFolder } = request;
   const additions = request.outcomes.flatMap((outcome) =>
-    outcome.effect === "recorded" ? [createAddition({ outcome })] : [],
+    outcome.effect === "recorded" ? [createAddition({ outcome, recordsFolder })] : [],
   );
   const failed = additions.find((addition) => addition.outcome === "failed");
   return (
@@ -333,7 +338,7 @@ const mapRunToOutcomes = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly debtFindings: readonly CheckFinding[];
 }): Commanded<readonly DebtOutcome[]> => {
-  const held = heldDebtOf(request);
+  const held = readHeldDebt(request);
   if (held.outcome === "failed") {
     return held;
   }
@@ -393,7 +398,10 @@ export const recordDebt = (request: {
   if (outcomes.outcome === "failed") {
     return outcomes;
   }
-  const additions = additionsOf({ outcomes: outcomes.value });
+  const additions = createAdditions({
+    outcomes: outcomes.value,
+    recordsFolder: ports.recordsFolder,
+  });
   if (additions.outcome === "failed") {
     return additions;
   }
@@ -454,7 +462,8 @@ const addLocation = (
   command: Documented & { readonly request: AuthoriseRequest },
 ): Commanded<AuthoriseOutcome> => {
   const { ports } = command;
-  const authorising = authorisingOf({
+  const authorising = createAuthorising({
+    recordsFolder: ports.recordsFolder,
     recordsReader: ports.recordsReader,
     recordsEditor: ports.recordsEditor,
     request: command.request,
@@ -477,6 +486,7 @@ const repointLocation = (
 ): Commanded<AuthoriseOutcome> => {
   const { ports } = command;
   const repointing = createEvidenceRepointing({
+    recordsFolder: ports.recordsFolder,
     recordsReader: ports.recordsReader,
     recordsEditor: ports.recordsEditor,
     request: command.request,
@@ -494,7 +504,7 @@ const repointLocation = (
   return stored.outcome === "failed" ? stored : { outcome: "ok", value: outcome };
 };
 
-export const authoriseOf = (command: {
+export const authorise = (command: {
   readonly ports: AuthorisePorts;
   readonly intent: AuthoriseIntent;
   readonly request: AuthoriseRequest;
