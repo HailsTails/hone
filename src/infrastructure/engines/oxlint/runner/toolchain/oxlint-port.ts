@@ -114,7 +114,8 @@ const runInWorkspace = (
     ...invocation,
     sources,
   });
-  const strippedWritten = writeEach({ folder: request.folder, sources: withDisablesRemoved });
+  if (withDisablesRemoved.outcome === "failed") return withDisablesRemoved;
+  const strippedWritten = writeEach({ folder: request.folder, sources: withDisablesRemoved.value });
   if (strippedWritten.outcome === "failed") return strippedWritten;
   const measurement = createMeasurementConfiguration(request.rules);
   const measurementWritten = write({
@@ -130,10 +131,9 @@ const runInWorkspace = (
     options: [],
     rules: selected.length,
   });
-  return {
-    outcome: "ok",
-    value: mapDiagnosticsToSites({ ...request, diagnostics, files, rules: selected }),
-  };
+  return diagnostics.outcome === "failed"
+    ? diagnostics
+    : mapDiagnosticsToSites({ ...request, diagnostics: diagnostics.value, files, rules: selected });
 };
 
 const runCaught = (

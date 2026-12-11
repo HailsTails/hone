@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import {
@@ -23,7 +23,7 @@ describe("runOxlintProcess", () => {
       purpose: "lint",
     });
 
-    expect(diagnostics).toEqual([]);
+    expect(diagnostics).toEqual({ outcome: "ok", value: [] });
   });
 });
 
@@ -66,17 +66,49 @@ describe("readOxlintDiagnostics", () => {
     const raw = readOxlintDiagnostics({ text: input, purpose: "raw-measurement" });
     const directives = readOxlintDiagnostics({ text: input, purpose: "directive-discovery" });
 
-    expect(lint.diagnostics).toEqual([finding, unused, unknown]);
-    expect(raw.diagnostics).toEqual([finding, unknown]);
-    expect(directives.diagnostics).toEqual([finding, unknown]);
+    assert(lint.outcome === "ok");
+    assert(raw.outcome === "ok");
+    assert(directives.outcome === "ok");
+    expect(lint.value.diagnostics).toEqual([finding, unused, unknown]);
+    expect(raw.value.diagnostics).toEqual([finding, unknown]);
+    expect(directives.value.diagnostics).toEqual([finding, unknown]);
+  });
+
+  it("reports Oxlint's file-open reason when the diagnostic has no filename field", () => {
+    const output = `{
+      "diagnostics": [{
+        "message": "Failed to open file src/bad-encoding.ts with error \\"stream did not contain valid UTF-8\\"",
+        "severity": "error",
+        "labels": []
+      }],
+      "number_of_files": 1,
+      "number_of_rules": 1
+    }`;
+
+    const read = readOxlintDiagnostics({ text: output, purpose: "lint" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          'Failed to open file src/bad-encoding.ts with error "stream did not contain valid UTF-8"',
+      },
+    });
   });
 
   it("keeps the tool's explanation when plugin setup fails before JSON output", () => {
     const output = "Failed to setup JS plugin options:\nRule does not accept options";
 
-    const read = () => readOxlintDiagnostics({ text: output, purpose: "lint" });
+    const read = readOxlintDiagnostics({ text: output, purpose: "lint" });
 
-    expect(read).toThrow(output);
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: "Failed to setup JS plugin options:\nRule does not accept options",
+      },
+    });
   });
 });
 
@@ -96,6 +128,9 @@ describe("mapDiagnosticsToSites", () => {
       rules: ["typescript/no-explicit-any"],
     });
 
-    expect(sites).toEqual([{ rule: "typescript/no-explicit-any", index: 0, line: 1, column: 13 }]);
+    expect(sites).toEqual({
+      outcome: "ok",
+      value: [{ rule: "typescript/no-explicit-any", index: 0, line: 1, column: 13 }],
+    });
   });
 });

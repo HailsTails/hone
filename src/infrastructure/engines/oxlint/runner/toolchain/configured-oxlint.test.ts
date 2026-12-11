@@ -47,6 +47,39 @@ describe("runConfiguredOxlint", () => {
     expect(run).toHaveBeenCalledTimes(6);
   });
 
+  it("reports the diagnostic from a file the selected engine cannot read", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+    const output =
+      '{"diagnostics":[{"message":"Failed to open file a.ts with error \\"stream did not contain valid UTF-8\\"","labels":[]}],"number_of_files":1,"number_of_rules":1}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    vi.spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(effective)
+      .mockReturnValueOnce(effective)
+      .mockReturnValueOnce("a.ts\n")
+      .mockReturnValueOnce(output);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "a.ts", source: "// invalid UTF-8" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: 'Failed to open file a.ts with error "stream did not contain valid UTF-8"',
+      },
+    });
+  });
+
   it("fails as the tool when its listing names a file it was not given", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
     const effective =
