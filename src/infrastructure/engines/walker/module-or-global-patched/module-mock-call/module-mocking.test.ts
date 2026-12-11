@@ -50,20 +50,12 @@ describe("the typescript line", () => {
 
 describe("Existing literal module-mock observations", () => {
   it.each([
+    { name: "test file", fileName: "src/example.test.ts" },
     {
-      name: "all-depth excluded directory",
-      fileName: "src/node_modules/example.test.ts",
-      kind: "skipped",
+      name: "file outside the declared test suffixes",
+      fileName: "src/example.ts",
     },
-    { name: "root-only excluded directory", fileName: "vendor/example.test.ts", kind: "skipped" },
-    { name: "nested root-only directory", fileName: "src/vendor/example.test.ts", kind: "syntax" },
-    { name: "TSX test", fileName: "src/example.test.tsx", kind: "syntax" },
-    { name: "integration test", fileName: "src/example.integration.test.ts", kind: "syntax" },
-    { name: "physical scripts test", fileName: "scripts/example.test.ts", kind: "syntax" },
-    { name: "ordinary source", fileName: "src/example.ts", kind: "skipped" },
-    { name: "non-TypeScript test", fileName: "src/example.test.js", kind: "skipped" },
-    { name: "declaration-like test name", fileName: "src/example.d.test.ts", kind: "syntax" },
-  ])("preserves test-family eligibility without a read for $name", ({ fileName, kind }) => {
+  ])("prepares a $name it is handed for syntax without a read", ({ fileName }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
@@ -93,8 +85,35 @@ describe("Existing literal module-mock observations", () => {
 
     expect(preparedFile).toMatchObject({
       outcome: "ok",
-      value: { kind },
+      value: { kind: "syntax" },
     });
+    expect(readText).not.toHaveBeenCalled();
+  });
+
+  it("skips a file without a read when it has no bindings", () => {
+    const file = repoPathSchema.parse(FILE);
+    assert(parsed.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [],
+      repository: {
+        files: [file],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn();
+
+    const preparedFile = prepared.value.createFileCheck({ file, readText });
+
+    expect(preparedFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
     expect(readText).not.toHaveBeenCalled();
   });
 
@@ -421,42 +440,6 @@ describe("Global patches in edition 2", () => {
     const hits = observers.readHits();
 
     expect(hits).toEqual([]);
-  });
-});
-
-describe("the repository's declared test files", () => {
-  it.each([
-    { fileName: "src/order.spec.ts", kind: "syntax" },
-    { fileName: "src/__tests__/order.ts", kind: "syntax" },
-    { fileName: "src/order.test.ts", kind: "skipped" },
-  ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const file = repoPathSchema.parse(fileName);
-    assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
-      bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["spec"],
-          folders: ["__tests__"],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
-      syntaxApi: parsed.value.syntaxApi,
-    });
-    assert(prepared.outcome === "ok");
-
-    const preparedFile = prepared.value.createFileCheck({
-      file,
-      readText: () => ({ outcome: "ok", value: "" }),
-    });
-
-    expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });
 

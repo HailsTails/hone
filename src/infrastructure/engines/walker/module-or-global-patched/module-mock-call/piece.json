@@ -3,6 +3,7 @@
   "anchor": {
     "kind": "file"
   },
+  "scope": "tests",
   "settings": {
     "module": "module-mocking.ts"
   },
