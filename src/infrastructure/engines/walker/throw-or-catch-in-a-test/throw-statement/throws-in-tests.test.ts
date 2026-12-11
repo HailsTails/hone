@@ -148,7 +148,12 @@ describe("CD-10 existing test throw observation", () => {
     expect(createAnchor).not.toHaveBeenCalled();
   });
 
-  it.each(["src/example.test.ts", "src/example.test.tsx"])("observes a throw in %s", (fileName) => {
+  it.each([
+    "src/example.test.ts",
+    "src/example.test.tsx",
+    "src/example.ts",
+    "src/example.test.mts",
+  ])("observes a throw in %s", (fileName) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
@@ -193,42 +198,37 @@ describe("CD-10 existing test throw observation", () => {
     ]);
   });
 
-  it.each([
-    "src/example.ts",
-    "src/example.test.js",
-    "src/example.check.ts",
-    "src/example.test.mts",
-    "src/example.test.cts",
-    "src/node_modules/example.test.ts",
-    "vendor/example.test.ts",
-  ])("preserves the existing test-family exclusion for %s", (fileName) => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    assert(parsed.outcome === "ok");
-    const file = repoPathSchema.parse(fileName);
-    const prepared = check.createCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
+  it.each(["src/example.test.js", "src/node_modules/example.test.ts", "vendor/example.test.ts"])(
+    "skips %s, which is not authored TypeScript source",
+    (fileName) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      assert(parsed.outcome === "ok");
+      const file = repoPathSchema.parse(fileName);
+      const prepared = check.createCheck({
+        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        repository: {
+          files: [file],
+          readPresence: vi.fn().mockReturnValue("present"),
+          disk: EMPTY_DISK,
+          testFiles: {
+            suffixes: ["test", "spec"],
+            folders: [],
+            integrationSuffixes: ["integration"],
+          },
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
-      syntaxApi: parsed.value.syntaxApi,
-    });
-    assert(prepared.outcome === "ok");
-    const readText = vi.fn().mockReturnValue({ outcome: "ok", value: "throw failure;\n" });
+        syntaxApi: parsed.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
+      const readText = vi.fn().mockReturnValue({ outcome: "ok", value: "throw failure;\n" });
 
-    const selected = prepared.value.createFileCheck({ file, readText });
+      const selected = prepared.value.createFileCheck({ file, readText });
 
-    expect(selected).toEqual({ outcome: "ok", value: { kind: "skipped" } });
-    expect(readText).not.toHaveBeenCalled();
-  });
+      expect(selected).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+      expect(readText).not.toHaveBeenCalled();
+    },
+  );
 
   it("retains an eligible test under a nested root-only directory without reading during preparation", () => {
     const firstEdition = createEdition("1");
@@ -264,41 +264,5 @@ describe("CD-10 existing test throw observation", () => {
       value: { kind: "syntax", createObservers: expect.any(Function) },
     });
     expect(readText).not.toHaveBeenCalled();
-  });
-});
-
-describe("the repository's declared test files", () => {
-  it.each([
-    { fileName: "src/order.spec.ts", kind: "syntax" },
-    { fileName: "src/__tests__/order.ts", kind: "syntax" },
-    { fileName: "src/order.test.ts", kind: "skipped" },
-  ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    assert(parsed.outcome === "ok");
-    const file = repoPathSchema.parse(fileName);
-    const prepared = check.createCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["spec"],
-          folders: ["__tests__"],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
-      syntaxApi: parsed.value.syntaxApi,
-    });
-    assert(prepared.outcome === "ok");
-
-    const selected = prepared.value.createFileCheck({
-      file,
-      readText: () => ({ outcome: "ok", value: "" }),
-    });
-
-    expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
   });
 });
