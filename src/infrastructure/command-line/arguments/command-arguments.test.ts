@@ -176,7 +176,6 @@ describe("parseCheckArguments over the version 2 report outputs", () => {
 
 describe("parseCheckArguments refusing what it cannot read", () => {
   it.each([
-    { given: [], problem: { kind: "option-required", subcommand: "check", option: REPO_OPTION } },
     { given: ["--repo"], problem: { kind: "value-missing", option: REPO_OPTION } },
     {
       given: ["--repo", "--report-output", "full"],
@@ -265,7 +264,6 @@ describe("parseProjectArguments", () => {
   );
 
   it.each([
-    { given: [], problem: { kind: "option-required", subcommand: "project", option: REPO_OPTION } },
     {
       given: ["--repo", "/work/repo", "--base-revision", "main"],
       problem: { kind: "option-unknown", subcommand: "project", given: "--base-revision" },
@@ -294,10 +292,6 @@ describe("parseExplainArguments", () => {
   });
 
   it.each<{ readonly given: readonly string[]; readonly problem: ArgumentProblem }>([
-    {
-      given: ["--name", "date-used-directly"],
-      problem: { kind: "option-required", subcommand: "explain", option: REPO_OPTION },
-    },
     {
       given: ["--repo", "/work/repo"],
       problem: { kind: "option-required", subcommand: "explain", option: NAME_OPTION },
@@ -328,14 +322,6 @@ describe("parseSplitRecordsArguments", () => {
   });
 
   it.each([
-    {
-      given: [],
-      problem: {
-        kind: "option-required",
-        subcommand: "split-records",
-        option: VERSION_ONE_REPO_OPTION,
-      },
-    },
     {
       given: ["--repo", "/work/repo", "--base-revision", "main"],
       problem: { kind: "option-unknown", subcommand: "split-records", given: "--base-revision" },
@@ -377,10 +363,6 @@ describe("parseRecordDebtArguments", () => {
   });
 
   it.each([
-    {
-      given: ["--base-revision", "HEAD"],
-      problem: { kind: "option-required", subcommand: "record-debt", option: REPO_OPTION },
-    },
     {
       given: ["--repo", "/a", "--base-revision", "HEAD", "--base-revision", "main"],
       problem: { kind: "option-repeated", option: ADOPTION_BASE_REVISION_OPTION },
@@ -464,10 +446,6 @@ describe("parsePruneDebtArguments", () => {
   });
 
   it.each([
-    {
-      given: ["--base-revision", "origin/main"],
-      problem: { kind: "option-required", subcommand: "prune-debt", option: REPO_OPTION },
-    },
     {
       given: ["--repo", "/work/repo", "--forfeiture", "reported"],
       problem: {
@@ -554,18 +532,6 @@ describe("parseAuthoriseArguments", () => {
     );
   });
 
-  it("refuses a missing --repo", () => {
-    const parsed = parseAuthoriseArguments({ arguments: [] });
-
-    expect(parsed).toEqual(
-      invalid({
-        detail: argumentProblemText({
-          problem: { kind: "option-required", subcommand: "authorise", option: REPO_OPTION },
-        }),
-      }),
-    );
-  });
-
   it("refuses --root-check, the version 1 name, as an unknown option", () => {
     const parsed = parseAuthoriseArguments({
       arguments: ["--repo", "/work/repo", "--root-check", "src/a.ts:1 still holds today"],
@@ -595,20 +561,62 @@ describe("parseAuthoriseArguments", () => {
   });
 });
 
-describe("a version 1 command given no --repo", () => {
-  it.each([
-    { subcommand: "upgrade", parse: parseUpgradeArguments },
-    { subcommand: "split-records", parse: parseSplitRecordsArguments },
-  ] as const)("refuses $subcommand naming the version 1 settings file", ({ subcommand, parse }) => {
-    const parsed = parse({ arguments: [] });
+describe("a command given no --repo", () => {
+  it.each<{
+    readonly subcommand: string;
+    readonly parse: () => unknown;
+    readonly command: unknown;
+  }>([
+    {
+      subcommand: "check",
+      parse: () => parseCheckArguments({ arguments: [], reportOutputs: REPORT_OUTPUTS }),
+      command: {
+        repo: ".",
+        baseRevision: undefined,
+        target: undefined,
+        reportOutput: undefined,
+        forfeiture: undefined,
+      },
+    },
+    {
+      subcommand: "project",
+      parse: () => parseProjectArguments({ arguments: [] }),
+      command: { repo: "." },
+    },
+    {
+      subcommand: "explain",
+      parse: () => parseExplainArguments({ arguments: ["--name", "date-used-directly"] }),
+      command: { repo: ".", name: "date-used-directly", printed: "lines" },
+    },
+    {
+      subcommand: "record-debt",
+      parse: () => parseRecordDebtArguments({ arguments: ["--base-revision", "HEAD"] }),
+      command: { repo: ".", baseRevision: "HEAD", target: undefined, leave: [] },
+    },
+    {
+      subcommand: "prune-debt",
+      parse: () => parsePruneDebtArguments({ arguments: ["--base-revision", "origin/main"] }),
+      command: { repo: ".", baseRevision: "origin/main", target: undefined, forfeiture: undefined },
+    },
+    {
+      subcommand: "authorise",
+      parse: () => parseAuthoriseArguments({ arguments: [] }),
+      command: { repo: ".", values: new Map(), intent: "add" },
+    },
+    {
+      subcommand: "upgrade",
+      parse: () => parseUpgradeArguments({ arguments: [] }),
+      command: { repo: "." },
+    },
+    {
+      subcommand: "split-records",
+      parse: () => parseSplitRecordsArguments({ arguments: [] }),
+      command: { repo: "." },
+    },
+  ])("takes the current folder for $subcommand", ({ parse, command }) => {
+    const parsed = parse();
 
-    expect(parsed).toEqual(
-      invalid({
-        detail: argumentProblemText({
-          problem: { kind: "option-required", subcommand, option: VERSION_ONE_REPO_OPTION },
-        }),
-      }),
-    );
+    expect(parsed).toEqual({ outcome: "ok", value: command });
   });
 });
 

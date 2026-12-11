@@ -40,30 +40,41 @@ const commandWith = (request: {
 });
 
 describe("commandRunPathOf", () => {
-  it("is no repository when --repo is not given", () => {
-    expect(
-      commandRunPathOf({
-        command: commandWith({
-          arguments: [],
-          path: POSIX,
-          versionOne: "absent",
-          versionTwo: "absent",
-        }),
-      }),
-    ).toEqual({ kind: "no-repository" });
+  it("is the current folder when --repo is not given", () => {
+    const command = commandWith({
+      arguments: [],
+      path: POSIX,
+      versionOne: "absent",
+      versionTwo: "present",
+    });
+
+    const located = commandRunPathOf({ command });
+
+    expect(located).toEqual({
+      kind: "repository",
+      repoRoot: "/work",
+      chosen: { outcome: "ok", value: "version-2" },
+    });
   });
 
-  it("is no repository when --repo resolves to no absolute path", () => {
-    expect(
-      commandRunPathOf({
-        command: commandWith({
-          arguments: ["--repo", "src"],
-          path: UNRESOLVABLE,
-          versionOne: "absent",
-          versionTwo: "absent",
-        }),
-      }),
-    ).toEqual({ kind: "no-repository" });
+  it.each([
+    { name: "asks for help without --repo", words: ["--help"], path: POSIX },
+    {
+      name: "has --repo resolve to no absolute path",
+      words: ["--repo", "src"],
+      path: UNRESOLVABLE,
+    },
+  ])("is no repository when the command line $name", ({ words, path }) => {
+    const command = commandWith({
+      arguments: words,
+      path,
+      versionOne: "absent",
+      versionTwo: "absent",
+    });
+
+    const located = commandRunPathOf({ command });
+
+    expect(located).toEqual({ kind: "no-repository" });
   });
 
   it.each([
@@ -83,16 +94,16 @@ describe("commandRunPathOf", () => {
   ] as const)(
     "is the run path the folder holding $holding takes, for the resolved repository",
     ({ versionOne, versionTwo, chosen }) => {
-      expect(
-        commandRunPathOf({
-          command: commandWith({
-            arguments: ["--repo", "/repo"],
-            path: POSIX,
-            versionOne,
-            versionTwo,
-          }),
-        }),
-      ).toEqual({
+      const command = commandWith({
+        arguments: ["--repo", "/repo"],
+        path: POSIX,
+        versionOne,
+        versionTwo,
+      });
+
+      const located = commandRunPathOf({ command });
+
+      expect(located).toEqual({
         kind: "repository",
         repoRoot: "/repo",
         chosen: { outcome: "ok", value: chosen },
@@ -101,16 +112,16 @@ describe("commandRunPathOf", () => {
   );
 
   it("carries the settings-in-both-versions failure for a folder holding both", () => {
-    expect(
-      commandRunPathOf({
-        command: commandWith({
-          arguments: ["--repo", "/repo"],
-          path: POSIX,
-          versionOne: "present",
-          versionTwo: "present",
-        }),
-      }),
-    ).toEqual({
+    const command = commandWith({
+      arguments: ["--repo", "/repo"],
+      path: POSIX,
+      versionOne: "present",
+      versionTwo: "present",
+    });
+
+    const located = commandRunPathOf({ command });
+
+    expect(located).toEqual({
       kind: "repository",
       repoRoot: "/repo",
       chosen: {

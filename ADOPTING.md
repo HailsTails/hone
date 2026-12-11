@@ -17,7 +17,7 @@ It must be in the `engines.node` range that `npm view @hailstails/hone engines` 
 Hone is rooted where its `hone.config.json` sits, and `--repo` names that folder. In a pnpm, Nx or other workspace, root it in one of three ways:
 
 - **The whole repository:** follow this guide at the repository root.
-- **One package:** follow it inside that package. Install `@hailstails/hone` as a development dependency of the package (with pnpm, `pnpm --filter <package> add -D --save-exact @hailstails/hone@<version>`), write `hone.config.json` and `hone-records` in the package, and put the `hone:` scripts in the package's `package.json` with `--repo .`. Hone checks only the package's tracked files, takes its diff from the package, and holds record paths from the package. The toolchain may stay declared at the repository root, since Hone resolves it upward from where it is installed.
+- **One package:** follow it inside that package. Install `@hailstails/hone` as a development dependency of the package (with pnpm, `pnpm --filter <package> add -D --save-exact @hailstails/hone@<version>`), write `hone.config.json` and `hone-records` in the package, and put the `hone:` scripts in the package's `package.json`, where `--repo` defaults to the package's folder. Hone checks only the package's tracked files, takes its diff from the package, and holds record paths from the package. The toolchain may stay declared at the repository root, since Hone resolves it upward from where it is installed.
 - **Several packages:** root it in each package as above. Each package keeps its own settings and records and adopts at its own pace. How a root install added later treats those packages is in [step 4a](#4a-set-up-eslint-for-eslint-checks).
 
 Step 4a's ESLint projection is written in the folder Hone is rooted in. When that is a package:
@@ -108,8 +108,8 @@ Add the two commands to the root `package.json` scripts:
 
 ```json
 "scripts": {
-  "hone:check": "hone check --repo .",
-  "hone:project": "hone project --repo ."
+  "hone:check": "hone check",
+  "hone:project": "hone project"
 }
 ```
 
@@ -429,7 +429,7 @@ A repository with existing code usually has more findings than the change that a
    npm run --silent hone:record-debt -- --target origin/main --leave src/clock.ts --leave src/adapters
    ```
 
-   Add the script to the root `package.json` first: `"hone:record-debt": "hone record-debt --repo ."`. With pnpm the options follow the script name directly. A `target` key in `hone.config.json` stands in for `--target`.
+   Add the script to the root `package.json` first: `"hone:record-debt": "hone record-debt"`. With pnpm the options follow the script name directly. A `target` key in `hone.config.json` stands in for `--target`.
 
    It prints one line per finding and per native exception, saying what it recorded and, for each it did not, why and what to do instead. Files under a `--leave` path need their authorised locations from point 1 written now. Files this change created or changed need fixing.
 5. **Check against the same base.** `hone record-debt` has already written the projection for the records it wrote. If point 4 wrote authorised locations, by hand or with `hone authorise`, run `npm run --silent hone:project` first. Then run `npm run --silent hone:check -- --forfeiture this-run --target origin/main` (with pnpm, `pnpm run --silent hone:check --forfeiture this-run --target origin/main`). `--forfeiture this-run` makes this run assess forfeiture whatever `forfeiture` says, as the run that assesses it for your repository does: the pre-push hook with `"forfeiture": "elsewhere"` (step 5), or CI without it. A `forfeited` line names a file this change edits: go back to point 3 for it. A check against `HEAD` hides those lines, because nothing has changed since `HEAD`, and the hook or CI then fails where this run passed. What stays under `unrecorded` is what no record can hold; point 4's line for each says what to do.

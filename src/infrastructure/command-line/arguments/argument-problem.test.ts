@@ -48,7 +48,7 @@ describe("argumentProblemText", () => {
     },
     {
       problem: { kind: "option-required", subcommand: "check", option: REPO_OPTION },
-      text: "hone check needs --repo <dir>: the folder that holds hone.config.json, usually the repository root",
+      text: "hone check needs --repo <dir>: the folder that holds hone.config.json, usually the repository root; defaults to the current folder",
     },
   ] as const)("words $problem.kind for the person who typed the command", ({ problem, text }) => {
     const worded = argumentProblemText({ problem });

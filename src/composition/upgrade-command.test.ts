@@ -138,16 +138,17 @@ const createGitListing = (listed: ReturnType<GitPort["trackedPaths"]>): GitPort 
 });
 
 describe("the upgrade command", () => {
-  it("exits 2 with an arguments-invalid line, reading nothing, when --repo is not given", async () => {
-    const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
+  it("exits 2 with an arguments-invalid line, reading nothing, when --repo has no value", async () => {
+    const command = createCommandRequest({
+      arguments: ["--repo"],
+      git: createGitListing(GIT_FAILED),
+    });
     const upgrade = commandOf({ tool: UPGRADE, ports: { ...command, ...PORTS } });
+
     await upgrade(command);
+
     expect(vi.mocked(command.process.writeOut).mock.calls).toEqual([
-      [
-        {
-          text: "load failure: arguments-invalid hone upgrade needs --repo <dir>: the folder that holds disciplines.json, usually the repository root\n",
-        },
-      ],
+      [{ text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n" }],
     ]);
     expect(vi.mocked(command.process.exitWith).mock.calls).toEqual([[{ code: 2 }]]);
   });
