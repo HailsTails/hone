@@ -373,11 +373,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-config-file/check-editions.test.ts",
       "findings": 1
     },
