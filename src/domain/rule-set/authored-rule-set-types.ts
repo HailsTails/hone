@@ -30,6 +30,7 @@ export type PieceSettings = { readonly [key: string]: ReadonlyJsonValue };
 
 export type ImplementingCheck = { readonly symptom: string; readonly check: string };
 export type PieceModuleScope = "piece" | "shared" | "runner";
+export type CheckScope = "tests" | "unit-tests" | "production";
 
 export type AuthoredPieceDeclaration =
   | {
@@ -40,6 +41,7 @@ export type AuthoredPieceDeclaration =
       readonly settings: PieceSettings;
       readonly moduleScope?: PieceModuleScope;
       readonly conventions?: readonly ConventionKey[];
+      readonly scope?: CheckScope | undefined;
       readonly forms?: { readonly [form: string]: ImplementingCheck };
       readonly editions?: readonly string[] | undefined;
     }
