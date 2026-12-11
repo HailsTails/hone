@@ -10,6 +10,7 @@ import {
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
   answerCountedFindings,
+  answerFindingsCountedFor,
   answerFindings,
   type FindingAssessment,
 } from "../../domain/records/answering/answering.ts";
@@ -126,7 +127,13 @@ const selectForfeiture = (plan: VersionTwoPlan): SelectedForfeiture => {
     case "elsewhere":
       return { scope: { forfeiture: "elsewhere" }, answer: answerFindings };
     case "no-new-findings":
-      return { scope: assessment, answer: answerCountedFindings };
+      return {
+        scope: assessment,
+        answer:
+          assessment.counted === undefined
+            ? answerCountedFindings
+            : answerFindingsCountedFor({ counted: assessment.counted }),
+      };
   }
 };
 

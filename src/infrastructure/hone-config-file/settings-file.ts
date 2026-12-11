@@ -10,7 +10,11 @@ import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
 import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
-import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
+import {
+  type ForfeitureAssessment,
+  OVERRIDE_FORFEITURES,
+  type OverrideForfeiture,
+} from "../../domain/settings/assessment.ts";
 import type { CheckEditions } from "../../domain/settings/clause-settings/check-editions.ts";
 import type { ConventionsReading } from "../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../domain/settings/eslint-config-lookup.ts";
@@ -127,6 +131,9 @@ const settingsFileWireSchema = z.strictObject({
     .pipe(z.array(z.tuple([listedAddressSchema, z.record(z.string(), z.json())])))
     .default([]),
   forfeiture: forfeitureAssessmentSchema.default(DEFAULT_FORFEITURE),
+  forfeitureOverrides: z
+    .partialRecord(z.enum(OVERRIDE_FORFEITURES), z.array(listedAddressSchema))
+    .default({}),
   reportOutput: versionTwoReportOutputSchema.default(DEFAULT_REPORT_OUTPUT),
   checkEditions: checkEditionsSchema.default(DEFAULT_CHECK_EDITIONS),
   eslintConfigLookup: eslintConfigLookupSchema.optional(),
@@ -188,6 +195,12 @@ const mapWireToSettingsFile = (request: {
   checks: request.wire.checks.map(([address, state]) => ({ address, state })),
   checkSettings: request.wire.checkSettings.map(([address, values]) => ({ address, values })),
   forfeiture: request.wire.forfeiture,
+  forfeitureOverrides: OVERRIDE_FORFEITURES.flatMap((forfeiture) =>
+    (request.wire.forfeitureOverrides[forfeiture] ?? []).map((address) => ({
+      address,
+      forfeiture,
+    })),
+  ),
   reportOutput: request.wire.reportOutput,
   checkEditions: request.wire.checkEditions,
   eslintConfigLookup: eslintConfigLookupOf({ declared: request.wire.eslintConfigLookup }),
@@ -207,6 +220,7 @@ export type SettingsWire = {
   readonly exclude?: readonly string[];
   readonly eslintConfigRoots?: readonly string[];
   readonly forfeiture?: ForfeitureAssessment;
+  readonly forfeitureOverrides?: Readonly<Partial<Record<OverrideForfeiture, readonly string[]>>>;
   readonly reportOutput?: VersionTwoReportOutput;
   readonly checkEditions?: CheckEditions;
   readonly eslintConfigLookup?: EslintConfigLookup;
@@ -245,6 +259,19 @@ const withheldWhenDefault = <Value>(request: {
 }): { readonly given?: Value } =>
   request.value === request.standard ? {} : { given: request.value };
 
+const forfeitureOverridesWireOf = (request: {
+  readonly forfeitureOverrides: VersionTwoSettingsFile["forfeitureOverrides"];
+}): NonNullable<SettingsWire["forfeitureOverrides"]> =>
+  Object.fromEntries(
+    OVERRIDE_FORFEITURES.flatMap((forfeiture) => {
+      const addresses = request.forfeitureOverrides
+        .filter((given) => given.forfeiture === forfeiture)
+        .map((given) => listedAddressText({ address: given.address }))
+        .toSorted();
+      return addresses.length === 0 ? [] : [[forfeiture, addresses]];
+    }),
+  );
+
 const mapDefaultsToSettingsWire = (request: {
   readonly settings: VersionTwoSettingsFile;
 }): Omit<SettingsWire, "version" | "ruleSets" | "checks"> => {
@@ -281,6 +308,9 @@ const mapDefaultsToSettingsWire = (request: {
       ? {}
       : { eslintConfigRoots: settings.eslintConfigRoots }),
     ...(forfeiture === undefined ? {} : { forfeiture }),
+    ...(settings.forfeitureOverrides.length === 0
+      ? {}
+      : { forfeitureOverrides: forfeitureOverridesWireOf(settings) }),
     ...(reportOutput === undefined ? {} : { reportOutput }),
     ...(checkEditions === undefined ? {} : { checkEditions }),
     ...(settings.eslintConfigLookup.lookup === "declared"

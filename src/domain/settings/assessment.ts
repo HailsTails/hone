@@ -7,6 +7,10 @@ export const FORFEITURE_ASSESSMENTS = [
   "no-new-findings",
 ] as const;
 
+export const OVERRIDE_FORFEITURES = ["this-run", "no-new-findings"] as const;
+
+export type OverrideForfeiture = (typeof OVERRIDE_FORFEITURES)[number];
+
 export type UnpinnedForfeitureAssessment = (typeof UNPINNED_FORFEITURE_ASSESSMENTS)[number];
 export type ForfeitureAssessment = (typeof FORFEITURE_ASSESSMENTS)[number];
 

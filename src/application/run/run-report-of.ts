@@ -122,7 +122,10 @@ const createRunAssessments = (
   ...createNestedProjectionAssessments(request.runs),
 ];
 
-type ReportStatus = Pick<RunReport, "not-adopted" | "not-run" | "editions" | "projection-problems">;
+type ReportStatus = Pick<
+  RunReport,
+  "not-adopted" | "not-run" | "editions" | "forfeitures" | "projection-problems"
+>;
 
 const createRunReport = (
   request: ReportInputs & {
@@ -245,6 +248,9 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
         edition: binding.edition,
         latest: editions.latest,
       })),
+    forfeitures: selection.selected.flatMap(({ check, forfeiture }) =>
+      forfeiture === undefined ? [] : [{ check, forfeiture }],
+    ),
     "projection-problems": engineProblemsOf({ runs }),
   };
   const findings = runs.flatMap(({ hits, mechanism }) =>

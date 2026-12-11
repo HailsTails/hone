@@ -35,6 +35,19 @@ Without a base, from `--base-revision`, `--target` or the `target` key, Hone can
 
 `--forfeiture no-new-findings`, or `"forfeiture": "no-new-findings"`, keeps debt on touched files instead of forfeiting it, but fails a change that raises a check's findings, summed across the files it touched, both paths of a move or delete included, above the `findings` counts its debt records hold there at the landing commit. It needs the commit the change lands on: `--target origin/main`, or the `target` key, gives its branch point; a `--base-revision` must be that commit's full SHA in the branch's history; any other base is refused. A debt record on a touched file with no `findings` count fails as `base-count-missing`. On an untouched file, a count that differs from the landing count passes only when it equals the findings the run answers with that record, and fails as `head-record-changed` otherwise. So a change that tightens a check's setting, removes an `exclude` entry or upgrades Hone records the growth it causes in files it does not touch by running `hone record-debt`, and the next change to those files is not charged for it.
 
+`forfeiture` is the repository's default. `forfeitureOverrides` sets the mode of single checks, grouped by mode, so a team can hold hard debt to its count while cheap debt is paid on touch:
+
+```json
+{
+  "forfeiture": "this-run",
+  "forfeitureOverrides": {
+    "no-new-findings": ["long-function#function-length"]
+  }
+}
+```
+
+A check with no entry follows `forfeiture`, or `--forfeiture` when it is given. A run where any check uses `no-new-findings` needs the landing commit, as above; the other checks' debt is forfeited on a touched file as under `this-run`, and only the checks held to their count are compared with the landing commit. A whole-symptom debt record is held to its count only when every running check of its symptom is. Under `elsewhere` the overrides wait for the run that assesses forfeiture. A check named under two modes, or one not listed to run, is refused as a settings error. The report lists each overridden check's mode under `forfeitures`.
+
 Each inline exception a debt record holds counts as one of its findings. One that reaches only its own lines, such as `@ts-expect-error`, `@ts-ignore`, `eslint-disable-next-line`, `eslint-disable-line` or, under ESLint, an `eslint-disable` closed by `eslint-enable`, leaves the rest of its file measured. One that reaches the end of the file, such as `@ts-nocheck` or an unclosed `eslint-disable`, fails a touched file as suppressed coverage: replace it with line-scoped ones, then run `hone record-debt` to write the count if the landing commit held it too, or in a change that also fixes what it hid if not.
 
 `hone project` writes the native configuration each engine that runs a listed check through one needs. The walker is standalone and needs none.
@@ -131,6 +144,7 @@ At the repository root. It lists the checks the repository runs and the engine t
 - `eslintProjectionKind`, optional, is `"mjs"` (the default) or `"ts"` and says which projection `hone project` writes at each config root: `hone.eslint.mjs` with its `hone.eslint.d.mts`, or one typed `hone.eslint.ts` for an `eslint.config.ts` to import as `./hone.eslint.js`, with the root's `hone.eslint.checks.mjs` and its declaration, or `hone.eslint.checks.ts`, beside them; see [ADOPTING.md](ADOPTING.md).
 - `eslintConfigRoots`, optional, lists repository folders that get their own projection slice under either lookup although they track no `eslint.config.*`, such as a package whose config a tool generates and ignores; see [Package slices](#package-slices). Globs are refused. Each entry must be a folder git tracks files under outside every `exclude` path, spelled exactly as git spells it; any other entry stops the run before anything is checked or written.
 - `forfeiture`, optional, is `"this-run"` (the default), `"elsewhere"` or `"no-new-findings"`, and says which run assesses whether debt is forfeited, or that debt is held to its count instead; `--forfeiture` overrides it for one run; see [Commands](#commands).
+- `forfeitureOverrides`, optional, maps `"this-run"` or `"no-new-findings"` to the checks that use that mode instead of `forfeiture`; each check must be listed to run and named under one mode only; see [Commands](#commands).
 - `target`, optional, names the branch changes land on, such as `"origin/main"`. `check`, `prune-debt` and `record-debt` then measure from its branch point with `HEAD`; `--target` or `--base-revision` overrides it for one run; see [Commands](#commands).
 - `reportOutput`, optional, is `"full"` (the default), `"actionable"`, `"counts"` or `"verdict-only"`: the repository's default for how much of the report the check prints. `--report-output` overrides it for one run; see [Commands](#commands).
 - `checkEditions`, optional, is `"pinned"` (the default) or `"latest"`. A check that has been tightened has more than one edition, listed on its check page. `"pinned"` runs each check's default edition, which changes only in a major release; `"latest"` runs the newest edition the installed Hone has for every listed check, so a minor release can add findings. `"edition"` in a check's `checkSettings` holds that one check to the edition it names over either. The report lists the edition each such check ran under `editions`.

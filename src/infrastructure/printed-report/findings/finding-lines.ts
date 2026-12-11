@@ -26,7 +26,7 @@ import type {
   AnsweredFinding,
   HeldException,
 } from "../../../domain/records/answering/answering.ts";
-import type { CheckEdition } from "../../../domain/report/run-report.ts";
+import type { CheckEdition, CheckForfeiture } from "../../../domain/report/run-report.ts";
 import type { Result } from "../../../domain/result.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
@@ -148,6 +148,9 @@ export const answeredLine = (request: {
 
 export const editionLine = (request: { readonly reading: CheckEdition }): string =>
   `${qualifiedCheckAddressOf(request.reading)} ${request.reading.engine.name} edition ${request.reading.edition} of ${request.reading.latest}`;
+
+export const forfeitureLine = (request: { readonly reading: CheckForfeiture }): string =>
+  `${qualifiedCheckAddressOf(request.reading)} forfeiture ${request.reading.forfeiture}`;
 
 export const checkLine = (request: { readonly check: Check }): string =>
   qualifiedCheckAddressOf(request);

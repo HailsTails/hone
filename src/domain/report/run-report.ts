@@ -25,6 +25,7 @@ import type {
   MisnamedRuleId,
   ProjectionInclusion,
 } from "../runner/checks-run-report.ts";
+import type { OverrideForfeiture } from "../settings/assessment.ts";
 import type { SettingsNote } from "../settings/settings-note.ts";
 
 export type CheckEdition = {
@@ -32,6 +33,11 @@ export type CheckEdition = {
   readonly engine: Engine;
   readonly edition: Edition;
   readonly latest: Edition;
+};
+
+export type CheckForfeiture = {
+  readonly check: Check;
+  readonly forfeiture: OverrideForfeiture;
 };
 
 export type EngineNotRun =
@@ -114,6 +120,7 @@ export type RunReportSections = {
   readonly "not-adopted": readonly Check[];
   readonly "not-run": readonly Check[];
   readonly editions: readonly CheckEdition[];
+  readonly forfeitures: readonly CheckForfeiture[];
   readonly findings: readonly CheckFinding[];
   readonly answered: readonly AnsweredFinding[];
   readonly held: readonly HeldException[];

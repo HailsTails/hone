@@ -16,9 +16,11 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
   answerCountedFindings,
+  answerFindingsCountedFor,
   answerFindings,
   type FindingAssessment,
 } from "../../domain/records/answering/answering.ts";
+import type { CountedChecks } from "../../domain/records/answering/counted-checks.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type {
   Debt,
@@ -500,6 +502,7 @@ const EMPTY_REPORT: RunReport = {
   "not-adopted": [],
   "not-run": [],
   editions: [],
+  forfeitures: [],
   findings: [],
   answered: [],
   held: [],
@@ -1659,6 +1662,95 @@ it("leaves out of the totals a finding answered by a landing location", () => {
     checkTotals: [],
     debtComparison: { issues: [] },
   });
+});
+
+it("lists each check whose forfeiture overrides the repository's", () => {
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const request: RunReportRequest = {
+    ...REQUEST,
+    selection: {
+      ...createSelectsCast(firstEdition.value),
+      selected: [{ ...createCastSelection(firstEdition.value), forfeiture: "no-new-findings" }],
+    },
+  };
+
+  const report = namedRunReportOf(request);
+
+  expect(report).toMatchObject({
+    forfeitures: [{ check: CAST_CHECK, forfeiture: "no-new-findings" }],
+  });
+});
+
+const PAYING_CAST: CountedChecks = {
+  checks: new Set(["deep-nesting#nesting-depth"]),
+  symptoms: new Set(["deep-nesting"]),
+};
+
+const COUNTED_CAST: CountedChecks = {
+  checks: new Set(["claimed-type#cast-expressions"]),
+  symptoms: new Set(["claimed-type"]),
+};
+
+const DEBT_IN_A = debtAt({ file: FILE_A, index: 0 });
+
+it.each([
+  {
+    holding: "pays on touch",
+    counted: PAYING_CAST,
+    forfeited: [DEBT_IN_A],
+    findings: [CAST_FINDING],
+  },
+  { holding: "is held to its count", counted: COUNTED_CAST, forfeited: [], findings: [] },
+])(
+  "forfeits a touched file's debt only when its check $holding",
+  ({ counted, forfeited, findings }) => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const countedCastInA = createCountedCastInA(firstEdition.value);
+    const request: RunReportRequest = {
+      ...countedCastInA,
+      answer: answerFindingsCountedFor({ counted }),
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([FILE_A]),
+        landingRevision: landingCommit.value,
+      },
+      records: {
+        ...NO_RECORDS,
+        records: [DEBT_IN_A],
+        base: { measured: "yes", placements: [DEBT_IN_A] },
+      },
+    };
+
+    const report = namedRunReportOf(request);
+
+    expect(report).toMatchObject({ judged: "counted-debt", forfeited, findings });
+  },
+);
+
+it("leaves a check that pays on touch out of the count comparison", () => {
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const countedCastInA = createCountedCastInA(firstEdition.value);
+  const request: RunReportRequest = {
+    ...countedCastInA,
+    answer: answerFindingsCountedFor({ counted: PAYING_CAST }),
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([FILE_A]),
+      landingRevision: landingCommit.value,
+    },
+    records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
+  };
+
+  const report = namedRunReportOf(request);
+
+  expect(report).toMatchObject({ checkTotals: [], debtComparison: { issues: [] } });
 });
 
 it("refuses unmeasured files in the engine's verified scope and stale projection", () => {

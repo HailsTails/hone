@@ -15,7 +15,7 @@ export const checkChoiceRefusalSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("duplicate-check"),
-    key: z.enum(["checks", "checkSettings"]),
+    key: z.enum(["checks", "checkSettings", "forfeitureOverrides"]),
     address: z.string(),
     prefixedAddress: z.string(),
   }),
@@ -26,6 +26,11 @@ export const checkChoiceRefusalSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("check-settings-refused"),
+    address: z.string(),
+    listing: z.enum(["unlisted", "not-run", "not-adopted"]),
+  }),
+  z.strictObject({
+    kind: z.literal("forfeiture-override-refused"),
     address: z.string(),
     listing: z.enum(["unlisted", "not-run", "not-adopted"]),
   }),

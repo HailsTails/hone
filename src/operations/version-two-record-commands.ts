@@ -126,6 +126,7 @@ export const runVersionTwoRecordDebt = async (
   const planned = createPlannedAssessment({
     assessment: inputs.value.request.kind === "none" ? UNASSESSED : configured.assessment,
     baseRequest: inputs.value.request,
+    checks: inputs.value.settings.selection.selected,
   });
   if (planned.outcome === "failed") return planned;
   const run = await runOverCurrentProjection({
@@ -178,6 +179,7 @@ export const runVersionTwoPruneDebt = async (
   const planned = createPlannedAssessment({
     assessment: assessmentInEffect({ requested: request, configured: configured.assessment }),
     baseRequest: inputs.value.request,
+    checks: inputs.value.settings.selection.selected,
   });
   if (planned.outcome === "failed") return planned;
   const run = await runOverCurrentProjection({

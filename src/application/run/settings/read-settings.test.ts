@@ -206,6 +206,7 @@ const SETTINGS_FILE: VersionTwoSettingsFile = {
   ],
   checkSettings: [{ address: LOOPS_ADDRESS, values: { edition: "2" } }],
   forfeiture: "elsewhere",
+  forfeitureOverrides: [],
   reportOutput: "full",
   checkEditions: "pinned",
   eslintConfigLookup: { lookup: "detected" },
