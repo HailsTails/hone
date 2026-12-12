@@ -8,7 +8,6 @@ import type {
   FileReadResult,
   FileTextPort,
 } from "../../../application/ports/file-system/file-text-port.ts";
-import type { VersionOneTeamClause } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -147,16 +146,6 @@ const SCRATCH_CLAUSE_ADDRESS = {
   ruleSet: { name: ruleSetNameOf("acme") },
   discipline: disciplineIdOf("ACME-1"),
   clause: clauseIdOf("scratch-files"),
-};
-
-const UNNAMED_CLAUSE: VersionOneTeamClause = {
-  clause: { ...SCRATCH_CLAUSE_ADDRESS, clause: clauseIdOf("draft-files") },
-  naming: { naming: "unnamed" },
-  summary: "no draft file is committed",
-  anchor: { kind: "file" },
-  exceptions: "allowed",
-  cases: { flag: [], allow: [] },
-  pieces: [],
 };
 
 const SCRATCH = {
