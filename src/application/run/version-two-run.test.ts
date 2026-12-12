@@ -37,7 +37,7 @@ import {
   measureEngines,
   settledCatalogueOf,
   createVersionTwoInputs,
-  inputsUnderForfeiture,
+  mapInputsToForfeiture,
   type VersionTwoPlan,
   type VersionTwoStages,
   runVersionTwo,
@@ -1461,7 +1461,7 @@ describe("measureEngines", () => {
   });
 });
 
-describe("inputsUnderForfeiture", () => {
+describe("mapInputsToForfeiture", () => {
   it.each<{
     readonly kept: string;
     readonly requested: AssessmentRequest["forfeiture"];
@@ -1496,7 +1496,7 @@ describe("inputsUnderForfeiture", () => {
       const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
       assert(inputs.outcome === "ok", "inputs are available");
 
-      const under = inputsUnderForfeiture({
+      const under = mapInputsToForfeiture({
         inputs: inputs.value,
         requested: { forfeiture: requested },
       });

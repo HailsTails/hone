@@ -38,7 +38,7 @@ import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
-import { type AssessmentRequest, checksUnderForfeiture } from "../../domain/settings/assessment.ts";
+import { type AssessmentRequest, mapChecksToForfeiture } from "../../domain/settings/assessment.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -150,7 +150,7 @@ type ReadStageInputs = {
 type Inputs = Omit<EngineStageRequest, "tree" | "readChangedFiles" | keyof ReadStageInputs> &
   ReadStageInputs & { readonly content: RunContent };
 
-export const inputsUnderForfeiture = (request: {
+export const mapInputsToForfeiture = (request: {
   readonly inputs: Inputs;
   readonly requested: AssessmentRequest;
 }): Inputs => {
@@ -161,7 +161,7 @@ export const inputsUnderForfeiture = (request: {
       ...settings,
       selection: {
         ...settings.selection,
-        selected: checksUnderForfeiture({
+        selected: mapChecksToForfeiture({
           requested: request.requested,
           checks: settings.selection.selected,
         }),
