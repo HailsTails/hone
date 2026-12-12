@@ -9,7 +9,6 @@ import type {
   Case,
   CatalogueContent,
   Principle,
-  RecordKind,
   Symptom,
   AuthorisedLocationKind,
   UnboundRecordKind,

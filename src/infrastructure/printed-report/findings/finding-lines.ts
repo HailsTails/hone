@@ -20,7 +20,6 @@ import {
   type Check,
   type CorrectUse,
   mapPointsToNames,
-  type SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   AnsweredFinding,
@@ -38,8 +37,6 @@ import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
 import { scriptOptionAdviceOf } from "../records/script-option-advice.ts";
 import { mapSymptomToPage } from "../symptoms/symptom-lines.ts";
-
-type CatalogueRequest = { readonly catalogue: SymptomCatalogue };
 
 const mapFindingToSpecificsText = (request: { readonly finding: CheckFinding }): string =>
   mapSpecificsToReported({ specifics: request.finding.specifics ?? {} })
