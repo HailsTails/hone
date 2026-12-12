@@ -93,6 +93,8 @@ const REBINDING: Symptom = {
   correctUses: [],
 };
 
+const SETTINGS_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
+
 const LOOP_KEYWORD_LOOPS = {
   name: "loops",
   symptom: LOOP_KEYWORD,
@@ -120,12 +122,89 @@ const REBINDING_TEST_BODY = {
   findingSpecifics: [],
 } satisfies Omit<Check, "clause">;
 
+const createCatalogues = (addresses: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+  readonly layering: ClauseAddress;
+}): readonly RuleSetCatalogue[] => {
+  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: addresses.loops };
+
+  const settingsCatalogue: SymptomCatalogue = {
+    principles: [NO_HIDDEN_EFFECTS],
+    rules: [],
+    cases: [],
+    recipes: [],
+    recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
+    symptoms: [LOOP_KEYWORD, REBINDING],
+    clauses: [
+      { clause: addresses.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
+      {
+        clause: addresses.testBody,
+        sight: {
+          kind: "symptom-by-form",
+          forms: [
+            { form: "a-for-loop", symptom: LOOP_KEYWORD },
+            { form: "a-let", symptom: REBINDING },
+          ],
+        },
+      },
+      { clause: addresses.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
+    ],
+    checks: [
+      loopKeywordLoops,
+      { ...LOOP_KEYWORD_TEST_BODY, clause: addresses.testBody },
+      { ...REBINDING_TEST_BODY, clause: addresses.testBody },
+    ],
+    namedBans: [],
+  };
+
+  return [
+    { ruleSet: TOOL_RULE_SET, catalogue: { ...settingsCatalogue, checks: [loopKeywordLoops] } },
+  ];
+};
+
 const SRC_A = repoPathOf("src/a.ts");
 
 const REPO = "/repo";
 
+const createCarveOut = (addresses: { readonly loops: ClauseAddress }): FileCarveOutRecord => ({
+  kind: "file-carve-out",
+  clause: addresses.loops,
+  mechanism: AUDIT,
+  file: SRC_A,
+  reason: "legacy loop",
+});
+
 const ORIGINAL_CONFIG =
   'import disciplines from "./disciplines.eslint.mjs";\nexport default [...disciplines];\n';
+
+const createReading = (request: { readonly carveOut: FileCarveOutRecord }): VersionOneReading => {
+  const selection: ConsumerSelectionFile = {
+    version: 1,
+    ruleSets: [],
+    clauses: [[request.carveOut.clause, { state: "run", mechanism: AUDIT }]],
+    exclude: [],
+    eslintConfigRoots: [],
+    fileExceptionWhyChains: "required",
+    reportOutput: "full",
+    assessment: { forfeiture: "this-run" },
+    clauseSettings: [],
+    checkEditions: "pinned",
+  };
+
+  const carveOutHead: HeadRecord = {
+    kind: "file-carve-out",
+    record: request.carveOut,
+    entry: {
+      kind: "file-carve-out",
+      clause: "CD-15#loops",
+      file: "src/a.ts",
+      reason: "legacy loop",
+    },
+  };
+
+  return { selection, heads: [carveOutHead] };
+};
 
 const ROOT_PROJECTION: VersionOneProjection = {
   projection: repoPathOf("disciplines.eslint.mjs"),
@@ -422,6 +501,22 @@ const WRITTEN_FILES = [
 
 const CONFIG_READ = { outcome: "ok", value: ORIGINAL_CONFIG } as const;
 
+const createAnswered = (request: {
+  readonly carveOut: FileCarveOutRecord;
+}): Awaited<ReturnType<RecordAnswerOracle["answer"]>> => ({
+  outcome: "ok",
+  value: [
+    {
+      kind: "file-carve-out",
+      record: request.carveOut,
+      answer: {
+        credit: "findings",
+        checks: [{ ...LOOP_KEYWORD_LOOPS, clause: request.carveOut.clause }],
+      },
+    },
+  ],
+});
+
 const VERSION_ONE_PASSING = {
   outcome: "ok",
   value: {
@@ -448,11 +543,38 @@ const AFTER_RUN = { outcome: "ok", value: { report: EMPTY_AFTER, failing: [] } }
 
 const NOTHING_CHANGED = { write: [], remove: [] };
 
+const createPrunedDebt = (addresses: { readonly loops: ClauseAddress }): PrunableDebt => {
+  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: addresses.loops };
+
+  return {
+    place: { file: repoPathOf("hone-records/debt/loop-keyword.json"), index: 0 },
+    debt: {
+      kind: "debt",
+      symptom: LOOP_KEYWORD,
+      reach: { reaches: "one-check", check: loopKeywordLoops },
+      file: repoPathOf("src/gone.ts"),
+      holding: { held: "stated" },
+    },
+    reason: "file-gone",
+  };
+};
+
 const ROOT_PROJECTION_FILES: Awaited<ReturnType<ProjectionFilesOf>> = {
   outcome: "ok",
   value: {
     entries: [{ ...ROOT_PROJECTION_FILE, kind: "write" }],
     projections: [ROOT_PROJECTION_FILE],
+  },
+};
+
+const OBSOLETE_PROJECTION_FILES: Awaited<ReturnType<ProjectionFilesOf>> = {
+  outcome: "ok",
+  value: {
+    projections: [ROOT_PROJECTION_FILE],
+    entries: [
+      { ...ROOT_PROJECTION_FILE, kind: "write" },
+      { kind: "remove", file: repoPathOf("hone.eslint.ts") },
+    ],
   },
 };
 
@@ -464,8 +586,9 @@ const SLICE_REMOVED: VersionOneProjectionsReading = {
 
 const createVersionOneRepository = (request: {
   readonly repoRoot: AbsolutePath;
-  readonly reading: VersionOneReading;
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly carveOut: FileCarveOutRecord;
+  readonly testBody: ClauseAddress;
+  readonly layering: ClauseAddress;
 }): Pick<
   UpgradeProofRequest,
   | "reading"
@@ -480,14 +603,14 @@ const createVersionOneRepository = (request: {
   | "recordCommands"
   | "mapVersionOneImports"
 > => ({
-  reading: request.reading,
+  reading: createReading(request),
   versionOneFiles: {
     recordsFiles: [repoPathOf("discipline-exceptions/cd-15.json")],
     recordsFolders: [],
     recordsRoot: { kind: "folder", folder: repoPathOf("discipline-exceptions") },
     settings: repoPathOf("disciplines.json"),
   },
-  catalogues: request.catalogues,
+  catalogues: createCatalogues({ ...request, loops: request.carveOut.clause }),
   repoRoot: request.repoRoot,
   trackedPaths: [],
   mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),
@@ -518,6 +641,11 @@ const createVersionOneRepository = (request: {
     }),
   },
 });
+
+const CONFIG_ABSENT = {
+  kind: "run-failed",
+  failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+} as const;
 
 const NOTHING_PATCHED: EffectsApplied = { outcome: "all-applied", settled: [] };
 
@@ -610,157 +738,6 @@ const createVersionOneRemoved = (paths: {
   ],
 });
 
-const SETTINGS_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
-
-const createSettingsCatalogue = (request: {
-  readonly loops: ClauseAddress;
-  readonly testBody: ClauseAddress;
-  readonly layering: ClauseAddress;
-}) => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: request.loops };
-  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: request.testBody };
-  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: request.testBody };
-
-  const settingsCatalogue: SymptomCatalogue = {
-    principles: [NO_HIDDEN_EFFECTS],
-    rules: [],
-    cases: [],
-    recipes: [],
-    recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-    symptoms: [LOOP_KEYWORD, REBINDING],
-    clauses: [
-      { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-      {
-        clause: request.testBody,
-        sight: {
-          kind: "symptom-by-form",
-          forms: [
-            { form: "a-for-loop", symptom: LOOP_KEYWORD },
-            { form: "a-let", symptom: REBINDING },
-          ],
-        },
-      },
-      { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-    ],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
-    namedBans: [],
-  };
-
-  const catalogues: readonly RuleSetCatalogue[] = [
-    { ruleSet: TOOL_RULE_SET, catalogue: { ...settingsCatalogue, checks: [loopKeywordLoops] } },
-  ];
-
-  return { loopKeywordLoops, catalogues };
-};
-
-const createReadingFixtures = (request: {
-  readonly loops: ClauseAddress;
-  readonly testBody: ClauseAddress;
-  readonly layering: ClauseAddress;
-}) => {
-  const settings = createSettingsCatalogue(request);
-
-  const selection: ConsumerSelectionFile = {
-    version: 1,
-    ruleSets: [],
-    clauses: [[request.loops, { state: "run", mechanism: AUDIT }]],
-    exclude: [],
-    eslintConfigRoots: [],
-    fileExceptionWhyChains: "required",
-    reportOutput: "full",
-    assessment: { forfeiture: "this-run" },
-    clauseSettings: [],
-    checkEditions: "pinned",
-  };
-
-  const carveOut: FileCarveOutRecord = {
-    kind: "file-carve-out",
-    clause: request.loops,
-    mechanism: AUDIT,
-    file: SRC_A,
-    reason: "legacy loop",
-  };
-
-  const carveOutHead: HeadRecord = {
-    kind: "file-carve-out",
-    record: carveOut,
-    entry: {
-      kind: "file-carve-out",
-      clause: "CD-15#loops",
-      file: "src/a.ts",
-      reason: "legacy loop",
-    },
-  };
-
-  const reading: VersionOneReading = { selection: selection, heads: [carveOutHead] };
-
-  const versionOneContent = { reading: reading, catalogues: settings.catalogues };
-
-  const debtLine = {
-    recordKind: "file-carve-out",
-    clause: request.loops,
-    file: repoPathOf("src/a.ts"),
-    newKind: "debt",
-    check: settings.loopKeywordLoops,
-    holding: "stated",
-  } as const;
-
-  return { ...settings, selection, carveOut, reading, versionOneContent, debtLine };
-};
-
-const createSettingsFixtures = (request: {
-  readonly loops: ClauseAddress;
-  readonly testBody: ClauseAddress;
-  readonly layering: ClauseAddress;
-}) => {
-  const settings = createReadingFixtures(request);
-
-  const answered: Awaited<ReturnType<RecordAnswerOracle["answer"]>> = {
-    outcome: "ok",
-    value: [
-      {
-        kind: "file-carve-out",
-        record: settings.carveOut,
-        answer: { credit: "findings", checks: [settings.loopKeywordLoops] },
-      },
-    ],
-  };
-
-  const prunedDebt: PrunableDebt = {
-    place: { file: repoPathOf("hone-records/debt/loop-keyword.json"), index: 0 },
-    debt: {
-      kind: "debt",
-      symptom: LOOP_KEYWORD,
-      reach: { reaches: "one-check", check: settings.loopKeywordLoops },
-      file: repoPathOf("src/gone.ts"),
-      holding: { held: "stated" },
-    },
-    reason: "file-gone",
-  };
-
-  const prunedDebts = { removed: [prunedDebt], recounted: [], unraised: [] };
-
-  const carriedOver = {
-    written: WRITTEN_FILES,
-    replaced: ["eslint.config.mjs"],
-    removed: {
-      files: [CARVE_OUT_FILE, VERSION_ONE_PROJECTION, VERSION_ONE_SETTINGS],
-      folders: [VERSION_ONE_RECORDS_FOLDER],
-    },
-    records: [settings.debtLine],
-    commandsDone: {
-      removedCarried: [],
-      recordedDebt: [],
-      prunedDebt: [],
-      prunedRecords: [],
-      recountedDebt: [],
-      projected: [],
-    },
-  };
-
-  return { ...settings, answered, prunedDebt, prunedDebts, carriedOver };
-};
-
 const createConfigText = (): UpgradeProofRequest["queries"]["fileText"] => ({
   read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
   exists: vi.fn<FileTextPort["exists"]>(),
@@ -783,17 +760,6 @@ const createApplyingEach = (
     .mockReturnValueOnce(createAllWritten(paths))
     .mockReturnValueOnce(createVersionOneRemoved(paths));
 
-const OBSOLETE_PROJECTION_FILES: Awaited<ReturnType<ProjectionFilesOf>> = {
-  outcome: "ok",
-  value: {
-    projections: [ROOT_PROJECTION_FILE],
-    entries: [
-      { ...ROOT_PROJECTION_FILE, kind: "write" },
-      { kind: "remove", file: repoPathOf("hone.eslint.ts") },
-    ],
-  },
-};
-
 const REFUSAL_PATHS = [REPO, VERSION_ONE_PROJECTION, CREATED_SLICE] as const;
 
 const REFUSED_BEFORE_WRITING = {
@@ -812,120 +778,83 @@ const REFUSED_BEFORE_WRITING = {
   applied: [[PATCHING_NOTHING]],
 };
 
-const FOUND_LOOP = {
-  anchor: { line: 3, column: 1 },
-  snippet: "loop at the anchor",
-  mechanism: AUDIT,
-} as const;
-
-const proveRefusingBeforeWriting = async (request: {
-  readonly repository: Parameters<typeof createVersionOneRepository>[0];
-  readonly answered: Awaited<ReturnType<RecordAnswerOracle["answer"]>>;
-  readonly before: Awaited<ReturnType<ProofRuns["versionOne"]>>;
-  readonly versionOneProjection: AbsolutePath;
-  readonly createdSlice: AbsolutePath;
-}) => {
-  const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
-  const versionOne = vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(request.before);
-  const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
-  const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
-  const answer = vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(request.answered);
-  const versionOneProjectionsOf = vi.fn<VersionOneProjectionsOf>().mockResolvedValue({
-    ...FOUND_PROJECTIONS,
-    written: [
-      { kind: "file-replaced", path: request.versionOneProjection, original: "drifted" },
-      { kind: "file-created", path: request.createdSlice },
-    ],
-  });
-  const proven = await upgradeProof({
-    ...createVersionOneRepository(request.repository),
-    queries: {
-      fileText: { read: vi.fn<FileTextPort["read"]>(), exists: vi.fn<FileTextPort["exists"]>() },
-      entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
-      path: recordsFolderPath(),
+const createCarriedOver = (addresses: { readonly loops: ClauseAddress }) => ({
+  written: WRITTEN_FILES,
+  replaced: ["eslint.config.mjs"],
+  removed: {
+    files: [CARVE_OUT_FILE, VERSION_ONE_PROJECTION, VERSION_ONE_SETTINGS],
+    folders: [VERSION_ONE_RECORDS_FOLDER],
+  },
+  records: [
+    {
+      recordKind: "file-carve-out",
+      clause: addresses.loops,
+      file: repoPathOf("src/a.ts"),
+      newKind: "debt",
+      check: { ...LOOP_KEYWORD_LOOPS, clause: addresses.loops },
+      holding: "stated",
     },
-    effects: { apply, undo },
-    oracle: { answer },
-    runs: { versionOne, versionTwo },
-    projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-    versionOneProjectionsOf,
-  });
-  const [projectedAt] = versionOneProjectionsOf.mock.invocationCallOrder;
-  const [answeredAt] = answer.mock.invocationCallOrder;
-  return {
-    proven,
-    versionOneRuns: versionOne.mock.calls,
-    versionTwoRuns: versionTwo.mock.calls,
-    projectedBeforeMeasuring: projectedAt < answeredAt,
-    undone: undo.mock.calls,
-    applied: apply.mock.calls,
-  };
-};
-
-const proveContinuing = async (request: {
-  readonly repository: Parameters<typeof createVersionOneRepository>[0];
-  readonly answered: Awaited<ReturnType<RecordAnswerOracle["answer"]>>;
-  readonly versionOneRun: Awaited<ReturnType<ProofRuns["versionOne"]>>;
-  readonly paths: Parameters<typeof createAllWritten>[0] &
-    Parameters<typeof createVersionOneRemoved>[0];
-}) => {
-  const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
-  const proven = await upgradeProof({
-    ...createVersionOneRepository(request.repository),
-    queries: {
-      fileText: createConfigText(),
-      entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
-      path: recordsFolderPath(),
-    },
-    effects: { apply: createApplyingEach(request.paths), undo: vi.fn<ProofEffects["undo"]>() },
-    oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(request.answered) },
-    runs: {
-      versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(request.versionOneRun),
-      versionTwo,
-    },
-    projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-    versionOneProjectionsOf: createFoundProjections(),
-  });
-  return { proven, checkedOver: versionTwo.mock.calls };
-};
+  ],
+  commandsDone: {
+    removedCarried: [],
+    recordedDebt: [],
+    prunedDebt: [],
+    prunedRecords: [],
+    recountedDebt: [],
+    projected: [],
+  },
+});
 
 describe("upgradeProof", () => {
   it("writes the version 2 files, runs the record commands over them, finds this version's check passes over what it wrote and removes the version 1 files", async () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
+    const carriedOver = createCarriedOver({ loops });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...fixtures.versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: recordsFolderPath(),
       },
       effects: {
-        apply: createApplyingEach(paths),
+        apply: vi
+          .fn<ProofEffects["apply"]>()
+          .mockReturnValueOnce(NOTHING_PATCHED)
+          .mockReturnValueOnce(createAllWritten(paths))
+          .mockReturnValueOnce(createVersionOneRemoved(paths)),
         undo: vi.fn<ProofEffects["undo"]>(),
       },
-      oracle: {
-        answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(fixtures.answered),
+      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
+      runs: {
+        versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
+        versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
       },
-      runs: createPassingRuns(),
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
-    await expect(proof).resolves.toEqual({ outcome: "ok", value: fixtures.carriedOver });
+    await expect(proof).resolves.toEqual({ outcome: "ok", value: carriedOver });
   });
 
   it("writes the version 2 settings at the settings file it is handed", async () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
@@ -934,10 +863,13 @@ describe("upgradeProof", () => {
     const join = joiningRecordsFolderFiles();
 
     await upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       settingsFile: settingsFile.value,
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: pathOver({
           join,
@@ -945,13 +877,22 @@ describe("upgradeProof", () => {
         }),
       },
       effects: {
-        apply: createApplyingEach(paths),
+        apply: vi
+          .fn<ProofEffects["apply"]>()
+          .mockReturnValueOnce(NOTHING_PATCHED)
+          .mockReturnValueOnce(createAllWritten(paths))
+          .mockReturnValueOnce(createVersionOneRemoved(paths)),
         undo: vi.fn<ProofEffects["undo"]>(),
       },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
-      runs: createPassingRuns(),
+      runs: {
+        versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
+        versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
+      },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
     const [settingsJoin] = join.mock.calls;
 
@@ -962,7 +903,8 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const recordsFolder = createRepoPath("config/records");
@@ -971,10 +913,13 @@ describe("upgradeProof", () => {
     const join = joiningRecordsFolderFiles();
 
     await upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       recordsFolder: recordsFolder.value,
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: pathOver({
           join,
@@ -982,13 +927,22 @@ describe("upgradeProof", () => {
         }),
       },
       effects: {
-        apply: createApplyingEach(paths),
+        apply: vi
+          .fn<ProofEffects["apply"]>()
+          .mockReturnValueOnce(NOTHING_PATCHED)
+          .mockReturnValueOnce(createAllWritten(paths))
+          .mockReturnValueOnce(createVersionOneRemoved(paths)),
         undo: vi.fn<ProofEffects["undo"]>(),
       },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
-      runs: createPassingRuns(),
+      runs: {
+        versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
+        versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
+      },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
     expect(join).toHaveBeenCalledWith({
@@ -1000,7 +954,7 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const original =
@@ -1013,7 +967,7 @@ describe("upgradeProof", () => {
     const versionOneProjectionsOf = vi.fn<VersionOneProjectionsOf>();
 
     const proven = await upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: repo.value }),
+      ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering }),
       trackedPaths: [repoPathOf("disciplines.eslint.mjs")],
       mapVersionOneImports,
       queries: {
@@ -1061,7 +1015,8 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
@@ -1073,7 +1028,7 @@ describe("upgradeProof", () => {
       path: eslintTs.value,
       original: CONFIG_READ.value,
     } as const;
-    const answer = vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(fixtures.answered);
+    const answer = vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered);
     const apply = vi
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce(NOTHING_PATCHED)
@@ -1086,9 +1041,12 @@ describe("upgradeProof", () => {
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
 
     await upgradeProof({
-      ...createVersionOneRepository({ ...fixtures.versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: {
           ...recordsFolderPath(),
@@ -1106,7 +1064,7 @@ describe("upgradeProof", () => {
     });
 
     expect([answer.mock.calls, apply.mock.calls, versionTwo.mock.calls, undo.mock.calls]).toEqual([
-      [[{ records: [fixtures.carveOut] }]],
+      [[{ records: [carveOut] }]],
       [[PATCHING_NOTHING], [{ effects: [...WRITING.effects, obsolete] }], [REMOVING_VERSION_ONE]],
       [[{ written: WRITTEN_FILES }]],
       [],
@@ -1117,7 +1075,8 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
@@ -1125,20 +1084,29 @@ describe("upgradeProof", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ);
 
     await upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
         fileText: { read, exists: vi.fn<FileTextPort["exists"]>() },
         entryKind: { kindOf },
         path: recordsFolderPath(),
       },
       effects: {
-        apply: createApplyingEach(paths),
+        apply: vi
+          .fn<ProofEffects["apply"]>()
+          .mockReturnValueOnce(NOTHING_PATCHED)
+          .mockReturnValueOnce(createAllWritten(paths))
+          .mockReturnValueOnce(createVersionOneRemoved(paths)),
         undo: vi.fn<ProofEffects["undo"]>(),
       },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
-      runs: createPassingRuns(),
+      runs: {
+        versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
+        versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
+      },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
     expect([kindOf.mock.calls, read.mock.calls]).toEqual([
@@ -1160,7 +1128,8 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
@@ -1184,7 +1153,7 @@ describe("upgradeProof", () => {
       });
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
         fileText: createConfigText(),
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -1225,7 +1194,8 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
@@ -1240,7 +1210,7 @@ describe("upgradeProof", () => {
       .mockReturnValueOnce(createVersionOneRemoved(paths));
 
     await upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
         fileText: { read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ), exists },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -1248,9 +1218,14 @@ describe("upgradeProof", () => {
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
-      runs: createPassingRuns(),
+      runs: {
+        versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
+        versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
+      },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
     expect([exists.mock.calls, apply.mock.calls[2]]).toEqual([
@@ -1269,93 +1244,65 @@ describe("upgradeProof", () => {
     ]);
   });
 
-  it.each([
-    {
-      name: "an oracle that cannot answer",
-      answered: {
-        outcome: "failed",
-        error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
-      },
-      error: {
-        kind: "oracle-failed",
-        failure: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-    },
-    {
-      name: "a doubly held pair",
-      answered: {
-        outcome: "failed",
-        error: { kind: "record-doubly-held", clause: "CD-15#loops", file: repoPathOf("src/a.ts") },
-      },
-      error: {
-        kind: "oracle-failed",
-        failure: {
-          kind: "record-doubly-held",
-          clause: "CD-15#loops",
-          file: repoPathOf("src/a.ts"),
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-    },
-  ] as const)(
-    "refuses, writing nothing more and undoing what version 1's own project rewrote and created, $name",
-    async ({ answered, error }) => {
-      const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [loops, testBody, layering] = addresses.value;
-      const { versionOneContent } = createSettingsFixtures({ loops, testBody, layering });
-      const built = everyOk({ entries: REFUSAL_PATHS, resolve: createAbsoluteRoot });
-      assert(built.outcome === "ok");
-      const [repoRoot, versionOneProjection, createdSlice] = built.value;
-
-      const refused = await proveRefusingBeforeWriting({
-        repository: { ...versionOneContent, repoRoot },
-        answered,
-        before: VERSION_ONE_PASSING,
-        versionOneProjection,
-        createdSlice,
-      });
-
-      expect(refused).toEqual({
-        ...REFUSED_BEFORE_WRITING,
-        proven: { outcome: "failed", error },
-        versionOneRuns: [],
-      });
-    },
-  );
-
   it("refuses, writing nothing more and undoing what version 1's own project rewrote and created, a repository version 1 already reports uncovered", async () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
     const built = everyOk({ entries: REFUSAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
-    const [repoRoot, versionOneProjection, createdSlice] = built.value;
-
-    const refused = await proveRefusingBeforeWriting({
-      repository: { ...versionOneContent, repoRoot },
-      answered,
-      before: { outcome: "ok", value: { ...VERSION_ONE_PASSING.value, uncovered: [loops] } },
-      versionOneProjection,
-      createdSlice,
+    const [repo, versionOneProjection, createdSlice] = built.value;
+    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
+    const versionOne = vi.fn<ProofRuns["versionOne"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { ...VERSION_ONE_PASSING.value, uncovered: [loops] },
+    });
+    const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
+    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
+    const answered = createAnswered({ carveOut });
+    const answer = vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered);
+    const versionOneProjectionsOf = vi.fn<VersionOneProjectionsOf>().mockResolvedValue({
+      ...FOUND_PROJECTIONS,
+      written: [
+        { kind: "file-replaced", path: versionOneProjection, original: "drifted" },
+        { kind: "file-created", path: createdSlice },
+      ],
     });
 
-    expect(refused).toEqual({
-      ...REFUSED_BEFORE_WRITING,
+    const proven = await upgradeProof({
+      ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering }),
+      queries: {
+        fileText: { read: vi.fn<FileTextPort["read"]>(), exists: vi.fn<FileTextPort["exists"]>() },
+        entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
+        path: recordsFolderPath(),
+      },
+      effects: { apply, undo },
+      oracle: { answer },
+      runs: { versionOne, versionTwo },
+      projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
+      versionOneProjectionsOf,
+    });
+
+    expect({
+      proven,
+      versionOneRuns: versionOne.mock.calls,
+      versionTwoRuns: versionTwo.mock.calls,
+      projectedBeforeMeasuring:
+        versionOneProjectionsOf.mock.invocationCallOrder[0] < answer.mock.invocationCallOrder[0],
+      undone: undo.mock.calls,
+      applied: apply.mock.calls,
+    }).toEqual({
       proven: {
         outcome: "failed",
         error: {
           kind: "version-one-uncovered",
-          clauses: [{ ruleSet: "hone", discipline: "CD-15", clause: "loops" }],
+          clauses: [loops],
           unrestored: [],
           removedByVersionOne: [],
         },
       },
       versionOneRuns: [[]],
+      ...REFUSED_BEFORE_WRITING,
     });
   });
 
@@ -1363,21 +1310,50 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
     const built = everyOk({ entries: REFUSAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
-    const [repoRoot, versionOneProjection, createdSlice] = built.value;
-
-    const refused = await proveRefusingBeforeWriting({
-      repository: { ...versionOneContent, repoRoot },
-      answered,
-      before: { outcome: "failed", error: { kind: "run-failed", detail: "no selection" } },
-      versionOneProjection,
-      createdSlice,
+    const [repo, versionOneProjection, createdSlice] = built.value;
+    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
+    const versionOne = vi.fn<ProofRuns["versionOne"]>().mockResolvedValue({
+      outcome: "failed",
+      error: { kind: "run-failed", detail: "no selection" },
+    });
+    const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
+    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
+    const answered = createAnswered({ carveOut });
+    const answer = vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered);
+    const versionOneProjectionsOf = vi.fn<VersionOneProjectionsOf>().mockResolvedValue({
+      ...FOUND_PROJECTIONS,
+      written: [
+        { kind: "file-replaced", path: versionOneProjection, original: "drifted" },
+        { kind: "file-created", path: createdSlice },
+      ],
     });
 
-    expect(refused).toEqual({
-      ...REFUSED_BEFORE_WRITING,
+    const proven = await upgradeProof({
+      ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering }),
+      queries: {
+        fileText: { read: vi.fn<FileTextPort["read"]>(), exists: vi.fn<FileTextPort["exists"]>() },
+        entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
+        path: recordsFolderPath(),
+      },
+      effects: { apply, undo },
+      oracle: { answer },
+      runs: { versionOne, versionTwo },
+      projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
+      versionOneProjectionsOf,
+    });
+
+    expect({
+      proven,
+      versionOneRuns: versionOne.mock.calls,
+      versionTwoRuns: versionTwo.mock.calls,
+      projectedBeforeMeasuring:
+        versionOneProjectionsOf.mock.invocationCallOrder[0] < answer.mock.invocationCallOrder[0],
+      undone: undo.mock.calls,
+      applied: apply.mock.calls,
+    }).toEqual({
       proven: {
         outcome: "failed",
         error: {
@@ -1388,96 +1364,181 @@ describe("upgradeProof", () => {
         },
       },
       versionOneRuns: [[]],
+      ...REFUSED_BEFORE_WRITING,
     });
   });
 
-  it("continues to this version's check over version 1's a finding", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
-    const finding = { ...FOUND_LOOP, clause: loops, file: SRC_A };
-
-    const continued = await proveContinuing({
-      repository: { ...fixtures.versionOneContent, repoRoot: paths.repo },
-      answered: fixtures.answered,
-      versionOneRun: {
-        outcome: "ok",
-        value: { ...VERSION_ONE_PASSING.value, findings: [finding] },
+  it.each([
+    {
+      name: "an oracle that cannot answer",
+      answered: {
+        outcome: "failed",
+        error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
       },
-      paths,
-    });
-
-    expect(continued).toEqual({
-      proven: { outcome: "ok", value: fixtures.carriedOver },
-      checkedOver: [[{ written: WRITTEN_FILES }]],
-    });
-  });
-
-  it("continues to this version's check over version 1's an unrecorded exception", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
-    const override = {
-      kind: "config-override",
-      clause: loops,
-      file: SRC_A,
-      mechanism: AUDIT,
-    } as const;
-
-    const continued = await proveContinuing({
-      repository: { ...fixtures.versionOneContent, repoRoot: paths.repo },
-      answered: fixtures.answered,
-      versionOneRun: {
-        outcome: "ok",
-        value: { ...VERSION_ONE_PASSING.value, unrecorded: [override] },
+      before: VERSION_ONE_PASSING,
+      error: {
+        kind: "oracle-failed",
+        failure: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
+        unrestored: [],
+        removedByVersionOne: [],
       },
-      paths,
-    });
-
-    expect(continued).toEqual({
-      proven: { outcome: "ok", value: fixtures.carriedOver },
-      checkedOver: [[{ written: WRITTEN_FILES }]],
-    });
-  });
-
-  it("continues to this version's check over version 1's a stale record", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
-
-    const continued = await proveContinuing({
-      repository: { ...fixtures.versionOneContent, repoRoot: paths.repo },
-      answered: fixtures.answered,
-      versionOneRun: {
-        outcome: "ok",
-        value: { ...VERSION_ONE_PASSING.value, stale: [fixtures.carveOut] },
+      versionOneRuns: [],
+    },
+    {
+      name: "a doubly held pair",
+      answered: {
+        outcome: "failed",
+        error: { kind: "record-doubly-held", clause: "CD-15#loops", file: repoPathOf("src/a.ts") },
       },
-      paths,
-    });
+      before: VERSION_ONE_PASSING,
+      error: {
+        kind: "oracle-failed",
+        failure: {
+          kind: "record-doubly-held",
+          clause: "CD-15#loops",
+          file: repoPathOf("src/a.ts"),
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      versionOneRuns: [],
+    },
+  ] as const)(
+    "refuses, writing nothing more and undoing what version 1's own project rewrote and created, $name",
+    async ({ answered, before, error, versionOneRuns }) => {
+      const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+      assert(addresses.outcome === "ok");
+      const [loops, testBody, layering] = addresses.value;
+      const carveOut = createCarveOut({ loops });
+      const built = everyOk({ entries: REFUSAL_PATHS, resolve: createAbsoluteRoot });
+      assert(built.outcome === "ok");
+      const [repo, versionOneProjection, createdSlice] = built.value;
+      const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
+      const versionOne = vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(before);
+      const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
+      const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
+      const answer = vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered);
+      const versionOneProjectionsOf = vi.fn<VersionOneProjectionsOf>().mockResolvedValue({
+        ...FOUND_PROJECTIONS,
+        written: [
+          { kind: "file-replaced", path: versionOneProjection, original: "drifted" },
+          { kind: "file-created", path: createdSlice },
+        ],
+      });
 
-    expect(continued).toEqual({
-      proven: { outcome: "ok", value: fixtures.carriedOver },
-      checkedOver: [[{ written: WRITTEN_FILES }]],
-    });
-  });
+      const proven = await upgradeProof({
+        ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering }),
+        queries: {
+          fileText: {
+            read: vi.fn<FileTextPort["read"]>(),
+            exists: vi.fn<FileTextPort["exists"]>(),
+          },
+          entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
+          path: recordsFolderPath(),
+        },
+        effects: { apply, undo },
+        oracle: { answer },
+        runs: { versionOne, versionTwo },
+        projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
+        versionOneProjectionsOf,
+      });
+
+      expect({
+        proven,
+        versionOneRuns: versionOne.mock.calls,
+        versionTwoRuns: versionTwo.mock.calls,
+        projectedBeforeMeasuring:
+          versionOneProjectionsOf.mock.invocationCallOrder[0] < answer.mock.invocationCallOrder[0],
+        undone: undo.mock.calls,
+        applied: apply.mock.calls,
+      }).toEqual({
+        proven: { outcome: "failed", error },
+        versionOneRuns,
+        ...REFUSED_BEFORE_WRITING,
+      });
+    },
+  );
+
+  it.each([
+    {
+      name: "a finding",
+      section: "findings",
+      entry: {
+        file: repoPathOf("src/a.ts"),
+        anchor: { line: 3, column: 1 },
+        snippet: "loop at the anchor",
+        mechanism: AUDIT,
+      },
+    },
+    {
+      name: "an unrecorded exception",
+      section: "unrecorded",
+      entry: { kind: "config-override", file: repoPathOf("src/a.ts"), mechanism: AUDIT },
+    },
+    {
+      name: "a stale record",
+      section: "stale",
+      entry: { kind: "file-carve-out", mechanism: AUDIT, file: SRC_A, reason: "legacy loop" },
+    },
+  ] as const)(
+    "continues to this version's check when version 1 reports $name",
+    async ({ section, entry }) => {
+      const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+      assert(addresses.outcome === "ok");
+      const [loops, testBody, layering] = addresses.value;
+      const carveOut = createCarveOut({ loops });
+      const answered = createAnswered({ carveOut });
+      const carriedOver = createCarriedOver({ loops });
+      const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
+      assert(built.outcome === "ok");
+      const paths = createRemovalPaths(built.value);
+      const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
+
+      const proven = await upgradeProof({
+        ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
+        queries: {
+          fileText: {
+            read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+            exists: vi.fn<FileTextPort["exists"]>(),
+          },
+          entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
+          path: recordsFolderPath(),
+        },
+        effects: {
+          apply: vi
+            .fn<ProofEffects["apply"]>()
+            .mockReturnValueOnce(NOTHING_PATCHED)
+            .mockReturnValueOnce(createAllWritten(paths))
+            .mockReturnValueOnce(createVersionOneRemoved(paths)),
+          undo: vi.fn<ProofEffects["undo"]>(),
+        },
+        oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
+        runs: {
+          versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue({
+            outcome: "ok",
+            value: { ...VERSION_ONE_PASSING.value, [section]: [{ ...entry, clause: loops }] },
+          }),
+          versionTwo,
+        },
+        projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
+        versionOneProjectionsOf: vi
+          .fn<VersionOneProjectionsOf>()
+          .mockResolvedValue(FOUND_PROJECTIONS),
+      });
+
+      expect({ proven, checkedOver: versionTwo.mock.calls }).toEqual({
+        proven: { outcome: "ok", value: carriedOver },
+        checkedOver: [[{ written: WRITTEN_FILES }]],
+      });
+    },
+  );
 
   it("refuses, writing nothing and running nothing more, when a file it would write already exists", async () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: [REPO, SETTINGS_PATH] as const, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const [repo, settingsPath] = built.value;
@@ -1486,9 +1547,12 @@ describe("upgradeProof", () => {
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: repo }),
+      ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf },
         path: recordsFolderPath(),
       },
@@ -1499,7 +1563,9 @@ describe("upgradeProof", () => {
         versionTwo,
       },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
     await expect(proof).resolves.toEqual({
@@ -1522,7 +1588,8 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createWrittenPaths(built.value);
@@ -1533,9 +1600,12 @@ describe("upgradeProof", () => {
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: recordsFolderPath(),
       },
@@ -1549,7 +1619,9 @@ describe("upgradeProof", () => {
         }),
       },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
     await expect(proof).resolves.toEqual({
@@ -1571,59 +1643,58 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
+    const carriedOver = createCarriedOver({ loops });
+    const prunedDebt = createPrunedDebt({ loops });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
     const repository = createVersionOneRepository({
-      ...fixtures.versionOneContent,
       repoRoot: paths.repo,
+      carveOut,
+      testBody,
+      layering,
     });
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
+    const prunedDebts = { removed: [prunedDebt], recounted: [], unraised: [] };
     const pruneDebt = vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
       outcome: "ok",
       value: {
         changes: { write: [], remove: [] },
-        done: { debts: fixtures.prunedDebts, records: [], excludes: [] },
+        done: { debts: prunedDebts, records: [], excludes: [] },
       },
     });
 
     const proven = await upgradeProof({
       ...repository,
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: recordsFolderPath(),
       },
-      effects: {
-        apply: createApplyingEach(paths),
-        undo: vi.fn<ProofEffects["undo"]>(),
-      },
-      oracle: {
-        answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(fixtures.answered),
-      },
+      effects: { apply: createApplyingEach(paths), undo: vi.fn<ProofEffects["undo"]>() },
+      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
       runs: {
         versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
         versionTwo,
       },
       recordCommands: { ...repository.recordCommands, pruneDebt },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
     expect({ proven, checkedOver: versionTwo.mock.calls }).toEqual({
       proven: {
         outcome: "ok",
         value: {
-          ...fixtures.carriedOver,
-          commandsDone: {
-            removedCarried: [],
-            recordedDebt: [],
-            prunedDebt: [fixtures.prunedDebt],
-            prunedRecords: [],
-            recountedDebt: [],
-            projected: [],
-          },
+          ...carriedOver,
+          commandsDone: { ...carriedOver.commandsDone, prunedDebt: [prunedDebt] },
         },
       },
       checkedOver: [[{ written: WRITTEN_FILES }]],
@@ -1634,7 +1705,8 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createWrittenPaths(built.value);
@@ -1645,9 +1717,12 @@ describe("upgradeProof", () => {
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
 
     const proven = await upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: recordsFolderPath(),
       },
@@ -1664,7 +1739,9 @@ describe("upgradeProof", () => {
         }),
       },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
     expect({ proven, applied: apply.mock.calls, undone: undo.mock.calls }).toEqual({
@@ -1686,20 +1763,22 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createWrittenPaths(built.value);
-    const repository = createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo });
+    const repository = createVersionOneRepository({
+      repoRoot: paths.repo,
+      carveOut,
+      testBody,
+      layering,
+    });
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
-    const recordDebt = vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
-      outcome: "failed",
-      error: {
-        kind: "run-failed",
-        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
-      },
-    });
+    const recordDebt = vi
+      .fn<RecordCommands["recordDebt"]>()
+      .mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
 
     const proven = await upgradeProof({
       ...repository,
@@ -1731,10 +1810,7 @@ describe("upgradeProof", () => {
         error: {
           kind: "record-command-failed",
           command: "record-debt",
-          failure: {
-            kind: "run-failed",
-            failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
-          },
+          failure: CONFIG_ABSENT,
           unrestored: [],
           removedByVersionOne: [],
         },
@@ -1748,14 +1824,15 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
         fileText: createConfigText(),
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -1865,14 +1942,15 @@ describe("upgradeProof", () => {
       const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
       assert(addresses.outcome === "ok");
       const [loops, testBody, layering] = addresses.value;
-      const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+      const carveOut = createCarveOut({ loops });
+      const answered = createAnswered({ carveOut });
       const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
       assert(built.outcome === "ok");
       const paths = createRemovalPaths(built.value);
       const undo = vi.fn<ProofEffects["undo"]>();
 
       const proof = upgradeProof({
-        ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+        ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
         queries: {
           fileText: {
             read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
@@ -1918,7 +1996,9 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
+    const carriedOver = createCarriedOver({ loops });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
@@ -1939,26 +2019,29 @@ describe("upgradeProof", () => {
       });
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...fixtures.versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       versionOneFiles: SINGLE_FILE_LAYOUT,
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: repositoryRootPath(),
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
-      oracle: {
-        answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(fixtures.answered),
-      },
+      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
       runs: createPassingRuns(),
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
     await expect(proof).resolves.toEqual({
       outcome: "ok",
       value: {
-        ...fixtures.carriedOver,
+        ...carriedOver,
         removed: {
           files: [single, paths.versionOneProjection, paths.versionOneSettings],
           folders: [],
@@ -1980,10 +2063,16 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const repository = createVersionOneRepository({ ...versionOneContent, repoRoot: repo.value });
+    const repository = createVersionOneRepository({
+      repoRoot: repo.value,
+      carveOut,
+      testBody,
+      layering,
+    });
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
 
     const proof = upgradeProof({
@@ -1993,7 +2082,10 @@ describe("upgradeProof", () => {
         recordsFiles: [repoPathOf("tools/x.json")],
       },
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: outsideRecordsFolderPath(),
       },
@@ -2004,7 +2096,9 @@ describe("upgradeProof", () => {
         versionTwo: vi.fn<ProofRuns["versionTwo"]>(),
       },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
     await expect(proof).resolves.toEqual({
@@ -2027,7 +2121,8 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createWrittenPaths(built.value);
@@ -2037,9 +2132,12 @@ describe("upgradeProof", () => {
       .mockReturnValueOnce([]);
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: recordsFolderPath(),
       },
@@ -2058,7 +2156,9 @@ describe("upgradeProof", () => {
           .mockRejectedValue(new Error("the runner threw")),
       },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf: createFoundProjections(),
+      versionOneProjectionsOf: vi
+        .fn<VersionOneProjectionsOf>()
+        .mockResolvedValue(FOUND_PROJECTIONS),
     });
 
     await expect(proof).resolves.toEqual({
@@ -2148,13 +2248,14 @@ describe("upgradeProof", () => {
       const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
       assert(addresses.outcome === "ok");
       const [loops, testBody, layering] = addresses.value;
-      const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+      const carveOut = createCarveOut({ loops });
+      const answered = createAnswered({ carveOut });
       const repo = createAbsoluteRoot(REPO);
       assert(repo.outcome === "ok");
       const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
 
       const proof = upgradeProof({
-        ...createVersionOneRepository({ ...versionOneContent, repoRoot: repo.value }),
+        ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering }),
         queries: {
           fileText: {
             read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
@@ -2182,14 +2283,18 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: repo.value }),
+      ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: {
           join: vi.fn<PathPort["join"]>().mockReturnValue("not-absolute"),
@@ -2225,14 +2330,18 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: repo.value }),
+      ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: sliceFirstPath(),
       },
@@ -2280,15 +2389,19 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: [REPO, SETTINGS_PATH] as const, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const [repo, settingsPath] = built.value;
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: repo }),
+      ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfExistingFirstFile() },
         path: sliceFirstPath(),
       },
@@ -2320,15 +2433,19 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createWrittenPaths(built.value);
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: sliceFirstPath(),
       },
@@ -2366,26 +2483,36 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
+    const carriedOver = createCarriedOver({ loops });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
 
     const proof = upgradeProof({
-      ...createVersionOneRepository({ ...fixtures.versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
-        fileText: createConfigText(),
+        fileText: {
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ),
+          exists: vi.fn<FileTextPort["exists"]>(),
+        },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
         path: sliceFirstPath(),
       },
       effects: {
-        apply: createApplyingEach(paths),
+        apply: vi
+          .fn<ProofEffects["apply"]>()
+          .mockReturnValueOnce(NOTHING_PATCHED)
+          .mockReturnValueOnce(createAllWritten(paths))
+          .mockReturnValueOnce(createVersionOneRemoved(paths)),
         undo: vi.fn<ProofEffects["undo"]>(),
       },
-      oracle: {
-        answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(fixtures.answered),
+      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
+      runs: {
+        versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
+        versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
       },
-      runs: createPassingRuns(),
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
       versionOneProjectionsOf: vi.fn<VersionOneProjectionsOf>().mockResolvedValue(SLICE_REMOVED),
     });
@@ -2393,7 +2520,7 @@ describe("upgradeProof", () => {
     await expect(proof).resolves.toEqual({
       outcome: "ok",
       value: {
-        ...fixtures.carriedOver,
+        ...carriedOver,
         removed: {
           files: [
             "/repo/old/disciplines.eslint.mjs",
@@ -2411,7 +2538,8 @@ describe("upgradeProof", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
+    const carveOut = createCarveOut({ loops });
+    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
@@ -2429,7 +2557,7 @@ describe("upgradeProof", () => {
       .mockReturnValueOnce(createVersionOneRemoved(paths));
 
     await upgradeProof({
-      ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
+      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering }),
       queries: {
         fileText: { read: vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ), exists },
         entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
@@ -2437,7 +2565,10 @@ describe("upgradeProof", () => {
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
-      runs: createPassingRuns(),
+      runs: {
+        versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
+        versionTwo: vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN),
+      },
       projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
       versionOneProjectionsOf: vi.fn<VersionOneProjectionsOf>().mockResolvedValue(SLICE_REMOVED),
     });
