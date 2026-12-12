@@ -41,7 +41,20 @@ export type ChecksProjectionProblem =
 
 type EngineInstructions = { readonly kind: "engine-instructions"; readonly detail: string };
 
-export type ProjectionInclusion = { readonly kind: "include-projection" } | EngineInstructions;
+export type UnappliedSetting = "on" | "unconfigured";
+
+export type ProjectionMiss =
+  | { readonly reason: "rule-unconfigured"; readonly ruleId: string }
+  | {
+      readonly reason: "record-unapplied";
+      readonly file: RepoPath;
+      readonly ruleId: string;
+      readonly setting: UnappliedSetting;
+    };
+
+export type ProjectionInclusion =
+  | { readonly kind: "include-projection"; readonly judged?: ProjectionMiss }
+  | EngineInstructions;
 
 export type ChecksSliceProblem =
   | { readonly file: RepoPath; readonly state: "missing" | "out-of-date" }

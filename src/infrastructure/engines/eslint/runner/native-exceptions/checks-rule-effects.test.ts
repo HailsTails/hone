@@ -9,7 +9,9 @@ import {
   type CheckedFile,
   enabledEverywhere,
   ignoreExceptionsOf,
+  mapCheckedFileToSetting,
   overrideExceptionsOf,
+  type RuleSetting,
   type RuleTarget,
 } from "./checks-rule-effects.ts";
 
@@ -108,6 +110,30 @@ describe("allOffIn", () => {
     const allOff = allOffIn({ checked: { ...enforcedIn, file: file.value }, ruleIds: [] });
 
     expect(allOff).toBe("in-effect");
+  });
+});
+
+describe("mapCheckedFileToSetting", () => {
+  it.each<{
+    readonly named: string;
+    readonly states: CheckedFile["states"];
+    readonly setting: RuleSetting;
+  }>([
+    { named: "turned off", states: offIn.states, setting: "off" },
+    { named: "enforced", states: enforcedIn.states, setting: "on" },
+    { named: "only a warning", states: warnedIn.states, setting: "on" },
+    { named: "absent from the configuration", states: absentIn.states, setting: "unconfigured" },
+    { named: "not asked about", states: [], setting: "unconfigured" },
+  ])("names a rule $named as $setting", ({ states, setting }) => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
+    const mapped = mapCheckedFileToSetting({
+      checked: { states, file: file.value },
+      ruleId: "hone/a",
+    });
+
+    expect(mapped).toBe(setting);
   });
 });
 

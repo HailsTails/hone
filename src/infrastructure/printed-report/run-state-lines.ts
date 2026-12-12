@@ -9,6 +9,7 @@ import type {
   RunUnmeasured,
 } from "../../domain/report/run-report.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import type { ProjectionMiss, UnappliedSetting } from "../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import { BASE_REVISION_OPTION, TARGET_OPTION } from "../command-line/arguments/command-line.ts";
@@ -23,6 +24,28 @@ const LEAVE_FORFEITURE_ELSEWHERE = `leave forfeiture to another run with "forfei
 
 const GENERATED_CONFIGURATION =
   "or, where a tool such as sku generates the configuration, last in the configuration the tool takes";
+
+const BASE_PATH_NOTE =
+  "; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration";
+
+const UNAPPLIED_SETTING_TEXTS: Readonly<Record<UnappliedSetting, string>> = {
+  on: "on",
+  unconfigured: "unconfigured",
+};
+
+const mapProjectionMissToText = (request: {
+  readonly judged: ProjectionMiss | undefined;
+}): string => {
+  const { judged } = request;
+  switch (judged?.reason) {
+    case undefined:
+      return " for a file under check";
+    case "rule-unconfigured":
+      return `: no file under check has ${judged.ruleId} configured`;
+    case "record-unapplied":
+      return `: ${judged.file} has a record that turns ${judged.ruleId} off, but the configuration leaves ${judged.ruleId} ${UNAPPLIED_SETTING_TEXTS[judged.setting]} there`;
+  }
+};
 
 type BaseNeeds = {
   readonly unchecked: string;
@@ -104,7 +127,7 @@ const engineNotRunLine = (
       const detail =
         unmeasured.recovery.kind === "engine-instructions"
           ? unmeasured.recovery.detail
-          : `the ${engine.name} configuration leaves the projection out of effect for a file under check; spread the default export of ${unmeasured.file}, or of a package's own ${unmeasured.file} in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), ${GENERATED_CONFIGURATION}${sliceNote({ ...request, engine })}${nestedNote({ ...request, folders: unmeasured.nestedConfigurations })}`;
+          : `the ${engine.name} configuration leaves the projection out of effect${mapProjectionMissToText({ judged: unmeasured.recovery.judged })}; spread the default export of ${unmeasured.file}, or of a package's own ${unmeasured.file} in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), ${GENERATED_CONFIGURATION}${BASE_PATH_NOTE}${sliceNote({ ...request, engine })}${nestedNote({ ...request, folders: unmeasured.nestedConfigurations })}`;
       return `${unmeasured.kind} ${engine.name} not-included: ${detail}`;
     }
   }

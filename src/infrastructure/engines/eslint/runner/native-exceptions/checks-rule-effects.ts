@@ -1,5 +1,6 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
+import type { UnappliedSetting } from "../../../../../domain/runner/checks-run-report.ts";
 import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
 
@@ -9,6 +10,8 @@ export type CheckedFile = {
 };
 
 export type ProjectionEffect = "in-effect" | "not-in-effect";
+
+export type RuleSetting = "off" | UnappliedSetting;
 
 export type Holding = "holds" | "does-not-hold";
 
@@ -24,13 +27,24 @@ const ruleStateIn = (request: {
 }): RuleState | undefined =>
   request.checked.states.find((entry) => entry.ruleId === request.ruleId)?.state;
 
+const mapRuleStateToSetting = (request: { readonly state: RuleState | undefined }): RuleSetting => {
+  const { state } = request;
+  if (state?.state !== "configured") {
+    return "unconfigured";
+  }
+  return state.severity === 0 ? "off" : "on";
+};
+
+export const mapCheckedFileToSetting = (request: {
+  readonly checked: CheckedFile;
+  readonly ruleId: string;
+}): RuleSetting => mapRuleStateToSetting({ state: ruleStateIn(request) });
+
 const offIn = (request: {
   readonly checked: CheckedFile;
   readonly ruleId: string;
-}): ProjectionEffect => {
-  const state = ruleStateIn(request);
-  return state?.state === "configured" && state.severity === 0 ? "in-effect" : "not-in-effect";
-};
+}): ProjectionEffect =>
+  mapCheckedFileToSetting(request) === "off" ? "in-effect" : "not-in-effect";
 
 export const enforcedIn = (request: {
   readonly checked: CheckedFile;

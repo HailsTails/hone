@@ -69,8 +69,25 @@ const engineInstructionsSchema = z
   })
   .readonly();
 
+const projectionMissSchema = z.discriminatedUnion("reason", [
+  z.strictObject({ reason: z.literal("rule-unconfigured"), ruleId: z.string().min(1) }).readonly(),
+  z
+    .strictObject({
+      reason: z.literal("record-unapplied"),
+      file: repoPathSchema,
+      ruleId: z.string().min(1),
+      setting: z.enum(["on", "unconfigured"]),
+    })
+    .readonly(),
+]);
+
 const projectionInclusionSchema = z.union([
-  z.strictObject({ kind: z.literal("include-projection") }).readonly(),
+  z
+    .strictObject({
+      kind: z.literal("include-projection"),
+      judged: projectionMissSchema.optional(),
+    })
+    .readonly(),
   engineInstructionsSchema,
 ]);
 

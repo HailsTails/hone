@@ -522,7 +522,10 @@ describe("createProjectedRun, run against a projection whose status the caller h
     expect(measured.value.report).toEqual({
       ...NOTHING_FOUND,
       projection: "not-included",
-      recovery: { kind: "include-projection" },
+      recovery: {
+        kind: "include-projection",
+        judged: { reason: "rule-unconfigured", ruleId: "cd14/no-class" },
+      },
       projectionFile: "disciplines.eslint.mjs",
       slices: [],
     });
@@ -1008,7 +1011,13 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
         value: {
           ...NOTHING_FOUND,
           projection: "not-included",
-          recovery: { kind: "include-projection" },
+          recovery: {
+            kind: "include-projection",
+            judged: {
+              reason: "rule-unconfigured",
+              ruleId: "hone/authored-class-or-this#class-keyword",
+            },
+          },
           projectionFile: "hone.eslint.mjs",
           slices: [],
         },

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import type { ProjectionMiss } from "../../../../domain/runner/checks-run-report.ts";
 import {
   checksProjectResultSchema,
   namedChecksRunnerModuleSchema,
@@ -135,7 +137,9 @@ describe("namedChecksRunnerModuleSchema", () => {
       run: () => Promise.resolve(undefined),
       project: () => Promise.resolve(undefined),
     };
-    expect(namedChecksRunnerModuleSchema.safeParse(module)).toMatchObject({
+    const parsed = namedChecksRunnerModuleSchema.safeParse(module);
+
+    expect(parsed).toMatchObject({
       success: false,
       error: { issues: [{ path: ["conform"] }] },
     });
@@ -160,7 +164,9 @@ describe("namedChecksRunnerModuleSchema", () => {
       run: () => Promise.resolve(undefined),
       conform: () => Promise.resolve(undefined),
     };
-    expect(namedChecksRunnerModuleSchema.safeParse(module)).toMatchObject({
+    const parsed = namedChecksRunnerModuleSchema.safeParse(module);
+
+    expect(parsed).toMatchObject({
       success: false,
       error: { issues: [{ path: ["project"] }] },
     });
@@ -207,7 +213,9 @@ describe("checksProjectResultSchema", () => {
 
   it("accepts a runner failure", () => {
     const failed = { outcome: "failed", error: { kind: "tool-failed", detail: "disk full" } };
-    expect(checksProjectResultSchema.safeParse(failed)).toEqual({ success: true, data: failed });
+    const parsed = checksProjectResultSchema.safeParse(failed);
+
+    expect(parsed).toEqual({ success: true, data: failed });
   });
 
   it("rejects the retired configuration roots failure", () => {
@@ -230,7 +238,9 @@ describe("checksProjectResultSchema", () => {
 
 describe("namedChecksRunResultSchema", () => {
   it("accepts a report naming checks and misnamed rule ids, keeping every field", () => {
-    expect(namedChecksRunResultSchema.safeParse({ outcome: "ok", value: REPORT })).toEqual({
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: REPORT });
+
+    expect(parsed).toEqual({
       success: true,
       data: { outcome: "ok", value: REPORT },
     });
@@ -238,7 +248,9 @@ describe("namedChecksRunResultSchema", () => {
 
   it("accepts a runner failure", () => {
     const failed = { outcome: "failed", error: { kind: "tool-failed", detail: "ESLint stopped" } };
-    expect(namedChecksRunResultSchema.safeParse(failed)).toEqual({ success: true, data: failed });
+    const parsed = namedChecksRunResultSchema.safeParse(failed);
+
+    expect(parsed).toEqual({ success: true, data: failed });
   });
 
   it("requires both fields that describe where projection applies", () => {
@@ -348,7 +360,9 @@ describe("namedChecksRunResultSchema", () => {
       slices: [{ file: "packages/web/hone.eslint.ts", state: "left-over" }],
     };
 
-    expect(namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report })).toEqual({
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+    expect(parsed).toEqual({
       success: true,
       data: { outcome: "ok", value: report },
     });
@@ -387,11 +401,49 @@ describe("namedChecksRunResultSchema", () => {
         },
       ],
     };
-    expect(namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report })).toEqual({
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+    expect(parsed).toEqual({
       success: true,
       data: { outcome: "ok", value: report },
     });
   });
+});
+
+it.each<{ readonly named: string; readonly judged: ProjectionMiss }>([
+  {
+    named: "a rule no file configures",
+    judged: { reason: "rule-unconfigured", ruleId: "hone/untyped-value#explicit-any" },
+  },
+  {
+    named: "a recorded file that leaves the rule on",
+    judged: {
+      reason: "record-unapplied",
+      file: repoPathOf("src/b.ts"),
+      ruleId: "hone/untyped-value#explicit-any",
+      setting: "on",
+    },
+  },
+  {
+    named: "a recorded file that leaves the rule unconfigured",
+    judged: {
+      reason: "record-unapplied",
+      file: repoPathOf("src/b.ts"),
+      ruleId: "hone/untyped-value#explicit-any",
+      setting: "unconfigured",
+    },
+  },
+])("carries $named, as the runner judged, on a projection not included", ({ judged }) => {
+  const report = {
+    ...REPORT,
+    projection: "not-included",
+    projectionFile: "hone.eslint.mjs",
+    recovery: { kind: "include-projection", judged },
+  };
+
+  const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+  expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
 });
 
 it("preserves valid inapplicability across the runner boundary", () => {

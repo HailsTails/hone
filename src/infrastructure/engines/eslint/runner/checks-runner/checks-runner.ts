@@ -22,6 +22,7 @@ import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts"
 import type {
   ProjectedFile,
   ProjectionEntry,
+  ProjectionMiss,
 } from "../../../../../domain/runner/checks-run-report.ts";
 import type {
   ChecksProjectionProblem,
@@ -79,7 +80,8 @@ import {
 } from "../lint-findings/misnamed-disable-rule.ts";
 import {
   queriedFiles,
-  projectionEffectOf,
+  mapProjectionToEffect,
+  listProjectionMisses,
   namedQueryExceptionsOf,
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
@@ -479,13 +481,21 @@ export type ProjectionStatus = {
 const reportProjection = (request: {
   readonly projection: ChecksProjectionState;
   readonly projectionFile: RepoPath;
+  readonly judged?: ProjectionMiss;
 }): ChecksRunProjection => {
   const { projection, projectionFile } = request;
   switch (projection) {
     case "current":
       return { projection };
     case "not-included":
-      return { projection, projectionFile, recovery: { kind: "include-projection" } };
+      return {
+        projection,
+        projectionFile,
+        recovery:
+          request.judged === undefined
+            ? { kind: "include-projection" }
+            : { kind: "include-projection", judged: request.judged },
+      };
     case "missing":
     case "out-of-date":
       return { projection, projectionFile };
@@ -877,7 +887,7 @@ const unappliedPackageSlicesOf = (request: {
   );
   return directories.flatMap(({ file }) => {
     const checked = checkedByDirectory.get(file) ?? [];
-    return projectionEffectOf({
+    return mapProjectionToEffect({
       selected: request.selected,
       answeredByPlace: request.answeredByPlace,
       queried: { checked, ignored: [] },
@@ -903,7 +913,7 @@ const projectionReachOf = (request: {
     );
     return (
       checked.length > 0 &&
-      projectionEffectOf({ ...request, queried: { checked, ignored: [] } }) === "not-in-effect"
+      mapProjectionToEffect({ ...request, queried: { checked, ignored: [] } }) === "not-in-effect"
     );
   });
   const unprojectedFolders = unprojectedFoldersOf(request);
@@ -974,12 +984,14 @@ const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
     answeredByPlace: answeredByPlaceOf({ answered: request.run.answered }),
     queried: queried.value,
   };
+  const [judged] = listProjectionMisses(inspected);
   const report =
-    projectionEffectOf(inspected) === "not-in-effect"
+    judged !== undefined
       ? reportAs({
           projection: reportProjection({
             ...request.status,
             projection: projectionWhenNotInEffect(request),
+            judged,
           }),
           slices: request.status.slices,
         })
