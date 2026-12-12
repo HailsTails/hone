@@ -28,7 +28,7 @@ import { type CheckTotal, createCheckTotals } from "./check-totals.ts";
 import {
   type CountedChecks,
   filterCountedTotals,
-  debtCountHoldingOf,
+  mapDebtToHolding,
   filterCountedIssues,
 } from "./counted-checks.ts";
 import {
@@ -691,8 +691,7 @@ export const answerFindingsCountedFor =
       ...request,
       forfeited: mapTouchedSetToForfeitedRecords(request).filter(
         ({ record }) =>
-          record.kind === "debt" &&
-          debtCountHoldingOf({ counted, debt: record }) === "pays-on-touch",
+          record.kind === "debt" && mapDebtToHolding({ counted, debt: record }) === "pays-on-touch",
       ),
     });
     return {

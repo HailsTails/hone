@@ -259,7 +259,7 @@ const withheldWhenDefault = <Value>(request: {
 }): { readonly given?: Value } =>
   request.value === request.standard ? {} : { given: request.value };
 
-const forfeitureOverridesWireOf = (request: {
+const mapForfeitureOverridesToWire = (request: {
   readonly forfeitureOverrides: VersionTwoSettingsFile["forfeitureOverrides"];
 }): NonNullable<SettingsWire["forfeitureOverrides"]> =>
   Object.fromEntries(
@@ -310,7 +310,7 @@ const mapDefaultsToSettingsWire = (request: {
     ...(forfeiture === undefined ? {} : { forfeiture }),
     ...(settings.forfeitureOverrides.length === 0
       ? {}
-      : { forfeitureOverrides: forfeitureOverridesWireOf(settings) }),
+      : { forfeitureOverrides: mapForfeitureOverridesToWire(settings) }),
     ...(reportOutput === undefined ? {} : { reportOutput }),
     ...(checkEditions === undefined ? {} : { checkEditions }),
     ...(settings.eslintConfigLookup.lookup === "declared"

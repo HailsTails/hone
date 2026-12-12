@@ -13,6 +13,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { CountedChecks } from "../../domain/records/answering/counted-checks.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RequestedBase } from "../../domain/repository/base-request.ts";
@@ -28,6 +29,7 @@ import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { LintCheckBinding } from "../../domain/runner/check-binding.ts";
 import type { BoundCheckHit } from "../../domain/runner/check-observations.ts";
+import type { AssessmentRequest, OverrideForfeiture } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -36,6 +38,7 @@ import {
   measureEngines,
   settledCatalogueOf,
   createVersionTwoInputs,
+  inputsUnderForfeiture,
   type VersionTwoPlan,
   type VersionTwoStages,
   runVersionTwo,
@@ -381,11 +384,32 @@ const createSettings = (edition: Edition): NamedSettingsReading => ({
   },
 });
 
+const LOOP_COUNTED: CountedChecks = {
+  checks: new Set(["loop-keyword#loop-statement"]),
+  symptoms: new Set(["loop-keyword"]),
+};
+
 const RECORDS: RecordsReading = {
   records: [],
   refused: [],
   notes: [],
   base: { measured: "yes", placements: [] },
+};
+
+const CLAIMED_TYPE_DEBT: RecordsReading = {
+  ...RECORDS,
+  records: [
+    {
+      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: { reaches: "whole-symptom" },
+        file: FILE_A,
+        holding: { held: "stated" },
+      },
+    },
+  ],
 };
 
 const HIT: BoundCheckHit = {
@@ -701,6 +725,51 @@ describe("runVersionTwo", () => {
       },
     });
   });
+
+  it.each<{
+    readonly planned: string;
+    readonly assessment: VersionTwoPlan["assessment"];
+    readonly forfeited: RecordsReading["records"];
+  }>([
+    {
+      planned: "counts some checks and not the debt's, forfeits",
+      assessment: { forfeiture: "no-new-findings", counted: LOOP_COUNTED },
+      forfeited: CLAIMED_TYPE_DEBT.records,
+    },
+    {
+      planned: "counts every check, holds to its count",
+      assessment: { forfeiture: "no-new-findings" },
+      forfeited: [],
+    },
+  ])(
+    "when the run under no-new-findings $planned a touched file's debt",
+    async ({ assessment, forfeited }) => {
+      const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+      assert(baseCommit.outcome === "ok");
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const stages = createStubStages({
+        edition: firstEdition.value,
+        records: vi
+          .fn<VersionTwoStages["records"]>()
+          .mockReturnValue({ outcome: "ok", value: CLAIMED_TYPE_DEBT }),
+        touched: vi
+          .fn<VersionTwoStages["touched"]>()
+          .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+        baseCommit: baseCommit.value,
+      });
+      const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+      assert(inputs.outcome === "ok", "inputs are available");
+
+      const run = await runVersionTwo({
+        stages,
+        inputs: inputs.value,
+        plan: { assessment, reportOutput: "actionable", measuring: "when-debt-held" },
+      });
+
+      expect(run).toMatchObject({ outcome: "ok", value: { report: { forfeited } } });
+    },
+  );
 
   it("lists debt on a declared generated file stale as file-generated for a check that reads generated", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -1392,6 +1461,53 @@ describe("measureEngines", () => {
 
     expect(measured).toEqual({ outcome: "failed", error: failure });
   });
+});
+
+describe("inputsUnderForfeiture", () => {
+  it.each<{
+    readonly kept: string;
+    readonly requested: AssessmentRequest["forfeiture"];
+    readonly forfeiture: OverrideForfeiture | undefined;
+  }>([
+    { kept: "drops", requested: "elsewhere", forfeiture: undefined },
+    { kept: "keeps", requested: undefined, forfeiture: "no-new-findings" },
+  ])(
+    "$kept each check's forfeiture override when the run names the forfeiture $requested",
+    ({ requested, forfeiture }) => {
+      const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+      assert(baseCommit.outcome === "ok");
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const settings = createSettings(firstEdition.value);
+      const [selected] = settings.selection.selected;
+      assert(selected !== undefined, "the cast check is selected");
+      const stages = createStubStages({
+        baseCommit: baseCommit.value,
+        edition: firstEdition.value,
+        settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+          outcome: "ok",
+          value: {
+            ...settings,
+            selection: {
+              ...settings.selection,
+              selected: [{ ...selected, forfeiture: "no-new-findings" }],
+            },
+          },
+        }),
+      });
+      const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+      assert(inputs.outcome === "ok", "inputs are available");
+
+      const under = inputsUnderForfeiture({
+        inputs: inputs.value,
+        requested: { forfeiture: requested },
+      });
+
+      const [check] = under.settings.selection.selected;
+      assert(check !== undefined, "the cast check stays selected");
+      expect(check.forfeiture).toBe(forfeiture);
+    },
+  );
 });
 
 describe("settledCatalogueOf", () => {

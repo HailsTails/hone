@@ -273,7 +273,7 @@ const resolvedChecksOf = (
   });
 };
 
-const listingOf = (request: {
+const readListing = (request: {
   readonly address: ListedAddress;
   readonly resolved: readonly ResolvedCheck[];
 }): CheckSettingsListing | "run" => {
@@ -283,7 +283,7 @@ const listingOf = (request: {
   return chosen === undefined ? "unlisted" : chosen.choice.state;
 };
 
-const runningGivenOf = <Given extends { readonly address: ListedAddress }>(
+const readRunningGiven = <Given extends { readonly address: ListedAddress }>(
   request: EnginesRequest & {
     readonly given: Given;
     readonly resolved: readonly ResolvedCheck[];
@@ -292,7 +292,7 @@ const runningGivenOf = <Given extends { readonly address: ListedAddress }>(
 ): Result<Given, CheckChoiceRefusal> => {
   const found = checkOf({ ...request, address: request.given.address });
   if (found.outcome === "failed") return found;
-  const listing = listingOf({ ...request, address: request.given.address });
+  const listing = readListing({ ...request, address: request.given.address });
   return listing === "run"
     ? { outcome: "ok", value: request.given }
     : failedWith({
@@ -336,7 +336,7 @@ export const namedCheckChoicesOf = (
   const given = everyOk({
     entries: request.checkSettings,
     resolve: (given) =>
-      runningGivenOf({
+      readRunningGiven({
         ...request,
         given,
         resolved: resolved.value,
@@ -347,7 +347,7 @@ export const namedCheckChoicesOf = (
   const overrides = everyOk({
     entries: request.forfeitureOverrides,
     resolve: (given) =>
-      runningGivenOf({
+      readRunningGiven({
         ...request,
         given,
         resolved: resolved.value,

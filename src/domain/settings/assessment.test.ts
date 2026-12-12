@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CheckForfeiture } from "../records/answering/counted-checks.ts";
+import type { CheckOverride } from "../records/answering/counted-checks.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import {
   type Assessment,
@@ -20,9 +20,9 @@ const CHEAP_ADDRESS: ListedAddress = {
   check: "deep-nesting#nesting-depth",
 };
 
-const HARD_CHECK: CheckForfeiture = { address: HARD_ADDRESS, forfeiture: "no-new-findings" };
+const HARD_CHECK: CheckOverride = { address: HARD_ADDRESS, forfeiture: "no-new-findings" };
 
-const CHEAP_CHECK: CheckForfeiture = { address: CHEAP_ADDRESS };
+const CHEAP_CHECK: CheckOverride = { address: CHEAP_ADDRESS };
 
 describe("assessmentInEffect", () => {
   it.each<ForfeitureAssessment>(["elsewhere", "no-new-findings"])(

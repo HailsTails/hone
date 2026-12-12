@@ -39,6 +39,7 @@ import {
   answeredLine,
   checkLine,
   editionLine,
+  forfeitureLine,
   mapFindingToLine,
   heldLine,
   notRunLine,
@@ -1090,6 +1091,12 @@ describe("the lines that name a check", () => {
     });
 
     expect(line).toBe("date-used-directly#clock-sources walker edition 2 of 3");
+  });
+
+  it("prints a forfeiture override by its check and the forfeiture it sets", () => {
+    const line = forfeitureLine({ reading: { check: CLOCK_CHECK, forfeiture: "no-new-findings" } });
+
+    expect(line).toBe("date-used-directly#clock-sources forfeiture no-new-findings");
   });
 
   it("prints a check by its address", () => {

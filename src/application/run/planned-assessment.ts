@@ -1,5 +1,5 @@
 import {
-  type CheckForfeiture,
+  type CheckOverride,
   createCheckCounting,
 } from "../../domain/records/answering/counted-checks.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
@@ -36,7 +36,7 @@ const createNoNewFindingsScope = (request: {
 export const createPlannedAssessment = (request: {
   readonly assessment: Assessment;
   readonly baseRequest: BaseRequest;
-  readonly checks: readonly CheckForfeiture[];
+  readonly checks: readonly CheckOverride[];
 }): Result<PlannedAssessment, RunLoadFailure> => {
   const { forfeiture } = request.assessment;
   if (forfeiture === "elsewhere") return { outcome: "ok", value: { forfeiture } };
