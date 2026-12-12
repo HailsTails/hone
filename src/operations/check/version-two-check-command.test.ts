@@ -16,7 +16,7 @@ import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
-import type { ForfeitureAssessment, OverrideForfeiture } from "../../domain/settings/assessment.ts";
+import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { runVersionTwoCheck } from "./version-two-check-command.ts";
 
