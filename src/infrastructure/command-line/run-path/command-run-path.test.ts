@@ -58,7 +58,7 @@ describe("commandRunPathOf", () => {
   });
 
   it.each([
-    { name: "asks for help without --repo", words: ["--help"], path: POSIX },
+    { name: "ends with --repo and no folder", words: ["--repo"], path: POSIX },
     {
       name: "has --repo resolve to no absolute path",
       words: ["--repo", "src"],

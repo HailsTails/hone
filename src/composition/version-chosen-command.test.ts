@@ -60,7 +60,7 @@ describe("createNamedSettingsCommand", () => {
     },
   );
 
-  it("delegates a request for help without --repo to the named handler, reading no settings", async () => {
+  it("delegates a command line whose --repo names no folder to the named handler, reading no settings", async () => {
     const run = vi.fn<CommandHandler>().mockResolvedValue(undefined);
     const exists = vi.fn<FileTextPort["exists"]>();
     const ports = {
@@ -73,7 +73,7 @@ describe("createNamedSettingsCommand", () => {
     };
     const command: ToolInvocation = {
       process: {
-        arguments: ["--help"],
+        arguments: ["--repo"],
         writeOut: vi.fn<ProcessPort["writeOut"]>(),
         writeError: vi.fn<ProcessPort["writeError"]>(),
         exitWith: vi.fn<ProcessPort["exitWith"]>(),

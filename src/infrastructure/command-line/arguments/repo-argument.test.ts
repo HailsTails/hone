@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { repoArgumentOf } from "./repo-argument.ts";
+import { readRepoArgument } from "./repo-argument.ts";
 
-describe("repoArgumentOf", () => {
+describe("readRepoArgument", () => {
   it.each([
     {
       name: "the word after --repo, whatever else the command line holds",
@@ -22,13 +22,13 @@ describe("repoArgumentOf", () => {
       repo: ".",
     },
     {
-      name: "nothing when the command line asks for help and holds no --repo",
+      name: "the current folder when the command line asks for help and holds no --repo",
       words: ["--help"],
-      repo: undefined,
+      repo: ".",
     },
     { name: "nothing when --repo is the last word", words: ["--repo"], repo: undefined },
   ])("gives $name", ({ words, repo }) => {
-    const given = repoArgumentOf({ arguments: words });
+    const given = readRepoArgument({ arguments: words });
 
     expect(given).toBe(repo);
   });

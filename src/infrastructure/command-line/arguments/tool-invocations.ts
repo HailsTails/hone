@@ -11,7 +11,7 @@ import {
   REPO_OPTION,
   TARGET_OPTION,
 } from "./command-line.ts";
-import { repoArgumentOf } from "./repo-argument.ts";
+import { readRepoArgument } from "./repo-argument.ts";
 import { PRUNE_DEBT_SUBCOMMAND } from "./subcommand-names.ts";
 
 export type RemedyInvocation = "installed-hone" | "hone-checkout";
@@ -92,7 +92,7 @@ export const createUpgradeRemedy = (request: {
   readonly invocation: RemedyInvocation;
   readonly arguments: readonly string[];
 }): string | undefined => {
-  const repo = repoArgumentOf(request);
+  const repo = readRepoArgument(request);
   return repo === undefined
     ? undefined
     : createRepositoryCommand({
