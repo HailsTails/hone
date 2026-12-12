@@ -10,7 +10,12 @@ import type { PieceFailure } from "../../../../domain/runner/piece-failure-types
 import type { Layer } from "../../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { textsDisk } from "./pieces/walker-disk.ts";
-import type { PreparedWalkerCheck, WalkerPiece, WalkerRepository } from "./pieces/walker-piece.ts";
+import type {
+  PreparedWalkerCheck,
+  WalkerFile,
+  WalkerPiece,
+  WalkerRepository,
+} from "./pieces/walker-piece.ts";
 import {
   createConventionsByReaders,
   mapPieceToRoot,
@@ -268,6 +273,160 @@ describe("prepareWalkerPieces", () => {
         },
       ],
     ]);
+  });
+
+  it("prepares a module once for each scope its bindings declare", async () => {
+    const paths = everyOk({ entries: [ALPHA] as const, resolve: (text) => createRepoPath(text) });
+    assert(paths.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const everywhere: CheckBinding = { ...FIRST_CLAUSE, edition: edition.value };
+    const inTests: CheckBinding = { ...THIRD_CLAUSE, scope: "tests", edition: edition.value };
+    assert(loadedParsePort.outcome === "ok");
+    const createCheck = vi
+      .fn<WalkerPiece["createCheck"]>()
+      .mockReturnValue({ outcome: "ok", value: preparedCheck() });
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValue({ outcome: "ok", value: { check: { createCheck } } });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: everywhere },
+        { modulePath: FIRST_MODULE, binding: inTests },
+      ],
+      repository: { ...REPOSITORY, files: paths.value },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation.outcome).toBe("ok");
+    expect(createCheck.mock.calls).toEqual([
+      [
+        {
+          bindings: [everywhere],
+          repository: { ...REPOSITORY, files: paths.value },
+          syntaxApi: loadedParsePort.value.syntaxApi,
+        },
+      ],
+      [
+        {
+          bindings: [inTests],
+          repository: { ...REPOSITORY, files: paths.value },
+          syntaxApi: loadedParsePort.value.syntaxApi,
+        },
+      ],
+    ]);
+  });
+
+  it("skips a file outside a binding's scope without asking its piece", async () => {
+    const paths = everyOk({
+      entries: ["src/alpha.ts", "src/alpha.test.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [production, test] = paths.value;
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const binding: CheckBinding = { ...FIRST_CLAUSE, scope: "tests", edition: edition.value };
+    assert(loadedParsePort.outcome === "ok");
+    const createFileCheck = vi
+      .fn<PreparedWalkerCheck["createFileCheck"]>()
+      .mockReturnValue({ outcome: "ok", value: { kind: "complete", hits: [] } });
+    const readHits = vi
+      .fn<PreparedWalkerCheck["readHits"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        check: { createCheck: () => ({ outcome: "ok", value: { createFileCheck, readHits } }) },
+      },
+    });
+    const preparation = await prepareWalkerPieces({
+      selected: [{ modulePath: FIRST_MODULE, binding }],
+      repository: { ...REPOSITORY, files: paths.value },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+    assert(preparation.outcome === "ok");
+    const [piece] = preparation.value;
+    assert(piece !== undefined);
+    const productionFile: WalkerFile = {
+      file: production,
+      readText: () => ({ outcome: "ok", value: "" }),
+    };
+    const testFile: WalkerFile = { file: test, readText: () => ({ outcome: "ok", value: "" }) };
+
+    const outsideScope = piece.check.createFileCheck(productionFile);
+    const insideScope = piece.check.createFileCheck(testFile);
+
+    expect(outsideScope).toStrictEqual({ outcome: "ok", value: { kind: "skipped" } });
+    expect(insideScope).toStrictEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
+    expect(createFileCheck.mock.calls).toEqual([[testFile]]);
+  });
+
+  it("scopes a binding by the test files the repository declares, not by the default suffixes", async () => {
+    const paths = everyOk({
+      entries: ["src/alpha.test.ts", "src/__tests__/alpha.ts", "src/alpha.check.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [defaultSuffixed, inTestsFolder, declaredSuffixed] = paths.value;
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const binding: CheckBinding = { ...FIRST_CLAUSE, scope: "tests", edition: edition.value };
+    assert(loadedParsePort.outcome === "ok");
+    const createFileCheck = vi
+      .fn<PreparedWalkerCheck["createFileCheck"]>()
+      .mockReturnValue({ outcome: "ok", value: { kind: "complete", hits: [] } });
+    const readHits = vi
+      .fn<PreparedWalkerCheck["readHits"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        check: { createCheck: () => ({ outcome: "ok", value: { createFileCheck, readHits } }) },
+      },
+    });
+    const preparation = await prepareWalkerPieces({
+      selected: [{ modulePath: FIRST_MODULE, binding }],
+      repository: {
+        ...REPOSITORY,
+        files: paths.value,
+        testFiles: { suffixes: ["check"], folders: ["__tests__"], integrationSuffixes: [] },
+      },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+    assert(preparation.outcome === "ok");
+    const [piece] = preparation.value;
+    assert(piece !== undefined);
+    const productionFile: WalkerFile = {
+      file: defaultSuffixed,
+      readText: () => ({ outcome: "ok", value: "" }),
+    };
+    const folderTest: WalkerFile = {
+      file: inTestsFolder,
+      readText: () => ({ outcome: "ok", value: "" }),
+    };
+    const suffixTest: WalkerFile = {
+      file: declaredSuffixed,
+      readText: () => ({ outcome: "ok", value: "" }),
+    };
+
+    const outsideScope = piece.check.createFileCheck(productionFile);
+    const inFolder = piece.check.createFileCheck(folderTest);
+    const bySuffix = piece.check.createFileCheck(suffixTest);
+
+    expect({ outsideScope, inFolder, bySuffix }).toStrictEqual({
+      outsideScope: { outcome: "ok", value: { kind: "skipped" } },
+      inFolder: { outcome: "ok", value: { kind: "complete", hits: [] } },
+      bySuffix: { outcome: "ok", value: { kind: "complete", hits: [] } },
+    });
+    expect(createFileCheck.mock.calls).toEqual([[folderTest], [suffixTest]]);
   });
 
   it("reports an unloadable module as piece-invalid with its piece root and loader detail", async () => {

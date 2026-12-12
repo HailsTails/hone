@@ -5,7 +5,7 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
-import { throwStatementCheck } from "./throw-statement-check.ts";
+import { THROW_STATEMENT_PIECE } from "./throw-statement-check.ts";
 import { textsDisk } from "./walker-disk.ts";
 
 const loadedParse = await loadParsePort({
@@ -26,58 +26,52 @@ const BINDING: CheckBinding = {
   settings: { module: "throws-in-tests.ts" },
 };
 
-describe("throwStatementCheck", () => {
-  it.each<{ readonly scope: "test" | "production"; readonly path: string }>([
-    { scope: "test", path: "src/orders.ts" },
-    { scope: "production", path: "src/orders.test.ts" },
-    { scope: "production", path: "src/orders.spec.ts" },
-    { scope: "production", path: "src/orders.spec.mts" },
-  ])("skips $path when checking $scope scope", ({ scope, path }) => {
-    const file = repoPathSchema.parse(path);
-    assert(loadedParse.outcome === "ok");
-    const { syntaxApi } = loadedParse.value;
-    const piece = throwStatementCheck(scope);
-    const prepared = piece.createCheck({
-      bindings: [BINDING],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
+describe("THROW_STATEMENT_PIECE", () => {
+  it.each(["src/orders.js", "src/orders.d.ts", "src/orders.d.mts", "dist/orders.ts"])(
+    "skips %s, which is not authored TypeScript source",
+    (path) => {
+      const file = repoPathSchema.parse(path);
+      assert(loadedParse.outcome === "ok");
+      const { syntaxApi } = loadedParse.value;
+      const piece = THROW_STATEMENT_PIECE;
+      const prepared = piece.createCheck({
+        bindings: [BINDING],
+        repository: {
+          files: [file],
+          readPresence: () => "present",
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+          disk: textsDisk({ root: "/repo", texts: {} }),
+          testFiles: {
+            suffixes: ["test", "spec"],
+            folders: [],
+            integrationSuffixes: ["integration"],
+          },
         },
-      },
-      syntaxApi,
-    });
-    assert(prepared.outcome === "ok");
+        syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
 
-    const preparedFile = prepared.value.createFileCheck({
-      file,
-      readText: () => ({ outcome: "ok", value: "throw new Error('missing');" }),
-    });
+      const preparedFile = prepared.value.createFileCheck({
+        file,
+        readText: () => ({ outcome: "ok", value: "throw new Error('missing');" }),
+      });
 
-    expect(preparedFile).toEqual({
-      outcome: "ok",
-      value: { kind: "skipped" },
-    });
-  });
+      expect(preparedFile).toEqual({
+        outcome: "ok",
+        value: { kind: "skipped" },
+      });
+    },
+  );
 
-  it.each<{ readonly scope: "test" | "production"; readonly path: string }>([
-    { scope: "test", path: "src/orders.test.ts" },
-    { scope: "production", path: "src/orders.mts" },
-    { scope: "production", path: "src/orders.ts" },
-  ])(
-    "observes a throw at its keyword with a bounded snippet in $scope scope",
-    ({ scope, path }) => {
+  it.each(["src/orders.ts", "src/orders.mts", "src/orders.test.ts", "src/orders.spec.mts"])(
+    "observes a throw at its keyword with a bounded snippet in %s",
+    (path) => {
       const file = repoPathSchema.parse(path);
       const source =
         'throw new Error(\r\n  "1234567890123456789012345678901234567890123456789012345678901234567890",\r\n);';
       assert(loadedParse.outcome === "ok");
       const { syntaxApi } = loadedParse.value;
-      const piece = throwStatementCheck(scope);
+      const piece = THROW_STATEMENT_PIECE;
       const prepared = piece.createCheck({
         bindings: [BINDING],
         repository: {
@@ -120,45 +114,6 @@ describe("throwStatementCheck", () => {
             'throw new Error( "12345678901234567890123456789012345678901234567890123456789012…',
         },
       ]);
-    },
-  );
-
-  it.each<{ readonly scope: "test" | "production"; readonly path: string; readonly kind: string }>([
-    { scope: "test", path: "src/orders.check.ts", kind: "syntax" },
-    { scope: "test", path: "src/__tests__/orders.ts", kind: "syntax" },
-    { scope: "test", path: "src/orders.test.ts", kind: "skipped" },
-    { scope: "production", path: "src/orders.check.mts", kind: "skipped" },
-    { scope: "production", path: "src/__tests__/orders.ts", kind: "skipped" },
-    { scope: "production", path: "src/orders.spec.ts", kind: "syntax" },
-  ])(
-    "prepares $path as $kind in $scope scope under the declared test files",
-    ({ scope, path, kind }) => {
-      const file = repoPathSchema.parse(path);
-      assert(loadedParse.outcome === "ok");
-      const { syntaxApi } = loadedParse.value;
-      const prepared = throwStatementCheck(scope).createCheck({
-        bindings: [BINDING],
-        repository: {
-          files: [file],
-          readPresence: () => "present",
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-          disk: textsDisk({ root: "/repo", texts: {} }),
-          testFiles: {
-            suffixes: ["check"],
-            folders: ["__tests__"],
-            integrationSuffixes: ["integration"],
-          },
-        },
-        syntaxApi,
-      });
-      assert(prepared.outcome === "ok");
-
-      const preparedFile = prepared.value.createFileCheck({
-        file,
-        readText: () => ({ outcome: "ok", value: "" }),
-      });
-
-      expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind } });
     },
   );
 });

@@ -1,5 +1,6 @@
 import type { AnchorKind } from "../finding/anchor.ts";
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
+import type { CheckScope } from "../rule-set/authored-rule-set-types.ts";
 import { type CheckOptionBinding, resolveCheckOptions } from "../rule-set/check-options.ts";
 import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
@@ -16,6 +17,7 @@ type CheckBindingFields = {
   readonly settings: unknown;
   readonly forms?: Readonly<Record<string, CheckAddressText>>;
   readonly conventions?: readonly ConventionKey[];
+  readonly scope?: CheckScope;
   readonly checkSettings: CheckSettingValues;
   readonly edition: Edition;
 };
@@ -30,14 +32,16 @@ export type CheckBinding =
   | (CheckBindingFields & { readonly ruleSet: RuleSetIdentity; readonly engine: "walker" });
 
 export const bindCheck = (
-  request: CheckBindingFields & {
+  request: Omit<CheckBindingFields, "scope"> & {
+    readonly scope?: CheckScope | undefined;
     readonly ruleSet: RuleSetIdentity;
     readonly engine: EngineId;
   },
 ): CheckBinding => {
-  const { engine, conventions, ...rest } = request;
+  const { engine, conventions, scope, ...rest } = request;
+  const declared = scope === undefined ? rest : { ...rest, scope };
   const fields =
-    conventions === undefined || conventions.length === 0 ? rest : { ...rest, conventions };
+    conventions === undefined || conventions.length === 0 ? declared : { ...declared, conventions };
   return engine === "walker"
     ? { ...fields, engine }
     : { ...fields, ...resolveCheckOptions(request), engine };

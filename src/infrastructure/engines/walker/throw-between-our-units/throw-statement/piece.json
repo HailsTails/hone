@@ -3,6 +3,7 @@
   "anchor": {
     "kind": "file"
   },
+  "scope": "production",
   "settings": {
     "module": "throws-in-production.ts"
   }

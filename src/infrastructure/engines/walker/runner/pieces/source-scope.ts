@@ -1,3 +1,4 @@
+import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 
 const GENERATED_FOLDER_NAMES: readonly string[] = [
@@ -68,4 +69,11 @@ export const typeScriptSourceKindOf = (
   if (typeScriptSourceEligibility(request) === "skipped") return "skipped";
   if (fileRoleOf(request) === "source") return "production";
   return TEST_EXTENSION.test(request.file) ? "test" : "skipped";
+};
+
+export const mapFileToCheckScopes = (request: TestFilesRequest): readonly CheckScope[] => {
+  const kind = typeScriptSourceKindOf(request);
+  if (kind === "skipped") return [];
+  if (kind === "production") return ["production"];
+  return mapTestFileToKind(request) === "unit" ? ["tests", "unit-tests"] : ["tests"];
 };

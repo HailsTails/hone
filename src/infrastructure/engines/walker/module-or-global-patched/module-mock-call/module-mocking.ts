@@ -1,7 +1,6 @@
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
-import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
@@ -74,14 +73,11 @@ const globalPatchOf = (request: SyntaxRequest): SyntaxNode | undefined => {
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository, syntaxApi }) => ({
+  createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      createFileCheck: ({ file }) => {
-        if (
-          testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped" ||
-          bindings.length === 0
-        ) {
+      createFileCheck: () => {
+        if (bindings.length === 0) {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
         const globalPatchBindings = bindings.filter(

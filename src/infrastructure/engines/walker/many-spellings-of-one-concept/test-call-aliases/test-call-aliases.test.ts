@@ -163,16 +163,17 @@ describe("the test-call aliases check", () => {
       ],
     },
     {
-      name: "skips production files",
+      name: "reports a file it is handed outside the declared test suffixes",
       file: repoPathSchema.parse("src/orders.ts"),
       source: "test();",
-      hits: [],
-    },
-    {
-      name: "skips generated files",
-      file: repoPathSchema.parse("dist/orders.test.ts"),
-      source: "test();",
-      hits: [],
+      hits: [
+        {
+          file: repoPathSchema.parse("src/orders.ts"),
+          check: BINDING.address,
+          anchor: { line: 1, column: 0 },
+          snippet: "test",
+        },
+      ],
     },
   ])("$name", ({ file, source, hits }) => {
     assert(loadedParse.outcome === "ok");
