@@ -45,6 +45,16 @@ const CHECK_CHOICE_REFUSAL_FIELDS: FailureFieldsTable<CheckChoiceRefusal, object
     `${failure.listing}:`,
     `${LISTED_TO_RUN}; ${settingsListingRepair(failure)}`,
   ],
+  "forfeiture-override-refused": ({ failure }) => [
+    failure.kind,
+    failure.address,
+    `${failure.listing}:`,
+    `forfeitureOverrides sets the forfeiture only of a check listed to run; ${
+      failure.listing === "unlisted"
+        ? "list it under checks or remove it from forfeitureOverrides"
+        : "run it or remove it from forfeitureOverrides"
+    }`,
+  ],
   "check-settings-differ": ({ failure }) => [
     failure.kind,
     failure.address,

@@ -196,6 +196,22 @@ describe("createRunLoadFailure, a check choice the settings refuse", () => {
       },
     },
     {
+      name: "a forfeiture override on a check that does not run",
+      source: {
+        kind: "forfeiture-override-refused",
+        address: "long-function#function-length",
+        listing: "unlisted",
+      },
+      failure: {
+        context: "settings",
+        failure: {
+          kind: "forfeiture-override-refused",
+          address: "long-function#function-length",
+          listing: "unlisted",
+        },
+      },
+    },
+    {
       name: "a check reading a convention the settings do not declare",
       source: {
         kind: "convention-undeclared",

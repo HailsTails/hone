@@ -10,6 +10,7 @@ import {
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
   answerCountedFindings,
+  answerFindingsCountedFor,
   answerFindings,
   type FindingAssessment,
 } from "../../domain/records/answering/answering.ts";
@@ -37,6 +38,7 @@ import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
+import { type AssessmentRequest, mapChecksToForfeiture } from "../../domain/settings/assessment.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -126,7 +128,13 @@ const selectForfeiture = (plan: VersionTwoPlan): SelectedForfeiture => {
     case "elsewhere":
       return { scope: { forfeiture: "elsewhere" }, answer: answerFindings };
     case "no-new-findings":
-      return { scope: assessment, answer: answerCountedFindings };
+      return {
+        scope: assessment,
+        answer:
+          assessment.counted === undefined
+            ? answerCountedFindings
+            : answerFindingsCountedFor({ counted: assessment.counted }),
+      };
   }
 };
 
@@ -141,6 +149,26 @@ type ReadStageInputs = {
 
 type Inputs = Omit<EngineStageRequest, "tree" | "readChangedFiles" | keyof ReadStageInputs> &
   ReadStageInputs & { readonly content: RunContent };
+
+export const mapInputsToForfeiture = (request: {
+  readonly inputs: Inputs;
+  readonly requested: AssessmentRequest;
+}): Inputs => {
+  const { settings } = request.inputs;
+  return {
+    ...request.inputs,
+    settings: {
+      ...settings,
+      selection: {
+        ...settings.selection,
+        selected: mapChecksToForfeiture({
+          requested: request.requested,
+          checks: settings.selection.selected,
+        }),
+      },
+    },
+  };
+};
 
 export const settledCatalogueOf = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;

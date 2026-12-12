@@ -17,6 +17,8 @@ import {
 } from "../../domain/records/measurement/records-unmeasured.ts";
 import type {
   AssessmentLeftElsewhere,
+  CheckForfeiture,
+  OverrideStanding,
   RunAssessment,
   RunReport,
   StaleEntry,
@@ -122,7 +124,10 @@ const createRunAssessments = (
   ...createNestedProjectionAssessments(request.runs),
 ];
 
-type ReportStatus = Pick<RunReport, "not-adopted" | "not-run" | "editions" | "projection-problems">;
+type ReportStatus = Pick<
+  RunReport,
+  "not-adopted" | "not-run" | "editions" | "forfeitures" | "projection-problems"
+>;
 
 const createRunReport = (
   request: ReportInputs & {
@@ -169,6 +174,26 @@ const createRunReport = (
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
     symptoms: mapFindingsToSymptoms({ content, findings: answering.findings }),
   };
+};
+
+const mapTouchedSetToOverrideStanding = (request: {
+  readonly touched: TouchedSet;
+}): OverrideStanding => {
+  const judgement = mapTouchedSetToBaseJudgement(request);
+  return judgement === "in-this-run" ? { standing: "applied" } : { standing: judgement };
+};
+
+const createCheckForfeitures = (request: {
+  readonly selected: NamedSettingsReading["selection"]["selected"];
+  readonly touched: TouchedSet;
+}): readonly CheckForfeiture[] => {
+  const standing = mapTouchedSetToOverrideStanding(request);
+  return request.selected.flatMap(({ check, forfeiture, replaced }): readonly CheckForfeiture[] => {
+    if (replaced !== undefined) {
+      return [{ check, forfeiture: replaced.forfeiture, standing: "replaced", by: replaced.by }];
+    }
+    return forfeiture === undefined ? [] : [{ check, forfeiture, ...standing }];
+  });
 };
 
 export type RunReportRequest = ReportInputs & {
@@ -245,6 +270,7 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
         edition: binding.edition,
         latest: editions.latest,
       })),
+    forfeitures: createCheckForfeitures({ selected: selection.selected, touched: request.touched }),
     "projection-problems": engineProblemsOf({ runs }),
   };
   const findings = runs.flatMap(({ hits, mechanism }) =>

@@ -150,6 +150,7 @@ export const runOverFoundTree = async (request: {
   const planned = createPlannedAssessment({
     assessment: runSettings.assessment,
     baseRequest: inputs.value.request,
+    checks: inputs.value.settings.selection.selected,
   });
   if (planned.outcome === "failed") return planned;
   return runVersionTwo({

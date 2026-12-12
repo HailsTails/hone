@@ -90,29 +90,6 @@ export const createRunLoadFailure = (request: {
 }): RunLoadFailure => {
   const { source } = request;
   switch (source.kind) {
-    case "arguments-invalid":
-    case "install-root-unresolvable":
-    case "file-unreadable":
-    case "file-malformed":
-    case "file-unwritable":
-    case "unsupported-version":
-    case "reserved-rule-set-name":
-    case "rule-set-name-collision":
-    case "rule-sets-share-a-check":
-    case "unknown-rule-set":
-    case "rule-set-invalid":
-    case "rule-set-not-upgraded":
-    case "item-facts-in-page":
-    case "rule-set-half-upgraded":
-    case "mechanism-not-allowed":
-    case "piece-missing":
-    case "git-failed":
-    case "config-root-untracked":
-    case "unexpected-error":
-    case "catalogue-not-read":
-    case "upgrade-needed":
-    case "symptom-unheld":
-      return { context: "shared", failure: source };
     case "revision-without-merge-base":
       return { context: "change", failure: source };
     case "selection-absent":
@@ -131,11 +108,14 @@ export const createRunLoadFailure = (request: {
     case "duplicate-check":
     case "checks-run-together":
     case "check-settings-refused":
+    case "forfeiture-override-refused":
     case "check-settings-differ":
     case "convention-undeclared":
       return { context: "settings", failure: source };
     case "records-folder":
     case "records-documents":
       return { context: "records", failure: source };
+    default:
+      return { context: "shared", failure: source };
   }
 };

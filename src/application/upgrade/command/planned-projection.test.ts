@@ -15,6 +15,7 @@ const SETTINGS: VersionTwoSettingsFile = {
   checks: [],
   checkSettings: [],
   forfeiture: "this-run",
+  forfeitureOverrides: [],
   reportOutput: "full",
   checkEditions: "pinned",
   eslintConfigLookup: { lookup: "detected" },

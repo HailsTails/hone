@@ -52,6 +52,7 @@ const EXPECTED_VERSION_TWO = {
     },
   ],
   forfeiture: "this-run",
+  forfeitureOverrides: [],
   reportOutput: "full",
   checkEditions: "pinned",
   eslintConfigLookup: { lookup: "detected" },

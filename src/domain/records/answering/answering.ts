@@ -26,6 +26,12 @@ import {
 } from "../measurement/records-unmeasured.ts";
 import { type CheckTotal, createCheckTotals } from "./check-totals.ts";
 import {
+  type CountedChecks,
+  filterCountedTotals,
+  mapDebtToHolding,
+  filterCountedIssues,
+} from "./counted-checks.ts";
+import {
   compareDebt,
   type DebtComparison,
   type DebtComparisonEvidence,
@@ -633,8 +639,10 @@ export const answerFindings = (request: AnsweringRequest): TouchedFileAnswering 
   unmeasured: unmeasuredDebtForfeiture(request),
 });
 
-export const answerCountedFindings = (request: ComparisonRequest): CountedAnswering => {
-  const judged = judgeFindings({ ...request, forfeited: [] });
+const countFindings = (
+  request: ComparisonRequest & { readonly forfeited: readonly PlacedRecord[] },
+): CountedAnswering => {
+  const judged = judgeFindings(request);
   const comparison = request.readComparison();
   const { base } = comparison;
   const baselined = createBaselinedPairs(comparison);
@@ -671,3 +679,27 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
     }),
   };
 };
+
+export const answerCountedFindings = (request: ComparisonRequest): CountedAnswering =>
+  countFindings({ ...request, forfeited: [] });
+
+export const answerFindingsCountedFor =
+  (counting: { readonly counted: CountedChecks }) =>
+  (request: ComparisonRequest): CountedAnswering => {
+    const { counted } = counting;
+    const answering = countFindings({
+      ...request,
+      forfeited: mapTouchedSetToForfeitedRecords(request).filter(
+        ({ record }) =>
+          record.kind === "debt" && mapDebtToHolding({ counted, debt: record }) === "pays-on-touch",
+      ),
+    });
+    return {
+      ...answering,
+      checkTotals: filterCountedTotals({ counted, totals: answering.checkTotals }),
+      debtComparison: {
+        ...answering.debtComparison,
+        issues: filterCountedIssues({ counted, issues: answering.debtComparison.issues }),
+      },
+    };
+  };
