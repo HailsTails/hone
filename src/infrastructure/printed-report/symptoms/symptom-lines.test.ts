@@ -3,26 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import type { ShownPathOf } from "../../../application/ports/installation/shown-path-of.ts";
 import type {
   Case,
-  Check,
-  Engine,
   Pointed,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Symptom,
-  SymptomCatalogue,
   AuthorisedLocationKind,
-  UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { mapSymptomToLine, symptomUnheldText } from "./symptom-lines.ts";
-
-const WALKER: Engine = { name: "walker" };
-
-const ESLINT_ENGINE: Engine = { name: "eslint" };
 
 const TESTS_ARE_OURS: Principle = {
   ruleSet: TOOL_RULE_SET,
@@ -146,13 +135,6 @@ const IT_EACH_OVER_TYPED_ROWS: Recipe = {
   reason: { text: "each row is a case", standing: "accepted" },
 };
 
-const DEBT_KIND: UnboundRecordKind = {
-  name: "debt",
-  title: "Debt",
-  phrase: "debt",
-  todaysFormat: "file-carve-out",
-};
-
 const AUTHORISED_LOCATION_KIND: AuthorisedLocationKind = {
   name: "authorised-location",
   title: "Authorised location",
@@ -228,96 +210,6 @@ const CLAIMED_TYPE: Symptom = {
       binds: [],
     },
   ],
-};
-
-const CLOCK_SOURCES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-17"),
-  clause: clauseIdOf("clock-sources"),
-};
-
-const TEST_BODY_LOGIC = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const CAST_EXPRESSIONS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-2"),
-  clause: clauseIdOf("cast-expressions"),
-};
-
-const CLOCK_CHECK: Check = {
-  name: "clock-sources",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-  page: "date-used-directly/clock-sources.md",
-  clause: CLOCK_SOURCES,
-  engines: [WALKER],
-  forms: [],
-  findingSpecifics: [],
-};
-
-const TEST_BODY_CHECK: Check = {
-  name: "test-body",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-  page: "branch-in-a-test/test-body.md",
-  clause: TEST_BODY_LOGIC,
-  engines: [WALKER],
-  forms: ["branching-with-if"],
-  findingSpecifics: [],
-};
-
-const CAST_CHECK: Check = {
-  name: "cast-expressions",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-  page: "claimed-type/cast-expressions.md",
-  clause: CAST_EXPRESSIONS,
-  engines: [ESLINT_ENGINE],
-  forms: [],
-  findingSpecifics: [],
-};
-
-const REPORT_CATALOGUE: SymptomCatalogue = {
-  principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
-  rules: [
-    PORTS_DECLARED_INSIDE,
-    WRITTEN_OUT_ANSWERS,
-    DOER_OR_ORCHESTRATOR,
-    STRAIGHT_THROUGH_TESTS,
-    DECLARED_NOT_ASSERTED,
-  ],
-  cases: [NEEDS_THE_CURRENT_TIME, DOES_ONE_JOB, CHECKS_A_VALUE, GIVES_A_VALUE_ITS_TYPE],
-  recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
-  recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-  clauses: [
-    {
-      clause: CLOCK_SOURCES,
-      sight: {
-        kind: "one-symptom",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-      },
-    },
-    {
-      clause: TEST_BODY_LOGIC,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          {
-            form: "branching-with-if",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-          },
-        ],
-      },
-    },
-    {
-      clause: CAST_EXPRESSIONS,
-      sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
-    },
-  ],
-  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
-  namedBans: [{ outsideDependency: "lodash" }],
 };
 
 describe("mapSymptomToLine", () => {
