@@ -4,6 +4,7 @@ import { argumentProblemText, argumentsInvalid } from "./argument-problem.ts";
 import {
   FORFEITURE_OPTION,
   LEAVE_OPTION,
+  NAME_OPTION,
   REPO_OPTION,
   REPORT_OUTPUT_OPTION,
 } from "./command-line.ts";
@@ -47,8 +48,8 @@ describe("argumentProblemText", () => {
       text: "--forfeiture is given more than once; give it once",
     },
     {
-      problem: { kind: "option-required", subcommand: "check", option: REPO_OPTION },
-      text: "hone check needs --repo <dir>: the folder that holds hone.config.json, usually the repository root",
+      problem: { kind: "option-required", subcommand: "explain", option: NAME_OPTION },
+      text: "hone explain needs --name <name>: a check address as a finding names it, such as date-used-directly#clock-sources, or the name of a symptom, rule, case or principle",
     },
   ] as const)("words $problem.kind for the person who typed the command", ({ problem, text }) => {
     const worded = argumentProblemText({ problem });

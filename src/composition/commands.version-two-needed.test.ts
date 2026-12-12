@@ -75,7 +75,7 @@ describe("VERSION_TWO_NEEDED", () => {
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
 
-  it("says --repo is needed, without looking at any file, when it is not given", async () => {
+  it("says --repo needs a value, without looking at any file, when it is given none", async () => {
     const exists = vi.fn<FileTextPort["exists"]>();
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
@@ -93,7 +93,7 @@ describe("VERSION_TWO_NEEDED", () => {
 
     await handler({
       process: {
-        arguments: [],
+        arguments: ["--repo"],
         writeOut,
         writeError: vi.fn<ProcessPort["writeError"]>(),
         exitWith,
@@ -104,7 +104,7 @@ describe("VERSION_TWO_NEEDED", () => {
 
     expect(exists).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: arguments-invalid hone authorise needs --repo <dir>: the folder that holds hone.config.json, usually the repository root\n",
+      text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n",
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });

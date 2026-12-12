@@ -123,18 +123,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/repo-argument.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/run-path/command-run-path.test.ts",
-      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",

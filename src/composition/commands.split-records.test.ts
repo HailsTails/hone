@@ -178,7 +178,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 0 });
   });
 
-  it("exits 2 with arguments-invalid when --repo is missing, reading no records", async () => {
+  it("exits 2 with arguments-invalid when --repo has no value, reading no records", async () => {
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>();
     const exists = vi.fn<FileTextPort["exists"]>();
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
@@ -198,7 +198,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
 
     await handler({
       process: {
-        arguments: [],
+        arguments: ["--repo"],
         writeOut,
         writeError: vi.fn<ProcessPort["writeError"]>(),
         exitWith,
@@ -210,7 +210,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     expect(exists).not.toHaveBeenCalled();
     expect(exceptionRepositoryOf).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: arguments-invalid hone split-records needs --repo <dir>: the folder that holds disciplines.json, usually the repository root\n",
+      text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n",
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });

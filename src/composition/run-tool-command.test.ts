@@ -610,12 +610,12 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       line: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
     },
     {
-      case: "no --repo",
+      case: "no --repo, run from a folder without hone.config.json",
       disciplines: "absent",
       config: "absent",
       path: POSIX_PATH,
       arguments: [],
-      line: "load failure: arguments-invalid hone authorise needs --repo <dir>: the folder that holds hone.config.json, usually the repository root\n",
+      line: "load failure: config-absent /work holds no hone.config.json; give the folder that holds it, usually the repository root\n",
     },
     {
       case: "a --repo that resolves to no absolute path",

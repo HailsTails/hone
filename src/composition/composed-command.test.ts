@@ -153,7 +153,7 @@ describe("commandOf", () => {
 
   it("prints a run failure the run gives, with no upgrade command when no repository was located", async () => {
     const process: ProcessPort = {
-      arguments: ["shop"],
+      arguments: ["--repo"],
       writeOut: vi.fn<ProcessPort["writeOut"]>(),
       writeError: vi.fn<ProcessPort["writeError"]>(),
       exitWith: vi.fn<ProcessPort["exitWith"]>(),

@@ -28,7 +28,7 @@ describe("subcommandOf", () => {
 describe("COMMANDS", () => {
   it("names the value choices of each check option from the values the option accepts", () => {
     expect(COMMANDS.check.options).toMatchObject([
-      { name: "--repo", value: "<dir>", need: "required" },
+      { name: "--repo", value: "<dir>", need: "optional" },
       { name: "--base-revision", value: "<revision>", need: "optional" },
       { name: "--target", value: "<ref>", need: "optional" },
       { name: "--pre-push", value: "<remote>", need: "optional", occurrence: "once" },
@@ -69,18 +69,18 @@ describe("COMMANDS", () => {
     );
   });
 
-  it("gives explain --repo and --name once and always, and --json taking no value", () => {
+  it("gives explain --repo once, --name once and always, and --json taking no value", () => {
     const options = COMMANDS.explain.options;
 
     expect(options).toMatchObject([
-      { name: "--repo", takes: "value", need: "required", occurrence: "once" },
+      { name: "--repo", takes: "value", need: "optional", occurrence: "once" },
       { name: "--name", takes: "value", need: "required", occurrence: "once" },
       { name: "--json", takes: "nothing" },
     ]);
   });
 
   it("gives project only --repo", () => {
-    expect(COMMANDS.project.options).toMatchObject([{ name: "--repo", need: "required" }]);
+    expect(COMMANDS.project.options).toMatchObject([{ name: "--repo", need: "optional" }]);
   });
 
   it("describes the base options by what each measures from and what each overrides", () => {
@@ -99,12 +99,12 @@ describe("COMMANDS", () => {
 
   it("names hone.config.json for --repo, and disciplines.json only for the commands that take a version 1 repository", () => {
     expect(REPO_OPTION.summary).toBe(
-      "the folder that holds hone.config.json, usually the repository root",
+      "the folder that holds hone.config.json, usually the repository root; defaults to the current folder",
     );
     expect(COMMANDS.upgrade.options).toEqual([VERSION_ONE_REPO_OPTION]);
     expect(COMMANDS["split-records"].options).toEqual([VERSION_ONE_REPO_OPTION]);
     expect(VERSION_ONE_REPO_OPTION.summary).toBe(
-      "the folder that holds disciplines.json, usually the repository root",
+      "the folder that holds disciplines.json, usually the repository root; defaults to the current folder",
     );
   });
 });
