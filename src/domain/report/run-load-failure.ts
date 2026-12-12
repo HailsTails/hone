@@ -1,10 +1,6 @@
 import type { SymptomUnheld } from "../language-layer/rule-content.ts";
 import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
-import type {
-  BaseRefusal,
-  BaseRequired,
-  RevisionWithoutMergeBase,
-} from "../repository/base-refusal.ts";
+import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-refusal.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
@@ -55,7 +51,6 @@ export type UpgradeNeeded = {
 
 export type RunLoadFailureSource =
   | VersionTwoLoadFailure
-  | BaseRequired
   | RevisionWithoutMergeBase
   | CheckChoiceRefusal
   | HoneRecordsFailure
@@ -95,7 +90,6 @@ export const createRunLoadFailure = (request: {
 }): RunLoadFailure => {
   const { source } = request;
   switch (source.kind) {
-    case "base-required":
     case "revision-without-merge-base":
       return { context: "change", failure: source };
     case "selection-absent":

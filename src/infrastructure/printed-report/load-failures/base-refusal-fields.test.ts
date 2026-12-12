@@ -76,14 +76,6 @@ describe("mapBaseRefusalToFields", () => {
         "shares no history with HEAD in this clone; a shallow clone needs more history, such as from git fetch --unshallow",
       ],
     },
-    {
-      name: "a run given no base",
-      failure: { kind: "base-required" },
-      fields: [
-        "base-required",
-        "give --base-revision or --target, or set target in hone.config.json",
-      ],
-    },
   ])("names $name", ({ failure, fields }) => {
     const mapped = mapBaseRefusalToFields({ failure });
 
