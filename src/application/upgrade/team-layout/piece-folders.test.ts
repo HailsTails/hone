@@ -2,18 +2,18 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ImportsRewrittenOf,
   VersionOnePiece,
 } from "../../ports/upgrade/version-one-team-layout.ts";
 import { pieceFolderFilesOf } from "./piece-folders.ts";
 
-const ACME = { name: ruleSetNameOf("acme") };
+const PIECE_ADDRESSES = ["acme/ACME-2#scratch-files", "acme/ACME-2#draft-files"] as const;
 
 const createPiece = (edition: Edition): VersionOnePiece => ({
   mechanism: "walker",
@@ -28,13 +28,9 @@ const createPiece = (edition: Edition): VersionOnePiece => ({
   ],
 });
 
-const createScratch = (edition: Edition) => ({
-  clause: {
-    ruleSet: ACME,
-    discipline: disciplineIdOf("ACME-2"),
-    clause: clauseIdOf("scratch-files"),
-  },
-  piece: createPiece(edition),
+const createScratch = (request: { readonly edition: Edition; readonly clause: ClauseAddress }) => ({
+  clause: request.clause,
+  piece: createPiece(request.edition),
 });
 
 const createDraftsPiece = (edition: Edition): VersionOnePiece => ({
@@ -47,20 +43,18 @@ const createDraftsPiece = (edition: Edition): VersionOnePiece => ({
   ],
 });
 
-const createDrafts = (edition: Edition) => ({
-  clause: {
-    ruleSet: ACME,
-    discipline: disciplineIdOf("ACME-2"),
-    clause: clauseIdOf("draft-files"),
-  },
-  piece: createDraftsPiece(edition),
+const createDrafts = (request: { readonly edition: Edition; readonly clause: ClauseAddress }) => ({
+  clause: request.clause,
+  piece: createDraftsPiece(request.edition),
 });
 
 describe("pieceFolderFilesOf", () => {
   it("moves a folder only one clause uses into that clause's check, each file through the import rewriter", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const scratch = createScratch(firstEdition.value);
+    const scratchClause = createClauseAddress("acme/ACME-2#scratch-files");
+    assert(scratchClause.outcome === "ok");
+    const scratch = createScratch({ edition: firstEdition.value, clause: scratchClause.value });
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
     const scratchFiles = createCatalogueName("scratch-files");
@@ -106,10 +100,13 @@ describe("pieceFolderFilesOf", () => {
   it("moves each clause's module to its own check and the shared files once to the clause first by name, with the moved files' imports rewritten", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const scratch = createScratch(firstEdition.value);
+    const addresses = everyOk({ entries: PIECE_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [scratchClause, draftClause] = addresses.value;
+    const scratch = createScratch({ edition: firstEdition.value, clause: scratchClause });
     const draftsPiece = createDraftsPiece(firstEdition.value);
     const piece = createPiece(firstEdition.value);
-    const drafts = createDrafts(firstEdition.value);
+    const drafts = createDrafts({ edition: firstEdition.value, clause: draftClause });
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
     const scratchFiles = createCatalogueName("scratch-files");
@@ -148,8 +145,11 @@ describe("pieceFolderFilesOf", () => {
   it("refuses a folder whose one module serves several clauses, naming the module and the clauses", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const scratch = createScratch(firstEdition.value);
-    const drafts = createDrafts(firstEdition.value);
+    const addresses = everyOk({ entries: PIECE_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [scratchClause, draftClause] = addresses.value;
+    const scratch = createScratch({ edition: firstEdition.value, clause: scratchClause });
+    const drafts = createDrafts({ edition: firstEdition.value, clause: draftClause });
     const piece = createPiece(firstEdition.value);
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
@@ -186,7 +186,9 @@ describe("pieceFolderFilesOf", () => {
   it("refuses a moved file whose imports the rewriter cannot follow, naming the file and line", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const scratch = createScratch(firstEdition.value);
+    const scratchClause = createClauseAddress("acme/ACME-2#scratch-files");
+    assert(scratchClause.outcome === "ok");
+    const scratch = createScratch({ edition: firstEdition.value, clause: scratchClause.value });
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
     const scratchFiles = createCatalogueName("scratch-files");

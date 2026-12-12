@@ -1,15 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../src/domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../src/domain/rule-set/discipline-id-of.ts";
+import type { ClauseAddress } from "../../../src/domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
+import { everyOk } from "../../../src/domain/settings/every-ok.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import { addressedCheckOf, checksPageOf } from "./checks-page.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install/rules" });
 
-const FILE: CatalogueFile = {
+const CHECKS_ADDRESSES = ["CD-1#any-cast", "CD-1#non-null"] as const;
+
+const createFile = (request: {
+  readonly anyCast: ClauseAddress;
+  readonly nonNull: ClauseAddress;
+}): CatalogueFile => ({
   version: 1,
   principles: [],
   rules: [],
@@ -45,30 +50,27 @@ const FILE: CatalogueFile = {
     {
       symptom: "claimed-type",
       name: "cast-to-any",
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-1"),
-        clause: clauseIdOf("any-cast"),
-      },
+      clause: request.anyCast,
     },
     {
       symptom: "claimed-type",
       name: "non-null-assertions",
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-1"),
-        clause: clauseIdOf("non-null"),
-      },
+      clause: request.nonNull,
     },
   ],
   namedBans: [],
-};
+});
 
 describe("checksPageOf", () => {
   it("renders each check under its symptom with its prose, leaving out a symptom with no checks", () => {
+    const addresses = everyOk({ entries: CHECKS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [anyCast, nonNull] = addresses.value;
+    const file = createFile({ anyCast, nonNull });
+
     const checksPage = checksPageOf({
       bindings: new Map(),
-      file: FILE,
+      file,
       path: PATH,
       prose: new Map([
         [
@@ -85,17 +87,16 @@ describe("checksPageOf", () => {
   });
 
   it("lists a check's margin facts above its prose, in the order flags beyond the symptom, misses, settings traced to", () => {
+    const addresses = everyOk({ entries: CHECKS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [anyCast, nonNull] = addresses.value;
     const file: CatalogueFile = {
-      ...FILE,
+      ...createFile({ anyCast, nonNull }),
       checks: [
         {
           symptom: "claimed-type",
           name: "cast-to-any",
-          clause: {
-            ruleSet: TOOL_RULE_SET,
-            discipline: disciplineIdOf("CD-1"),
-            clause: clauseIdOf("any-cast"),
-          },
+          clause: anyCast,
           settingsTracedTo: "none.",
           misses: "casts in strings.",
           flagsBeyondTheSymptom: "`as const`.",
@@ -119,9 +120,14 @@ describe("checksPageOf", () => {
   });
 
   it("lists the engines bound to each check, leaving out the line for a check no engine runs", () => {
+    const addresses = everyOk({ entries: CHECKS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [anyCast, nonNull] = addresses.value;
+    const file = createFile({ anyCast, nonNull });
+
     const checksPage = checksPageOf({
       bindings: new Map([["claimed-type#cast-to-any", [{ name: "walker" }, { name: "eslint" }]]]),
-      file: FILE,
+      file,
       path: PATH,
       prose: new Map(),
     });
@@ -135,19 +141,17 @@ describe("checksPageOf", () => {
 
 describe("checksPageOf, over a check that declares forms", () => {
   it("lists the forms its clause sees under its symptom, between its engines and its margin", () => {
-    const clause = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-1"),
-      clause: clauseIdOf("any-cast"),
-    };
+    const addresses = everyOk({ entries: CHECKS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [anyCast, nonNull] = addresses.value;
 
     const page = checksPageOf({
       bindings: new Map([["claimed-type#cast-to-any", [{ name: "walker" }]]]),
       file: {
-        ...FILE,
+        ...createFile({ anyCast, nonNull }),
         clauses: [
           {
-            clause,
+            clause: anyCast,
             sight: {
               kind: "symptom-by-form",
               forms: [
@@ -158,7 +162,9 @@ describe("checksPageOf, over a check that declares forms", () => {
             },
           },
         ],
-        checks: [{ symptom: "claimed-type", name: "cast-to-any", clause, misses: "strings." }],
+        checks: [
+          { symptom: "claimed-type", name: "cast-to-any", clause: anyCast, misses: "strings." },
+        ],
       },
       path: PATH,
       prose: new Map(),

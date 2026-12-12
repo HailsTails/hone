@@ -1,10 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
-import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../src/domain/rule-set/clause-id-of.ts";
+import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../src/domain/rule-set/discipline-id-of.ts";
 import type { SourceCase } from "../../src/domain/rule-set/rule-set-types.ts";
 import type { RunnerClause } from "../../src/domain/runner/runner-module-types.ts";
 import {
@@ -48,18 +46,19 @@ describe.each([
   ({ modules }) => {
     it.each<{
       readonly name: string;
-      readonly clause: Omit<RunnerClause, "edition">;
+      readonly address:
+        | "CD-14#class-syntax"
+        | "CD-14#static-only-class"
+        | "CD-44#parameter-reassignment"
+        | "CD-27#skipped-tests";
+      readonly clause: Omit<RunnerClause, "edition" | "address">;
       readonly edition: "1" | "2";
       readonly cases: readonly SourceCase[];
     }>([
       {
         name: "the class-authoring rule from its shared plugin module",
+        address: "CD-14#class-syntax",
         clause: {
-          address: {
-            ruleSet: TOOL_RULE_SET,
-            discipline: disciplineIdOf("CD-14"),
-            clause: clauseIdOf("class-syntax"),
-          },
           anchor: { kind: "keyword", keyword: "class" },
           pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
           settings: {
@@ -88,12 +87,8 @@ describe.each([
       },
       {
         name: "a typescript-eslint rule the piece reuses",
+        address: "CD-14#static-only-class",
         clause: {
-          address: {
-            ruleSet: TOOL_RULE_SET,
-            discipline: disciplineIdOf("CD-14"),
-            clause: clauseIdOf("static-only-class"),
-          },
           anchor: { kind: "keyword", keyword: "class" },
           pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/static-members-only`,
           settings: {
@@ -122,12 +117,8 @@ describe.each([
       },
       {
         name: "an ESLint core rule the piece reuses",
+        address: "CD-44#parameter-reassignment",
         clause: {
-          address: {
-            ruleSet: TOOL_RULE_SET,
-            discipline: disciplineIdOf("CD-44"),
-            clause: clauseIdOf("parameter-reassignment"),
-          },
           anchor: { kind: "keyword", keyword: "=" },
           pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/rebinding/parameter-reassignment`,
           settings: {
@@ -158,12 +149,8 @@ describe.each([
       },
       {
         name: "a shared plugin rule module at its first edition",
+        address: "CD-27#skipped-tests",
         clause: {
-          address: {
-            ruleSet: TOOL_RULE_SET,
-            discipline: disciplineIdOf("CD-27"),
-            clause: clauseIdOf("skipped-tests"),
-          },
           anchor: { kind: "keyword", keyword: "skip" },
           pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
           settings: {
@@ -187,12 +174,8 @@ describe.each([
       },
       {
         name: "a shared plugin rule module at its second edition",
+        address: "CD-27#skipped-tests",
         clause: {
-          address: {
-            ruleSet: TOOL_RULE_SET,
-            discipline: disciplineIdOf("CD-27"),
-            clause: clauseIdOf("skipped-tests"),
-          },
           anchor: { kind: "keyword", keyword: "skip" },
           pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
           settings: {
@@ -216,9 +199,11 @@ describe.each([
       },
     ])(
       "$name has no conformance failure over its flag and allow cases",
-      async ({ clause, edition, cases }) => {
+      async ({ address, clause, edition, cases }) => {
         const createdEdition = createEdition(edition);
         assert(createdEdition.outcome === "ok");
+        const clauseAddress = createClauseAddress(address);
+        assert(clauseAddress.outcome === "ok");
         const runner = runnerModuleSchema.parse(
           toolchainBoundEmbeddedRunner({
             toolchain: loadEslintToolchain({
@@ -248,7 +233,7 @@ describe.each([
         );
 
         const conformance = await checkConformance({
-          clause: { ...clause, edition: createdEdition.value },
+          clause: { ...clause, address: clauseAddress.value, edition: createdEdition.value },
           cases,
           runner,
         });

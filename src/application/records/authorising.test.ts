@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
   Check,
@@ -17,10 +17,10 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
@@ -66,12 +66,6 @@ const CAUSAL_WHY_CHAIN: WhyChain = {
   readback:
     "Older tools still carry pre-monorepo patterns, therefore the audit never adopted the shared slug type, therefore its matcher copied the branch-name validator's lowercase rule, therefore the audit refuses tracker ids in carve-out names.",
   owner: "capture 01a0b421",
-};
-
-const CAST_EXPRESSIONS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-2"),
-  clause: clauseIdOf("cast-expressions"),
 };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
@@ -121,27 +115,30 @@ const CLAIMED_TYPE: Symptom = {
   correctUses: [{ situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binds: [] }],
 };
 
-const CAST_CHECK: Check = {
+const CAST_CHECK = {
   name: "cast-expressions",
   symptom: CLAIMED_TYPE,
   page: "claimed-type/cast-expressions.md",
-  clause: CAST_EXPRESSIONS,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const REPORT_CATALOGUE: SymptomCatalogue = {
+const createReportCatalogue = (request: {
+  readonly castExpressions: ClauseAddress;
+}): SymptomCatalogue => ({
   principles: [{ ruleSet: TOOL_RULE_SET, name: "one-place-decides", title: "One place decides" }],
   rules: [DECLARED_NOT_ASSERTED],
   cases: [CLAIMED_TYPE.mayIndicate[0].case],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
   symptoms: [CLAIMED_TYPE],
-  clauses: [{ clause: CAST_EXPRESSIONS, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } }],
-  checks: [CAST_CHECK],
+  clauses: [
+    { clause: request.castExpressions, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
+  ],
+  checks: [{ ...CAST_CHECK, clause: request.castExpressions }],
   namedBans: [],
-};
+});
 
 const WEBHOOK_FILE = repoPathOf("src/adapters/stripe-webhook.ts");
 
@@ -244,10 +241,14 @@ type RefusalRow = { readonly refusal: RecordRefusal };
 
 describe("the authorised location a person's arguments write", () => {
   it("writes one record from the arguments, with the why chain the person gave", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const authorising = authorisingOf({
       request: REQUEST,
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor: EDITOR_WRITING_WEBHOOK,
     });
@@ -259,6 +260,10 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("hands the editor the arguments as one entry for the symptom's authorised-locations file", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
@@ -266,7 +271,7 @@ describe("the authorised location a person's arguments write", () => {
     authorisingOf({
       request: REQUEST,
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -277,6 +282,10 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("files a record that names one check under its symptom, and keeps the check in the record", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
@@ -287,7 +296,7 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       },
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -303,6 +312,10 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("hands the editor the outside party a symptom that binds one is authorised for", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const outsideImport: Symptom = {
       ...CLAIMED_TYPE,
       name: "outside-import-past-a-boundary",
@@ -329,7 +342,7 @@ describe("the authorised location a person's arguments write", () => {
         outsideParty: "stripe",
       },
       documents: [],
-      catalogue: { ...REPORT_CATALOGUE, symptoms: [CLAIMED_TYPE, outsideImport] },
+      catalogue: { ...reportCatalogue, symptoms: [CLAIMED_TYPE, outsideImport] },
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -349,6 +362,10 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("hands the editor the target type a symptom that binds one is authorised for", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const castSite: Symptom = {
       ...CLAIMED_TYPE,
       correctUses: [
@@ -367,7 +384,7 @@ describe("the authorised location a person's arguments write", () => {
     authorisingOf({
       request: { ...REQUEST, targetType: "ReadonlyArray<RowShape>" },
       documents: [],
-      catalogue: { ...REPORT_CATALOGUE, symptoms: [castSite] },
+      catalogue: { ...reportCatalogue, symptoms: [castSite] },
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -384,6 +401,10 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("hands the reader a location naming an outside party as given, and refuses it as the reader does on a symptom that binds none", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
@@ -401,7 +422,7 @@ describe("the authorised location a person's arguments write", () => {
         outsideParty: "stripe",
       },
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: readerRefusing([{ place: ADDED_PLACE, refusals: [refusal] }]),
       recordsEditor,
     });
@@ -431,6 +452,10 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("hands the reader a location on a symptom with no authorised-location correct use, and refuses it as the reader does", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const loopKeyword: Symptom = {
       ...CLAIMED_TYPE,
       name: "loop-keyword",
@@ -446,7 +471,7 @@ describe("the authorised location a person's arguments write", () => {
     const authorising = authorisingOf({
       request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
       documents: [],
-      catalogue: { ...REPORT_CATALOGUE, symptoms: [CLAIMED_TYPE, loopKeyword] },
+      catalogue: { ...reportCatalogue, symptoms: [CLAIMED_TYPE, loopKeyword] },
       recordsReader: readerRefusing([{ place: ADDED_PLACE, refusals: [refusal] }]),
       recordsEditor,
     });
@@ -476,10 +501,14 @@ describe("the authorised location a person's arguments write", () => {
     { refusal: { kind: "scheme-party-stated", outsideParty: "node:" } },
     { refusal: { kind: "no-authorised-correct-use", symptom: "claimed-type" } },
   ])("refuses what the reading refuses as $refusal.kind, and writes nothing", ({ refusal }) => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const authorising = authorisingOf({
       request: REQUEST,
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: readerRefusing([{ place: ADDED_PLACE, refusals: [refusal] }]),
       recordsEditor: EDITOR_WRITING_WEBHOOK,
     });
@@ -491,17 +520,23 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("files a team's record in its rule set's authorised-locations folder, its address kept bare in the entry", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     authorisingOf({
       request: {
         ...REQUEST,
-        answers: { ruleSet: { name: ruleSetNameOf("acme") }, name: "claimed-type" },
+        answers: { ruleSet: { name: acme.value }, name: "claimed-type" },
       },
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -514,6 +549,10 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("adds to the records the file already holds, reading the other files beside the file it rewrote", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const recordsReader = readerRefusing([]);
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [BOTH_DOCUMENT] },
@@ -522,7 +561,7 @@ describe("the authorised location a person's arguments write", () => {
     const authorised = authorisingOf({
       request: { ...REQUEST, file: OTHER_FILE },
       documents: [WEBHOOK_DOCUMENT, UNRELATED_DOCUMENT],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader,
       recordsEditor,
     });
@@ -532,16 +571,20 @@ describe("the authorised location a person's arguments write", () => {
     });
     expect(recordsReader.recordsReadingOf).toHaveBeenCalledWith({
       documents: [UNRELATED_DOCUMENT, BOTH_DOCUMENT],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       base: { measured: "no", base: { state: "not-given" } },
     });
   });
 
   it("writes nothing for a record the file already holds, and says where", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const authorising = authorisingOf({
       request: REQUEST,
       documents: [WEBHOOK_DOCUMENT],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: readerRefusing([
         { place: OTHER_PLACE, refusals: [{ kind: "duplicate", of: ADDED_PLACE }] },
       ]),
@@ -558,10 +601,14 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("accepts the added record when the reading refuses only a record at another place", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const authorising = authorisingOf({
       request: REQUEST,
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: readerRefusing([
         {
           place: OTHER_PLACE,
@@ -578,10 +625,14 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses a why chain the reading refuses at the added record's place, and writes nothing", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const authorising = authorisingOf({
       request: { ...REQUEST, rootCause: "no" },
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: readerRefusing([
         {
           place: ADDED_PLACE,
@@ -601,10 +652,14 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses with every refusal at the added record's place, a duplicate among them included", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const authorising = authorisingOf({
       request: REQUEST,
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: readerRefusing([
         {
           place: ADDED_PLACE,
@@ -630,10 +685,14 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses a symptom the reading does not find in the catalogue", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const authorising = authorisingOf({
       request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "no-such-symptom" } },
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: readerRefusing([
         {
           place: ADDED_PLACE,
@@ -653,6 +712,10 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses a symptom whose name cannot name a records file, and edits nothing", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
@@ -661,7 +724,7 @@ describe("the authorised location a person's arguments write", () => {
     const authorising = authorisingOf({
       request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" } },
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -683,10 +746,14 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("fails, rather than rewrite, when a records file it would add to is not a records document", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const authorising = authorisingOf({
       request: REQUEST,
       documents: [{ file: RECORDS_FILE, document: { records: [] } }],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor: editorAdding({
         added: { outcome: "failed", error: EDIT_FAILURE },
@@ -698,10 +765,14 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("fails with the reading's refusals when the documents it would write cannot be read as records", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+
     const authorising = authorisingOf({
       request: REQUEST,
       documents: [],
-      catalogue: REPORT_CATALOGUE,
+      catalogue: reportCatalogue,
       recordsReader: {
         recordsReadingOf: vi
           .fn<RecordsReader["recordsReadingOf"]>()
