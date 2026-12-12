@@ -41,7 +41,7 @@ import type {
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { ChecksRunnerPorts } from "./checks-ports.ts";
 import type { ChecksRepository } from "./checks-repository.ts";
-import { createRequestChecksRunner, createProjectedRun } from "./checks-runner.ts";
+import { createRequestChecksRunner, runNamedConfiguration } from "./checks-runner.ts";
 
 const DECLARATION_TEXT =
   "declare const projection: readonly unknown[];\nexport default projection;\n";
@@ -359,7 +359,7 @@ const createQueryRequest = (stubs: {
   readonly query: QueryInstance;
   readonly repository?: Partial<ChecksRepository>;
   readonly projectionFiles: EslintProjectionFiles;
-}): Parameters<typeof createProjectedRun>[0] => {
+}): Parameters<typeof createRequestChecksRunner>[0] => {
   const realModules = createDefaultModuleLoaderPort({});
   const stubbedEslint: EslintPort = {
     boundary: SILENT_BOUNDARY,
@@ -421,7 +421,7 @@ const createProjectionRunner = (stubs: {
   readonly governance: GovernanceInstance;
 }) => createProjectionReadingRunner({ ...stubs, fileText: createDefaultFileTextPort({}) });
 
-describe("createProjectedRun, run against a projection whose status the caller has read", () => {
+describe("runNamedConfiguration, run against the projection at the configuration file it is named", () => {
   it("reports each given package file whose projection is not in effect as an unapplied slice", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
@@ -441,17 +441,16 @@ describe("createProjectedRun, run against a projection whose status the caller h
     const [webSource, disciplinesProjection, webProjection] = projected.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectedRun = createProjectedRun(
-      createQueryRequest({
-        projectionFiles: projectionFiles.value,
-        currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
-        governance: lintingNothing(),
-        fileText: createDefaultFileTextPort({}),
-        query: queryInstanceOver(RULE_ABSENT),
-      }),
-    );
+    const checksRunner = createQueryRequest({
+      projectionFiles: projectionFiles.value,
+      currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
+      governance: lintingNothing(),
+      fileText: createDefaultFileTextPort({}),
+      query: queryInstanceOver(RULE_ABSENT),
+    });
 
-    const measured = await projectedRun({
+    const measured = await runNamedConfiguration({
+      ...checksRunner,
       run: {
         ...createClassCheckRequest({ kept }),
         bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
@@ -464,17 +463,13 @@ describe("createProjectedRun, run against a projection whose status the caller h
         packageFiles: [webProjection],
         ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
       },
-      projectionStatusOf: () => ({
-        outcome: "ok",
-        value: { projection: "current", projectionFile: disciplinesProjection, slices: [] },
-      }),
     });
 
     assert(measured.outcome === "ok");
     expect(measured.value.unappliedSlices).toEqual([webProjection]);
   });
 
-  it("reports the projection as not included, naming it to include, with an empty check report", async () => {
+  it("reads the projection as current at the configuration file it is named, and reports it not included when the rule is absent there", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const root = everyOk({ entries: ROOT_PATHS, resolve: createRepoPath });
@@ -489,17 +484,16 @@ describe("createProjectedRun, run against a projection whose status the caller h
     const [disciplinesProjection, webProjection] = projected.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectedRun = createProjectedRun(
-      createQueryRequest({
-        projectionFiles: projectionFiles.value,
-        currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
-        governance: lintingNothing(),
-        fileText: createDefaultFileTextPort({}),
-        query: queryInstanceOver(RULE_ABSENT),
-      }),
-    );
+    const checksRunner = createQueryRequest({
+      projectionFiles: projectionFiles.value,
+      currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
+      governance: lintingNothing(),
+      fileText: createDefaultFileTextPort({}),
+      query: queryInstanceOver(RULE_ABSENT),
+    });
 
-    const measured = await projectedRun({
+    const measured = await runNamedConfiguration({
+      ...checksRunner,
       run: {
         ...createClassCheckRequest({ kept }),
         bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
@@ -512,10 +506,6 @@ describe("createProjectedRun, run against a projection whose status the caller h
         packageFiles: [webProjection],
         ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
       },
-      projectionStatusOf: () => ({
-        outcome: "ok",
-        value: { projection: "current", projectionFile: disciplinesProjection, slices: [] },
-      }),
     });
 
     assert(measured.outcome === "ok");
