@@ -1,7 +1,6 @@
 import type { BaseRefusal } from "../../../domain/repository/base-refusal.ts";
 import { mapRemoteToDefaultBranch } from "../../../domain/repository/base-request.ts";
-import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
-import { BASE_REVISION_OPTION, TARGET_OPTION } from "../../command-line/arguments/command-line.ts";
+import { TARGET_OPTION } from "../../command-line/arguments/command-line.ts";
 import { quoted } from "../printed-text.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
@@ -48,10 +47,6 @@ const BASE_REFUSAL_FIELDS: FailureFieldsTable<BaseRefusal, object> = {
     failure.kind,
     failure.revision,
     SHALLOW_CLONE_NEEDS_HISTORY,
-  ],
-  "base-required": ({ failure }) => [
-    failure.kind,
-    `give ${BASE_REVISION_OPTION.name} or ${TARGET_OPTION.name}, or set target in ${SETTINGS_FILE_NAME}`,
   ],
 };
 

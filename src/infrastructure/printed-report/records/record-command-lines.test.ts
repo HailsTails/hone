@@ -146,7 +146,6 @@ const SITE = { ruleSet: "hone", address: "date-used-directly#clock-sources" } as
 const OUTCOME_LINES: readonly (readonly [
   (
     | Omit<Extract<DebtOutcome, { readonly effect: "recorded" }>, "file">
-    | Omit<Extract<DebtOutcome, { readonly effect: "touched" }>, "file">
     | Omit<Extract<DebtOutcome, { readonly effect: "unrecordable" }>, "file">
   ),
   string,
@@ -158,14 +157,6 @@ const OUTCOME_LINES: readonly (readonly [
   [
     { ...SITE, ruleSet: { name: ruleSetNameOf("acme") }, effect: "recorded", findings: 1 },
     "acme/date-used-directly#clock-sources recorded src/orders/charge-order.ts",
-  ],
-  [
-    { ...SITE, effect: "touched", of: "finding" },
-    "date-used-directly#clock-sources touched src/orders/charge-order.ts: this change created or changed the file, so this run would forfeit debt on it; fix the finding there",
-  ],
-  [
-    { ...SITE, effect: "touched", of: "native-exception" },
-    "date-used-directly#clock-sources touched src/orders/charge-order.ts: this change created or changed the file, so this run would forfeit debt on it; fix what the comment hides, then remove the comment",
   ],
   [
     { address: "CD-99#nowhere", effect: "unrecordable", because: { kind: "no-check" } },

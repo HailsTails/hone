@@ -1074,7 +1074,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
   });
 
-  it("refuses debt on a touched file, printing the touched line, when the repository's own setting is this-run", async () => {
+  it("records debt on a touched file, leaving its forfeiture to the check, when the repository's own setting is this-run", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1107,23 +1107,10 @@ describe("versionTwoRecordDebtCommandOf", () => {
       changes: BASE_READS.changes,
       comparability: BASE_READS.comparability,
     });
-    expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
-      base: {
-        measured: "no",
-        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
-      },
-    });
-    expect(ran.writes).toEqual([
-      [
-        {
-          text: "claimed-type#cast-expressions touched src/a.ts: this change created or changed the file, so this run would forfeit debt on it; fix the finding there\n",
-        },
-      ],
-    ]);
-    expect(ran.written).toEqual([]);
+    expect(ran.writes).toEqual([[{ text: "claimed-type#cast-expressions recorded src/a.ts\n" }]]);
   });
 
-  it("writes debt on a touched file, printing no touched line, when the repository's own setting is elsewhere", async () => {
+  it("writes debt on a touched file when the repository's own setting is elsewhere", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1398,7 +1385,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     ]);
   });
 
-  it("does not tell a touched file's inline disable to fix a finding that is not there", async () => {
+  it("records a touched file's inline disable as debt", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1418,13 +1405,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       held: nothingHeld(),
     });
 
-    expect(ran.writes).toEqual([
-      [
-        {
-          text: "claimed-type#cast-expressions touched src/a.ts: this change created or changed the file, so this run would forfeit debt on it; fix what the comment hides, then remove the comment\n",
-        },
-      ],
-    ]);
+    expect(ran.writes).toEqual([[{ text: "claimed-type#cast-expressions recorded src/a.ts\n" }]]);
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
@@ -1605,7 +1586,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
   });
 
-  it("refuses to record with no base option and no target key, naming both options and the key, and asks git nothing", async () => {
+  it("records with no base option and no target key, asking git for no commit", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1622,14 +1603,8 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
 
     expect({ writes: ran.writes, exits: ran.exits, readCommit: ran.readCommit.mock.calls }).toEqual(
       {
-        writes: [
-          [
-            {
-              text: "load failure: base-required give --base-revision or --target, or set target in hone.config.json\n",
-            },
-          ],
-        ],
-        exits: [[{ code: 2 }]],
+        writes: [[{ text: "claimed-type#cast-expressions recorded src/a.ts\n" }]],
+        exits: [[{ code: 0 }]],
         readCommit: [],
       },
     );

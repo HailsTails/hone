@@ -7,11 +7,9 @@ export type RevisionOutsideHistory = {
 
 export type ResolutionRefusal = BranchPointRefusal | RevisionOutsideHistory;
 
-export type BaseRequired = { readonly kind: "base-required" };
-
 export type RevisionWithoutMergeBase = {
   readonly kind: "revision-without-merge-base";
   readonly revision: string;
 };
 
-export type BaseRefusal = ResolutionRefusal | BaseRequired | RevisionWithoutMergeBase;
+export type BaseRefusal = ResolutionRefusal | RevisionWithoutMergeBase;

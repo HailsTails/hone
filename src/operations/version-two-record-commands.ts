@@ -38,7 +38,11 @@ import type { RequestedBase } from "../domain/repository/base-request.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
-import { assessmentInEffect, type ForfeitureAssessment } from "../domain/settings/assessment.ts";
+import {
+  type Assessment,
+  assessmentInEffect,
+  type ForfeitureAssessment,
+} from "../domain/settings/assessment.ts";
 
 export type RecordsSourceFor = (request: {
   readonly catalogue: SymptomCatalogue;
@@ -55,13 +59,7 @@ export type RecordedDebt = {
 
 export type PrunedDebtRun = PruneOutcome & { readonly base: ResolvedBase };
 
-const BASE_REQUIRED: Result<never, RunLoadFailure> = {
-  outcome: "failed",
-  error: {
-    context: "change",
-    failure: { kind: "base-required" },
-  },
-};
+const UNASSESSED: Assessment = { forfeiture: "elsewhere" };
 
 export type VersionTwoRecordInput = {
   readonly stages: VersionTwoStages;
@@ -124,12 +122,9 @@ export const runVersionTwoRecordDebt = async (
 ): Promise<Result<RecordedDebt, RunLoadFailure>> => {
   const inputs = createVersionTwoInputs(request);
   if (inputs.outcome === "failed") return inputs;
-  if (request.requested.kind === "configured" && inputs.value.request.kind === "none") {
-    return BASE_REQUIRED;
-  }
   const configured = inputs.value.settings.runSettings;
   const planned = createPlannedAssessment({
-    assessment: configured.assessment,
+    assessment: inputs.value.request.kind === "none" ? UNASSESSED : configured.assessment,
     baseRequest: inputs.value.request,
   });
   if (planned.outcome === "failed") return planned;
@@ -142,7 +137,7 @@ export const runVersionTwoRecordDebt = async (
   if (run.outcome === "failed") {
     return run;
   }
-  const { catalogue, content, report, runs, touched, changed, moved } = run.value;
+  const { catalogue, content, report, runs, touched, moved } = run.value;
   const recorded = recordFailureOf({
     recorded: recordDebt({
       ports: {
@@ -157,7 +152,6 @@ export const runVersionTwoRecordDebt = async (
         report,
         runs,
         touched,
-        changed,
         totals: report.judged === "counted-debt" ? report.checkTotals : [],
         baselined: report.judged === "counted-debt" ? report.baselined : [],
         moved,

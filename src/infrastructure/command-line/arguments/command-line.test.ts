@@ -93,7 +93,7 @@ describe("COMMANDS", () => {
     expect(summaries).toEqual([
       "the commit the change is measured from; overrides target in hone.config.json, and is not given with --target; without a base, from this, --target or target in hone.config.json, no file carve-out can be forfeited",
       "the branch this change lands on, such as origin/main; the change is measured from its branch point with HEAD; overrides target in hone.config.json",
-      "an explicit commit to measure from, overriding target in hone.config.json; for a branch, give --target origin/main or set target in hone.config.json instead; a file it does not hold gets no record; record-debt needs a base from one of these",
+      "an explicit commit to measure from, overriding target in hone.config.json; for a branch, give --target origin/main or set target in hone.config.json instead; given one, it writes a missing findings count on a file the change did not touch",
     ]);
   });
 

@@ -42,7 +42,7 @@ Hone has four record kinds.
 
 ### Who may create each one without a person
 
-Only the tool, and only debt, for findings the base revision already held ("record-debt", today). Every other kind is written by a person or an agent, and does the reasoning itself.
+Only the tool, and only debt ("record-debt", today); the check's forfeiture decides whether that debt holds. Every other kind is written by a person or an agent, and does the reasoning itself.
 
 ### Merged into the kinds, or not a kind
 

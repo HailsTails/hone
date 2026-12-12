@@ -35,12 +35,6 @@ describe("createRunLoadFailure, a base the change refuses", () => {
       failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
     });
   });
-
-  it("tags a run given no base as the change's", () => {
-    const tagged = createRunLoadFailure({ source: { kind: "base-required" } });
-
-    expect(tagged).toEqual({ context: "change", failure: { kind: "base-required" } });
-  });
 });
 
 describe("createRunLoadFailure, a failure no context owns yet", () => {
