@@ -5,7 +5,7 @@ import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import {
   type Assessment,
   assessmentInEffect,
-  checksUnderForfeiture,
+  mapChecksToForfeiture,
   type ForfeitureAssessment,
 } from "./assessment.ts";
 import type { ListedAddress } from "./listed-address.ts";
@@ -55,9 +55,9 @@ describe("assessmentInEffect", () => {
   });
 });
 
-describe("checksUnderForfeiture", () => {
+describe("mapChecksToForfeiture", () => {
   it("keeps each check's own forfeiture when no forfeiture is requested for the run", () => {
-    const checks = checksUnderForfeiture({
+    const checks = mapChecksToForfeiture({
       requested: { forfeiture: undefined },
       checks: [HARD_CHECK, CHEAP_CHECK],
     });
@@ -68,7 +68,7 @@ describe("checksUnderForfeiture", () => {
   it.each<ForfeitureAssessment>(["this-run", "elsewhere", "no-new-findings"])(
     "drops every check's own forfeiture when %s is requested for the run",
     (forfeiture) => {
-      const checks = checksUnderForfeiture({
+      const checks = mapChecksToForfeiture({
         requested: { forfeiture },
         checks: [HARD_CHECK, CHEAP_CHECK],
       });
