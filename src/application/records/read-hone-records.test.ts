@@ -1,7 +1,6 @@
 import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type {
-  RecordKind,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -17,7 +16,6 @@ import type {
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../domain/result.ts";
-import type { GitPort } from "../ports/git-port.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import {

@@ -22,7 +22,6 @@ import {
   type HeldCheck,
 } from "../../src/domain/language-layer/rule-content.ts";
 import type {
-  RecordKind,
   SymptomCatalogue,
   AuthorisedLocationKind,
   UnboundRecordKind,
