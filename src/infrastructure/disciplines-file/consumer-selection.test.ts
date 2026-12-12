@@ -58,7 +58,7 @@ const mechanical = (request: {
 const auditClause = (id: string): ClauseDefinition =>
   mechanical({ id, mechanisms: [AUDIT], keyword: "class" });
 
-const judgementClause = (id: string): ClauseDefinition => ({
+const createJudgementClause = (id: string): ClauseDefinition => ({
   kind: "judgement",
   id: clauseIdSchema.parse(id),
   enforcedBy: "review",
@@ -116,7 +116,7 @@ const CD_14 = disciplineFile({
   clauses: [
     auditClause("class-syntax"),
     auditClause("abstract-syntax"),
-    judgementClause("library-construction"),
+    createJudgementClause("library-construction"),
   ],
 });
 
@@ -126,7 +126,7 @@ const CD_14_WITH_THREE_MECHANICAL = disciplineFile({
     auditClause("class-syntax"),
     auditClause("abstract-syntax"),
     auditClause("decorator-syntax"),
-    judgementClause("library-construction"),
+    createJudgementClause("library-construction"),
   ],
 });
 
