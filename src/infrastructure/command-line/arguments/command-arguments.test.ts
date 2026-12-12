@@ -25,7 +25,6 @@ import {
   REPO_OPTION,
   REPOINT_OPTION,
   REPORT_OUTPUT_OPTION,
-  VERSION_ONE_REPO_OPTION,
 } from "./command-line.ts";
 
 const invalid = (request: { readonly detail: string }) => ({
