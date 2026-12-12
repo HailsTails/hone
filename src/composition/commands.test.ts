@@ -1110,7 +1110,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([[{ text: "claimed-type#cast-expressions recorded src/a.ts\n" }]]);
   });
 
-  it("writes debt on a touched file, printing no touched line, when the repository's own setting is elsewhere", async () => {
+  it("writes debt on a touched file when the repository's own setting is elsewhere", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
