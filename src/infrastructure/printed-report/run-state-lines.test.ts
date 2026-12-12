@@ -138,21 +138,34 @@ describe("unmeasuredLine", () => {
     expect(printed).toBe(NOT_INCLUDED_TEXT);
   });
 
-  it.each<{ readonly judged: ProjectionMiss; readonly line: string }>([
+  it.each<{ readonly named: string; readonly judged: ProjectionMiss; readonly line: string }>([
     {
+      named: "a rule no file under check configures",
       judged: { reason: "rule-unconfigured", ruleId: "hone/parameter-count" },
       line: "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect: no file under check has hone/parameter-count configured; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
     },
     {
+      named: "a recorded file the configuration leaves the rule on in",
       judged: {
         reason: "record-unapplied",
         file: repoPathOf("src/wide.ts"),
         ruleId: "hone/parameter-count",
+        setting: "on",
       },
       line: "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect: src/wide.ts has a record that turns hone/parameter-count off, but the configuration leaves hone/parameter-count on there; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
     },
+    {
+      named: "a recorded file the configuration leaves the rule unconfigured in",
+      judged: {
+        reason: "record-unapplied",
+        file: repoPathOf("src/wide.ts"),
+        ruleId: "hone/parameter-count",
+        setting: "unconfigured",
+      },
+      line: "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect: src/wide.ts has a record that turns hone/parameter-count off, but the configuration leaves hone/parameter-count unconfigured there; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+    },
   ])(
-    "names the $judged.reason the engine judged when its projection is not in effect",
+    "names $named, as the engine judged, when its projection is not in effect",
     ({ judged, line }) => {
       const projectionFile = createRepoPath(PROJECTION_FILE);
       assert(projectionFile.outcome === "ok");

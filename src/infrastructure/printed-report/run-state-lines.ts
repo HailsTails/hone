@@ -9,7 +9,7 @@ import type {
   RunUnmeasured,
 } from "../../domain/report/run-report.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import type { ProjectionMiss } from "../../domain/runner/checks-run-report.ts";
+import type { ProjectionMiss, UnappliedSetting } from "../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import { BASE_REVISION_OPTION, TARGET_OPTION } from "../command-line/arguments/command-line.ts";
@@ -28,6 +28,11 @@ const GENERATED_CONFIGURATION =
 const BASE_PATH_NOTE =
   "; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration";
 
+const UNAPPLIED_SETTING_TEXTS: Readonly<Record<UnappliedSetting, string>> = {
+  on: "on",
+  unconfigured: "unconfigured",
+};
+
 const mapProjectionMissToText = (request: {
   readonly judged: ProjectionMiss | undefined;
 }): string => {
@@ -38,7 +43,7 @@ const mapProjectionMissToText = (request: {
     case "rule-unconfigured":
       return `: no file under check has ${judged.ruleId} configured`;
     case "record-unapplied":
-      return `: ${judged.file} has a record that turns ${judged.ruleId} off, but the configuration leaves ${judged.ruleId} on there`;
+      return `: ${judged.file} has a record that turns ${judged.ruleId} off, but the configuration leaves ${judged.ruleId} ${UNAPPLIED_SETTING_TEXTS[judged.setting]} there`;
   }
 };
 

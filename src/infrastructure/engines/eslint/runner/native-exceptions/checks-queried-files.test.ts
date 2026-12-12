@@ -19,7 +19,7 @@ import type {
   QueryInstance,
 } from "../toolchain/eslint-instance.ts";
 import {
-  projectionEffectOf,
+  mapProjectionToEffect,
   listProjectionMisses,
   queriedFiles,
   namedQueryExceptionsOf,
@@ -327,12 +327,12 @@ describe("namedQueryExceptionsOf", () => {
   });
 });
 
-describe("projectionEffectOf", () => {
+describe("mapProjectionToEffect", () => {
   it("is in effect when every selected rule is configured on a checked file and answered files are off", () => {
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
 
-    const projectionEffect = projectionEffectOf({
+    const projectionEffect = mapProjectionToEffect({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
@@ -347,7 +347,7 @@ describe("projectionEffectOf", () => {
     const a = createRepoPath(A);
     assert(a.outcome === "ok");
 
-    const projectionEffect = projectionEffectOf({
+    const projectionEffect = mapProjectionToEffect({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
       queried: { ignored: [a.value], checked: [] },
@@ -360,7 +360,7 @@ describe("projectionEffectOf", () => {
     const a = createRepoPath(A);
     assert(a.outcome === "ok");
 
-    const projectionEffect = projectionEffectOf({
+    const projectionEffect = mapProjectionToEffect({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
       queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ABSENT })] },
@@ -373,7 +373,7 @@ describe("projectionEffectOf", () => {
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
 
-    const projectionEffect = projectionEffectOf({
+    const projectionEffect = mapProjectionToEffect({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
@@ -437,7 +437,42 @@ describe("listProjectionMisses", () => {
     });
 
     expect(misses).toEqual([
-      { reason: "record-unapplied", file: "src/b.ts", ruleId: "hone/untyped-value#explicit-any" },
+      {
+        reason: "record-unapplied",
+        file: "src/b.ts",
+        ruleId: "hone/untyped-value#explicit-any",
+        setting: "on",
+      },
+    ]);
+  });
+
+  it("names the answered file whose configuration leaves the rule unconfigured though another file configures it", () => {
+    const a = createRepoPath(A);
+    const b = createRepoPath(B);
+    assert(a.outcome === "ok");
+    assert(b.outcome === "ok");
+
+    const misses = listProjectionMisses({
+      selected: [EXPLICIT_ANY],
+      answeredByPlace: answeredByPlaceOf({
+        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
+      }),
+      queried: {
+        ignored: [],
+        checked: [
+          checkedWith({ file: a.value, state: ENFORCED }),
+          checkedWith({ file: b.value, state: ABSENT }),
+        ],
+      },
+    });
+
+    expect(misses).toEqual([
+      {
+        reason: "record-unapplied",
+        file: "src/b.ts",
+        ruleId: "hone/untyped-value#explicit-any",
+        setting: "unconfigured",
+      },
     ]);
   });
 });

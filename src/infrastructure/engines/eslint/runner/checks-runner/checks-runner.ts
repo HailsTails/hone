@@ -80,7 +80,7 @@ import {
 } from "../lint-findings/misnamed-disable-rule.ts";
 import {
   queriedFiles,
-  projectionEffectOf,
+  mapProjectionToEffect,
   listProjectionMisses,
   namedQueryExceptionsOf,
   type QueriedFiles,
@@ -887,7 +887,7 @@ const unappliedPackageSlicesOf = (request: {
   );
   return directories.flatMap(({ file }) => {
     const checked = checkedByDirectory.get(file) ?? [];
-    return projectionEffectOf({
+    return mapProjectionToEffect({
       selected: request.selected,
       answeredByPlace: request.answeredByPlace,
       queried: { checked, ignored: [] },
@@ -913,7 +913,7 @@ const projectionReachOf = (request: {
     );
     return (
       checked.length > 0 &&
-      projectionEffectOf({ ...request, queried: { checked, ignored: [] } }) === "not-in-effect"
+      mapProjectionToEffect({ ...request, queried: { checked, ignored: [] } }) === "not-in-effect"
     );
   });
   const unprojectedFolders = unprojectedFoldersOf(request);

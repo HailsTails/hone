@@ -19,11 +19,11 @@ import type {
   QueryInstance,
 } from "../toolchain/eslint-instance.ts";
 import {
-  allOffIn,
   type CheckedFile,
   enabledEverywhere,
   enforcedIn,
   type Holding,
+  mapCheckedFileToSetting,
   type ProjectionEffect,
 } from "./checks-rule-effects.ts";
 
@@ -280,6 +280,16 @@ const listUnconfiguredRules = (request: ProjectionRequest): readonly ProjectionM
     )
     .map(({ ruleId }): ProjectionMiss => ({ reason: "rule-unconfigured", ruleId }));
 
+const listUnappliedRecord = (request: {
+  readonly checked: CheckedFile;
+  readonly ruleId: string;
+}): readonly ProjectionMiss[] => {
+  const setting = mapCheckedFileToSetting(request);
+  return setting === "off"
+    ? []
+    : [{ reason: "record-unapplied", file: request.checked.file, ruleId: request.ruleId, setting }];
+};
+
 const listUnappliedRecords = (request: ProjectionRequest): readonly ProjectionMiss[] =>
   request.queried.checked.flatMap((checked) =>
     request.selected
@@ -288,12 +298,7 @@ const listUnappliedRecords = (request: ProjectionRequest): readonly ProjectionMi
           answeredHolds({ answeredByPlace: request.answeredByPlace, entry, file: checked.file }) ===
           "holds",
       )
-      .filter((entry) => allOffIn({ checked, ruleIds: [entry.ruleId] }) === "not-in-effect")
-      .map(({ ruleId }): ProjectionMiss => ({
-        reason: "record-unapplied",
-        file: checked.file,
-        ruleId,
-      })),
+      .flatMap(({ ruleId }) => listUnappliedRecord({ checked, ruleId })),
   );
 
 export const listProjectionMisses = (request: ProjectionRequest): readonly ProjectionMiss[] => [
@@ -301,7 +306,7 @@ export const listProjectionMisses = (request: ProjectionRequest): readonly Proje
   ...listUnappliedRecords(request),
 ];
 
-export const projectionEffectOf = (request: ProjectionRequest): ProjectionEffect =>
+export const mapProjectionToEffect = (request: ProjectionRequest): ProjectionEffect =>
   listProjectionMisses(request).length === 0 ? "in-effect" : "not-in-effect";
 
 export const namedQueryExceptionsOf = (request: {

@@ -410,16 +410,30 @@ describe("namedChecksRunResultSchema", () => {
   });
 });
 
-it.each<{ readonly judged: ProjectionMiss }>([
-  { judged: { reason: "rule-unconfigured", ruleId: "hone/untyped-value#explicit-any" } },
+it.each<{ readonly named: string; readonly judged: ProjectionMiss }>([
   {
+    named: "a rule no file configures",
+    judged: { reason: "rule-unconfigured", ruleId: "hone/untyped-value#explicit-any" },
+  },
+  {
+    named: "a recorded file that leaves the rule on",
     judged: {
       reason: "record-unapplied",
       file: repoPathOf("src/b.ts"),
       ruleId: "hone/untyped-value#explicit-any",
+      setting: "on",
     },
   },
-])("carries the $judged.reason the runner judged on a projection not included", ({ judged }) => {
+  {
+    named: "a recorded file that leaves the rule unconfigured",
+    judged: {
+      reason: "record-unapplied",
+      file: repoPathOf("src/b.ts"),
+      ruleId: "hone/untyped-value#explicit-any",
+      setting: "unconfigured",
+    },
+  },
+])("carries $named, as the runner judged, on a projection not included", ({ judged }) => {
   const report = {
     ...REPORT,
     projection: "not-included",

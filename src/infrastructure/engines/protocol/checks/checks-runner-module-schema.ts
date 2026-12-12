@@ -76,6 +76,7 @@ const projectionMissSchema = z.discriminatedUnion("reason", [
       reason: z.literal("record-unapplied"),
       file: repoPathSchema,
       ruleId: z.string().min(1),
+      setting: z.enum(["on", "unconfigured"]),
     })
     .readonly(),
 ]);
