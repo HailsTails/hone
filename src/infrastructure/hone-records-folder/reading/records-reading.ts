@@ -3,7 +3,6 @@ import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.t
 import { mapAuthorisedLocationToCatalogueNotes } from "../../../domain/records/hone-records/catalogue-notes.ts";
 import type {
   BaseMeasurement,
-  HoneRecord,
   PlacedRecord,
   RecordPlace,
   RecordNote,
