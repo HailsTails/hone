@@ -367,6 +367,68 @@ describe("prepareWalkerPieces", () => {
     expect(createFileCheck.mock.calls).toEqual([[testFile]]);
   });
 
+  it("scopes a binding by the test files the repository declares, not by the default suffixes", async () => {
+    const paths = everyOk({
+      entries: ["src/alpha.test.ts", "src/__tests__/alpha.ts", "src/alpha.check.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [defaultSuffixed, inTestsFolder, declaredSuffixed] = paths.value;
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const binding: CheckBinding = { ...FIRST_CLAUSE, scope: "tests", edition: edition.value };
+    assert(loadedParsePort.outcome === "ok");
+    const createFileCheck = vi
+      .fn<PreparedWalkerCheck["createFileCheck"]>()
+      .mockReturnValue({ outcome: "ok", value: { kind: "complete", hits: [] } });
+    const readHits = vi
+      .fn<PreparedWalkerCheck["readHits"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        check: { createCheck: () => ({ outcome: "ok", value: { createFileCheck, readHits } }) },
+      },
+    });
+    const preparation = await prepareWalkerPieces({
+      selected: [{ modulePath: FIRST_MODULE, binding }],
+      repository: {
+        ...REPOSITORY,
+        files: paths.value,
+        testFiles: { suffixes: ["check"], folders: ["__tests__"], integrationSuffixes: [] },
+      },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+    assert(preparation.outcome === "ok");
+    const [piece] = preparation.value;
+    assert(piece !== undefined);
+    const productionFile: WalkerFile = {
+      file: defaultSuffixed,
+      readText: () => ({ outcome: "ok", value: "" }),
+    };
+    const folderTest: WalkerFile = {
+      file: inTestsFolder,
+      readText: () => ({ outcome: "ok", value: "" }),
+    };
+    const suffixTest: WalkerFile = {
+      file: declaredSuffixed,
+      readText: () => ({ outcome: "ok", value: "" }),
+    };
+
+    const outsideScope = piece.check.createFileCheck(productionFile);
+    const inFolder = piece.check.createFileCheck(folderTest);
+    const bySuffix = piece.check.createFileCheck(suffixTest);
+
+    expect({ outsideScope, inFolder, bySuffix }).toStrictEqual({
+      outsideScope: { outcome: "ok", value: { kind: "skipped" } },
+      inFolder: { outcome: "ok", value: { kind: "complete", hits: [] } },
+      bySuffix: { outcome: "ok", value: { kind: "complete", hits: [] } },
+    });
+    expect(createFileCheck.mock.calls).toEqual([[folderTest], [suffixTest]]);
+  });
+
   it("reports an unloadable module as piece-invalid with its piece root and loader detail", async () => {
     const paths = everyOk({
       entries: [ALPHA, BETA] as const,
