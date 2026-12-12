@@ -8,8 +8,10 @@ export const everyOkKeyed = <Key extends string, Entry, Resolved, Failure>(reque
   const resolved = everyOk({
     entries: Object.entries<Entry>(request.entries),
     resolve: ([key, entry]): Result<readonly [string, Resolved], Failure> => {
-      const value = request.resolve(entry);
-      return value.outcome === "failed" ? value : { outcome: "ok", value: [key, value.value] };
+      const resolvedEntry = request.resolve(entry);
+      return resolvedEntry.outcome === "failed"
+        ? resolvedEntry
+        : { outcome: "ok", value: [key, resolvedEntry.value] };
     },
   });
   return resolved.outcome === "failed"
