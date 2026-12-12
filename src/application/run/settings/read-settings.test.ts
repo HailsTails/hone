@@ -6,7 +6,6 @@ import type {
   Engine,
   Principle,
   Rule,
-  RecordKind,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -46,8 +45,6 @@ import {
 const INSTALL_ROOT = "/install";
 
 const SETTINGS_PATH = "/repo/hone.config.json";
-
-const AUDIT = "walker" as const;
 
 const NO_HIDDEN_EFFECTS: Principle = {
   ruleSet: TOOL_RULE_SET,

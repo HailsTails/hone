@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   Check,
   Engine,
-  RecordKind,
   Rule,
   Symptom,
   SymptomCatalogue,

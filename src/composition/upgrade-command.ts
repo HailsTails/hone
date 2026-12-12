@@ -13,7 +13,6 @@ import {
   runLayersListUpgrade,
 } from "../application/upgrade/settings-format/layers-list-upgrade.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
