@@ -16,10 +16,9 @@ import type { StructuralExceptionEntry } from "../../domain/records/discipline-e
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import {
   createFoundTreeRecordsSource,
@@ -72,55 +71,41 @@ const REBINDING: Symptom = {
   correctUses: [],
 };
 
-const LOOPS_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const TEST_BODY_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const LAYERING_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-13"),
-  clause: clauseIdOf("layering"),
-};
-
-const LOOP_KEYWORD_LOOPS: Check = {
+const createLoopKeywordLoops = (request: { readonly loops: ClauseAddress }): Check => ({
   name: "loops",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/loops.md",
-  clause: LOOPS_CLAUSE,
+  clause: request.loops,
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+});
 
-const LOOP_KEYWORD_TEST_BODY: Check = {
+const createLoopKeywordTestBody = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
   name: "test-body",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/test-body.md",
-  clause: TEST_BODY_CLAUSE,
+  clause: request.testBodyLogic,
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-};
+});
 
-const REBINDING_TEST_BODY: Check = {
+const createRebindingTestBody = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
   name: "test-body",
   symptom: REBINDING,
   page: "rebinding/test-body.md",
-  clause: TEST_BODY_CLAUSE,
+  clause: request.testBodyLogic,
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-};
+});
 
-const SETTINGS_CATALOGUE: SymptomCatalogue = {
+const createSettingsCatalogue = (request: {
+  readonly testBodyLogic: ClauseAddress;
+  readonly layering: ClauseAddress;
+  readonly loops: ClauseAddress;
+}): SymptomCatalogue => ({
   principles: [NO_HIDDEN_EFFECTS],
   rules: [],
   cases: [],
@@ -128,9 +113,9 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [LOOP_KEYWORD, REBINDING],
   clauses: [
-    { clause: LOOPS_CLAUSE, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
+    { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
     {
-      clause: TEST_BODY_CLAUSE,
+      clause: request.testBodyLogic,
       sight: {
         kind: "symptom-by-form",
         forms: [
@@ -139,11 +124,15 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
         ],
       },
     },
-    { clause: LAYERING_CLAUSE, sight: { kind: "one-symptom", symptom: REBINDING } },
+    { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
   ],
-  checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+  checks: [
+    createLoopKeywordLoops({ loops: request.loops }),
+    createLoopKeywordTestBody({ testBodyLogic: request.testBodyLogic }),
+    createRebindingTestBody({ testBodyLogic: request.testBodyLogic }),
+  ],
   namedBans: [],
-};
+});
 
 const ENTRY = {
   kind: "authorised-location",
@@ -174,33 +163,32 @@ const createRecordsSource = (documents: readonly RecordsDocument[]): RecordsSour
   readAt: vi.fn<RecordsSource["readAt"]>(),
 });
 
-const ACME = { name: ruleSetNameOf("acme") };
-const DIRECT_CONSOLE: Symptom = { ...LOOP_KEYWORD, ruleSet: ACME, name: "direct-console" };
-const CONSOLE_CALLS: Check = {
+const createDirectConsole = (request: { readonly acmeConsoleCalls: ClauseAddress }): Symptom => ({
+  ...LOOP_KEYWORD,
+  ruleSet: request.acmeConsoleCalls.ruleSet,
+  name: "direct-console",
+});
+const createConsoleCalls = (request: { readonly acmeConsoleCalls: ClauseAddress }): Check => ({
   name: "console-calls",
-  symptom: DIRECT_CONSOLE,
+  symptom: createDirectConsole(request),
   page: "direct-console/console-calls.md",
-  clause: {
-    ruleSet: ACME,
-    discipline: disciplineIdOf("ACME-1"),
-    clause: clauseIdOf("console-calls"),
-  },
+  clause: request.acmeConsoleCalls,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-};
+});
 
-const TEAM_CONSOLE_CATALOGUE: SymptomCatalogue = {
-  ...SETTINGS_CATALOGUE,
-  symptoms: [DIRECT_CONSOLE],
-  checks: [CONSOLE_CALLS],
-};
+const createTeamConsoleCatalogue = (request: {
+  readonly testBodyLogic: ClauseAddress;
+  readonly layering: ClauseAddress;
+  readonly loops: ClauseAddress;
+  readonly acmeConsoleCalls: ClauseAddress;
+}): SymptomCatalogue => ({
+  ...createSettingsCatalogue(request),
+  symptoms: [createDirectConsole(request)],
+  checks: [createConsoleCalls(request)],
+});
 
-const IMPORT_BOUNDARIES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-19"),
-  clause: clauseIdOf("import-boundaries"),
-};
 const OUTSIDE_IMPORT: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "outside-import-past-a-boundary",
@@ -217,25 +205,57 @@ const OUTSIDE_IMPORT: Symptom = {
     },
   ],
 };
-const IMPORT_OR_REQUIRE: Check = {
+const createImportOrRequire = (request: { readonly importBoundaries: ClauseAddress }): Check => ({
   name: "import-or-require",
   symptom: OUTSIDE_IMPORT,
   page: "outside-import-past-a-boundary/import-or-require.md",
-  clause: IMPORT_BOUNDARIES,
+  clause: request.importBoundaries,
   engines: [WALKER],
   forms: [],
   findingSpecifics: ["outside-party"],
-};
+});
 
-const IMPORT_BOUNDARY_CATALOGUE: SymptomCatalogue = {
-  ...SETTINGS_CATALOGUE,
+const createBoundaryCatalogue = (request: {
+  readonly testBodyLogic: ClauseAddress;
+  readonly layering: ClauseAddress;
+  readonly loops: ClauseAddress;
+  readonly importBoundaries: ClauseAddress;
+}): SymptomCatalogue => ({
+  ...createSettingsCatalogue(request),
   symptoms: [OUTSIDE_IMPORT],
-  clauses: [{ clause: IMPORT_BOUNDARIES, sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT } }],
-  checks: [IMPORT_OR_REQUIRE],
-};
+  clauses: [
+    { clause: request.importBoundaries, sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT } },
+  ],
+  checks: [createImportOrRequire({ importBoundaries: request.importBoundaries })],
+});
+
+const SETTINGS_ADDRESSES = ["CD-27#test-body-logic", "CD-13#layering", "CD-15#loops"] as const;
+
+const TEAM_CONSOLE_ADDRESSES = [
+  "CD-27#test-body-logic",
+  "CD-13#layering",
+  "CD-15#loops",
+  "acme/ACME-1#console-calls",
+] as const;
+
+const IMPORT_BOUNDARY_ADDRESSES = [
+  "CD-27#test-body-logic",
+  "CD-13#layering",
+  "CD-15#loops",
+  "CD-19#import-boundaries",
+] as const;
+
+const RECORDS_PATHS = ["hone-records", "disciplines.json"] as const;
+
+const CONFINED_SELECTION_TEXT =
+  '{ "version": 1, "ruleSets": {}, "clauses": { "CD-19#import-boundaries": "walker" }, "clauseSettings": { "CD-19#import-boundaries": { "confinedPackages": ["uuid"] } } }';
 
 describe("createFoundTreeRecordsSource", () => {
   it("reads the records the working tree holds as they are", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, layering, loops] = addresses.value;
+    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, layering, loops });
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({
@@ -256,7 +276,7 @@ describe("createFoundTreeRecordsSource", () => {
           .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
       },
       repoRoot: repoRoot.value,
-      catalogue: SETTINGS_CATALOGUE,
+      catalogue: settingsCatalogue,
     });
 
     const read = source.read();
@@ -265,6 +285,10 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, layering, loops] = addresses.value;
+    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, layering, loops });
     const paths = everyOk({
       entries: ["hone-records", "config/disciplines.json"] as const,
       resolve: createRepoPath,
@@ -287,7 +311,7 @@ describe("createFoundTreeRecordsSource", () => {
       exceptions,
       foundTree,
       repoRoot: repoRoot.value,
-      catalogue: SETTINGS_CATALOGUE,
+      catalogue: settingsCatalogue,
     });
 
     const atBase = source.readAt();
@@ -306,12 +330,13 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("fails at the base with the found tree's read failure", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, layering, loops] = addresses.value;
+    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, layering, loops });
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const paths = everyOk({
-      entries: ["hone-records", "disciplines.json"] as const,
-      resolve: createRepoPath,
-    });
+    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, selectionFile] = paths.value;
     const source = createFoundTreeRecordsSource({
@@ -326,7 +351,7 @@ describe("createFoundTreeRecordsSource", () => {
         }),
       },
       repoRoot: repoRoot.value,
-      catalogue: SETTINGS_CATALOGUE,
+      catalogue: settingsCatalogue,
     });
 
     const atBase = source.readAt();
@@ -338,10 +363,10 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base a team's location and carve-out at the check its catalogue names for their clause", () => {
-    const paths = everyOk({
-      entries: ["hone-records", "disciplines.json"] as const,
-      resolve: createRepoPath,
-    });
+    const addresses = everyOk({ entries: TEAM_CONSOLE_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, layering, loops, acmeConsoleCalls] = addresses.value;
+    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, selectionFile] = paths.value;
     const repoRoot = createAbsoluteRoot("/repo");
@@ -372,7 +397,7 @@ describe("createFoundTreeRecordsSource", () => {
           .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
       },
       repoRoot: repoRoot.value,
-      catalogue: TEAM_CONSOLE_CATALOGUE,
+      catalogue: createTeamConsoleCatalogue({ testBodyLogic, layering, loops, acmeConsoleCalls }),
     });
 
     const atBase = source.readAt();
@@ -406,10 +431,10 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base a record for each package the found tree's disciplines.json confined", () => {
-    const paths = everyOk({
-      entries: ["hone-records", "disciplines.json"] as const,
-      resolve: createRepoPath,
-    });
+    const addresses = everyOk({ entries: IMPORT_BOUNDARY_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, layering, loops, importBoundaries] = addresses.value;
+    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, selectionFile] = paths.value;
     const repoRoot = createAbsoluteRoot("/repo");
@@ -432,14 +457,11 @@ describe("createFoundTreeRecordsSource", () => {
       foundTree: {
         readText: vi.fn<FoundTreeTextPort["readText"]>().mockReturnValue({
           outcome: "ok",
-          value: {
-            presence: "present-in-tree",
-            text: '{ "version": 1, "ruleSets": {}, "clauses": { "CD-19#import-boundaries": "walker" }, "clauseSettings": { "CD-19#import-boundaries": { "confinedPackages": ["uuid"] } } }',
-          },
+          value: { presence: "present-in-tree", text: CONFINED_SELECTION_TEXT },
         }),
       },
       repoRoot: repoRoot.value,
-      catalogue: IMPORT_BOUNDARY_CATALOGUE,
+      catalogue: createBoundaryCatalogue({ testBodyLogic, layering, loops, importBoundaries }),
     });
 
     const atBase = source.readAt();
@@ -477,6 +499,10 @@ describe("createFoundTreeRecordsSource", () => {
 
 describe("createFoundTreeRecordsSourceFactory", () => {
   it("holds at the base the records the found tree's entries become, under the records folder it is handed", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, layering, loops] = addresses.value;
+    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, layering, loops });
     const paths = everyOk({
       entries: ["config/records", "config/disciplines.json"] as const,
       resolve: createRepoPath,
@@ -505,7 +531,7 @@ describe("createFoundTreeRecordsSourceFactory", () => {
       git: { textInBase: vi.fn() },
       gitTree: { pathsAt: vi.fn() },
       repoRoot: repoRoot.value,
-      catalogue: SETTINGS_CATALOGUE,
+      catalogue: settingsCatalogue,
     });
 
     const atBase = source.readAt();

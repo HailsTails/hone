@@ -6,7 +6,7 @@ import { checkNamesOf } from "../../domain/language-layer/check-address-text.ts"
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 import { createPathPort } from "../node/path-port.ts";
@@ -240,6 +240,8 @@ describe("createSettingsSources", () => {
   });
 
   it("finds Hone's own rule set at the install root and a declared one under the repository", () => {
+    const teamRuleSet = createRuleSetName("team");
+    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({
       entries: [REPO_ROOT, INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -262,11 +264,11 @@ describe("createSettingsSources", () => {
     const teamFolder = createRepoPath("tools/hone-rules");
     assert(teamFolder.outcome === "ok");
     const ruleSets: readonly DeclaredRuleSet[] = [
-      { name: ruleSetNameOf("team"), location: { location: "folder", path: teamFolder.value } },
+      { name: teamRuleSet.value, location: { location: "folder", path: teamFolder.value } },
     ];
 
     const hone = sources.ruleSetRoot({ ruleSet: "hone", ruleSets });
-    const team = sources.ruleSetRoot({ ruleSet: { name: ruleSetNameOf("team") }, ruleSets });
+    const team = sources.ruleSetRoot({ ruleSet: { name: teamRuleSet.value }, ruleSets });
 
     expect({ hone, team }).toEqual({
       hone: { outcome: "ok", value: "/install" },
@@ -342,6 +344,8 @@ describe("createSettingsSources", () => {
   });
 
   it("gives Hone's record kinds only to a team's catalogue, read at /repo/tools/hone-rules", () => {
+    const teamRuleSet = createRuleSetName("team");
+    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({
       entries: [REPO_ROOT, INSTALL_ROOT, RULE_SET_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -350,7 +354,7 @@ describe("createSettingsSources", () => {
     const [repoRoot, installRoot, ruleSetRoot] = roots.value;
     const sources = createRecordKindSources({ repoRoot, installRoot });
 
-    const catalogue = sources.catalogue({ ruleSetRoot, ruleSet: { name: ruleSetNameOf("team") } });
+    const catalogue = sources.catalogue({ ruleSetRoot, ruleSet: { name: teamRuleSet.value } });
 
     expect(catalogue).toEqual({
       outcome: "ok",
@@ -386,6 +390,8 @@ describe("createSettingsSources", () => {
   });
 
   it("reports an unreadable named catalogue at the declared rule-set root", () => {
+    const teamRuleSet = createRuleSetName("team");
+    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({
       entries: ["/repo/tools/hone-rules/rules", REPO_ROOT, INSTALL_ROOT, RULE_SET_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -418,7 +424,7 @@ describe("createSettingsSources", () => {
 
     const catalogue = sources.catalogue({
       ruleSetRoot,
-      ruleSet: { name: ruleSetNameOf("team") },
+      ruleSet: { name: teamRuleSet.value },
     });
 
     expect(catalogue).toEqual({

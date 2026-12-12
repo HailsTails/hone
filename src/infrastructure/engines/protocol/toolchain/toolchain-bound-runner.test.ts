@@ -10,10 +10,11 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/change
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
+import type { ClauseAddress } from "../../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../../domain/rule-set/clause-id-of.ts";
+import { createClauseAddress } from "../../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../../../domain/rule-set/discipline-id-of.ts";
+import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { ProjectedFile } from "../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
@@ -52,17 +53,17 @@ const REPO = "/repo";
 
 const INSTALL_ROOT = "/install";
 
-const CLAUSE = {
-  address: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-14"),
-    clause: clauseIdOf("class-syntax"),
-  },
+const createClause = (request: {
+  readonly classSyntax: ClauseAddress;
+  readonly edition: Edition;
+}): RunnerClause => ({
+  address: request.classSyntax,
   anchor: { kind: "keyword", keyword: "class" },
   pieceRoot: "/install/mechanisms/eslint/CD-14",
   clauseSettings: {},
   settings: {},
-} satisfies Omit<RunnerClause, "edition">;
+  edition: request.edition,
+});
 
 const createStandaloneRunner = (): StandaloneRunner => ({
   exceptionPath: "standalone",
@@ -88,12 +89,14 @@ const createEmbeddedRunner = (written: RepoPath): EmbeddedRunner => ({
 
 describe("toolchainBoundStandaloneRunner", () => {
   it("builds the runner once from the loaded toolchain and delegates every run and conform to it", async () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [REPO, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
+    const clause = createClause({ classSyntax: classSyntax.value, edition: firstEdition.value });
     const run: RunRequest = {
       repoRoot,
       installRoot,
@@ -107,7 +110,7 @@ describe("toolchainBoundStandaloneRunner", () => {
 
     await bound.run(run);
     await bound.run(run);
-    await bound.conform({ clause: clause, cases: [] });
+    await bound.conform({ clause, cases: [] });
 
     expect({
       exceptionPath: bound.exceptionPath,
@@ -118,17 +121,19 @@ describe("toolchainBoundStandaloneRunner", () => {
       exceptionPath: "standalone",
       toolchains: [["loaded-toolchain"]],
       run: [[run], [run]],
-      conform: [[{ clause: clause, cases: [] }]],
+      conform: [[{ clause, cases: [] }]],
     });
   });
 
   it("answers run and conform with the toolchain failure and never builds the runner when the toolchain is unavailable", async () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [REPO, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
+    const clause = createClause({ classSyntax: classSyntax.value, edition: firstEdition.value });
     const run: RunRequest = {
       repoRoot,
       installRoot,
@@ -143,7 +148,7 @@ describe("toolchainBoundStandaloneRunner", () => {
     });
 
     const ran = await bound.run(run);
-    const conformed = await bound.conform({ clause: clause, cases: [] });
+    const conformed = await bound.conform({ clause, cases: [] });
 
     expect({ run: ran, conform: conformed, built: runnerOf.mock.calls.length }).toEqual({
       run: UNAVAILABLE,
@@ -155,12 +160,14 @@ describe("toolchainBoundStandaloneRunner", () => {
 
 describe("toolchainBoundEmbeddedRunner", () => {
   it("declares the projected kinds it is given and delegates run, conform and project to the runner built from the toolchain", async () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [REPO, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
+    const clause = createClause({ classSyntax: classSyntax.value, edition: firstEdition.value });
     const run: RunRequest = {
       repoRoot,
       installRoot,
@@ -188,7 +195,7 @@ describe("toolchainBoundEmbeddedRunner", () => {
     });
 
     const ran = await bound.run({ ...run, declaredConfigRoots: [], records: [] });
-    const conformed = await bound.conform({ clause: clause, cases: [] });
+    const conformed = await bound.conform({ clause, cases: [] });
     const projected = await bound.project(projection);
 
     expect({
@@ -212,12 +219,14 @@ describe("toolchainBoundEmbeddedRunner", () => {
   });
 
   it("answers run, conform and project with the toolchain failure when the toolchain is unavailable", async () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [REPO, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
+    const clause = createClause({ classSyntax: classSyntax.value, edition: firstEdition.value });
     const run: RunRequest = {
       repoRoot,
       installRoot,
@@ -241,7 +250,7 @@ describe("toolchainBoundEmbeddedRunner", () => {
     });
 
     const ran = await bound.run({ ...run, declaredConfigRoots: [], records: [] });
-    const conformed = await bound.conform({ clause: clause, cases: [] });
+    const conformed = await bound.conform({ clause, cases: [] });
     const projected = await bound.project(projection);
 
     expect({
@@ -351,15 +360,17 @@ describe("toolchainBoundNamedChecksRunner", () => {
   });
 
   it("delegates conform to the runner built once, and answers it with the toolchain failure, building nothing, when the toolchain is unavailable", async () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: RunnerClause = { ...CLAUSE, edition: firstEdition.value };
+    const clause = createClause({ classSyntax: classSyntax.value, edition: firstEdition.value });
     const binding: CheckBinding = {
       address: "authored-class-or-this#class-syntax",
       ruleSet: TOOL_RULE_SET,
       engine: "eslint",
       checkOptions: { kind: "none" },
-      anchor: CLAUSE.anchor,
+      anchor: clause.anchor,
       pieceRoot: "/install/eslint/authored-class-or-this/class-syntax",
       checkSettings: {},
       edition: clause.edition,
@@ -382,8 +393,8 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf: unbuilt,
     });
 
-    const conformed = await bound.conform({ binding: binding, cases: [] });
-    const refused = await unavailable.conform({ binding: binding, cases: [] });
+    const conformed = await bound.conform({ binding, cases: [] });
+    const refused = await unavailable.conform({ binding, cases: [] });
 
     expect({
       conformed,
@@ -394,7 +405,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
     }).toEqual({
       conformed: { outcome: "ok", value: [] },
       built: 1,
-      delegated: [[{ binding: binding, cases: [] }]],
+      delegated: [[{ binding, cases: [] }]],
       refused: UNAVAILABLE,
       unbuilt: 0,
     });

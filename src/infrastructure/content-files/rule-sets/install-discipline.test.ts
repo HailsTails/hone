@@ -2,15 +2,13 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { readInstallDiscipline } from "./install-discipline.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install" });
 
 const INSTALL_ROOT = "/install";
-
-const CLASS_DISCIPLINE_ID = disciplineIdOf("CD-14");
 
 const NAMES_PATH = "/install/src/infrastructure/disciplines-file/version-one-names.json";
 
@@ -104,6 +102,8 @@ const CLASS_SYNTAX_DISCIPLINE = {
 
 describe("readInstallDiscipline", () => {
   it("holds nothing, probing no piece, when the names map names no clause of the discipline", () => {
+    const classDiscipline = createDisciplineId("CD-14");
+    assert(classDiscipline.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>();
@@ -115,7 +115,7 @@ describe("readInstallDiscipline", () => {
       fileText: createFileText({ exists, read }),
       path: PATH,
       installRoot: installRoot.value,
-      discipline: CLASS_DISCIPLINE_ID,
+      discipline: classDiscipline.value,
     });
 
     expect(installDiscipline).toEqual({
@@ -126,6 +126,8 @@ describe("readInstallDiscipline", () => {
   });
 
   it("assembles a mechanical clause from the names map, its pieces, and their shared cases", () => {
+    const classDiscipline = createDisciplineId("CD-14");
+    assert(classDiscipline.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const exists = vi
@@ -148,7 +150,7 @@ describe("readInstallDiscipline", () => {
       fileText: createFileText({ exists, read }),
       path: PATH,
       installRoot: installRoot.value,
-      discipline: CLASS_DISCIPLINE_ID,
+      discipline: classDiscipline.value,
     });
 
     expect(discipline).toEqual(CLASS_SYNTAX_DISCIPLINE);
@@ -164,6 +166,8 @@ describe("readInstallDiscipline", () => {
   });
 
   it("refuses a mechanical clause no piece runs as rule-set-invalid at the names map", () => {
+    const classDiscipline = createDisciplineId("CD-14");
+    assert(classDiscipline.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const exists = vi
@@ -178,7 +182,7 @@ describe("readInstallDiscipline", () => {
       fileText: createFileText({ exists, read }),
       path: PATH,
       installRoot: installRoot.value,
-      discipline: CLASS_DISCIPLINE_ID,
+      discipline: classDiscipline.value,
     });
 
     expect(installDiscipline).toEqual({
@@ -192,6 +196,8 @@ describe("readInstallDiscipline", () => {
   });
 
   it("refuses a mechanical clause with no cases", () => {
+    const classDiscipline = createDisciplineId("CD-14");
+    assert(classDiscipline.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const exists = vi
@@ -207,7 +213,7 @@ describe("readInstallDiscipline", () => {
       fileText: createFileText({ exists, read }),
       path: PATH,
       installRoot: installRoot.value,
-      discipline: CLASS_DISCIPLINE_ID,
+      discipline: classDiscipline.value,
     });
 
     expect(discipline).toEqual({
@@ -221,6 +227,8 @@ describe("readInstallDiscipline", () => {
   });
 
   it("refuses cases that are not a clause's cases as rule-set-invalid at the cases file", () => {
+    const classDiscipline = createDisciplineId("CD-14");
+    assert(classDiscipline.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const exists = vi
@@ -240,7 +248,7 @@ describe("readInstallDiscipline", () => {
       fileText: createFileText({ exists, read }),
       path: PATH,
       installRoot: installRoot.value,
-      discipline: CLASS_DISCIPLINE_ID,
+      discipline: classDiscipline.value,
     });
 
     expect(discipline).toEqual({
@@ -255,6 +263,8 @@ describe("readInstallDiscipline", () => {
   });
 
   it("refuses a piece that is not a piece file as file-malformed at the piece", () => {
+    const classDiscipline = createDisciplineId("CD-14");
+    assert(classDiscipline.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present");
@@ -267,7 +277,7 @@ describe("readInstallDiscipline", () => {
       fileText: createFileText({ exists, read }),
       path: PATH,
       installRoot: installRoot.value,
-      discipline: CLASS_DISCIPLINE_ID,
+      discipline: classDiscipline.value,
     });
 
     expect(installDiscipline).toEqual({
@@ -281,6 +291,8 @@ describe("readInstallDiscipline", () => {
   });
 
   it("carries the names map's refusal", () => {
+    const classDiscipline = createDisciplineId("CD-14");
+    assert(classDiscipline.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>();
@@ -293,7 +305,7 @@ describe("readInstallDiscipline", () => {
       fileText: createFileText({ exists, read }),
       path: PATH,
       installRoot: installRoot.value,
-      discipline: CLASS_DISCIPLINE_ID,
+      discipline: classDiscipline.value,
     });
 
     expect(installDiscipline).toEqual({

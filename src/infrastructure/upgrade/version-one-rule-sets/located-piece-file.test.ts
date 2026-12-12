@@ -2,13 +2,23 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { readLocatedPieceFile } from "./located-piece-file.ts";
 
+const INSTALLED_CLAUSES_TEXT =
+  '{"version":1,"clauses":[{"clause":"CD-17#clock-sources","sight":{"kind":"one-symptom","symptom":"date-used-directly"},"checks":["date-used-directly#clock-sources"],"anchor":{"kind":"file"}}],"recordKinds":{}}';
+
+const CLOCK_SOURCES_PIECE_TEXT =
+  '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"clock-sources.ts"},"editions":["1","2"]}';
+
 describe("readLocatedPieceFile", () => {
   it("attaches the named implementation root to a legacy installed clause", () => {
+    const cd17 = createDisciplineId("CD-17");
+    assert(cd17.outcome === "ok");
+    const clockSources = createClauseId("clock-sources");
+    assert(clockSources.outcome === "ok");
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const path = createPathPort({ flavour: "posix", workingDirectory: () => installRoot.value });
@@ -16,16 +26,8 @@ describe("readLocatedPieceFile", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       read: vi
         .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value:
-            '{"version":1,"clauses":[{"clause":"CD-17#clock-sources","sight":{"kind":"one-symptom","symptom":"date-used-directly"},"checks":["date-used-directly#clock-sources"],"anchor":{"kind":"file"}}],"recordKinds":{}}',
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value:
-            '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"clock-sources.ts"},"editions":["1","2"]}',
-        }),
+        .mockReturnValueOnce({ outcome: "ok", value: INSTALLED_CLAUSES_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: CLOCK_SOURCES_PIECE_TEXT }),
       write: vi.fn<FileTextPort["write"]>(),
     };
 
@@ -37,11 +39,11 @@ describe("readLocatedPieceFile", () => {
       mechanism: "walker",
       discipline: {
         version: 1,
-        id: disciplineIdOf("CD-17"),
+        id: cd17.value,
         clauses: [
           {
             kind: "mechanical",
-            id: clauseIdOf("clock-sources"),
+            id: clockSources.value,
             mechanisms: ["walker"],
             anchor: { kind: "file" },
             exceptions: "allowed",

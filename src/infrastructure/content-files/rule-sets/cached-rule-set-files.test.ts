@@ -1,8 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createCachedRuleSetFiles } from "./cached-rule-set-files.ts";
@@ -10,6 +10,8 @@ import type { RuleSetFiles } from "./rule-set-files.ts";
 
 describe("createCachedRuleSetFiles", () => {
   it("reads a rule set's discipline once however often it is asked for", () => {
+    const cd14 = createDisciplineId("CD-14");
+    assert(cd14.outcome === "ok");
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const discipline = vi.fn<RuleSetFiles["discipline"]>().mockReturnValueOnce({
@@ -22,7 +24,7 @@ describe("createCachedRuleSetFiles", () => {
     const request = {
       ruleSetRoot: installRoot.value,
       installRoot: installRoot.value,
-      discipline: disciplineIdOf("CD-14"),
+      discipline: cd14.value,
     };
 
     const reads = [files.discipline(request), files.discipline(request)];
@@ -35,6 +37,8 @@ describe("createCachedRuleSetFiles", () => {
   });
 
   it("reads a discipline id once under each rule set root that holds it", () => {
+    const cd14 = createDisciplineId("CD-14");
+    assert(cd14.outcome === "ok");
     const roots = everyOk({
       entries: ["/install", "/repo/team-rules"] as const,
       resolve: createAbsoluteRoot,
@@ -56,12 +60,12 @@ describe("createCachedRuleSetFiles", () => {
       files.discipline({
         ruleSetRoot: installRoot,
         installRoot: installRoot,
-        discipline: disciplineIdOf("CD-14"),
+        discipline: cd14.value,
       }),
       files.discipline({
         ruleSetRoot: rules,
         installRoot: installRoot,
-        discipline: disciplineIdOf("CD-14"),
+        discipline: cd14.value,
       }),
     ];
 
@@ -76,6 +80,10 @@ describe("createCachedRuleSetFiles", () => {
   });
 
   it("reads a discipline's piece once for each mechanism", () => {
+    const cd14 = createDisciplineId("CD-14");
+    assert(cd14.outcome === "ok");
+    const libraryConstruction = createClauseId("library-construction");
+    assert(libraryConstruction.outcome === "ok");
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const piece = vi
@@ -90,10 +98,8 @@ describe("createCachedRuleSetFiles", () => {
     });
     const discipline: DisciplineFile = {
       version: 1,
-      id: disciplineIdOf("CD-14"),
-      clauses: [
-        { kind: "judgement", id: clauseIdOf("library-construction"), enforcedBy: "review" },
-      ],
+      id: cd14.value,
+      clauses: [{ kind: "judgement", id: libraryConstruction.value, enforcedBy: "review" }],
     };
 
     const reads = [
@@ -150,6 +156,10 @@ describe("createCachedRuleSetFiles", () => {
   });
 
   it("asks the rule set files for checks every time", () => {
+    const cd14 = createDisciplineId("CD-14");
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const checks = vi
@@ -166,8 +176,8 @@ describe("createCachedRuleSetFiles", () => {
       installRoot: installRoot.value,
       clause: {
         ruleSet: "hone",
-        discipline: disciplineIdOf("CD-14"),
-        clause: clauseIdOf("class-syntax"),
+        discipline: cd14.value,
+        clause: classSyntax.value,
       },
     };
 

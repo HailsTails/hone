@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import {
   clauseIdSchema,
   disciplineIdSchema,
@@ -43,7 +42,7 @@ describe("teamRuleSetSchema", () => {
 
     const parsed = teamRuleSetSchema.safeParse(declared);
 
-    expect(parsed).toEqual({ success: true, data: { name: ruleSetNameOf("acme") } });
+    expect(parsed).toEqual({ success: true, data: { name: "acme" } });
   });
 
   it.each<unknown>([{ name: "hone" }, { name: "Acme" }, { name: "acme", extra: 1 }, "acme"])(

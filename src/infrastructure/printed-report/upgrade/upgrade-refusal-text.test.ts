@@ -4,10 +4,10 @@ import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { type UpgradeFailureOutcome, upgradeFailureOutcomeOf } from "./upgrade-refusal-text.ts";
@@ -29,6 +29,10 @@ type Row = {
   readonly failure: UpgradeFailure;
   readonly outcome: UpgradeFailureOutcome;
 };
+
+const UNNAMED_CLAUSES = ["draft-files", "scratch-files"] as const;
+
+const TEAM_ADDRESSES = ["acme/ACME-1#console-calls", "acme/ACME-1#loop-calls"] as const;
 
 describe("upgradeFailureOutcomeOf", () => {
   it("reports the original refusal and the file that still needs restoration", () => {
@@ -138,30 +142,6 @@ describe("upgradeFailureOutcomeOf", () => {
       },
     },
     {
-      name: "version 1 already reports clauses uncovered",
-      failure: {
-        kind: "version-one-uncovered",
-        clauses: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            discipline: disciplineIdOf("CD-1"),
-            clause: clauseIdOf("claimed-type"),
-          },
-          {
-            ruleSet: TOOL_RULE_SET,
-            discipline: disciplineIdOf("CD-2"),
-            clause: clauseIdOf("claimed-members"),
-          },
-        ],
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nversion 1 already reports CD-1#claimed-type, CD-2#claimed-members as uncovered. Select or mark each of them in disciplines.json, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
       name: "version 1's run fails",
       failure: {
         kind: "version-one-run-failed",
@@ -219,6 +199,31 @@ describe("upgradeFailureOutcomeOf", () => {
     });
 
     expect(upgradeFailureOutcome).toEqual(outcome);
+  });
+
+  it("says what to do when version 1 already reports clauses uncovered", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const clauses = everyOk({
+      entries: ["CD-1#claimed-type", "CD-2#claimed-members"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(clauses.outcome === "ok");
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure: {
+        kind: "version-one-uncovered",
+        clauses: clauses.value,
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nversion 1 already reports CD-1#claimed-type, CD-2#claimed-members as uncovered. Select or mark each of them in disciplines.json, then run the upgrade again.\nNothing was changed.\n",
+    });
   });
 
   it("says what to do when a carve-out is held twice", () => {
@@ -764,6 +769,13 @@ Nothing was changed.
   });
 
   it("says what to do when one version 1 module serves clauses that become separate checks", () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const acme2 = createDisciplineId("ACME-2");
+    assert(acme2.outcome === "ok");
+    const clauseIds = everyOk({ entries: UNNAMED_CLAUSES, resolve: createClauseId });
+    assert(clauseIds.outcome === "ok");
+    const [draftFiles, scratchFiles] = clauseIds.value;
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({
@@ -782,14 +794,14 @@ Nothing was changed.
           module: scratch,
           clauses: [
             {
-              ruleSet: { name: ruleSetNameOf("acme") },
-              discipline: disciplineIdOf("ACME-2"),
-              clause: clauseIdOf("draft-files"),
+              ruleSet: { name: acmeRuleSet.value },
+              discipline: acme2.value,
+              clause: draftFiles,
             },
             {
-              ruleSet: { name: ruleSetNameOf("acme") },
-              discipline: disciplineIdOf("ACME-2"),
-              clause: clauseIdOf("scratch-files"),
+              ruleSet: { name: acmeRuleSet.value },
+              discipline: acme2.value,
+              clause: scratchFiles,
             },
           ],
         },
@@ -1117,6 +1129,9 @@ Nothing was changed.
   });
 
   it("says what to do when team clauses and definitions have not been written", () => {
+    const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [consoleCalls, loopCalls] = addresses.value;
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const loopKeyword = createCatalogueName("loop-keyword");
@@ -1132,20 +1147,12 @@ Nothing was changed.
         missing: [
           {
             missing: "clause",
-            clause: {
-              ruleSet: { name: ruleSetNameOf("acme") },
-              discipline: disciplineIdOf("ACME-1"),
-              clause: clauseIdOf("console-calls"),
-            },
+            clause: consoleCalls,
             namesFile: namesFile.value,
           },
           {
             missing: "own-check-name",
-            clause: {
-              ruleSet: { name: ruleSetNameOf("acme") },
-              discipline: disciplineIdOf("ACME-1"),
-              clause: clauseIdOf("loop-calls"),
-            },
+            clause: loopCalls,
             check: { symptom: loopKeyword.value, check: loops.value },
             namesFile: namesFile.value,
           },

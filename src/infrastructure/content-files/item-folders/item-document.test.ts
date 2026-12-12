@@ -1,15 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { catalogueFileOf, type HeldBesideItems, type PlacedItem } from "./item-document.ts";
-
-const CLOCK_SOURCES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-17"),
-  clause: clauseIdOf("clock-sources"),
-};
 
 const PRINCIPLE: PlacedItem = {
   name: "tests-are-ours",
@@ -49,14 +42,14 @@ const CHECK: PlacedItem = {
   item: { kind: "check", facts: {} },
 };
 
-const BESIDE: HeldBesideItems = {
+const createBeside = (request: { readonly clockSources: ClauseAddress }): HeldBesideItems => ({
   clauses: [
-    { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: "date-used-directly" } },
+    { clause: request.clockSources, sight: { kind: "one-symptom", symptom: "date-used-directly" } },
   ],
-  clauseOfCheck: new Map([["date-used-directly#clock-sources", CLOCK_SOURCES]]),
+  clauseOfCheck: new Map([["date-used-directly#clock-sources", request.clockSources]]),
   checkForms: new Map(),
   formatsOfToday: { debt: "file-carve-out" },
-};
+});
 
 const NOTHING_BESIDE: HeldBesideItems = {
   clauses: [],
@@ -67,7 +60,11 @@ const NOTHING_BESIDE: HeldBesideItems = {
 
 describe("catalogueFileOf", () => {
   it("gathers each kind into its list, naming each item from its place and titling it from its heading, beside what no item holds", () => {
-    const assembled = catalogueFileOf({ items: [CHECK, DEBT, RULE, PRINCIPLE], beside: BESIDE });
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
+    const beside = createBeside({ clockSources: clockSources.value });
+
+    const assembled = catalogueFileOf({ items: [CHECK, DEBT, RULE, PRINCIPLE], beside });
 
     expect(assembled).toEqual({
       outcome: "ok",
@@ -89,9 +86,14 @@ describe("catalogueFileOf", () => {
         ],
         symptoms: [],
         clauses: [
-          { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: "date-used-directly" } },
+          {
+            clause: clockSources.value,
+            sight: { kind: "one-symptom", symptom: "date-used-directly" },
+          },
         ],
-        checks: [{ symptom: "date-used-directly", name: "clock-sources", clause: CLOCK_SOURCES }],
+        checks: [
+          { symptom: "date-used-directly", name: "clock-sources", clause: clockSources.value },
+        ],
         namedBans: [],
       },
     });
@@ -235,7 +237,11 @@ describe("catalogueFileOf", () => {
   });
 
   it("refuses version 1 names that give a check no item holds", () => {
-    const assembled = catalogueFileOf({ items: [], beside: BESIDE });
+    const clockSources = createClauseAddress("CD-17#clock-sources");
+    assert(clockSources.outcome === "ok");
+    const beside = createBeside({ clockSources: clockSources.value });
+
+    const assembled = catalogueFileOf({ items: [], beside });
 
     expect(assembled).toEqual({
       outcome: "failed",

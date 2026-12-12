@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { HoneRecordsFailure } from "../../../domain/records/hone-records-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
 
@@ -138,9 +138,11 @@ describe("mapHoneRecordsFailureToFields, records documents refused", () => {
   it("words records of a rule set no check comes from", () => {
     const file = createRepoPath("hone-records/acme/debt/console-output.json");
     assert(file.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const failure: HoneRecordsFailure = {
       kind: "records-documents",
-      refusals: [{ kind: "unknown-rule-set", file: file.value, ruleSet: ruleSetNameOf("acme") }],
+      refusals: [{ kind: "unknown-rule-set", file: file.value, ruleSet: acme.value }],
     };
 
     const worded = mapHoneRecordsFailureToFields({ failure });

@@ -2,11 +2,14 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Engine } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import type {
+  TeamRuleSet,
+  ClauseAddress,
+} from "../../../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
+import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
@@ -16,67 +19,58 @@ const WALKER_ENGINE: Engine = { name: "walker" };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
-const SKIPPED_TESTS_CHECK: Check = {
+const createSkippedTestsCheck = (request: { readonly skippedTests: ClauseAddress }): Check => ({
   name: "skipped-tests",
   symptom: { ruleSet: TOOL_RULE_SET, name: "test-switched-off" },
   page: "test-switched-off/skipped-tests.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-27"),
-    clause: clauseIdOf("skipped-tests"),
-  },
+  clause: request.skippedTests,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+});
 
-const NON_NULL_ASSERTIONS_CHECK: Check = {
+const createNonNullAssertionsCheck = (request: {
+  readonly nonNullAssertions: ClauseAddress;
+}): Check => ({
   name: "non-null-assertions",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   page: "claimed-type/non-null-assertions.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-2"),
-    clause: clauseIdOf("non-null-assertions"),
-  },
+  clause: request.nonNullAssertions,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+});
 
-const PARAMETER_COUNT_CHECK: Check = {
+const createParameterCountCheck = (request: { readonly parameterCount: ClauseAddress }): Check => ({
   name: "parameter-count",
   symptom: { ruleSet: TOOL_RULE_SET, name: "positional-parameters" },
   page: "positional-parameters/parameter-count.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-40"),
-    clause: clauseIdOf("parameter-count"),
-  },
+  clause: request.parameterCount,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+});
 
-const REBINDING_TEST_BODY: Check = {
+const createRebindingTestBody = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
   page: "rebinding/test-body.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-27"),
-    clause: clauseIdOf("test-body-logic"),
-  },
+  clause: request.testBodyLogic,
   engines: [WALKER_ENGINE],
   forms: ["a-let"],
   findingSpecifics: [],
-};
+});
 
-const PLUGIN_CHECKS: readonly Check[] = [
-  SKIPPED_TESTS_CHECK,
-  NON_NULL_ASSERTIONS_CHECK,
-  PARAMETER_COUNT_CHECK,
-  REBINDING_TEST_BODY,
+const createPluginChecks = (request: {
+  readonly skippedTests: ClauseAddress;
+  readonly parameterCount: ClauseAddress;
+  readonly nonNullAssertions: ClauseAddress;
+  readonly testBodyLogic: ClauseAddress;
+}): readonly Check[] => [
+  createSkippedTestsCheck({ skippedTests: request.skippedTests }),
+  createNonNullAssertionsCheck({ nonNullAssertions: request.nonNullAssertions }),
+  createParameterCountCheck({ parameterCount: request.parameterCount }),
+  createRebindingTestBody({ testBodyLogic: request.testBodyLogic }),
 ];
 
 const ESLINT = "eslint" as const;
@@ -113,17 +107,15 @@ const SKIPPED_TESTS_BINDING = {
   checkSettings: {},
 } satisfies Omit<LintCheckBinding, "edition">;
 
-const TEAM = { name: ruleSetNameOf("team") };
-
-const TEAM_SKIPPED_TESTS_CHECK: Check = {
-  ...SKIPPED_TESTS_CHECK,
-  symptom: { ruleSet: TEAM, name: "test-switched-off" },
-  clause: {
-    ruleSet: TEAM,
-    discipline: disciplineIdOf("CD-27"),
-    clause: clauseIdOf("skipped-tests"),
-  },
-};
+const createTeamSkippedTestsCheck = (request: {
+  readonly skippedTests: ClauseAddress;
+  readonly teamSkippedTests: ClauseAddress;
+  readonly team: TeamRuleSet;
+}): Check => ({
+  ...createSkippedTestsCheck({ skippedTests: request.skippedTests }),
+  symptom: { ruleSet: request.team, name: "test-switched-off" },
+  clause: request.teamSkippedTests,
+});
 
 const WALKER_BINDING = {
   address: "rebinding#test-body",
@@ -139,6 +131,21 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" 
 
 describe("projectedNamedChecksOf", () => {
   it("projects each ESLint binding's check under its rule id, with the piece's options, and no binding of another engine", () => {
+    const skippedTests = createClauseAddress("CD-27#skipped-tests");
+    assert(skippedTests.outcome === "ok");
+    const parameterCount = createClauseAddress("CD-40#parameter-count");
+    assert(parameterCount.outcome === "ok");
+    const nonNullAssertions = createClauseAddress("CD-2#non-null-assertions");
+    assert(nonNullAssertions.outcome === "ok");
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const pluginChecks = createPluginChecks({
+      skippedTests: skippedTests.value,
+      parameterCount: parameterCount.value,
+      nonNullAssertions: nonNullAssertions.value,
+      testBodyLogic: testBodyLogic.value,
+    });
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const skippedTestsBinding: CheckBinding = {
@@ -151,7 +158,7 @@ describe("projectedNamedChecksOf", () => {
       edition: firstEdition.value,
     };
     const projectedNamedChecks = projectedNamedChecksOf({
-      checks: PLUGIN_CHECKS,
+      checks: pluginChecks,
       bindings: [skippedTestsBinding, walkerBinding, parameterCountBinding],
     });
 
@@ -177,6 +184,21 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("projects the options that belong to the selected ESLint edition", () => {
+    const skippedTests = createClauseAddress("CD-27#skipped-tests");
+    assert(skippedTests.outcome === "ok");
+    const parameterCount = createClauseAddress("CD-40#parameter-count");
+    assert(parameterCount.outcome === "ok");
+    const nonNullAssertions = createClauseAddress("CD-2#non-null-assertions");
+    assert(nonNullAssertions.outcome === "ok");
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const pluginChecks = createPluginChecks({
+      skippedTests: skippedTests.value,
+      parameterCount: parameterCount.value,
+      nonNullAssertions: nonNullAssertions.value,
+      testBodyLogic: testBodyLogic.value,
+    });
+
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const binding: CheckBinding = {
@@ -190,7 +212,7 @@ describe("projectedNamedChecksOf", () => {
       },
     };
     const projectedNamedChecks = projectedNamedChecksOf({
-      checks: PLUGIN_CHECKS,
+      checks: pluginChecks,
       bindings: [binding],
     });
 
@@ -209,6 +231,21 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("refuses an ESLint binding whose settings are not an ESLint piece's, naming its piece", () => {
+    const skippedTests = createClauseAddress("CD-27#skipped-tests");
+    assert(skippedTests.outcome === "ok");
+    const parameterCount = createClauseAddress("CD-40#parameter-count");
+    assert(parameterCount.outcome === "ok");
+    const nonNullAssertions = createClauseAddress("CD-2#non-null-assertions");
+    assert(nonNullAssertions.outcome === "ok");
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const pluginChecks = createPluginChecks({
+      skippedTests: skippedTests.value,
+      parameterCount: parameterCount.value,
+      nonNullAssertions: nonNullAssertions.value,
+      testBodyLogic: testBodyLogic.value,
+    });
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const skippedTestsBinding: CheckBinding = {
@@ -216,7 +253,7 @@ describe("projectedNamedChecksOf", () => {
       edition: firstEdition.value,
     };
     const projectedNamedChecks = projectedNamedChecksOf({
-      checks: PLUGIN_CHECKS,
+      checks: pluginChecks,
       bindings: [{ ...skippedTestsBinding, settings: { module: "skipped-tests.ts" } }],
     });
 
@@ -227,11 +264,26 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("refuses an ESLint binding for a check only Walker runs", () => {
+    const skippedTests = createClauseAddress("CD-27#skipped-tests");
+    assert(skippedTests.outcome === "ok");
+    const parameterCount = createClauseAddress("CD-40#parameter-count");
+    assert(parameterCount.outcome === "ok");
+    const nonNullAssertions = createClauseAddress("CD-2#non-null-assertions");
+    assert(nonNullAssertions.outcome === "ok");
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const pluginChecks = createPluginChecks({
+      skippedTests: skippedTests.value,
+      parameterCount: parameterCount.value,
+      nonNullAssertions: nonNullAssertions.value,
+      testBodyLogic: testBodyLogic.value,
+    });
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerBinding: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
     const projectedNamedChecks = projectedNamedChecksOf({
-      checks: PLUGIN_CHECKS,
+      checks: pluginChecks,
       bindings: [
         {
           ...walkerBinding,
@@ -250,6 +302,18 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("refuses a team’s attempt to occupy Hone’s reserved plugin namespace", () => {
+    const skippedTests = createClauseAddress("CD-27#skipped-tests");
+    assert(skippedTests.outcome === "ok");
+    const teamSkippedTests = createClauseAddress("team/CD-27#skipped-tests");
+    assert(teamSkippedTests.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const teamSkippedTestsCheck = createTeamSkippedTestsCheck({
+      skippedTests: skippedTests.value,
+      teamSkippedTests: teamSkippedTests.value,
+      team: { name: team.value },
+    });
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const skippedTestsBinding: CheckBinding = {
@@ -257,11 +321,11 @@ describe("projectedNamedChecksOf", () => {
       edition: firstEdition.value,
     };
     const projectedNamedChecks = projectedNamedChecksOf({
-      checks: [TEAM_SKIPPED_TESTS_CHECK],
+      checks: [teamSkippedTestsCheck],
       bindings: [
         {
           ...skippedTestsBinding,
-          ruleSet: TEAM,
+          ruleSet: { name: team.value },
           checkOptions: { kind: "piece" },
           settings: { pluginNamespace: "hone", pluginModule: "plugin.ts", rule: "no-skips" },
         },
@@ -275,6 +339,19 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("projects a team's check and Hone's check that share an address, each from its own rule set", () => {
+    const skippedTests = createClauseAddress("CD-27#skipped-tests");
+    assert(skippedTests.outcome === "ok");
+    const teamSkippedTests = createClauseAddress("team/CD-27#skipped-tests");
+    assert(teamSkippedTests.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const skippedTestsCheck = createSkippedTestsCheck({ skippedTests: skippedTests.value });
+    const teamSkippedTestsCheck = createTeamSkippedTestsCheck({
+      skippedTests: skippedTests.value,
+      teamSkippedTests: teamSkippedTests.value,
+      team: { name: team.value },
+    });
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const skippedTestsBinding: CheckBinding = {
@@ -282,12 +359,12 @@ describe("projectedNamedChecksOf", () => {
       edition: firstEdition.value,
     };
     const projectedNamedChecks = projectedNamedChecksOf({
-      checks: [SKIPPED_TESTS_CHECK, TEAM_SKIPPED_TESTS_CHECK],
+      checks: [skippedTestsCheck, teamSkippedTestsCheck],
       bindings: [
         skippedTestsBinding,
         {
           ...skippedTestsBinding,
-          ruleSet: TEAM,
+          ruleSet: { name: team.value },
           checkOptions: { kind: "piece" },
           pieceRoot: "/repo/team",
           settings: { pluginNamespace: "team", pluginModule: "plugin.ts", rule: "no-skips" },
@@ -299,12 +376,18 @@ describe("projectedNamedChecksOf", () => {
       outcome: "ok",
       value: [
         { ruleSet: TOOL_RULE_SET, ruleId: "hone/test-switched-off#skipped-tests" },
-        { ruleSet: TEAM, ruleId: "team/no-skips" },
+        { ruleSet: { name: team.value }, ruleId: "team/no-skips" },
       ],
     });
   });
 
   it("refuses a team binding at an address only Hone's catalogue holds", () => {
+    const skippedTests = createClauseAddress("CD-27#skipped-tests");
+    assert(skippedTests.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const skippedTestsCheck = createSkippedTestsCheck({ skippedTests: skippedTests.value });
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const skippedTestsBinding: CheckBinding = {
@@ -312,11 +395,11 @@ describe("projectedNamedChecksOf", () => {
       edition: firstEdition.value,
     };
     const projectedNamedChecks = projectedNamedChecksOf({
-      checks: [SKIPPED_TESTS_CHECK],
+      checks: [skippedTestsCheck],
       bindings: [
         {
           ...skippedTestsBinding,
-          ruleSet: TEAM,
+          ruleSet: { name: team.value },
           checkOptions: { kind: "piece" },
           settings: { pluginNamespace: "team", pluginModule: "plugin.ts", rule: "no-skips" },
         },
@@ -330,15 +413,29 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("keeps a team's ESLint namespace and plugin module when projecting its named check", () => {
+    const skippedTests = createClauseAddress("CD-27#skipped-tests");
+    assert(skippedTests.outcome === "ok");
+    const teamSkippedTests = createClauseAddress("team/CD-27#skipped-tests");
+    assert(teamSkippedTests.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const teamSkippedTestsCheck = createTeamSkippedTestsCheck({
+      skippedTests: skippedTests.value,
+      teamSkippedTests: teamSkippedTests.value,
+      team: { name: team.value },
+    });
+    const teamRuleSet = createRuleSetName("team");
+    assert(teamRuleSet.outcome === "ok");
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectedNamedChecks = projectedNamedChecksOf({
-      checks: [TEAM_SKIPPED_TESTS_CHECK],
+      checks: [teamSkippedTestsCheck],
       bindings: [
         {
           address: "test-switched-off#skipped-tests",
           engine: "eslint",
-          ruleSet: { name: ruleSetNameOf("team") },
+          ruleSet: { name: teamRuleSet.value },
           checkOptions: { kind: "piece" },
           anchor: { kind: "file" },
           pieceRoot: "/repo/team",
@@ -358,7 +455,7 @@ describe("projectedNamedChecksOf", () => {
       outcome: "ok",
       value: [
         {
-          ruleSet: { name: ruleSetNameOf("team") },
+          ruleSet: { name: teamRuleSet.value },
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "team/no-skips",
@@ -375,15 +472,29 @@ describe("projectedNamedChecksOf", () => {
   });
 
   it("projects a team's check whose piece reuses an outside rule as a reused source, with no plugin module", () => {
+    const skippedTests = createClauseAddress("CD-27#skipped-tests");
+    assert(skippedTests.outcome === "ok");
+    const teamSkippedTests = createClauseAddress("team/CD-27#skipped-tests");
+    assert(teamSkippedTests.outcome === "ok");
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const teamSkippedTestsCheck = createTeamSkippedTestsCheck({
+      skippedTests: skippedTests.value,
+      teamSkippedTests: teamSkippedTests.value,
+      team: { name: team.value },
+    });
+    const teamRuleSet = createRuleSetName("team");
+    assert(teamRuleSet.outcome === "ok");
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projected = projectedNamedChecksOf({
-      checks: [TEAM_SKIPPED_TESTS_CHECK],
+      checks: [teamSkippedTestsCheck],
       bindings: [
         {
           address: "test-switched-off#skipped-tests",
           engine: "eslint",
-          ruleSet: { name: ruleSetNameOf("team") },
+          ruleSet: { name: teamRuleSet.value },
           checkOptions: { kind: "piece" },
           anchor: { kind: "file" },
           pieceRoot: "/repo/team",
@@ -402,7 +513,7 @@ describe("projectedNamedChecksOf", () => {
       outcome: "ok",
       value: [
         {
-          ruleSet: { name: ruleSetNameOf("team") },
+          ruleSet: { name: teamRuleSet.value },
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "team/no-param-reassign",

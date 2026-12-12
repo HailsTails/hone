@@ -1,10 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { createDefaultFileTextPort } from "../../node/file-system/file-text-port.ts";
@@ -19,17 +19,11 @@ const AUDIT = "walker";
 
 const ESLINT = "eslint" as const;
 
-const rootOf = (name: string) => {
-  const resolved = PATH.resolve({
-    path: PATH.join({ segments: [import.meta.dirname, "team-rule-set", name] }),
-  });
-  assert(resolved.outcome === "ok", `${name} resolves to an absolute path`);
-  return resolved.value;
-};
+const TEAM_ROOT = PATH.join({
+  segments: [import.meta.dirname, "team-rule-set", "repo/team-rules"],
+});
 
-const TEAM_ROOT = rootOf("repo/team-rules");
-
-const INSTALL_ROOT = rootOf("install");
+const INSTALL_ROOT = PATH.join({ segments: [import.meta.dirname, "team-rule-set", "install"] });
 
 const mechanicalDiscipline = (request: {
   readonly id: string;
@@ -54,13 +48,20 @@ const TM_1 = mechanicalDiscipline({ id: "TM-1", clause: "no-tmp-files", mechanis
 
 describe("createRuleSetFiles discipline", () => {
   it("reads a discipline file present on disk", () => {
-    expect(
-      RULE_SET_FILES.discipline({
-        ruleSetRoot: TEAM_ROOT,
-        installRoot: INSTALL_ROOT,
-        discipline: disciplineIdOf("TM-1"),
-      }),
-    ).toMatchObject({
+    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    assert(installRoot.outcome === "ok");
+    const teamRoot = PATH.resolve({ path: TEAM_ROOT });
+    assert(teamRoot.outcome === "ok");
+    const tm1 = createDisciplineId("TM-1");
+    assert(tm1.outcome === "ok");
+
+    const read = RULE_SET_FILES.discipline({
+      ruleSetRoot: teamRoot.value,
+      installRoot: installRoot.value,
+      discipline: tm1.value,
+    });
+
+    expect(read).toMatchObject({
       outcome: "ok",
       value: {
         held: "present",
@@ -70,13 +71,20 @@ describe("createRuleSetFiles discipline", () => {
   });
 
   it("holds nothing for a discipline file absent from disk", () => {
-    expect(
-      RULE_SET_FILES.discipline({
-        ruleSetRoot: TEAM_ROOT,
-        installRoot: INSTALL_ROOT,
-        discipline: disciplineIdOf("CD-99"),
-      }),
-    ).toEqual({
+    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    assert(installRoot.outcome === "ok");
+    const teamRoot = PATH.resolve({ path: TEAM_ROOT });
+    assert(teamRoot.outcome === "ok");
+    const cd99 = createDisciplineId("CD-99");
+    assert(cd99.outcome === "ok");
+
+    const read = RULE_SET_FILES.discipline({
+      ruleSetRoot: teamRoot.value,
+      installRoot: installRoot.value,
+      discipline: cd99.value,
+    });
+
+    expect(read).toEqual({
       outcome: "ok",
       value: { held: "absent" },
     });
@@ -85,14 +93,19 @@ describe("createRuleSetFiles discipline", () => {
 
 describe("createRuleSetFiles piece", () => {
   it("reads a piece file present on disk", () => {
-    expect(
-      RULE_SET_FILES.piece({
-        ruleSetRoot: TEAM_ROOT,
-        installRoot: INSTALL_ROOT,
-        discipline: TM_1,
-        mechanism: AUDIT,
-      }),
-    ).toMatchObject({
+    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    assert(installRoot.outcome === "ok");
+    const teamRoot = PATH.resolve({ path: TEAM_ROOT });
+    assert(teamRoot.outcome === "ok");
+
+    const read = RULE_SET_FILES.piece({
+      ruleSetRoot: teamRoot.value,
+      installRoot: installRoot.value,
+      discipline: TM_1,
+      mechanism: AUDIT,
+    });
+
+    expect(read).toMatchObject({
       outcome: "ok",
       value: {
         held: "present",
@@ -102,14 +115,19 @@ describe("createRuleSetFiles piece", () => {
   });
 
   it("holds nothing for a piece file absent from disk", () => {
-    expect(
-      RULE_SET_FILES.piece({
-        ruleSetRoot: TEAM_ROOT,
-        installRoot: INSTALL_ROOT,
-        discipline: TM_1,
-        mechanism: ESLINT,
-      }),
-    ).toEqual({
+    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    assert(installRoot.outcome === "ok");
+    const teamRoot = PATH.resolve({ path: TEAM_ROOT });
+    assert(teamRoot.outcome === "ok");
+
+    const read = RULE_SET_FILES.piece({
+      ruleSetRoot: teamRoot.value,
+      installRoot: installRoot.value,
+      discipline: TM_1,
+      mechanism: ESLINT,
+    });
+
+    expect(read).toEqual({
       outcome: "ok",
       value: { held: "absent" },
     });
@@ -118,35 +136,51 @@ describe("createRuleSetFiles piece", () => {
 
 describe("createRuleSetFiles checks", () => {
   it("gives a clause of a named rule set no checks", () => {
-    expect(
-      RULE_SET_FILES.checks({
-        installRoot: INSTALL_ROOT,
-        clause: {
-          ruleSet: { name: ruleSetNameOf("team") },
-          discipline: disciplineIdOf("TM-1"),
-          clause: clauseIdOf("no-tmp-files"),
-        },
-      }),
-    ).toEqual({ outcome: "ok", value: [] });
+    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    assert(installRoot.outcome === "ok");
+    const teamRuleSet = createRuleSetName("team");
+    assert(teamRuleSet.outcome === "ok");
+    const tm1 = createDisciplineId("TM-1");
+    assert(tm1.outcome === "ok");
+    const noTmpFiles = createClauseId("no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
+
+    const read = RULE_SET_FILES.checks({
+      installRoot: installRoot.value,
+      clause: {
+        ruleSet: { name: teamRuleSet.value },
+        discipline: tm1.value,
+        clause: noTmpFiles.value,
+      },
+    });
+
+    expect(read).toEqual({ outcome: "ok", value: [] });
   });
 
   it("reads a clause of the tool's own rule set its checks from the install's names map, failing where the install holds no map", () => {
-    expect(
-      RULE_SET_FILES.checks({
-        installRoot: INSTALL_ROOT,
-        clause: {
-          ruleSet: TOOL_RULE_SET,
-          discipline: disciplineIdOf("CD-14"),
-          clause: clauseIdOf("class-syntax"),
-        },
-      }),
-    ).toEqual({
+    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    assert(installRoot.outcome === "ok");
+    const cd14 = createDisciplineId("CD-14");
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
+
+    const read = RULE_SET_FILES.checks({
+      installRoot: installRoot.value,
+      clause: {
+        ruleSet: TOOL_RULE_SET,
+        discipline: cd14.value,
+        clause: classSyntax.value,
+      },
+    });
+
+    expect(read).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unreadable",
         path: PATH.join({
           segments: [
-            INSTALL_ROOT,
+            installRoot.value,
             "src",
             "infrastructure",
             "disciplines-file",
@@ -161,32 +195,41 @@ describe("createRuleSetFiles checks", () => {
 
 describe("createRuleSetFiles runner", () => {
   it("is present for a runner module on disk", () => {
-    expect(
-      RULE_SET_FILES.runner({
-        installRoot: INSTALL_ROOT,
-        mechanism: AUDIT,
-        moduleExtension: ".js",
-      }),
-    ).toBe("present");
+    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    assert(installRoot.outcome === "ok");
+
+    const read = RULE_SET_FILES.runner({
+      installRoot: installRoot.value,
+      mechanism: AUDIT,
+      moduleExtension: ".js",
+    });
+
+    expect(read).toBe("present");
   });
 
   it("is absent for a mechanism whose runner is not on disk", () => {
-    expect(
-      RULE_SET_FILES.runner({
-        installRoot: INSTALL_ROOT,
-        mechanism: ESLINT,
-        moduleExtension: ".js",
-      }),
-    ).toBe("absent");
+    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    assert(installRoot.outcome === "ok");
+
+    const read = RULE_SET_FILES.runner({
+      installRoot: installRoot.value,
+      mechanism: ESLINT,
+      moduleExtension: ".js",
+    });
+
+    expect(read).toBe("absent");
   });
 
   it("is absent for a runner module written with the other extension", () => {
-    expect(
-      RULE_SET_FILES.runner({
-        installRoot: INSTALL_ROOT,
-        mechanism: AUDIT,
-        moduleExtension: ".ts",
-      }),
-    ).toBe("absent");
+    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    assert(installRoot.outcome === "ok");
+
+    const read = RULE_SET_FILES.runner({
+      installRoot: installRoot.value,
+      mechanism: AUDIT,
+      moduleExtension: ".ts",
+    });
+
+    expect(read).toBe("absent");
   });
 });

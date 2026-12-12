@@ -4,9 +4,9 @@ import type { ExceptionRecord } from "../../../../../domain/records/discipline-e
 import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
 import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
@@ -104,16 +104,10 @@ afterAll(() => {
 
 const DONE = { outcome: "ok", value: undefined };
 
-const CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("class-syntax"),
-};
-
 const CLASS_SYNTAX = { ruleSet: TOOL_RULE_SET, discipline: "CD-14", clause: "class-syntax" };
 
-const ESLINT_CLAUSE: RunnerClause = {
-  address: CLAUSE,
+const createEslintClause = (request: { readonly classSyntax: ClauseAddress }): RunnerClause => ({
+  address: request.classSyntax,
   anchor: { kind: "keyword", keyword: "class" },
   pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
   clauseSettings: {},
@@ -123,7 +117,7 @@ const ESLINT_CLAUSE: RunnerClause = {
     pluginModule: "class-authoring.ts",
     rule: "no-class-authoring",
   },
-};
+});
 
 const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   whys: [
@@ -167,37 +161,40 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   owner: "capture 01a0b421",
 };
 
-const OWNED_AUTHORISED_LOCATION = {
-  kind: "authorised-location",
-  clause: CLAUSE,
-  mechanism: "eslint",
-  reason: "wrapping factory for a library construction",
-  provenance: {
-    kind: "existing-authorisation",
-    source: "fictional native unit fixture; not historical authorisation",
-  },
-  whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-} satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
+const createOwnedAuthorisedLocation = (request: { readonly classSyntax: ClauseAddress }) =>
+  ({
+    kind: "authorised-location",
+    clause: request.classSyntax,
+    mechanism: "eslint",
+    reason: "wrapping factory for a library construction",
+    provenance: {
+      kind: "existing-authorisation",
+      source: "fictional native unit fixture; not historical authorisation",
+    },
+    whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+  }) satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
 
-const ROUTE_AUTHORISED_LOCATION = {
-  kind: "authorised-location",
-  clause: CLAUSE,
-  mechanism: "eslint",
-  reason: "wrapping factory for a library construction",
-  provenance: {
-    kind: "existing-authorisation",
-    source: "fictional native unit fixture route-brackets; not historical authorisation",
-  },
-  whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-} satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
+const createRouteAuthorisedLocation = (request: { readonly classSyntax: ClauseAddress }) =>
+  ({
+    kind: "authorised-location",
+    clause: request.classSyntax,
+    mechanism: "eslint",
+    reason: "wrapping factory for a library construction",
+    provenance: {
+      kind: "existing-authorisation",
+      source: "fictional native unit fixture route-brackets; not historical authorisation",
+    },
+    whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+  }) satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
 
-const PACKAGE_LEGACY_CARVE_OUT = {
-  kind: "file-carve-out",
-  clause: CLAUSE,
-  mechanism: "eslint",
-  reason: "Inherited class awaiting paydown",
-  whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-} satisfies Omit<Extract<ExceptionRecord, { kind: "file-carve-out" }>, "file">;
+const createPackageLegacyCarveOut = (request: { readonly classSyntax: ClauseAddress }) =>
+  ({
+    kind: "file-carve-out",
+    clause: request.classSyntax,
+    mechanism: "eslint",
+    reason: "Inherited class awaiting paydown",
+    whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+  }) satisfies Omit<Extract<ExceptionRecord, { kind: "file-carve-out" }>, "file">;
 
 const SETTINGS = `{
   "version": 1,
@@ -524,6 +521,9 @@ describe.each(LINES)(
   "real $line config resolution behind the ESLint runner's query instance, over a consumer repository",
   (line) => {
     it("reports an unrecorded override block placed after the projection as a config-override", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
       const xPath = createRepoPath("x.ts");
       assert(xPath.outcome === "ok");
 
@@ -550,7 +550,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [xPath.value],
         trackedPaths: [xPath.value],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -558,6 +558,9 @@ describe.each(LINES)(
     });
 
     it("reports an unrecorded global ignore over a file holding a class, and core still finds the class", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
       const paths = everyOk({
         entries: ["gen/g.ts", "src/clean.ts"] as const,
         resolve: createRepoPath,
@@ -590,7 +593,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [genG, srcClean],
         trackedPaths: [genG, srcClean],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -598,6 +601,9 @@ describe.each(LINES)(
     });
 
     it("reports a rule the team sets to severity 0 everywhere with no records as config-overrides, the projection still in effect", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
       const xPath = createRepoPath("x.ts");
       assert(xPath.outcome === "ok");
 
@@ -624,7 +630,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [xPath.value],
         trackedPaths: [xPath.value],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -632,6 +638,12 @@ describe.each(LINES)(
     });
 
     it("finds no projection in effect when a later team block sets a recorded file back to error", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+      const ownedAuthorisedLocation = createOwnedAuthorisedLocation({
+        classSyntax: classSyntax.value,
+      });
       const owned = createRepoPath("src/owned.ts");
       assert(owned.outcome === "ok");
 
@@ -658,8 +670,8 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [owned.value],
         trackedPaths: [owned.value],
-        clauses: [ESLINT_CLAUSE],
-        records: [{ ...OWNED_AUTHORISED_LOCATION, file: owned.value }],
+        clauses: [eslintClause],
+        records: [{ ...ownedAuthorisedLocation, file: owned.value }],
       });
 
       await expect(run).resolves.toEqual(RE_ENABLED_RECORD_RUN);
@@ -811,6 +823,9 @@ describe.each(LINES)(
   "eslint-suppressions.json files and package.json lint scripts read by the ESLint runner on $line, over a consumer repository",
   (line) => {
     it("reports an entry in the default eslint-suppressions.json as a suppression-entry", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
       const paths = everyOk({
         entries: ["supp/a.ts", "eslint-suppressions.json"] as const,
         resolve: createRepoPath,
@@ -842,7 +857,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [suppA],
         trackedPaths: [suppA, eslintSuppressions],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -850,6 +865,9 @@ describe.each(LINES)(
     });
 
     it("reports entries in suppressions files a package.json script names in space and equals form, a dormant one included", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
       const paths = everyOk({
         entries: [
           "supp/b.ts",
@@ -891,7 +909,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [suppB, suppClean],
         trackedPaths: [suppB, suppClean, packageManifest, customSupp, customSupp2],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -899,6 +917,9 @@ describe.each(LINES)(
     });
 
     it("reports an entry in a nested tracked eslint-suppressions.json against its own directory", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
       const paths = everyOk({
         entries: ["packages/a/src/n.ts", "packages/a/eslint-suppressions.json"] as const,
         resolve: createRepoPath,
@@ -933,7 +954,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [srcN],
         trackedPaths: [srcN, eslintSuppressions],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -941,6 +962,9 @@ describe.each(LINES)(
     });
 
     it("reports each command-line option that weakens the run, and neither one that changes nothing ESLint already does nor a rule id that merely extends the selected one", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
       const paths = everyOk({
         entries: ["src/plain.ts", "package.json"] as const,
         resolve: createRepoPath,
@@ -972,7 +996,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [srcPlain],
         trackedPaths: [srcPlain, packageManifest],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -1234,10 +1258,10 @@ describe.each(LINES)(
   "inline configuration comments read by the ESLint runner's governance rule on real $line, over a consumer repository",
   (line) => {
     it("reports each disable and rule-config form naming the selected rule and none of the rest", async () => {
-      const inlineFormFiles = everyOk({
-        entries: INLINE_FORM_FILES,
-        resolve: createRepoPath,
-      });
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+      const inlineFormFiles = everyOk({ entries: INLINE_FORM_FILES, resolve: createRepoPath });
       assert(inlineFormFiles.outcome === "ok");
 
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-inline-forms-reported`);
@@ -1270,7 +1294,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: inlineFormFiles.value,
         trackedPaths: inlineFormFiles.value,
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -1278,10 +1302,10 @@ describe.each(LINES)(
     });
 
     it("still finds the class in every file whatever its inline comment says", async () => {
-      const inlineFormFiles = everyOk({
-        entries: INLINE_FORM_FILES,
-        resolve: createRepoPath,
-      });
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+      const inlineFormFiles = everyOk({ entries: INLINE_FORM_FILES, resolve: createRepoPath });
       assert(inlineFormFiles.outcome === "ok");
 
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-inline-forms-found`);
@@ -1314,7 +1338,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: inlineFormFiles.value,
         trackedPaths: inlineFormFiles.value,
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -1355,6 +1379,12 @@ describe.each(LINES)(
   "real $line glob matching of the generated projection's record blocks, over a consumer repository",
   (line) => {
     it("matches route/[id].ts by its authorised location, leaving the projection current with no native exception", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+      const routeAuthorisedLocation = createRouteAuthorisedLocation({
+        classSyntax: classSyntax.value,
+      });
       const paths = everyOk({
         entries: ["route/[id].ts", "route/i.ts"] as const,
         resolve: createRepoPath,
@@ -1386,8 +1416,8 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [routeId, routeI],
         trackedPaths: [routeId, routeI],
-        clauses: [ESLINT_CLAUSE],
-        records: [{ ...ROUTE_AUTHORISED_LOCATION, file: routeId }],
+        clauses: [eslintClause],
+        records: [{ ...routeAuthorisedLocation, file: routeId }],
       });
 
       await expect(run).resolves.toEqual(ROUTE_BRACKETS_RUN);
@@ -1447,6 +1477,9 @@ describe.each(LINES)(
   "the ESLint runner's projection states under real $line, over a consumer repository",
   (line) => {
     it("reports the projection missing when it was never generated", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
       const xPath = createRepoPath("x.ts");
       assert(xPath.outcome === "ok");
 
@@ -1472,7 +1505,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [xPath.value],
         trackedPaths: [xPath.value],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -1480,6 +1513,9 @@ describe.each(LINES)(
     });
 
     it("reports the projection out-of-date when it was hand-edited", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
       const xPath = createRepoPath("x.ts");
       assert(xPath.outcome === "ok");
 
@@ -1506,7 +1542,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [xPath.value],
         trackedPaths: [xPath.value],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -1514,6 +1550,9 @@ describe.each(LINES)(
     });
 
     it("reports no projection in effect when the team config does not import the projection", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
       const xPath = createRepoPath("x.ts");
       assert(xPath.outcome === "ok");
 
@@ -1540,7 +1579,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [xPath.value],
         trackedPaths: [xPath.value],
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -1548,6 +1587,12 @@ describe.each(LINES)(
     });
 
     it("reports no projection in effect when the piece's fragment is imported instead of the projection beside an authorised location", async () => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+      const ownedAuthorisedLocation = createOwnedAuthorisedLocation({
+        classSyntax: classSyntax.value,
+      });
       const paths = everyOk({
         entries: ["src/owned.ts", "src/clean.ts"] as const,
         resolve: createRepoPath,
@@ -1579,8 +1624,8 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [srcOwned, srcClean],
         trackedPaths: [srcOwned, srcClean],
-        clauses: [ESLINT_CLAUSE],
-        records: [{ ...OWNED_AUTHORISED_LOCATION, file: srcOwned }],
+        clauses: [eslintClause],
+        records: [{ ...ownedAuthorisedLocation, file: srcOwned }],
       });
 
       await expect(run).resolves.toEqual(FRAGMENT_NOT_PROJECTION_RUN);
@@ -1689,10 +1734,10 @@ describe.each(LINES)(
     it.each(NEAREST_LOOKUP_TEAMS)(
       "applies a package config's projection under ESLint $version running `$lintCommand`",
       async (team) => {
-        const monorepoTracked = everyOk({
-          entries: MONOREPO_TRACKED,
-          resolve: createRepoPath,
-        });
+        const classSyntax = createClauseAddress("CD-14#class-syntax");
+        assert(classSyntax.outcome === "ok");
+        const carveOut = createPackageLegacyCarveOut({ classSyntax: classSyntax.value });
+        const monorepoTracked = everyOk({ entries: MONOREPO_TRACKED, resolve: createRepoPath });
         assert(monorepoTracked.outcome === "ok");
         const [packageFile] = monorepoTracked.value;
         const legacy = createRepoPath("packages/a/legacy.ts");
@@ -1740,8 +1785,8 @@ describe.each(LINES)(
           declaredConfigRoots: [],
           files: [packageFile],
           trackedPaths: monorepoTracked.value,
-          clauses: [ESLINT_CLAUSE],
-          records: [{ ...PACKAGE_LEGACY_CARVE_OUT, file: legacy.value }],
+          clauses: [createEslintClause({ classSyntax: classSyntax.value })],
+          records: [{ ...carveOut, file: legacy.value }],
         });
 
         await expect(run).resolves.toEqual(PACKAGE_CONFIG_APPLIED_RUN);
@@ -1749,10 +1794,11 @@ describe.each(LINES)(
     );
 
     it("finds no projection in effect under ESLint 9 run from the root, which loads only the root config", async () => {
-      const monorepoTracked = everyOk({
-        entries: MONOREPO_TRACKED,
-        resolve: createRepoPath,
-      });
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+      const packageLegacyCarveOut = createPackageLegacyCarveOut({ classSyntax: classSyntax.value });
+      const monorepoTracked = everyOk({ entries: MONOREPO_TRACKED, resolve: createRepoPath });
       assert(monorepoTracked.outcome === "ok");
       const [packageFile] = monorepoTracked.value;
       const legacy = createRepoPath("packages/a/legacy.ts");
@@ -1795,8 +1841,8 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [packageFile],
         trackedPaths: monorepoTracked.value,
-        clauses: [ESLINT_CLAUSE],
-        records: [{ ...PACKAGE_LEGACY_CARVE_OUT, file: legacy.value }],
+        clauses: [eslintClause],
+        records: [{ ...packageLegacyCarveOut, file: legacy.value }],
       });
 
       await expect(run).resolves.toEqual(PACKAGE_CONFIG_FROM_THE_ROOT_RUN);
@@ -1805,10 +1851,10 @@ describe.each(LINES)(
     it.each(NEAREST_LOOKUP_TEAMS)(
       "finds no projection in effect where a package config drops it under ESLint $version running `$lintCommand`",
       async (team) => {
-        const monorepoTracked = everyOk({
-          entries: MONOREPO_TRACKED,
-          resolve: createRepoPath,
-        });
+        const classSyntax = createClauseAddress("CD-14#class-syntax");
+        assert(classSyntax.outcome === "ok");
+        const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+        const monorepoTracked = everyOk({ entries: MONOREPO_TRACKED, resolve: createRepoPath });
         assert(monorepoTracked.outcome === "ok");
         const [packageFile] = monorepoTracked.value;
 
@@ -1844,7 +1890,7 @@ describe.each(LINES)(
           declaredConfigRoots: [],
           files: [packageFile],
           trackedPaths: monorepoTracked.value,
-          clauses: [ESLINT_CLAUSE],
+          clauses: [eslintClause],
           records: [],
         });
 
@@ -1853,10 +1899,10 @@ describe.each(LINES)(
     );
 
     it("applies the root config's projection to every package under ESLint 9 run from the root", async () => {
-      const monorepoTracked = everyOk({
-        entries: MONOREPO_TRACKED,
-        resolve: createRepoPath,
-      });
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+      const monorepoTracked = everyOk({ entries: MONOREPO_TRACKED, resolve: createRepoPath });
       assert(monorepoTracked.outcome === "ok");
       const [packageFile] = monorepoTracked.value;
 
@@ -1890,7 +1936,7 @@ describe.each(LINES)(
         declaredConfigRoots: [],
         files: [packageFile],
         trackedPaths: monorepoTracked.value,
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -2041,10 +2087,11 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
   it.each(NEAREST_LOOKUP_TEAMS)(
     "is judged the same by the check from the root under ESLint $version running `$lintCommand`: slice current and applied, the uncarved file flagged",
     async (team) => {
-      const monorepoTracked = everyOk({
-        entries: MONOREPO_TRACKED,
-        resolve: createRepoPath,
-      });
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+      const packageLegacyCarveOut = createPackageLegacyCarveOut({ classSyntax: classSyntax.value });
+      const monorepoTracked = everyOk({ entries: MONOREPO_TRACKED, resolve: createRepoPath });
       assert(monorepoTracked.outcome === "ok");
       const [packageFile] = monorepoTracked.value;
       const legacy = createRepoPath("packages/a/legacy.ts");
@@ -2087,8 +2134,8 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
         declaredConfigRoots: [],
         files: [packageFile],
         trackedPaths: monorepoTracked.value,
-        clauses: [ESLINT_CLAUSE],
-        records: [{ ...PACKAGE_LEGACY_CARVE_OUT, file: legacy.value }],
+        clauses: [eslintClause],
+        records: [{ ...packageLegacyCarveOut, file: legacy.value }],
       });
 
       await expect(run).resolves.toEqual(SLICE_JUDGED_RUN);
@@ -2098,10 +2145,10 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
   it.each(NEAREST_LOOKUP_TEAMS)(
     "names the slice of a package whose config spreads no slice as missing and not applied under ESLint $version running `$lintCommand`",
     async (team) => {
-      const monorepoTracked = everyOk({
-        entries: MONOREPO_TRACKED,
-        resolve: createRepoPath,
-      });
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+      const monorepoTracked = everyOk({ entries: MONOREPO_TRACKED, resolve: createRepoPath });
       assert(monorepoTracked.outcome === "ok");
       const [packageFile] = monorepoTracked.value;
 
@@ -2137,7 +2184,7 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
         declaredConfigRoots: [],
         files: [packageFile],
         trackedPaths: monorepoTracked.value,
-        clauses: [ESLINT_CLAUSE],
+        clauses: [eslintClause],
         records: [],
       });
 
@@ -2146,10 +2193,10 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
   );
 
   it("requires no slice for a package config ESLint 9 never loads, resolving every file from the root config", async () => {
-    const monorepoTracked = everyOk({
-      entries: MONOREPO_TRACKED,
-      resolve: createRepoPath,
-    });
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const eslintClause = createEslintClause({ classSyntax: classSyntax.value });
+    const monorepoTracked = everyOk({ entries: MONOREPO_TRACKED, resolve: createRepoPath });
     assert(monorepoTracked.outcome === "ok");
     const [packageFile] = monorepoTracked.value;
 
@@ -2180,7 +2227,7 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
       declaredConfigRoots: [],
       files: [packageFile],
       trackedPaths: monorepoTracked.value,
-      clauses: [ESLINT_CLAUSE],
+      clauses: [eslintClause],
       records: [],
     });
 

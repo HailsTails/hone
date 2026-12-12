@@ -10,10 +10,11 @@ import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-pa
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import type { TeamRuleSet } from "../../../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
+import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
-import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
@@ -856,6 +857,8 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
   });
 
   it("builds Hone's plugin from Hone's own checks only, leaving a team rule set's check out", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const built = everyOk({
@@ -869,7 +872,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     assert(firstEdition.outcome === "ok");
     const teamCheck: EngineCheck = {
       ...CLASS_KEYWORD_CHECK,
-      symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "team-only", title: "Team only" },
+      symptom: { ruleSet: { name: acmeRuleSet.value }, name: "team-only", title: "Team only" },
     };
 
     const outcome = await createProjectionRunner({
@@ -1032,8 +1035,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const { configuration: projection, declaration: declaration } =
-      projectionFiles.value.checks.mjs;
+    const { configuration: projection, declaration } = projectionFiles.value.checks.mjs;
     const [kept, folder, source, settings, eslintConfig, overridden] = built.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1067,7 +1069,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       value: {
         projection: "current",
         nestedConfigurations: [folder],
-        unprojectedFolders: [{ folder: folder, selectionFolder: folder }],
+        unprojectedFolders: [{ folder, selectionFolder: folder }],
         nativeExceptions: [
           {
             kind: "config-override",
@@ -2735,6 +2737,8 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
   });
 
   it("gives a team namespace drawn from two modules, in the checks file, the namespace plugin created from the rules of both", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const built = everyOk({
@@ -2746,7 +2750,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const paths = { checksProjection, kept };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const acme = { name: ruleSetNameOf("acme") };
+    const acme = { name: acmeRuleSet.value };
     const teamBinding = (check: string): NamedEslintRunRequest["bindings"][number] => ({
       address: `team-only#${check}`,
       ruleSet: acme,
@@ -2994,24 +2998,23 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
 });
 
 describe("createRequestChecksRunner, over a team's check whose piece reuses an outside rule", () => {
-  const acme = { name: ruleSetNameOf("acme") };
-
-  const reusingCheck: EngineCheck = {
+  const createReusingCheck = (request: { readonly acme: TeamRuleSet }): EngineCheck => ({
     name: "no-reassign",
-    symptom: { ruleSet: acme, name: "team-only", title: "Team only" },
+    symptom: { ruleSet: request.acme, name: "team-only", title: "Team only" },
     engines: [{ name: "eslint" }],
-  };
+  });
 
-  const reusingBinding = {
-    address: "team-only#no-reassign",
-    ruleSet: acme,
-    engine: "eslint",
-    checkOptions: { kind: "piece" },
-    pieceRoot: `${SCRATCH_REPO_ROOT}/rules/no-reassign`,
-    settings: { pluginNamespace: "acme", reuses: "eslint", rule: "no-param-reassign" },
-    anchor: { kind: "file" },
-    checkSettings: {},
-  } satisfies Omit<LintCheckBinding, "edition">;
+  const createReusingBinding = (request: { readonly acme: TeamRuleSet }) =>
+    ({
+      address: "team-only#no-reassign",
+      ruleSet: request.acme,
+      engine: "eslint",
+      checkOptions: { kind: "piece" },
+      pieceRoot: `${SCRATCH_REPO_ROOT}/rules/no-reassign`,
+      settings: { pluginNamespace: "acme", reuses: "eslint", rule: "no-param-reassign" },
+      anchor: { kind: "file" },
+      checkSettings: {},
+    }) satisfies Omit<LintCheckBinding, "edition">;
 
   const PLUGIN_NOT_INSTALLED: RunnerFailure = {
     kind: "toolchain-unavailable",
@@ -3026,24 +3029,27 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
   };
 
   const createReusingRun = (request: {
+    readonly acme: TeamRuleSet;
     readonly paths: { readonly kept: RepoPath };
     readonly edition: Edition;
   }) => ({
     ...createClassCheckRequest(request.paths),
-    checks: [reusingCheck],
-    bindings: [{ ...reusingBinding, edition: request.edition }],
+    checks: [createReusingCheck({ acme: request.acme })],
+    bindings: [{ ...createReusingBinding({ acme: request.acme }), edition: request.edition }],
   });
 
   const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
 
   const REUSED_RULE_READ = { outcome: "ok", value: reusedRule } as const;
 
-  const typescriptReusingBinding = {
-    ...reusingBinding,
-    settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
-  } satisfies Omit<LintCheckBinding, "edition">;
+  const createTypescriptReusingBinding = (request: { readonly acme: TeamRuleSet }) =>
+    ({
+      ...createReusingBinding(request),
+      settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
+    }) satisfies Omit<LintCheckBinding, "edition">;
 
   const runReusingCheck = async (request: {
+    readonly acme: TeamRuleSet;
     readonly edition: Edition;
     readonly paths: {
       readonly kept: RepoPath;
@@ -3086,6 +3092,8 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
   };
 
   it("lints with the rule the reused rules port gives, under the team's namespace", async () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const built = everyOk({
@@ -3099,6 +3107,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     assert(firstEdition.outcome === "ok");
 
     const run = await runReusingCheck({
+      acme: { name: acme.value },
       projectionFiles: projectionFiles.value,
       paths,
       edition: firstEdition.value,
@@ -3110,6 +3119,8 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
   });
 
   it("governs with the reused rule under the team's namespace and loads no plugin module", async () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const built = everyOk({
@@ -3123,6 +3134,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     assert(firstEdition.outcome === "ok");
 
     const run = await runReusingCheck({
+      acme: { name: acme.value },
       projectionFiles: projectionFiles.value,
       paths,
       edition: firstEdition.value,
@@ -3138,6 +3150,8 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
   });
 
   it("fails naming the rule and its source when the reused rules port does not hold the rule", async () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const built = everyOk({
@@ -3176,7 +3190,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     });
 
     const outcome = await reusingRunner.run(
-      createReusingRun({ paths, edition: firstEdition.value }),
+      createReusingRun({ acme: { name: acme.value }, paths, edition: firstEdition.value }),
     );
 
     expect(outcome).toEqual({
@@ -3190,6 +3204,8 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
   });
 
   it("asks only for the package its selected checks reuse, and fails the run as that package is unavailable", async () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const built = everyOk({
@@ -3227,10 +3243,13 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
 
     const outcome = await reusingRunner.run({
       ...createClassCheckRequest(paths),
-      checks: [CLASS_KEYWORD_CHECK, reusingCheck],
+      checks: [CLASS_KEYWORD_CHECK, createReusingCheck({ acme: { name: acme.value } })],
       bindings: [
         { ...CLASS_BINDING, edition: firstEdition.value },
-        { ...typescriptReusingBinding, edition: firstEdition.value },
+        {
+          ...createTypescriptReusingBinding({ acme: { name: acme.value } }),
+          edition: firstEdition.value,
+        },
       ],
     });
 
@@ -3296,6 +3315,8 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
   });
 
   it("projects, in the checks file, an import of the reused rules export of a package install", async () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const built = everyOk({
@@ -3331,7 +3352,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     });
 
     const outcome = await projecting.project(
-      createReusingRun({ paths, edition: firstEdition.value }),
+      createReusingRun({ acme: { name: acme.value }, paths, edition: firstEdition.value }),
     );
 
     assert(outcome.outcome === "ok");
