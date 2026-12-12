@@ -1,7 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
-  RecordKind,
   SymptomCatalogue,
   AuthorisedLocationKind,
   UnboundRecordKind,

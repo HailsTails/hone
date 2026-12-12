@@ -7,7 +7,6 @@ import type {
   Engine,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Symptom,
   SymptomCatalogue,
