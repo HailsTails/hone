@@ -2,7 +2,7 @@ import type { CheckArguments } from "../../application/ports/command/command-arg
 import { createPlannedAssessment } from "../../application/run/planned-assessment.ts";
 import {
   createVersionTwoInputs,
-  inputsUnderForfeiture,
+  mapInputsToForfeiture,
   type VersionTwoRun,
   type VersionTwoStages,
   runVersionTwo,
@@ -27,7 +27,7 @@ export const runVersionTwoCheck = async (
 ): Promise<Result<VersionTwoRun, RunLoadFailure>> => {
   const created = createVersionTwoInputs(request);
   if (created.outcome === "failed") return created;
-  const inputs = inputsUnderForfeiture({ inputs: created.value, requested: request.arguments });
+  const inputs = mapInputsToForfeiture({ inputs: created.value, requested: request.arguments });
   const configured = inputs.settings.runSettings;
   const planned = createPlannedAssessment({
     assessment: assessmentInEffect({
