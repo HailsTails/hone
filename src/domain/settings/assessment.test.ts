@@ -66,14 +66,17 @@ describe("mapChecksToForfeiture", () => {
   });
 
   it.each<ForfeitureAssessment>(["this-run", "elsewhere", "no-new-findings"])(
-    "drops every check's own forfeiture when %s is requested for the run",
+    "replaces each check's own forfeiture by %s, keeping it as replaced, when that forfeiture is requested for the run",
     (forfeiture) => {
       const checks = mapChecksToForfeiture({
         requested: { forfeiture },
         checks: [HARD_CHECK, CHEAP_CHECK],
       });
 
-      expect(checks).toEqual([{ address: HARD_ADDRESS }, { address: CHEAP_ADDRESS }]);
+      expect(checks).toEqual([
+        { address: HARD_ADDRESS, replaced: { forfeiture: "no-new-findings", by: forfeiture } },
+        { address: CHEAP_ADDRESS },
+      ]);
     },
   );
 });

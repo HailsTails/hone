@@ -374,16 +374,26 @@ it.each<{
   readonly forfeitures: readonly CheckForfeiture[];
 }>([
   {
-    name: "drops every check's override and the forfeitures section when the run names a forfeiture",
+    name: "replaces every check's override by the forfeiture the run names, listing each override as replaced",
     forfeiture: "elsewhere",
     scope: { forfeiture: "elsewhere" },
-    forfeitures: [],
+    forfeitures: [
+      { check: CAST_CHECK, forfeiture: "this-run", standing: "replaced", by: "elsewhere" },
+    ],
   },
   {
-    name: "keeps each check's override when the run names no forfeiture",
+    name: "lists each override as replaced when the run names the forfeiture the override sets",
+    forfeiture: "this-run",
+    scope: { forfeiture: "this-run", measuring: "when-debt-held" },
+    forfeitures: [
+      { check: CAST_CHECK, forfeiture: "this-run", standing: "replaced", by: "this-run" },
+    ],
+  },
+  {
+    name: "keeps and applies each check's override when the run names no forfeiture",
     forfeiture: undefined,
     scope: { forfeiture: "this-run", measuring: "when-debt-held" },
-    forfeitures: [{ check: CAST_CHECK, forfeiture: "this-run" }],
+    forfeitures: [{ check: CAST_CHECK, forfeiture: "this-run", standing: "applied" }],
   },
 ])("$name", async ({ forfeiture, scope, forfeitures }) => {
   const landingCommit = createCommit("1234567890123456789012345678901234567890");
