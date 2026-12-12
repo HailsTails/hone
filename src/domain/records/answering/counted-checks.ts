@@ -25,7 +25,7 @@ const NO_CHECK: CheckCounting = { counts: "none" };
 
 const EVERY_CHECK: CheckCounting = { counts: "every-check" };
 
-const readSymptomName = (address: ListedAddress): string =>
+const mapAddressToSymptomName = (address: ListedAddress): string =>
   checkNamesOf({ text: address.check })?.symptom ?? address.check;
 
 export const createCheckCounting = (request: {
@@ -42,7 +42,7 @@ export const createCheckCounting = (request: {
   if (counted.length === request.checks.length) return EVERY_CHECK;
   const paying = new Set(
     request.checks.flatMap((entry) =>
-      counted.includes(entry) ? [] : [readSymptomName(entry.address)],
+      counted.includes(entry) ? [] : [mapAddressToSymptomName(entry.address)],
     ),
   );
   return {
@@ -55,7 +55,7 @@ export const createCheckCounting = (request: {
       ),
       symptoms: new Set(
         counted
-          .map(({ address }) => readSymptomName(address))
+          .map(({ address }) => mapAddressToSymptomName(address))
           .filter((symptom) => !paying.has(symptom)),
       ),
     },

@@ -20,7 +20,7 @@ import { createPlannedAssessment } from "../application/run/planned-assessment.t
 import {
   settledCatalogueOf,
   createVersionTwoInputs,
-  inputsUnderForfeiture,
+  mapInputsToForfeiture,
   type VersionTwoPlan,
   type VersionTwoRun,
   type VersionTwoStages,
@@ -176,7 +176,7 @@ export const runVersionTwoPruneDebt = async (
 ): Promise<Result<PrunedDebtRun, RunLoadFailure>> => {
   const created = createVersionTwoInputs(request);
   if (created.outcome === "failed") return created;
-  const inputs = inputsUnderForfeiture({ inputs: created.value, requested: request });
+  const inputs = mapInputsToForfeiture({ inputs: created.value, requested: request });
   const configured = inputs.settings.runSettings;
   const planned = createPlannedAssessment({
     assessment: assessmentInEffect({ requested: request, configured: configured.assessment }),

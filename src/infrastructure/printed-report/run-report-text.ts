@@ -17,7 +17,7 @@ import {
   answeredLine,
   checkLine,
   editionLine,
-  forfeitureLine,
+  mapForfeitureToLine,
   mapFindingToLine,
   heldLine,
   type NotedContent,
@@ -66,7 +66,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   "not-run": (request) => request.report["not-run"].map((check) => notRunLine({ check })),
   editions: (request) => request.report.editions.map((reading) => editionLine({ reading })),
   forfeitures: (request) =>
-    request.report.forfeitures.map((reading) => forfeitureLine({ reading })),
+    request.report.forfeitures.map((reading) => mapForfeitureToLine({ reading })),
   findings: (request) =>
     request.report.findings.map((finding) =>
       mapFindingToLine({

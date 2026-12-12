@@ -149,7 +149,7 @@ export const answeredLine = (request: {
 export const editionLine = (request: { readonly reading: CheckEdition }): string =>
   `${qualifiedCheckAddressOf(request.reading)} ${request.reading.engine.name} edition ${request.reading.edition} of ${request.reading.latest}`;
 
-export const forfeitureLine = (request: { readonly reading: CheckForfeiture }): string =>
+export const mapForfeitureToLine = (request: { readonly reading: CheckForfeiture }): string =>
   `${qualifiedCheckAddressOf(request.reading)} forfeiture ${request.reading.forfeiture}`;
 
 export const checkLine = (request: { readonly check: Check }): string =>

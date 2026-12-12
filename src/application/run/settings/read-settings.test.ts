@@ -1076,6 +1076,40 @@ describe("readNamedSettings", () => {
       mechanism: "walker",
     });
   });
+
+  it("gives a selected check the forfeiture its override names, and a check with no override none", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
+    const loopsPiece = createLoopsPiece({ first, second });
+    const sources = createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT });
+    const testBody: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#test-body" };
+    const settingsFormat = formatGiving({
+      outcome: "ok",
+      value: {
+        ...SETTINGS_FILE,
+        checks: [
+          { address: LOOPS_ADDRESS, state: { state: "run", engine: "walker" } },
+          { address: testBody, state: { state: "run", engine: "walker" } },
+        ],
+        forfeitureOverrides: [{ address: LOOPS_ADDRESS, forfeiture: "no-new-findings" }],
+      },
+    });
+
+    const reading = readNamedSettings({
+      sources,
+      settingsFormat,
+      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
+    });
+
+    assert(reading.outcome === "ok");
+    const [loops, unpinned] = reading.value.selection.selected;
+    expect(loops).toMatchObject({ address: LOOPS_ADDRESS, forfeiture: "no-new-findings" });
+    expect(unpinned).toMatchObject({ address: testBody });
+    expect(unpinned).not.toHaveProperty("forfeiture");
+  });
 });
 
 describe("mapSettingsToCatalogue", () => {
