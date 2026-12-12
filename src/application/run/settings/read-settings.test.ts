@@ -1166,13 +1166,21 @@ describe("readNamedSettings", () => {
   });
 
   it("gives a selected check the forfeiture its override names, and a check with no override none", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loopsClause, testBodyClause, layering] = addresses.value;
+    const { settingsCatalogue } = createSettingsFixtures({
+      loops: loopsClause,
+      testBody: testBodyClause,
+      layering,
+    });
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const [first, second] = editions.value;
     const loopsPiece = createLoopsPiece({ first, second });
-    const sources = createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT });
+    const sources = createSettingsSources({ installRoot: installRoot.value, settingsCatalogue });
     const testBody: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#test-body" };
     const settingsFormat = formatGiving({
       outcome: "ok",
