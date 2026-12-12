@@ -22,6 +22,7 @@ import { check } from "./throws-in-production.ts";
 
 const SOURCE_FILE = repoPathSchema.parse("src/read-order.ts");
 const ADAPTER_FILE = repoPathSchema.parse("src/adapters/legacy-api.ts");
+const TEST_FILE = repoPathSchema.parse("src/read-order.test.ts");
 const BINDING: CheckBinding = {
   address: "throw-between-our-units#throw-statement",
   ruleSet: "hone",
@@ -183,6 +184,45 @@ describe("throws in production", () => {
         anchor: { line: 2, column: 2 },
         snippet:
           'throw new Error( "12345678901234567890123456789012345678901234567890123456789012…',
+      },
+    ]);
+  });
+
+  it("reports a throw in a test file it is handed", () => {
+    const source = "throw new Error('test setup');";
+    assert(parsed.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [BINDING],
+      repository: {
+        files: [TEST_FILE],
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const observed = observeWalkerFile({
+      file: { file: TEST_FILE, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath:
+            "/install/walker/throw-between-our-units/throw-statement/throws-in-production.ts",
+          bindings: [BINDING],
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual([
+      {
+        file: TEST_FILE,
+        check: BINDING.address,
+        anchor: { line: 1, column: 0 },
+        snippet: "throw new Error('test setup');",
       },
     ]);
   });
