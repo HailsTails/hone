@@ -5,7 +5,7 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
-import { throwStatementCheck } from "./throw-statement-check.ts";
+import { THROW_STATEMENT_PIECE } from "./throw-statement-check.ts";
 import { textsDisk } from "./walker-disk.ts";
 
 const loadedParse = await loadParsePort({
@@ -26,14 +26,14 @@ const BINDING: CheckBinding = {
   settings: { module: "throws-in-tests.ts" },
 };
 
-describe("throwStatementCheck", () => {
+describe("THROW_STATEMENT_PIECE", () => {
   it.each(["src/orders.js", "src/orders.d.ts", "src/orders.d.mts", "dist/orders.ts"])(
     "skips %s, which is not authored TypeScript source",
     (path) => {
       const file = repoPathSchema.parse(path);
       assert(loadedParse.outcome === "ok");
       const { syntaxApi } = loadedParse.value;
-      const piece = throwStatementCheck();
+      const piece = THROW_STATEMENT_PIECE;
       const prepared = piece.createCheck({
         bindings: [BINDING],
         repository: {
@@ -71,7 +71,7 @@ describe("throwStatementCheck", () => {
         'throw new Error(\r\n  "1234567890123456789012345678901234567890123456789012345678901234567890",\r\n);';
       assert(loadedParse.outcome === "ok");
       const { syntaxApi } = loadedParse.value;
-      const piece = throwStatementCheck();
+      const piece = THROW_STATEMENT_PIECE;
       const prepared = piece.createCheck({
         bindings: [BINDING],
         repository: {

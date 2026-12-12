@@ -2,7 +2,7 @@ import { typeScriptSourceEligibility } from "./source-scope.ts";
 import { sourceSnippetOf } from "./source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "./walker-piece.ts";
 
-export const throwStatementCheck = (): WalkerPiece => ({
+export const THROW_STATEMENT_PIECE: WalkerPiece = {
   createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
@@ -34,4 +34,4 @@ export const throwStatementCheck = (): WalkerPiece => ({
       readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
-});
+};
