@@ -14,7 +14,10 @@ import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
 import type { ClauseExceptions } from "../../../domain/rule-set/rule-set-types.ts";
 import { bindCheck } from "../../../domain/runner/check-binding.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
-import type { OverrideForfeiture } from "../../../domain/settings/assessment.ts";
+import type {
+  OverrideForfeiture,
+  ReplacedForfeiture,
+} from "../../../domain/settings/assessment.ts";
 import {
   type CheckChoiceRefusal,
   type ChosenCheck,
@@ -122,6 +125,7 @@ type SelectedCheck = {
   readonly binding: CheckBinding;
   readonly editions: ClauseEditions;
   readonly forfeiture?: OverrideForfeiture;
+  readonly replaced?: ReplacedForfeiture;
 };
 
 export type NamedSettingsReading = {

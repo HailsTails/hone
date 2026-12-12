@@ -28,7 +28,11 @@ import type {
   RefusedRecord,
   SymptomReach,
 } from "../../domain/records/hone-records/hone-record.ts";
-import type { RunReport } from "../../domain/report/run-report.ts";
+import type {
+  CheckForfeiture,
+  OverrideStanding,
+  RunReport,
+} from "../../domain/report/run-report.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
@@ -1663,21 +1667,62 @@ it("leaves out of the totals a finding answered by a landing location", () => {
   });
 });
 
-it("lists each check whose forfeiture overrides the repository's", () => {
+it.each<{ readonly touched: TouchedSet; readonly standing: OverrideStanding }>([
+  { touched: { measured: "yes", paths: new Set() }, standing: { standing: "applied" } },
+  {
+    touched: { measured: "no", base: { state: "not-given" } },
+    standing: { standing: "applied" },
+  },
+  { touched: { measured: "elsewhere" }, standing: { standing: "left-to-another-run" } },
+  { touched: { measured: "later-change" }, standing: { standing: "left-to-a-later-change" } },
+])(
+  "lists each check whose forfeiture overrides the repository's as $standing.standing when the touched set is measured $touched.measured",
+  ({ touched, standing }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const request: RunReportRequest = {
+      ...REQUEST,
+      touched,
+      selection: {
+        ...createSelectsCast(firstEdition.value),
+        selected: [{ ...createCastSelection(firstEdition.value), forfeiture: "no-new-findings" }],
+      },
+    };
+    const expected: CheckForfeiture = {
+      check: CAST_CHECK,
+      forfeiture: "no-new-findings",
+      ...standing,
+    };
+
+    const report = namedRunReportOf(request);
+
+    expect(report).toMatchObject({ forfeitures: [expected] });
+  },
+);
+
+it("lists each check whose override the run's own forfeiture replaced, with the forfeiture that replaced it", () => {
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
   const request: RunReportRequest = {
     ...REQUEST,
+    touched: { measured: "elsewhere" },
     selection: {
       ...createSelectsCast(firstEdition.value),
-      selected: [{ ...createCastSelection(firstEdition.value), forfeiture: "no-new-findings" }],
+      selected: [
+        {
+          ...createCastSelection(firstEdition.value),
+          replaced: { forfeiture: "no-new-findings", by: "this-run" },
+        },
+      ],
     },
   };
 
   const report = namedRunReportOf(request);
 
   expect(report).toMatchObject({
-    forfeitures: [{ check: CAST_CHECK, forfeiture: "no-new-findings" }],
+    forfeitures: [
+      { check: CAST_CHECK, forfeiture: "no-new-findings", standing: "replaced", by: "this-run" },
+    ],
   });
 });
 

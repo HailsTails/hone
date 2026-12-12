@@ -28,6 +28,7 @@ import type {
   PlacedRecord,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
+import type { OverrideStanding } from "../../../domain/report/run-report.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
@@ -1093,13 +1094,36 @@ describe("the lines that name a check", () => {
     expect(line).toBe("date-used-directly#clock-sources walker edition 2 of 3");
   });
 
-  it("prints a forfeiture override by its check and the forfeiture it sets", () => {
-    const line = mapForfeitureToLine({
-      reading: { check: CLOCK_CHECK, forfeiture: "no-new-findings" },
-    });
+  it.each<{ readonly standing: OverrideStanding; readonly expected: string }>([
+    {
+      standing: { standing: "applied" },
+      expected: "date-used-directly#clock-sources forfeiture no-new-findings",
+    },
+    {
+      standing: { standing: "replaced", by: "this-run" },
+      expected:
+        "date-used-directly#clock-sources forfeiture no-new-findings, not applied: --forfeiture this-run replaces every check's override for this run",
+    },
+    {
+      standing: { standing: "left-to-another-run" },
+      expected:
+        "date-used-directly#clock-sources forfeiture no-new-findings, not applied: this run leaves forfeiture to another run",
+    },
+    {
+      standing: { standing: "left-to-a-later-change" },
+      expected:
+        "date-used-directly#clock-sources forfeiture no-new-findings, not applied: this run leaves forfeiture to a later change",
+    },
+  ])(
+    "prints a forfeiture override by its check, the forfeiture it sets and whether this run applied it when $standing.standing",
+    ({ standing, expected }) => {
+      const line = mapForfeitureToLine({
+        reading: { check: CLOCK_CHECK, forfeiture: "no-new-findings", ...standing },
+      });
 
-    expect(line).toBe("date-used-directly#clock-sources forfeiture no-new-findings");
-  });
+      expect(line).toBe(expected);
+    },
+  );
 
   it("prints a check by its address", () => {
     const line = checkLine({ check: TEST_BODY_CHECK });
