@@ -29,22 +29,33 @@ export const assessmentInEffect = (request: {
   forfeiture: request.requested.forfeiture ?? request.configured.forfeiture,
 });
 
-const removeForfeiture = <Check extends { readonly forfeiture?: OverrideForfeiture }>(
-  check: Check,
-): Omit<Check, "forfeiture"> => {
-  const { forfeiture, ...rest } = check;
-  return rest;
+export type ReplacedForfeiture = {
+  readonly forfeiture: OverrideForfeiture;
+  readonly by: ForfeitureAssessment;
 };
 
-export const mapChecksToForfeiture = <
-  Check extends { readonly forfeiture?: OverrideForfeiture },
->(request: {
+type OverriddenCheck = { readonly forfeiture?: OverrideForfeiture };
+
+export type CheckInForfeiture<Check extends OverriddenCheck> = Omit<Check, "forfeiture"> &
+  OverriddenCheck & { readonly replaced?: ReplacedForfeiture };
+
+const createReplacedCheck = <Check extends OverriddenCheck>(request: {
+  readonly check: Check;
+  readonly by: ForfeitureAssessment;
+}): CheckInForfeiture<Check> => {
+  const { forfeiture, ...rest } = request.check;
+  return forfeiture === undefined ? rest : { ...rest, replaced: { forfeiture, by: request.by } };
+};
+
+export const mapChecksToForfeiture = <Check extends OverriddenCheck>(request: {
   readonly requested: AssessmentRequest;
   readonly checks: readonly Check[];
-}): readonly Omit<Check, "forfeiture">[] =>
-  request.requested.forfeiture === undefined
+}): readonly CheckInForfeiture<Check>[] => {
+  const by = request.requested.forfeiture;
+  return by === undefined
     ? request.checks
-    : request.checks.map((check) => removeForfeiture(check));
+    : request.checks.map((check) => createReplacedCheck({ check, by }));
+};
 
 export const WAIVED_CLAUSES_REPLACEMENT = `in clauses, mark a clause "${NOT_RUN}" when its mechanism does not run, or "${NOT_ADOPTED}" when its rule does not apply; see MIGRATING.md section 12`;
 
