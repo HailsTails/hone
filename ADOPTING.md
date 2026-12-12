@@ -274,6 +274,8 @@ Use the line in a Git pre-push hook or a hook manager that passes Git's remote n
 
 A run that leaves forfeiture to another run marks its verdict line as a partial assessment. Act on the exit code.
 
+With this setup no `forfeitureOverrides` entry applies: the hook's `--forfeiture this-run` replaces every override, and CI leaves forfeiture to the hook. The report says so beside each override under `forfeitures`.
+
 CI leaves forfeiture to the hook, and with `elsewhere` in effect it can run the check with no base revision:
 
 ```bash

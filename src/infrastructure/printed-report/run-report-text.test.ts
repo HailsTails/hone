@@ -541,7 +541,7 @@ const createEverySection = (request: {
     editions: [
       { check: CLOCK_CHECK, engine: WALKER, edition: request.edition, latest: request.latest },
     ],
-    forfeitures: [{ check: CLOCK_CHECK, forfeiture: "no-new-findings" }],
+    forfeitures: [{ check: CLOCK_CHECK, forfeiture: "no-new-findings", standing: "applied" }],
     findings: [{ ...CLOCK_FINDING, file: request.order }],
     answered: [{ finding: { ...CAST_FINDING, file: request.webhook }, by: [notedLocation] }],
     held: [{ exception: { ...HELD_DISABLE, file: request.webhook }, by: [notedLocation] }],
