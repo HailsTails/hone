@@ -81,7 +81,7 @@ import {
 import {
   queriedFiles,
   projectionEffectOf,
-  projectionMissesOf,
+  listProjectionMisses,
   namedQueryExceptionsOf,
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
@@ -478,17 +478,10 @@ export type ProjectionStatus = {
   readonly slices: readonly ChecksProjectionProblem[];
 };
 
-const judgedOf = (request: {
-  readonly misses: readonly ProjectionMiss[];
-}): { readonly judged?: ProjectionMiss } => {
-  const [judged] = request.misses;
-  return judged === undefined ? {} : { judged };
-};
-
 const reportProjection = (request: {
   readonly projection: ChecksProjectionState;
   readonly projectionFile: RepoPath;
-  readonly misses?: readonly ProjectionMiss[];
+  readonly judged?: ProjectionMiss;
 }): ChecksRunProjection => {
   const { projection, projectionFile } = request;
   switch (projection) {
@@ -498,7 +491,10 @@ const reportProjection = (request: {
       return {
         projection,
         projectionFile,
-        recovery: { kind: "include-projection", ...judgedOf({ misses: request.misses ?? [] }) },
+        recovery:
+          request.judged === undefined
+            ? { kind: "include-projection" }
+            : { kind: "include-projection", judged: request.judged },
       };
     case "missing":
     case "out-of-date":
@@ -988,14 +984,14 @@ const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
     answeredByPlace: answeredByPlaceOf({ answered: request.run.answered }),
     queried: queried.value,
   };
-  const misses = projectionMissesOf(inspected);
+  const [judged] = listProjectionMisses(inspected);
   const report =
-    misses.length > 0
+    judged !== undefined
       ? reportAs({
           projection: reportProjection({
             ...request.status,
             projection: projectionWhenNotInEffect(request),
-            misses,
+            judged,
           }),
           slices: request.status.slices,
         })

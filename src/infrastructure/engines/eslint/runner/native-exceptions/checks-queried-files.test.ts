@@ -20,7 +20,7 @@ import type {
 } from "../toolchain/eslint-instance.ts";
 import {
   projectionEffectOf,
-  projectionMissesOf,
+  listProjectionMisses,
   queriedFiles,
   namedQueryExceptionsOf,
 } from "./checks-queried-files.ts";
@@ -385,12 +385,12 @@ describe("projectionEffectOf", () => {
   });
 });
 
-describe("projectionMissesOf", () => {
+describe("listProjectionMisses", () => {
   it("names no miss when the projection is in effect", () => {
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
 
-    const misses = projectionMissesOf({
+    const misses = listProjectionMisses({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
@@ -405,7 +405,7 @@ describe("projectionMissesOf", () => {
     const a = createRepoPath(A);
     assert(a.outcome === "ok");
 
-    const misses = projectionMissesOf({
+    const misses = listProjectionMisses({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
       queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ABSENT })] },
@@ -422,7 +422,7 @@ describe("projectionMissesOf", () => {
     assert(a.outcome === "ok");
     assert(b.outcome === "ok");
 
-    const misses = projectionMissesOf({
+    const misses = listProjectionMisses({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],

@@ -271,7 +271,7 @@ type ProjectionRequest = {
   readonly queried: QueriedFiles;
 };
 
-const unconfiguredRulesOf = (request: ProjectionRequest): readonly ProjectionMiss[] =>
+const listUnconfiguredRules = (request: ProjectionRequest): readonly ProjectionMiss[] =>
   request.selected
     .filter(
       (entry) =>
@@ -280,7 +280,7 @@ const unconfiguredRulesOf = (request: ProjectionRequest): readonly ProjectionMis
     )
     .map(({ ruleId }): ProjectionMiss => ({ reason: "rule-unconfigured", ruleId }));
 
-const unappliedRecordsOf = (request: ProjectionRequest): readonly ProjectionMiss[] =>
+const listUnappliedRecords = (request: ProjectionRequest): readonly ProjectionMiss[] =>
   request.queried.checked.flatMap((checked) =>
     request.selected
       .filter(
@@ -296,13 +296,13 @@ const unappliedRecordsOf = (request: ProjectionRequest): readonly ProjectionMiss
       })),
   );
 
-export const projectionMissesOf = (request: ProjectionRequest): readonly ProjectionMiss[] => [
-  ...unconfiguredRulesOf(request),
-  ...unappliedRecordsOf(request),
+export const listProjectionMisses = (request: ProjectionRequest): readonly ProjectionMiss[] => [
+  ...listUnconfiguredRules(request),
+  ...listUnappliedRecords(request),
 ];
 
 export const projectionEffectOf = (request: ProjectionRequest): ProjectionEffect =>
-  projectionMissesOf(request).length === 0 ? "in-effect" : "not-in-effect";
+  listProjectionMisses(request).length === 0 ? "in-effect" : "not-in-effect";
 
 export const namedQueryExceptionsOf = (request: {
   readonly selected: readonly SelectedNamedCheck[];

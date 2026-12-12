@@ -28,7 +28,9 @@ const GENERATED_CONFIGURATION =
 const BASE_PATH_NOTE =
   "; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration";
 
-const judgedText = (request: { readonly judged: ProjectionMiss | undefined }): string => {
+const mapProjectionMissToText = (request: {
+  readonly judged: ProjectionMiss | undefined;
+}): string => {
   const { judged } = request;
   switch (judged?.reason) {
     case undefined:
@@ -120,7 +122,7 @@ const engineNotRunLine = (
       const detail =
         unmeasured.recovery.kind === "engine-instructions"
           ? unmeasured.recovery.detail
-          : `the ${engine.name} configuration leaves the projection out of effect${judgedText({ judged: unmeasured.recovery.judged })}; spread the default export of ${unmeasured.file}, or of a package's own ${unmeasured.file} in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), ${GENERATED_CONFIGURATION}${BASE_PATH_NOTE}${sliceNote({ ...request, engine })}${nestedNote({ ...request, folders: unmeasured.nestedConfigurations })}`;
+          : `the ${engine.name} configuration leaves the projection out of effect${mapProjectionMissToText({ judged: unmeasured.recovery.judged })}; spread the default export of ${unmeasured.file}, or of a package's own ${unmeasured.file} in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), ${GENERATED_CONFIGURATION}${BASE_PATH_NOTE}${sliceNote({ ...request, engine })}${nestedNote({ ...request, folders: unmeasured.nestedConfigurations })}`;
       return `${unmeasured.kind} ${engine.name} not-included: ${detail}`;
     }
   }
