@@ -134,6 +134,19 @@ describe("createCommandLineArgumentsPort read", () => {
       ],
     },
     {
+      case: "an option read as the sample settings",
+      commandLine: [
+        "--repo",
+        "/work/large-repo",
+        "--base-revision",
+        "HEAD",
+        "--baseline-revision",
+        "main",
+        "--sample-settings",
+        "--calibrate",
+      ],
+    },
+    {
       case: "a repeated target revision",
       commandLine: [
         "--repo",
