@@ -285,7 +285,10 @@ describe("createUpgradeBefore", () => {
       engine: {
         load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
           outcome: "ok",
-          value: { run: vi.fn(), project: async () => ({ outcome: "ok", value: [] }) },
+          value: {
+            run: vi.fn<LoadedEngine["run"]>(),
+            project: async () => ({ outcome: "ok", value: [] }),
+          },
         }),
       },
     });
@@ -300,9 +303,7 @@ describe("createUpgradeBefore", () => {
       },
     });
     expect(measureVersionOne).toHaveBeenCalledExactlyOnceWith({
-      run: expect.objectContaining({
-        bindings: [expect.objectContaining({ engine: "eslint" })],
-      }),
+      run: expect.objectContaining({ bindings: [expect.objectContaining({ engine: "eslint" })] }),
       projection: {
         settingsFile: "disciplines.json",
         projectionFile: "packages/a/disciplines.eslint.mjs",
