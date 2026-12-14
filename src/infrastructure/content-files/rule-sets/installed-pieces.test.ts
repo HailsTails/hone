@@ -3,10 +3,18 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { readPieceSights, readInstalledNames } from "./installed-pieces.ts";
 
 const INSTALL_ROOT = "/install";
+
+const CLAUSE = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-27"),
+  clause: clauseIdOf("test-body-logic"),
+};
 
 const BRANCH_PIECE_JSON =
   "/install/src/infrastructure/engines/walker/branch-in-a-test/test-body/piece.json";
@@ -30,16 +38,11 @@ const TWO_FORM_PIECE =
 const ASSERTION_PIECE_JSON =
   "/install/src/infrastructure/engines/walker/call-inside-an-assertion/test-body/piece.json";
 
-const TEST_BODY_ASSERTION_PIECE =
-  '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
-
 const POINTED_FORM_PIECE =
   '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"branching-with-if":{"symptom":"branch-in-a-test","check":"test-body"},"a-call-passed-to-expect":{"symptom":"call-inside-an-assertion","check":"test-body"}}}';
 
 describe("readPieceSights", () => {
   it("refuses a form that refers to an unregistered check", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const path = {
@@ -71,10 +74,10 @@ describe("readPieceSights", () => {
       fileText,
       names: {
         clauses: [],
-        claimsPieceForms: [testBodyLogic.value],
+        claimsPieceForms: [CLAUSE],
         namedClauses: [
           {
-            clause: testBodyLogic.value,
+            clause: CLAUSE,
             kind: "mechanical",
             anchor: { kind: "file" },
             checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
@@ -94,10 +97,10 @@ describe("readPieceSights", () => {
   });
 
   it("accepts a form whose check points at this piece, leaves it out of the clause's forms, and gives it to that check", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
+    const assertionPiece =
+      '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
     const path = {
       join: vi
         .fn<PathPort["join"]>()
@@ -114,7 +117,7 @@ describe("readPieceSights", () => {
       read: vi
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE })
-        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_ASSERTION_PIECE })
+        .mockReturnValueOnce({ outcome: "ok", value: assertionPiece })
         .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE }),
       write: vi.fn<FileTextPort["write"]>(),
     };
@@ -125,10 +128,10 @@ describe("readPieceSights", () => {
       fileText,
       names: {
         clauses: [],
-        claimsPieceForms: [testBodyLogic.value],
+        claimsPieceForms: [CLAUSE],
         namedClauses: [
           {
-            clause: testBodyLogic.value,
+            clause: CLAUSE,
             kind: "mechanical",
             anchor: { kind: "file" },
             checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
@@ -142,7 +145,7 @@ describe("readPieceSights", () => {
       value: {
         clauses: [
           {
-            clause: testBodyLogic.value,
+            clause: CLAUSE,
             sight: {
               kind: "symptom-by-form",
               forms: [{ form: "branching-with-if", symptom: "branch-in-a-test" }],
@@ -158,8 +161,6 @@ describe("readPieceSights", () => {
   });
 
   it("refuses a form whose check points at another piece", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const path = {
@@ -195,10 +196,10 @@ describe("readPieceSights", () => {
       fileText,
       names: {
         clauses: [],
-        claimsPieceForms: [testBodyLogic.value],
+        claimsPieceForms: [CLAUSE],
         namedClauses: [
           {
-            clause: testBodyLogic.value,
+            clause: CLAUSE,
             kind: "mechanical",
             anchor: { kind: "file" },
             checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
@@ -219,8 +220,6 @@ describe("readPieceSights", () => {
   });
 
   it("reads the legacy clause's form names from the named walker piece, and gives each check its forms", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const path = {
@@ -249,10 +248,10 @@ describe("readPieceSights", () => {
       fileText,
       names: {
         clauses: [],
-        claimsPieceForms: [testBodyLogic.value],
+        claimsPieceForms: [CLAUSE],
         namedClauses: [
           {
-            clause: testBodyLogic.value,
+            clause: CLAUSE,
             kind: "mechanical",
             anchor: { kind: "file" },
             checks: [
@@ -269,7 +268,7 @@ describe("readPieceSights", () => {
       value: {
         clauses: [
           {
-            clause: testBodyLogic.value,
+            clause: CLAUSE,
             sight: {
               kind: "symptom-by-form",
               forms: [

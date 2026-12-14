@@ -2,7 +2,7 @@ import type {
   SelectionRepository,
   SelectionRepositoryRequest,
 } from "../application/ports/selection/selection-repository.ts";
-import { absoluteWithin } from "../domain/repository/absolute-within.ts";
+import { createAbsolutePath } from "../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createCachedRuleSetFiles } from "../infrastructure/content-files/rule-sets/cached-rule-set-files.ts";
 import { createRuleSetFiles } from "../infrastructure/content-files/rule-sets/rule-set-files.ts";
@@ -12,7 +12,7 @@ import { readSelectionFile } from "../infrastructure/disciplines-file/selection-
 export const createDiskSelectionRepository = (
   request: SelectionRepositoryRequest & { readonly selectionFile: RepoPath },
 ): SelectionRepository => {
-  const filePath = absoluteWithin({ root: request.repoRoot, file: request.selectionFile });
+  const filePath = createAbsolutePath({ root: request.repoRoot, file: request.selectionFile });
   return createSelectionRepository({
     ...request,
     filePath,

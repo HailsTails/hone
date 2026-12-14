@@ -3,10 +3,11 @@
   "anchor": {
     "kind": "file"
   },
+  "scope": "tests",
   "settings": {
     "module": "test-body-logic.ts"
   },
-  "editions": ["1", "2", "3"],
+  "editions": ["1", "2", "3", "4"],
   "forms": {
     "branching-with-if": {
       "symptom": "branch-in-a-test",

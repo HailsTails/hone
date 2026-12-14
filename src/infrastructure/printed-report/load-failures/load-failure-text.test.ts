@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { loadFailureDetail, loadFailureText } from "./load-failure-text.ts";
 
 const WALKER = "walker" as const;
@@ -284,13 +284,10 @@ describe("loadFailureDetail", () => {
   });
 
   it("prints a symptom no catalogue holds as the disagreement between the catalogue and the records", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-
     const failureDetail = loadFailureDetail({
       failure: {
         kind: "symptom-unheld",
-        symptom: { ruleSet: { name: acme.value }, name: "console-output" },
+        symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "console-output" },
       },
     });
 

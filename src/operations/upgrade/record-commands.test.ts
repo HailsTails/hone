@@ -14,13 +14,18 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { PlacedRecord } from "../../domain/records/hone-records/hone-record.ts";
+import type {
+  PlacedRecord,
+  RecordsReading,
+} from "../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
+import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
+import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { createRecordCommands, type FoundTreeReach } from "./record-commands.ts";
@@ -100,45 +105,52 @@ const UNEDITED_SETTINGS = {
   excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
 };
 
+const UNUSED_RECORDS_EDITOR: RecordsEditor = {
+  documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
+  placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
+  documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+  mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
+  replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
+  documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
+};
+
 const PROJECT_COMMAND = "hone project --repo /repo";
 
-const LOOPS_CHECK = {
+const LOOPS_CHECK: Check = {
   name: "loops",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   page: "loop-keyword/loops.md",
+  clause: {
+    ruleSet: TOOL_RULE_SET,
+    discipline: disciplineIdOf("CD-15"),
+    clause: clauseIdOf("loops"),
+  },
   engines: [{ name: "walker" }],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+};
 
-const createOverriddenSettings = (request: {
-  readonly edition: Edition;
-  readonly check: Check;
-}): NamedSettingsReading => ({
+const createOverriddenSettings = (edition: Edition): NamedSettingsReading => ({
   ...SETTINGS,
-  available: [request.check],
+  available: [LOOPS_CHECK],
   selection: {
     ...SETTINGS.selection,
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops" },
-        check: request.check,
+        check: LOOPS_CHECK,
         exceptions: "allowed",
         binding: {
           address: "loop-keyword#loops",
           ruleSet: TOOL_RULE_SET,
           engine: "walker",
-          edition: request.edition,
+          edition,
           anchor: { kind: "file" },
           pieceRoot: "/install/pieces",
           settings: {},
           checkSettings: {},
         },
-        editions: {
-          declared: [request.edition],
-          default: request.edition,
-          latest: request.edition,
-        },
+        editions: { declared: [edition], default: edition, latest: edition },
         forfeiture: "no-new-findings",
       },
     ],
@@ -198,10 +210,78 @@ const createHoldingStages = (request: {
     .mockReturnValue({ measured: "yes", paths: new Set() }),
 });
 
+const LOOP_ADDRESS = "loop-keyword#for-statements";
+
+const LOOP_CHECK: Check = {
+  name: "for-statements",
+  symptom: LOOP_KEYWORD,
+  page: "loop-keyword/for-statements.md",
+  engines: [{ name: "walker" }],
+  forms: [],
+  findingSpecifics: [],
+};
+
+const LOOP_CATALOGUE: SymptomCatalogue = {
+  ...CATALOGUE,
+  symptoms: [LOOP_KEYWORD],
+  checks: [LOOP_CHECK],
+};
+
+const createLoopSettings = (edition: Edition): NamedSettingsReading => ({
+  ...SETTINGS,
+  selection: {
+    ...SETTINGS.selection,
+    selected: [
+      {
+        address: { ruleSet: TOOL_RULE_SET, check: LOOP_ADDRESS },
+        check: LOOP_CHECK,
+        exceptions: "allowed",
+        binding: {
+          address: LOOP_ADDRESS,
+          ruleSet: TOOL_RULE_SET,
+          engine: "walker",
+          pieceRoot: "/install/loop",
+          settings: {},
+          checkSettings: {},
+          anchor: { kind: "file" },
+          edition,
+        },
+        editions: { declared: [edition], default: edition, latest: edition },
+      },
+    ],
+  },
+});
+
+const createLoopRun = (loopFile: RepoPath): NamedEngineRun => ({
+  ...CURRENT_ESLINT_RUN,
+  mechanism: "walker",
+  projection: "none",
+  hits: [
+    {
+      check: LOOP_ADDRESS,
+      file: loopFile,
+      ruleSet: TOOL_RULE_SET,
+      anchor: { line: 1, column: 0 },
+      snippet: "for",
+    },
+  ],
+  coverage: { kind: "scoped", candidateFiles: [loopFile], inapplicable: [] },
+  measured: [{ check: LOOP_ADDRESS, file: loopFile, ruleSet: TOOL_RULE_SET }],
+});
+
+const NO_RECORDS: RecordsReading = {
+  records: [],
+  refused: [],
+  notes: [],
+  base: { measured: "yes", placements: [] },
+};
+
 describe("createRecordCommands", () => {
   it("projects over the found tree of the files written, giving the projected files to write and remove", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.projections).mockResolvedValue({
       outcome: "ok",
@@ -217,16 +297,13 @@ describe("createRecordCommands", () => {
     const commands = createRecordCommands({
       reach,
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
       recordsReader: { recordsReadingOf: vi.fn() },
       recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        ...UNUSED_RECORDS_EDITOR,
         mapRecountsToDocuments: vi
           .fn<RecordsEditor["mapRecountsToDocuments"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
-        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
       ...UNEDITED_SETTINGS,
       projectCommand: PROJECT_COMMAND,
@@ -249,6 +326,8 @@ describe("createRecordCommands", () => {
   it("removes each carried record in a written file that answers nothing, giving the edited records file to write", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const recordsFile = repoPathOf("hone-records/authorised-locations/loop-keyword.json");
     const carried: PlacedRecord = {
       place: { file: recordsFile, index: 0 },
@@ -280,15 +359,9 @@ describe("createRecordCommands", () => {
         recordsSourceFor: () => ({ read, readAt: vi.fn<RecordsSource["readAt"]>() }),
       }),
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
       recordsReader: { recordsReadingOf: vi.fn() },
-      recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
-        mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
-        documentsWithRemoved,
-      },
+      recordsEditor: { ...UNUSED_RECORDS_EDITOR, documentsWithRemoved },
       ...UNEDITED_SETTINGS,
       projectCommand: PROJECT_COMMAND,
     });
@@ -313,6 +386,8 @@ describe("createRecordCommands", () => {
   it("asks for no base when removing carried records, reading from the base left unmeasured", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     const commands = createRecordCommands({
       reach: () => ({
@@ -322,15 +397,9 @@ describe("createRecordCommands", () => {
         }),
       }),
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
       recordsReader: { recordsReadingOf: vi.fn() },
-      recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
-        mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
-        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
-      },
+      recordsEditor: UNUSED_RECORDS_EDITOR,
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
       settingsFile: repoPathOf("hone.config.json"),
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
@@ -351,6 +420,8 @@ describe("createRecordCommands", () => {
   it("asks for no base when removing carried records, though hone.config.json names a target", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
     vi.mocked(stages.settings).mockReturnValue({
       outcome: "ok",
@@ -364,15 +435,9 @@ describe("createRecordCommands", () => {
         }),
       }),
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
       recordsReader: { recordsReadingOf: vi.fn() },
-      recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
-        mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
-        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
-      },
+      recordsEditor: UNUSED_RECORDS_EDITOR,
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
       settingsFile: repoPathOf("hone.config.json"),
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
@@ -390,6 +455,8 @@ describe("createRecordCommands", () => {
   it("refuses to remove carried records when the found tree's settings hold debt to its count, which needs a landing revision the upgrade has none of", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const stages: VersionTwoStages = {
       ...createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN }),
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
@@ -411,15 +478,9 @@ describe("createRecordCommands", () => {
         }),
       }),
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
       recordsReader: { recordsReadingOf: vi.fn() },
-      recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
-        mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
-        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
-      },
+      recordsEditor: UNUSED_RECORDS_EDITOR,
       ...UNEDITED_SETTINGS,
       projectCommand: PROJECT_COMMAND,
     });
@@ -441,21 +502,17 @@ describe("createRecordCommands", () => {
   it("refuses to remove carried records when one selected check holds debt to its count by its own override, though the settings forfeit this run", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const engines = vi.fn<VersionTwoStages["engines"]>();
     const stages: VersionTwoStages = {
       ...createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN }),
       engines,
-      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
-        outcome: "ok",
-        value: createOverriddenSettings({
-          edition: edition.value,
-          check: { ...LOOPS_CHECK, clause: loops.value },
-        }),
-      }),
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: createOverriddenSettings(edition.value) }),
     };
     const commands = createRecordCommands({
       reach: () => ({
@@ -465,6 +522,7 @@ describe("createRecordCommands", () => {
         }),
       }),
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
       recordsReader: { recordsReadingOf: vi.fn() },
       recordsEditor: {
         documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
@@ -495,6 +553,8 @@ describe("createRecordCommands", () => {
   it("refuses to judge carried records when the run leaves something unmeasured, reading no records", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const read = vi.fn<RecordsSource["read"]>();
     const commands = createRecordCommands({
       reach: () => ({
@@ -509,16 +569,13 @@ describe("createRecordCommands", () => {
         recordsSourceFor: () => ({ read, readAt: vi.fn<RecordsSource["readAt"]>() }),
       }),
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
       recordsReader: { recordsReadingOf: vi.fn() },
       recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        ...UNUSED_RECORDS_EDITOR,
         mapRecountsToDocuments: vi
           .fn<RecordsEditor["mapRecountsToDocuments"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
-        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
       ...UNEDITED_SETTINGS,
       projectCommand: PROJECT_COMMAND,
@@ -548,6 +605,8 @@ describe("createRecordCommands", () => {
   it("gives the records edit prune-debt makes as files to write, without writing them, with both the debt it removed and the counts it lowered", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const recordsFile = repoPathOf("hone-records/debt/loop-keyword.json");
     const debt: PlacedRecord = {
       place: { file: recordsFile, index: 0 },
@@ -569,15 +628,13 @@ describe("createRecordCommands", () => {
         }),
       }),
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
       recordsReader: { recordsReadingOf: vi.fn() },
       recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        ...UNUSED_RECORDS_EDITOR,
         mapRecountsToDocuments: vi
           .fn<RecordsEditor["mapRecountsToDocuments"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
         documentsWithRemoved: vi
           .fn<RecordsEditor["documentsWithRemoved"]>()
           .mockReturnValue({ outcome: "ok", value: { write: [], remove: [recordsFile] } }),
@@ -608,6 +665,8 @@ describe("createRecordCommands", () => {
   it("gives the settings edit prune-debt makes for an exclude entry matching no tracked file as a write to the settings file it is handed, without writing it", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const settingsFile = createRepoPath("config/hone.config.json");
     assert(settingsFile.outcome === "ok");
     const stages = createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN });
@@ -634,15 +693,9 @@ describe("createRecordCommands", () => {
         }),
       }),
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
       recordsReader: { recordsReadingOf: vi.fn() },
-      recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
-        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
-        mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
-      },
+      recordsEditor: UNUSED_RECORDS_EDITOR,
       settingsText,
       settingsFile: settingsFile.value,
       excludeEntriesEditor: {
@@ -673,6 +726,8 @@ describe("createRecordCommands", () => {
   it("refuses to record debt over a stale projection, naming the project command", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const commands = createRecordCommands({
       reach: () => ({
         stages: createHoldingStages({
@@ -686,16 +741,13 @@ describe("createRecordCommands", () => {
         recordsSourceFor: vi.fn(),
       }),
       repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
       recordsReader: { recordsReadingOf: vi.fn() },
       recordsEditor: {
-        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
-        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        ...UNUSED_RECORDS_EDITOR,
         mapRecountsToDocuments: vi
           .fn<RecordsEditor["mapRecountsToDocuments"]>()
           .mockReturnValue({ outcome: "ok", value: [] }),
-        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
-        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
       },
       ...UNEDITED_SETTINGS,
       projectCommand: PROJECT_COMMAND,
@@ -722,5 +774,60 @@ describe("createRecordCommands", () => {
         },
       },
     });
+  });
+
+  it("records the run's new debt in the records folder it is handed", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const loopFile = createRepoPath("src/loop.ts");
+    assert(loopFile.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const holding = createHoldingStages({ records: [], run: createLoopRun(loopFile.value) });
+    const stages: VersionTwoStages = {
+      ...holding,
+      catalogue: () => ({ outcome: "ok", value: LOOP_CATALOGUE }),
+      settings: () => ({ outcome: "ok", value: createLoopSettings(edition.value) }),
+      tree: () => ({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [loopFile.value], unchecked: [], declaredConfigRoots: [] },
+          nestedRepositories: [],
+          unmatchedExcludes: [],
+        },
+      }),
+    };
+    const recordsEditor: RecordsEditor = {
+      ...UNUSED_RECORDS_EDITOR,
+      documentsWithAdded: vi
+        .fn<RecordsEditor["documentsWithAdded"]>()
+        .mockReturnValue({ outcome: "ok", value: [] }),
+      documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
+      mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
+    };
+    const commands = createRecordCommands({
+      reach: () => ({
+        stages,
+        recordsSourceFor: () => ({
+          read: () => ({ outcome: "ok", value: [] }),
+          readAt: vi.fn<RecordsSource["readAt"]>(),
+        }),
+      }),
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+      recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: NO_RECORDS }) },
+      recordsEditor,
+      ...UNEDITED_SETTINGS,
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    await commands.recordDebt({ written: [] });
+    const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
+
+    expect(added).toMatchObject([
+      [{ additions: [{ file: "config/records/debt/loop-keyword.json" }] }],
+    ]);
   });
 });

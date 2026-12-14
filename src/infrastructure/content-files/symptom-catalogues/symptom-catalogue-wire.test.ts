@@ -1,4 +1,4 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type {
   Case,
@@ -9,15 +9,41 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import {
   catalogueFileSchema,
   catalogueContentFromFile,
   catalogueContentOf,
 } from "./symptom-catalogue-wire.ts";
+
+const LOOPS_CLAUSE: ClauseAddress = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-15"),
+  clause: clauseIdOf("loops"),
+};
+
+const TEST_BODY_LOGIC_CLAUSE: ClauseAddress = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-27"),
+  clause: clauseIdOf("test-body-logic"),
+};
+
+const RESULT_FAILURES_CLAUSE: ClauseAddress = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-9"),
+  clause: clauseIdOf("result-failures"),
+};
+
+const PII_REDACTION_CLAUSE: ClauseAddress = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-32"),
+  clause: clauseIdOf("pii-redaction"),
+};
 
 const RECORD_KINDS_DOCUMENT = [
   {
@@ -303,6 +329,7 @@ const FINDING_SPECIFICS_DOCUMENT = {
   ],
 };
 
+const ACME_EXAMPLES_OWNER = { name: ruleSetNameOf("acme") };
 const ONE_PLACE_DECIDES: Principle = {
   ruleSet: TOOL_RULE_SET,
   name: "one-place-decides",
@@ -316,8 +343,8 @@ const CHECKS_CONDITIONS_BEFORE_ITS_WORK: Case = {
   owes: [{ kind: "principle", principle: ONE_PLACE_DECIDES }],
 };
 
-const createAcmeExampleRecipe = (request: { readonly acme: TeamRuleSet }): Recipe => ({
-  ruleSet: request.acme,
+const ACME_EXAMPLE_RECIPE: Recipe = {
+  ruleSet: ACME_EXAMPLES_OWNER,
   name: "guard-clauses",
   title: "Guard clauses",
   standing: "accepted",
@@ -329,15 +356,20 @@ const createAcmeExampleRecipe = (request: { readonly acme: TeamRuleSet }): Recip
         {
           check: {
             name: "useless-else",
-            symptom: { ruleSet: request.acme, name: "work-inside-a-condition" },
+            symptom: { ruleSet: ACME_EXAMPLES_OWNER, name: "work-inside-a-condition" },
           },
           form: "an-else",
         },
       ],
     },
   ],
-});
+};
 
+const USELESS_ELSE_CLAUSE: ClauseAddress = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-42"),
+  clause: clauseIdOf("useless-else"),
+};
 const WORK_INSIDE_A_CONDITION: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "work-inside-a-condition",
@@ -356,9 +388,7 @@ const WORK_INSIDE_A_CONDITION: Symptom = {
 
 describe("catalogueContentOf", () => {
   it("gives each principle, rule, case, symptom and recipe the rule set it was read for", () => {
-    const acmeRuleSet = createRuleSetName("acme");
-    assert(acmeRuleSet.outcome === "ok");
-    const acme = { name: acmeRuleSet.value };
+    const acme = { name: ruleSetNameOf("acme") };
     const recipe = { ...FUNCTIONAL_ITERATION, ruleSet: acme };
     const principle = { ...NO_HIDDEN_EFFECTS, ruleSet: acme };
     const rule = { ...DOER_OR_ORCHESTRATOR, ruleSet: acme, principle };
@@ -404,19 +434,16 @@ describe("catalogueContentOf", () => {
   });
 
   it("keeps a recipe's examples, each naming the checks it answers by address", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const acmeExampleRecipe = createAcmeExampleRecipe({ acme: { name: acme.value } });
-    const noHiddenEffects = { ...NO_HIDDEN_EFFECTS, ruleSet: { name: acme.value } };
-    const onePlaceDecides = { ...ONE_PLACE_DECIDES, ruleSet: { name: acme.value } };
+    const noHiddenEffects = { ...NO_HIDDEN_EFFECTS, ruleSet: ACME_EXAMPLES_OWNER };
+    const onePlaceDecides = { ...ONE_PLACE_DECIDES, ruleSet: ACME_EXAMPLES_OWNER };
     const checksConditions: Case = {
       ...CHECKS_CONDITIONS_BEFORE_ITS_WORK,
-      ruleSet: { name: acme.value },
+      ruleSet: ACME_EXAMPLES_OWNER,
       owes: [{ kind: "principle", principle: onePlaceDecides }],
     };
 
     const content = catalogueContentOf({
-      ruleSet: { name: acme.value },
+      ruleSet: ACME_EXAMPLES_OWNER,
       document: RECIPE_EXAMPLES_DOCUMENT,
     });
 
@@ -429,7 +456,7 @@ describe("catalogueContentOf", () => {
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [
           {
-            ruleSet: { name: acme.value },
+            ruleSet: ACME_EXAMPLES_OWNER,
             name: "work-inside-a-condition",
             title: "Work inside a condition",
             seen: "An `if` inside another `if`.",
@@ -448,14 +475,14 @@ describe("catalogueContentOf", () => {
         checks: [
           {
             name: "useless-else",
-            symptom: { ruleSet: { name: acme.value }, name: "work-inside-a-condition" },
+            symptom: { ruleSet: ACME_EXAMPLES_OWNER, name: "work-inside-a-condition" },
             page: "work-inside-a-condition/useless-else.md",
             forms: [],
             findingSpecifics: [],
           },
         ],
         namedBans: [],
-        recipes: [acmeExampleRecipe],
+        recipes: [ACME_EXAMPLE_RECIPE],
       },
     });
   });
@@ -484,7 +511,7 @@ describe("catalogueContentOf", () => {
         ],
         clauses: [
           {
-            clause: { ruleSet: "hone", discipline: "CD-42", clause: "useless-else" },
+            clause: USELESS_ELSE_CLAUSE,
             sight: {
               kind: "one-symptom",
               symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
@@ -496,7 +523,7 @@ describe("catalogueContentOf", () => {
             name: "useless-else",
             symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
             page: "work-inside-a-condition/useless-else.md",
-            clause: { ruleSet: "hone", discipline: "CD-42", clause: "useless-else" },
+            clause: USELESS_ELSE_CLAUSE,
             forms: [],
             findingSpecifics: ["outside-party"],
           },
@@ -564,31 +591,28 @@ describe("catalogueContentOf", () => {
         symptoms: [LOOP_KEYWORD],
         clauses: [
           {
-            clause: { ruleSet: "hone", discipline: "CD-15", clause: "loops" },
+            clause: LOOPS_CLAUSE,
             sight: {
               kind: "one-symptom",
               symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
             },
           },
           {
-            clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
+            clause: TEST_BODY_LOGIC_CLAUSE,
             sight: {
               kind: "symptom-by-form",
               forms: [{ form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } }],
             },
           },
           {
-            clause: { ruleSet: "hone", discipline: "CD-9", clause: "result-failures" },
+            clause: RESULT_FAILURES_CLAUSE,
             sight: {
               kind: "method",
               recipe: FUNCTIONAL_ITERATION,
               outcomeSeenBy: [{ ruleSet: TOOL_RULE_SET, name: "loop-keyword" }],
             },
           },
-          {
-            clause: { ruleSet: "hone", discipline: "CD-32", clause: "pii-redaction" },
-            sight: { kind: "outside-the-cases" },
-          },
+          { clause: PII_REDACTION_CLAUSE, sight: { kind: "outside-the-cases" } },
         ],
         checks: [],
         namedBans: [],
@@ -613,14 +637,14 @@ describe("catalogueContentOf", () => {
         symptoms: [LOOP_KEYWORD],
         clauses: [
           {
-            clause: { ruleSet: "hone", discipline: "CD-15", clause: "loops" },
+            clause: LOOPS_CLAUSE,
             sight: {
               kind: "one-symptom",
               symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
             },
           },
           {
-            clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
+            clause: TEST_BODY_LOGIC_CLAUSE,
             sight: {
               kind: "symptom-by-form",
               forms: [{ form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } }],
@@ -632,7 +656,7 @@ describe("catalogueContentOf", () => {
             name: "loops",
             symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
             page: "loop-keyword/loops.md",
-            clause: { ruleSet: "hone", discipline: "CD-15", clause: "loops" },
+            clause: LOOPS_CLAUSE,
             forms: [],
             findingSpecifics: [],
           },
@@ -640,7 +664,7 @@ describe("catalogueContentOf", () => {
             name: "test-body",
             symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
             page: "loop-keyword/test-body.md",
-            clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
+            clause: TEST_BODY_LOGIC_CLAUSE,
             forms: ["a-let"],
             findingSpecifics: [],
           },
@@ -713,7 +737,7 @@ describe("catalogueContentOf", () => {
             name: "loops",
             symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
             page: "loop-keyword/loops.md",
-            clause: { ruleSet: "hone", discipline: "CD-15", clause: "loops" },
+            clause: LOOPS_CLAUSE,
             forms: [],
             findingSpecifics: [],
           },
@@ -721,7 +745,7 @@ describe("catalogueContentOf", () => {
             name: "test-body",
             symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
             page: "loop-keyword/test-body.md",
-            clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
+            clause: TEST_BODY_LOGIC_CLAUSE,
             forms: ["a-let"],
             findingSpecifics: [],
           },
@@ -1560,11 +1584,8 @@ describe("catalogueContentFromFile", () => {
   });
 
   it("gives a team's catalogue the record kinds it inherits from Hone's, so it needs none of its own", () => {
-    const acmeRuleSet = createRuleSetName("acme");
-    assert(acmeRuleSet.outcome === "ok");
-
     const content = catalogueContentFromFile({
-      ruleSet: { name: acmeRuleSet.value },
+      ruleSet: { name: ruleSetNameOf("acme") },
       file: catalogueFileSchema.parse({ ...EMPTY_DOCUMENT, recordKinds: [] }),
       inheritedRecordKinds: [AUTHORISED_LOCATION, DEBT],
     });
@@ -1578,11 +1599,8 @@ describe("catalogueContentFromFile", () => {
   });
 
   it("refuses a team's catalogue that inherits no debt record kind", () => {
-    const acmeRuleSet = createRuleSetName("acme");
-    assert(acmeRuleSet.outcome === "ok");
-
     const content = catalogueContentFromFile({
-      ruleSet: { name: acmeRuleSet.value },
+      ruleSet: { name: ruleSetNameOf("acme") },
       file: catalogueFileSchema.parse({ ...EMPTY_DOCUMENT, recordKinds: [] }),
       inheritedRecordKinds: [AUTHORISED_LOCATION],
     });

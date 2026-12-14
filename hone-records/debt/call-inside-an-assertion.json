@@ -53,6 +53,16 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
+      "file": "src/domain/rule-set/clause-id-of.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/domain/rule-set/discipline-id-of.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/engine-id.test.ts",
       "findings": 1
     },
@@ -60,6 +70,11 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/identifiers.test.ts",
       "findings": 6
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/domain/rule-set/rule-set-name-of.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -133,6 +148,16 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/content-files/rule-sets/rule-set-files.test.ts",
+      "findings": 9
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/discipline-exceptions-folder/clause-address.test.ts",
+      "findings": 5
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.test.ts",
       "findings": 16
     },
@@ -143,8 +168,18 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/disciplines-file/clause-settings.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/disciplines-file/selection-file.test.ts",
       "findings": 31
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/disciplines-file/version-one-names.test.ts",
+      "findings": 14
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -155,6 +190,11 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/checks-outcomes.test.ts",
       "findings": 2
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-selection.test.ts",
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -318,11 +358,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-config-file/check-editions.test.ts",
       "findings": 1
     },
@@ -330,6 +365,11 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-config-file/file-exception-why-chains.test.ts",
       "findings": 1
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/hone-config-file/listed-address.test.ts",
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",

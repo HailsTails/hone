@@ -1,9 +1,9 @@
 import type { Result } from "../result.ts";
 import type { ClauseAddress } from "./clause-address-types.ts";
 import { clauseAddressOf } from "./clause-address.ts";
-import type { StaticClauseId } from "./create-clause-id.ts";
-import type { StaticDisciplineId } from "./create-discipline-id.ts";
-import type { StaticRuleSetName } from "./create-rule-set-name.ts";
+import type { StaticClauseId } from "./clause-id-of.ts";
+import type { StaticDisciplineId } from "./discipline-id-of.ts";
+import type { StaticRuleSetName } from "./rule-set-name-of.ts";
 
 type StaticDisciplineAndClause<Text extends string> =
   Text extends `${infer Discipline}#${infer Clause}`

@@ -2,7 +2,7 @@ import { assert, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
+import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import {
   type CheckTotal,
@@ -60,9 +60,7 @@ it("sums one check's landing counts and findings across the changed paths", () =
 it("compares same-named team and Hone checks against their own landing counts", () => {
   const order = createRepoPath(ORDER);
   assert(order.outcome === "ok");
-  const acme = createRuleSetName("acme");
-  assert(acme.outcome === "ok");
-  const team = { name: acme.value };
+  const team = { name: ruleSetNameOf("acme") };
   const teamSymptom = { ruleSet: team, name: "loop-keyword" };
   const request: Parameters<typeof createCheckTotals>[0] = {
     landing: [

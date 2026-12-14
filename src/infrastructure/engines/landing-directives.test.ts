@@ -5,7 +5,7 @@ import type { CheckAddressText } from "../../domain/language-layer/check-address
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
-import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
+import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import { createLandingDirectivesPort } from "./landing-directives.ts";
 import type { LandingReaders, ReadTypeLanding } from "./protocol/landing/landing-readers.ts";
 
@@ -14,8 +14,6 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
   assert(repoRoot.outcome === "ok");
   const commit = createCommit("1234567890abcdef1234567890abcdef12345678");
   assert(commit.outcome === "ok");
-  const acme = createRuleSetName("acme");
-  assert(acme.outcome === "ok");
   const check: CheckAddressText = "claimed-type#unlisted-cast-site";
   const textInBase = vi.fn<GitPort["textInBase"]>().mockReturnValue({
     outcome: "ok",
@@ -39,7 +37,7 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
     loadEslint: vi.fn(),
   };
   const port = createLandingDirectivesPort({ git: { textInBase }, readers });
-  const ruleSet = { name: acme.value };
+  const ruleSet = { name: ruleSetNameOf("acme") };
   const pair = {
     check,
     file: directive.file,

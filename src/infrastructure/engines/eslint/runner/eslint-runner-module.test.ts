@@ -9,7 +9,7 @@ import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
-import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
+import { ruleSetNameOf } from "../../../../domain/rule-set/rule-set-name-of.ts";
 import type { RunnerFailure, UnavailablePeer } from "../../../../domain/runner/runner-failure.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
@@ -142,8 +142,6 @@ describe("createEslintRunnerModule", () => {
     } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
 
     it("names the typescript-eslint plugin too when a selected check's piece reuses it", async () => {
-      const acmeRuleSet = createRuleSetName("acme");
-      assert(acmeRuleSet.outcome === "ok");
       const roots = everyOk({
         entries: [REPO_ROOT, INSTALL_ROOT] as const,
         resolve: createAbsoluteRoot,
@@ -174,7 +172,7 @@ describe("createEslintRunnerModule", () => {
         bindings: [
           {
             address: "team-only#max-params",
-            ruleSet: { name: acmeRuleSet.value },
+            ruleSet: { name: ruleSetNameOf("acme") },
             engine: "eslint",
             checkOptions: { kind: "piece" },
             pieceRoot: "/repo/rules/max-params",
@@ -201,8 +199,6 @@ describe("createEslintRunnerModule", () => {
     });
 
     it("names the typescript-eslint plugin too when a projection's check reuses it", async () => {
-      const acmeRuleSet = createRuleSetName("acme");
-      assert(acmeRuleSet.outcome === "ok");
       const roots = everyOk({
         entries: [REPO_ROOT, INSTALL_ROOT] as const,
         resolve: createAbsoluteRoot,
@@ -233,7 +229,7 @@ describe("createEslintRunnerModule", () => {
         bindings: [
           {
             address: "team-only#max-params",
-            ruleSet: { name: acmeRuleSet.value },
+            ruleSet: { name: ruleSetNameOf("acme") },
             engine: "eslint",
             checkOptions: { kind: "piece" },
             pieceRoot: "/repo/rules/max-params",

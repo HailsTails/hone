@@ -7,9 +7,9 @@ import type { HeadRecord, HeadRecordsRefusal } from "../../domain/records/upgrad
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
+import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Selection } from "../../domain/settings/selection/selection.ts";
 import { headRecordsOf } from "./head-records.ts";
 
@@ -59,13 +59,19 @@ const RECORDS_FILE = "discipline-exceptions.json";
 
 const AUDIT = "walker" as const;
 
-const createSelection = (request: { readonly loops: ClauseAddress }): Selection => ({
-  selected: [{ address: request.loops, mechanism: AUDIT, exceptions: "allowed" }],
+const LOOPS = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-15"),
+  clause: clauseIdOf("loops"),
+};
+
+const SELECTION: Selection = {
+  selected: [{ address: LOOPS, mechanism: AUDIT, exceptions: "allowed" }],
   uncovered: [],
   notAdopted: [],
   notRun: [],
   editions: [],
-});
+};
 
 const AUTHORISED_ENTRY = {
   kind: "authorised-location",
@@ -85,28 +91,22 @@ const createPlace = (request: { readonly file: RepoPath; readonly index: number 
   ({ layout: "single-file", file: request.file, index: request.index }) as const;
 
 const headRecords = (request: {
-  readonly loops: ClauseAddress;
   readonly entries: readonly PlacedEntry[];
 }): Result<readonly HeadRecord[], HeadRecordsRefusal> =>
   headRecordsOf({
     entries: request.entries,
-    selection: createSelection({ loops: request.loops }),
+    selection: SELECTION,
     fileExceptionWhyChains: "optional",
     baseline: UNMEASURED_EXCEPTION_BASELINE,
   });
 
 describe("headRecordsOf", () => {
   it("pairs an authorised location with the entry as the file holds it", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
-    const records = headRecords({
-      loops: loops.value,
-      entries: [{ place: at0, entry: AUTHORISED_ENTRY }],
-    });
+    const records = headRecords({ entries: [{ place: at0, entry: AUTHORISED_ENTRY }] });
 
     expect(records).toEqual({
       outcome: "ok",
@@ -115,7 +115,7 @@ describe("headRecordsOf", () => {
           kind: "authorised-location",
           record: {
             kind: "authorised-location",
-            clause: loops.value,
+            clause: LOOPS,
             mechanism: AUDIT,
             file: "src/a.ts",
             reason: "kept",
@@ -132,16 +132,11 @@ describe("headRecordsOf", () => {
   });
 
   it("pairs a file carve-out with the entry as the file holds it, leaving its answer to the oracle", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
-    const records = headRecords({
-      loops: loops.value,
-      entries: [{ place: at1, entry: CARVE_OUT_ENTRY }],
-    });
+    const records = headRecords({ entries: [{ place: at1, entry: CARVE_OUT_ENTRY }] });
 
     expect(records).toEqual({
       outcome: "ok",
@@ -150,7 +145,7 @@ describe("headRecordsOf", () => {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: loops.value,
+            clause: LOOPS,
             mechanism: AUDIT,
             file: "src/b.ts",
             reason: "legacy loop",
@@ -167,15 +162,12 @@ describe("headRecordsOf", () => {
   });
 
   it("keeps the records in the order the file lists them", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
     const records = headRecords({
-      loops: loops.value,
       entries: [
         { place: at1, entry: CARVE_OUT_ENTRY },
         { place: at0, entry: AUTHORISED_ENTRY },
@@ -189,7 +181,7 @@ describe("headRecordsOf", () => {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: loops.value,
+            clause: LOOPS,
             mechanism: AUDIT,
             file: "src/b.ts",
             reason: "legacy loop",
@@ -205,7 +197,7 @@ describe("headRecordsOf", () => {
           kind: "authorised-location",
           record: {
             kind: "authorised-location",
-            clause: loops.value,
+            clause: LOOPS,
             mechanism: AUDIT,
             file: "src/a.ts",
             reason: "kept",
@@ -222,8 +214,6 @@ describe("headRecordsOf", () => {
   });
 
   it("pairs a file carve-out that carries a provenance with the whole entry, provenance included", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
@@ -234,7 +224,6 @@ describe("headRecordsOf", () => {
     } as const;
 
     const records = headRecords({
-      loops: loops.value,
       entries: [
         {
           place: at1,
@@ -256,7 +245,7 @@ describe("headRecordsOf", () => {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: loops.value,
+            clause: LOOPS,
             mechanism: AUDIT,
             file: "src/b.ts",
             reason: "legacy loop",
@@ -275,14 +264,11 @@ describe("headRecordsOf", () => {
   });
 
   it("pairs a clause-wide carve-out with no entry, since version 2 holds none of it", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const records = headRecords({
-      loops: loops.value,
       entries: [
         {
           place: at0,
@@ -303,7 +289,7 @@ describe("headRecordsOf", () => {
           kind: "clause-wide-carve-out",
           record: {
             kind: "clause-wide-carve-out",
-            clause: loops.value,
+            clause: LOOPS,
             mechanism: AUDIT,
             reason: "generated",
             whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
@@ -314,8 +300,6 @@ describe("headRecordsOf", () => {
   });
 
   it("refuses every invalid record of the file, naming where each sits", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
@@ -323,7 +307,6 @@ describe("headRecordsOf", () => {
     const at2 = createPlace({ file: recordsFile.value, index: 2 });
 
     const records = headRecords({
-      loops: loops.value,
       entries: [
         { place: at0, entry: AUTHORISED_ENTRY },
         { place: at1, entry: { ...AUTHORISED_ENTRY, reason: "kept again" } },
@@ -343,8 +326,8 @@ describe("headRecordsOf", () => {
               kind: "clause-not-selected",
               clause: {
                 ruleSet: TOOL_RULE_SET,
-                discipline: "CD-16",
-                clause: "unselected",
+                discipline: disciplineIdOf("CD-16"),
+                clause: clauseIdOf("unselected"),
               },
             },
           },
@@ -354,14 +337,11 @@ describe("headRecordsOf", () => {
   });
 
   it("refuses an entry whose clause the selection does not run", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const records = headRecords({
-      loops: loops.value,
       entries: [{ place: at0, entry: { ...AUTHORISED_ENTRY, clause: "CD-16#unselected" } }],
     });
 
@@ -376,8 +356,8 @@ describe("headRecordsOf", () => {
               kind: "clause-not-selected",
               clause: {
                 ruleSet: TOOL_RULE_SET,
-                discipline: "CD-16",
-                clause: "unselected",
+                discipline: disciplineIdOf("CD-16"),
+                clause: clauseIdOf("unselected"),
               },
             },
           },
@@ -387,14 +367,11 @@ describe("headRecordsOf", () => {
   });
 
   it("refuses an entry that is not a JSON value rather than dropping its record, however many valid entries follow", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const records = headRecords({
-      loops: loops.value,
       entries: [
         {
           place: at0,

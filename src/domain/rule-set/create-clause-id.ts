@@ -1,9 +1,7 @@
 import type { Result } from "../result.ts";
+import type { StaticClauseId } from "./clause-id-of.ts";
 import type { ClauseId } from "./identifier-types.ts";
 import { isClauseId } from "./identifiers.ts";
-import type { StaticName } from "./name-grammar-types.ts";
-
-export type StaticClauseId<Text extends string> = StaticName<Text>;
 
 export type ClauseIdRefused = { readonly kind: "not-a-clause-id" };
 

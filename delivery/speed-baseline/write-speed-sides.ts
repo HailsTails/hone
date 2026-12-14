@@ -7,6 +7,7 @@ import type { Leftover, PreparationRefusal } from "./speed-baseline-outcome.ts";
 import type { SpeedSide } from "./speed-samples.ts";
 import type { SideInstall } from "./write-side-install.ts";
 import type { SideInstalls } from "./write-side-installs.ts";
+import type { SideSample } from "./write-side-tree.ts";
 import type { SideTrees } from "./write-side-trees.ts";
 import type { PackedSide, Tarballs } from "./write-tarballs.ts";
 
@@ -37,7 +38,7 @@ export type WriteSpeedSidesStages = {
   readonly writeSideTrees: (request: {
     readonly installs: Readonly<Record<SpeedSide, SideInstall>>;
     readonly roots: Readonly<Record<SpeedSide, AbsolutePath>>;
-    readonly baseRevision: string;
+    readonly sample: SideSample;
   }) => SideTrees;
   readonly cleanUp: CleanUpPhase;
 };
@@ -58,7 +59,7 @@ type WriteSpeedSidesRequest = {
   readonly repo: AbsolutePath;
   readonly mode: SpeedBaselineMode;
   readonly revision: string;
-  readonly baseRevision: string;
+  readonly sample: SideSample;
   readonly headRoot: AbsolutePath;
 };
 
@@ -73,7 +74,7 @@ const writeRecordedSides = (
   const recorded = stages.writeSideTrees({
     installs: request.installs,
     roots: { baseline: packed.baseline.root, head: packed.head.root },
-    baseRevision: request.baseRevision,
+    sample: request.sample,
   });
   return recorded.trees.outcome === "failed"
     ? {
