@@ -31,6 +31,12 @@
       "fileName": "src/order.test.ts",
       "source": "import type { Amount } from \"./order.ts\";\ntype Row = { readonly amount: Amount; readonly label: string };\nit.each<Row>([])(\"writes $label\", () => {});",
       "expectedLines": []
+    },
+    {
+      "name": "type alias, interface and enum declared in a production module",
+      "fileName": "src/order.ts",
+      "source": "export type Amount = number;\nexport interface Item { amount: Amount }\nexport enum State { Written }",
+      "expectedLines": []
     }
   ]
 }

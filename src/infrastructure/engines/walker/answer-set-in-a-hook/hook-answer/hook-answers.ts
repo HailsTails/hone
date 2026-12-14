@@ -1,4 +1,3 @@
-import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
@@ -45,38 +44,32 @@ const answerSetter = ({ syntaxApi, node }: SyntaxRequest): SyntaxNode | undefine
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository, syntaxApi }) => ({
+  createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      createFileCheck: ({ file }) => {
-        if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped")
-          return { outcome: "ok", value: { kind: "skipped" } };
-        return {
-          outcome: "ok",
-          value: {
-            kind: "syntax",
-            createObservers: ({ sourceFile, createAnchor }) => {
-              const hits: PieceHit[] = [];
-              return {
-                readNode: ({ node }) => {
-                  const setter = answerSetter({ syntaxApi, node });
-                  if (
-                    setter === undefined ||
-                    enclosingHook({ syntaxApi, node: setter.parent }) !== "hook"
-                  )
-                    return;
-                  const anchor = createAnchor({ position: setter.getStart(sourceFile) });
-                  const snippet = sourceSnippetOf(setter.getText(sourceFile));
-                  hits.push(
-                    ...bindings.map(({ address }) => ({ check: address, anchor, snippet })),
-                  );
-                },
-                readHits: () => hits,
-              };
-            },
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: {
+          kind: "syntax",
+          createObservers: ({ sourceFile, createAnchor }) => {
+            const hits: PieceHit[] = [];
+            return {
+              readNode: ({ node }) => {
+                const setter = answerSetter({ syntaxApi, node });
+                if (
+                  setter === undefined ||
+                  enclosingHook({ syntaxApi, node: setter.parent }) !== "hook"
+                )
+                  return;
+                const anchor = createAnchor({ position: setter.getStart(sourceFile) });
+                const snippet = sourceSnippetOf(setter.getText(sourceFile));
+                hits.push(...bindings.map(({ address }) => ({ check: address, anchor, snippet })));
+              },
+              readHits: () => hits,
+            };
           },
-        };
-      },
+        },
+      }),
       readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
