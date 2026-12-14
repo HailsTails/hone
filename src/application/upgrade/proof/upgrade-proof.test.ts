@@ -29,6 +29,7 @@ import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort, RelativeLocation } from "../../ports/host/path-port.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
 import type { EffectsApplied, ProofEffects } from "../../ports/upgrade/proof-effect.ts";
+import type { ProofRefusal } from "../../ports/upgrade/proof-outcome.ts";
 import type { ProofRuns } from "../../ports/upgrade/proof-runs.ts";
 import type {
   RecordAnswerOracle,
@@ -1222,172 +1223,96 @@ describe("upgradeProof", () => {
     ]);
   });
 
-  it("refuses, writing nothing more and undoing what version 1's own project rewrote and created, a repository version 1 already reports uncovered", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const carveOut = createCarveOut({ loops });
-    const built = everyOk({ entries: REFUSAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [repo, versionOneProjection, createdSlice] = built.value;
-    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
-    const versionOne = vi.fn<ProofRuns["versionOne"]>().mockResolvedValue({
-      outcome: "ok",
-      value: { ...VERSION_ONE_PASSING.value, uncovered: [loops] },
-    });
-    const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
-    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
-    const answered = createAnswered({ carveOut });
-    const answer = vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered);
-    const versionOneProjectionsOf = vi.fn<VersionOneProjectionsOf>().mockResolvedValue({
-      ...FOUND_PROJECTIONS,
-      written: [
-        { kind: "file-replaced", path: versionOneProjection, original: "drifted" },
-        { kind: "file-created", path: createdSlice },
-      ],
-    });
-
-    const proven = await upgradeProof({
-      ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering }),
-      queries: {
-        fileText: { read: vi.fn<FileTextPort["read"]>(), exists: vi.fn<FileTextPort["exists"]>() },
-        entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
-        path: recordsFolderPath(),
-      },
-      effects: { apply, undo },
-      oracle: { answer },
-      runs: { versionOne, versionTwo },
-      projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf,
-    });
-
-    expect({
-      proven,
-      versionOneRuns: versionOne.mock.calls,
-      versionTwoRuns: versionTwo.mock.calls,
-      projectedBeforeMeasuring:
-        versionOneProjectionsOf.mock.invocationCallOrder[0] < answer.mock.invocationCallOrder[0],
-      undone: undo.mock.calls,
-      applied: apply.mock.calls,
-    }).toEqual({
-      proven: {
-        outcome: "failed",
+  it.each<{
+    readonly name: string;
+    readonly versionOneRuns: readonly (readonly [])[];
+    readonly createScenario: (built: {
+      readonly loops: ClauseAddress;
+      readonly carveOut: FileCarveOutRecord;
+    }) => {
+      readonly answered: Awaited<ReturnType<RecordAnswerOracle["answer"]>>;
+      readonly before: Awaited<ReturnType<ProofRuns["versionOne"]>>;
+      readonly error: ProofRefusal;
+    };
+  }>([
+    {
+      name: "a repository version 1 already reports uncovered",
+      versionOneRuns: [[]],
+      createScenario: ({ loops, carveOut }) => ({
+        answered: createAnswered({ carveOut }),
+        before: { outcome: "ok", value: { ...VERSION_ONE_PASSING.value, uncovered: [loops] } },
         error: {
           kind: "version-one-uncovered",
           clauses: [loops],
           unrestored: [],
           removedByVersionOne: [],
         },
-      },
+      }),
+    },
+    {
+      name: "a version 1 run that fails",
       versionOneRuns: [[]],
-      ...REFUSED_BEFORE_WRITING,
-    });
-  });
-
-  it("refuses, writing nothing more and undoing what version 1's own project rewrote and created, a version 1 run that fails", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const carveOut = createCarveOut({ loops });
-    const built = everyOk({ entries: REFUSAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [repo, versionOneProjection, createdSlice] = built.value;
-    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
-    const versionOne = vi.fn<ProofRuns["versionOne"]>().mockResolvedValue({
-      outcome: "failed",
-      error: { kind: "run-failed", detail: "no selection" },
-    });
-    const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
-    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
-    const answered = createAnswered({ carveOut });
-    const answer = vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered);
-    const versionOneProjectionsOf = vi.fn<VersionOneProjectionsOf>().mockResolvedValue({
-      ...FOUND_PROJECTIONS,
-      written: [
-        { kind: "file-replaced", path: versionOneProjection, original: "drifted" },
-        { kind: "file-created", path: createdSlice },
-      ],
-    });
-
-    const proven = await upgradeProof({
-      ...createVersionOneRepository({ repoRoot: repo, carveOut, testBody, layering }),
-      queries: {
-        fileText: { read: vi.fn<FileTextPort["read"]>(), exists: vi.fn<FileTextPort["exists"]>() },
-        entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
-        path: recordsFolderPath(),
-      },
-      effects: { apply, undo },
-      oracle: { answer },
-      runs: { versionOne, versionTwo },
-      projectionFilesOf: vi.fn<ProjectionFilesOf>().mockResolvedValue(ROOT_PROJECTION_FILES),
-      versionOneProjectionsOf,
-    });
-
-    expect({
-      proven,
-      versionOneRuns: versionOne.mock.calls,
-      versionTwoRuns: versionTwo.mock.calls,
-      projectedBeforeMeasuring:
-        versionOneProjectionsOf.mock.invocationCallOrder[0] < answer.mock.invocationCallOrder[0],
-      undone: undo.mock.calls,
-      applied: apply.mock.calls,
-    }).toEqual({
-      proven: {
-        outcome: "failed",
+      createScenario: ({ carveOut }) => ({
+        answered: createAnswered({ carveOut }),
+        before: { outcome: "failed", error: { kind: "run-failed", detail: "no selection" } },
         error: {
           kind: "version-one-run-failed",
           failure: { kind: "run-failed", detail: "no selection" },
           unrestored: [],
           removedByVersionOne: [],
         },
-      },
-      versionOneRuns: [[]],
-      ...REFUSED_BEFORE_WRITING,
-    });
-  });
-
-  it.each([
+      }),
+    },
     {
       name: "an oracle that cannot answer",
-      answered: {
-        outcome: "failed",
-        error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
-      },
-      before: VERSION_ONE_PASSING,
-      error: {
-        kind: "oracle-failed",
-        failure: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
       versionOneRuns: [],
+      createScenario: () => ({
+        answered: {
+          outcome: "failed",
+          error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
+        },
+        before: VERSION_ONE_PASSING,
+        error: {
+          kind: "oracle-failed",
+          failure: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
+          unrestored: [],
+          removedByVersionOne: [],
+        },
+      }),
     },
     {
       name: "a doubly held pair",
-      answered: {
-        outcome: "failed",
-        error: { kind: "record-doubly-held", clause: "CD-15#loops", file: repoPathOf("src/a.ts") },
-      },
-      before: VERSION_ONE_PASSING,
-      error: {
-        kind: "oracle-failed",
-        failure: {
-          kind: "record-doubly-held",
-          clause: "CD-15#loops",
-          file: repoPathOf("src/a.ts"),
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
       versionOneRuns: [],
+      createScenario: () => ({
+        answered: {
+          outcome: "failed",
+          error: {
+            kind: "record-doubly-held",
+            clause: "CD-15#loops",
+            file: repoPathOf("src/a.ts"),
+          },
+        },
+        before: VERSION_ONE_PASSING,
+        error: {
+          kind: "oracle-failed",
+          failure: {
+            kind: "record-doubly-held",
+            clause: "CD-15#loops",
+            file: repoPathOf("src/a.ts"),
+          },
+          unrestored: [],
+          removedByVersionOne: [],
+        },
+      }),
     },
-  ] as const)(
+  ])(
     "refuses, writing nothing more and undoing what version 1's own project rewrote and created, $name",
-    async ({ answered, before, error, versionOneRuns }) => {
+    async ({ createScenario, versionOneRuns }) => {
       const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
       assert(addresses.outcome === "ok");
       const [loops, testBody, layering] = addresses.value;
       const carveOut = createCarveOut({ loops });
+      const { answered, before, error } = createScenario({ loops, carveOut });
       const built = everyOk({ entries: REFUSAL_PATHS, resolve: createAbsoluteRoot });
       assert(built.outcome === "ok");
       const [repo, versionOneProjection, createdSlice] = built.value;

@@ -25,6 +25,26 @@ describe("runOxlintProcess", () => {
 
     expect(diagnostics).toEqual({ outcome: "ok", value: [] });
   });
+
+  it("fails as the tool with the launch error when Oxlint cannot start", () => {
+    const folder = absolutePathSchema.parse("/absent-folder-for-an-oxlint-launch");
+
+    const diagnostics = runOxlintProcess({
+      cli: "oxlint",
+      folder,
+      config: "disable-inspection.json",
+      targets: ["oxlint-diagnostics.ts"],
+      files: ["oxlint-diagnostics.ts"],
+      rules: 0,
+      options: [],
+      purpose: "lint",
+    });
+
+    expect(diagnostics).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: expect.stringMatching(/ENOENT$/) },
+    });
+  });
 });
 
 describe("readOxlintDiagnostics", () => {

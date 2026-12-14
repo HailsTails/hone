@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditor } from "../ports/records/records-editor.ts";
@@ -92,8 +93,11 @@ describe("judging a stated location against the records held", () => {
         },
       }),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const judgement = createAdditionJudgement({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: REQUEST,
@@ -137,8 +141,11 @@ describe("judging a stated location against the records held", () => {
         .fn<RecordsReader["recordsReadingOf"]>()
         .mockReturnValue({ outcome: "ok", value: reading }),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const judgement = createAdditionJudgement({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: REQUEST,
@@ -185,8 +192,11 @@ describe("judging a stated location against the records held", () => {
         },
       }),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const judgement = createAdditionJudgement({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: REQUEST,
@@ -206,6 +216,50 @@ describe("judging a stated location against the records held", () => {
     });
   });
 
+  it("files the addition under the records folder it is given", () => {
+    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
+      documentsWithAdded: vi
+        .fn<RecordsEditor["documentsWithAdded"]>()
+        .mockReturnValue({ outcome: "ok", value: [ADDED_DOCUMENT] }),
+      placeOfAddition: vi
+        .fn<RecordsEditor["placeOfAddition"]>()
+        .mockReturnValue({ file: FILE, index: 1 }),
+    };
+    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
+      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          records: [],
+          refused: [],
+          notes: [],
+          base: { measured: "no", base: { state: "not-given" } },
+        },
+      }),
+    };
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+
+    const judgement = createAdditionJudgement({
+      recordsFolder: recordsFolder.value,
+      recordsReader,
+      recordsEditor,
+      request: REQUEST,
+      documents: [HELD_DOCUMENT],
+      catalogue: CATALOGUE,
+    });
+
+    expect(judgement.outcome).toBe("ok");
+    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
+      documents: [HELD_DOCUMENT],
+      additions: [
+        {
+          file: "config/records/authorised-locations/claimed-type.json",
+          entry: ENTRY,
+        },
+      ],
+    });
+  });
+
   it("judges it refused, editing nothing, when its symptom cannot name a records file", () => {
     const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
       documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
@@ -214,8 +268,11 @@ describe("judging a stated location against the records held", () => {
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>(),
     };
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const judgement = createAdditionJudgement({
+      recordsFolder: recordsFolder.value,
       recordsReader,
       recordsEditor,
       request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" } },

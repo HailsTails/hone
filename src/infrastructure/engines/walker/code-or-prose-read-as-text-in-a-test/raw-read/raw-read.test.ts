@@ -243,7 +243,7 @@ describe("raw reads", () => {
     });
   });
 
-  it("passes reads in production code", async () => {
+  it("finds a read in production code when the walker hands it over", async () => {
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -279,7 +279,14 @@ describe("raw reads", () => {
 
     expect(observed).toEqual({
       outcome: "ok",
-      value: { hits: [], nativeExceptions: [], applicable: [], inapplicable: [BINDING.address] },
+      value: {
+        hits: [
+          { file, check: BINDING.address, anchor: { line: 1, column: 13 }, snippet: '"./doc.md"' },
+        ],
+        nativeExceptions: [],
+        applicable: [BINDING.address],
+        inapplicable: [],
+      },
     });
   });
 
