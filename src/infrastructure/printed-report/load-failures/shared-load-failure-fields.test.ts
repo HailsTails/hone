@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { SharedLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
 
 const UPGRADE_COMMAND =
@@ -86,17 +86,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: ["unsupported-version", "rules/CD-1/discipline.json", "3"],
     },
     {
-      name: "symptom-unheld",
-      failure: {
-        kind: "symptom-unheld",
-        symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "console-output" },
-      },
-      fields: [
-        "symptom-unheld",
-        "acme/console-output: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it",
-      ],
-    },
-    {
       name: "an absent catalogue",
       failure: {
         kind: "catalogue-not-read",
@@ -153,6 +142,22 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
     const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
 
     expect(worded).toEqual(fields);
+  });
+
+  it("words symptom-unheld", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const failure: SharedLoadFailure = {
+      kind: "symptom-unheld",
+      symptom: { ruleSet: { name: acme.value }, name: "console-output" },
+    };
+
+    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+
+    expect(worded).toEqual([
+      "symptom-unheld",
+      "acme/console-output: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it",
+    ]);
   });
 });
 

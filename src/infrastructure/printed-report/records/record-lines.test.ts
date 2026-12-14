@@ -20,7 +20,7 @@ import type {
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   carriedLine,
@@ -428,69 +428,6 @@ describe("recordSubjectText", () => {
       file: WEBHOOK_FILE,
       text: 'claimed-type#cast-old authorised-location src/adapters/stripe-webhook.ts carried note: the catalogue has no check "cast-old" of claimed-type',
     },
-    {
-      name: "a team's debt on its whole symptom",
-      record: {
-        kind: "debt",
-        symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "claimed-type" },
-        reach: WHOLE_SYMPTOM,
-        holding: { held: "stated" },
-      },
-      file: WEBHOOK_FILE,
-      text: "acme/claimed-type debt src/adapters/stripe-webhook.ts",
-    },
-    {
-      name: "a team's debt on one check",
-      record: {
-        kind: "debt",
-        symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "claimed-type" },
-        reach: {
-          reaches: "one-check",
-          check: {
-            name: "cast-expressions",
-            symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "claimed-type" },
-          },
-        },
-        holding: { held: "stated" },
-      },
-      file: WEBHOOK_FILE,
-      text: "acme/claimed-type#cast-expressions debt src/adapters/stripe-webhook.ts",
-    },
-    {
-      name: "a team's carried authorised location naming a check its symptom does not have",
-      record: {
-        kind: "authorised-location",
-        symptom: { ruleSet: { name: ruleSetNameOf("acme") }, name: "claimed-type" },
-        reach: { reaches: "unknown-check", check: "cast-old" },
-        holding: {
-          binding: {},
-          held: "carried",
-          entry: {},
-          lacks: ["case", "owes", "whyChain"],
-          standing: { judgement: "unjudged", cause: "base-not-measured" },
-        },
-      },
-      file: WEBHOOK_FILE,
-      text: 'acme/claimed-type#cast-old authorised-location src/adapters/stripe-webhook.ts carried note: the catalogue has no check "cast-old" of claimed-type',
-    },
-    {
-      name: "a team's deviation",
-      record: {
-        kind: "deviation",
-        recipe: {
-          ruleSet: { name: ruleSetNameOf("acme") },
-          name: "world-values-through-a-port",
-          title: "World values through a port",
-          standing: "accepted",
-          reason: { text: "the world reaches a unit through a port", standing: "accepted" },
-        },
-        reasonFails: "Fails.",
-        evidence: "Evidence.",
-        ruleHolds: "Holds.",
-      },
-      file: WEBHOOK_FILE,
-      text: "acme/world-values-through-a-port deviation src/adapters/stripe-webhook.ts",
-    },
   ])("names $name by what it holds, its kind and its site", ({ record, file, text }) => {
     const recordFile = createRepoPath(file);
     assert(recordFile.outcome === "ok");
@@ -499,6 +436,103 @@ describe("recordSubjectText", () => {
     const subjectText = recordSubjectText({ record: placed });
 
     expect(subjectText).toBe(text);
+  });
+
+  it("names a team's debt on its whole symptom by what it holds, its kind and its site", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const recordFile = createRepoPath(WEBHOOK_FILE);
+    assert(recordFile.outcome === "ok");
+    const placed: Debt = {
+      kind: "debt",
+      symptom: { ruleSet: { name: acme.value }, name: "claimed-type" },
+      reach: WHOLE_SYMPTOM,
+      holding: { held: "stated" },
+      file: recordFile.value,
+    };
+
+    const subjectText = recordSubjectText({ record: placed });
+
+    expect(subjectText).toBe("acme/claimed-type debt src/adapters/stripe-webhook.ts");
+  });
+
+  it("names a team's debt on one check by what it holds, its kind and its site", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const recordFile = createRepoPath(WEBHOOK_FILE);
+    assert(recordFile.outcome === "ok");
+    const placed: Debt = {
+      kind: "debt",
+      symptom: { ruleSet: { name: acme.value }, name: "claimed-type" },
+      reach: {
+        reaches: "one-check",
+        check: {
+          name: "cast-expressions",
+          symptom: { ruleSet: { name: acme.value }, name: "claimed-type" },
+        },
+      },
+      holding: { held: "stated" },
+      file: recordFile.value,
+    };
+
+    const subjectText = recordSubjectText({ record: placed });
+
+    expect(subjectText).toBe(
+      "acme/claimed-type#cast-expressions debt src/adapters/stripe-webhook.ts",
+    );
+  });
+
+  it("names a team's carried authorised location naming a check its symptom does not have by what it holds, its kind and its site", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const recordFile = createRepoPath(WEBHOOK_FILE);
+    assert(recordFile.outcome === "ok");
+    const placed: AuthorisedLocation = {
+      kind: "authorised-location",
+      symptom: { ruleSet: { name: acme.value }, name: "claimed-type" },
+      reach: { reaches: "unknown-check", check: "cast-old" },
+      holding: {
+        binding: {},
+        held: "carried",
+        entry: {},
+        lacks: ["case", "owes", "whyChain"],
+        standing: { judgement: "unjudged", cause: "base-not-measured" },
+      },
+      file: recordFile.value,
+    };
+
+    const subjectText = recordSubjectText({ record: placed });
+
+    expect(subjectText).toBe(
+      'acme/claimed-type#cast-old authorised-location src/adapters/stripe-webhook.ts carried note: the catalogue has no check "cast-old" of claimed-type',
+    );
+  });
+
+  it("names a team's deviation by what it holds, its kind and its site", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const recordFile = createRepoPath(WEBHOOK_FILE);
+    assert(recordFile.outcome === "ok");
+    const placed: Deviation = {
+      kind: "deviation",
+      recipe: {
+        ruleSet: { name: acme.value },
+        name: "world-values-through-a-port",
+        title: "World values through a port",
+        standing: "accepted",
+        reason: { text: "the world reaches a unit through a port", standing: "accepted" },
+      },
+      reasonFails: "Fails.",
+      evidence: "Evidence.",
+      ruleHolds: "Holds.",
+      file: recordFile.value,
+    };
+
+    const subjectText = recordSubjectText({ record: placed });
+
+    expect(subjectText).toBe(
+      "acme/world-values-through-a-port deviation src/adapters/stripe-webhook.ts",
+    );
   });
 
   it("names a dependency record by its dependency and its kind", () => {

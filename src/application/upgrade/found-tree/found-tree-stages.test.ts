@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../../../domain/records/hone-records/hone-record.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { BaseReads } from "../../ports/base-reads.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
@@ -113,11 +113,13 @@ describe("createFoundTreeStages", () => {
   });
 
   it("fails as a run fails when a working records file cannot be read", () => {
+    const file = createRepoPath("hone-records/notes.md");
+    assert(file.outcome === "ok");
     const stages = createFoundTreeStages({
       sourceFor: () => ({
         read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") },
+          error: { kind: "not-a-records-file", file: file.value },
         }),
         readAt: vi.fn<FoundTreeRecordsSource["readAt"]>(),
       }),
