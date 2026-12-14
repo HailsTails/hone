@@ -238,6 +238,29 @@ const HELD_CHECKS: readonly HeldCheck<"recipes">[] = [
 
 const CATALOGUE_ENGINES = createCheckEngines({ catalogues: [{ checks: HELD_CHECKS }] });
 
+const PARTY_AND_TARGET_CAST_SITE: Check = {
+  ...UNLISTED_CAST_SITE,
+  findingSpecifics: ["outside-party", "target-type"],
+};
+
+const PARTY_AND_TARGET_CATALOGUE: SymptomCatalogue = {
+  ...CATALOGUE,
+  symptoms: [
+    OUTSIDE_IMPORT_SYMPTOM,
+    {
+      ...CLAIMED_TYPE_SYMPTOM,
+      correctUses: [
+        {
+          situation: "the boundary parser",
+          kind: AUTHORISED_LOCATION_KIND,
+          binds: ["outside-party", "target-type"],
+        },
+      ],
+    },
+  ],
+  checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE, PARTY_AND_TARGET_CAST_SITE],
+};
+
 const FILE_A = "src/a.ts";
 
 const FILE_B = "src/b.ts";
@@ -1055,6 +1078,51 @@ describe("answerFindings, answer", () => {
           { check: "claimed-type#unlisted-cast-site", file: readRow },
           { check: "claimed-type#unlisted-cast-site", file: readRow },
         ],
+      }),
+    });
+  });
+
+  it("lists a location as lacking, not unreported, where its site reports a party it doesn't bind and no target it binds", () => {
+    const built = everyOk({
+      entries: [
+        "src/rows/read-row.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [readRow, castLocationsFile] = built.value;
+    const castWithPartyOnly: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "claimed-type#unlisted-cast-site",
+      file: readRow,
+      anchor: { line: 3, column: 10 },
+      snippet: "JSON.parse(text) as RowShape",
+      mechanism: AUDIT,
+      specifics: { "outside-party": "zod" },
+    };
+    const rowLocation = createRowLocation({
+      readRow,
+      castLocationsFile,
+      check: PARTY_AND_TARGET_CAST_SITE,
+    });
+
+    const answering = answerFindings({
+      catalogue: PARTY_AND_TARGET_CATALOGUE,
+      content: CATALOGUE_ENGINES,
+      records: [rowLocation],
+      findings: [castWithPartyOnly],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      findings: [castWithPartyOnly],
+      lacking: [{ placed: rowLocation, lacking: ["outside-party"] }],
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "claimed-type#unlisted-cast-site", file: readRow }],
       }),
     });
   });

@@ -369,6 +369,16 @@ describe("readNamedPiece", () => {
       declaration:
         '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"},"scope":"tests"}',
     },
+    {
+      name: "an edition for a specific Hone does not declare",
+      declaration:
+        '{"version":2,"anchor":{"kind":"file"},"settings":{},"findingSpecificsFrom":{"return-type":"2"}}',
+    },
+    {
+      name: "a specific's edition that is not a number",
+      declaration:
+        '{"version":2,"anchor":{"kind":"file"},"settings":{},"findingSpecificsFrom":{"target-type":"two"}}',
+    },
   ])("refuses $name", ({ declaration }) => {
     const ambientRandomness = createCatalogueName("ambient-randomness");
     assert(ambientRandomness.outcome === "ok");

@@ -110,4 +110,46 @@ describe("mapUnreportedToEditioned", () => {
       ],
     });
   });
+
+  it("names the edition from the binding of the check that left the specific unreported, not another check's", () => {
+    const paths = everyOk({
+      entries: [
+        "src/rows/read-row.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [readRow, locationsFile] = paths.value;
+    const editions = everyOk({ entries: ["1", "2", "3"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [firstEdition, secondEdition, thirdEdition] = editions.value;
+    const otherBinding: CheckBinding = {
+      ...CAST_BINDING,
+      address: "claimed-type#cast-to-any",
+      edition: firstEdition,
+      findingSpecificsFrom: { "target-type": thirdEdition },
+    };
+    const castBinding: CheckBinding = {
+      ...CAST_BINDING,
+      edition: firstEdition,
+      findingSpecificsFrom: { "target-type": secondEdition },
+    };
+    const placed = createRowLocation({ readRow, locationsFile });
+
+    const editioned = mapUnreportedToEditioned({
+      unreported: {
+        placed,
+        unreported: [{ specific: "target-type", check: "claimed-type#unlisted-cast-site" }],
+      },
+      bindings: [otherBinding, castBinding],
+    });
+
+    expect(editioned).toEqual({
+      placed,
+      unreported: [
+        { specific: "target-type", check: "claimed-type#unlisted-cast-site", from: "2" },
+      ],
+    });
+  });
 });
