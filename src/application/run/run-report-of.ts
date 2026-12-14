@@ -256,7 +256,7 @@ const createComparisonEvidence = (
   };
 };
 
-export const namedRunReportOf = (request: RunReportRequest): RunReport => {
+export const createNamedRunReport = (request: RunReportRequest): RunReport => {
   const { records, runs, selection } = request;
   const selected = selection.selected.map(({ binding }) => binding);
   const status = {
