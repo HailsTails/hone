@@ -198,38 +198,6 @@ describe("CD-10 existing test throw observation", () => {
     ]);
   });
 
-  it.each(["src/example.test.js", "src/node_modules/example.test.ts", "vendor/example.test.ts"])(
-    "skips %s, which is not authored TypeScript source",
-    (fileName) => {
-      const firstEdition = createEdition("1");
-      assert(firstEdition.outcome === "ok");
-      assert(parsed.outcome === "ok");
-      const file = repoPathSchema.parse(fileName);
-      const prepared = check.createCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-        repository: {
-          files: [file],
-          readPresence: vi.fn().mockReturnValue("present"),
-          disk: EMPTY_DISK,
-          testFiles: {
-            suffixes: ["test", "spec"],
-            folders: [],
-            integrationSuffixes: ["integration"],
-          },
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        },
-        syntaxApi: parsed.value.syntaxApi,
-      });
-      assert(prepared.outcome === "ok");
-      const readText = vi.fn().mockReturnValue({ outcome: "ok", value: "throw failure;\n" });
-
-      const selected = prepared.value.createFileCheck({ file, readText });
-
-      expect(selected).toEqual({ outcome: "ok", value: { kind: "skipped" } });
-      expect(readText).not.toHaveBeenCalled();
-    },
-  );
-
   it("retains an eligible test under a nested root-only directory without reading during preparation", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

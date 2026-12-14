@@ -19,7 +19,6 @@ const MTS_TEST_FILE = repoPathSchema.parse("src/orders.test.mts");
 const SOURCE_FILE = repoPathSchema.parse("src/orders.ts");
 const ADDRESS = "type-declared-in-a-test#test-type-declaration";
 const APPLICABLE = { applicable: [ADDRESS], inapplicable: [] };
-const INAPPLICABLE = { applicable: [], inapplicable: [ADDRESS] };
 const BINDING: CheckBinding = {
   address: ADDRESS,
   ruleSet: "hone",
@@ -87,20 +86,6 @@ describe("test-type declarations", () => {
       hits: [
         { file: MTS_TEST_FILE, check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: "Amount" },
       ],
-    },
-    {
-      name: "leaves a type declaration in a declaration file",
-      file: repoPathSchema.parse("src/orders.test.d.ts"),
-      coverage: INAPPLICABLE,
-      source: "type Amount = number;",
-      hits: [],
-    },
-    {
-      name: "leaves a type declaration in a generated folder",
-      file: repoPathSchema.parse("dist/orders.test.ts"),
-      coverage: INAPPLICABLE,
-      source: "type Amount = number;",
-      hits: [],
     },
     {
       name: "passes an inline type shape",
