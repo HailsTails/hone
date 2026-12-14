@@ -18,11 +18,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/writing/config-import-rewrite.test.ts",
-      "findings": 13
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/writing/relative-specifier.test.ts",
       "findings": 4
     },

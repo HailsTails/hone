@@ -5,7 +5,8 @@ import type { FileRemovalPort } from "../../application/ports/file-system/file-r
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { projectAfterRecords } from "./project-after-records.ts";
 
@@ -40,7 +41,7 @@ const createCatalogueFailingStages = (): VersionTwoStages => ({
   touched: vi.fn<VersionTwoStages["touched"]>(),
 });
 
-const createProjectingStages = (): VersionTwoStages => ({
+const createProjectingStages = (request: { readonly removed: RepoPath }): VersionTwoStages => ({
   ...createCatalogueFailingStages(),
   catalogue: () => ({
     outcome: "ok",
@@ -95,7 +96,7 @@ const createProjectingStages = (): VersionTwoStages => ({
   }),
   projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
     outcome: "ok",
-    value: [{ kind: "remove", file: repoPathOf("hone.eslint.ts") }],
+    value: [{ kind: "remove", file: request.removed }],
   }),
 });
 
@@ -142,7 +143,9 @@ describe("projectAfterRecords", () => {
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
-    const stages = createProjectingStages();
+    const removed = createRepoPath("hone.eslint.ts");
+    assert(removed.outcome === "ok");
+    const stages = createProjectingStages({ removed: removed.value });
 
     const step = await projectAfterRecords({
       change: "changed",
