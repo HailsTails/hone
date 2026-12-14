@@ -142,15 +142,13 @@ export const runVersionTwoRecordDebt = async (
   if (run.outcome === "failed") {
     return run;
   }
-  const { catalogue, content, report, runs, touched, changed, moved } = run.value;
+  const { catalogue, content, report, runs, touched, changed, moved, records } = run.value;
   const recorded = recordFailureOf({
     recorded: recordDebt({
       ports: {
-        catalogue,
         engines: content,
         source: request.recordsSourceFor({ catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
-        recordsReader: request.recordsReader,
         recordsEditor: request.recordsEditor,
       },
       run: {
@@ -161,6 +159,7 @@ export const runVersionTwoRecordDebt = async (
         totals: report.judged === "counted-debt" ? report.checkTotals : [],
         baselined: report.judged === "counted-debt" ? report.baselined : [],
         moved,
+        records,
         leave: request.leave,
       },
     }),
