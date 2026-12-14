@@ -6,6 +6,7 @@ import {
   sameClauseAddress,
 } from "../../../../../domain/rule-set/clause-address.ts";
 import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
+import { SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import type { NamespaceRule } from "../pieces/namespace-sources.ts";
 import { enabledRuleEntry, reservedNamespace } from "../toolchain/eslint-instance.ts";
@@ -41,8 +42,6 @@ type FileRecordGroup = {
   readonly clauses: readonly ClauseAddress[];
   readonly files: readonly RepoPath[];
 };
-
-const SOURCE_FILES = "**/*.{ts,tsx,mts,cts}";
 
 const FILE_RECORDS_CATEGORY = "file-records";
 

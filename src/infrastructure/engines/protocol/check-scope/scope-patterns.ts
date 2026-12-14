@@ -3,10 +3,13 @@ import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-t
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "./escaped-glob-path.ts";
 import {
+  DECLARATION_EXTENSIONS,
   GENERATED_FOLDER_NAMES,
   GENERATED_ROOT_FOLDER_NAMES,
   mapFoldersToFolderScope,
   mapFoldersToTestFolderRole,
+  TEST_EXTENSIONS,
+  TYPESCRIPT_EXTENSIONS,
 } from "./source-scope.ts";
 
 export type ScopePatterns =
@@ -19,11 +22,17 @@ export type ScopePatterns =
 
 type SliceFolders = "generated" | "test" | "source";
 
-const SOURCE_EXTENSIONS = "{ts,tsx,mts,cts}";
+const mapExtensionsToGlob = (extensions: readonly string[]): string => `{${extensions.join(",")}}`;
 
-const TEST_EXTENSIONS = "{ts,tsx}";
+const SOURCE_EXTENSIONS = mapExtensionsToGlob(TYPESCRIPT_EXTENSIONS);
 
-const DECLARATION_FILES: readonly string[] = ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts"];
+const TEST_FILE_EXTENSIONS = mapExtensionsToGlob(TEST_EXTENSIONS);
+
+export const SOURCE_FILES = `**/*.${SOURCE_EXTENSIONS}`;
+
+const DECLARATION_FILES: readonly string[] = DECLARATION_EXTENSIONS.map(
+  (extension) => `**/*.d.${extension}`,
+);
 
 const NOTHING: ScopePatterns = { reach: "nothing" };
 
@@ -54,13 +63,13 @@ const createTestFilePatterns = (request: {
   readonly sliceFolders: SliceFolders;
 }): readonly string[] =>
   request.sliceFolders === "test"
-    ? [`**/*.${TEST_EXTENSIONS}`]
+    ? [`**/*.${TEST_FILE_EXTENSIONS}`]
     : [
         ...request.testFiles.folders.map(
-          (folder) => `**/${mapNameToGlob(folder)}/**/*.${TEST_EXTENSIONS}`,
+          (folder) => `**/${mapNameToGlob(folder)}/**/*.${TEST_FILE_EXTENSIONS}`,
         ),
         ...request.testFiles.suffixes.map(
-          (suffix) => `**/*.${mapNameToGlob(suffix)}.${TEST_EXTENSIONS}`,
+          (suffix) => `**/*.${mapNameToGlob(suffix)}.${TEST_FILE_EXTENSIONS}`,
         ),
       ];
 
@@ -70,9 +79,10 @@ const createIntegrationTestPatterns = (request: {
   request.testFiles.integrationSuffixes.flatMap((integration) => [
     ...(request.testFiles.suffixes.includes(integration)
       ? []
-      : [`**/*.${mapNameToGlob(integration)}.${TEST_EXTENSIONS}`]),
+      : [`**/*.${mapNameToGlob(integration)}.${TEST_FILE_EXTENSIONS}`]),
     ...request.testFiles.suffixes.map(
-      (suffix) => `**/*.${mapNameToGlob(integration)}.${mapNameToGlob(suffix)}.${TEST_EXTENSIONS}`,
+      (suffix) =>
+        `**/*.${mapNameToGlob(integration)}.${mapNameToGlob(suffix)}.${TEST_FILE_EXTENSIONS}`,
     ),
   ]);
 
@@ -107,7 +117,7 @@ const createScopedPatterns = (request: {
         ? NOTHING
         : {
             reach: "patterns",
-            files: [`**/*.${SOURCE_EXTENSIONS}`],
+            files: [SOURCE_FILES],
             ignores: [...request.authored, ...createProductionIgnores(request)],
           };
   }
