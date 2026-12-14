@@ -875,6 +875,7 @@ describe("runVersionTwo", () => {
       assert(paths.outcome === "ok");
       const [source, debtFile] = paths.value;
       const debt = createClaimedTypeDebt({ debtFile, sourceFile: source });
+      const expectedForfeited = forfeited(debt.records);
       const stages = createStubStages({
         clockSources,
         testBodyLogic,
@@ -899,7 +900,7 @@ describe("runVersionTwo", () => {
 
       expect(run).toMatchObject({
         outcome: "ok",
-        value: { report: { forfeited: forfeited(debt.records) } },
+        value: { report: { forfeited: expectedForfeited } },
       });
     },
   );

@@ -1863,6 +1863,7 @@ describe("createNamedRunReport, what the run could not measure", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+    const carried = createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile });
 
     const report = createNamedRunReport({
       ...runRequest,
@@ -1871,7 +1872,7 @@ describe("createNamedRunReport, what the run could not measure", () => {
       records: {
         ...NO_RECORDS,
         base: { measured: "no", base: { state: "not-given" } },
-        records: [createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile })],
+        records: [carried],
       },
     });
 
@@ -1881,14 +1882,14 @@ describe("createNamedRunReport, what the run could not measure", () => {
         {
           kind: "record",
           record: {
-            placed: createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile }),
+            placed: carried,
             reason: "credited-nothing",
           },
         },
       ],
       unjudged: [
         {
-          placed: createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile }),
+          placed: carried,
           cause: "base-not-measured",
         },
       ],
