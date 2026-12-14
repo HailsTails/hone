@@ -1,6 +1,7 @@
 import { RECORDS_FOLDER } from "../domain/records/hone-records/records-layout.ts";
+import { isRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
+import { isEveryValue } from "../domain/settings/every-value.ts";
 import {
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
@@ -47,7 +48,7 @@ import {
   settingsRequiringCommandOf,
   createNamedSettingsCommand,
 } from "./version-chosen-command.ts";
-import { createWrittenRepoPath, type WrittenRepoPathRefused } from "./written-repo-path.ts";
+import { createWrittenRepoPathsRefused, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 const NODE_PORTS: NodePorts = {
   path: createDefaultPathPort({}),
@@ -64,29 +65,18 @@ const NODE_PORTS: NodePorts = {
   measurementExecution: createDefaultMeasurementExecutionPort(),
 };
 
-const TOOL_PATHS = [
-  RECORDS_FOLDER,
-  VERSION_ONE_SETTINGS_FILE_NAME,
-  VERSION_ONE_EXCEPTIONS_FILE_NAME,
-  VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
-] as const;
+const TOOL_PATHS = {
+  recordsFolder: RECORDS_FOLDER,
+  versionOneSettingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
+  exceptionsFile: VERSION_ONE_EXCEPTIONS_FILE_NAME,
+  exceptionsFolder: VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
+} as const;
 
 const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
-  const paths = everyOk({ entries: TOOL_PATHS, resolve: createWrittenRepoPath });
-  if (paths.outcome === "failed") {
-    return paths;
+  if (!isEveryValue(TOOL_PATHS, isRepoPath)) {
+    return createWrittenRepoPathsRefused({ texts: TOOL_PATHS });
   }
-  const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
-  return {
-    outcome: "ok",
-    value: createToolPorts({
-      ...NODE_PORTS,
-      recordsFolder,
-      versionOneSettingsFile,
-      exceptionsFile,
-      exceptionsFolder,
-    }),
-  };
+  return { outcome: "ok", value: createToolPorts({ ...NODE_PORTS, ...TOOL_PATHS }) };
 };
 
 export const INSTALLED_PORTS: Result<ToolPorts, WrittenRepoPathRefused> = createInstalledPorts();
