@@ -9,7 +9,7 @@ import type {
 } from "../../../../../domain/runner/checks-run-report.ts";
 import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
-import { createScopePatterns } from "../../../protocol/check-scope/scope-patterns.ts";
+import { createScopePatterns, SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
 import type { SelectedOxlintRule } from "../selected-rule.ts";
 import type { ProjectionScope } from "./scopes.ts";
 
@@ -150,7 +150,7 @@ export const createOxlintProjection = (request: {
     })),
     overrides: [
       {
-        files: ["**/*.{ts,tsx,mts,cts}"],
+        files: [SOURCE_FILES],
         rules: Object.fromEntries(
           sortedRules.map(({ binding, rule }) => [
             rule.id,
