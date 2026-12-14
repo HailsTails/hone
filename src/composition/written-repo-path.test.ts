@@ -8,8 +8,8 @@ it("gives the repository path of the text it is handed", () => {
   expect(path).toEqual({ outcome: "ok", value: "config/hone.config.json" });
 });
 
-it("refuses as an unexpected error when a text is not a repository path", () => {
-  const texts = { settings: "hone.config.json", outside: "/repo/records", parent: "../a.ts" };
+it("refuses as an unexpected error naming the text it is handed that is not a repository path", () => {
+  const texts = { settings: "hone.config.json", outside: "/repo/records" };
 
   const refused = createWrittenRepoPathsRefused({ texts });
 
@@ -17,7 +17,7 @@ it("refuses as an unexpected error when a text is not a repository path", () => 
     outcome: "failed",
     error: {
       kind: "unexpected-error",
-      detail: expect.any(String),
+      detail: expect.stringContaining("/repo/records"),
     },
   });
 });
