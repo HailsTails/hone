@@ -1453,6 +1453,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const report = namedRunReportOf({
       ...runRequest,
       touched: { measured: "no", base: { state: "not-given" } },
@@ -1486,6 +1487,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const report = namedRunReportOf({
       ...runRequest,
       runs: [eslintRunOf({ hits: [], projection: "out-of-date" })],
@@ -1508,6 +1510,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const report = namedRunReportOf({
       ...runRequest,
       touched: { measured: "elsewhere" },
@@ -1527,6 +1530,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const report = namedRunReportOf({
       ...runRequest,
       touched: { measured: "later-change" },
@@ -1548,6 +1552,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const report = namedRunReportOf({
       ...runRequest,
       touched: { measured: "elsewhere" },
@@ -1618,6 +1623,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
     const report = namedRunReportOf({
       ...runRequest,
       touched: { measured: "elsewhere" },
