@@ -22,7 +22,6 @@ import type {
   Pointed,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Symptom,
   SymptomCatalogue,
@@ -37,6 +36,7 @@ import type {
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../domain/repository/touched-set.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
@@ -736,6 +736,12 @@ const createStubStages = ({
   ...request,
 });
 
+const GIT_REVISION_FAILED = {
+  kind: "git-failed",
+  command: "git rev-parse",
+  detail: "fatal: bad revision",
+} as const;
+
 const runCommandHandler = async (request: {
   readonly handler: typeof versionTwoRecordDebtCommandOf;
   readonly arguments: readonly string[];
@@ -749,10 +755,9 @@ const runCommandHandler = async (request: {
   const { held } = request;
   const recordsFolder = repoPathOf("hone-records");
   const stagesOver = vi.fn<StagesOver>().mockReturnValue(request.stages);
-  const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
-    outcome: "failed",
-    error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
-  });
+  const readCommit = vi
+    .fn<GitCommitPort["readCommit"]>()
+    .mockReturnValue({ outcome: "failed", error: GIT_REVISION_FAILED });
   const process = {
     arguments: request.arguments,
     writeOut: vi.fn<ProcessPort["writeOut"]>(),
@@ -768,6 +773,7 @@ const runCommandHandler = async (request: {
     recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
     settingsSourcesOf: createSettingsSources,
     stagesOver,
+    recordsFolder,
     recordsReader: createRecordsReader({ recordsFolder }),
     recordsEditor,
   });
@@ -867,6 +873,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ reportParts, edition: firstEdition.value })),
+      recordsFolder,
       recordsReader: createRecordsReader({ recordsFolder }),
       recordsEditor,
     });
@@ -912,6 +919,48 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
     expect(ran.written).toEqual([
       [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
+    ]);
+  });
+
+  it("writes the debt under the records folder its ports carry", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const held = nothingHeld();
+    const process = {
+      arguments: RECORD_ARGUMENTS,
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const command = versionTwoRecordDebtCommandOf({
+      namedEngine: { load: vi.fn() },
+      gitCommit: {
+        readCommit: () => ({ outcome: "failed", error: GIT_REVISION_FAILED }),
+        readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+      },
+      gitTree: gitTreeStub(),
+      directory: held.directory,
+      fileRemoval: held.fileRemoval,
+      recordsSourceOf: (request) =>
+        createRecordsFolder({ ...request, recordsFolder: recordsFolder.value }),
+      settingsSourcesOf: createSettingsSources,
+      stagesOver: () => createStubStages({ reportParts, edition: firstEdition.value }),
+      recordsFolder: recordsFolder.value,
+      recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
+      recordsEditor,
+    });
+
+    await command(createCommandRequest({ process, fileText: held.fileText }));
+    const written = vi.mocked(held.fileText.write).mock.calls;
+
+    expect(written).toEqual([
+      [{ path: "/repo/config/records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
     ]);
   });
 
@@ -1074,7 +1123,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     });
   });
 
-  it("refuses debt on a touched file, printing the touched line, when the repository's own setting is this-run", async () => {
+  it("records debt on a touched file, leaving its forfeiture to the check, when the repository's own setting is this-run", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1107,23 +1156,10 @@ describe("versionTwoRecordDebtCommandOf", () => {
       changes: BASE_READS.changes,
       comparability: BASE_READS.comparability,
     });
-    expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
-      base: {
-        measured: "no",
-        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
-      },
-    });
-    expect(ran.writes).toEqual([
-      [
-        {
-          text: "claimed-type#cast-expressions touched src/a.ts: this change created or changed the file, so this run would forfeit debt on it; fix the finding there\n",
-        },
-      ],
-    ]);
-    expect(ran.written).toEqual([]);
+    expect(ran.writes).toEqual([[{ text: "claimed-type#cast-expressions recorded src/a.ts\n" }]]);
   });
 
-  it("writes debt on a touched file, printing no touched line, when the repository's own setting is elsewhere", async () => {
+  it("writes debt on a touched file when the repository's own setting is elsewhere", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1199,29 +1235,48 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
-  it("writes nothing the second time, printing the held debt as already recorded", async () => {
+  it("writes and prints nothing the second time, as the run reads the counted debt the first time wrote", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({
+      reportParts,
+      edition: firstEdition.value,
+      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...NO_RECORDS,
+          records: [
+            {
+              place: HELD_DEBT.place,
+              record: {
+                kind: "debt",
+                symptom: CLAIMED_TYPE,
+                reach: WHOLE_SYMPTOM,
+                file: FILE_A,
+                holding: { held: "stated" },
+                findings: 1,
+              },
+            },
+          ],
+        },
+      }),
+    });
 
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: createStubStages({ reportParts, edition: firstEdition.value }),
+      stages,
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
 
-    expect(ran.writes).toEqual([
-      [
-        {
-          text: "claimed-type#cast-expressions already-recorded src/a.ts: hone-records/debt/claimed-type.json already holds debt on this symptom and file; the check says why it does not answer\n",
-        },
-      ],
-    ]);
-    expect(ran.written).toEqual([]);
+    expect({ writes: ran.writes, written: ran.written }).toEqual({
+      writes: [[{ text: "" }]],
+      written: [],
+    });
   });
 
   it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding, printing it recorded", async () => {
@@ -1398,7 +1453,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     ]);
   });
 
-  it("does not tell a touched file's inline disable to fix a finding that is not there", async () => {
+  it("records a touched file's inline disable as debt", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1418,13 +1473,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       held: nothingHeld(),
     });
 
-    expect(ran.writes).toEqual([
-      [
-        {
-          text: "claimed-type#cast-expressions touched src/a.ts: this change created or changed the file, so this run would forfeit debt on it; fix what the comment hides, then remove the comment\n",
-        },
-      ],
-    ]);
+    expect(ran.writes).toEqual([[{ text: "claimed-type#cast-expressions recorded src/a.ts\n" }]]);
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
@@ -1605,7 +1654,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
   });
 
-  it("refuses to record with no base option and no target key, naming both options and the key, and asks git nothing", async () => {
+  it("records with no base option and no target key, asking git for no commit", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1622,14 +1671,8 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
 
     expect({ writes: ran.writes, exits: ran.exits, readCommit: ran.readCommit.mock.calls }).toEqual(
       {
-        writes: [
-          [
-            {
-              text: "load failure: base-required give --base-revision or --target, or set target in hone.config.json\n",
-            },
-          ],
-        ],
-        exits: [[{ code: 2 }]],
+        writes: [[{ text: "claimed-type#cast-expressions recorded src/a.ts\n" }]],
+        exits: [[{ code: 0 }]],
         readCommit: [],
       },
     );
@@ -2261,6 +2304,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ reportParts, edition: firstEdition.value })),
+      recordsFolder,
       recordsReader: createRecordsReader({ recordsFolder }),
       recordsEditor,
     });
@@ -2593,6 +2637,82 @@ describe("versionTwoAuthoriseCommandOf", () => {
     ]);
   });
 
+  it("writes the projection after writing the location, printing each projection file it wrote after the location", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projectionFile = createRepoPath("hone.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const projections = vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
+      outcome: "ok",
+      value: [{ kind: "write", file: projectionFile.value, text: "export default [];\n" }],
+    });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoAuthoriseCommandOf,
+      arguments: ACCEPTED_ARGUMENTS,
+      stages: createStubStages({ reportParts, edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [{ text: "claimed-type#cast-expressions authorised src/a.ts\nhone.eslint.mjs written\n" }],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [
+        [
+          {
+            path: "/repo/hone-records/authorised-locations/claimed-type.json",
+            text: expect.any(String),
+          },
+        ],
+        [{ path: "/repo/hone.eslint.mjs", text: "export default [];\n" }],
+      ],
+    });
+  });
+
+  it("keeps the location it wrote when the projection then fails, saying the projection is not written and naming project, exit 2", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi
+      .fn<VersionTwoStages["projections"]>()
+      .mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoAuthoriseCommandOf,
+      arguments: ACCEPTED_ARGUMENTS,
+      stages: createStubStages({ reportParts, edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type#cast-expressions authorised src/a.ts\nthe records above are written, but writing the projection failed: run npm exec --no -- hone project --repo ../repo once the failure below is fixed\nload failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+      written: [
+        [
+          {
+            path: "/repo/hone-records/authorised-locations/claimed-type.json",
+            text: expect.any(String),
+          },
+        ],
+      ],
+    });
+  });
+
   it("prints the location already authorised, writing nothing, when the records hold it", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -2610,21 +2730,30 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstWrite = first.written[0];
     assert.isDefined(firstWrite);
 
+    const projections = vi.fn<VersionTwoStages["projections"]>();
+
     const second = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: createStubStages({ reportParts, edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value, projections }),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
 
-    expect(second.writes).toEqual([
-      [
-        {
-          text: "claimed-type#cast-expressions already-authorised src/a.ts: hone-records/authorised-locations/claimed-type.json already holds this record\n",
-        },
+    expect({
+      writes: second.writes,
+      written: second.written,
+      projected: projections.mock.calls.length,
+    }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type#cast-expressions already-authorised src/a.ts: hone-records/authorised-locations/claimed-type.json already holds this record\n",
+          },
+        ],
       ],
-    ]);
-    expect(second.written).toEqual([]);
+      written: [],
+      projected: 0,
+    });
   });
 
   it("with --repoint replaces the held location's evidence and prints it repointed", async () => {

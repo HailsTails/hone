@@ -17,7 +17,7 @@ import {
   bindEslintChecksModule,
   createRequestChecksRunner,
   createChecksRunnerPorts,
-  createProjectedRun,
+  runNamedConfiguration,
 } from "./checks-runner/checks-runner.ts";
 import {
   createVersionOneProjectionPort,
@@ -109,14 +109,7 @@ const createNamedConfigurationRun =
   async ({ run, names }) => {
     const loaded = await runner;
     if (loaded.outcome === "failed") return loaded;
-    return createProjectedRun(loaded.value)({
-      run,
-      names,
-      projectionStatusOf: () => ({
-        outcome: "ok",
-        value: { projection: "current", projectionFile: names.configuration, slices: [] },
-      }),
-    });
+    return runNamedConfiguration({ ...loaded.value, run, names });
   };
 
 const runOnToolchain = <Value>(request: {
