@@ -4,6 +4,7 @@ import type { TargetTree } from "./read-target-tree.ts";
 import type { Leftover, PreparationRefusal } from "./speed-baseline-outcome.ts";
 import type { SpeedSide } from "./speed-samples.ts";
 import type { SideInstall } from "./write-side-install.ts";
+import type { SideSample } from "./write-side-tree.ts";
 
 export type SideTrees = {
   readonly trees: Result<Readonly<Record<SpeedSide, string>>, PreparationRefusal>;
@@ -13,20 +14,20 @@ export type SideTrees = {
 export type WriteSideTreeStage = (request: {
   readonly install: SideInstall;
   readonly root: AbsolutePath;
-  readonly baseRevision: string;
+  readonly sample: SideSample;
 }) => TargetTree;
 
 export const writeSideTrees = (request: {
   readonly writeSideTree: WriteSideTreeStage;
   readonly installs: Readonly<Record<SpeedSide, SideInstall>>;
   readonly roots: Readonly<Record<SpeedSide, AbsolutePath>>;
-  readonly baseRevision: string;
+  readonly sample: SideSample;
 }): SideTrees => {
-  const { installs, roots, baseRevision } = request;
+  const { installs, roots, sample } = request;
   const baseline = request.writeSideTree({
     install: installs.baseline,
     root: roots.baseline,
-    baseRevision,
+    sample,
   });
   if (baseline.tree.outcome === "failed") {
     return {
@@ -34,7 +35,11 @@ export const writeSideTrees = (request: {
       leftovers: baseline.leftovers,
     };
   }
-  const head = request.writeSideTree({ install: installs.head, root: roots.head, baseRevision });
+  const head = request.writeSideTree({
+    install: installs.head,
+    root: roots.head,
+    sample,
+  });
   const leftovers = [...baseline.leftovers, ...head.leftovers];
   return head.tree.outcome === "failed"
     ? {
