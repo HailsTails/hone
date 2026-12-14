@@ -1,17 +1,17 @@
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
-import { type SyntaxVisit, syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
+import { type SyntaxVisit, createSyntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 import type { SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
-const emptyCallback = (
+const mapArgumentToCallbackBody = (
   request: Pick<SyntaxVisit, "syntaxApi"> & { readonly argument: SyntaxNode | undefined },
-): boolean => {
+): "empty" | "written" => {
   const { syntaxApi, argument } = request;
-  return (
-    argument !== undefined &&
+  return argument !== undefined &&
     (syntaxApi.isArrowFunction(argument) || syntaxApi.isFunctionExpression(argument)) &&
     syntaxApi.isBlock(argument.body) &&
     argument.body.statements.length === 0
-  );
+    ? "empty"
+    : "written";
 };
 
 const promiseHandlerAt = (request: Pick<SyntaxVisit, "syntaxApi" | "node">) => {
@@ -24,14 +24,20 @@ const promiseHandlerAt = (request: Pick<SyntaxVisit, "syntaxApi" | "node">) => {
         syntaxApi.isStringLiteralLike(callee.argumentExpression)
       ? callee.argumentExpression
       : undefined;
-  if (member?.text === "catch" && emptyCallback({ syntaxApi, argument: node.arguments[0] }))
+  if (
+    member?.text === "catch" &&
+    mapArgumentToCallbackBody({ syntaxApi, argument: node.arguments[0] }) === "empty"
+  )
     return { at: member, snippet: "catch" };
-  if (member?.text === "then" && emptyCallback({ syntaxApi, argument: node.arguments[1] }))
+  if (
+    member?.text === "then" &&
+    mapArgumentToCallbackBody({ syntaxApi, argument: node.arguments[1] }) === "empty"
+  )
     return { at: member, snippet: "then" };
   return undefined;
 };
 
-export const check = syntaxNodeCheck({
+export const check = createSyntaxNodeCheck({
   eligibility: typeScriptSourceEligibility,
   found: ({ syntaxApi, node }) =>
     syntaxApi.isCatchClause(node) && node.block.statements.length === 0
