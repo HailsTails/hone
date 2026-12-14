@@ -1,3 +1,7 @@
+import {
+  type CheckAddressText,
+  checkAddressTextOf,
+} from "../../language-layer/check-address-text.ts";
 import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import type { ReportedSpecifics, Specific } from "../../language-layer/specifics.ts";
 import {
@@ -9,6 +13,7 @@ import {
   type SymptomCatalogue,
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
+import type { Edition } from "../../rule-set/edition-types.ts";
 import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../runner/checks-run-report.ts";
 import type {
@@ -311,6 +316,29 @@ export const mapSiteToLackingSpecifics = (request: {
     (specific) =>
       site.specifics[specific] !== undefined && record.holding.binding[specific] === undefined,
   );
+};
+
+export type UnreportedSpecific = {
+  readonly specific: Specific;
+  readonly check: CheckAddressText;
+  readonly from: Edition;
+};
+
+export const mapSiteToUnreportedSpecifics = (request: {
+  readonly record: HoneRecord;
+  readonly site: ResolvedSite;
+  readonly catalogue: SymptomCatalogue;
+}): readonly UnreportedSpecific[] => {
+  const { record, site } = request;
+  if (record.kind !== "authorised-location" || sitedAt(request) === "does-not-hold") return [];
+  return mapSiteToBoundSpecifics(request).flatMap((specific) => {
+    const from = site.check.findingSpecificsFrom?.[specific];
+    return from === undefined ||
+      site.specifics[specific] !== undefined ||
+      record.holding.binding[specific] === undefined
+      ? []
+      : [{ specific, check: checkAddressTextOf({ check: site.check }), from }];
+  });
 };
 
 export const holdsAt = (request: {

@@ -1033,6 +1033,7 @@ describe("createNamedRunReport, findings and records", () => {
       held: [],
       stale: [],
       lacking: [{ placed: location, lacking: ["target-type"] }],
+      unreported: [],
       unjudged: [],
       forfeited: [],
       paid: [],
@@ -1054,6 +1055,48 @@ describe("createNamedRunReport, findings and records", () => {
         { kind: "exclude", exclude: repoPathOf("dist") },
         { kind: "lacking-binding", lacking: { placed: location, lacking: ["target-type"] } },
       ],
+    });
+  });
+
+  it("reports each authorised location binding a specific its check's edition does not report as stale, after the lacking ones", () => {
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [firstEdition, secondEdition] = editions.value;
+    const selectsCast = createSelectsCast({ edition: firstEdition, castExpressions });
+    const location = carriedLocationAt({ file: FILE_A, index: 0 });
+    const unreported = [
+      { specific: "target-type", check: "claimed-type#unlisted-cast-site", from: secondEdition },
+    ] as const;
+    const answer: FindingAssessment = () => ({
+      judged: "touched-debt",
+      unmeasured: [],
+      findings: [CAST_FINDING],
+      answered: [],
+      held: [],
+      stale: [],
+      lacking: [],
+      unreported: [{ placed: location, unreported }],
+      unjudged: [],
+      forfeited: [],
+      paid: [],
+      unrecorded: [],
+      debtCounts: [],
+      debtFindingCounts: createFindingCounts({ findings: [] }),
+    });
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      answer,
+      selection: selectsCast,
+      runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
+    });
+
+    expect(report).toMatchObject({
+      stale: [{ kind: "unreported-binding", unreported: { placed: location, unreported } }],
     });
   });
 

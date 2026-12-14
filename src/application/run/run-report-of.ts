@@ -150,6 +150,10 @@ const createRunReport = (
       ...answering.stale.map((record): StaleEntry => ({ kind: "record", record })),
       ...request.unmatchedExcludes.map((exclude): StaleEntry => ({ kind: "exclude", exclude })),
       ...answering.lacking.map((lacking): StaleEntry => ({ kind: "lacking-binding", lacking })),
+      ...answering.unreported.map((unreported): StaleEntry => ({
+        kind: "unreported-binding",
+        unreported,
+      })),
     ],
     unjudged: answering.unjudged,
     forfeited: answering.forfeited,

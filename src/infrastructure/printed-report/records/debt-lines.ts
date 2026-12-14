@@ -3,6 +3,7 @@ import type {
   PaidDebt,
   StaleReason,
   StaleRecord,
+  UnreportedBinding,
 } from "../../../domain/records/answering/answering.ts";
 import type { IncreasedTotal } from "../../../domain/records/answering/check-totals.ts";
 import type { OverCountedDebt } from "../../../domain/records/answering/debt-counts.ts";
@@ -42,6 +43,16 @@ export const mapLackingBindingToLine = (
   request: PruneCommand & { readonly lacking: LackingBinding },
 ): string =>
   `${recordSubjectText(request.lacking.placed)}; its findings report ${request.lacking.lacking.join(" and ")}, which it does not bind: authorise each one it should answer, then run ${request.pruneCommand} to remove it`;
+
+export const mapUnreportedBindingToLine = (request: {
+  readonly unreported: UnreportedBinding;
+}): string =>
+  `${recordSubjectText(request.unreported.placed)}; ${request.unreported.unreported
+    .map(
+      ({ specific, check, from }) =>
+        `it binds ${specific}, which ${check} reports from edition ${from}: set its edition to ${from} or later in checkSettings`,
+    )
+    .join("; ")}`;
 
 export const mapForfeitedToLine = (
   request: PruneCommand & { readonly placed: PlacedRecord },

@@ -18,6 +18,7 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { createEdition } from "../../rule-set/create-edition.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import type { BoundCheckException } from "../../runner/check-observations.ts";
 import { everyOk } from "../../settings/every-ok.ts";
@@ -172,6 +173,17 @@ const IMPORT_OR_REQUIRE: Check = {
   findingSpecifics: ["outside-party"],
 };
 
+const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
+
+const UNLISTED_CAST_SITE: Check = {
+  ...createCheck({
+    name: "unlisted-cast-site",
+    symptom: CLAIMED_TYPE,
+    page: "claimed-type/unlisted-cast-site.md",
+  }),
+  findingSpecifics: ["target-type"],
+};
+
 const FOR_OF = createCheck({
   name: "for-of",
   symptom: LOOP_KEYWORD,
@@ -192,15 +204,27 @@ const OUTSIDE_IMPORT_SYMPTOM: Symptom = {
   ],
 };
 
+const CLAIMED_TYPE_SYMPTOM: Symptom = {
+  ...CLAIMED_TYPE,
+  title: "Claimed type",
+  seen: "A value cast to a type the checker never proved.",
+  mayIndicate: [],
+  breachUsuallySits: "at the boundary that reads the value",
+  recipes: [],
+  correctUses: [
+    { situation: "the boundary parser", kind: AUTHORISED_LOCATION_KIND, binds: ["target-type"] },
+  ],
+};
+
 const CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
   cases: [],
   recipes: [ADAPTER_PER_OUTSIDE_PARTY],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  symptoms: [OUTSIDE_IMPORT_SYMPTOM],
+  symptoms: [OUTSIDE_IMPORT_SYMPTOM, CLAIMED_TYPE_SYMPTOM],
   clauses: [],
-  checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE],
+  checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE, UNLISTED_CAST_SITE],
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
@@ -209,6 +233,7 @@ const HELD_CHECKS: readonly HeldCheck<"recipes">[] = [
   { ...THIS_KEYWORD, heldSymptom: { recipes: [] } },
   { ...FOR_OF, heldSymptom: { recipes: [] } },
   { ...IMPORT_OR_REQUIRE, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
+  { ...UNLISTED_CAST_SITE, heldSymptom: { recipes: [] } },
 ];
 
 const CATALOGUE_ENGINES = createCheckEngines({ catalogues: [{ checks: HELD_CHECKS }] });
@@ -444,6 +469,27 @@ const createDebtOnImportsInIds = (paths: {
   },
 });
 
+const createRowLocation = (request: {
+  readonly readRow: RepoPath;
+  readonly castLocationsFile: RepoPath;
+  readonly check: Check;
+}): PlacedRecord => ({
+  place: { file: request.castLocationsFile, index: 0 },
+  record: {
+    kind: "authorised-location",
+    symptom: CLAIMED_TYPE,
+    reach: { reaches: "one-check", check: request.check },
+    file: request.readRow,
+    holding: {
+      binding: { "target-type": "RowShape" },
+      held: "carried",
+      entry: { reason: "Rows are parsed here." },
+      lacks: ["case", "owes", "whyChain"],
+      standing: { judgement: "established" },
+    },
+  },
+});
+
 const createLocatedUuidInIds = (paths: {
   readonly idsAdapter: RepoPath;
   readonly importLocationsFile: RepoPath;
@@ -608,6 +654,7 @@ const NOTHING_ANSWERED = {
   held: [],
   stale: [],
   lacking: [],
+  unreported: [],
   unjudged: [],
   forfeited: [],
   paid: [],
@@ -902,6 +949,116 @@ describe("answerFindings, answer", () => {
       }),
       findings: [lodashInIds],
       stale: [creditedNothing(uuidLocationInIds)],
+    });
+  });
+
+  it("answers by an authorised location bound to RowShape the cast to RowShape only, keeping the cast to OtherShape in its file", () => {
+    const built = everyOk({
+      entries: [
+        "src/rows/read-row.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [readRow, castLocationsFile] = built.value;
+    const castToRow: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "claimed-type#unlisted-cast-site",
+      file: readRow,
+      anchor: { line: 3, column: 10 },
+      snippet: "JSON.parse(text) as RowShape",
+      mechanism: AUDIT,
+      specifics: { "target-type": "RowShape" },
+    };
+    const castToOther: CheckFinding = {
+      ...castToRow,
+      anchor: { line: 7, column: 10 },
+      snippet: "JSON.parse(text) as OtherShape",
+      specifics: { "target-type": "OtherShape" },
+    };
+    const rowLocation = createRowLocation({
+      readRow,
+      castLocationsFile,
+      check: UNLISTED_CAST_SITE,
+    });
+
+    const answering = answerFindings({
+      catalogue: CATALOGUE,
+      content: CATALOGUE_ENGINES,
+      records: [rowLocation],
+      findings: [castToRow, castToOther],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: castToRow, by: [rowLocation] }],
+      findings: [castToOther],
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "claimed-type#unlisted-cast-site", file: readRow }],
+      }),
+    });
+  });
+
+  it("lists a location bound to RowShape as unreported, not stale, where its cast check runs an edition that reports no target", () => {
+    const built = everyOk({
+      entries: [
+        "src/rows/read-row.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [readRow, castLocationsFile] = built.value;
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const reportingFromSecond: Check = {
+      ...UNLISTED_CAST_SITE,
+      findingSpecificsFrom: { "target-type": secondEdition.value },
+    };
+    const castWithNoTarget: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "claimed-type#unlisted-cast-site",
+      file: readRow,
+      anchor: { line: 3, column: 10 },
+      snippet: "JSON.parse(text) as RowShape",
+      mechanism: AUDIT,
+    };
+    const rowLocation = createRowLocation({
+      readRow,
+      castLocationsFile,
+      check: reportingFromSecond,
+    });
+
+    const answering = answerFindings({
+      catalogue: CATALOGUE,
+      content: createCheckEngines({
+        catalogues: [{ checks: [{ ...reportingFromSecond, heldSymptom: { recipes: [] } }] }],
+      }),
+      records: [rowLocation],
+      findings: [castWithNoTarget],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      findings: [castWithNoTarget],
+      unreported: [
+        {
+          placed: rowLocation,
+          unreported: [
+            { specific: "target-type", check: "claimed-type#unlisted-cast-site", from: "2" },
+          ],
+        },
+      ],
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "claimed-type#unlisted-cast-site", file: readRow }],
+      }),
     });
   });
 
