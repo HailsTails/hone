@@ -14,9 +14,9 @@ import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
@@ -78,133 +78,34 @@ const REBINDING: Symptom = {
   correctUses: [],
 };
 
-const LOOPS_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const TEST_BODY_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const LAYERING_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-13"),
-  clause: clauseIdOf("layering"),
-};
-
-const LOOP_KEYWORD_LOOPS: Check = {
+const LOOP_KEYWORD_LOOPS = {
   name: "loops",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/loops.md",
-  clause: LOOPS_CLAUSE,
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const LOOP_KEYWORD_TEST_BODY: Check = {
+const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const REBINDING_TEST_BODY: Check = {
+const REBINDING_TEST_BODY = {
   name: "test-body",
   symptom: REBINDING,
   page: "rebinding/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-};
-
-const SETTINGS_CATALOGUE: SymptomCatalogue = {
-  principles: [NO_HIDDEN_EFFECTS],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  symptoms: [LOOP_KEYWORD, REBINDING],
-  clauses: [
-    { clause: LOOPS_CLAUSE, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-    {
-      clause: TEST_BODY_CLAUSE,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          { form: "a-for-loop", symptom: LOOP_KEYWORD },
-          { form: "a-let", symptom: REBINDING },
-        ],
-      },
-    },
-    { clause: LAYERING_CLAUSE, sight: { kind: "one-symptom", symptom: REBINDING } },
-  ],
-  checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-  namedBans: [],
-};
-
-const CATALOGUES: readonly RuleSetCatalogue[] = [
-  { ruleSet: TOOL_RULE_SET, catalogue: { ...SETTINGS_CATALOGUE, checks: [LOOP_KEYWORD_LOOPS] } },
-];
+} satisfies Omit<Check, "clause">;
 
 const SRC_A = repoPathOf("src/a.ts");
-
-const SELECTION: ConsumerSelectionFile = {
-  version: 1,
-  ruleSets: [],
-  clauses: [[LOOPS_CLAUSE, { state: "run", mechanism: AUDIT }]],
-  exclude: [],
-  eslintConfigRoots: [],
-  fileExceptionWhyChains: "required",
-  reportOutput: "full",
-  assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
-  checkEditions: "pinned",
-};
-
-const CARVE_OUT: FileCarveOutRecord = {
-  kind: "file-carve-out",
-  clause: LOOPS_CLAUSE,
-  mechanism: AUDIT,
-  file: SRC_A,
-  reason: "legacy loop",
-};
-
-const CARVE_OUT_HEAD: HeadRecord = {
-  kind: "file-carve-out",
-  record: CARVE_OUT,
-  entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts", reason: "legacy loop" },
-};
-
-const READING: VersionOneReading = { selection: SELECTION, heads: [CARVE_OUT_HEAD] };
-
-const FINDINGS_ON_LOOPS = {
-  kind: "file-carve-out",
-  record: CARVE_OUT,
-  answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
-} as const;
-
-const CARVE_OUT_INPUT: RecordInput = {
-  ...CARVE_OUT_HEAD,
-  answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
-};
-
-const DEBT_LINE = {
-  recordKind: "file-carve-out",
-  clause: LOOPS_CLAUSE,
-  file: repoPathOf("src/a.ts"),
-  newKind: "debt",
-  check: LOOP_KEYWORD_LOOPS,
-  holding: "stated",
-} as const;
 
 const SETTINGS_TEXT = "the settings format's text";
 
@@ -256,36 +157,21 @@ const PROJECTION_PLAN: PlannedProjection = {
 const projecting = (planned: PlannedProjection) =>
   vi.fn<ProjectionFilesOf>().mockResolvedValue({ outcome: "ok", value: planned });
 
-const createPlanRequest = (overrides: Partial<UpgradePlanRequest>): UpgradePlanRequest => ({
-  reading: READING,
-  answered: [FINDINGS_ON_LOOPS],
-  catalogues: CATALOGUES,
+const createPlanRequest = (
+  request: Pick<UpgradePlanRequest, "reading" | "answered" | "catalogues"> &
+    Partial<UpgradePlanRequest>,
+): UpgradePlanRequest => ({
   projectionFilesOf: projecting(PROJECTION_PLAN),
   settingsFormat: settingsFormatWriting(),
   settingsFile: repoPathOf("hone.config.json"),
   recordsFolder: repoPathOf("hone-records"),
-  ...overrides,
+  ...request,
 });
 
 const CLAUSE_WIDE_WHY = {
   why: "a loop was written",
   because: "it was quicker",
   evidence: "the commit",
-} as const;
-
-const CLAUSE_WIDE_HEAD = {
-  kind: "clause-wide-carve-out",
-  record: {
-    kind: "clause-wide-carve-out",
-    clause: LOOPS_CLAUSE,
-    mechanism: AUDIT,
-    reason: "generated code",
-    whyChain: {
-      whys: [CLAUSE_WIDE_WHY, CLAUSE_WIDE_WHY, CLAUSE_WIDE_WHY, CLAUSE_WIDE_WHY, CLAUSE_WIDE_WHY],
-      rootCause: "no rule at the time",
-      owner: "the team",
-    },
-  },
 } as const;
 
 const OUTSIDE_IMPORT: Symptom = {
@@ -301,42 +187,193 @@ const OUTSIDE_IMPORT: Symptom = {
   ],
 };
 
-const IMPORTS_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-19"),
-  clause: clauseIdOf("import-boundaries"),
+const SETTINGS_ADDRESSES = [
+  "CD-15#loops",
+  "CD-27#test-body-logic",
+  "CD-13#layering",
+  "CD-19#import-boundaries",
+] as const;
+
+const createSettingsCatalogue = (request: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+  readonly layering: ClauseAddress;
+  readonly imports: ClauseAddress;
+}) => {
+  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: request.loops };
+  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: request.testBody };
+  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: request.testBody };
+
+  const settingsCatalogue: SymptomCatalogue = {
+    principles: [NO_HIDDEN_EFFECTS],
+    rules: [],
+    cases: [],
+    recipes: [],
+    recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
+    symptoms: [LOOP_KEYWORD, REBINDING],
+    clauses: [
+      { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
+      {
+        clause: request.testBody,
+        sight: {
+          kind: "symptom-by-form",
+          forms: [
+            { form: "a-for-loop", symptom: LOOP_KEYWORD },
+            { form: "a-let", symptom: REBINDING },
+          ],
+        },
+      },
+      { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
+    ],
+    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    namedBans: [],
+  };
+
+  const catalogues: readonly RuleSetCatalogue[] = [
+    { ruleSet: TOOL_RULE_SET, catalogue: { ...settingsCatalogue, checks: [loopKeywordLoops] } },
+  ];
+
+  return { loopKeywordLoops, settingsCatalogue, catalogues };
 };
 
-const IMPORT_CATALOGUES: readonly RuleSetCatalogue[] = [
-  {
-    ruleSet: TOOL_RULE_SET,
-    catalogue: {
-      ...SETTINGS_CATALOGUE,
-      symptoms: [OUTSIDE_IMPORT],
-      clauses: [
-        { clause: IMPORTS_CLAUSE, sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT } },
-      ],
-      checks: [
-        {
-          name: "import-or-require",
-          symptom: OUTSIDE_IMPORT,
-          page: "outside-import-past-a-boundary/import-or-require.md",
-          clause: IMPORTS_CLAUSE,
-          engines: [ESLINT_ENGINE],
-          forms: [],
-          findingSpecifics: ["outside-party"],
-        },
-      ],
-    },
-  },
-];
+const createImportFixtures = (request: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+  readonly layering: ClauseAddress;
+  readonly imports: ClauseAddress;
+}) => {
+  const settings = createSettingsCatalogue(request);
 
-const IDS_LOCATION: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
-  kind: "authorised-location",
-  clause: IMPORTS_CLAUSE,
-  mechanism: "eslint",
-  file: repoPathOf("src/adapters/ids.ts"),
-  reason: "the ids adapter",
+  const importCatalogues: readonly RuleSetCatalogue[] = [
+    {
+      ruleSet: TOOL_RULE_SET,
+      catalogue: {
+        ...settings.settingsCatalogue,
+        symptoms: [OUTSIDE_IMPORT],
+        clauses: [
+          { clause: request.imports, sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT } },
+        ],
+        checks: [
+          {
+            name: "import-or-require",
+            symptom: OUTSIDE_IMPORT,
+            page: "outside-import-past-a-boundary/import-or-require.md",
+            clause: request.imports,
+            engines: [ESLINT_ENGINE],
+            forms: [],
+            findingSpecifics: ["outside-party"],
+          },
+        ],
+      },
+    },
+  ];
+
+  const idsLocation: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
+    kind: "authorised-location",
+    clause: request.imports,
+    mechanism: "eslint",
+    file: repoPathOf("src/adapters/ids.ts"),
+    reason: "the ids adapter",
+  };
+
+  return { ...settings, importCatalogues, idsLocation };
+};
+
+const createReadingFixtures = (request: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+  readonly layering: ClauseAddress;
+  readonly imports: ClauseAddress;
+}) => {
+  const settings = createImportFixtures(request);
+
+  const selection: ConsumerSelectionFile = {
+    version: 1,
+    ruleSets: [],
+    clauses: [[request.loops, { state: "run", mechanism: AUDIT }]],
+    exclude: [],
+    eslintConfigRoots: [],
+    fileExceptionWhyChains: "required",
+    reportOutput: "full",
+    assessment: { forfeiture: "this-run" },
+    clauseSettings: [],
+    checkEditions: "pinned",
+  };
+
+  const carveOut: FileCarveOutRecord = {
+    kind: "file-carve-out",
+    clause: request.loops,
+    mechanism: AUDIT,
+    file: SRC_A,
+    reason: "legacy loop",
+  };
+
+  const carveOutHead: HeadRecord = {
+    kind: "file-carve-out",
+    record: carveOut,
+    entry: {
+      kind: "file-carve-out",
+      clause: "CD-15#loops",
+      file: "src/a.ts",
+      reason: "legacy loop",
+    },
+  };
+
+  const reading: VersionOneReading = { selection: selection, heads: [carveOutHead] };
+
+  const findingsOnLoops = {
+    kind: "file-carve-out",
+    record: carveOut,
+    answer: { credit: "findings", checks: [settings.loopKeywordLoops] },
+  } as const;
+
+  const planDefaults = {
+    reading: reading,
+    answered: [findingsOnLoops],
+    catalogues: settings.catalogues,
+  };
+
+  return { ...settings, selection, carveOutHead, reading, planDefaults };
+};
+
+const createSettingsFixtures = (request: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+  readonly layering: ClauseAddress;
+  readonly imports: ClauseAddress;
+}) => {
+  const settings = createReadingFixtures(request);
+
+  const carveOutInput: RecordInput = {
+    ...settings.carveOutHead,
+    answer: { credit: "findings", checks: [settings.loopKeywordLoops] },
+  };
+
+  const debtLine = {
+    recordKind: "file-carve-out",
+    clause: request.loops,
+    file: repoPathOf("src/a.ts"),
+    newKind: "debt",
+    check: settings.loopKeywordLoops,
+    holding: "stated",
+  } as const;
+
+  const clauseWideHead = {
+    kind: "clause-wide-carve-out",
+    record: {
+      kind: "clause-wide-carve-out",
+      clause: request.loops,
+      mechanism: AUDIT,
+      reason: "generated code",
+      whyChain: {
+        whys: [CLAUSE_WIDE_WHY, CLAUSE_WIDE_WHY, CLAUSE_WIDE_WHY, CLAUSE_WIDE_WHY, CLAUSE_WIDE_WHY],
+        rootCause: "no rule at the time",
+        owner: "the team",
+      },
+    },
+  } as const;
+
+  return { ...settings, carveOutInput, debtLine, clauseWideHead };
 };
 
 const IDS_ENTRY = {
@@ -348,14 +385,20 @@ const IDS_ENTRY = {
 
 describe("createUpgradePlan", () => {
   it("plans a clause-wide carve-out with its check running and its settings kept, and the file carve-out on its clause as debt", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
+        ...fixtures.planDefaults,
         settingsFormat,
         reading: {
-          selection: { ...SELECTION, clauseSettings: [[LOOPS_CLAUSE, { edition: "1" }]] },
-          heads: [CLAUSE_WIDE_HEAD, CARVE_OUT_HEAD],
+          selection: { ...fixtures.selection, clauseSettings: [[loops, { edition: "1" }]] },
+          heads: [fixtures.clauseWideHead, fixtures.carveOutHead],
         },
       }),
     );
@@ -364,16 +407,16 @@ describe("createUpgradePlan", () => {
       planned: {
         outcome: "ok",
         value: {
-          inputs: [CLAUSE_WIDE_HEAD, CARVE_OUT_INPUT],
+          inputs: [fixtures.clauseWideHead, fixtures.carveOutInput],
           lines: [
             {
               recordKind: "clause-wide-carve-out",
-              clause: LOOPS_CLAUSE,
+              clause: loops,
               newKind: "debt-by-file",
               reason: "generated code",
               owner: "the team",
             },
-            DEBT_LINE,
+            fixtures.debtLine,
           ],
           files: [PLANNED_SETTINGS, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
@@ -399,6 +442,11 @@ describe("createUpgradePlan", () => {
   });
 
   it("plans the settings at the settings file it is handed, the debt records in the records folder it is handed and the projection for a repository that carries over, naming the projection it planned", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const handedPaths = ["config/hone.config.json", "config/records"] as const;
     const paths = everyOk({ entries: handedPaths, resolve: createRepoPath });
     assert(paths.outcome === "ok");
@@ -406,7 +454,7 @@ describe("createUpgradePlan", () => {
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
-      createPlanRequest({ settingsFormat, settingsFile, recordsFolder }),
+      createPlanRequest({ ...fixtures.planDefaults, settingsFormat, settingsFile, recordsFolder }),
     );
 
     expect({
@@ -416,8 +464,8 @@ describe("createUpgradePlan", () => {
       planned: {
         outcome: "ok",
         value: {
-          inputs: [CARVE_OUT_INPUT],
-          lines: [DEBT_LINE],
+          inputs: [fixtures.carveOutInput],
+          lines: [fixtures.debtLine],
           files: [
             { file: "config/hone.config.json", text: SETTINGS_TEXT },
             { ...PLANNED_DEBT, file: "config/records/debt/loop-keyword.json" },
@@ -431,12 +479,18 @@ describe("createUpgradePlan", () => {
   });
 
   it("plans only the checks version 1 selected, leaving out the checks of an unselected discipline that share a symptom with a selected one", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
+        ...fixtures.planDefaults,
         settingsFormat,
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE }],
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: fixtures.settingsCatalogue }],
       }),
     );
 
@@ -444,8 +498,8 @@ describe("createUpgradePlan", () => {
       planned: {
         outcome: "ok",
         value: {
-          inputs: [CARVE_OUT_INPUT],
-          lines: [DEBT_LINE],
+          inputs: [fixtures.carveOutInput],
+          lines: [fixtures.debtLine],
           files: [PLANNED_SETTINGS, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
@@ -470,16 +524,22 @@ describe("createUpgradePlan", () => {
   });
 
   it("carries the declared eslintConfigRoots into the settings it plans, and into the settings the projection is asked over", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const projectionFilesOf = projecting(PROJECTION_PLAN);
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
+        ...fixtures.planDefaults,
         projectionFilesOf,
         settingsFormat,
         reading: {
-          ...READING,
-          selection: { ...SELECTION, eslintConfigRoots: [repoPathOf("packages/a")] },
+          ...fixtures.reading,
+          selection: { ...fixtures.selection, eslintConfigRoots: [repoPathOf("packages/a")] },
         },
       }),
     );
@@ -488,8 +548,8 @@ describe("createUpgradePlan", () => {
       planned: {
         outcome: "ok",
         value: {
-          inputs: [CARVE_OUT_INPUT],
-          lines: [DEBT_LINE],
+          inputs: [fixtures.carveOutInput],
+          lines: [fixtures.debtLine],
           files: [PLANNED_SETTINGS, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
@@ -505,9 +565,14 @@ describe("createUpgradePlan", () => {
   });
 
   it("asks for the projection files over the settings and the record documents it planned", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const projectionFilesOf = projecting(PROJECTION_PLAN);
 
-    await createUpgradePlan(createPlanRequest({ projectionFilesOf }));
+    await createUpgradePlan(createPlanRequest({ ...fixtures.planDefaults, projectionFilesOf }));
 
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: LOOPS_SETTINGS,
@@ -522,6 +587,11 @@ describe("createUpgradePlan", () => {
   });
 
   it("carries a CD-19 authorised location as one record for each package its clause confined, then one for node modules", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const idsRecord = {
       answers: "outside-import-past-a-boundary#import-or-require",
       file: "src/adapters/ids.ts",
@@ -531,18 +601,23 @@ describe("createUpgradePlan", () => {
 
     await createUpgradePlan(
       createPlanRequest({
+        ...fixtures.planDefaults,
         projectionFilesOf,
-        catalogues: IMPORT_CATALOGUES,
+        catalogues: fixtures.importCatalogues,
         reading: {
           selection: {
-            ...SELECTION,
-            clauses: [[IMPORTS_CLAUSE, { state: "run", mechanism: "eslint" }]],
-            clauseSettings: [[IMPORTS_CLAUSE, { confinedPackages: ["uuid", "zod"] }]],
+            ...fixtures.selection,
+            clauses: [[imports, { state: "run", mechanism: "eslint" }]],
+            clauseSettings: [[imports, { confinedPackages: ["uuid", "zod"] }]],
           },
-          heads: [{ kind: "authorised-location", record: IDS_LOCATION, entry: IDS_ENTRY }],
+          heads: [{ kind: "authorised-location", record: fixtures.idsLocation, entry: IDS_ENTRY }],
         },
         answered: [
-          { kind: "authorised-location", record: IDS_LOCATION, answer: { reach: "whole-clause" } },
+          {
+            kind: "authorised-location",
+            record: fixtures.idsLocation,
+            answer: { reach: "whole-clause" },
+          },
         ],
       }),
     );
@@ -565,19 +640,29 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses to plan when the packages CD-19 confines are not package names", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const request = createPlanRequest({
+      ...fixtures.planDefaults,
       projectionFilesOf: projecting({ entries: [], projections: [] }),
-      catalogues: IMPORT_CATALOGUES,
+      catalogues: fixtures.importCatalogues,
       reading: {
         selection: {
-          ...SELECTION,
-          clauses: [[IMPORTS_CLAUSE, { state: "run", mechanism: "eslint" }]],
-          clauseSettings: [[IMPORTS_CLAUSE, { confinedPackages: [""] }]],
+          ...fixtures.selection,
+          clauses: [[imports, { state: "run", mechanism: "eslint" }]],
+          clauseSettings: [[imports, { confinedPackages: [""] }]],
         },
-        heads: [{ kind: "authorised-location", record: IDS_LOCATION, entry: IDS_ENTRY }],
+        heads: [{ kind: "authorised-location", record: fixtures.idsLocation, entry: IDS_ENTRY }],
       },
       answered: [
-        { kind: "authorised-location", record: IDS_LOCATION, answer: { reach: "whole-clause" } },
+        {
+          kind: "authorised-location",
+          record: fixtures.idsLocation,
+          answer: { reach: "whole-clause" },
+        },
       ],
     });
 
@@ -593,15 +678,23 @@ describe("createUpgradePlan", () => {
   });
 
   it("plans no projection file when the engines project none", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const plan = createUpgradePlan(
-      createPlanRequest({ projectionFilesOf: projecting({ entries: [], projections: [] }) }),
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        projectionFilesOf: projecting({ entries: [], projections: [] }),
+      }),
     );
 
     await expect(plan).resolves.toEqual({
       outcome: "ok",
       value: {
-        inputs: [CARVE_OUT_INPUT],
-        lines: [DEBT_LINE],
+        inputs: [fixtures.carveOutInput],
+        lines: [fixtures.debtLine],
         files: [PLANNED_SETTINGS, PLANNED_DEBT],
         projected: [],
         projectionEntries: [],
@@ -610,6 +703,11 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses when the projection could not be made", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const failed = vi.fn<ProjectionFilesOf>().mockResolvedValue({
       outcome: "failed",
       error: {
@@ -621,7 +719,9 @@ describe("createUpgradePlan", () => {
       },
     });
 
-    const plan = createUpgradePlan(createPlanRequest({ projectionFilesOf: failed }));
+    const plan = createUpgradePlan(
+      createPlanRequest({ ...fixtures.planDefaults, projectionFilesOf: failed }),
+    );
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -636,7 +736,12 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses a file carve-out the oracle gave no answer for", async () => {
-    const plan = createUpgradePlan(createPlanRequest({ answered: [] }));
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
+    const plan = createUpgradePlan(createPlanRequest({ ...fixtures.planDefaults, answered: [] }));
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -645,9 +750,14 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses an authorised location the oracle gave no answer for", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
       kind: "authorised-location",
-      clause: LOOPS_CLAUSE,
+      clause: loops,
       mechanism: AUDIT,
       file: SRC_A,
       reason: "kept",
@@ -664,7 +774,11 @@ describe("createUpgradePlan", () => {
     };
 
     const plan = createUpgradePlan(
-      createPlanRequest({ reading: { ...READING, heads: [head] }, answered: [] }),
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        reading: { ...fixtures.reading, heads: [head] },
+        answered: [],
+      }),
     );
 
     await expect(plan).resolves.toEqual({
@@ -674,9 +788,14 @@ describe("createUpgradePlan", () => {
   });
 
   it("refuses with the mapping's own refusal when an authorised location is at a check whose symptom no catalogue holds", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
       kind: "authorised-location",
-      clause: LOOPS_CLAUSE,
+      clause: loops,
       mechanism: AUDIT,
       file: SRC_A,
       reason: "kept",
@@ -694,14 +813,19 @@ describe("createUpgradePlan", () => {
     const symptomUnheldCatalogues: readonly RuleSetCatalogue[] = [
       {
         ruleSet: TOOL_RULE_SET,
-        catalogue: { ...SETTINGS_CATALOGUE, symptoms: [REBINDING], checks: [LOOP_KEYWORD_LOOPS] },
+        catalogue: {
+          ...fixtures.settingsCatalogue,
+          symptoms: [REBINDING],
+          checks: [fixtures.loopKeywordLoops],
+        },
       },
     ];
 
     const planned = await createUpgradePlan(
       createPlanRequest({
+        ...fixtures.planDefaults,
         catalogues: symptomUnheldCatalogues,
-        reading: { ...READING, heads: [head] },
+        reading: { ...fixtures.reading, heads: [head] },
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
         ],
@@ -712,34 +836,44 @@ describe("createUpgradePlan", () => {
       outcome: "failed",
       error: {
         kind: "mapping-refused",
-        refusals: [{ kind: "symptom-unheld", symptom: LOOP_KEYWORD_LOOPS.symptom }],
+        refusals: [{ kind: "symptom-unheld", symptom: fixtures.loopKeywordLoops.symptom }],
       },
     });
   });
 
   it("refuses with the settings, confined packages and records refusals together, in that order", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
       kind: "authorised-location",
-      clause: LOOPS_CLAUSE,
+      clause: loops,
       mechanism: AUDIT,
       file: SRC_A,
       reason: "kept",
     };
     const request = createPlanRequest({
+      ...fixtures.planDefaults,
       catalogues: [
         {
           ruleSet: TOOL_RULE_SET,
-          catalogue: { ...SETTINGS_CATALOGUE, symptoms: [REBINDING], checks: [LOOP_KEYWORD_LOOPS] },
+          catalogue: {
+            ...fixtures.settingsCatalogue,
+            symptoms: [REBINDING],
+            checks: [fixtures.loopKeywordLoops],
+          },
         },
       ],
       reading: {
         selection: {
-          ...SELECTION,
+          ...fixtures.selection,
           clauses: [
-            [LOOPS_CLAUSE, { state: "run", mechanism: AUDIT }],
-            [LAYERING_CLAUSE, { state: "run", mechanism: AUDIT }],
+            [loops, { state: "run", mechanism: AUDIT }],
+            [layering, { state: "run", mechanism: AUDIT }],
           ],
-          clauseSettings: [[LAYERING_CLAUSE, { confinedPackages: [""] }]],
+          clauseSettings: [[layering, { confinedPackages: [""] }]],
         },
         heads: [
           {
@@ -768,16 +902,21 @@ describe("createUpgradePlan", () => {
         refusals: [
           { kind: "clause-without-check", clause: "CD-13#layering" },
           { kind: "confined-packages-unreadable", clause: "CD-13#layering" },
-          { kind: "symptom-unheld", symptom: LOOP_KEYWORD_LOOPS.symptom },
+          { kind: "symptom-unheld", symptom: fixtures.loopKeywordLoops.symptom },
         ],
       },
     });
   });
 
   it("refuses with both the settings' and the records' own refusals when an authorised location's clause has no check", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+
     const location = {
       kind: "authorised-location",
-      clause: LOOPS_CLAUSE,
+      clause: loops,
       mechanism: AUDIT,
       file: repoPathOf("src/a.ts"),
       reason: "the one place",
@@ -791,8 +930,9 @@ describe("createUpgradePlan", () => {
 
     const plan = await createUpgradePlan(
       createPlanRequest({
+        ...fixtures.planDefaults,
         reading: {
-          ...READING,
+          ...fixtures.reading,
           heads: [{ kind: "authorised-location", record: location, entry }],
         },
         answered: [
