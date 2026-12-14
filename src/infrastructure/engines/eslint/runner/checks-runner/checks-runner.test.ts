@@ -24,7 +24,6 @@ import { createDefaultFileTextPort } from "../../../../node/file-system/file-tex
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
-import { joinSlicePath } from "../config-roots/checks-slices.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
@@ -1229,12 +1228,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1272,12 +1270,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1315,12 +1312,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1368,12 +1364,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1412,12 +1407,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1456,12 +1450,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1500,12 +1493,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1556,12 +1548,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1616,15 +1607,21 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       walkerProjection: "hone.walker.mts",
       strayDeclaration: "src/hone.eslint.d.mts",
       oldDeclaration: "packages/old/hone.eslint.d.mts",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const { kept, webConfig, walkerProjection, strayDeclaration, oldDeclaration, webFolder } =
-      built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const {
+      kept,
+      webConfig,
+      walkerProjection,
+      strayDeclaration,
+      oldDeclaration,
+      packageSlice,
+      packageDeclaration,
+    } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const authored = [kept, walkerProjection, strayDeclaration, oldDeclaration];
@@ -1663,12 +1660,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1760,12 +1756,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1813,12 +1808,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1863,11 +1857,14 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = { kept: "kept.ts", webFolder: "packages/web" } as const;
+    const built = {
+      kept: "kept.ts",
+      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
+    } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webFolder, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1915,13 +1912,16 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
   it("names a declared folder's file unconfigured, and still lints, when the file is written but the folder holds no eslint.config.* on disk", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const built = { kept: "kept.ts", webFolder: "packages/web" } as const;
+    const built = {
+      kept: "kept.ts",
+      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
+    } as const;
     assert(isEveryValue(built, isRepoPath));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const { kept, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webFolder, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1974,11 +1974,14 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = { kept: "kept.ts", webFolder: "packages/web" } as const;
+    const built = {
+      kept: "kept.ts",
+      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
+    } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webFolder, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -2028,12 +2031,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -2071,12 +2073,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const declaring = createDefaultFileTextPort({});
@@ -2390,12 +2391,11 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
-    const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -2474,11 +2474,10 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const built = {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
+    const { kept, webConfig, packageSlice } = built;
     const paths = { checksProjection, kept, packageSlice, webConfig };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2512,11 +2511,10 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       webSource: "packages/web/src/a.ts",
       webConfig: "packages/web/eslint.config.mjs",
       sourceA: "src/a.ts",
-      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webSource, webConfig, sourceA, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
+    const { kept, webSource, webConfig, sourceA, packageSlice } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const answered = [
@@ -2676,10 +2674,13 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection } = projectionFiles.value.checks.mjs;
-    const built = { kept: "kept.ts", webFolder: "packages/web" } as const;
+    const built = {
+      kept: "kept.ts",
+      webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
+    } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
+    const { kept, webFolder, packageSlice } = built;
     const paths = { checksProjection, kept, packageSlice, webFolder };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2713,10 +2714,10 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       kept: "kept.ts",
       webConfig: "packages/web/eslint.config.mjs",
       webFolder: "packages/web",
+      packageSlice: "packages/web/hone.eslint.mjs",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webConfig, webFolder } = built;
-    const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
+    const { kept, webConfig, webFolder, packageSlice } = built;
     const paths = { checksProjection, kept, packageSlice, webConfig, webFolder };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
