@@ -1007,8 +1007,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     } as const;
     assert(isEveryValue(built, isRepoPath));
     const { configuration: projection, declaration } = projectionFiles.value.checks.mjs;
-    const { kept, folder, source, settings, eslintConfig } = built;
-    const { overridden } = built;
+    const { kept, folder, source, settings, eslintConfig, overridden } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1632,8 +1631,8 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(isEveryValue(built, isRepoPath));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const { kept, webConfig, walkerProjection, strayDeclaration, oldDeclaration } = built;
-    const { webFolder } = built;
+    const { kept, webConfig, walkerProjection, strayDeclaration, oldDeclaration, webFolder } =
+      built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const firstEdition = createEdition("1");
@@ -3256,8 +3255,8 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
       tsChecks: "team.checks.ts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { configuration, declaration, checks, checksDeclaration, tsConfiguration } = built;
-    const { tsChecks } = built;
+    const { configuration, declaration, checks, checksDeclaration, tsConfiguration, tsChecks } =
+      built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const { runnerOver } = createProjectingRunner({
@@ -3310,8 +3309,8 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
       tsChecks: "team.checks.ts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { configuration, declaration, checks, checksDeclaration, tsConfiguration } = built;
-    const { tsChecks } = built;
+    const { configuration, declaration, checks, checksDeclaration, tsConfiguration, tsChecks } =
+      built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const { runnerOver } = createProjectingRunner({
@@ -3364,8 +3363,8 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
       tsChecks: "team.checks.ts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { configuration, declaration, checks, checksDeclaration, tsConfiguration } = built;
-    const { tsChecks } = built;
+    const { configuration, declaration, checks, checksDeclaration, tsConfiguration, tsChecks } =
+      built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
