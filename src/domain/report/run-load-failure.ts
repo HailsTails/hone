@@ -1,10 +1,6 @@
 import type { SymptomUnheld } from "../language-layer/rule-content.ts";
 import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
-import type {
-  BaseRefusal,
-  BaseRequired,
-  RevisionWithoutMergeBase,
-} from "../repository/base-refusal.ts";
+import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-refusal.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
@@ -55,7 +51,6 @@ export type UpgradeNeeded = {
 
 export type RunLoadFailureSource =
   | VersionTwoLoadFailure
-  | BaseRequired
   | RevisionWithoutMergeBase
   | CheckChoiceRefusal
   | HoneRecordsFailure
@@ -95,6 +90,31 @@ export const createRunLoadFailure = (request: {
 }): RunLoadFailure => {
   const { source } = request;
   switch (source.kind) {
+    case "revision-without-merge-base":
+      return { context: "change", failure: source };
+    case "selection-absent":
+    case "unknown-discipline":
+    case "unknown-clause":
+    case "judgement-clause-selected":
+    case "judgement-clause-listed":
+    case "duplicate-clause":
+    case "runner-missing":
+    case "runner-invalid":
+    case "runner-failed":
+      return mapVersionOneSourceToFailure({ source });
+    case "unknown-check":
+    case "review-only-listed":
+    case "engine-not-allowed":
+    case "duplicate-check":
+    case "checks-run-together":
+    case "check-settings-refused":
+    case "forfeiture-override-refused":
+    case "check-settings-differ":
+    case "convention-undeclared":
+      return { context: "settings", failure: source };
+    case "records-folder":
+    case "records-documents":
+      return { context: "records", failure: source };
     case "arguments-invalid":
     case "install-root-unresolvable":
     case "file-unreadable":
@@ -118,30 +138,5 @@ export const createRunLoadFailure = (request: {
     case "upgrade-needed":
     case "symptom-unheld":
       return { context: "shared", failure: source };
-    case "base-required":
-    case "revision-without-merge-base":
-      return { context: "change", failure: source };
-    case "selection-absent":
-    case "unknown-discipline":
-    case "unknown-clause":
-    case "judgement-clause-selected":
-    case "judgement-clause-listed":
-    case "duplicate-clause":
-    case "runner-missing":
-    case "runner-invalid":
-    case "runner-failed":
-      return mapVersionOneSourceToFailure({ source });
-    case "unknown-check":
-    case "review-only-listed":
-    case "engine-not-allowed":
-    case "duplicate-check":
-    case "checks-run-together":
-    case "check-settings-refused":
-    case "check-settings-differ":
-    case "convention-undeclared":
-      return { context: "settings", failure: source };
-    case "records-folder":
-    case "records-documents":
-      return { context: "records", failure: source };
   }
 };

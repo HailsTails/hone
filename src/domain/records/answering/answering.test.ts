@@ -34,6 +34,7 @@ import {
   type Answering,
   answerCountedFindings,
   answerFindings,
+  answerFindingsCountedFor,
   filterFindingsForDebtComparison,
   type StaleReason,
   type StaleRecord,
@@ -4045,6 +4046,7 @@ const createHeldFileAnswering = (request: {
   readonly landing: Commit;
   readonly exceptions: readonly BoundCheckException[];
   readonly findings: readonly CheckFinding[];
+  readonly answer: typeof answerCountedFindings;
 }) => {
   const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: request.fileA, findings: 1 };
   const counted: PlacedRecord = { place: { file: request.debtFile, index: 0 }, record: debt };
@@ -4053,7 +4055,7 @@ const createHeldFileAnswering = (request: {
     file: request.fileA,
     ruleSet: TOOL_RULE_SET,
   } as const;
-  return answerCountedFindings({
+  return request.answer({
     catalogue: MIXED_ENGINES,
     content: MIXED_CHECK_ENGINES,
     records: [counted],
@@ -4109,6 +4111,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       landing: landingCommit.value,
       exceptions,
       findings: [],
+      answer: answerCountedFindings,
     });
 
     expect(answering.debtComparison.issues).toEqual([]);
@@ -4134,6 +4137,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       landing: landingCommit.value,
       exceptions,
       findings: [],
+      answer: answerCountedFindings,
     });
 
     expect(answering.debtComparison.issues).toEqual([INCREASED_TO_TWO]);
@@ -4159,8 +4163,75 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       landing: landingCommit.value,
       exceptions,
       findings,
+      answer: answerCountedFindings,
     });
 
     expect(answering.debtComparison.issues).toEqual([INCREASED_TO_TWO]);
+  });
+});
+
+describe("answerFindingsCountedFor, a run that counts some checks", () => {
+  it("holds the debt of a counted check to its count", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const held = createDisableInA({ fileA });
+    const answer = answerFindingsCountedFor({
+      counted: { checks: new Set([CLASS_SYNTAX_ADDRESS]), symptoms: new Set() },
+    });
+
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions: [held, { ...held, line: 9 }],
+      findings: [],
+      answer,
+    });
+
+    expect(answering).toMatchObject({
+      debtComparison: { issues: [INCREASED_TO_TWO] },
+      checkTotals: [{ check: CLASS_SYNTAX_ADDRESS }],
+      forfeited: [],
+    });
+  });
+
+  it("forfeits the debt of a check that pays on touch, and drops its totals and comparison issues", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const held = createDisableInA({ fileA });
+    const answer = answerFindingsCountedFor({
+      counted: { checks: new Set(["loop-keyword#for-of"]), symptoms: new Set(["loop-keyword"]) },
+    });
+
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions: [held, { ...held, line: 9 }],
+      findings: [],
+      answer,
+    });
+
+    expect(answering).toMatchObject({
+      debtComparison: { issues: [] },
+      checkTotals: [],
+      forfeited: [{ place: { file: debtFile, index: 0 } }],
+    });
   });
 });

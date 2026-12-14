@@ -40,6 +40,7 @@ export type FoundTreeReach = {
 export type RecordCommandsRequest = {
   readonly reach: (request: WrittenFiles) => FoundTreeReach;
   readonly repoRoot: AbsolutePath;
+  readonly recordsFolder: RepoPath;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
   readonly settingsText: SettingsText;
@@ -116,6 +117,7 @@ const createRecordInput = (
     requested: NO_BASE_REQUESTED,
     recordsSourceFor: reach.recordsSourceFor,
     recordsStoreOf: () => request.store,
+    recordsFolder: request.recordsFolder,
     recordsReader: request.recordsReader,
     recordsEditor: request.recordsEditor,
   };
@@ -150,6 +152,7 @@ export const runOverFoundTree = async (request: {
   const planned = createPlannedAssessment({
     assessment: runSettings.assessment,
     baseRequest: inputs.value.request,
+    checks: inputs.value.settings.selection.selected,
   });
   if (planned.outcome === "failed") return planned;
   return runVersionTwo({
