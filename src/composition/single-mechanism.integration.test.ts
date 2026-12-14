@@ -381,6 +381,7 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
       exceptionsFile,
       exceptionsFolder,
     ] = paths.value;
+
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_RUNNING_NAMING_CONVENTION,
@@ -418,6 +419,7 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
       exceptionsFile,
       exceptionsFolder,
     ] = paths.value;
+
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_ADOPTING_NAMING_CONVENTION,
@@ -499,6 +501,7 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
       exceptionsFile,
       exceptionsFolder,
     ] = paths.value;
+
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: WALKER_ONLY,

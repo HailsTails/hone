@@ -467,11 +467,12 @@ describe("createUpgradeInput", () => {
 
     const settingsText = input.settingsText.read({});
     const runSettings = input.runSettingsOf({ repoRoot });
+    const settingsRead = vi.mocked(command.fileText.read).mock.calls;
 
     expect({
       settingsText,
       runSettings,
-      settingsRead: vi.mocked(command.fileText.read).mock.calls,
+      settingsRead,
     }).toEqual({
       settingsText: { outcome: "ok", value: SELECTION },
       runSettings: {

@@ -633,7 +633,7 @@ const createCast = (request: { readonly file: RepoPath }): BoundCheckHit => ({
   snippet: "body as Event",
 });
 
-const runOf = (request: {
+const createEngineRun = (request: {
   readonly file: RepoPath;
   readonly hits: readonly BoundCheckHit[];
 }): NamedEngineRun => ({
@@ -716,7 +716,7 @@ const runHoldingNatives = (request: {
   readonly file: RepoPath;
   readonly nativeExceptions: readonly BoundCheckException[];
 }): NamedEngineRun => ({
-  ...runOf({ file: request.file, hits: [] }),
+  ...createEngineRun({ file: request.file, hits: [] }),
   nativeExceptions: request.nativeExceptions,
   coverableKinds: ["config-override", "inline-disable"],
 });
@@ -777,7 +777,7 @@ const createUnincludedRun = (request: {
   readonly file: RepoPath;
   readonly projectionFile: RepoPath;
 }): NamedEngineRun => ({
-  ...runOf({ file: request.file, hits: [] }),
+  ...createEngineRun({ file: request.file, hits: [] }),
   projection: "not-included",
   recovery: { kind: "include-projection" },
   projectionFile: request.projectionFile,
@@ -811,7 +811,7 @@ const createStubStages = ({
   }),
   engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
     outcome: "ok",
-    value: [runOf({ file, hits: [createCast({ file })] })],
+    value: [createEngineRun({ file, hits: [createCast({ file })] })],
   }),
   projections: vi
     .fn<VersionTwoStages["projections"]>()
@@ -1074,7 +1074,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       projections,
       engines: vi
         .fn<VersionTwoStages["engines"]>()
-        .mockResolvedValue({ outcome: "ok", value: [runOf({ file: fileA, hits: [] })] }),
+        .mockResolvedValue({ outcome: "ok", value: [createEngineRun({ file: fileA, hits: [] })] }),
     });
 
     const ran = await runCommandHandler({
@@ -1173,7 +1173,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
           outcome: "ok",
           value: [
             {
-              ...runOf({ file: fileA, hits: [createCast({ file: cart })] }),
+              ...createEngineRun({ file: fileA, hits: [createCast({ file: cart })] }),
               coverage: { kind: "scoped", candidateFiles: [cart], inapplicable: [] },
             },
           ],
@@ -1414,7 +1414,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
         outcome: "ok",
         value: [
           {
-            ...runOf({ file: fileA, hits: [createCast({ file: fileA })] }),
+            ...createEngineRun({ file: fileA, hits: [createCast({ file: fileA })] }),
             nativeExceptions: [createInlineDisable({ file: fileA })],
             coverableKinds: ["config-override", "inline-disable"],
           },
@@ -1648,7 +1648,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
           outcome: "ok",
           value: [
             {
-              ...runOf({ file: fileA, hits: [createCast({ file: fileA })] }),
+              ...createEngineRun({ file: fileA, hits: [createCast({ file: fileA })] }),
               projection: "out-of-date",
               projectionFile,
             },
@@ -1701,7 +1701,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
         .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [counted] } }),
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
         outcome: "ok",
-        value: [runOf({ file: fileA, hits: [createCast({ file: fileA })] })],
+        value: [createEngineRun({ file: fileA, hits: [createCast({ file: fileA })] })],
       }),
     });
 
@@ -1762,7 +1762,12 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       }),
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
         outcome: "ok",
-        value: [runOf({ file: fileA, hits: [cast, { ...cast, anchor: { line: 9, column: 2 } }] })],
+        value: [
+          createEngineRun({
+            file: fileA,
+            hits: [cast, { ...cast, anchor: { line: 9, column: 2 } }],
+          }),
+        ],
       }),
       touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
         measured: "pinned-ancestor",
@@ -1903,7 +1908,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         outcome: "ok",
         value: [
           {
-            ...runOf({ file: request.file, hits: [] }),
+            ...createEngineRun({ file: request.file, hits: [] }),
             coverage: { kind: "scoped", candidateFiles: [request.file], inapplicable: [] },
             measured: [
               {
@@ -2062,7 +2067,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [counted] } }),
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
         outcome: "ok",
-        value: [runOf({ file: fileA, hits: [createCast({ file: fileA })] })],
+        value: [createEngineRun({ file: fileA, hits: [createCast({ file: fileA })] })],
       }),
     });
 
@@ -2203,7 +2208,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       reportParts,
       edition: firstEdition.value,
       run: {
-        ...runOf({ file: fileA, hits: [] }),
+        ...createEngineRun({ file: fileA, hits: [] }),
         projection: "not-included",
         recovery: { kind: "include-projection" },
         projectionFile,
@@ -2238,7 +2243,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       debtFile,
       reportParts,
       edition: firstEdition.value,
-      run: { ...runOf({ file: fileA, hits: [] }), slices: [missingSlice] },
+      run: { ...createEngineRun({ file: fileA, hits: [] }), slices: [missingSlice] },
     });
 
     expect(pruned).toEqual({
@@ -2428,7 +2433,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     assert(paths.outcome === "ok");
     const [fileA, recordsFolder, debtFile] = paths.value;
     const measured: NamedEngineRun = {
-      ...runOf({ file: fileA, hits: [] }),
+      ...createEngineRun({ file: fileA, hits: [] }),
       measured: [{ check: "claimed-type#cast-expressions", file: fileA, ruleSet: TOOL_RULE_SET }],
     };
 
