@@ -304,3 +304,128 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
     expect(reported).toMatchObject(expected);
   });
 });
+
+describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
+  it("is in effect on exactly the files its scope reaches, as the walker classifies them", async () => {
+    const artefacts = absolutePathSchema.parse(
+      path.join({ segments: [INSTALL_ROOT, "artefacts"] }),
+    );
+    assert(directory.create({ path: artefacts }).outcome === "ok", "the artefacts folder is made");
+    const created = createFreshDirectory({ parent: artefacts, prefix: "scoped-block-" });
+    assert(created.outcome === "ok", "the scratch folder is made");
+    const scratch = created.value;
+    onTestFinished(() => {
+      const removed = directoryTree.remove({ path: scratch });
+      expect(removed).toEqual({ outcome: "ok", value: undefined });
+    });
+    const reading = catalogue();
+    assert(reading.outcome === "ok");
+    assert(reading.value.held === "catalogue");
+    const scoped = [
+      { address: "test-switched-off#skipped-tests", scope: "tests" },
+      { address: "test-switched-off#focused-tests", scope: "unit-tests" },
+      { address: "claimed-type#non-null-assertions", scope: "production" },
+    ] as const;
+    const bindings = scoped.map(({ address, scope }) => {
+      const names = checkNamesOf({ text: address });
+      assert.isDefined(names);
+      const piece = readPiece({ ruleSetRoot: INSTALL_ROOT, names, mechanism: ESLINT });
+      assert(piece.outcome === "ok");
+      return bindCheck({
+        address,
+        ruleSet: "hone",
+        engine: ESLINT,
+        anchor: piece.value.anchor,
+        pieceRoot: piece.value.pieceRoot,
+        settings: piece.value.settings,
+        checkSettings: {},
+        edition: piece.value.editions.default,
+        scope,
+      });
+    });
+    const projected = projectedNamedChecksOf({
+      checks: reading.value.catalogue.checks,
+      bindings,
+    });
+    assert(projected.outcome === "ok");
+    const checks = projected.value;
+    const written = [
+      fileText.write({
+        path: path.join({ segments: [scratch, "hone.eslint.checks.mjs"] }),
+        text: createChecksModuleText({
+          kind: "mjs",
+          typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+          pluginImport: import.meta.resolve("../../../../../eslint-plugin.ts"),
+          namespacePluginImport: import.meta.resolve("../../../../../namespace-plugin.ts"),
+          checks,
+        }),
+      }),
+      fileText.write({
+        path: path.join({ segments: [scratch, "hone.eslint.mjs"] }),
+        text: createChecksProjectionText({
+          kind: "mjs",
+          checksImport: "./hone.eslint.checks.mjs",
+          typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+          testFiles: {
+            suffixes: ["test", "spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
+          sliceDirectory: undefined,
+          checks,
+          answered: [],
+        }),
+      }),
+    ];
+    const files = [
+      "src/a.ts",
+      "src/a.mts",
+      "src/a.test.ts",
+      "src/a.spec.tsx",
+      "src/a.test.mts",
+      "src/a.integration.test.ts",
+      "src/__tests__/a.ts",
+      "src/a.d.ts",
+      "dist/a.test.ts",
+      "vendor/a.test.ts",
+      "src/vendor/a.test.ts",
+    ];
+    const Eslint = await eslintClassOn({ line });
+    const eslint = new Eslint({
+      cwd: scratch,
+      overrideConfigFile: path.join({ segments: [scratch, "hone.eslint.mjs"] }),
+    });
+
+    const resolved = await Promise.all(
+      files.map((file) =>
+        eslint.calculateConfigForFile(path.join({ segments: [scratch, file] })).then((config) => {
+          const rules = resolvedConfigSchema.parse(config)?.rules;
+          return {
+            file,
+            tests: rules?.["hone/test-switched-off#skipped-tests"]?.[0],
+            unitTests: rules?.["hone/test-switched-off#focused-tests"]?.[0],
+            production: rules?.["hone/claimed-type#non-null-assertions"]?.[0],
+          };
+        }),
+      ),
+    );
+
+    expect(written).toEqual([
+      { outcome: "ok", value: undefined },
+      { outcome: "ok", value: undefined },
+    ]);
+    expect(resolved).toEqual([
+      { file: "src/a.ts", tests: 0, unitTests: 0, production: 2 },
+      { file: "src/a.mts", tests: 0, unitTests: 0, production: 2 },
+      { file: "src/a.test.ts", tests: 2, unitTests: 2, production: 0 },
+      { file: "src/a.spec.tsx", tests: 2, unitTests: 2, production: 0 },
+      { file: "src/a.test.mts", tests: 0, unitTests: 0, production: 0 },
+      { file: "src/a.integration.test.ts", tests: 2, unitTests: 0, production: 0 },
+      { file: "src/__tests__/a.ts", tests: 2, unitTests: 2, production: 0 },
+      { file: "src/a.d.ts", tests: 0, unitTests: 0, production: 0 },
+      { file: "dist/a.test.ts", tests: 0, unitTests: 0, production: 0 },
+      { file: "vendor/a.test.ts", tests: 0, unitTests: 0, production: 0 },
+      { file: "src/vendor/a.test.ts", tests: 2, unitTests: 2, production: 0 },
+    ]);
+  });
+});

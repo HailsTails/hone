@@ -2519,6 +2519,45 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     });
   });
 
+  it("writes a scoped check's block from the run's test files, so a change to them makes the committed projection differ", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = everyOk({
+      entries: ["hone.eslint.mjs", "kept.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [checksProjection, kept] = built.value;
+    const paths = { checksProjection, kept };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { runnerOver } = createProjectingRunner({ projectionFiles: projectionFiles.value });
+
+    const projected = await runnerOver.project({
+      ...createClassCheckRequest(paths),
+      testFiles: { suffixes: ["test"], folders: ["__tests__"], integrationSuffixes: [] },
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value, scope: "tests" }],
+    });
+
+    expect(projected).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "write",
+          file: paths.checksProjection,
+          text: 'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n',
+        },
+        {
+          kind: "write",
+          file: "hone.eslint.checks.mjs",
+          text: 'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n',
+        },
+        ROOT_DECLARATION,
+        CHECKS_DECLARATION,
+      ],
+    });
+  });
+
   it("gives the same files when it projects again over a tree that holds what it projected", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
