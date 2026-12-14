@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Check, Engine } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../../../domain/records/answering/answered-files.ts";
@@ -12,7 +12,6 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-f
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
-import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { ProjectedFile } from "../../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";

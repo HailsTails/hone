@@ -5,11 +5,7 @@ import type {
 } from "../../../application/ports/authorising.ts";
 import type { UnansweringRecord } from "../../../domain/records/answering/answering.ts";
 import type { IncreasedTotal } from "../../../domain/records/answering/check-totals.ts";
-import {
-  type DebtEffect,
-  type DebtOutcome,
-  debtAddressOf,
-} from "../../../domain/records/debt/debt-effects.ts";
+import { type DebtOutcome, debtAddressOf } from "../../../domain/records/debt/debt-effects.ts";
 import { siteAddressText } from "../../../domain/records/debt/debt-sites.ts";
 import type { PrunableDebt, PrunedReason } from "../../../domain/records/debt/prunable-debt.ts";
 import type { RecountedDebt, UnraisedDebt } from "../../../domain/records/debt/recounted-debt.ts";
@@ -30,15 +26,6 @@ import {
 import { scriptOptionAdviceOf } from "./script-option-advice.ts";
 
 const NO_DETAIL = "";
-
-type RecordableOrigin = Extract<DebtEffect, { readonly effect: "touched" }>["of"];
-
-const TOUCHED_DETAIL: Readonly<Record<RecordableOrigin, string>> = {
-  finding:
-    "this change created or changed the file, so this run would forfeit debt on it; fix the finding there",
-  "native-exception":
-    "this change created or changed the file, so this run would forfeit debt on it; fix what the comment hides, then remove the comment",
-};
 
 const UNRECORDABLE_DETAIL: Readonly<
   Record<Exclude<UnrecordableBecause["kind"], "command-line-option">, string>
@@ -79,8 +66,6 @@ const detailOf = (request: { readonly outcome: DebtOutcome }): string => {
       return `${recordsFileText({ file: outcome.heldIn })} already holds debt on this symptom and file; the check says why it does not answer`;
     case "left":
       return `under --leave ${outcome.under}; record it as an authorised location with a why chain, or fix it`;
-    case "touched":
-      return TOUCHED_DETAIL[outcome.of];
     case "nested-configuration":
       return `the file loads the ${outcome.mechanism} configuration in ${outcome.folder}, and ${outcome.selectionFolder} holds its own ${SETTINGS_FILE_NAME}. The parent projection cannot apply debt there (${NESTED_CONFIGURATION_ISSUE}). Fix the finding or govern the folder from this repository`;
     case "unrecordable":
