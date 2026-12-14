@@ -7,7 +7,7 @@ import type {
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { createBoundCatalogueOf, readBoundCatalogue } from "./bound-catalogue.ts";
@@ -15,8 +15,6 @@ import { createBoundCatalogueOf, readBoundCatalogue } from "./bound-catalogue.ts
 const INSTALL_ROOT = "/install";
 
 const TEAM_ROOT = "/repo/team-rules";
-
-const TEAM = { name: ruleSetNameOf("team") };
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -130,6 +128,8 @@ describe("readBoundCatalogue", () => {
     });
   });
   it("reports an unreadable catalogue in the team's own rules folder", () => {
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
     const roots = everyOk({
       entries: [INSTALL_ROOT, TEAM_ROOT, "/repo/team-rules/rules"] as const,
       resolve: createAbsoluteRoot,
@@ -161,7 +161,7 @@ describe("readBoundCatalogue", () => {
       directory,
       path: PATH,
       ruleSetRoot: teamRoot,
-      ruleSet: TEAM,
+      ruleSet: { name: team.value },
       installRoot: installRoot,
       inheritedRecordKinds: [],
     });
@@ -182,6 +182,8 @@ describe("readBoundCatalogue", () => {
   });
 
   it("holds no catalogue when a team's rule set holds neither content nor pieces", () => {
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
     const roots = everyOk({
       entries: [INSTALL_ROOT, TEAM_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -203,7 +205,7 @@ describe("readBoundCatalogue", () => {
       directory,
       path: PATH,
       ruleSetRoot: teamRoot,
-      ruleSet: TEAM,
+      ruleSet: { name: team.value },
       installRoot: installRoot,
       inheritedRecordKinds: [],
     });
@@ -216,6 +218,8 @@ describe("readBoundCatalogue", () => {
 
 describe("createBoundCatalogueOf", () => {
   it("reads through the directory it was built with", () => {
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
     const roots = everyOk({
       entries: [INSTALL_ROOT, TEAM_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -238,7 +242,7 @@ describe("createBoundCatalogueOf", () => {
       fileText,
       path: PATH,
       ruleSetRoot: teamRoot,
-      ruleSet: TEAM,
+      ruleSet: { name: team.value },
       installRoot: installRoot,
       inheritedRecordKinds: [],
     });

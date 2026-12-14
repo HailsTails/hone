@@ -2,20 +2,15 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
-import { runSpeedSample, type SampleStages } from "./run-speed-sample.ts";
+import { runSpeedSample, type SampleCheck, type SampleStages } from "./run-speed-sample.ts";
+import type { SampleTimes } from "./speed-samples.ts";
 
 const RESOLVED_HONE = "/work/head/node_modules/hone";
 
 describe("runSpeedSample", () => {
-  it("prepares the sample, times it with the side's command, then removes it", () => {
+  it("prepares the sample, checks it with the side's command, then removes it", () => {
     const roots = everyOk({
-      entries: [
-        "/work/head",
-        "/work/head/hone.js",
-        "/work/head/samples/2",
-        "/work/head/samples/2/.tmp",
-        "/work/large-repo",
-      ] as const,
+      entries: ["/h", "/h/hone.js", "/s", "/t", "/r"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
@@ -29,12 +24,13 @@ describe("runSpeedSample", () => {
       temporaryFolder: sampleTemporary,
       setUpMilliseconds: 2_000,
     });
-    const runTimedChecks = vi.fn<SampleStages["runTimedChecks"]>();
-    runTimedChecks.mockReturnValue({ outcome: "ok", value: times });
+    const check = vi.fn<SampleCheck<SampleTimes>>();
+    check.mockReturnValue({ outcome: "ok", value: times });
     const removeSample = vi.fn<SampleStages["removeSample"]>().mockReturnValue([]);
 
     const sample = runSpeedSample({
-      stages: { writeSample, runTimedChecks, removeSample },
+      stages: { writeSample, removeSample },
+      check,
       repo: repoRoot,
       side: "head",
       sampleIndex: 2,
@@ -46,24 +42,15 @@ describe("runSpeedSample", () => {
     expect({
       sample,
       prepared: writeSample.mock.calls,
-      timed: runTimedChecks.mock.calls,
+      checked: check.mock.calls,
       removed: removeSample.mock.calls,
     }).toEqual({
-      sample: { kind: "measured", times, setUpMilliseconds: 2_000, leftovers: [] },
-      prepared: [
-        [{ repo: "/work/large-repo", side: "head", sampleIndex: 2, install, tree: "4b825dc6" }],
+      sample: { kind: "measured", value: times, setUpMilliseconds: 2_000, leftovers: [] },
+      prepared: [[{ repo: "/r", side: "head", sampleIndex: 2, install, tree: "4b825dc6" }]],
+      checked: [
+        [{ temporaryFolder: "/t", command: "/h/hone.js", copy: "/s", baseRevision: "a4af1c897" }],
       ],
-      timed: [
-        [
-          {
-            temporaryFolder: "/work/head/samples/2/.tmp",
-            command: "/work/head/hone.js",
-            copy: "/work/head/samples/2",
-            baseRevision: "a4af1c897",
-          },
-        ],
-      ],
-      removed: [[{ repo: "/work/large-repo", copy: "/work/head/samples/2" }]],
+      removed: [[{ repo: "/r", copy: "/s" }]],
     });
   });
 
@@ -90,16 +77,16 @@ describe("runSpeedSample", () => {
           temporaryFolder: sampleTemporary,
           setUpMilliseconds: 2_000,
         }),
-        runTimedChecks: vi.fn<SampleStages["runTimedChecks"]>().mockReturnValue({
-          outcome: "failed",
-          error: { kind: "check-exited", status: 2, output: "crash" },
-        }),
         removeSample: vi
           .fn<SampleStages["removeSample"]>()
           .mockReturnValue([
             { kind: "directory-unremoved", directory: firstSample, detail: "EBUSY" },
           ]),
       },
+      check: vi.fn<SampleCheck<SampleTimes>>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "check-exited", status: 2, output: "crash" },
+      }),
       repo: repoRoot,
       side: "head",
       sampleIndex: 0,
@@ -117,7 +104,7 @@ describe("runSpeedSample", () => {
     });
   });
 
-  it("removes a sample it refused to time, and times nothing", () => {
+  it("removes a sample it refused to check, and checks nothing", () => {
     const roots = everyOk({
       entries: [
         "/work/head",
@@ -130,7 +117,7 @@ describe("runSpeedSample", () => {
     assert(roots.outcome === "ok");
     const [head, headEntry, firstSample, repoRoot] = roots.value;
     const install = { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE };
-    const runTimedChecks = vi.fn<SampleStages["runTimedChecks"]>();
+    const check = vi.fn<SampleCheck<SampleTimes>>();
     const removeSample = vi.fn<SampleStages["removeSample"]>().mockReturnValue([]);
 
     const sample = runSpeedSample({
@@ -143,9 +130,9 @@ describe("runSpeedSample", () => {
             failure: { kind: "package-manifest-unresolved", detail: "missing" },
           },
         }),
-        runTimedChecks,
         removeSample,
       },
+      check,
       repo: repoRoot,
       side: "head",
       sampleIndex: 0,
@@ -154,7 +141,7 @@ describe("runSpeedSample", () => {
       baseRevision: "a4af1c897",
     });
 
-    expect({ sample, timed: runTimedChecks.mock.calls, removed: removeSample.mock.calls }).toEqual({
+    expect({ sample, checked: check.mock.calls, removed: removeSample.mock.calls }).toEqual({
       sample: {
         kind: "unprepared",
         refusal: {
@@ -163,7 +150,7 @@ describe("runSpeedSample", () => {
         },
         leftovers: [],
       },
-      timed: [],
+      checked: [],
       removed: [[{ repo: "/work/large-repo", copy: "/work/head/samples/0" }]],
     });
   });
@@ -184,9 +171,9 @@ describe("runSpeedSample", () => {
           kind: "unplaced",
           refusal: { side: "head", failure: { kind: "target-copy-unresolved", path: "samples/0" } },
         }),
-        runTimedChecks: vi.fn<SampleStages["runTimedChecks"]>(),
         removeSample,
       },
+      check: vi.fn<SampleCheck<SampleTimes>>(),
       repo: repoRoot,
       side: "head",
       sampleIndex: 0,

@@ -5,7 +5,7 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
@@ -296,11 +296,13 @@ describe("namedQueryExceptionsOf", () => {
   });
 
   it("reports the off state of a team's rule at a file only Hone's records answer under the same symptom name", () => {
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
 
     const namedQueryExceptions = namedQueryExceptionsOf({
-      selected: [{ ...EXPLICIT_ANY, ruleSet: { name: ruleSetNameOf("team") } }],
+      selected: [{ ...EXPLICIT_ANY, ruleSet: { name: team.value } }],
       answeredByPlace: answeredByPlaceOf({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
