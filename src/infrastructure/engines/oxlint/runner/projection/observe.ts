@@ -11,10 +11,10 @@ import type {
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
-import type { OxlintOverriding } from "../include-projection-instructions.ts";
 import { mapToShortRuleId } from "../selected-rule.ts";
 import type {
   ConfiguredOxlintResult,
+  OxlintOverride,
   runConfiguredOxlint,
 } from "../toolchain/configured-oxlint.ts";
 import {
@@ -31,14 +31,23 @@ const path = createDefaultPathPort({});
 
 type ScopeState = "current" | "missing" | "out-of-date" | "not-included" | "unconfigured";
 
-export type ScopeObservation = {
-  readonly state: ScopeState;
+export type ScopeOverriding = { readonly config: RepoPath; readonly override: OxlintOverride };
+
+type ObservedScope = {
   readonly file: RepoPath;
   readonly hits: readonly CheckHit[];
   readonly measured: readonly CheckMeasurement[];
   readonly nativeExceptions: readonly CheckNativeException[];
-  readonly overriding?: OxlintOverriding;
 };
+
+type EmptyState = Exclude<ScopeState, "not-included">;
+
+export type ScopeObservation =
+  | (ObservedScope & { readonly state: EmptyState })
+  | (ObservedScope & {
+      readonly state: "not-included";
+      readonly overriding: ScopeOverriding | undefined;
+    });
 
 type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot"> & {
   readonly scope: PlannedProjection;
@@ -51,7 +60,7 @@ type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot"> & {
 
 const emptyObservation = (
   request: ScopeRequest,
-  state: ScopeState,
+  state: EmptyState,
 ): Result<ScopeObservation, RunnerFailure> => ({
   outcome: "ok",
   value: { state, file: request.scope.file, hits: [], measured: [], nativeExceptions: [] },
@@ -188,14 +197,19 @@ const observeIncluded = (
   });
   if (observed.outcome === "failed") return observed;
   if (observed.value.state === "not-included") {
-    const empty = emptyObservation(request, "not-included");
     const { overriding } = observed.value;
-    return overriding === undefined || empty.outcome === "failed"
-      ? empty
-      : {
-          outcome: "ok",
-          value: { ...empty.value, overriding: { ...overriding, config: request.config } },
-        };
+    return {
+      outcome: "ok",
+      value: {
+        state: "not-included",
+        file: scope.file,
+        hits: [],
+        measured: [],
+        nativeExceptions: [],
+        overriding:
+          overriding === undefined ? undefined : { config: request.config, override: overriding },
+      },
+    };
   }
   const location = createScopeFilePath(scope.folder, OXLINT_SUPPRESSIONS);
   const suppressions = readSuppressions({ ...request, location, linted: observed.value.linted });

@@ -36,17 +36,16 @@ const instructionsForMissingConfiguration = (file: ScopeObservation["file"]): st
 
 const createRootProjection = (root: ScopeObservation | undefined): ChecksRunProjection => {
   if (root === undefined || root.state === "unconfigured") return { projection: "none" };
-  const { state, file, overriding } = root;
-  return state === "not-included"
+  return root.state === "not-included"
     ? {
-        projection: state,
-        projectionFile: file,
+        projection: root.state,
+        projectionFile: root.file,
         recovery: {
           kind: "engine-instructions",
-          detail: createIncludeProjectionInstructions({ file, overriding }),
+          detail: createIncludeProjectionInstructions(root),
         },
       }
-    : { projection: state, projectionFile: file };
+    : { projection: root.state, projectionFile: root.file };
 };
 
 const createReport = (request: {
@@ -57,36 +56,35 @@ const createReport = (request: {
   const root = request.observations.find(({ file }) => file === rootFile);
   return {
     ...createRootProjection(root),
-    slices: request.observations.flatMap(
-      ({ file, state, overriding }): NamedChecksRunReport["slices"] => {
-        if (state === "unconfigured") {
-          return [
-            {
-              file,
-              state,
-              recovery: {
-                kind: "engine-instructions",
-                detail: instructionsForMissingConfiguration(file),
-              },
+    slices: request.observations.flatMap((observation): NamedChecksRunReport["slices"] => {
+      const { file } = observation;
+      if (observation.state === "unconfigured") {
+        return [
+          {
+            file,
+            state: observation.state,
+            recovery: {
+              kind: "engine-instructions",
+              detail: instructionsForMissingConfiguration(file),
             },
-          ];
-        }
-        if (state === "current" || file === rootFile) return [];
-        if (state === "not-included") {
-          return [
-            {
-              file,
-              state,
-              recovery: {
-                kind: "engine-instructions",
-                detail: createIncludeProjectionInstructions({ file, overriding }),
-              },
+          },
+        ];
+      }
+      if (observation.state === "current" || file === rootFile) return [];
+      if (observation.state === "not-included") {
+        return [
+          {
+            file,
+            state: observation.state,
+            recovery: {
+              kind: "engine-instructions",
+              detail: createIncludeProjectionInstructions(observation),
             },
-          ];
-        }
-        return [{ file, state }];
-      },
-    ),
+          },
+        ];
+      }
+      return [{ file, state: observation.state }];
+    }),
     nestedConfigurations: [],
     unprojectedFolders: [],
     misnamedRuleIds: [],

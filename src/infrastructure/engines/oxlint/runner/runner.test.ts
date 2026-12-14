@@ -668,7 +668,7 @@ describe("createOxlintRunner", () => {
         recovery: {
           kind: "engine-instructions",
           detail:
-            ".oxlintrc.json sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration for the files under check, after any configuration that changes the selected rules",
+            "an override .oxlintrc.json loads sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration for the files under check, after any configuration that changes the selected rules",
         },
       },
     });
@@ -729,7 +729,7 @@ describe("createOxlintRunner", () => {
             recovery: {
               kind: "engine-instructions",
               detail:
-                "packages/app/.oxlintrc.json sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration in packages/app, after any configuration that changes the selected rules",
+                "an override packages/app/.oxlintrc.json loads sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration in packages/app, after any configuration that changes the selected rules",
             },
           },
         ],

@@ -92,7 +92,7 @@ describe("runConfiguredOxlint", () => {
       projected: '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
       active: '{"overrides":[{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
       plugin: [],
-      expected: { state: "not-included" },
+      expected: { state: "not-included", overriding: undefined },
     },
     {
       name: "no override when the configuration loads a selected plugin from elsewhere",
@@ -109,7 +109,7 @@ describe("runConfiguredOxlint", () => {
           options: [],
         },
       ],
-      expected: { state: "not-included" },
+      expected: { state: "not-included", overriding: undefined },
     },
   ])("names $name, and lints nothing", ({ projected, active, plugin, expected }) => {
     const folder = absolutePathSchema.parse(import.meta.dirname);

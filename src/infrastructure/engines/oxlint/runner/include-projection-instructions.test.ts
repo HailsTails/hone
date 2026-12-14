@@ -5,7 +5,7 @@ import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createIncludeProjectionInstructions } from "./include-projection-instructions.ts";
 
 describe("createIncludeProjectionInstructions", () => {
-  it("names the config, rules and files of the override that comes after the projection, then says where to extend it", () => {
+  it("names the rules and files of the override after the projection and the config that loads it, then says where to extend it", () => {
     const paths = everyOk({
       entries: ["packages/web/hone.oxlint.json", "packages/web/.oxlintrc.json"] as const,
       resolve: createRepoPath,
@@ -15,11 +15,14 @@ describe("createIncludeProjectionInstructions", () => {
 
     const instructions = createIncludeProjectionInstructions({
       file,
-      overriding: { config, files: ["src/wide.ts"], rules: ["max-params"] },
+      overriding: {
+        config,
+        override: { files: ["src/wide.ts"], rules: ["max-params", "no-console"] },
+      },
     });
 
     expect(instructions).toBe(
-      "packages/web/.oxlintrc.json sets max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration in packages/web, after any configuration that changes the selected rules",
+      "an override packages/web/.oxlintrc.json loads sets max-params, no-console for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration in packages/web, after any configuration that changes the selected rules",
     );
   });
 
