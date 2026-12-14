@@ -16,7 +16,6 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../domain/language-layer/symptom-catalogue.ts";
-import type { DecidedDebtEffect } from "../domain/records/debt/debt-effects.ts";
 import type { PlacedRecord, RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
@@ -671,7 +670,46 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
     });
   });
 
-  it("refuses to record with no base option and no target key, running no engine", async () => {
+  it("records with no base option under no-new-findings, needing no landing commit", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const input = createRenameAnsweringInput({
+      edition: firstEdition.value,
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+    });
+    const settings: NamedSettingsReading = {
+      ...createRenameSettings(firstEdition.value),
+      runSettings: { reportOutput: "actionable", assessment: { forfeiture: "no-new-findings" } },
+    };
+
+    const recorded = await runVersionTwoRecordDebt({
+      ...input,
+      stages: {
+        ...input.stages,
+        settings: vi
+          .fn<VersionTwoStages["settings"]>()
+          .mockReturnValue({ outcome: "ok", value: settings }),
+      },
+      requested: { kind: "configured", fallback: { kind: "none" } },
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    const askedBase = vi.mocked(input.stages.base).mock.calls;
+    const engineRuns = vi.mocked(input.stages.engines).mock.calls.length;
+    expect({ outcome: recorded.outcome, base: askedBase, engines: engineRuns }).toEqual({
+      outcome: "ok",
+      base: [[{ request: { kind: "none" } }]],
+      engines: 1,
+    });
+  });
+
+  it("records with no base option and no target key, leaving forfeiture to the check", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const recordsFolder = createRepoPath("hone-records");
@@ -691,15 +729,12 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
       projectCommand: PROJECT_COMMAND,
     });
 
-    expect({ recorded, engines: vi.mocked(input.stages.engines).mock.calls }).toEqual({
-      recorded: {
-        outcome: "failed",
-        error: {
-          context: "change",
-          failure: { kind: "base-required" },
-        },
-      },
-      engines: [],
+    const askedBase = vi.mocked(input.stages.base).mock.calls;
+    const engineRuns = vi.mocked(input.stages.engines).mock.calls.length;
+    expect({ outcome: recorded.outcome, base: askedBase, engines: engineRuns }).toEqual({
+      outcome: "ok",
+      base: [[{ request: { kind: "none" } }]],
+      engines: 1,
     });
   });
 });
@@ -1072,27 +1107,25 @@ describe("runVersionTwoAuthorise", () => {
   });
 });
 
-const CAST_ON_MOVED_BASKET = {
-  ruleSet: TOOL_RULE_SET,
-  address: CAST_ADDRESS,
-  file: MOVED_BASKET,
-};
-
 const createCountedDebt = (request: { readonly findings: number }): PlacedRecord => ({
   ...DEBT_ON_BASKET,
   record: { ...DEBT_ON_BASKET.record, findings: request.findings },
 });
 
-const SPLIT_LANDINGS: readonly { readonly landing: number; readonly effect: DecidedDebtEffect }[] =
-  [
-    { landing: 1, effect: { effect: "recorded", findings: 1 } },
-    { landing: 0, effect: { effect: "touched", of: "finding" } },
-  ];
+const SPLIT_SITE_RECORDED = {
+  ruleSet: TOOL_RULE_SET,
+  address: CAST_ADDRESS,
+  file: MOVED_BASKET,
+  effect: "recorded",
+  findings: 1,
+};
+
+const SPLIT_LANDINGS: readonly { readonly landing: number }[] = [{ landing: 1 }, { landing: 0 }];
 
 describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
   it.each(SPLIT_LANDINGS)(
-    "judges the new file's site against a landing total of $landing across the changed files",
-    async ({ landing, effect }) => {
+    "records the new file's site whatever the landing total of $landing across the changed files",
+    async ({ landing }) => {
       const repoRoot = createAbsoluteRoot(REPO_ROOT);
       assert(repoRoot.outcome === "ok");
       const recordsFolder = createRepoPath("hone-records");
@@ -1144,7 +1177,7 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
       expect(recorded).toMatchObject({
         outcome: "ok",
         value: {
-          outcomes: [{ ...CAST_ON_MOVED_BASKET, ...effect }],
+          outcomes: [SPLIT_SITE_RECORDED],
         },
       });
     },

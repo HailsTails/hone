@@ -93,11 +93,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/assessment.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/clause-settings/default-clause-settings.test.ts",
       "findings": 1
     },
@@ -370,11 +365,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../../domain/settings/test-files.ts";
 import {
   fileRoleOf,
+  mapFileToCheckScopes,
   mapFileToFolderScope,
   mapTestFileToKind,
   testFileEligibility,
@@ -196,5 +197,21 @@ describe("TypeScript source eligibility", () => {
     const sourceEligibility = typeScriptSourceEligibility({ file });
 
     expect(sourceEligibility).toBe(eligibility);
+  });
+});
+
+describe("mapFileToCheckScopes", () => {
+  it.each([
+    { file: "src/route.ts", scopes: ["production"] },
+    { file: "src/route.test.ts", scopes: ["tests", "unit-tests"] },
+    { file: "src/route.integration.test.ts", scopes: ["tests"] },
+    { file: "src/route.test.mts", scopes: [] },
+    { file: "dist/route.ts", scopes: [] },
+    { file: "src/route.d.ts", scopes: [] },
+    { file: "src/route.js", scopes: [] },
+  ])("places $file in $scopes", ({ file, scopes }) => {
+    const placed = mapFileToCheckScopes({ file, testFiles: DEFAULT_TEST_FILES });
+
+    expect(placed).toStrictEqual(scopes);
   });
 });

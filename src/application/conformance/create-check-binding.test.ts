@@ -5,7 +5,7 @@ import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import { createCheckBinding } from "./create-check-binding.ts";
 
 describe("createCheckBinding", () => {
-  it("binds a team check with default settings and its default edition", () => {
+  it("binds a team check with default settings, its scope and its default edition", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -22,6 +22,7 @@ describe("createCheckBinding", () => {
         settings: { threshold: 3 },
         forms: { flagged: "scratch-file#scratch-files" },
         conventions: ["layers"],
+        scope: "tests",
         declarations: {
           threshold: { default: 5 },
           label: { default: "draft" },
@@ -45,6 +46,7 @@ describe("createCheckBinding", () => {
       settings: { threshold: 3 },
       forms: { flagged: "scratch-file#scratch-files" },
       conventions: ["layers"],
+      scope: "tests",
       checkSettings: { threshold: 5, label: "draft" },
       edition: "1",
     });
