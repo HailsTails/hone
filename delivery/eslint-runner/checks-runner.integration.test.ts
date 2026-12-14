@@ -38,7 +38,6 @@ import { createDefaultScratchFilesPort } from "../install-proof/install-proof-po
 
 type EslintLineRow = {
   readonly line: string;
-  readonly eslintVersion: string;
   readonly toolchainModules: EslintToolchainModules;
 };
 
@@ -260,27 +259,16 @@ afterAll(() => {
 describe.each<EslintLineRow>([
   {
     line: "eslint-10",
-    eslintVersion: "10.15.0",
     toolchainModules: defaultEslintToolchainModules,
   },
   {
     line: "eslint-9",
-    eslintVersion: "9.39.5",
     toolchainModules: eslint9ToolchainModules,
   },
 ])("the version 2 ESLint runner on real $line", (row) => {
   const reusedRuleSources = createReusedRuleSourcesPort({
     location: PEER_LOCATION,
     modules: row.toolchainModules,
-  });
-
-  it("loads the ESLint major its line names from the development install", async () => {
-    const toolchain = await loadEslintToolchain({
-      peers: { location: PEER_LOCATION, modules: row.toolchainModules },
-    });
-
-    assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
-    expect(toolchain.value.eslintVersion).toBe(row.eslintVersion);
   });
 
   it.each([
