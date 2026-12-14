@@ -1,5 +1,10 @@
+import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import type { Result } from "../../../../../domain/result.ts";
+import {
+  createToolFailure,
+  type RunnerFailure,
+} from "../../../../../domain/runner/runner-failure.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 
 export const OXLINT_PROJECTION = "hone.oxlint.json";
@@ -11,10 +16,23 @@ const CONFIG_FILENAMES = [
   "oxlint.config.mts",
 ];
 
-export const createScopeFilePath = (directory: RepoPath | undefined, name: string): RepoPath => {
+export const createScopeFilePath = (
+  directory: RepoPath | undefined,
+  name: string,
+): Result<RepoPath, RunnerFailure> => {
   const file = directory === undefined ? name : `${directory}/${name}`;
-  if (!isRepoPath(file)) throw new Error(`Invalid Oxlint scope file path ${file}`);
-  return file;
+  const parsed = repoPathSchema.safeParse(file);
+  return parsed.success
+    ? { outcome: "ok", value: parsed.data }
+    : createToolFailure({ detail: `Invalid Oxlint scope file path ${file}` });
+};
+
+const createScopeDirectory = (folder: string): Result<RepoPath | undefined, RunnerFailure> => {
+  if (folder === "") return { outcome: "ok", value: undefined };
+  const parsed = repoPathSchema.safeParse(folder);
+  return parsed.success
+    ? { outcome: "ok", value: parsed.data }
+    : createToolFailure({ detail: `Invalid Oxlint scope folder ${folder}` });
 };
 
 export type ProjectionScope = {
@@ -24,10 +42,30 @@ export type ProjectionScope = {
   readonly files: readonly RepoPath[];
 };
 
+const createProjectionScope = (request: {
+  readonly folder: string;
+  readonly configs: readonly RepoPath[];
+  readonly files: readonly RepoPath[];
+}): Result<ProjectionScope, RunnerFailure> => {
+  const [config, duplicate] = request.configs;
+  if (duplicate !== undefined)
+    return createToolFailure({
+      detail: `More than one Oxlint config governs ${request.folder || "."}`,
+    });
+  const directory = createScopeDirectory(request.folder);
+  if (directory.outcome === "failed") return directory;
+  const file = createScopeFilePath(directory.value, OXLINT_PROJECTION);
+  if (file.outcome === "failed") return file;
+  return {
+    outcome: "ok",
+    value: { directory: directory.value, config, file: file.value, files: request.files },
+  };
+};
+
 export const createProjectionScopes = (request: {
   readonly trackedPaths: readonly RepoPath[];
   readonly files: readonly RepoPath[];
-}): readonly ProjectionScope[] => {
+}): Result<readonly ProjectionScope[], RunnerFailure> => {
   const configs = request.trackedPaths.filter((file) =>
     CONFIG_FILENAMES.includes(file.slice(file.lastIndexOf("/") + 1)),
   );
@@ -45,17 +83,16 @@ export const createProjectionScopes = (request: {
       : [],
   );
   const scopes = new Set([...folders, ...filesByFolder.keys(), ...projectedFolders]);
-  return [...scopes].toSorted().map((folder) => {
-    const [config, duplicate] = configsByFolder.get(folder) ?? [];
-    if (duplicate !== undefined)
-      throw new Error(`More than one Oxlint config governs ${folder || "."}`);
-    const directory = folder === "" ? undefined : repoPathSchema.parse(folder);
-    return {
-      directory,
-      config,
-      file: createScopeFilePath(directory, OXLINT_PROJECTION),
-      files: filesByFolder.get(folder) ?? [],
-    };
+  return gatheredOutcomes({
+    outcomes: [...scopes].toSorted().map((folder) =>
+      listedOutcome({
+        outcome: createProjectionScope({
+          folder,
+          configs: configsByFolder.get(folder) ?? [],
+          files: filesByFolder.get(folder) ?? [],
+        }),
+      }),
+    ),
   });
 };
 

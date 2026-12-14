@@ -60,6 +60,8 @@ const SUPPRESSIONS_READ: FileReadResult = {
   value: '{"src/value.ts":{"max-params":{"count":1}}}',
 };
 
+const WIDE_OVERRIDE = { files: ["src/wide.ts"], rules: ["max-params"] };
+
 describe("observeProjection", () => {
   it("refuses a stale package projection even when the package has no checked files", () => {
     const repoRoot = createAbsoluteRoot("/repo");
@@ -109,22 +111,21 @@ describe("observeProjection", () => {
         "packages/app/hone.oxlint.json",
         "packages/app/src/value.ts",
         "packages/app/.oxlintrc.json",
+        "packages/app",
       ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [projection, file, config] = paths.value;
+    const [projection, file, config, directory] = paths.value;
     const binding = bindCheck({ ...PARAMETER_COUNT_CHECK, edition: firstEdition.value });
     const contents: Record<string, FileReadResult> = {
       [PATH.join({ segments: [packageRepoRoot.value, projection] })]: PROJECTION_READ,
       [PATH.join({ segments: [packageRepoRoot.value, file] })]: SOURCE_READ,
     };
-    const directory = createRepoPath("packages/app");
-    assert(directory.outcome === "ok");
 
     const observation = observeProjection({
       scope: {
-        directory: directory.value,
+        directory,
         file: projection,
         config,
         files: [file],
@@ -141,10 +142,7 @@ describe("observeProjection", () => {
       disableConfiguration: "/install/disable-inspection.json",
       configured: vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
         outcome: "ok",
-        value: {
-          state: "not-included",
-          overriding: { files: ["src/wide.ts"], rules: ["max-params"] },
-        },
+        value: { state: "not-included", overriding: WIDE_OVERRIDE },
       }),
     });
 
@@ -158,7 +156,7 @@ describe("observeProjection", () => {
         nativeExceptions: [],
         overriding: {
           config: "packages/app/.oxlintrc.json",
-          override: { files: ["src/wide.ts"], rules: ["max-params"] },
+          override: WIDE_OVERRIDE,
         },
       },
     });

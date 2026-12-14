@@ -39,7 +39,9 @@ export const createProjectionPlan = (
   });
   if (rules.outcome === "failed") return rules;
   try {
-    const scopes = createProjectionScopes(request).map((scope): PlannedProjection => {
+    const projectionScopes = createProjectionScopes(request);
+    if (projectionScopes.outcome === "failed") return projectionScopes;
+    const scopes = projectionScopes.value.map((scope): PlannedProjection => {
       if (scope.config === undefined) return { ...scope, config: undefined };
       const { file } = createOxlintProjection({
         path,

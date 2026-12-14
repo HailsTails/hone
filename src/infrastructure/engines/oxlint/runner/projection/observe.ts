@@ -251,7 +251,9 @@ const observeIncluded = (
       },
     };
   }
-  const location = createScopeFilePath(scope.directory, OXLINT_SUPPRESSIONS);
+  const suppressionsFile = createScopeFilePath(scope.directory, OXLINT_SUPPRESSIONS);
+  if (suppressionsFile.outcome === "failed") return suppressionsFile;
+  const location = suppressionsFile.value;
   const suppressions = readSuppressions({ ...request, location, linted: observed.value.linted });
   if (suppressions.outcome === "failed") return suppressions;
   return mapScopeObservations({
