@@ -37,6 +37,12 @@
       "fileName": "src/order.test.ts",
       "source": "const setup = () => stub.mockReturnValue('order');\nbeforeEach(setup);",
       "expectedLines": []
+    },
+    {
+      "name": "answer set in a hook-shaped call in a production module",
+      "fileName": "src/order.ts",
+      "source": "beforeEach(() => stub.mockReturnValue('order'));",
+      "expectedLines": []
     }
   ]
 }

@@ -147,28 +147,6 @@ const CD_14_PIECE = pieceFile({
   ],
 });
 
-const CD_14_ON_TWO_MECHANISMS = disciplineFile({
-  id: "CD-14",
-  clauses: [
-    mechanical({ id: "class-syntax", mechanisms: [AUDIT, ESLINT], keyword: "class" }),
-    mechanical({ id: "abstract-syntax", mechanisms: [AUDIT, ESLINT], keyword: "class" }),
-  ],
-});
-
-const CD_14_ESLINT_PIECE = pieceFile({
-  discipline: "CD-14",
-  mechanism: ESLINT,
-  clauses: [
-    pieceClause({
-      pieceRoot: "/install/src/infrastructure/engines/eslint/CD-14",
-      clause: "abstract-syntax",
-      settings: { rule: "no-abstract" },
-      clauseSettings: NO_DECLARATIONS,
-      editions: ONE_EDITION,
-    }),
-  ],
-});
-
 const CD_14_WITHOUT_CLASS_SYNTAX_PIECE = pieceFile({
   discipline: "CD-14",
   mechanism: AUDIT,
@@ -177,23 +155,6 @@ const CD_14_WITHOUT_CLASS_SYNTAX_PIECE = pieceFile({
       pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
       clause: "abstract-syntax",
       module: "abstract-syntax.ts",
-    }),
-  ],
-});
-
-const TEAM_CD_14 = disciplineFile({
-  id: "CD-14",
-  clauses: [mechanical({ id: "class-syntax", mechanisms: [AUDIT], keyword: "enum" })],
-});
-
-const TEAM_CD_14_PIECE = pieceFile({
-  discipline: "CD-14",
-  mechanism: AUDIT,
-  clauses: [
-    moduleClause({
-      pieceRoot: "/repo/team-rules/mechanisms/audit/CD-14",
-      clause: "class-syntax",
-      module: "team-class-syntax.ts",
     }),
   ],
 });

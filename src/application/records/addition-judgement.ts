@@ -8,6 +8,7 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordAddition } from "../../domain/records/hone-records/records-edit.ts";
 import { mapRefusedToRefusalsAt } from "../../domain/records/hone-records/refusals-at-place.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
@@ -15,6 +16,7 @@ import type { RecordsReader } from "../ports/records/records-reader.ts";
 import { createAuthorisedAddition } from "./authorised-addition.ts";
 
 export type AdditionJudgingPorts = {
+  readonly recordsFolder: RepoPath;
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition">;
 };
@@ -72,7 +74,10 @@ const mapRefusalsToJudgement = (request: {
 export const createAdditionJudgement = (
   request: AdditionJudgingPorts & HeldRecords & { readonly request: AuthoriseRequest },
 ): Result<AdditionJudgement, RecordsEditFailure> => {
-  const addition = createAuthorisedAddition({ request: request.request });
+  const addition = createAuthorisedAddition({
+    request: request.request,
+    recordsFolder: request.recordsFolder,
+  });
   if (addition.outcome === "failed") {
     return { outcome: "ok", value: { judged: "refused", refusals: [addition.error] } };
   }

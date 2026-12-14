@@ -48,6 +48,7 @@ describe("pieceFilesOf", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const files = pieceFilesOf({
       trackedPaths: [
         "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
@@ -196,6 +197,7 @@ describe("pieceImportRefusals allows", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({
       piece: walkerPiece,
       source: 'import { helper } from "./nested/helper.ts";\n',
@@ -208,6 +210,7 @@ describe("pieceImportRefusals allows", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({
       piece: walkerPiece,
       source: 'import type { WalkerPiece } from "../runner/walker-piece.ts";\n',
@@ -220,6 +223,7 @@ describe("pieceImportRefusals allows", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({
       piece: walkerPiece,
       source: 'import type { Result } from "../../../../../src/domain/values/result.ts";\n',
@@ -232,6 +236,7 @@ describe("pieceImportRefusals allows", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({
       piece: walkerPiece,
       source:
@@ -245,6 +250,7 @@ describe("pieceImportRefusals allows", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({
       piece: walkerPiece,
       source: 'import type { Node } from "typescript";\n',
@@ -259,6 +265,7 @@ describe("pieceImportRefusals refuses", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({
       piece: walkerPiece,
       source: 'import { rule } from "../../eslint/CD-14/cd14.ts";\n',
@@ -273,6 +280,7 @@ describe("pieceImportRefusals refuses", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({
       piece: walkerPiece,
       source: 'import { check } from "../CD-15/no-for-of.ts";\n',
@@ -287,6 +295,7 @@ describe("pieceImportRefusals refuses", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({
       piece: walkerPiece,
       source: 'import { lintSourceCases } from "../../eslint/runner/eslint-instance.ts";\n',
@@ -301,6 +310,7 @@ describe("pieceImportRefusals refuses", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({
       piece: walkerPiece,
       source: 'export const load = () => import("./nested/helper.ts");\n',
@@ -313,6 +323,7 @@ describe("pieceImportRefusals refuses", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({ piece: walkerPiece, source: 'import ts from "typescript";\n' });
 
     expect(refusals).toEqual([{ specifier: "typescript", reason: "value-import-of-package" }]);
@@ -341,6 +352,7 @@ describe("pieceImportRefusals refuses", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
+
     const refusals = refusalsOf({
       piece: walkerPiece,
       source: 'import type { Program } from "acorn";\n',

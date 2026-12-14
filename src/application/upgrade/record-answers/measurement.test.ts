@@ -245,7 +245,8 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured when no base revision is given and a file carve-out exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_NOT_GIVEN,
       exceptionBaseline: MEASURED_BASELINE,
@@ -258,7 +259,8 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured with git's message when git cannot measure the change set and a file carve-out exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_GIT_FAILED,
       exceptionBaseline: MEASURED_BASELINE,
@@ -276,7 +278,8 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured for a reason-only file carve-out", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { reasonOnlyCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { reasonOnlyCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_NOT_GIVEN,
       exceptionBaseline: MEASURED_BASELINE,
@@ -290,6 +293,7 @@ describe("unmeasuredOf", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const fixtures = createRecordFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_NOT_GIVEN,
       exceptionBaseline: MEASURED_BASELINE,
@@ -306,7 +310,8 @@ describe("unmeasuredOf", () => {
   it("lists nothing when the change set is measured and a file carve-out exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: MEASURED_NOTHING_TOUCHED,
       exceptionBaseline: MEASURED_BASELINE,
@@ -319,7 +324,8 @@ describe("unmeasuredOf", () => {
   it("lists no forfeiture-unmeasured when forfeiture is assessed elsewhere", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: { measured: "elsewhere" },
       exceptionBaseline: MEASURED_BASELINE,
@@ -333,6 +339,7 @@ describe("unmeasuredOf", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const { importedLocation } = createRecordFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: MEASURED_NOTHING_TOUCHED,
       exceptionBaseline: UNMEASURED_GIT_FAILED,
@@ -351,6 +358,7 @@ describe("unmeasuredOf", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const { legacyChainLocation } = createRecordFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: MEASURED_NOTHING_TOUCHED,
       exceptionBaseline: UNMEASURED_NOT_GIVEN,
@@ -364,6 +372,7 @@ describe("unmeasuredOf", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const fixtures = createRecordFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: MEASURED_NOTHING_TOUCHED,
       exceptionBaseline: MEASURED_BASELINE,
@@ -377,6 +386,7 @@ describe("unmeasuredOf", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const fixtures = createRecordFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_NOT_GIVEN,
       exceptionBaseline: UNMEASURED_NOT_GIVEN,
@@ -394,6 +404,7 @@ describe("unmeasuredOf", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const fixtures = createRecordFixtures({ classSyntax: classSyntax.value });
+
     const unmeasured = unmeasuredOf({
       touched: { measured: "elsewhere" },
       exceptionBaseline: UNMEASURED_GIT_FAILED,
@@ -432,6 +443,7 @@ describe("partialAssessmentsOf", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const fixtures = createRecordFixtures({ classSyntax: classSyntax.value });
+
     const assessments = partialAssessmentsOf({
       assessment: { forfeiture: "elsewhere" },
       records: [
@@ -451,6 +463,7 @@ describe("partialAssessmentsOf", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const { authorisedLocation } = createRecordFixtures({ classSyntax: classSyntax.value });
+
     const assessments = partialAssessmentsOf({
       assessment: { forfeiture: "elsewhere" },
       records: [authorisedLocation],
@@ -464,7 +477,8 @@ describe("partialAssessmentsOf", () => {
   it("reports no assessment when forfeiture is assessed in this run", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+
     const assessments = partialAssessmentsOf({
       assessment: { forfeiture: "this-run" },
       records: [fileCarveOut],

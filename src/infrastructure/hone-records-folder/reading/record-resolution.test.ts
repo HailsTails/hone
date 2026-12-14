@@ -12,7 +12,6 @@ import type {
 import type {
   HeldAs,
   OutsideParty,
-  RecordsAtBase,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
@@ -22,6 +21,7 @@ import { createClauseAddress } from "../../../domain/rule-set/create-clause-addr
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
+import type { CarriedBase } from "./carried-standing.ts";
 import { owedBy, createRecord } from "./record-resolution.ts";
 
 const THE_TYPE_CHECKER_PROVES_IT: Principle = {
@@ -230,7 +230,7 @@ const WHY_CHAIN = {
   owner: "owner decision on example/payments#12",
 };
 
-const UNMEASURED: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
+const UNMEASURED: CarriedBase = { measured: "no" };
 
 const RECORDS_FOLDER = "hone-records";
 
@@ -1680,13 +1680,8 @@ describe("createRecord, carried records", () => {
       namedBans: [],
       base: {
         measured: "yes",
+        entriesByFile: new Map([[authorisedFile, [CARRIED_AUTHORISED_LOCATION]]]),
         unmapped: [],
-        documents: [
-          {
-            file: authorisedFile,
-            document: { version: 2, records: [CARRIED_AUTHORISED_LOCATION] },
-          },
-        ],
       },
       file: authorisedFile,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
@@ -1737,13 +1732,8 @@ describe("createRecord, carried records", () => {
       namedBans: [],
       base: {
         measured: "yes",
+        entriesByFile: new Map([[authorisedFile, [CARRIED_AUTHORISED_LOCATION]]]),
         unmapped: [],
-        documents: [
-          {
-            file: authorisedFile,
-            document: { version: 2, records: [CARRIED_AUTHORISED_LOCATION] },
-          },
-        ],
       },
       file: authorisedFile,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
@@ -1774,7 +1764,7 @@ describe("createRecord, carried records", () => {
       cases: [],
       recordsFolder,
       namedBans: [],
-      base: { measured: "yes", documents: [], unmapped: [CARRIED_ENTRY] },
+      base: { measured: "yes", entriesByFile: new Map(), unmapped: [CARRIED_ENTRY] },
       file: authorisedFile,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: CARRIED_AUTHORISED_LOCATION,
@@ -1825,7 +1815,7 @@ describe("createRecord, carried records", () => {
       cases: [],
       recordsFolder,
       namedBans: [],
-      base: { measured: "yes", documents: [], unmapped: [entry] },
+      base: { measured: "yes", entriesByFile: new Map(), unmapped: [entry] },
       file: debtFile,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: {
@@ -1871,9 +1861,9 @@ describe("createRecord, carried records", () => {
       file: "src/orders/charge-order.test.ts",
       carried: entry,
     };
-    const base: RecordsAtBase = {
+    const base: CarriedBase = {
       measured: "yes",
-      documents: [{ file: debtFile, document: { version: 2, records: [carriedDebt] } }],
+      entriesByFile: new Map([[debtFile, [carriedDebt]]]),
       unmapped: [],
     };
 
