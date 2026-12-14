@@ -1,11 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { runCheckConformance } from "../application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../application/ports/engine/engine-port.ts";
 import type { CheckAddressText } from "../domain/language-layer/check-address-text.ts";
+import { mapCatalogueToEngineChecks } from "../domain/language-layer/engine-checks.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
+import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { namedChecksRunnerModuleSchema } from "../infrastructure/engines/protocol/checks/checks-runner-module-schema.ts";
 import { namedCheckConformance } from "../infrastructure/engines/protocol/conformance.ts";
 import { toolchainBoundNamedChecksRunner } from "../infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
@@ -15,7 +17,10 @@ import {
   loadParsePort,
   typeScriptPeersNamed,
 } from "../infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
-import { createDefaultEntryKindPort } from "../infrastructure/node/file-system/file-system-port.ts";
+import {
+  createDefaultDirectoryPort,
+  createDefaultEntryKindPort,
+} from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
@@ -87,6 +92,29 @@ describe("the typescript-floor line", () => {
     const loaded = await loadParsePort({ peers: FLOOR_PEERS });
 
     expect(loaded).toMatchObject({ outcome: "ok", value: { syntaxApi: { version: "4.8.4" } } });
+  });
+});
+
+describe("the walker checks the conformance suite runs", () => {
+  it("are exactly the bound catalogue's walker checks, so adding or removing one fails until this list follows", () => {
+    const catalogue = readBoundCatalogue({
+      ruleSet: "hone",
+      inheritedRecordKinds: [],
+      installRoot: INSTALL_ROOT,
+      ruleSetRoot: INSTALL_ROOT,
+      fileText: createDefaultFileTextPort({}),
+      path: createDefaultPathPort({}),
+      directory: createDefaultDirectoryPort({}),
+    });
+    assert(catalogue.outcome === "ok");
+    assert(catalogue.value.held === "catalogue");
+
+    const walkerChecks = mapCatalogueToEngineChecks({
+      checks: catalogue.value.catalogue.checks,
+      engine: "walker",
+    });
+
+    expect(walkerChecks).toEqual(WALKER_CHECKS);
   });
 });
 
