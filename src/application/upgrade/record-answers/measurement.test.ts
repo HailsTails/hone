@@ -245,7 +245,7 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured when no base revision is given and a file carve-out exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
 
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_NOT_GIVEN,
@@ -259,7 +259,7 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured with git's message when git cannot measure the change set and a file carve-out exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
 
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_GIT_FAILED,
@@ -278,7 +278,7 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured for a reason-only file carve-out", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { reasonOnlyCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { reasonOnlyCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
 
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_NOT_GIVEN,
@@ -310,7 +310,7 @@ describe("unmeasuredOf", () => {
   it("lists nothing when the change set is measured and a file carve-out exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
 
     const unmeasured = unmeasuredOf({
       touched: MEASURED_NOTHING_TOUCHED,
@@ -324,7 +324,7 @@ describe("unmeasuredOf", () => {
   it("lists no forfeiture-unmeasured when forfeiture is assessed elsewhere", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
 
     const unmeasured = unmeasuredOf({
       touched: { measured: "elsewhere" },
@@ -477,7 +477,7 @@ describe("partialAssessmentsOf", () => {
   it("reports no assessment when forfeiture is assessed in this run", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
 
     const assessments = partialAssessmentsOf({
       assessment: { forfeiture: "this-run" },
