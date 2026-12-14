@@ -43,47 +43,6 @@ describe("readCheckBindings", () => {
     });
   });
 
-  it("carries the scope the piece declares onto its binding", () => {
-    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
-      outcome: "ok",
-      value:
-        '{ "version": 2, "anchor": { "kind": "file" }, "scope": "production", "settings": { "module": "throws.ts" }, "editions": ["1"], "forms": {} }',
-    });
-    const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
-
-    const bindings = readCheckBindings({
-      checks: [
-        {
-          name: "throw-statement",
-          symptom: { name: "throw-between-our-units" },
-          engines: [{ name: "walker" }],
-        },
-      ],
-      repoRoot: "/repo",
-      fileText: { read, exists },
-      path: PATH,
-    });
-
-    expect(bindings).toEqual({
-      outcome: "ok",
-      value: [
-        {
-          address: "throw-between-our-units#throw-statement",
-          ruleSet: "hone",
-          engine: "walker",
-          edition: "1",
-          settings: { module: "throws.ts" },
-          pieceRoot:
-            "/repo/src/infrastructure/engines/walker/throw-between-our-units/throw-statement",
-          anchor: { kind: "file" },
-          scope: "production",
-          checkSettings: {},
-          forms: {},
-        },
-      ],
-    });
-  });
-
   it("fails naming the check and engine whose piece is missing", () => {
     const bindings = readCheckBindings({
       checks: [

@@ -15,11 +15,6 @@
       "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "src/infrastructure/content-files/branded-schema.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/hone-config-file/listed-address.test.ts",
-      "findings": 1
     }
   ]
 }
