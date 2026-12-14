@@ -1,5 +1,5 @@
 import { isCatalogueName } from "../../language-layer/catalogue-name.ts";
-import { createRepoPathBeneath } from "../../repository/repo-path-beneath.ts";
+import { repoPathBeneath } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { isRepoPath } from "../../repository/repo-path.ts";
 import type { Result } from "../../result.ts";
@@ -110,7 +110,7 @@ const createRuleSetFolder = (request: {
   readonly ruleSet: RuleSetIdentity;
 }): RepoPath =>
   createRuleSetFacts({ ruleSet: request.ruleSet }).recordsSegments.reduce<RepoPath>(
-    (parent, segment) => createRepoPathBeneath({ parent, segment }),
+    (parent, segment) => repoPathBeneath({ parent, segment }),
     request.recordsFolder,
   );
 
@@ -120,7 +120,7 @@ export const createNamedRecordsFile = (request: {
   readonly kind: NamedFolderKind;
   readonly name: string;
 }): Result<RepoPath, NotARecordsName> => {
-  const folder = createRepoPathBeneath({
+  const folder = repoPathBeneath({
     parent: createRuleSetFolder(request),
     segment: request.kind,
   });
