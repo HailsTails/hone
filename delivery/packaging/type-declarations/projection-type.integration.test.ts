@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../src/domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
+import type { RepoPath } from "../../../src/domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
 import {
   createChecksModuleText,
@@ -58,14 +59,13 @@ const CHECKS_FILE = createChecksModuleText({
   checks: CHECKS,
 });
 
-const ROOT_PROJECTION = createChecksProjectionText({
-  kind: "mjs",
-  checksImport: "./hone.eslint.checks.mjs",
-  checks: CHECKS,
-  answered: [
-    { ruleSet: TOOL_RULE_SET, symptom: "S-1", check: "C-1", file: repoPathOf("src/old.ts") },
-  ],
-});
+const createRootProjection = (paths: { readonly file: RepoPath }): string =>
+  createChecksProjectionText({
+    kind: "mjs",
+    checksImport: "./hone.eslint.checks.mjs",
+    checks: CHECKS,
+    answered: [{ ruleSet: TOOL_RULE_SET, symptom: "S-1", check: "C-1", file: paths.file }],
+  });
 
 const PACKAGE_PROJECTION = createChecksProjectionText({
   kind: "mjs",
@@ -158,6 +158,8 @@ describe.each(ESLINT_LINES)(
         assert(boundary.outcome === "ok", "the ESLint line has a boundary");
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
+        const old = createRepoPath("src/old.ts");
+        assert(old.outcome === "ok");
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -168,7 +170,7 @@ describe.each(ESLINT_LINES)(
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
             { path: "eslint.config.ts", text: ROOT_CONFIG },
-            { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
+            { path: "hone.eslint.mjs", text: createRootProjection({ file: old.value }) },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
             { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
             { path: "hone.eslint.d.mts", text: boundary.value.declarationText },
@@ -193,6 +195,8 @@ describe.each(ESLINT_LINES)(
         assert(boundary.outcome === "ok", "the ESLint line has a boundary");
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
+        const old = createRepoPath("src/old.ts");
+        assert(old.outcome === "ok");
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -203,7 +207,7 @@ describe.each(ESLINT_LINES)(
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
             { path: "packages/a/eslint.config.ts", text: PACKAGE_CONFIG },
-            { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
+            { path: "hone.eslint.mjs", text: createRootProjection({ file: old.value }) },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
             { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
             { path: "hone.eslint.d.mts", text: boundary.value.declarationText },
@@ -228,6 +232,8 @@ describe.each(ESLINT_LINES)(
         assert(boundary.outcome === "ok", "the ESLint line has a boundary");
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
+        const old = createRepoPath("src/old.ts");
+        assert(old.outcome === "ok");
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -238,7 +244,7 @@ describe.each(ESLINT_LINES)(
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
             { path: "eslint.config.mjs", text: ROOT_CONFIG },
-            { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
+            { path: "hone.eslint.mjs", text: createRootProjection({ file: old.value }) },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
             { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
             { path: "hone.eslint.d.mts", text: boundary.value.declarationText },
@@ -263,6 +269,8 @@ describe.each(ESLINT_LINES)(
         assert(boundary.outcome === "ok", "the ESLint line has a boundary");
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
+        const old = createRepoPath("src/old.ts");
+        assert(old.outcome === "ok");
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -273,7 +281,7 @@ describe.each(ESLINT_LINES)(
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
             { path: "packages/a/eslint.config.mjs", text: PACKAGE_CONFIG },
-            { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
+            { path: "hone.eslint.mjs", text: createRootProjection({ file: old.value }) },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
             { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
             { path: "hone.eslint.d.mts", text: boundary.value.declarationText },
@@ -298,6 +306,8 @@ describe.each(ESLINT_LINES)(
         assert(boundary.outcome === "ok", "the ESLint line has a boundary");
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
+        const old = createRepoPath("src/old.ts");
+        assert(old.outcome === "ok");
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -308,7 +318,7 @@ describe.each(ESLINT_LINES)(
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
             { path: "misuse.ts", text: MISUSE },
-            { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
+            { path: "hone.eslint.mjs", text: createRootProjection({ file: old.value }) },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
             { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
             { path: "hone.eslint.d.mts", text: boundary.value.declarationText },
@@ -346,6 +356,8 @@ describe.each(ESLINT_LINES)(
       it("leaves a .ts config importing a projection with no type to import when no declaration is beside it", async () => {
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
+        const old = createRepoPath("src/old.ts");
+        assert(old.outcome === "ok");
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -356,7 +368,7 @@ describe.each(ESLINT_LINES)(
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
             { path: "eslint.config.ts", text: ROOT_CONFIG },
-            { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
+            { path: "hone.eslint.mjs", text: createRootProjection({ file: old.value }) },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
             { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
           ],
@@ -386,6 +398,8 @@ describe.each(ESLINT_LINES)(
       it("leaves a checked .mjs config importing a projection typed as the union of the shapes its blocks have when no declaration is beside it", async () => {
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
+        const old = createRepoPath("src/old.ts");
+        assert(old.outcome === "ok");
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -396,7 +410,7 @@ describe.each(ESLINT_LINES)(
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
             { path: "eslint.config.mjs", text: ROOT_CONFIG },
-            { path: "hone.eslint.mjs", text: ROOT_PROJECTION },
+            { path: "hone.eslint.mjs", text: createRootProjection({ file: old.value }) },
             { path: "packages/a/hone.eslint.mjs", text: PACKAGE_PROJECTION },
             { path: "hone.eslint.checks.mjs", text: CHECKS_FILE },
           ],
@@ -499,14 +513,13 @@ const TS_CHECKS_FILE = createChecksModuleText({
   checks: CHECKS,
 });
 
-const TS_ROOT_PROJECTION = createChecksProjectionText({
-  kind: "ts",
-  checksImport: "./hone.eslint.checks.js",
-  checks: CHECKS,
-  answered: [
-    { ruleSet: TOOL_RULE_SET, symptom: "S-1", check: "C-1", file: repoPathOf("src/old.ts") },
-  ],
-});
+const createTsRootProjection = (paths: { readonly file: RepoPath }): string =>
+  createChecksProjectionText({
+    kind: "ts",
+    checksImport: "./hone.eslint.checks.js",
+    checks: CHECKS,
+    answered: [{ ruleSet: TOOL_RULE_SET, symptom: "S-1", check: "C-1", file: paths.file }],
+  });
 
 describe.each(ESLINT_LINES)(
   "a typed ESLint config importing a ts kind projection as ./hone.eslint.js, compiled in memory against the consumer's own node_modules/eslint on $folder, under strict with skipLibCheck off",
@@ -515,6 +528,8 @@ describe.each(ESLINT_LINES)(
       it("compiles eslint.config.ts", async () => {
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
+        const old = createRepoPath("src/old.ts");
+        assert(old.outcome === "ok");
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -524,7 +539,7 @@ describe.each(ESLINT_LINES)(
           form: "typescript",
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
-            { path: "hone.eslint.ts", text: TS_ROOT_PROJECTION },
+            { path: "hone.eslint.ts", text: createTsRootProjection({ file: old.value }) },
             { path: "hone.eslint.checks.ts", text: TS_CHECKS_FILE },
             { path: "hone.eslint.checks.ts", text: TS_CHECKS_FILE },
             { path: "eslint.config.ts", text: TS_ROOT_CONFIG },
@@ -554,6 +569,8 @@ describe("a ts kind projection imported as ./hone.eslint.js on the TypeScript fl
       installForm: "source",
       packageName: "typescript-floor",
     });
+    const old = createRepoPath("src/old.ts");
+    assert(old.outcome === "ok");
 
     const diagnostics = await createConsumerTypesPort({
       load: () => loadParsePort({ peers: floor }),
@@ -567,7 +584,7 @@ describe("a ts kind projection imported as ./hone.eslint.js on the TypeScript fl
           path: "eslint.config.ts",
           text: 'import hone from "./hone.eslint.js";\n\nexport default [...hone];\n',
         },
-        { path: "hone.eslint.ts", text: TS_ROOT_PROJECTION },
+        { path: "hone.eslint.ts", text: createTsRootProjection({ file: old.value }) },
         { path: "hone.eslint.checks.ts", text: TS_CHECKS_FILE },
       ],
       packages: [

@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
-import { repoPathOf } from "../../../src/domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../../src/domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../src/domain/runner/check-binding.ts";
 import { absolutePathSchema } from "../../../src/infrastructure/content-files/absolute-path.ts";
@@ -12,7 +12,6 @@ import type {
 import { type CreateBlockRunner, createFlaggedFormsPort } from "./flagged-forms.ts";
 
 const REPO = absolutePathSchema.parse("/repo");
-const BLOCK = repoPathOf("recipe-example.test.ts");
 
 const BRANCH_BINDING = {
   address: "branch-in-a-test#test-body",
@@ -28,6 +27,8 @@ describe("createFlaggedFormsPort", () => {
   it("names the form of each hit that has a remedy", async () => {
     const tenthEdition = createEdition("10");
     assert(tenthEdition.outcome === "ok");
+    const block = createRepoPath("recipe-example.test.ts");
+    assert(block.outcome === "ok");
     const blockRun = {
       projection: "none",
       slices: [],
@@ -37,14 +38,14 @@ describe("createFlaggedFormsPort", () => {
       hits: [
         {
           check: "branch-in-a-test#test-body",
-          file: BLOCK,
+          file: block.value,
           anchor: { line: 2, column: 1 },
           snippet: "if (a)",
           remedy: { form: "branching-with-if", fix: "Write a test for each case." },
         },
         {
           check: "branch-in-a-test#test-body",
-          file: BLOCK,
+          file: block.value,
           anchor: { line: 3, column: 1 },
           snippet: "a",
         },
