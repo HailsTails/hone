@@ -10,7 +10,7 @@ export type SyntaxVisit = {
   readonly sourceFile: SyntaxTree;
 };
 
-export const syntaxNodeCheck = (request: {
+export const createSyntaxNodeCheck = (request: {
   readonly eligibility?: (request: {
     readonly file: RepoPath;
     readonly testFiles: TestFiles;

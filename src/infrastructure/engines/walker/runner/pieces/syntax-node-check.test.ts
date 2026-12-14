@@ -10,7 +10,7 @@ import { mapVisitToDebuggerSight } from "../../process-global-used-in-place/debu
 import { observeWalkerFile } from "../observe-walker-file.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
 import { typeScriptSourceEligibility } from "./source-scope.ts";
-import { syntaxNodeCheck } from "./syntax-node-check.ts";
+import { createSyntaxNodeCheck } from "./syntax-node-check.ts";
 import { textsDisk } from "./walker-disk.ts";
 import type { WalkerRepository } from "./walker-piece.ts";
 
@@ -32,7 +32,7 @@ const REPOSITORY = {
   testFiles: DEFAULT_TEST_FILES,
 } satisfies Omit<WalkerRepository, "files">;
 
-const PIECE = syntaxNodeCheck({
+const PIECE = createSyntaxNodeCheck({
   eligibility: typeScriptSourceEligibility,
   found: mapVisitToDebuggerSight,
 });
@@ -44,7 +44,7 @@ const loadedParse = await loadParsePort({
   }),
 });
 
-describe("syntaxNodeCheck", () => {
+describe("createSyntaxNodeCheck", () => {
   it("attaches the visited anchor, the check and the sight's snippet to matching nodes in eligible files", () => {
     const sourceFile = createRepoPath("src/example.ts");
     assert(sourceFile.outcome === "ok");
@@ -88,7 +88,7 @@ describe("syntaxNodeCheck", () => {
     const sourceFile = createRepoPath("src/example.ts");
     assert(sourceFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const callOfACallPiece = syntaxNodeCheck({
+    const callOfACallPiece = createSyntaxNodeCheck({
       eligibility: typeScriptSourceEligibility,
       found: mapVisitToCallOfACallSight,
     });
@@ -150,7 +150,7 @@ describe("syntaxNodeCheck", () => {
     const declarationFile = createRepoPath("src/example.d.ts");
     assert(declarationFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const scopedPiece = syntaxNodeCheck({ found: mapVisitToDebuggerSight });
+    const scopedPiece = createSyntaxNodeCheck({ found: mapVisitToDebuggerSight });
     const prepared = scopedPiece.createCheck({
       bindings: [BINDING],
       repository: { ...REPOSITORY, files: [declarationFile.value] },
@@ -163,7 +163,10 @@ describe("syntaxNodeCheck", () => {
       readText: () => ({ outcome: "ok", value: "debugger;" }),
     });
 
-    expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind: "syntax" } });
+    expect(preparedFile).toEqual({
+      outcome: "ok",
+      value: { kind: "syntax", createObservers: expect.any(Function) },
+    });
   });
 
   it("reports a matching node once per check binding", () => {

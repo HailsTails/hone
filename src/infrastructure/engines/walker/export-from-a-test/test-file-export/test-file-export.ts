@@ -1,4 +1,4 @@
-import { type SyntaxVisit, syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
+import { type SyntaxVisit, createSyntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 
 const exportAt = ({ syntaxApi, node, sourceFile }: SyntaxVisit) => {
   if (node.parent !== sourceFile) return undefined;
@@ -16,7 +16,7 @@ const exportAt = ({ syntaxApi, node, sourceFile }: SyntaxVisit) => {
     : undefined;
 };
 
-export const check = syntaxNodeCheck({
+export const check = createSyntaxNodeCheck({
   found: (visit) => {
     const at = exportAt(visit);
     return at === undefined ? undefined : { at, snippet: "export" };
