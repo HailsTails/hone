@@ -8,6 +8,7 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
+import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
@@ -17,6 +18,7 @@ import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.t
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
@@ -238,9 +240,18 @@ const CLASS_PROJECTED = {
 const CHECKS_MODULE_TEXT =
   'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
 
+const ROOT_SLICE = {
+  typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+  testFiles: DEFAULT_TEST_FILES,
+  sliceDirectory: undefined,
+};
+
+const PACKAGE_SLICE = { ...ROOT_SLICE, sliceDirectory: repoPathOf("packages/web") };
+
 const CURRENT_PROJECTION_TEXT = createChecksProjectionText({
   kind: "mjs",
   checksImport: "./hone.eslint.checks.mjs",
+  ...ROOT_SLICE,
   checks: [CLASS_PROJECTED],
   answered: [],
 });
@@ -1206,6 +1217,7 @@ const PACKAGE_DECLARATION = {
 const PACKAGE_PROJECTION_TEXT = createChecksProjectionText({
   kind: "mjs",
   checksImport: "../../hone.eslint.checks.mjs",
+  ...PACKAGE_SLICE,
   checks: [CLASS_PROJECTED],
   answered: [],
 });
@@ -2586,6 +2598,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
           text: createChecksProjectionText({
             kind: "mjs",
             checksImport: "./hone.eslint.checks.mjs",
+            ...ROOT_SLICE,
             checks: [CLASS_PROJECTED],
             answered,
           }),
@@ -2676,6 +2689,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
           text: createChecksProjectionText({
             kind: "mjs",
             checksImport: "./hone.eslint.checks.mjs",
+            ...ROOT_SLICE,
             checks: [CLASS_PROJECTED],
             answered,
           }),
@@ -2687,6 +2701,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
           text: createChecksProjectionText({
             kind: "mjs",
             checksImport: "../../hone.eslint.checks.mjs",
+            ...PACKAGE_SLICE,
             checks: [CLASS_PROJECTED],
             answered: rooted,
           }),

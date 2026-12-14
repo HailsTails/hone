@@ -1,14 +1,9 @@
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
-
-const GENERATED_FOLDER_NAMES: readonly string[] = [
-  "node_modules",
-  "dist",
-  "build",
-  "coverage",
-  ".git",
-];
-const GENERATED_ROOT_FOLDER_NAMES: readonly string[] = ["vendor"];
+import {
+  GENERATED_FOLDER_NAMES,
+  GENERATED_ROOT_FOLDER_NAMES,
+} from "../../../protocol/check-scope/generated-folders.ts";
 
 export const mapFileToFolderScope = (request: {
   readonly file: string;

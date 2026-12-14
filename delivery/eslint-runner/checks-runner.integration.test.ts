@@ -14,6 +14,7 @@ import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
 import type { CheckHit, CheckMeasurement } from "../../src/domain/runner/check-observations.ts";
 import type { AnsweredFile } from "../../src/domain/runner/checks-run-report.ts";
 import type { EslintConfigLookup } from "../../src/domain/settings/eslint-config-lookup.ts";
+import { DEFAULT_TEST_FILES } from "../../src/domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
 import { createChecksRunner } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
@@ -559,6 +560,9 @@ export default [...checks,
         text: createChecksProjectionText({
           kind: "ts",
           checksImport: "./hone.eslint.checks.js",
+          typedFiles: ["hone.eslint.ts", "hone.eslint.checks.ts"],
+          testFiles: DEFAULT_TEST_FILES,
+          sliceDirectory: undefined,
           checks: [CLASS_CHECK_PROJECTED],
           answered: [],
         }),

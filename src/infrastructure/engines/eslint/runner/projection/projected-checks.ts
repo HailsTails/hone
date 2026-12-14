@@ -40,13 +40,17 @@ const projectedRuleOf = (request: {
   readonly settings: z.output<typeof eslintPieceSettingsSchema>;
   readonly edition: CheckBinding["edition"];
   readonly checkOptions: LintCheckBinding["checkOptions"];
-}): ProjectedCheck => ({
-  ruleSet: request.ruleSet,
-  symptom: request.check.symptom.name,
-  check: request.check.name,
-  ruleId: checkRuleIdOf({ check: request.check }),
-  options: readEslintCheckOptions(request),
-});
+  readonly scope: CheckBinding["scope"];
+}): ProjectedCheck => {
+  const projected = {
+    ruleSet: request.ruleSet,
+    symptom: request.check.symptom.name,
+    check: request.check.name,
+    ruleId: checkRuleIdOf({ check: request.check }),
+    options: readEslintCheckOptions(request),
+  };
+  return request.scope === undefined ? projected : { ...projected, scope: request.scope };
+};
 
 const createPieceInvalid = (request: {
   readonly binding: LintCheckBinding;
@@ -93,6 +97,7 @@ const createProjectedCheck = (request: {
     settings: settings.data,
     edition: binding.edition,
     checkOptions: binding.checkOptions,
+    scope: binding.scope,
   });
   if (binding.ruleSet === TOOL_RULE_SET) return { outcome: "ok", value: [projected] };
   const { pluginNamespace, rule } = settings.data;

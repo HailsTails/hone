@@ -3,12 +3,19 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import {
   createChecksModuleText,
   createChecksProjectionText,
   mapChecksProjectionOutputsToTypedFiles,
   type ProjectedCheck,
 } from "./checks-projection.ts";
+
+const ROOT_SLICE = {
+  typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+  testFiles: DEFAULT_TEST_FILES,
+  sliceDirectory: undefined,
+};
 
 const PACKAGE_IMPORT = "@hailstails/hone/eslint-plugin";
 
@@ -205,6 +212,7 @@ describe("createChecksProjectionText", () => {
     const text = createChecksProjectionText({
       kind: "mjs",
       checksImport: "./hone.eslint.checks.mjs",
+      ...ROOT_SLICE,
       checks: [SKIPPED_TESTS],
       answered: [],
     });
@@ -225,12 +233,14 @@ describe("createChecksProjectionText", () => {
       createChecksProjectionText({
         kind: "mjs",
         checksImport: CHECKS_IMPORT,
+        ...ROOT_SLICE,
         checks: [PARAMETER_COUNT],
         answered: records,
       }),
       createChecksProjectionText({
         kind: "mjs",
         checksImport: CHECKS_IMPORT,
+        ...ROOT_SLICE,
         checks: [{ ...PARAMETER_COUNT, options: [{ max: 4 }] }],
         answered: records,
       }),
@@ -253,6 +263,7 @@ describe("createChecksProjectionText", () => {
     const text = createChecksProjectionText({
       kind: "mjs",
       checksImport: CHECKS_IMPORT,
+      ...ROOT_SLICE,
       checks: [SKIPPED_TESTS, { ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
       answered: [
         { ruleSet: TEAM, symptom: "test-switched-off", check: "skipped-tests", file: srcA },
@@ -276,6 +287,7 @@ describe("createChecksProjectionText", () => {
     const text = createChecksProjectionText({
       kind: "mjs",
       checksImport: CHECKS_IMPORT,
+      ...ROOT_SLICE,
       checks: [SKIPPED_TESTS, FOCUSED_TESTS, NON_NULL_ASSERTIONS],
       answered: [
         { ruleSet: "hone", symptom: "test-switched-off", file: bTest },
@@ -305,6 +317,7 @@ export default [...checks,
     const text = createChecksProjectionText({
       kind: "mjs",
       checksImport: CHECKS_IMPORT,
+      ...ROOT_SLICE,
       checks: [SKIPPED_TESTS, FOCUSED_TESTS],
       answered: [
         { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: aTest },
@@ -328,6 +341,7 @@ export default [...checks,
     const text = createChecksProjectionText({
       kind: "mjs",
       checksImport: CHECKS_IMPORT,
+      ...ROOT_SLICE,
       checks: [SKIPPED_TESTS],
       answered: [
         { ruleSet: "hone", symptom: "test-switched-off", check: "test-body", file: aTest.value },
@@ -346,6 +360,7 @@ export default [...checks,
     const text = createChecksProjectionText({
       kind: "mjs",
       checksImport: CHECKS_IMPORT,
+      ...ROOT_SLICE,
       checks: [SKIPPED_TESTS],
       answered: [{ ruleSet: "hone", symptom: "loop-keyword", file: srcA.value }],
     });
@@ -362,6 +377,7 @@ export default [...checks,
     const text = createChecksProjectionText({
       kind: "mjs",
       checksImport: CHECKS_IMPORT,
+      ...ROOT_SLICE,
       checks: [NON_NULL_ASSERTIONS],
       answered: [{ ruleSet: "hone", symptom: "claimed-type", file: idPage.value }],
     });
@@ -378,6 +394,7 @@ export default [...checks,
     const text = createChecksProjectionText({
       kind: "ts",
       checksImport: "../hone.eslint.checks.js",
+      ...ROOT_SLICE,
       checks: [SKIPPED_TESTS],
       answered: [
         { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: srcB.value },

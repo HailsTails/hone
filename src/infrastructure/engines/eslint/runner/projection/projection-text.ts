@@ -5,11 +5,11 @@ import {
   clauseAddressText,
   sameClauseAddress,
 } from "../../../../../domain/rule-set/clause-address.ts";
+import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import type { NamespaceRule } from "../pieces/namespace-sources.ts";
 import { enabledRuleEntry, reservedNamespace } from "../toolchain/eslint-instance.ts";
 import { createNamespacePluginText, type NamespacePluginText } from "./namespace-plugin-text.ts";
-import { escapedGlobPath } from "./projection.ts";
 
 export type ProjectedClause = {
   readonly address: ClauseAddress;

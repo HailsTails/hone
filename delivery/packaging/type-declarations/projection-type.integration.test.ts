@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { repoPathOf } from "../../../src/domain/repository/repo-path-of.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
+import { DEFAULT_TEST_FILES } from "../../../src/domain/settings/test-files.ts";
 import {
   createChecksModuleText,
   createChecksProjectionText,
@@ -58,9 +59,16 @@ const CHECKS_FILE = createChecksModuleText({
   checks: CHECKS,
 });
 
+const MJS_ROOT_SLICE = {
+  typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+  testFiles: DEFAULT_TEST_FILES,
+  sliceDirectory: undefined,
+};
+
 const ROOT_PROJECTION = createChecksProjectionText({
   kind: "mjs",
   checksImport: "./hone.eslint.checks.mjs",
+  ...MJS_ROOT_SLICE,
   checks: CHECKS,
   answered: [
     { ruleSet: TOOL_RULE_SET, symptom: "S-1", check: "C-1", file: repoPathOf("src/old.ts") },
@@ -70,6 +78,8 @@ const ROOT_PROJECTION = createChecksProjectionText({
 const PACKAGE_PROJECTION = createChecksProjectionText({
   kind: "mjs",
   checksImport: "../../hone.eslint.checks.mjs",
+  ...MJS_ROOT_SLICE,
+  sliceDirectory: repoPathOf("packages/a"),
   checks: CHECKS,
   answered: [],
 });
@@ -502,6 +512,9 @@ const TS_CHECKS_FILE = createChecksModuleText({
 const TS_ROOT_PROJECTION = createChecksProjectionText({
   kind: "ts",
   checksImport: "./hone.eslint.checks.js",
+  typedFiles: ["hone.eslint.ts", "hone.eslint.checks.ts"],
+  testFiles: DEFAULT_TEST_FILES,
+  sliceDirectory: undefined,
   checks: CHECKS,
   answered: [
     { ruleSet: TOOL_RULE_SET, symptom: "S-1", check: "C-1", file: repoPathOf("src/old.ts") },

@@ -1,9 +1,13 @@
 import type { ProjectionKind } from "../../../../../application/ports/settings/settings-file-format.ts";
 import { CHECK_ADDRESS_SEPARATOR } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { RuleSetIdentity } from "../../../../../domain/rule-set/clause-address-types.ts";
 import { ownedNameText } from "../../../../../domain/rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
+import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
+import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
+import { scopePatternsOf } from "../../../protocol/check-scope/scope-patterns.ts";
 import type {
   ReusedRuleSource,
   RuleOptions,
@@ -14,7 +18,6 @@ import { enabledRuleEntry } from "../toolchain/eslint-instance.ts";
 import { PROJECTION_TYPE_TEXT } from "../toolchain/eslint-major-boundary.ts";
 import { createNamespacePluginText, type NamespacePluginText } from "./namespace-plugin-text.ts";
 import type { ChecksProjectionOutputs } from "./projection-kinds.ts";
-import { escapedGlobPath } from "./projection.ts";
 
 export type ProjectedCheck = {
   readonly ruleSet: RuleSetIdentity;
@@ -22,6 +25,7 @@ export type ProjectedCheck = {
   readonly check: string;
   readonly ruleId: string;
   readonly options: RuleOptions;
+  readonly scope?: CheckScope;
   readonly plugin?: ProjectedCheckPlugin;
 };
 
@@ -72,15 +76,26 @@ const rulesText = (request: { readonly rules: readonly RuleEntry[] }): string =>
   return entries.length === 0 ? "{}" : `{ ${entries.join(LIST_SEPARATOR)} }`;
 };
 
-const enabledRules = (request: {
+const enabledEntry = (request: { readonly check: ProjectedCheck }): RuleEntry => ({
+  ruleId: request.check.ruleId,
+  entry: JSON.stringify(enabledRuleEntry({ options: request.check.options })),
+});
+
+const sortedRules = (request: { readonly rules: readonly RuleEntry[] }): readonly RuleEntry[] =>
+  request.rules.toSorted((left, right) =>
+    codeUnitOrder({ left: left.ruleId, right: right.ruleId }),
+  );
+
+const moduleRules = (request: {
   readonly checks: readonly ProjectedCheck[];
 }): readonly RuleEntry[] =>
-  request.checks
-    .map((check) => ({
-      ruleId: check.ruleId,
-      entry: JSON.stringify(enabledRuleEntry({ options: check.options })),
-    }))
-    .toSorted((left, right) => codeUnitOrder({ left: left.ruleId, right: right.ruleId }));
+  sortedRules({
+    rules: request.checks.map((check) =>
+      check.scope === undefined
+        ? enabledEntry({ check })
+        : { ruleId: check.ruleId, entry: quoted({ text: "off" }) },
+    ),
+  });
 
 const codeUnitOrder = (request: { readonly left: string; readonly right: string }): number => {
   if (request.left < request.right) {
@@ -98,7 +113,7 @@ const createChecksBlock = (request: {
     ({ namespace, text }) => `${quoted({ text: namespace })}: ${text.plugin}`,
   );
   const typedFiles = request.typedFiles.map((file) => quoted({ text: file })).join(LIST_SEPARATOR);
-  return `{ name: ${quoted({ text: CHECKS_BLOCK })}, files: [${quoted({ text: SOURCE_FILES })}], ignores: [${typedFiles}], plugins: { ${[CHECKS_PLUGIN_NAMESPACE, ...entries].join(LIST_SEPARATOR)} }, rules: ${rulesText({ rules: enabledRules(request) })} }`;
+  return `{ name: ${quoted({ text: CHECKS_BLOCK })}, files: [${quoted({ text: SOURCE_FILES })}], ignores: [${typedFiles}], plugins: { ${[CHECKS_PLUGIN_NAMESPACE, ...entries].join(LIST_SEPARATOR)} }, rules: ${rulesText({ rules: moduleRules(request) })} }`;
 };
 
 const reachOfAnswer = (request: { readonly answer: AnsweredFile }): string =>
@@ -204,14 +219,43 @@ export const createChecksModuleText = (request: {
   return `import ${CHECKS_PLUGIN_NAMESPACE} from ${quoted({ text: request.pluginImport })};\n${imports.join("")}${createExportedListText({ kind: request.kind, name: CHECKS_IMPORT_NAME, entries: [block] })}`;
 };
 
+const quotedList = (request: { readonly texts: readonly string[] }): string =>
+  `[${request.texts.map((text) => quoted({ text })).join(LIST_SEPARATOR)}]`;
+
+const scopedBlocks = (request: {
+  readonly checks: readonly ProjectedCheck[];
+  readonly typedFiles: readonly string[];
+  readonly testFiles: TestFiles;
+  readonly sliceDirectory: RepoPath | undefined;
+}): readonly string[] =>
+  [...Map.groupBy(request.checks, (check) => check.scope)]
+    .flatMap(([scope, checks]) => {
+      if (scope === undefined) return [];
+      const patterns = scopePatternsOf({ ...request, scope });
+      if (patterns.reach === "nothing") return [];
+      const rules = sortedRules({ rules: checks.map((check) => enabledEntry({ check })) });
+      return [
+        {
+          scope,
+          text: `{ name: ${quoted({ text: `${CHECKS_BLOCK}/${scope}` })}, files: ${quotedList({ texts: patterns.files })}, ignores: ${quotedList({ texts: [...patterns.ignores, ...request.typedFiles] })}, rules: ${rulesText({ rules })} }`,
+        },
+      ];
+    })
+    .toSorted((left, right) => codeUnitOrder({ left: left.scope, right: right.scope }))
+    .map((block) => block.text);
+
 export const createChecksProjectionText = (request: {
   readonly kind: ProjectionKind;
   readonly checksImport: string;
+  readonly typedFiles: readonly string[];
+  readonly testFiles: TestFiles;
+  readonly sliceDirectory: RepoPath | undefined;
   readonly checks: readonly ProjectedCheck[];
   readonly answered: readonly AnsweredFile[];
 }): string => {
   const entries = [
     `...${CHECKS_IMPORT_NAME}`,
+    ...scopedBlocks(request),
     ...answeredGroupsOf(request).map((group) => answeredBlock({ group, checks: request.checks })),
   ];
   return `import ${CHECKS_IMPORT_NAME} from ${quoted({ text: request.checksImport })};\n${createExportedListText({ kind: request.kind, name: PROJECTION_NAME, entries })}`;

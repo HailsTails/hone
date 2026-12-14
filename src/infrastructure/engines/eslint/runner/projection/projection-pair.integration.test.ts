@@ -11,6 +11,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { bindCheck, type CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { readBoundCatalogue } from "../../../../content-files/symptom-catalogues/bound-catalogue.ts";
 import { createCheckPieceSource } from "../../../../hone-config-file/settings-sources.ts";
@@ -32,6 +33,12 @@ import {
   type ProjectedCheck,
 } from "./checks-projection.ts";
 import { projectedNamedChecksOf } from "./projected-checks.ts";
+
+const ROOT_SLICE = {
+  typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+  testFiles: DEFAULT_TEST_FILES,
+  sliceDirectory: undefined,
+};
 
 const ESLINT_LINES = ["eslint-10", "eslint-9"] as const;
 
@@ -135,6 +142,7 @@ const writeConfigurations = (request: {
     text: createChecksProjectionText({
       kind: "mjs",
       checksImport: "./hone.eslint.checks.mjs",
+      ...ROOT_SLICE,
       checks: request.checks,
       answered: request.answered,
     }),
