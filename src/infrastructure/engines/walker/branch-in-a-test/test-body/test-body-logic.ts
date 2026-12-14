@@ -870,7 +870,7 @@ const ASSERTED_CALL_FORMS: Readonly<Record<ActedValue, TestBodyForm | undefined>
   "a-value": undefined,
 };
 
-const assertedCallForm = (request: FormRequest): TestBodyForm | undefined => {
+const findAssertedCallForm = (request: FormRequest): TestBodyForm | undefined => {
   const { syntaxApi, node } = request;
   if (!syntaxApi.isCallExpression(node)) return undefined;
   if (mapNodeToAssertionPart(request) !== "expect-chain") return undefined;
@@ -892,7 +892,7 @@ const expressionForm = (request: BodyRequest): TestBodyForm | undefined => {
     callForm(request) ??
     optionalChainForm(request) ??
     expectedValueForm(request) ??
-    assertedCallForm(request)
+    findAssertedCallForm(request)
   );
 };
 

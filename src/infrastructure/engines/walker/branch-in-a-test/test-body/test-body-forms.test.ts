@@ -1683,12 +1683,26 @@ describe("the walker on a call passed to expect", () => {
 });
 
 describe("the walker on a call inside a literal passed to expect", () => {
-  it("reports it from edition 4", async () => {
+  it.each([
+    {
+      edition: "4",
+      hits: [
+        {
+          file: FILE,
+          check: ASSERTION_ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "expect([write(first), write(second)]).toEqual([]);",
+          remedy: CALL_PASSED_TO_EXPECT_REMEDY,
+        },
+      ],
+    },
+    { edition: "3", hits: [] },
+  ] as const)("reports it from edition 4, here edition $edition", async ({ edition, hits }) => {
     const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
     assert(paths.outcome === "ok");
     const [filePath] = paths.value;
-    const fourthEdition = createEdition("4");
-    assert(fourthEdition.outcome === "ok");
+    const bindingEdition = createEdition(edition);
+    assert(bindingEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -1701,7 +1715,7 @@ describe("the walker on a call inside a literal passed to expect", () => {
         ...CLAUSE,
         address: ASSERTION_ADDRESS,
         forms: ASSERTION_FORMS,
-        edition: fourthEdition.value,
+        edition: bindingEdition.value,
       },
     ];
     const prepared = check.createCheck({
@@ -1726,67 +1740,7 @@ describe("the walker on a call inside a literal passed to expect", () => {
 
     expect(observed).toEqual({
       outcome: "ok",
-      value: {
-        hits: [
-          {
-            file: FILE,
-            check: ASSERTION_ADDRESS,
-            anchor: { line: 1, column: 0 },
-            snippet: "expect([write(first), write(second)]).toEqual([]);",
-            remedy: CALL_PASSED_TO_EXPECT_REMEDY,
-          },
-        ],
-        nativeExceptions: [],
-        applicable: [ASSERTION_ADDRESS],
-        inapplicable: [],
-      },
-    });
-  });
-
-  it("leaves it unflagged under edition 3", async () => {
-    const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
-    assert(paths.outcome === "ok");
-    const [filePath] = paths.value;
-    const thirdEdition = createEdition("3");
-    assert(thirdEdition.outcome === "ok");
-    const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
-    });
-    assert(loaded.outcome === "ok");
-    const bindings: readonly CheckBinding[] = [
-      {
-        ...CLAUSE,
-        address: ASSERTION_ADDRESS,
-        forms: ASSERTION_FORMS,
-        edition: thirdEdition.value,
-      },
-    ];
-    const prepared = check.createCheck({
-      bindings,
-      repository: { ...REPOSITORY, files: paths.value },
-      syntaxApi: loaded.value.syntaxApi,
-    });
-    assert(prepared.outcome === "ok");
-
-    const observed = observeWalkerFile({
-      file: {
-        file: filePath,
-        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
-          outcome: "ok",
-          value: "expect([write(first), write(second)]).toEqual([]);",
-        }),
-      },
-      pieces: [{ modulePath: PIECE_ROOT, bindings, check: prepared.value }],
-      parse: loaded.value,
-      escapes: [],
-    });
-
-    expect(observed).toEqual({
-      outcome: "ok",
-      value: { hits: [], nativeExceptions: [], applicable: [ASSERTION_ADDRESS], inapplicable: [] },
+      value: { hits, nativeExceptions: [], applicable: [ASSERTION_ADDRESS], inapplicable: [] },
     });
   });
 });
