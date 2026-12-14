@@ -16,12 +16,13 @@ import type {
   RecordsDocumentRefusal,
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
@@ -141,17 +142,14 @@ const createReportCatalogue = (request: {
   namedBans: [],
 });
 
-const WEBHOOK_FILE = repoPathOf("src/adapters/stripe-webhook.ts");
+const WEBHOOK_PATHS = [
+  "hone-records",
+  "src/adapters/stripe-webhook.ts",
+  "hone-records/authorised-locations/claimed-type.json",
+] as const;
 
-const OTHER_FILE = repoPathOf("src/adapters/other-webhook.ts");
-
-const RECORDS_FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
-
-const UNRELATED_RECORDS_FILE = repoPathOf("hone-records/debt/claimed-type.json");
-
-const REQUEST: AuthoriseRequest = {
+const REQUEST = {
   answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-  file: WEBHOOK_FILE,
   case: "gives-a-value-its-type",
   owes: "declared-not-asserted",
   whys: CAUSAL_WHY_CHAIN.whys,
@@ -159,11 +157,10 @@ const REQUEST: AuthoriseRequest = {
   rootEvidence: CAUSAL_WHY_CHAIN.rootEvidence,
   readback: CAUSAL_WHY_CHAIN.readback,
   owner: CAUSAL_WHY_CHAIN.owner,
-};
+} satisfies Omit<AuthoriseRequest, "file">;
 
 const WEBHOOK_ENTRY = {
   answers: "claimed-type",
-  file: WEBHOOK_FILE,
   case: "gives-a-value-its-type",
   owes: "declared-not-asserted",
   whyChain: {
@@ -175,34 +172,21 @@ const WEBHOOK_ENTRY = {
   },
 };
 
-const OTHER_ENTRY = { ...WEBHOOK_ENTRY, file: OTHER_FILE };
-
-const WEBHOOK_DOCUMENT: RecordsDocument = {
-  file: RECORDS_FILE,
-  document: { version: 2, records: [WEBHOOK_ENTRY] },
-};
-
-const BOTH_DOCUMENT: RecordsDocument = {
-  file: RECORDS_FILE,
-  document: { version: 2, records: [WEBHOOK_ENTRY, OTHER_ENTRY] },
-};
-
-const UNRELATED_DOCUMENT: RecordsDocument = {
-  file: UNRELATED_RECORDS_FILE,
-  document: { version: 2, records: [] },
-};
-
-const ADDED_PLACE: RecordPlace = { file: RECORDS_FILE, index: 0 };
-
-const OTHER_PLACE: RecordPlace = { file: RECORDS_FILE, index: 1 };
-
 const SHORT_ROOT_CAUSE_ISSUES = [
   { path: ["whyChain", "rootCause"], message: "a root cause names what is true today" },
 ];
 
-const NOT_A_RECORDS_DOCUMENT: readonly RecordsDocumentRefusal[] = [
-  { kind: "not-a-records-file", file: RECORDS_FILE },
-];
+const createDocument = (request: {
+  readonly file: RepoPath;
+  readonly records: readonly unknown[];
+}): RecordsDocument => ({
+  file: request.file,
+  document: { version: 2, records: request.records },
+});
+
+const createNotARecordsDocument = (request: {
+  readonly file: RepoPath;
+}): readonly RecordsDocumentRefusal[] => [{ kind: "not-a-records-file", file: request.file }];
 
 const editorAdding = (request: {
   readonly added: ReturnType<RecordsEditor["documentsWithAdded"]>;
@@ -228,15 +212,22 @@ const readerRefusing = (
 
 const READER_REFUSING_NOTHING = readerRefusing([]);
 
-const EDITOR_WRITING_WEBHOOK = editorAdding({
-  added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
-  place: ADDED_PLACE,
-});
-
-const EDIT_FAILURE: RecordsEditFailure = {
-  kind: "records-documents",
-  refusals: NOT_A_RECORDS_DOCUMENT,
-};
+const createWebhookEditor = (request: {
+  readonly webhook: RepoPath;
+  readonly recordsFile: RepoPath;
+}) =>
+  editorAdding({
+    added: {
+      outcome: "ok",
+      value: [
+        createDocument({
+          file: request.recordsFile,
+          records: [{ ...WEBHOOK_ENTRY, file: request.webhook }],
+        }),
+      ],
+    },
+    place: { file: request.recordsFile, index: 0 },
+  });
 
 type RefusalRow = { readonly refusal: RecordRefusal };
 
@@ -245,21 +236,30 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const webhookDocument = createDocument({
+      file: recordsFile,
+      records: [{ ...WEBHOOK_ENTRY, file: webhook }],
+    });
+    const recordsEditor = editorAdding({
+      added: { outcome: "ok", value: [webhookDocument] },
+      place: { file: recordsFile, index: 0 },
+    });
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: REQUEST,
+      recordsFolder,
+      request: { ...REQUEST, file: webhook },
       documents: [],
       catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
-      recordsEditor: EDITOR_WRITING_WEBHOOK,
+      recordsEditor,
     });
 
     expect(authorising).toEqual({
       outcome: "ok",
-      value: { judged: "accepted", edit: { write: [WEBHOOK_DOCUMENT], remove: [] } },
+      value: { judged: "accepted", edit: { write: [webhookDocument], remove: [] } },
     });
   });
 
@@ -267,16 +267,14 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
-    const recordsEditor = editorAdding({
-      added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
-      place: ADDED_PLACE,
-    });
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
 
     createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: REQUEST,
+      recordsFolder,
+      request: { ...REQUEST, file: webhook },
       documents: [],
       catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
@@ -285,7 +283,7 @@ describe("the authorised location a person's arguments write", () => {
 
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
-      additions: [{ file: RECORDS_FILE, entry: WEBHOOK_ENTRY }],
+      additions: [{ file: recordsFile, entry: { ...WEBHOOK_ENTRY, file: webhook } }],
     });
   });
 
@@ -293,17 +291,16 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
-    const recordsEditor = editorAdding({
-      added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
-      place: ADDED_PLACE,
-    });
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
 
     createAuthorising({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       request: {
         ...REQUEST,
+        file: webhook,
         answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       },
       documents: [],
@@ -316,8 +313,8 @@ describe("the authorised location a person's arguments write", () => {
       documents: [],
       additions: [
         {
-          file: RECORDS_FILE,
-          entry: { ...WEBHOOK_ENTRY, answers: "claimed-type#cast-expressions" },
+          file: recordsFile,
+          entry: { ...WEBHOOK_ENTRY, file: webhook, answers: "claimed-type#cast-expressions" },
         },
       ],
     });
@@ -327,8 +324,15 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        ...WEBHOOK_PATHS,
+        "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile, outsideFile] = paths.value;
     const outsideImport: Symptom = {
       ...CLAIMED_TYPE,
       name: "outside-import-past-a-boundary",
@@ -341,15 +345,13 @@ describe("the authorised location a person's arguments write", () => {
         },
       ],
     };
-    const recordsEditor = editorAdding({
-      added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
-      place: ADDED_PLACE,
-    });
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
 
     createAuthorising({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       request: {
         ...REQUEST,
+        file: webhook,
         answers: {
           ruleSet: TOOL_RULE_SET,
           name: "outside-import-past-a-boundary#import-or-require",
@@ -366,9 +368,10 @@ describe("the authorised location a person's arguments write", () => {
       documents: [],
       additions: [
         {
-          file: repoPathOf("hone-records/authorised-locations/outside-import-past-a-boundary.json"),
+          file: outsideFile,
           entry: {
             ...WEBHOOK_ENTRY,
+            file: webhook,
             answers: "outside-import-past-a-boundary#import-or-require",
             outsideParty: "stripe",
           },
@@ -381,8 +384,9 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
 
     const castSite: Symptom = {
       ...CLAIMED_TYPE,
@@ -394,14 +398,11 @@ describe("the authorised location a person's arguments write", () => {
         },
       ],
     };
-    const recordsEditor = editorAdding({
-      added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
-      place: ADDED_PLACE,
-    });
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
 
     createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: { ...REQUEST, targetType: "ReadonlyArray<RowShape>" },
+      recordsFolder,
+      request: { ...REQUEST, file: webhook, targetType: "ReadonlyArray<RowShape>" },
       documents: [],
       catalogue: { ...reportCatalogue, symptoms: [castSite] },
       recordsReader: READER_REFUSING_NOTHING,
@@ -412,8 +413,8 @@ describe("the authorised location a person's arguments write", () => {
       documents: [],
       additions: [
         {
-          file: repoPathOf("hone-records/authorised-locations/claimed-type.json"),
-          entry: { ...WEBHOOK_ENTRY, targetType: "ReadonlyArray<RowShape>" },
+          file: recordsFile,
+          entry: { ...WEBHOOK_ENTRY, file: webhook, targetType: "ReadonlyArray<RowShape>" },
         },
       ],
     });
@@ -423,13 +424,12 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
 
-    const recordsEditor = editorAdding({
-      added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
-      place: ADDED_PLACE,
-    });
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
     const refusal: RecordRefusal = {
       kind: "specific-not-bound",
       symptom: "claimed-type",
@@ -437,15 +437,16 @@ describe("the authorised location a person's arguments write", () => {
     };
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       request: {
         ...REQUEST,
+        file: webhook,
         answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
         outsideParty: "stripe",
       },
       documents: [],
       catalogue: reportCatalogue,
-      recordsReader: readerRefusing([{ place: ADDED_PLACE, refusals: [refusal] }]),
+      recordsReader: readerRefusing([{ place: addedPlace, refusals: [refusal] }]),
       recordsEditor,
     });
 
@@ -458,9 +459,10 @@ describe("the authorised location a person's arguments write", () => {
               documents: [],
               additions: [
                 {
-                  file: repoPathOf("hone-records/authorised-locations/claimed-type.json"),
+                  file: recordsFile,
                   entry: {
                     ...WEBHOOK_ENTRY,
+                    file: webhook,
                     answers: "claimed-type#cast-expressions",
                     outsideParty: "stripe",
                   },
@@ -477,8 +479,13 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({
+      entries: [...WEBHOOK_PATHS, "hone-records/authorised-locations/loop-keyword.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile, loopFile] = paths.value;
+    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
 
     const loopKeyword: Symptom = {
       ...CLAIMED_TYPE,
@@ -486,18 +493,19 @@ describe("the authorised location a person's arguments write", () => {
       title: "Loop keyword",
       correctUses: [],
     };
-    const recordsEditor = editorAdding({
-      added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
-      place: ADDED_PLACE,
-    });
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
     const refusal: RecordRefusal = { kind: "no-authorised-correct-use", symptom: "loop-keyword" };
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+      recordsFolder,
+      request: {
+        ...REQUEST,
+        file: webhook,
+        answers: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      },
       documents: [],
       catalogue: { ...reportCatalogue, symptoms: [CLAIMED_TYPE, loopKeyword] },
-      recordsReader: readerRefusing([{ place: ADDED_PLACE, refusals: [refusal] }]),
+      recordsReader: readerRefusing([{ place: addedPlace, refusals: [refusal] }]),
       recordsEditor,
     });
 
@@ -510,8 +518,8 @@ describe("the authorised location a person's arguments write", () => {
               documents: [],
               additions: [
                 {
-                  file: repoPathOf("hone-records/authorised-locations/loop-keyword.json"),
-                  entry: { ...WEBHOOK_ENTRY, answers: "loop-keyword" },
+                  file: loopFile,
+                  entry: { ...WEBHOOK_ENTRY, file: webhook, answers: "loop-keyword" },
                 },
               ],
             },
@@ -529,16 +537,19 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
+    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: REQUEST,
+      recordsFolder,
+      request: { ...REQUEST, file: webhook },
       documents: [],
       catalogue: reportCatalogue,
-      recordsReader: readerRefusing([{ place: ADDED_PLACE, refusals: [refusal] }]),
-      recordsEditor: EDITOR_WRITING_WEBHOOK,
+      recordsReader: readerRefusing([{ place: addedPlace, refusals: [refusal] }]),
+      recordsEditor,
     });
 
     expect(authorising).toEqual({
@@ -553,17 +564,16 @@ describe("the authorised location a person's arguments write", () => {
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
-    const recordsEditor = editorAdding({
-      added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
-      place: ADDED_PLACE,
-    });
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
 
     createAuthorising({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       request: {
         ...REQUEST,
+        file: webhook,
         answers: { ruleSet: { name: acme.value }, name: "claimed-type" },
       },
       documents: [],
@@ -575,7 +585,10 @@ describe("the authorised location a person's arguments write", () => {
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
       additions: [
-        { file: "hone-records/acme/authorised-locations/claimed-type.json", entry: WEBHOOK_ENTRY },
+        {
+          file: "hone-records/acme/authorised-locations/claimed-type.json",
+          entry: { ...WEBHOOK_ENTRY, file: webhook },
+        },
       ],
     });
   });
@@ -584,18 +597,34 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        ...WEBHOOK_PATHS,
+        "src/adapters/other-webhook.ts",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile, other, unrelated] = paths.value;
+    const webhookEntry = { ...WEBHOOK_ENTRY, file: webhook };
+    const webhookDocument = createDocument({ file: recordsFile, records: [webhookEntry] });
+    const bothDocument = createDocument({
+      file: recordsFile,
+      records: [webhookEntry, { ...WEBHOOK_ENTRY, file: other }],
+    });
+    const unrelatedDocument = createDocument({ file: unrelated, records: [] });
+    const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
     const recordsReader = readerRefusing([]);
     const recordsEditor = editorAdding({
-      added: { outcome: "ok", value: [BOTH_DOCUMENT] },
-      place: OTHER_PLACE,
+      added: { outcome: "ok", value: [bothDocument] },
+      place: otherPlace,
     });
 
     const authorised = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: { ...REQUEST, file: OTHER_FILE },
-      documents: [WEBHOOK_DOCUMENT, UNRELATED_DOCUMENT],
+      recordsFolder,
+      request: { ...REQUEST, file: other },
+      documents: [webhookDocument, unrelatedDocument],
       catalogue: reportCatalogue,
       recordsReader,
       recordsEditor,
@@ -603,10 +632,10 @@ describe("the authorised location a person's arguments write", () => {
 
     expect(authorised).toEqual({
       outcome: "ok",
-      value: { judged: "accepted", edit: { write: [BOTH_DOCUMENT], remove: [] } },
+      value: { judged: "accepted", edit: { write: [bothDocument], remove: [] } },
     });
     expect(recordsReader.recordsReadingOf).toHaveBeenCalledWith({
-      documents: [UNRELATED_DOCUMENT, BOTH_DOCUMENT],
+      documents: [unrelatedDocument, bothDocument],
       catalogue: reportCatalogue,
       base: { measured: "no", base: { state: "not-given" } },
     });
@@ -616,26 +645,41 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({
+      entries: [...WEBHOOK_PATHS, "src/adapters/other-webhook.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile, other] = paths.value;
+    const webhookEntry = { ...WEBHOOK_ENTRY, file: webhook };
+    const webhookDocument = createDocument({ file: recordsFile, records: [webhookEntry] });
+    const bothDocument = createDocument({
+      file: recordsFile,
+      records: [webhookEntry, { ...WEBHOOK_ENTRY, file: other }],
+    });
+    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
+    const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: REQUEST,
-      documents: [WEBHOOK_DOCUMENT],
+      recordsFolder,
+      request: { ...REQUEST, file: webhook },
+      documents: [webhookDocument],
       catalogue: reportCatalogue,
       recordsReader: readerRefusing([
-        { place: OTHER_PLACE, refusals: [{ kind: "duplicate", of: ADDED_PLACE }] },
+        { place: otherPlace, refusals: [{ kind: "duplicate", of: addedPlace }] },
       ]),
       recordsEditor: editorAdding({
-        added: { outcome: "ok", value: [BOTH_DOCUMENT] },
-        place: OTHER_PLACE,
+        added: { outcome: "ok", value: [bothDocument] },
+        place: otherPlace,
       }),
     });
 
     expect(authorising).toEqual({
       outcome: "ok",
-      value: { judged: "already-held", heldIn: RECORDS_FILE },
+      value: {
+        judged: "already-held",
+        heldIn: "hone-records/authorised-locations/claimed-type.json",
+      },
     });
   });
 
@@ -643,26 +687,43 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
+    const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
+    const webhookDocument = createDocument({
+      file: recordsFile,
+      records: [{ ...WEBHOOK_ENTRY, file: webhook }],
+    });
+    const recordsEditor = editorAdding({
+      added: { outcome: "ok", value: [webhookDocument] },
+      place: addedPlace,
+    });
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: REQUEST,
+      recordsFolder,
+      request: { ...REQUEST, file: webhook },
       documents: [],
       catalogue: reportCatalogue,
       recordsReader: readerRefusing([
         {
-          place: OTHER_PLACE,
+          place: otherPlace,
           refusals: [{ kind: "unknown-symptom", symptom: "no-such-symptom" }],
         },
       ]),
-      recordsEditor: EDITOR_WRITING_WEBHOOK,
+      recordsEditor,
     });
 
     expect(authorising).toEqual({
       outcome: "ok",
-      value: { judged: "accepted", edit: { write: [WEBHOOK_DOCUMENT], remove: [] } },
+      value: {
+        judged: "accepted",
+        edit: {
+          write: [webhookDocument],
+          remove: [],
+        },
+      },
     });
   });
 
@@ -670,21 +731,24 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
+    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: { ...REQUEST, rootCause: "no" },
+      recordsFolder,
+      request: { ...REQUEST, file: webhook, rootCause: "no" },
       documents: [],
       catalogue: reportCatalogue,
       recordsReader: readerRefusing([
         {
-          place: ADDED_PLACE,
+          place: addedPlace,
           refusals: [{ kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES }],
         },
       ]),
-      recordsEditor: EDITOR_WRITING_WEBHOOK,
+      recordsEditor,
     });
 
     expect(authorising).toEqual({
@@ -700,24 +764,28 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
+    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: REQUEST,
+      recordsFolder,
+      request: { ...REQUEST, file: webhook },
       documents: [],
       catalogue: reportCatalogue,
       recordsReader: readerRefusing([
         {
-          place: ADDED_PLACE,
+          place: addedPlace,
           refusals: [
-            { kind: "duplicate", of: OTHER_PLACE },
+            { kind: "duplicate", of: otherPlace },
             { kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES },
           ],
         },
       ]),
-      recordsEditor: EDITOR_WRITING_WEBHOOK,
+      recordsEditor,
     });
 
     expect(authorising).toEqual({
@@ -725,7 +793,7 @@ describe("the authorised location a person's arguments write", () => {
       value: {
         judged: "refused",
         refusals: [
-          { kind: "duplicate", of: OTHER_PLACE },
+          { kind: "duplicate", of: otherPlace },
           { kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES },
         ],
       },
@@ -736,21 +804,28 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
+    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "no-such-symptom" } },
+      recordsFolder,
+      request: {
+        ...REQUEST,
+        file: webhook,
+        answers: { ruleSet: TOOL_RULE_SET, name: "no-such-symptom" },
+      },
       documents: [],
       catalogue: reportCatalogue,
       recordsReader: readerRefusing([
         {
-          place: ADDED_PLACE,
+          place: addedPlace,
           refusals: [{ kind: "unknown-symptom", symptom: "no-such-symptom" }],
         },
       ]),
-      recordsEditor: EDITOR_WRITING_WEBHOOK,
+      recordsEditor,
     });
 
     expect(authorising).toEqual({
@@ -766,17 +841,19 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
 
-    const recordsEditor = editorAdding({
-      added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
-      place: ADDED_PLACE,
-    });
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" } },
+      recordsFolder,
+      request: {
+        ...REQUEST,
+        file: webhook,
+        answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" },
+      },
       documents: [],
       catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
@@ -790,7 +867,7 @@ describe("the authorised location a person's arguments write", () => {
         refusals: [
           {
             kind: "not-a-records-name",
-            folder: repoPathOf("hone-records/authorised-locations"),
+            folder: "hone-records/authorised-locations",
             name: "Not A Name",
           },
         ],
@@ -803,47 +880,56 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
+    const editFailure: RecordsEditFailure = {
+      kind: "records-documents",
+      refusals: createNotARecordsDocument({ file: recordsFile }),
+    };
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: REQUEST,
-      documents: [{ file: RECORDS_FILE, document: { records: [] } }],
+      recordsFolder,
+      request: { ...REQUEST, file: webhook },
+      documents: [{ file: recordsFile, document: { records: [] } }],
       catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor: editorAdding({
-        added: { outcome: "failed", error: EDIT_FAILURE },
-        place: ADDED_PLACE,
+        added: { outcome: "failed", error: editFailure },
+        place: addedPlace,
       }),
     });
 
-    expect(authorising).toEqual({ outcome: "failed", error: EDIT_FAILURE });
+    expect(authorising).toEqual({ outcome: "failed", error: editFailure });
   });
 
   it("fails with the reading's refusals when the documents it would write cannot be read as records", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: WEBHOOK_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, webhook, recordsFile] = paths.value;
+    const notARecordsDocument = createNotARecordsDocument({ file: recordsFile });
+    const recordsEditor = createWebhookEditor({ webhook, recordsFile });
 
     const authorising = createAuthorising({
-      recordsFolder: recordsFolder.value,
-      request: REQUEST,
+      recordsFolder,
+      request: { ...REQUEST, file: webhook },
       documents: [],
       catalogue: reportCatalogue,
       recordsReader: {
         recordsReadingOf: vi
           .fn<RecordsReader["recordsReadingOf"]>()
-          .mockReturnValue({ outcome: "failed", error: NOT_A_RECORDS_DOCUMENT }),
+          .mockReturnValue({ outcome: "failed", error: notARecordsDocument }),
       },
-      recordsEditor: EDITOR_WRITING_WEBHOOK,
+      recordsEditor,
     });
 
     expect(authorising).toEqual({
       outcome: "failed",
-      error: { kind: "records-documents", refusals: NOT_A_RECORDS_DOCUMENT },
+      error: { kind: "records-documents", refusals: notARecordsDocument },
     });
   });
 });

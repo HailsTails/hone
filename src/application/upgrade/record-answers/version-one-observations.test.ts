@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
@@ -14,7 +14,6 @@ import {
   versionOneObservationsOf,
 } from "./version-one-observations.ts";
 
-const PATH = repoPathOf("src/sample.test.ts");
 const CHECK: CheckAddressText = "rebinding#test-body";
 const WALKER: EngineId = "walker";
 const NAMES_ADDRESSES = ["CD-27#test-body-logic", "CD-15#loops"] as const;
@@ -26,6 +25,8 @@ describe("versionOneObservationsOf", () => {
   it("restores a clause finding and the version one reach of an inline exception", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
+    const path = createRepoPath("src/sample.test.ts");
+    assert(path.outcome === "ok");
 
     const observed = versionOneObservationsOf({
       names: createNames({ testBody: testBody.value }),
@@ -35,7 +36,7 @@ describe("versionOneObservationsOf", () => {
           hits: [
             {
               check: CHECK,
-              file: PATH,
+              file: path.value,
               anchor: { line: 2, column: 0 },
               snippet: "let sample = 1",
             },
@@ -44,7 +45,7 @@ describe("versionOneObservationsOf", () => {
             {
               kind: "inline-disable",
               check: CHECK,
-              file: PATH,
+              file: path.value,
               line: 1,
               text: "// @ts-ignore",
               reach: "one-check",
@@ -63,7 +64,7 @@ describe("versionOneObservationsOf", () => {
           {
             clause: testBody.value,
             mechanism: "walker",
-            file: PATH,
+            file: path.value,
             anchor: { line: 2, column: 0 },
             snippet: "let sample = 1",
           },
@@ -75,7 +76,7 @@ describe("versionOneObservationsOf", () => {
               {
                 kind: "inline-disable",
                 clause: testBody.value,
-                file: PATH,
+                file: path.value,
                 line: 1,
                 text: "// @ts-ignore",
                 reach: "one-clause",
@@ -91,6 +92,8 @@ describe("versionOneObservationsOf", () => {
   it("refuses an observation whose check has no selected clause on the reporting engine", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
+    const path = createRepoPath("src/sample.test.ts");
+    assert(path.outcome === "ok");
 
     const observed = versionOneObservationsOf({
       names: createNames({ testBody: testBody.value }),
@@ -100,7 +103,7 @@ describe("versionOneObservationsOf", () => {
           hits: [
             {
               check: CHECK,
-              file: PATH,
+              file: path.value,
               anchor: { line: 2, column: 0 },
               snippet: "let sample = 1",
             },
@@ -125,17 +128,21 @@ describe("versionOneAnsweredFilesOf", () => {
   it("answers a carve-out's file with each check of its clause, owned by the clause's rule set", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
+    const path = createRepoPath("src/sample.test.ts");
+    assert(path.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const teamClause: ClauseAddress = { ...testBody.value, ruleSet: { name: acme.value } };
 
     const answered = versionOneAnsweredFilesOf({
       names: new Map([[WALKER, new Map([[CHECK, teamClause]])]]),
-      records: [{ kind: "file-carve-out", clause: teamClause, mechanism: WALKER, file: PATH }],
+      records: [
+        { kind: "file-carve-out", clause: teamClause, mechanism: WALKER, file: path.value },
+      ],
     });
 
     expect(answered).toEqual([
-      { ruleSet: { name: "acme" }, symptom: "rebinding", check: "test-body", file: PATH },
+      { ruleSet: { name: "acme" }, symptom: "rebinding", check: "test-body", file: path.value },
     ]);
   });
 });
