@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type {
   Case,
-  Check,
+  CheckAddress,
   Engine,
   Pointed,
   Principle,
@@ -14,9 +14,7 @@ import type {
 import { createCommit } from "../../repository/commit.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import type {
   PlacedRecord,
   RefusedRecord,
@@ -25,11 +23,9 @@ import type {
 } from "../hone-records/hone-record.ts";
 import { type DebtEffectsRequest, debtOutcomesOf } from "./debt-effects.ts";
 
-const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
-
 const WALKER: Engine = { name: "walker" };
 
-const ESLINT_ENGINE: Engine = { name: "eslint" };
+const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
 const TESTS_ARE_OURS: Principle = {
   ruleSet: TOOL_RULE_SET,
@@ -172,33 +168,9 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const CLOCK_CHECK: Check = {
-  name: "clock-sources",
-  symptom: DATE_USED_DIRECTLY,
-  page: "date-used-directly/clock-sources.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-17"),
-    clause: clauseIdOf("clock-sources"),
-  },
-  engines: [WALKER],
-  forms: [],
-  findingSpecifics: [],
-};
+const CLOCK_CHECK: CheckAddress = { name: "clock-sources", symptom: DATE_USED_DIRECTLY };
 
-const CAST_CHECK: Check = {
-  name: "cast-expressions",
-  symptom: CLAIMED_TYPE,
-  page: "claimed-type/cast-expressions.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-2"),
-    clause: clauseIdOf("cast-expressions"),
-  },
-  engines: [ESLINT_ENGINE],
-  forms: [],
-  findingSpecifics: [],
-};
+const CAST_CHECK: CheckAddress = { name: "cast-expressions", symptom: CLAIMED_TYPE };
 
 const ORDER_FILE = "src/orders/charge-order.ts";
 
@@ -427,7 +399,9 @@ describe("what record-debt does with each symptom and file the check finds", () 
       record: { ...HELD_CLOCK_DEBT, file: orderFile.value },
     };
 
-    const acme = { name: ruleSetNameOf("acme") };
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const acme = { name: name.value };
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
@@ -806,19 +780,22 @@ describe("what record-debt does with each symptom and file the check finds", () 
     const newFile = createRepoPath(NEW_FILE);
     assert(newFile.outcome === "ok");
 
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const team = { name: name.value };
     const request: DebtEffectsRequest = {
       ...REQUEST,
       changed: new Set([touchedFile.value, newFile.value]),
       sites: [
         {
-          ruleSet: TOOL_RULE_SET,
+          ruleSet: team,
           address: CLOCK_ADDRESS,
           file: touchedFile.value,
           origin: "finding",
           findings: 2,
         },
         {
-          ruleSet: TOOL_RULE_SET,
+          ruleSet: team,
           address: CLOCK_ADDRESS,
           file: newFile.value,
           origin: "finding",
@@ -832,7 +809,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
       },
       totals: [
         {
-          check: CLOCK_ADDRESS,
+          check: "acme/date-used-directly#clock-sources",
           landing: 3,
           observed: 3,
           files: [touchedFile.value, newFile.value],
@@ -844,14 +821,14 @@ describe("what record-debt does with each symptom and file the check finds", () 
 
     expect(outcomes).toEqual([
       {
-        ruleSet: TOOL_RULE_SET,
+        ruleSet: team,
         address: CLOCK_ADDRESS,
         file: touchedFile.value,
         effect: "recorded",
         findings: 2,
       },
       {
-        ruleSet: TOOL_RULE_SET,
+        ruleSet: team,
         address: CLOCK_ADDRESS,
         file: newFile.value,
         effect: "recorded",

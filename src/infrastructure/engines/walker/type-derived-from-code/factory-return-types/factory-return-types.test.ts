@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
@@ -69,6 +70,7 @@ describe("CD-7a factory-type query check on code text", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
@@ -117,6 +119,7 @@ describe("CD-7a factory-type query check on code text", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
@@ -189,6 +192,7 @@ describe("CD-7a factory-type query check on code text", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
@@ -235,6 +239,7 @@ describe("CD-7a factory-type query check on code text", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
@@ -276,6 +281,7 @@ describe("CD-7a factory-type query check on code text", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
@@ -311,6 +317,7 @@ describe("CD-7a factory-type query check on code text", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
@@ -352,6 +359,7 @@ describe("CD-7a factory-type query check on code text", () => {
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
@@ -451,6 +459,7 @@ describe("CD-7a factory-type query check on code text", () => {
           readPresence: vi.fn().mockReturnValue("present"),
           disk: EMPTY_DISK,
           testFiles: TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         },
         syntaxApi: loadedParsePort.value.syntaxApi,
       });

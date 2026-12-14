@@ -49,6 +49,9 @@ const checkHitWith = <Shape extends z.ZodRawShape>(identity: Shape) =>
 export const checkHitSchema = checkHitWith({});
 
 const boundIdentity = { ruleSet: ruleSetIdentitySchema };
+export const boundCheckMeasurementSchema = z
+  .strictObject({ ...measurement, ...boundIdentity })
+  .readonly();
 
 export const boundCheckHitSchema = checkHitWith(boundIdentity);
 

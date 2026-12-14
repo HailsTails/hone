@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -114,6 +115,7 @@ describe("layer-directions", () => {
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
       layers,
@@ -189,6 +191,7 @@ describe("layer-directions", () => {
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
       layers,
@@ -228,6 +231,7 @@ describe("layer-directions", () => {
       readPresence: () => "present",
       disk: textsDisk({ root: "/repo", texts: {} }),
       testFiles: TEST_FILES,
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const binding = { ...BINDING, edition: firstEdition.value };
     const readText = () => ({ outcome: "ok" as const, value: "" });
@@ -268,6 +272,7 @@ describe("layer-directions", () => {
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
       layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
@@ -303,6 +308,7 @@ describe("layer-directions", () => {
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
       layers: [
@@ -366,6 +372,7 @@ describe("layer-directions", () => {
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
       layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
@@ -413,6 +420,7 @@ describe("layer-directions", () => {
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
       layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],

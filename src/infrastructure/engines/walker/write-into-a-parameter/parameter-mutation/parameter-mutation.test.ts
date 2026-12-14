@@ -1,9 +1,11 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -63,6 +65,7 @@ describe("CD44 existing parameter mutation capability", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -95,6 +98,7 @@ describe("CD44 existing parameter mutation capability", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -126,6 +130,7 @@ describe("CD44 existing parameter mutation capability", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -184,11 +189,8 @@ describe("CD44 existing parameter mutation capability", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -249,11 +251,8 @@ describe("CD44 existing parameter mutation capability", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -318,6 +317,7 @@ describe("CD44 existing parameter mutation capability", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -377,6 +377,7 @@ describe("CD44 existing parameter mutation capability", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -423,6 +424,7 @@ describe("CD44 existing parameter mutation capability", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });

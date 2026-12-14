@@ -1,4 +1,8 @@
 import type { NamedEslintRunRequest } from "../../../../application/ports/engine/engine-run.ts";
+import type {
+  VersionOneProjectionPlatform,
+  VersionOneProjectionPort,
+} from "../../../../application/ports/upgrade/version-one-projection-port.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { NativeException } from "../../../../domain/runner/runner-result-types.ts";
@@ -11,16 +15,17 @@ import { gatheredPeerFailure } from "../../protocol/toolchain/toolchain-requirem
 import type { EslintPlatformPorts } from "./checks-runner/checks-ports.ts";
 import {
   bindEslintChecksModule,
-  checksRunnerOver,
+  createRequestChecksRunner,
   createChecksRunnerPorts,
   createProjectedRun,
 } from "./checks-runner/checks-runner.ts";
 import {
+  createVersionOneProjectionPort,
   ESLINT_PROJECTED_KINDS,
-  versionOneProjectionOver,
 } from "./embedded-runner/create-eslint-runner.ts";
 import { mapPieceSettingsToReusedSources } from "./pieces/requested-sources.ts";
 import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
+import type { EslintProjectionFiles } from "./projection/projection-kinds.ts";
 import { createEslintPort, type EslintToolchain } from "./toolchain/eslint-instance.ts";
 
 export type EslintRunnerModule = {
@@ -29,31 +34,57 @@ export type EslintRunnerModule = {
     readonly projectedKinds: readonly NativeException["kind"][];
   };
   readonly namedConfigurationRun: NamedConfigurationRun;
-  readonly versionOneProjectionOver: typeof versionOneProjectionOver;
+  readonly versionOneProjectionOver: (
+    platform: VersionOneProjectionPlatform,
+  ) => VersionOneProjectionPort;
 };
 
-type ChecksRunnerRequest = Parameters<typeof checksRunnerOver>[0];
+type ChecksRunnerRequest = Parameters<typeof createRequestChecksRunner>[0];
 
 type EslintRunnerModuleRequest = {
   readonly toolchain: Promise<Result<EslintToolchain, RunnerFailure>>;
   readonly reusedRuleSources: ReusedRuleSourcesPort;
   readonly platform: Omit<EslintPlatformPorts, "eslint">;
+  readonly projectionFiles: Result<EslintProjectionFiles, RunnerFailure>;
 };
 
-const mapToolchainToRequest = (
+type LoadedRunner = {
+  readonly toolchain: EslintToolchain;
+  readonly projectionFiles: EslintProjectionFiles;
+};
+
+const loadRunner = (
   request: EslintRunnerModuleRequest,
-): Promise<Result<ChecksRunnerRequest, RunnerFailure>> =>
-  request.toolchain.then((loaded) => {
-    if (loaded.outcome === "failed") return loaded;
-    const platform = {
-      ...request.platform,
-      eslint: createEslintPort({
-        toolchain: loaded.value,
-        reusedRuleSources: request.reusedRuleSources,
-      }),
-    };
-    return { outcome: "ok", value: { platform, ports: createChecksRunnerPorts(platform) } };
-  });
+): Promise<Result<LoadedRunner, RunnerFailure>> => {
+  if (request.projectionFiles.outcome === "failed") {
+    return Promise.resolve(request.projectionFiles);
+  }
+  const { value: projectionFiles } = request.projectionFiles;
+  return request.toolchain.then((loaded) =>
+    loaded.outcome === "failed"
+      ? loaded
+      : { outcome: "ok", value: { toolchain: loaded.value, projectionFiles } },
+  );
+};
+
+const mapLoadedToRequest = (request: {
+  readonly loaded: LoadedRunner;
+  readonly reusedRuleSources: ReusedRuleSourcesPort;
+  readonly platform: Omit<EslintPlatformPorts, "eslint">;
+}): ChecksRunnerRequest => {
+  const platform = {
+    ...request.platform,
+    eslint: createEslintPort({
+      toolchain: request.loaded.toolchain,
+      reusedRuleSources: request.reusedRuleSources,
+    }),
+  };
+  return {
+    platform,
+    ports: createChecksRunnerPorts(platform),
+    projectionFiles: request.loaded.projectionFiles,
+  };
+};
 
 const mapToolchainFailureToRunFailure = async (request: {
   readonly failure: RunnerFailure;
@@ -88,13 +119,13 @@ const createNamedConfigurationRun =
     });
   };
 
-const runOnToolchain = <Value>(
-  request: EslintRunnerModuleRequest & {
-    readonly run: NamedEslintRunRequest;
-    readonly act: (run: NamedEslintRunRequest) => Promise<Result<Value, RunnerFailure>>;
-  },
-): Promise<Result<Value, RunnerFailure>> =>
-  request.toolchain.then((loaded) =>
+const runOnToolchain = <Value>(request: {
+  readonly loaded: Promise<Result<LoadedRunner, RunnerFailure>>;
+  readonly reusedRuleSources: ReusedRuleSourcesPort;
+  readonly run: NamedEslintRunRequest;
+  readonly act: (run: NamedEslintRunRequest) => Promise<Result<Value, RunnerFailure>>;
+}): Promise<Result<Value, RunnerFailure>> =>
+  request.loaded.then((loaded) =>
     loaded.outcome === "failed"
       ? mapToolchainFailureToRunFailure({
           failure: loaded.error,
@@ -104,23 +135,48 @@ const runOnToolchain = <Value>(
       : request.act(request.run),
   );
 
-export const eslintRunnerModuleOver = (request: EslintRunnerModuleRequest): EslintRunnerModule => {
-  const runner = mapToolchainToRequest(request);
+const createFailedVersionOneProjectionPort = (request: {
+  readonly failure: Result<never, RunnerFailure>;
+}): VersionOneProjectionPort => ({
+  inspect: () => Promise.resolve(request.failure),
+  prepare: () => Promise.resolve(request.failure),
+  mapImportsToVersionTwo: () => Promise.resolve(request.failure),
+});
+
+const bindVersionOneProjection =
+  (projectionFiles: Result<EslintProjectionFiles, RunnerFailure>) =>
+  (platform: VersionOneProjectionPlatform): VersionOneProjectionPort =>
+    projectionFiles.outcome === "failed"
+      ? createFailedVersionOneProjectionPort({ failure: projectionFiles })
+      : createVersionOneProjectionPort({
+          ...platform,
+          projectionFile: projectionFiles.value.versionOne,
+        });
+
+export const createEslintRunnerModule = (
+  request: EslintRunnerModuleRequest,
+): EslintRunnerModule => {
+  const loaded = loadRunner(request);
+  const runner = loaded.then((ready): Result<ChecksRunnerRequest, RunnerFailure> =>
+    ready.outcome === "failed"
+      ? ready
+      : { outcome: "ok", value: mapLoadedToRequest({ ...request, loaded: ready.value }) },
+  );
   const { namedChecksRunner } = bindEslintChecksModule({
     runner: runner.then((loaded) =>
       loaded.outcome === "failed"
         ? loaded
-        : { outcome: "ok", value: checksRunnerOver(loaded.value) },
+        : { outcome: "ok", value: createRequestChecksRunner(loaded.value) },
     ),
     projectedKinds: ESLINT_PROJECTED_KINDS,
   });
   return {
     namedChecksRunner: {
       ...namedChecksRunner,
-      run: (run) => runOnToolchain({ ...request, run, act: namedChecksRunner.run }),
-      project: (run) => runOnToolchain({ ...request, run, act: namedChecksRunner.project }),
+      run: (run) => runOnToolchain({ ...request, loaded, run, act: namedChecksRunner.run }),
+      project: (run) => runOnToolchain({ ...request, loaded, run, act: namedChecksRunner.project }),
     },
     namedConfigurationRun: createNamedConfigurationRun(runner),
-    versionOneProjectionOver,
+    versionOneProjectionOver: bindVersionOneProjection(request.projectionFiles),
   };
 };

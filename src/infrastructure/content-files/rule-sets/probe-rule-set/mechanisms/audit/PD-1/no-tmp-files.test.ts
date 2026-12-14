@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../../../domain/repository/changed-files.ts";
 import { createEdition } from "../../../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../../../domain/runner/check-binding.ts";
 import { textsDisk } from "../../../../../../engines/walker/runner/pieces/walker-disk.ts";
@@ -51,6 +52,7 @@ describe("probe PD-1 no-tmp-files path check", () => {
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],
@@ -84,6 +86,7 @@ describe("probe PD-1 no-tmp-files path check", () => {
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         disk: EMPTY_DISK,
         testFiles: {
           suffixes: ["test", "spec"],

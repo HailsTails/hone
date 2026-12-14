@@ -63,11 +63,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/repository/repo-path-of.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/clause-id-of.test.ts",
       "findings": 3
     },
@@ -120,11 +115,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/json-values/json-kind.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/listed-address.test.ts",
-      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",

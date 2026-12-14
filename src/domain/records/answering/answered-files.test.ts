@@ -1,12 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
+import type { CheckAddress, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
 import { answeredFilesOf } from "./answered-files.ts";
@@ -22,19 +20,7 @@ const CLAIMED_TYPE: Symptom = {
   correctUses: [],
 };
 
-const CAST_CHECK: Check = {
-  name: "cast-expressions",
-  symptom: CLAIMED_TYPE,
-  page: "claimed-type/cast-expressions.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-1"),
-    clause: clauseIdOf("explicit-any"),
-  },
-  engines: [{ name: "eslint" }],
-  forms: [],
-  findingSpecifics: [],
-};
+const CAST_CHECK: CheckAddress = { name: "cast-expressions", symptom: CLAIMED_TYPE };
 
 const DEBT_RECORDS_FILE = "hone-records/debt/claimed-type.json";
 
@@ -205,7 +191,9 @@ describe("answeredFilesOf", () => {
     });
     assert(roots.outcome === "ok");
     const [debtRecordsFile, fileA] = roots.value;
-    const acme = { name: ruleSetNameOf("acme") };
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const acme = { name: name.value };
 
     const answered = answeredFilesOf({
       records: [

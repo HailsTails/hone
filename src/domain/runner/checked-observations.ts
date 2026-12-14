@@ -6,6 +6,7 @@ import type { CheckBinding } from "./check-binding.ts";
 import type {
   BoundCheckException,
   BoundCheckHit,
+  BoundCheckMeasurement,
   CheckHit,
   CheckMeasurement,
   CheckNativeException,
@@ -24,41 +25,35 @@ type ObservationRequest = {
   readonly bindings: readonly CheckBinding[];
 };
 
-const unrequestedFileDetail = (request: {
-  readonly kind: string;
-  readonly entries: readonly CheckMeasurement[];
-  readonly checks: ReadonlyMap<CheckAddressText, CheckBinding>;
-  readonly files: ReadonlySet<RepoPath>;
-}): string | undefined => {
-  const entry = request.entries.find(
-    ({ check, file }) => !request.checks.has(check) || !request.files.has(file),
-  );
-  return entry === undefined
-    ? undefined
-    : `${request.kind} names ${entry.check} in ${entry.file}, which the request did not hold`;
-};
-
 type RequestedChecks = {
   readonly checks: ReadonlyMap<CheckAddressText, CheckBinding>;
   readonly files: ReadonlySet<RepoPath>;
 };
 
-type BoundObservations = Omit<CheckObservations, "hits" | "nativeExceptions"> & {
+type BoundObservations = {
   readonly hits: readonly BoundCheckHit[];
+  readonly measured: readonly BoundCheckMeasurement[];
+  readonly inapplicable: readonly BoundCheckMeasurement[];
   readonly nativeExceptions: readonly BoundCheckException[];
 };
 
-const bindHit = (
-  request: RequestedChecks & { readonly hit: CheckHit },
-): Result<BoundCheckHit, RunnerFailure> => {
-  const { hit } = request;
-  const binding = request.checks.get(hit.check);
-  return binding === undefined || !request.files.has(hit.file)
-    ? runnerInvalidOutput({
-        detail: `a hit names ${hit.check} in ${hit.file}, which the request did not hold`,
-      })
-    : { outcome: "ok", value: { ...hit, ruleSet: binding.ruleSet } };
-};
+const bindFileObservations = <Observation extends CheckMeasurement>(
+  request: RequestedChecks & {
+    readonly kind: "a hit" | "a measured pair" | "an inapplicable pair";
+    readonly observations: readonly Observation[];
+  },
+): Result<readonly (Observation & Pick<CheckBinding, "ruleSet">)[], RunnerFailure> =>
+  gatheredOutcomes({
+    outcomes: request.observations.map((observation) => {
+      const { check, file } = observation;
+      const binding = request.checks.get(check);
+      return binding === undefined || !request.files.has(file)
+        ? runnerInvalidOutput({
+            detail: `${request.kind} names ${check} in ${file}, which the request did not hold`,
+          })
+        : { outcome: "ok", value: [{ ...observation, ruleSet: binding.ruleSet }] };
+    }),
+  });
 
 const bindException = (
   request: Pick<RequestedChecks, "checks"> & { readonly exception: CheckNativeException },
@@ -79,19 +74,22 @@ export const checkedObservations = (request: {
   const { requested, report } = request;
   const checks = new Map(requested.bindings.map((binding) => [binding.address, binding]));
   const files = new Set(requested.files);
-  const hits = gatheredOutcomes({
-    outcomes: report.hits.map((hit) => listedOutcome({ outcome: bindHit({ checks, files, hit }) })),
-  });
+  const hits = bindFileObservations({ kind: "a hit", observations: report.hits, checks, files });
   if (hits.outcome === "failed") return hits;
-  const detail =
-    unrequestedFileDetail({ kind: "a measured pair", entries: report.measured, checks, files }) ??
-    unrequestedFileDetail({
-      kind: "an inapplicable pair",
-      entries: report.inapplicable,
-      checks,
-      files,
-    });
-  if (detail !== undefined) return runnerInvalidOutput({ detail });
+  const measured = bindFileObservations({
+    kind: "a measured pair",
+    observations: report.measured,
+    checks,
+    files,
+  });
+  if (measured.outcome === "failed") return measured;
+  const inapplicable = bindFileObservations({
+    kind: "an inapplicable pair",
+    observations: report.inapplicable,
+    checks,
+    files,
+  });
+  if (inapplicable.outcome === "failed") return inapplicable;
   const nativeExceptions = gatheredOutcomes({
     outcomes: report.nativeExceptions.map((exception) =>
       listedOutcome({ outcome: bindException({ checks, exception }) }),
@@ -101,6 +99,11 @@ export const checkedObservations = (request: {
     ? nativeExceptions
     : {
         outcome: "ok",
-        value: { ...report, hits: hits.value, nativeExceptions: nativeExceptions.value },
+        value: {
+          hits: hits.value,
+          measured: measured.value,
+          inapplicable: inapplicable.value,
+          nativeExceptions: nativeExceptions.value,
+        },
       };
 };

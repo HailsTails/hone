@@ -1,13 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
-import {
-  type CaseChain,
-  mapNameToChains,
-  type PrincipleChain,
-  type RuleChain,
-} from "./rule-chain.ts";
+import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
+import type { RuleSetName } from "../rule-set/identifier-types.ts";
+import { mapNameToChains } from "./rule-chain.ts";
 import type {
   Case,
   Check,
@@ -17,18 +13,10 @@ import type {
   SymptomCatalogue,
 } from "./symptom-catalogue.ts";
 
-const ACME = { name: ruleSetNameOf("acme") };
-
 const ONE_PLACE_DECIDES: Principle = {
   ruleSet: TOOL_RULE_SET,
   name: "one-place-decides",
   title: "One place decides",
-};
-
-const NO_HIDDEN_EFFECTS: Principle = {
-  ruleSet: ACME,
-  name: "no-hidden-effects",
-  title: "No hidden effects",
 };
 
 const DOER_OR_ORCHESTRATOR: Rule = {
@@ -47,12 +35,6 @@ const GUARD_FIRST: Rule = {
   standing: "accepted",
 };
 
-const TEAM_DOER_OR_ORCHESTRATOR: Rule = {
-  ...DOER_OR_ORCHESTRATOR,
-  ruleSet: ACME,
-  principle: NO_HIDDEN_EFFECTS,
-};
-
 const DOES_ONE_JOB: Case = {
   ruleSet: TOOL_RULE_SET,
   name: "does-one-job",
@@ -61,17 +43,6 @@ const DOES_ONE_JOB: Case = {
   owes: [
     { kind: "principle", principle: ONE_PLACE_DECIDES },
     { kind: "rule", rule: DOER_OR_ORCHESTRATOR },
-  ],
-};
-
-const CAUSES_AN_EFFECT: Case = {
-  ruleSet: ACME,
-  name: "causes-an-effect",
-  title: "Causes an effect",
-  standing: "accepted",
-  owes: [
-    { kind: "principle", principle: NO_HIDDEN_EFFECTS },
-    { kind: "rule", rule: TEAM_DOER_OR_ORCHESTRATOR },
   ],
 };
 
@@ -86,39 +57,6 @@ const TANGLED_FUNCTION: Symptom = {
   correctUses: [],
 };
 
-const TEAM_ONE_PLACE_DECIDES: Principle = { ...ONE_PLACE_DECIDES, ruleSet: ACME };
-
-const TEAM_GUARD_FIRST: Rule = { ...GUARD_FIRST, ruleSet: ACME, principle: TEAM_ONE_PLACE_DECIDES };
-
-const TEAM_DOES_ONE_JOB: Case = {
-  ...DOES_ONE_JOB,
-  ruleSet: ACME,
-  owes: [{ kind: "principle", principle: TEAM_ONE_PLACE_DECIDES }],
-};
-
-const HIDDEN_WRITE: Symptom = {
-  ruleSet: ACME,
-  name: "hidden-write",
-  title: "Hidden write",
-  seen: "A write no caller sees.",
-  mayIndicate: [
-    {
-      case: CAUSES_AN_EFFECT,
-      points: [
-        { kind: "principle", principle: NO_HIDDEN_EFFECTS },
-        { kind: "rule", rule: TEAM_DOER_OR_ORCHESTRATOR },
-      ],
-    },
-    {
-      case: TEAM_DOES_ONE_JOB,
-      points: [{ kind: "principle", principle: TEAM_ONE_PLACE_DECIDES }],
-    },
-  ],
-  breachUsuallySits: "in the unit",
-  recipes: [],
-  correctUses: [],
-};
-
 const BRANCH_COUNT: Check = {
   name: "branch-count",
   symptom: { ruleSet: TOOL_RULE_SET, name: "tangled-function" },
@@ -128,32 +66,111 @@ const BRANCH_COUNT: Check = {
   engines: [{ name: "walker" }],
 };
 
-const FILE_WRITES: Check = {
-  name: "file-writes",
-  symptom: { ruleSet: ACME, name: "hidden-write" },
-  page: "hidden-write/file-writes.md",
-  forms: [],
-  findingSpecifics: [],
-  engines: [{ name: "eslint" }],
+const createTeamRules = (name: RuleSetName) => {
+  const acme = { name };
+
+  const noHiddenEffects: Principle = {
+    ruleSet: acme,
+    name: "no-hidden-effects",
+    title: "No hidden effects",
+  };
+
+  const teamDoerOrOrchestrator: Rule = {
+    ...DOER_OR_ORCHESTRATOR,
+    ruleSet: acme,
+    principle: noHiddenEffects,
+  };
+
+  const causesAnEffect: Case = {
+    ruleSet: acme,
+    name: "causes-an-effect",
+    title: "Causes an effect",
+    standing: "accepted",
+    owes: [
+      { kind: "principle", principle: noHiddenEffects },
+      { kind: "rule", rule: teamDoerOrOrchestrator },
+    ],
+  };
+
+  const teamOnePlaceDecides: Principle = { ...ONE_PLACE_DECIDES, ruleSet: acme };
+
+  const teamGuardFirst: Rule = { ...GUARD_FIRST, ruleSet: acme, principle: teamOnePlaceDecides };
+
+  const teamDoesOneJob: Case = {
+    ...DOES_ONE_JOB,
+    ruleSet: acme,
+    owes: [{ kind: "principle", principle: teamOnePlaceDecides }],
+  };
+
+  return {
+    acme,
+    noHiddenEffects,
+    teamDoerOrOrchestrator,
+    causesAnEffect,
+    teamOnePlaceDecides,
+    teamGuardFirst,
+    teamDoesOneJob,
+  };
 };
 
-const CATALOGUE: SymptomCatalogue = {
-  principles: [ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS, TEAM_ONE_PLACE_DECIDES],
-  rules: [DOER_OR_ORCHESTRATOR, GUARD_FIRST, TEAM_DOER_OR_ORCHESTRATOR, TEAM_GUARD_FIRST],
-  cases: [DOES_ONE_JOB, CAUSES_AN_EFFECT, TEAM_DOES_ONE_JOB],
-  recipes: [],
-  recordKinds: [],
-  symptoms: [TANGLED_FUNCTION, HIDDEN_WRITE],
-  clauses: [],
-  checks: [BRANCH_COUNT, FILE_WRITES],
-  namedBans: [],
+const createTeamFixtures = (name: RuleSetName) => {
+  const rules = createTeamRules(name);
+
+  const hiddenWrite: Symptom = {
+    ruleSet: rules.acme,
+    name: "hidden-write",
+    title: "Hidden write",
+    seen: "A write no caller sees.",
+    mayIndicate: [
+      {
+        case: rules.causesAnEffect,
+        points: [
+          { kind: "principle", principle: rules.noHiddenEffects },
+          { kind: "rule", rule: rules.teamDoerOrOrchestrator },
+        ],
+      },
+      {
+        case: rules.teamDoesOneJob,
+        points: [{ kind: "principle", principle: rules.teamOnePlaceDecides }],
+      },
+    ],
+    breachUsuallySits: "in the unit",
+    recipes: [],
+    correctUses: [],
+  };
+
+  const fileWrites: Check = {
+    name: "file-writes",
+    symptom: { ruleSet: rules.acme, name: "hidden-write" },
+    page: "hidden-write/file-writes.md",
+    forms: [],
+    findingSpecifics: [],
+    engines: [{ name: "eslint" }],
+  };
+
+  const catalogue: SymptomCatalogue = {
+    principles: [ONE_PLACE_DECIDES, rules.noHiddenEffects, rules.teamOnePlaceDecides],
+    rules: [DOER_OR_ORCHESTRATOR, GUARD_FIRST, rules.teamDoerOrOrchestrator, rules.teamGuardFirst],
+    cases: [DOES_ONE_JOB, rules.causesAnEffect, rules.teamDoesOneJob],
+    recipes: [],
+    recordKinds: [],
+    symptoms: [TANGLED_FUNCTION, hiddenWrite],
+    clauses: [],
+    checks: [BRANCH_COUNT, fileWrites],
+    namedBans: [],
+  };
+
+  return { ...rules, hiddenWrite, fileWrites, catalogue };
 };
 
 describe("mapNameToChains", () => {
   it("gives a check address its check and the symptom it sees", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
     const name = "tangled-function#branch-count";
 
-    const chains = mapNameToChains({ catalogue: CATALOGUE, name });
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
 
     expect(chains).toEqual({
       outcome: "ok",
@@ -162,20 +179,26 @@ describe("mapNameToChains", () => {
   });
 
   it("gives a team check its rule set's symptom when named with the rule set", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
     const name = "acme/hidden-write#file-writes";
 
-    const chains = mapNameToChains({ catalogue: CATALOGUE, name });
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
 
     expect(chains).toEqual({
       outcome: "ok",
-      value: [{ kind: "check", check: FILE_WRITES, symptom: HIDDEN_WRITE }],
+      value: [{ kind: "check", check: team.fileWrites, symptom: team.hiddenWrite }],
     });
   });
 
   it("gives a symptom its checks", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
     const name = "tangled-function";
 
-    const chains = mapNameToChains({ catalogue: CATALOGUE, name });
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
 
     expect(chains).toEqual({
       outcome: "ok",
@@ -183,38 +206,55 @@ describe("mapNameToChains", () => {
     });
   });
 
-  it.each<{ readonly name: string; readonly chain: RuleChain }>([
-    {
-      name: "doer-or-orchestrator",
-      chain: {
-        kind: "rule",
-        rule: DOER_OR_ORCHESTRATOR,
-        cases: [DOES_ONE_JOB],
-        symptoms: [TANGLED_FUNCTION],
-      },
-    },
-    {
-      name: "acme/doer-or-orchestrator",
-      chain: {
-        kind: "rule",
-        rule: TEAM_DOER_OR_ORCHESTRATOR,
-        cases: [CAUSES_AN_EFFECT],
-        symptoms: [HIDDEN_WRITE],
-      },
-    },
-  ])(
-    "gives the rule $name, apart from any of the same name another rule set owns, the cases that owe it and the symptoms that may indicate it",
-    ({ name, chain }) => {
-      const chains = mapNameToChains({ catalogue: CATALOGUE, name });
+  it("gives the rule doer-or-orchestrator, apart from any of the same name another rule set owns, the cases that owe it and the symptoms that may indicate it", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
+    const name = "doer-or-orchestrator";
 
-      expect(chains).toEqual({ outcome: "ok", value: [chain] });
-    },
-  );
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
+
+    expect(chains).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "rule",
+          rule: DOER_OR_ORCHESTRATOR,
+          cases: [DOES_ONE_JOB],
+          symptoms: [TANGLED_FUNCTION],
+        },
+      ],
+    });
+  });
+
+  it("gives the rule acme/doer-or-orchestrator, apart from any of the same name another rule set owns, the cases that owe it and the symptoms that may indicate it", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
+    const name = "acme/doer-or-orchestrator";
+
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
+
+    expect(chains).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "rule",
+          rule: team.teamDoerOrOrchestrator,
+          cases: [team.causesAnEffect],
+          symptoms: [team.hiddenWrite],
+        },
+      ],
+    });
+  });
 
   it("gives a rule no symptom points at empty lists", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
     const name = "guard-first";
 
-    const chains = mapNameToChains({ catalogue: CATALOGUE, name });
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
 
     expect(chains).toEqual({
       outcome: "ok",
@@ -222,72 +262,121 @@ describe("mapNameToChains", () => {
     });
   });
 
-  it.each<{ readonly name: string; readonly chain: CaseChain }>([
-    {
-      name: "does-one-job",
-      chain: { kind: "case", case: DOES_ONE_JOB, symptoms: [TANGLED_FUNCTION] },
-    },
-    {
-      name: "acme/does-one-job",
-      chain: { kind: "case", case: TEAM_DOES_ONE_JOB, symptoms: [HIDDEN_WRITE] },
-    },
-    {
-      name: "acme/causes-an-effect",
-      chain: { kind: "case", case: CAUSES_AN_EFFECT, symptoms: [HIDDEN_WRITE] },
-    },
-  ])(
-    "gives the case $name, apart from any of the same name another rule set owns, the symptoms that may indicate it",
-    ({ name, chain }) => {
-      const chains = mapNameToChains({ catalogue: CATALOGUE, name });
+  it("gives the case does-one-job, apart from any of the same name another rule set owns, the symptoms that may indicate it", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
+    const name = "does-one-job";
 
-      expect(chains).toEqual({ outcome: "ok", value: [chain] });
-    },
-  );
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
 
-  it.each<{ readonly name: string; readonly chain: PrincipleChain }>([
-    {
-      name: "one-place-decides",
-      chain: {
-        kind: "principle",
-        principle: ONE_PLACE_DECIDES,
-        rules: [DOER_OR_ORCHESTRATOR, GUARD_FIRST],
-        cases: [DOES_ONE_JOB],
-        symptoms: [],
-      },
-    },
-    {
-      name: "acme/one-place-decides",
-      chain: {
-        kind: "principle",
-        principle: TEAM_ONE_PLACE_DECIDES,
-        rules: [TEAM_GUARD_FIRST],
-        cases: [TEAM_DOES_ONE_JOB],
-        symptoms: [HIDDEN_WRITE],
-      },
-    },
-    {
-      name: "acme/no-hidden-effects",
-      chain: {
-        kind: "principle",
-        principle: NO_HIDDEN_EFFECTS,
-        rules: [TEAM_DOER_OR_ORCHESTRATOR],
-        cases: [CAUSES_AN_EFFECT],
-        symptoms: [HIDDEN_WRITE],
-      },
-    },
-  ])(
-    "gives the principle $name, apart from any of the same name another rule set owns, its rules, the cases that owe it and the symptoms that point at it",
-    ({ name, chain }) => {
-      const chains = mapNameToChains({ catalogue: CATALOGUE, name });
+    expect(chains).toEqual({
+      outcome: "ok",
+      value: [{ kind: "case", case: DOES_ONE_JOB, symptoms: [TANGLED_FUNCTION] }],
+    });
+  });
 
-      expect(chains).toEqual({ outcome: "ok", value: [chain] });
-    },
-  );
+  it("gives the case acme/does-one-job, apart from any of the same name another rule set owns, the symptoms that may indicate it", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
+    const name = "acme/does-one-job";
+
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
+
+    expect(chains).toEqual({
+      outcome: "ok",
+      value: [{ kind: "case", case: team.teamDoesOneJob, symptoms: [team.hiddenWrite] }],
+    });
+  });
+
+  it("gives the case acme/causes-an-effect, apart from any of the same name another rule set owns, the symptoms that may indicate it", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
+    const name = "acme/causes-an-effect";
+
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
+
+    expect(chains).toEqual({
+      outcome: "ok",
+      value: [{ kind: "case", case: team.causesAnEffect, symptoms: [team.hiddenWrite] }],
+    });
+  });
+
+  it("gives the principle one-place-decides, apart from any of the same name another rule set owns, its rules, the cases that owe it and the symptoms that point at it", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
+    const name = "one-place-decides";
+
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
+
+    expect(chains).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "principle",
+          principle: ONE_PLACE_DECIDES,
+          rules: [DOER_OR_ORCHESTRATOR, GUARD_FIRST],
+          cases: [DOES_ONE_JOB],
+          symptoms: [],
+        },
+      ],
+    });
+  });
+
+  it("gives the principle acme/one-place-decides, apart from any of the same name another rule set owns, its rules, the cases that owe it and the symptoms that point at it", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
+    const name = "acme/one-place-decides";
+
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
+
+    expect(chains).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "principle",
+          principle: team.teamOnePlaceDecides,
+          rules: [team.teamGuardFirst],
+          cases: [team.teamDoesOneJob],
+          symptoms: [team.hiddenWrite],
+        },
+      ],
+    });
+  });
+
+  it("gives the principle acme/no-hidden-effects, apart from any of the same name another rule set owns, its rules, the cases that owe it and the symptoms that point at it", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
+    const name = "acme/no-hidden-effects";
+
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
+
+    expect(chains).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "principle",
+          principle: team.noHiddenEffects,
+          rules: [team.teamDoerOrOrchestrator],
+          cases: [team.causesAnEffect],
+          symptoms: [team.hiddenWrite],
+        },
+      ],
+    });
+  });
 
   it("names the closest held names, nearest first, for a name it does not hold", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
     const name = "guard-frst";
 
-    const chains = mapNameToChains({ catalogue: CATALOGUE, name });
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
 
     expect(chains).toEqual({
       outcome: "failed",
@@ -296,9 +385,12 @@ describe("mapNameToChains", () => {
   });
 
   it("names every held name that contains the given text first", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeamFixtures(acme.value);
     const name = "tangled";
 
-    const chains = mapNameToChains({ catalogue: CATALOGUE, name });
+    const chains = mapNameToChains({ catalogue: team.catalogue, name });
 
     expect(chains).toEqual({
       outcome: "failed",

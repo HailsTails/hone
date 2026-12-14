@@ -25,6 +25,7 @@ const createCatalogueFailingStages = (): VersionTwoStages => ({
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
     records: vi.fn<BaseReads["records"]>(),
     renamed: vi.fn<BaseReads["renamed"]>(),
+    changedFiles: vi.fn<BaseReads["changedFiles"]>(),
     changes: vi.fn<BaseReads["changes"]>(),
     comparability: vi.fn<BaseReads["comparability"]>(),
     landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),

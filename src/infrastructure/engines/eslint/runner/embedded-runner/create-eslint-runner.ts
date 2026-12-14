@@ -48,12 +48,12 @@ import {
   packageFoldersOf,
   nestedConfigurationFoldersOf,
   unprojectedFoldersOf,
-  slicePathOf,
+  mapRootToSlicePath,
 } from "../config-roots/projection-slices.ts";
 import {
   createNamespaceImports,
   createNamespacePluginSpecifier,
-  packageSliceProblemsOf,
+  listPackageSliceProblems,
   type ProjectionClause,
   type SliceOrigin,
   slicedProjectionWrites,
@@ -106,7 +106,6 @@ import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import { projectionHolding } from "../projection/projection-holding.ts";
 import { projectionStateAt } from "../projection/projection-states.ts";
-import { PROJECTION_PATH } from "../projection/projection-text.ts";
 import {
   type CurrentProjection,
   type ProjectionFiles,
@@ -126,6 +125,7 @@ import type {
 import { type EslintRepository, eslintRepositoryOver } from "./eslint-repository.ts";
 
 export type EslintRunnerPorts = Omit<ChecksRunnerPorts, "repositoryAt"> & {
+  readonly projectionFile: RepoPath;
   readonly repositoryAt: (request: { readonly repoRoot: AbsolutePath }) => EslintRepository;
 };
 
@@ -139,6 +139,7 @@ type ProjectionStatus = {
 };
 
 type SliceSource = {
+  readonly projectionFile: RepoPath;
   readonly clauses: readonly ProjectionClause[];
   readonly records: readonly ExceptionRecord[];
   readonly origin: SliceOrigin;
@@ -383,7 +384,8 @@ const sliceOriginOf = (request: {
   install: request.origin.install,
 });
 
-const unconfiguredSlicesOf = (request: {
+const listUnconfiguredSlices = (request: {
+  readonly projectionFile: RepoPath;
   readonly folderConfiguration: EslintRepository["folderConfiguration"];
   readonly run: EmbeddedRunRequest;
   readonly roots: readonly ConfigRoot[];
@@ -392,7 +394,12 @@ const unconfiguredSlicesOf = (request: {
     root.placement === "package" &&
     request.run.declaredConfigRoots.includes(root.directory) &&
     request.folderConfiguration({ folder: root.directory }) === "unconfigured"
-      ? [{ slice: slicePathOf({ root }), state: "unconfigured" as const }]
+      ? [
+          {
+            slice: mapRootToSlicePath({ root, projectionFile: request.projectionFile }),
+            state: "unconfigured" as const,
+          },
+        ]
       : [],
   );
 
@@ -713,7 +720,8 @@ const lintedReport = (request: {
         : governedReport({ ...request, lintedFiles: lintedFiles.value }),
   );
 
-const unappliedSliceOf = (request: {
+const createUnappliedSlice = (request: {
+  readonly projectionFile: RepoPath;
   readonly folder: RepoPath;
   readonly state: "not-applied" | "nested-configuration";
   readonly selected: readonly SelectedClause[];
@@ -727,13 +735,17 @@ const unappliedSliceOf = (request: {
   }) === "not-in-effect"
     ? [
         {
-          slice: slicePathOf({ root: { placement: "package", directory: request.folder } }),
+          slice: mapRootToSlicePath({
+            root: { placement: "package", directory: request.folder },
+            projectionFile: request.projectionFile,
+          }),
           state: request.state,
         },
       ]
     : [];
 
-const unappliedSlicesOf = (request: {
+const listUnappliedSlices = (request: {
+  readonly projectionFile: RepoPath;
   readonly roots: readonly ConfigRoot[];
   readonly selected: readonly SelectedClause[];
   readonly records: readonly ExceptionRecord[];
@@ -750,7 +762,8 @@ const unappliedSlicesOf = (request: {
   return request.roots.flatMap((root) =>
     root.placement === "repository"
       ? []
-      : unappliedSliceOf({
+      : createUnappliedSlice({
+          projectionFile: request.projectionFile,
           folder: root.directory,
           state: "not-applied",
           selected: request.selected,
@@ -760,7 +773,8 @@ const unappliedSlicesOf = (request: {
   );
 };
 
-const nestedConfigurationSlicesOf = (request: {
+const listNestedConfigurationSlices = (request: {
+  readonly projectionFile: RepoPath;
   readonly folders: readonly RepoPath[];
   readonly selected: readonly SelectedClause[];
   readonly records: readonly ExceptionRecord[];
@@ -769,7 +783,8 @@ const nestedConfigurationSlicesOf = (request: {
   const clauseWide = request.records.filter((record) => record.kind === "clause-wide-carve-out");
   return request.folders.flatMap((folder) => {
     const prefix = `${folder}/`;
-    return unappliedSliceOf({
+    return createUnappliedSlice({
+      projectionFile: request.projectionFile,
       folder,
       state: "nested-configuration",
       selected: request.selected,
@@ -784,7 +799,7 @@ const nestedConfigurationSlicesOf = (request: {
   });
 };
 
-const queriedReport = (request: {
+const createQueriedReport = (request: {
   readonly run: EmbeddedRunRequest;
   readonly selected: readonly SelectedClause[];
   readonly status: ProjectionStatus;
@@ -801,13 +816,15 @@ const queriedReport = (request: {
   const queried = request.queried.value;
   const records = recordsUnderCheck({ records: request.run.records, checked: queried.checked });
   if (projectionEffect({ selected: request.selected, records, queried }) === "not-in-effect") {
-    const unapplied = unappliedSlicesOf({
+    const unapplied = listUnappliedSlices({
+      projectionFile: request.ports.projectionFile,
       roots: request.attributedRoots,
       selected: request.selected,
       records: request.run.records,
       queried,
     });
-    const nested = nestedConfigurationSlicesOf({
+    const nested = listNestedConfigurationSlices({
+      projectionFile: request.ports.projectionFile,
       folders: request.nestedFolders,
       selected: request.selected,
       records: request.run.records,
@@ -849,7 +866,7 @@ const governedRun = (request: {
       names: VERSION_ONE_NAMES,
     },
   }).then((queried) =>
-    queriedReport({
+    createQueriedReport({
       ...request,
       attributedRoots: lookup.kind === "repository-root" ? [] : request.roots,
       nestedFolders:
@@ -866,7 +883,7 @@ const governedRun = (request: {
   );
 };
 
-const projectionStatusOf = (request: {
+const createProjectionStatus = (request: {
   readonly current: CurrentProjection;
   readonly source: SliceSource;
   readonly roots: readonly ConfigRoot[];
@@ -876,7 +893,7 @@ const projectionStatusOf = (request: {
   if (generated.outcome === "failed") {
     return generated;
   }
-  const slices = packageSliceProblemsOf({
+  const slices = listPackageSliceProblems({
     ...request.source,
     projectionFiles: request.projectionFiles,
     roots: request.roots,
@@ -891,18 +908,30 @@ const projectionStatusOf = (request: {
   };
 };
 
-const selectedRun = (request: {
+const addUnprojectedFolders = (request: {
+  readonly report: Outcome<EslintRunReport>;
+  readonly unprojectedFolders: EslintRunReport["unprojectedFolders"];
+}): Outcome<EslintRunReport> =>
+  request.report.outcome === "failed"
+    ? request.report
+    : {
+        outcome: "ok",
+        value: { ...request.report.value, unprojectedFolders: request.unprojectedFolders },
+      };
+
+const runSelectedClauses = (request: {
   readonly run: EmbeddedRunRequest;
   readonly selected: readonly SelectedClause[];
   readonly origin: ImportOrigin;
   readonly ports: EslintRunnerPorts;
 }): Promise<Outcome<EslintRunReport>> => {
+  const { projectionFile } = request.ports;
   const repository = request.ports.repositoryAt({ repoRoot: request.run.repoRoot });
-  const states = repository.projectionFiles.currentOf({ files: [PROJECTION_PATH] });
+  const states = repository.projectionFiles.currentOf({ files: [projectionFile] });
   if (states.outcome === "failed") {
     return Promise.resolve(states);
   }
-  const current = projectionStateAt({ states: states.value, file: PROJECTION_PATH });
+  const current = projectionStateAt({ states: states.value, file: projectionFile });
   if (current.outcome === "failed") {
     return Promise.resolve(current);
   }
@@ -918,9 +947,10 @@ const selectedRun = (request: {
     declared: request.run.declaredConfigRoots,
     lookup: lookup.value.kind,
   });
-  const status = projectionStatusOf({
+  const status = createProjectionStatus({
     current: current.value,
     source: {
+      projectionFile,
       clauses: projectionClausesOf({ configured: request.selected }),
       records: request.run.records,
       origin: sliceOriginOf({ path: request.ports.path, origin: request.origin }),
@@ -944,7 +974,8 @@ const selectedRun = (request: {
       ...status.value,
       slices: [
         ...status.value.slices,
-        ...unconfiguredSlicesOf({
+        ...listUnconfiguredSlices({
+          projectionFile,
           folderConfiguration: repository.folderConfiguration,
           run: request.run,
           roots,
@@ -953,11 +984,7 @@ const selectedRun = (request: {
     },
     roots,
     lookup: lookup.value,
-  }).then((report) =>
-    report.outcome === "failed"
-      ? report
-      : { outcome: "ok", value: { ...report.value, unprojectedFolders } },
-  );
+  }).then((report) => addUnprojectedFolders({ report, unprojectedFolders }));
 };
 
 const importOriginOf = (request: {
@@ -978,9 +1005,12 @@ const importOriginOf = (request: {
       };
 };
 
-type ProjectionPorts = Pick<EslintRunnerPorts, "coreInstall" | "path" | "repositoryAt">;
+type ProjectionPorts = Pick<
+  EslintRunnerPorts,
+  "coreInstall" | "path" | "repositoryAt" | "projectionFile"
+>;
 
-const projectionPlanOf = (request: {
+const createEslintProjectionPlan = (request: {
   readonly request: ProjectionRequest;
   readonly ports: ProjectionPorts;
 }): Outcome<Parameters<typeof slicedProjectionWrites>[0]> => {
@@ -1002,6 +1032,7 @@ const projectionPlanOf = (request: {
   }
   const repository = request.ports.repositoryAt({ repoRoot: request.request.repoRoot });
   const source = {
+    projectionFile: request.ports.projectionFile,
     projectionFiles: repository.projectionFiles,
     clauses: projectionClausesOf({ configured: configured.value }),
     records: request.request.records,
@@ -1025,7 +1056,7 @@ const projectedWrite = (request: {
   readonly request: ProjectionRequest;
   readonly ports: ProjectionPorts;
 }): Promise<Outcome<readonly ProjectionWrite[]>> => {
-  const plan = projectionPlanOf(request);
+  const plan = createEslintProjectionPlan(request);
   return Promise.resolve(plan.outcome === "failed" ? plan : slicedProjectionWrites(plan.value));
 };
 
@@ -1038,7 +1069,7 @@ const mapVersionOneProjectionImports = (request: {
   if (imports.length === 0) {
     return { outcome: "ok", value: text };
   }
-  const plan = projectionPlanOf({ request: projection, ports: request.ports });
+  const plan = createEslintProjectionPlan({ request: projection, ports: request.ports });
   if (plan.outcome === "failed") {
     return plan;
   }
@@ -1102,7 +1133,7 @@ const ranClauses = (request: {
           }).then((selected) =>
             selected.outcome === "failed"
               ? selected
-              : selectedRun({
+              : runSelectedClauses({
                   run: request.run,
                   selected: selected.value,
                   origin: origin.value,
@@ -1143,8 +1174,11 @@ export const eslintRunnerOver = (ports: EslintRunnerPorts): EmbeddedRunner => ({
   project: (request) => projectedWrite({ request, ports }),
 });
 
-export const createEslintRunner = (platform: EslintPlatformPorts): EmbeddedRunner =>
+export const createEslintRunner = (
+  platform: EslintPlatformPorts & { readonly projectionFile: RepoPath },
+): EmbeddedRunner =>
   eslintRunnerOver({
+    projectionFile: platform.projectionFile,
     repositoryAt: ({ repoRoot }) => eslintRepositoryOver({ ...platform, repoRoot }),
     coreInstall: ({ installRoot }) => coreInstallOf({ ...platform, installRoot }),
     modules: platform.modules,
@@ -1152,25 +1186,29 @@ export const createEslintRunner = (platform: EslintPlatformPorts): EmbeddedRunne
     eslint: platform.eslint,
   });
 
-export const versionOneProjectionOver = (platform: {
+export const createVersionOneProjectionPort = (platform: {
+  readonly projectionFile: RepoPath;
   readonly fileText: FileTextPort;
   readonly fileRemoval: FileRemovalPort;
   readonly path: PathPort;
   readonly moduleExtension: EslintPlatformPorts["moduleExtension"];
 }): VersionOneProjectionPort => {
   const ports: ProjectionPorts = {
+    projectionFile: platform.projectionFile,
     path: platform.path,
     repositoryAt: ({ repoRoot }) => eslintRepositoryOver({ ...platform, repoRoot }),
     coreInstall: ({ installRoot }) => coreInstallOf({ ...platform, installRoot }),
   };
   return {
     inspect: async (request) => {
-      const plan = projectionPlanOf({ request, ports });
+      const plan = createEslintProjectionPlan({ request, ports });
       if (plan.outcome === "failed") return plan;
       return {
         outcome: "ok",
         value: {
-          files: plan.value.roots.map((root) => slicePathOf({ root })),
+          files: plan.value.roots.map((root) =>
+            mapRootToSlicePath({ root, projectionFile: platform.projectionFile }),
+          ),
           ruleIds: new Map(
             plan.value.clauses.map(({ address, ruleId }) => [
               clauseAddressText({ address }),
