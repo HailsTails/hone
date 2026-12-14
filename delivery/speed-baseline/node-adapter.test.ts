@@ -9,9 +9,18 @@ import type { ExecutionPort } from "../../src/infrastructure/node/process/execut
 import {
   createHoneCheckPort,
   createHoneCommandPort,
+  createLaunchCountVariables,
   createOxlintLaunchPort,
   type LaunchCountExecution,
+  mapCheckToEnvironment,
 } from "./node-adapter.ts";
+
+const PATH_NAME = "PATH";
+const TMPDIR_NAME = "TMPDIR";
+const TEMP_NAME = "TEMP";
+const TMP_NAME = "TMP";
+const NODE_OPTIONS_NAME = "NODE_OPTIONS";
+const OXLINT_LAUNCHES_NAME = "HONE_SPEED_BASELINE_OXLINT_LAUNCHES";
 
 describe("createHoneCheckPort run", () => {
   it("checks the copy against the base revision in the sample's temporary folder, with the CPU-time writer preloaded, and reads the CPU time it wrote", () => {
@@ -453,6 +462,48 @@ describe("createHoneCommandPort run", () => {
         subcommand: "record-debt",
         command: { kind: "exited", status: 2, output: "load failure\n" },
       },
+    });
+  });
+});
+
+describe("mapCheckToEnvironment", () => {
+  it("keeps the ambient variables, points every temporary-folder variable at the sample's folder, and lets the given variables win", () => {
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.hone-speed-temporary");
+    assert(temporaryFolder.outcome === "ok");
+
+    const environment = mapCheckToEnvironment({
+      ambient: {
+        [PATH_NAME]: "/usr/bin",
+        [TMPDIR_NAME]: "/tmp",
+        [NODE_OPTIONS_NAME]: "--max-old-space-size=512",
+      },
+      temporaryFolder: temporaryFolder.value,
+      variables: { [NODE_OPTIONS_NAME]: "--import=file:///report.ts" },
+    });
+
+    expect(environment).toEqual({
+      [PATH_NAME]: "/usr/bin",
+      [TMPDIR_NAME]: "/work/copy/.hone-speed-temporary",
+      [TEMP_NAME]: "/work/copy/.hone-speed-temporary",
+      [TMP_NAME]: "/work/copy/.hone-speed-temporary",
+      [NODE_OPTIONS_NAME]: "--import=file:///report.ts",
+    });
+  });
+});
+
+describe("createLaunchCountVariables", () => {
+  it("preloads the launch report and names the launches folder", () => {
+    const launchesFolder = createAbsoluteRoot("/work/copy/.hone-speed-temporary/oxlint-launches");
+    assert(launchesFolder.outcome === "ok");
+
+    const variables = createLaunchCountVariables({
+      launchesFolder: launchesFolder.value,
+      launchReportUrl: "file:///hone/delivery/speed-baseline/oxlint-launch-report.ts",
+    });
+
+    expect(variables).toEqual({
+      [NODE_OPTIONS_NAME]: "--import=file:///hone/delivery/speed-baseline/oxlint-launch-report.ts",
+      [OXLINT_LAUNCHES_NAME]: "/work/copy/.hone-speed-temporary/oxlint-launches",
     });
   });
 });

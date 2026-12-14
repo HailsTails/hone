@@ -464,12 +464,16 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("names the side whose check failed while its Oxlint launches were counted, and exits 3", () => {
+  it("names the side whose check failed while its Oxlint launches were counted, with the leftovers, and exits 3", () => {
+    const roots = everyOk({ entries: ["/work/count"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [countSample] = roots.value;
+
     const outcome: SpeedBaselineOutcome = {
       kind: "uncounted",
       side: "head",
       failure: { kind: "oxlint-launches-unread", path: "/t/oxlint-launches", detail: "ENOENT" },
-      leftovers: [],
+      leftovers: [{ kind: "directory-unremoved", directory: countSample, detail: "EBUSY" }],
     };
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
@@ -477,7 +481,8 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     expect(report).toEqual({
       out: "",
       error:
-        "speed-baseline: the head check could not read its Oxlint launches at /t/oxlint-launches: ENOENT while its Oxlint launches were counted\n",
+        "speed-baseline: the head check could not read its Oxlint launches at /t/oxlint-launches: ENOENT while its Oxlint launches were counted\n" +
+        "speed-baseline: /work/count could not be removed: EBUSY\n",
       exitCode: 3,
     });
   });

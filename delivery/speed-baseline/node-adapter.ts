@@ -5,6 +5,7 @@ import type { Result } from "../../src/domain/result.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import {
   createDefaultExecutionPort,
+  type ExecutionEnvironment,
   type ExecutionExit,
   type ExecutionPort,
 } from "../../src/infrastructure/node/process/execution-port.ts";
@@ -24,6 +25,24 @@ const CHECK_VERDICT_STATUSES: readonly number[] = [0, 1];
 
 const TEMPORARY_FOLDER_VARIABLES: readonly string[] = ["TMPDIR", "TEMP", "TMP"];
 
+export const mapCheckToEnvironment = (request: {
+  readonly ambient: ExecutionEnvironment;
+  readonly temporaryFolder: AbsolutePath;
+  readonly variables: Readonly<Record<string, string>>;
+}): ExecutionEnvironment => ({
+  ...request.ambient,
+  ...Object.fromEntries(TEMPORARY_FOLDER_VARIABLES.map((name) => [name, request.temporaryFolder])),
+  ...request.variables,
+});
+
+export const createLaunchCountVariables = (request: {
+  readonly launchesFolder: AbsolutePath;
+  readonly launchReportUrl: string;
+}): Readonly<Record<string, string>> => ({
+  [NODE_OPTIONS_VARIABLE]: `--import=${request.launchReportUrl}`,
+  [OXLINT_LAUNCHES_VARIABLE]: request.launchesFolder,
+});
+
 const createCheckExecutionPort = (request: {
   readonly temporaryFolder: AbsolutePath;
   readonly variables: Readonly<Record<string, string>>;
@@ -31,13 +50,7 @@ const createCheckExecutionPort = (request: {
   createDefaultExecutionPort({
     policy: {
       executable: "node",
-      environment: ({ ambient }) => ({
-        ...ambient,
-        ...Object.fromEntries(
-          TEMPORARY_FOLDER_VARIABLES.map((name) => [name, request.temporaryFolder]),
-        ),
-        ...request.variables,
-      }),
+      environment: ({ ambient }) => mapCheckToEnvironment({ ...request, ambient }),
       timeoutMilliseconds: undefined,
       maximumOutputBytes: 256 * 1024 * 1024,
       stdout: "captured",
@@ -56,10 +69,7 @@ export const createLaunchCountExecutionPort = (request: {
 }): ExecutionPort<"captured", "none"> =>
   createCheckExecutionPort({
     temporaryFolder: request.temporaryFolder,
-    variables: {
-      [NODE_OPTIONS_VARIABLE]: `--import=${request.launchReportUrl}`,
-      [OXLINT_LAUNCHES_VARIABLE]: request.launchesFolder,
-    },
+    variables: createLaunchCountVariables(request),
   });
 
 const mapCheckRunToVerdict = (request: {

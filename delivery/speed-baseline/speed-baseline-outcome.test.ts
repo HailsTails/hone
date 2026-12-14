@@ -165,25 +165,37 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         kind: "unprepared",
         refusal: { side: "head", failure: { kind: "lockfile-missing" } },
       },
+      leftover: "/work/install",
       outcome: {
         kind: "unprepared",
         refusal: { side: "head", failure: { kind: "lockfile-missing" } },
-        leftovers: [],
+        leftovers: [{ kind: "directory-unremoved", directory: "/work/install", detail: "EBUSY" }],
       },
     },
     {
       failure: { kind: "uncounted", side: "baseline", failure: { kind: "cpu-time-missing" } },
+      leftover: "/work/count",
       outcome: {
         kind: "uncounted",
         side: "baseline",
         failure: { kind: "cpu-time-missing" },
-        leftovers: [],
+        leftovers: [{ kind: "directory-unremoved", directory: "/work/count", detail: "EBUSY" }],
       },
     },
-  ] satisfies readonly { readonly failure: LaunchCountFailure; readonly outcome: unknown }[])(
-    "gives a failed launch count as its own outcome: $failure.kind",
-    ({ failure, outcome }) => {
-      const counted = mapLaunchCountFailureToOutcome({ failure, leftovers: [] });
+  ] satisfies readonly {
+    readonly failure: LaunchCountFailure;
+    readonly leftover: "/work/install" | "/work/count";
+    readonly outcome: unknown;
+  }[])(
+    "gives a failed launch count as its own outcome, with its leftovers: $failure.kind",
+    ({ failure, leftover, outcome }) => {
+      const directory = createAbsoluteRoot(leftover);
+      assert(directory.outcome === "ok");
+
+      const counted = mapLaunchCountFailureToOutcome({
+        failure,
+        leftovers: [{ kind: "directory-unremoved", directory: directory.value, detail: "EBUSY" }],
+      });
 
       expect(counted).toEqual(outcome);
     },

@@ -10,15 +10,7 @@ const TREES = { baseline: "4b825dc6", head: "9c1185a5" };
 describe("countOxlintLaunches", () => {
   it("counts each side's launches in its own sample, then removes it", () => {
     const roots = everyOk({
-      entries: [
-        "/work/baseline",
-        "/work/baseline/hone.js",
-        "/work/head",
-        "/work/head/hone.js",
-        "/work/samples/5",
-        "/work/samples/5/.tmp",
-        "/work/large-repo",
-      ] as const,
+      entries: ["/b", "/b/hone.js", "/h", "/h/hone.js", "/s", "/t", "/r"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
@@ -56,12 +48,20 @@ describe("countOxlintLaunches", () => {
     }).toEqual({
       counts: { launches: { outcome: "ok", value: { baseline: 23, head: 21 } }, leftovers: [] },
       written: [
-        [expect.objectContaining({ side: "baseline", tree: "4b825dc6", sampleIndex: 5 })],
-        [expect.objectContaining({ side: "head", tree: "9c1185a5", sampleIndex: 5 })],
+        [
+          {
+            repo: "/r",
+            side: "baseline",
+            sampleIndex: 5,
+            install: installs.baseline,
+            tree: "4b825dc6",
+          },
+        ],
+        [{ repo: "/r", side: "head", sampleIndex: 5, install: installs.head, tree: "9c1185a5" }],
       ],
       counted: [
-        [expect.objectContaining({ command: "/work/baseline/hone.js", repo: "/work/samples/5" })],
-        [expect.objectContaining({ command: "/work/head/hone.js", repo: "/work/samples/5" })],
+        [{ temporaryFolder: "/t", command: "/b/hone.js", repo: "/s", baseRevision: "a4af1c897" }],
+        [{ temporaryFolder: "/t", command: "/h/hone.js", repo: "/s", baseRevision: "a4af1c897" }],
       ],
       removed: 2,
     });
