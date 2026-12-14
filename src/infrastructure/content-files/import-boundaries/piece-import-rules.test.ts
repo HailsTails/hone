@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";

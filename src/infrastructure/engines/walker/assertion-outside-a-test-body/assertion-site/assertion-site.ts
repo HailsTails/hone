@@ -14,7 +14,6 @@ import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   Identifier,
   ImportSpecifier,
-  SyntaxApi,
   SyntaxTree,
   TypeChecker,
 } from "../../runner/toolchain/typescript-parse.ts";

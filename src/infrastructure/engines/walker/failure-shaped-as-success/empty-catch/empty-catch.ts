@@ -2,7 +2,7 @@ import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts
 import { type SyntaxVisit, createSyntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 import type { SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
-const mapArgumentToCallbackBody = (
+export const mapArgumentToCallbackBody = (
   request: Pick<SyntaxVisit, "syntaxApi"> & { readonly argument: SyntaxNode | undefined },
 ): "empty" | "written" => {
   const { syntaxApi, argument } = request;

@@ -22,7 +22,6 @@ import {
   type HeldCheck,
 } from "../../src/domain/language-layer/rule-content.ts";
 import type {
-  RecordKind,
   SymptomCatalogue,
   AuthorisedLocationKind,
   UnboundRecordKind,
@@ -45,6 +44,7 @@ const EMPTY_RUN_REPORT: RunReport = {
   "not-adopted": [],
   "not-run": [],
   editions: [],
+  forfeitures: [],
   findings: [],
   answered: [],
   held: [],
@@ -155,6 +155,7 @@ const createCheckRun = (request: {
     output: request.output,
     runs: [],
     moved: [],
+    records: [],
     changed: new Set(),
     request: { kind: "none" },
     base: { measured: "no", base: { state: "not-given" } },
