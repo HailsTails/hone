@@ -42,15 +42,6 @@ type EslintLineRow = {
   readonly toolchainModules: EslintToolchainModules;
 };
 
-type PackageRuleRow = {
-  readonly name: string;
-  readonly folder: string;
-  readonly packageFolder: string;
-  readonly slice: string;
-  readonly file: "kept.ts" | "legacy.ts";
-  readonly state: RuleState;
-};
-
 const fileText = createDefaultFileTextPort({});
 
 const fileRemoval = createDefaultFileRemovalPort({});
@@ -928,7 +919,14 @@ export default [...checks,
     });
   });
 
-  it.each<PackageRuleRow>([
+  it.each<{
+    readonly name: string;
+    readonly folder: string;
+    readonly packageFolder: string;
+    readonly slice: string;
+    readonly file: "kept.ts" | "legacy.ts";
+    readonly state: RuleState;
+  }>([
     {
       name: "configures the rule on a package file from inside that package, through the root checks file its slice imports",
       folder: "three-roots-package-a-kept",

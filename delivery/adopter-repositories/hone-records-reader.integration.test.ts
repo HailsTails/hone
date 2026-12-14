@@ -34,8 +34,7 @@ const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),
 );
 
-const AUTHORISED_IMPORTS =
-  "hone-records/authorised-locations/outside-import-past-a-boundary.json";
+const AUTHORISED_IMPORTS = "hone-records/authorised-locations/outside-import-past-a-boundary.json";
 
 const GIT_INIT = ["init", "-q"];
 

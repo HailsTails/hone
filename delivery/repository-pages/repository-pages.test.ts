@@ -14,7 +14,10 @@ describe("readRepositoryPages", () => {
   it("reads the text of each page Git tracks and lists every tracked path", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const tracked = everyOk({ entries: ["README.md", "src/hone.ts"] as const, resolve: createRepoPath });
+    const tracked = everyOk({
+      entries: ["README.md", "src/hone.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(tracked.outcome === "ok");
     const trackedPaths = vi
       .fn<GitPort["trackedPaths"]>()

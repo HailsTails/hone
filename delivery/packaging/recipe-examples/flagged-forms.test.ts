@@ -63,6 +63,7 @@ describe("createFlaggedFormsPort", () => {
       createRunner: () => ({ run }),
       path,
       repoRoot: REPO,
+      blockFile: block.value,
     }).read({
       source: "if (a) {}\n",
       check: "branch-in-a-test#test-body",
@@ -73,6 +74,8 @@ describe("createFlaggedFormsPort", () => {
   });
 
   it("runs only the check's newest walker edition", async () => {
+    const blockFile = createRepoPath("examples/block.test.ts");
+    assert(blockFile.outcome === "ok");
     const otherEngineBinding = {
       ...BRANCH_BINDING,
       ruleSet: "hone",
@@ -98,7 +101,12 @@ describe("createFlaggedFormsPort", () => {
     });
     const path = { join: () => "/repo/recipe-example.test.ts" };
 
-    await createFlaggedFormsPort({ createRunner: () => ({ run }), path, repoRoot: REPO }).read({
+    await createFlaggedFormsPort({
+      createRunner: () => ({ run }),
+      path,
+      repoRoot: REPO,
+      blockFile: blockFile.value,
+    }).read({
       source: "if (a) {}\n",
       check: "branch-in-a-test#test-body",
       bindings: [
@@ -113,6 +121,8 @@ describe("createFlaggedFormsPort", () => {
   });
 
   it("runs the walker over the block written beside the repository root", async () => {
+    const blockFile = createRepoPath("examples/block.test.ts");
+    assert(blockFile.outcome === "ok");
     const tenthEdition = createEdition("10");
     assert(tenthEdition.outcome === "ok");
     const binding: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
@@ -125,14 +135,19 @@ describe("createFlaggedFormsPort", () => {
     };
     const createRunner = vi.fn<CreateBlockRunner>().mockReturnValue({ run });
 
-    await createFlaggedFormsPort({ createRunner, path, repoRoot: REPO }).read({
+    await createFlaggedFormsPort({
+      createRunner,
+      path,
+      repoRoot: REPO,
+      blockFile: blockFile.value,
+    }).read({
       source: "if (a) {}\n",
       check: "branch-in-a-test#test-body",
       bindings: [binding],
     });
 
     expect(path.join).toHaveBeenCalledExactlyOnceWith({
-      segments: ["/repo", "recipe-example.test.ts"],
+      segments: ["/repo", "examples/block.test.ts"],
     });
     expect(createRunner).toHaveBeenCalledExactlyOnceWith({
       blockPath: "/repo/recipe-example.test.ts",
@@ -141,8 +156,8 @@ describe("createFlaggedFormsPort", () => {
     expect(run).toHaveBeenCalledExactlyOnceWith({
       repoRoot: "/repo",
       installRoot: "/repo",
-      files: ["recipe-example.test.ts"],
-      trackedPaths: ["recipe-example.test.ts"],
+      files: ["examples/block.test.ts"],
+      trackedPaths: ["examples/block.test.ts"],
       uncheckedPaths: [],
       bindings: [binding],
       answered: [],
@@ -156,6 +171,8 @@ describe("createFlaggedFormsPort", () => {
   });
 
   it("runs the walker with the changed files unavailable, since a block has no base revision", async () => {
+    const blockFile = createRepoPath("examples/block.test.ts");
+    assert(blockFile.outcome === "ok");
     const tenthEdition = createEdition("10");
     assert(tenthEdition.outcome === "ok");
     const binding: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
@@ -165,7 +182,12 @@ describe("createFlaggedFormsPort", () => {
     });
     const path = { join: () => "/repo/recipe-example.test.ts" };
 
-    await createFlaggedFormsPort({ createRunner: () => ({ run }), path, repoRoot: REPO }).read({
+    await createFlaggedFormsPort({
+      createRunner: () => ({ run }),
+      path,
+      repoRoot: REPO,
+      blockFile: blockFile.value,
+    }).read({
       source: "if (a) {}\n",
       check: "branch-in-a-test#test-body",
       bindings: [binding],
@@ -177,6 +199,8 @@ describe("createFlaggedFormsPort", () => {
   });
 
   it("fails with the kind of the walker's failure", async () => {
+    const blockFile = createRepoPath("examples/block.test.ts");
+    assert(blockFile.outcome === "ok");
     const tenthEdition = createEdition("10");
     assert(tenthEdition.outcome === "ok");
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
@@ -188,7 +212,12 @@ describe("createFlaggedFormsPort", () => {
     };
     const createRunner = vi.fn<CreateBlockRunner>().mockReturnValue({ run });
 
-    const named = await createFlaggedFormsPort({ createRunner, path, repoRoot: REPO }).read({
+    const named = await createFlaggedFormsPort({
+      createRunner,
+      path,
+      repoRoot: REPO,
+      blockFile: blockFile.value,
+    }).read({
       source: "if (a) {}\n",
       check: "branch-in-a-test#test-body",
       bindings: [{ ...BRANCH_BINDING, edition: tenthEdition.value }],

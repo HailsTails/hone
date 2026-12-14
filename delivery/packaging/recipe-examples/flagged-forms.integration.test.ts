@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../../../src/infrastructure/content-files/absolute-path.ts";
 import {
   defaultTypeScriptPeers,
@@ -35,8 +36,11 @@ describe("createDefaultFlaggedFormsPort, over the real walker", () => {
       path,
     });
     assert(bindings.outcome === "ok", "the pieces of the checks read");
+    const blockFile = createRepoPath("recipe-example.test.ts");
+    assert(blockFile.outcome === "ok");
     const flaggedForms = createDefaultFlaggedFormsPort({
       parse: parse.value,
+      blockFile: blockFile.value,
       repoRoot,
       fileText,
       path,

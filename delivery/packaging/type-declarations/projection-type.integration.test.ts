@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import type { RepoPath } from "../../../src/domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
 import {
   createChecksModuleText,
