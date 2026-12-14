@@ -37,6 +37,7 @@ import type {
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../domain/repository/touched-set.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
@@ -2593,6 +2594,82 @@ describe("versionTwoAuthoriseCommandOf", () => {
     ]);
   });
 
+  it("writes the projection after writing the location, printing each projection file it wrote after the location", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projectionFile = createRepoPath("hone.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const projections = vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
+      outcome: "ok",
+      value: [{ kind: "write", file: projectionFile.value, text: "export default [];\n" }],
+    });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoAuthoriseCommandOf,
+      arguments: ACCEPTED_ARGUMENTS,
+      stages: createStubStages({ reportParts, edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [{ text: "claimed-type#cast-expressions authorised src/a.ts\nhone.eslint.mjs written\n" }],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [
+        [
+          {
+            path: "/repo/hone-records/authorised-locations/claimed-type.json",
+            text: expect.any(String),
+          },
+        ],
+        [{ path: "/repo/hone.eslint.mjs", text: "export default [];\n" }],
+      ],
+    });
+  });
+
+  it("keeps the location it wrote when the projection then fails, saying the projection is not written and naming project, exit 2", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi
+      .fn<VersionTwoStages["projections"]>()
+      .mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoAuthoriseCommandOf,
+      arguments: ACCEPTED_ARGUMENTS,
+      stages: createStubStages({ reportParts, edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type#cast-expressions authorised src/a.ts\nthe records above are written, but writing the projection failed: run npm exec --no -- hone project --repo ../repo once the failure below is fixed\nload failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+      written: [
+        [
+          {
+            path: "/repo/hone-records/authorised-locations/claimed-type.json",
+            text: expect.any(String),
+          },
+        ],
+      ],
+    });
+  });
+
   it("prints the location already authorised, writing nothing, when the records hold it", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -2610,21 +2687,30 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const firstWrite = first.written[0];
     assert.isDefined(firstWrite);
 
+    const projections = vi.fn<VersionTwoStages["projections"]>();
+
     const second = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: createStubStages({ reportParts, edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value, projections }),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
 
-    expect(second.writes).toEqual([
-      [
-        {
-          text: "claimed-type#cast-expressions already-authorised src/a.ts: hone-records/authorised-locations/claimed-type.json already holds this record\n",
-        },
+    expect({
+      writes: second.writes,
+      written: second.written,
+      projected: projections.mock.calls.length,
+    }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type#cast-expressions already-authorised src/a.ts: hone-records/authorised-locations/claimed-type.json already holds this record\n",
+          },
+        ],
       ],
-    ]);
-    expect(second.written).toEqual([]);
+      written: [],
+      projected: 0,
+    });
   });
 
   it("with --repoint replaces the held location's evidence and prints it repointed", async () => {
