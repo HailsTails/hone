@@ -231,6 +231,7 @@ const LOOPS_SETTINGS = {
   ],
   checkSettings: [],
   forfeiture: "this-run",
+  forfeitureOverrides: [],
   reportOutput: "full",
   checkEditions: "pinned",
   eslintConfigLookup: { lookup: "detected" },

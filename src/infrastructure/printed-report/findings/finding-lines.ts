@@ -26,7 +26,11 @@ import type {
   AnsweredFinding,
   HeldException,
 } from "../../../domain/records/answering/answering.ts";
-import type { CheckEdition } from "../../../domain/report/run-report.ts";
+import type {
+  CheckEdition,
+  CheckForfeiture,
+  OverrideStanding,
+} from "../../../domain/report/run-report.ts";
 import type { Result } from "../../../domain/result.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
@@ -148,6 +152,22 @@ export const answeredLine = (request: {
 
 export const editionLine = (request: { readonly reading: CheckEdition }): string =>
   `${qualifiedCheckAddressOf(request.reading)} ${request.reading.engine.name} edition ${request.reading.edition} of ${request.reading.latest}`;
+
+const mapStandingToNote = (request: { readonly standing: OverrideStanding }): string => {
+  switch (request.standing.standing) {
+    case "applied":
+      return "";
+    case "replaced":
+      return `, not applied: --forfeiture ${request.standing.by} replaces every check's override for this run`;
+    case "left-to-another-run":
+      return ", not applied: this run leaves forfeiture to another run";
+    case "left-to-a-later-change":
+      return ", not applied: this run leaves forfeiture to a later change";
+  }
+};
+
+export const mapForfeitureToLine = (request: { readonly reading: CheckForfeiture }): string =>
+  `${qualifiedCheckAddressOf(request.reading)} forfeiture ${request.reading.forfeiture}${mapStandingToNote({ standing: request.reading })}`;
 
 export const checkLine = (request: { readonly check: Check }): string =>
   qualifiedCheckAddressOf(request);

@@ -15,6 +15,10 @@ import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
 import type { ClauseExceptions } from "../../../domain/rule-set/rule-set-types.ts";
 import { bindCheck } from "../../../domain/runner/check-binding.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import type {
+  OverrideForfeiture,
+  ReplacedForfeiture,
+} from "../../../domain/settings/assessment.ts";
 import {
   type CheckChoiceRefusal,
   type ChosenCheck,
@@ -121,6 +125,8 @@ type SelectedCheck = {
   readonly exceptions: ClauseExceptions;
   readonly binding: CheckBinding;
   readonly editions: ClauseEditions;
+  readonly forfeiture?: OverrideForfeiture;
+  readonly replaced?: ReplacedForfeiture;
 };
 
 export type NamedSettingsReading = {
@@ -194,7 +200,7 @@ const createSelectedCheck = (
   if (chosen.choice.state !== "run") {
     return { outcome: "ok", value: [] };
   }
-  const { mechanism, settings } = chosen.choice;
+  const { mechanism, settings, forfeiture } = chosen.choice;
   const names = checkNamesOf({ text: chosen.address.check });
   if (names === undefined) {
     return {
@@ -233,6 +239,7 @@ const createSelectedCheck = (
         check: chosen.check,
         exceptions: piece.value.exceptions,
         editions: piece.value.editions,
+        ...(forfeiture === undefined ? {} : { forfeiture }),
         binding: bindCheck({
           address: chosen.address.check,
           ruleSet: chosen.address.ruleSet,
@@ -291,6 +298,7 @@ const bindNamedSettings = (
     clauseChecks: createClauseChecks({ catalogues: contents }),
     checks: file.checks,
     checkSettings: file.checkSettings,
+    forfeitureOverrides: file.forfeitureOverrides,
   });
   if (choices.outcome === "failed") return choices;
   const selected = everyOk({
