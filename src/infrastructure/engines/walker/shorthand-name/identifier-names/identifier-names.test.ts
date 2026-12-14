@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -74,6 +75,7 @@ describe("CD-6 existing binding-name capability", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -103,6 +105,7 @@ describe("CD-6 existing binding-name capability", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const source = "const data = 1;\nfunction cb(value: number) {}\n";
     assert(parsed.outcome === "ok");
@@ -165,6 +168,7 @@ describe("CD-6 existing binding-name capability", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const source =
       "const Data = 1;\nconst _data = 2;\nfunction render(accountData: number) {}\nconst profile = { data: 1 };\nprofile.data;\n";
@@ -206,6 +210,7 @@ describe("CD-6 existing binding-name capability", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const source =
       "const { data: accountData, profile: { body }, ...payload } = response;\nconst [, info, ...details] = records;\n";
@@ -269,6 +274,7 @@ describe("CD-6 existing binding-name capability", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const source =
       "const { data = (() => { const result = 1; return result; })(), body } = report;\n";
@@ -329,6 +335,7 @@ describe("CD-6 existing binding-name capability", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const source =
       "const data = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";

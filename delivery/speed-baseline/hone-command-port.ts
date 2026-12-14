@@ -4,7 +4,7 @@ import type { CommandFailure } from "./command-failure.ts";
 
 export type HoneCommandStep =
   | { readonly subcommand: "project" }
-  | { readonly subcommand: "record-debt"; readonly baseRevision: string };
+  | { readonly subcommand: "record-debt" | "prune-debt"; readonly baseRevision: string };
 
 export type HoneCommandFailure = {
   readonly kind: "hone-command-failed";

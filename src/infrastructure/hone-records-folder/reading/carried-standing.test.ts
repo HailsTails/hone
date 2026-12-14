@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { RecordsAtBase } from "../../../domain/records/hone-records/hone-record.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createCarriedDebtStanding, createCarriedStanding } from "./carried-standing.ts";
 
-const FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
+const FILE = "hone-records/authorised-locations/claimed-type.json";
+
+const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
 const CARRIED = {
   kind: "authorised-location",
@@ -17,9 +20,16 @@ const ENTRY = { answers: "claimed-type", file: "src/a.ts", carried: CARRIED };
 
 describe("createCarriedStanding", () => {
   it("leaves a carried record unjudged for its base when the base revision is not measured", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
     const base: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
 
-    const standing = createCarriedStanding({ base, file: FILE, entry: ENTRY, carried: CARRIED });
+    const standing = createCarriedStanding({
+      base,
+      file: file.value,
+      entry: ENTRY,
+      carried: CARRIED,
+    });
 
     expect(standing).toEqual({
       outcome: "ok",
@@ -28,11 +38,13 @@ describe("createCarriedStanding", () => {
   });
 
   it("establishes a carried record the same file at the base revision holds word for word, whatever its keys' order", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
     const base: RecordsAtBase = {
       measured: "yes",
       documents: [
         {
-          file: FILE,
+          file: file.value,
           document: {
             version: 2,
             records: [{ carried: CARRIED, file: "src/a.ts", answers: "claimed-type" }],
@@ -42,24 +54,32 @@ describe("createCarriedStanding", () => {
       unmapped: [],
     };
 
-    const standing = createCarriedStanding({ base, file: FILE, entry: ENTRY, carried: CARRIED });
+    const standing = createCarriedStanding({
+      base,
+      file: file.value,
+      entry: ENTRY,
+      carried: CARRIED,
+    });
 
     expect(standing).toEqual({ outcome: "ok", value: { judgement: "established" } });
   });
 
   it("refuses a carried record that only another file at the base revision holds", () => {
+    const files = everyOk({ entries: [FILE, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [file, debtFile] = files.value;
     const base: RecordsAtBase = {
       measured: "yes",
       documents: [
         {
-          file: repoPathOf("hone-records/debt/claimed-type.json"),
+          file: debtFile,
           document: { version: 2, records: [ENTRY] },
         },
       ],
       unmapped: [],
     };
 
-    const standing = createCarriedStanding({ base, file: FILE, entry: ENTRY, carried: CARRIED });
+    const standing = createCarriedStanding({ base, file, entry: ENTRY, carried: CARRIED });
 
     expect(standing).toEqual({
       outcome: "failed",
@@ -68,13 +88,20 @@ describe("createCarriedStanding", () => {
   });
 
   it("refuses a carried record when the base revision's file is not a records document", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
     const base: RecordsAtBase = {
       measured: "yes",
-      documents: [{ file: FILE, document: { records: [ENTRY] } }],
+      documents: [{ file: file.value, document: { records: [ENTRY] } }],
       unmapped: [],
     };
 
-    const standing = createCarriedStanding({ base, file: FILE, entry: ENTRY, carried: CARRIED });
+    const standing = createCarriedStanding({
+      base,
+      file: file.value,
+      entry: ENTRY,
+      carried: CARRIED,
+    });
 
     expect(standing).toEqual({
       outcome: "failed",
@@ -83,18 +110,21 @@ describe("createCarriedStanding", () => {
   });
 
   it("leaves a carried record unjudged for its base when its whole entry is one the base could not map and base holds nothing in its file", () => {
+    const files = everyOk({ entries: [FILE, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [file, debtFile] = files.value;
     const base: RecordsAtBase = {
       measured: "yes",
       documents: [
         {
-          file: repoPathOf("hone-records/debt/claimed-type.json"),
+          file: debtFile,
           document: { version: 2, records: [] },
         },
       ],
       unmapped: [{ ...CARRIED }],
     };
 
-    const standing = createCarriedStanding({ base, file: FILE, entry: ENTRY, carried: CARRIED });
+    const standing = createCarriedStanding({ base, file, entry: ENTRY, carried: CARRIED });
 
     expect(standing).toEqual({
       outcome: "ok",
@@ -103,13 +133,20 @@ describe("createCarriedStanding", () => {
   });
 
   it("refuses a carried record whose entry differs in any field from the one the base could not map", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
     const base: RecordsAtBase = {
       measured: "yes",
       documents: [],
       unmapped: [{ ...CARRIED, reason: "Kept at base." }],
     };
 
-    const standing = createCarriedStanding({ base, file: FILE, entry: ENTRY, carried: CARRIED });
+    const standing = createCarriedStanding({
+      base,
+      file: file.value,
+      entry: ENTRY,
+      carried: CARRIED,
+    });
 
     expect(standing).toEqual({
       outcome: "failed",
@@ -118,13 +155,20 @@ describe("createCarriedStanding", () => {
   });
 
   it("refuses a carried record matching an unmapped entry when base holds a document in the record's own file", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
     const base: RecordsAtBase = {
       measured: "yes",
-      documents: [{ file: FILE, document: { version: 2, records: [] } }],
+      documents: [{ file: file.value, document: { version: 2, records: [] } }],
       unmapped: [CARRIED],
     };
 
-    const standing = createCarriedStanding({ base, file: FILE, entry: ENTRY, carried: CARRIED });
+    const standing = createCarriedStanding({
+      base,
+      file: file.value,
+      entry: ENTRY,
+      carried: CARRIED,
+    });
 
     expect(standing).toEqual({
       outcome: "failed",
@@ -139,7 +183,12 @@ describe("createCarriedStanding", () => {
       file: "src/a.test.ts",
       reason: "legacy",
     };
-    const loopDebt = repoPathOf("hone-records/debt/loop-keyword.json");
+    const debtFiles = everyOk({
+      entries: ["hone-records/debt/loop-keyword.json", "hone-records/debt/rebinding.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(debtFiles.outcome === "ok");
+    const [loopDebt, rebindingDebt] = debtFiles.value;
     const base: RecordsAtBase = {
       measured: "yes",
       documents: [
@@ -153,7 +202,7 @@ describe("createCarriedStanding", () => {
           },
         },
         {
-          file: repoPathOf("hone-records/debt/rebinding.json"),
+          file: rebindingDebt,
           document: {
             version: 2,
             records: [{ answers: "rebinding#test-body", file: "src/a.test.ts", carried: carveOut }],
@@ -173,7 +222,6 @@ describe("createCarriedStanding", () => {
     expect(standing).toEqual({ outcome: "ok", value: { judgement: "established" } });
   });
 
-  const debtFile = repoPathOf("hone-records/debt/claimed-type.json");
   const carriedDebt = {
     kind: "file-carve-out",
     clause: "CD-2#cast-expressions",
@@ -228,15 +276,17 @@ describe("createCarriedStanding", () => {
       expected: refused,
     },
   ])("$description", ({ baseEntry, headEntry, expected }) => {
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
     const base: RecordsAtBase = {
       measured: "yes",
-      documents: [{ file: debtFile, document: { version: 2, records: [baseEntry] } }],
+      documents: [{ file: debtFile.value, document: { version: 2, records: [baseEntry] } }],
       unmapped: [],
     };
 
     const standing = createCarriedDebtStanding({
       base,
-      file: debtFile,
+      file: debtFile.value,
       entry: headEntry,
       carried: headEntry.carried,
     });

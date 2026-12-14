@@ -23,6 +23,7 @@ const writeSideRecords = (request: {
   const steps: readonly HoneCommandStep[] = [
     { subcommand: "project" },
     { subcommand: "record-debt", baseRevision: request.baseRevision },
+    { subcommand: "prune-debt", baseRevision: request.baseRevision },
     { subcommand: "project" },
   ];
   return steps.reduce<Result<null, HoneCommandFailure>>(

@@ -45,6 +45,8 @@ export type CheckNativeException =
 
 type BoundCheck = Pick<CheckBinding, "ruleSet">;
 
+export type BoundCheckMeasurement = CheckMeasurement & BoundCheck;
+
 export type BoundCheckHit = CheckHit & BoundCheck;
 
 export type BoundCheckException = CheckNativeException & BoundCheck;

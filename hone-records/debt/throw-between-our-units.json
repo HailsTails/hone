@@ -10,16 +10,6 @@
       "answers": "throw-between-our-units#throw-statement",
       "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-command.ts",
       "findings": 2
-    },
-    {
-      "answers": "throw-between-our-units#throw-statement",
-      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-diagnostics.ts",
-      "findings": 3
-    },
-    {
-      "answers": "throw-between-our-units#throw-statement",
-      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-directives.ts",
-      "findings": 2
     }
   ]
 }

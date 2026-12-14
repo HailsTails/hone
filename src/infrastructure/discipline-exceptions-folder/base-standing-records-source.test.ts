@@ -10,7 +10,6 @@ import type {
   Check,
   Engine,
   Principle,
-  RecordKind,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -19,7 +18,6 @@ import type {
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
@@ -146,9 +144,9 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
-const LOOP_KEYWORD_AUTHORISED = repoPathOf("hone-records/authorised-locations/loop-keyword.json");
+const LOOP_KEYWORD_AUTHORISED = "hone-records/authorised-locations/loop-keyword.json";
 
-const REBINDING_AUTHORISED = repoPathOf("hone-records/authorised-locations/rebinding.json");
+const REBINDING_AUTHORISED = "hone-records/authorised-locations/rebinding.json";
 
 const LOOPS_ENTRY = {
   kind: "authorised-location",
@@ -164,13 +162,13 @@ const TEST_BODY_ENTRY = {
   reason: "the tests need it",
 } as const;
 
-const LOOPS_DOCUMENT: RecordsDocument = {
+const LOOPS_DOCUMENT = {
   file: LOOP_KEYWORD_AUTHORISED,
   document: {
     version: 2,
     records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: LOOPS_ENTRY }],
   },
-};
+} as const satisfies Omit<RecordsDocument, "file"> & { readonly file: string };
 
 const NO_DOCUMENTS = { outcome: "ok", value: { documents: [], unmapped: [] } } as const;
 
@@ -190,21 +188,29 @@ const entriesAtBase = (request: {
     .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
 });
 
-const HONE_RECORDS = repoPathOf("hone-records");
+const HONE_RECORDS = "hone-records";
 
 const readAtBaseHolding = (request: {
+  readonly recordsFolder: RepoPath;
   readonly entries: ReturnType<VersionOneEntries["atBase"]>;
   readonly base: ReturnType<RecordsSource["readAt"]>;
 }) =>
   createBaseStandingDocuments({
-    recordsFolder: HONE_RECORDS,
+    recordsFolder: request.recordsFolder,
     base: request.base,
     entries: entriesAtBase({ read: request.entries }),
     catalogue: SETTINGS_CATALOGUE,
   });
 
-const readAtBaseWith = (request: { readonly entries: ReturnType<VersionOneEntries["atBase"]> }) =>
-  readAtBaseHolding({ entries: request.entries, base: NO_DOCUMENTS });
+const readAtBaseWith = (request: {
+  readonly recordsFolder: RepoPath;
+  readonly entries: ReturnType<VersionOneEntries["atBase"]>;
+}) =>
+  readAtBaseHolding({
+    recordsFolder: request.recordsFolder,
+    entries: request.entries,
+    base: NO_DOCUMENTS,
+  });
 
 describe("createBaseStandingDocuments writing the records the base's version 1 entries would have become", () => {
   it("writes the base's carried authorised locations and debt in the handed folder", () => {
@@ -241,7 +247,11 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes an authorised location as a record at the one check of its clause, carrying the entry word for word", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const read = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
     });
 
@@ -252,7 +262,11 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes an authorised location of a two-check clause as a record at each of its checks, in the file of each check's symptom", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const read = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: TEST_BODY_ENTRY, carried: TEST_BODY_ENTRY }] },
     });
 
@@ -285,7 +299,11 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes nothing at the checks of another clause, so a record there finds nothing at the base to match", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const read = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
     });
 
@@ -301,7 +319,11 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes the record at the entry's own file, so a record at another file finds nothing at the base to match", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const records = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
         value: [
@@ -337,7 +359,11 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes one record for each entry the base held, in the order they were read", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const records = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
         value: [
@@ -375,6 +401,9 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes a file carve-out as a debt record at each check of its clause, in the debt file of the check's symptom", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const carveOut = {
       kind: "file-carve-out",
       clause: "CD-15#loops",
@@ -384,6 +413,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     } as const;
 
     const read = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: carveOut, carried: carveOut }] },
     });
 
@@ -405,7 +435,11 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes nothing for a clause-wide carve-out", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const records = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
         value: [
@@ -431,7 +465,11 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("keeps an authorised location whose clause has no check in the catalogue as unmapped, writing no record for it", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const records = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
         value: [
@@ -450,6 +488,9 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("keeps an authorised location at a check whose symptom no catalogue holds as unmapped", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const symptomUnheldCatalogue: SymptomCatalogue = {
       ...SETTINGS_CATALOGUE,
       symptoms: [REBINDING],
@@ -457,7 +498,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     };
 
     const read = createBaseStandingDocuments({
-      recordsFolder: HONE_RECORDS,
+      recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
@@ -469,7 +510,11 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("keeps an authorised location or file carve-out whose clause or file does not parse as unmapped", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const records = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
         value: [
@@ -503,7 +548,11 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("still writes the entries that map when another entry of the base does not", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const records = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
         value: [
@@ -528,12 +577,19 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
 
 describe("createBaseStandingDocuments beside the records the base already holds", () => {
   it("leaves a file the base already holds as a version 2 document as the base holds it", () => {
+    const paths = everyOk({
+      entries: [HONE_RECORDS, LOOP_KEYWORD_AUTHORISED] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeRecords, loopKeywordAuthorised] = paths.value;
     const held: RecordsDocument = {
-      file: LOOP_KEYWORD_AUTHORISED,
+      file: loopKeywordAuthorised,
       document: { version: 2, records: [] },
     };
 
     const records = readAtBaseHolding({
+      recordsFolder: honeRecords,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       base: { outcome: "ok", value: { documents: [held], unmapped: [] } },
     });
@@ -542,12 +598,19 @@ describe("createBaseStandingDocuments beside the records the base already holds"
   });
 
   it("keeps the documents and unmapped entries the base already holds beside the written ones", () => {
+    const paths = everyOk({
+      entries: [HONE_RECORDS, REBINDING_AUTHORISED] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeRecords, rebindingAuthorised] = paths.value;
     const held: RecordsDocument = {
-      file: REBINDING_AUTHORISED,
+      file: rebindingAuthorised,
       document: { version: 2, records: [] },
     };
 
     const records = readAtBaseHolding({
+      recordsFolder: honeRecords,
       entries: {
         outcome: "ok",
         value: [
@@ -571,7 +634,11 @@ describe("createBaseStandingDocuments beside the records the base already holds"
   });
 
   it("fails as the source did when it cannot read the base, and reads no entries", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const records = readAtBaseHolding({
+      recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       base: {
         outcome: "failed",
@@ -586,7 +653,11 @@ describe("createBaseStandingDocuments beside the records the base already holds"
   });
 
   it("fails with the git failure that stopped the version 1 entries being read at the base, never treating them as absent", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const records = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: {
         outcome: "failed",
         error: { kind: "git-failed", command: "git show", detail: "bad object" },
@@ -601,7 +672,8 @@ describe("createBaseStandingDocuments beside the records the base already holds"
 });
 
 describe("createBaseStandingDocuments and what a carried record stands on", () => {
-  const stands = (request: {
+  const readStandingOnBase = (request: {
+    readonly file: RepoPath;
     readonly entry: {
       readonly answers: string;
       readonly file: string;
@@ -610,14 +682,22 @@ describe("createBaseStandingDocuments and what a carried record stands on", () =
     };
   }) =>
     createCarriedStanding({
-      base: { measured: "yes", documents: [LOOPS_DOCUMENT], unmapped: [] },
-      file: LOOP_KEYWORD_AUTHORISED,
+      base: {
+        measured: "yes",
+        documents: [{ ...LOOPS_DOCUMENT, file: request.file }],
+        unmapped: [],
+      },
+      file: request.file,
       entry: request.entry,
       carried: request.entry.carried,
     });
 
   it("establishes the record the upgrade wrote from the entry, on its check and its file", () => {
-    const standing = stands({
+    const file = createRepoPath(LOOP_KEYWORD_AUTHORISED);
+    assert(file.outcome === "ok");
+
+    const standing = readStandingOnBase({
+      file: file.value,
       entry: { answers: "loop-keyword#loops", file: "src/a.ts", carried: LOOPS_ENTRY },
     });
 
@@ -625,7 +705,11 @@ describe("createBaseStandingDocuments and what a carried record stands on", () =
   });
 
   it("refuses the same entry carried on another check", () => {
-    const standing = stands({
+    const file = createRepoPath(LOOP_KEYWORD_AUTHORISED);
+    assert(file.outcome === "ok");
+
+    const standing = readStandingOnBase({
+      file: file.value,
       entry: { answers: "rebinding#test-body", file: "src/a.ts", carried: LOOPS_ENTRY },
     });
 
@@ -636,7 +720,11 @@ describe("createBaseStandingDocuments and what a carried record stands on", () =
   });
 
   it("refuses the same entry carried at another file", () => {
-    const standing = stands({
+    const file = createRepoPath(LOOP_KEYWORD_AUTHORISED);
+    assert(file.outcome === "ok");
+
+    const standing = readStandingOnBase({
+      file: file.value,
       entry: { answers: "loop-keyword#loops", file: "src/other.ts", carried: LOOPS_ENTRY },
     });
 
@@ -647,7 +735,11 @@ describe("createBaseStandingDocuments and what a carried record stands on", () =
   });
 
   it("refuses a debt record with a note the base never held, even on the entry's check and file", () => {
-    const standing = stands({
+    const file = createRepoPath(LOOP_KEYWORD_AUTHORISED);
+    assert(file.outcome === "ok");
+
+    const standing = readStandingOnBase({
+      file: file.value,
       entry: {
         answers: "loop-keyword#loops",
         file: "src/a.ts",
@@ -663,7 +755,11 @@ describe("createBaseStandingDocuments and what a carried record stands on", () =
   });
 
   it("refuses the entry edited since the base", () => {
-    const standing = stands({
+    const file = createRepoPath(LOOP_KEYWORD_AUTHORISED);
+    assert(file.outcome === "ok");
+
+    const standing = readStandingOnBase({
+      file: file.value,
       entry: {
         answers: "loop-keyword#loops",
         file: "src/a.ts",
@@ -687,23 +783,26 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
     whyChain: ["a", "b", "c", "d", "e"],
   };
 
-  const DEBT_FILE = repoPathOf("hone-records/debt/loop-keyword.json");
-
-  const AUTHORISED_FILE = repoPathOf("hone-records/authorised-locations/loop-keyword.json");
+  const DEBT_FILE = "hone-records/debt/loop-keyword.json";
 
   const HEAD_DEBT = { answers: "loop-keyword#loops", file: "src/a.ts", carried: CARVE_OUT };
 
-  const BASE_DEBT: RecordsDocument = {
+  const BASE_DEBT = {
     file: DEBT_FILE,
     document: { version: 2, records: [HEAD_DEBT] },
-  };
+  } satisfies Omit<RecordsDocument, "file"> & { readonly file: string };
 
-  const standingAtBase = (request: {
-    readonly file: typeof DEBT_FILE;
+  const readStandingAtBase = (request: {
+    readonly baseFile: RepoPath;
+    readonly file: RepoPath;
     readonly entry: typeof HEAD_DEBT & { readonly note?: string };
   }) =>
     createCarriedStanding({
-      base: { measured: "yes", documents: [BASE_DEBT], unmapped: [] },
+      base: {
+        measured: "yes",
+        documents: [{ ...BASE_DEBT, file: request.baseFile }],
+        unmapped: [],
+      },
       file: request.file,
       entry: request.entry,
       carried: request.entry.carried,
@@ -712,7 +811,11 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   const CHANGED = { outcome: "failed", error: [{ kind: "carried-changed-since-base" }] };
 
   it("writes the base the debt record its own carve-out entry would have been carried as, in the debt file of the symptom", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const read = readAtBaseWith({
+      recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
         value: [{ entry: { ...CARVE_OUT, kind: "file-carve-out" }, carried: CARVE_OUT }],
@@ -726,7 +829,14 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   });
 
   it("reads a head debt record equal to it as established", () => {
-    const standing = standingAtBase({ file: DEBT_FILE, entry: HEAD_DEBT });
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const standing = readStandingAtBase({
+      baseFile: debtFile.value,
+      file: debtFile.value,
+      entry: HEAD_DEBT,
+    });
 
     expect(standing).toEqual({
       outcome: "ok",
@@ -735,8 +845,12 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   });
 
   it("reads a head debt record with a note the base never held as changed since base", () => {
-    const standing = standingAtBase({
-      file: DEBT_FILE,
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const standing = readStandingAtBase({
+      baseFile: debtFile.value,
+      file: debtFile.value,
       entry: { ...HEAD_DEBT, note: "written at head" },
     });
 
@@ -744,14 +858,29 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   });
 
   it("reads the same record filed as an authorised location as changed since base, the entry being a carve-out", () => {
-    const standing = standingAtBase({ file: AUTHORISED_FILE, entry: HEAD_DEBT });
+    const files = everyOk({
+      entries: [DEBT_FILE, LOOP_KEYWORD_AUTHORISED] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [debtFile, loopKeywordAuthorised] = files.value;
+
+    const standing = readStandingAtBase({
+      baseFile: debtFile,
+      file: loopKeywordAuthorised,
+      entry: HEAD_DEBT,
+    });
 
     expect(standing).toEqual(CHANGED);
   });
 
   it("reads a head debt record whose carried entry was edited as changed since base", () => {
-    const standing = standingAtBase({
-      file: DEBT_FILE,
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const standing = readStandingAtBase({
+      baseFile: debtFile.value,
+      file: debtFile.value,
       entry: { ...HEAD_DEBT, carried: { ...CARVE_OUT, reason: "edited" } },
     });
 
@@ -759,8 +888,12 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   });
 
   it("reads a whole-symptom head debt record as changed since base", () => {
-    const standing = standingAtBase({
-      file: DEBT_FILE,
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const standing = readStandingAtBase({
+      baseFile: debtFile.value,
+      file: debtFile.value,
       entry: { ...HEAD_DEBT, answers: "loop-keyword" },
     });
 
@@ -768,9 +901,13 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   });
 
   it("leaves a debt file the base already holds as a version 2 document as the base holds it", () => {
-    const held: RecordsDocument = { file: DEBT_FILE, document: { version: 2, records: [] } };
+    const paths = everyOk({ entries: [HONE_RECORDS, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [honeRecords, debtFile] = paths.value;
+    const held: RecordsDocument = { file: debtFile, document: { version: 2, records: [] } };
 
     const records = readAtBaseHolding({
+      recordsFolder: honeRecords,
       entries: {
         outcome: "ok",
         value: [{ entry: { ...CARVE_OUT, kind: "file-carve-out" }, carried: CARVE_OUT }],
@@ -784,7 +921,7 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
 
 describe("createVersionOneAwareRecordsSource", () => {
   it("reads the base at the commit asked for, from the source it wraps, the version 1 repository of the same root and git, under the records folder it is handed, keeping the source's own read", () => {
-    const file = repoPathOf("config/records/authorised-locations/loop-keyword.json");
+    const file = "config/records/authorised-locations/loop-keyword.json";
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -846,8 +983,11 @@ describe("createVersionOneAwareRecordsSource", () => {
 
 describe("createBaseStandingDocuments carrying the outside parties the base's version 1 settings confined", () => {
   it("still writes the base's entries when its selection holds a clause the head removed", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const read = createBaseStandingDocuments({
-      recordsFolder: HONE_RECORDS,
+      recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
       entries: {
         atBase: vi.fn<VersionOneEntries["atBase"]>().mockReturnValue({
@@ -896,11 +1036,12 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
       file: "src/ids.ts",
       reason: "wraps uuid",
     };
-    const file = repoPathOf(
+    const file = createRepoPath(
       "hone-records/authorised-locations/outside-import-past-a-boundary.json",
     );
+    assert(file.outcome === "ok");
     const base: RecordsDocument = {
-      file,
+      file: file.value,
       document: {
         version: 2,
         records: [
@@ -922,7 +1063,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
 
     const standing = createCarriedStanding({
       base: { measured: "yes", documents: [base], unmapped: [] },
-      file,
+      file: file.value,
       entry: {
         answers: "outside-import-past-a-boundary#import-or-require",
         file: "src/ids.ts",
@@ -939,6 +1080,9 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
   });
 
   it("keeps an entry whose records all need a party as unmapped at a base whose disciplines.json is unreadable, never failing", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const importBoundaries: ClauseAddress = {
       ruleSet: TOOL_RULE_SET,
       discipline: disciplineIdOf("CD-19"),
@@ -964,7 +1108,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
     } as const;
 
     const read = createBaseStandingDocuments({
-      recordsFolder: HONE_RECORDS,
+      recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
       entries: {
         atBase: vi
@@ -1051,11 +1195,14 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     reason: "legacy",
   } as const;
 
-  const locationFile = repoPathOf("hone-records/acme/authorised-locations/direct-console.json");
+  const locationFile = "hone-records/acme/authorised-locations/direct-console.json";
 
   it("holds a team's location and carve-out at the team's check, in the team's records folder, and Hone's location where it was", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const read = createBaseStandingDocuments({
-      recordsFolder: HONE_RECORDS,
+      recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: {
@@ -1100,6 +1247,9 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
   });
 
   it("keeps a team's entries as unmapped when its checks name no clause, as when its names file is missing", () => {
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
     const unnamed: Check = {
       name: "console-calls",
       symptom: directConsole,
@@ -1110,7 +1260,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     };
 
     const read = createBaseStandingDocuments({
-      recordsFolder: HONE_RECORDS,
+      recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: {
@@ -1132,7 +1282,9 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
 
   it.each<{
     readonly name: string;
-    readonly file: RepoPath;
+    readonly file:
+      | "hone-records/acme/authorised-locations/direct-console.json"
+      | "hone-records/authorised-locations/direct-console.json";
     readonly entry: {
       readonly answers: string;
       readonly file: string;
@@ -1162,12 +1314,18 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     },
     {
       name: "filed in Hone's own records folder",
-      file: repoPathOf("hone-records/authorised-locations/direct-console.json"),
+      file: "hone-records/authorised-locations/direct-console.json",
       entry: { answers: "direct-console#console-calls", file: "src/a.ts", carried: location },
     },
-  ])("refuses a team's carried record $name", ({ file, entry }) => {
+  ])("refuses a team's carried record $name", ({ file: fileText, entry }) => {
+    const paths = everyOk({
+      entries: [HONE_RECORDS, fileText] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeRecords, file] = paths.value;
     const base = createBaseStandingDocuments({
-      recordsFolder: HONE_RECORDS,
+      recordsFolder: honeRecords,
       base: NO_DOCUMENTS,
       entries: entriesAtBase({
         read: {

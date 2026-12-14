@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import type { RuleSetIdentity, TeamRuleSet } from "./clause-address-types.ts";
+import type { ClauseAddressParts } from "./clause-address.ts";
+import { createRuleSetName } from "./create-rule-set-name.ts";
 import { createRuleSetFacts, createTeamRuleSet, mapOwnerToRuleSet } from "./rule-set-facts.ts";
-import { ruleSetNameOf } from "./rule-set-name-of.ts";
 
 describe("createRuleSetFacts", () => {
   it("gives Hone's own rule set no prefix, the records root, the install root and built-in checks", () => {
@@ -22,15 +22,17 @@ describe("createRuleSetFacts", () => {
   });
 
   it("gives a team's rule set its name as prefix and records folder, its declared location and its pieces", () => {
-    const ruleSet = { name: ruleSetNameOf("acme") };
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const ruleSet = { name: name.value };
 
     const facts = createRuleSetFacts({ ruleSet });
 
     expect(facts).toEqual({
-      ruleSet: { name: ruleSetNameOf("acme") },
-      owner: ruleSetNameOf("acme"),
+      ruleSet: { name: "acme" },
+      owner: "acme",
       namePrefix: "acme/",
-      recordsSegments: [ruleSetNameOf("acme")],
+      recordsSegments: ["acme"],
       filesRoot: "declared-location",
       sharedRecordKinds: "receives",
       checks: "pieces",
@@ -39,8 +41,8 @@ describe("createRuleSetFacts", () => {
 });
 
 describe("createTeamRuleSet", () => {
-  it.each<readonly [string, TeamRuleSet | undefined]>([
-    ["acme", { name: ruleSetNameOf("acme") }],
+  it.each<readonly [string, ClauseAddressParts["ruleSet"] | undefined]>([
+    ["acme", { name: "acme" }],
     ["hone", undefined],
     ["Acme", undefined],
     ["acme/ui", undefined],
@@ -52,9 +54,9 @@ describe("createTeamRuleSet", () => {
 });
 
 describe("mapOwnerToRuleSet", () => {
-  it.each<readonly [string, RuleSetIdentity | undefined]>([
+  it.each<readonly [string, ClauseAddressParts["ruleSet"] | undefined]>([
     ["hone", "hone"],
-    ["acme", { name: ruleSetNameOf("acme") }],
+    ["acme", { name: "acme" }],
     ["Acme", undefined],
   ])("reads %s", (owner, expected) => {
     const ruleSet = mapOwnerToRuleSet({ owner });

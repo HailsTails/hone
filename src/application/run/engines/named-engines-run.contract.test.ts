@@ -8,6 +8,7 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
@@ -166,6 +167,8 @@ const createEngineStub = () => {
 
 const DETECTED: NamedSettingsReading["eslintConfigLookup"] = { lookup: "detected" };
 
+const READ_CHANGED_FILES = () => CHANGED_FILES_WITHOUT_BASE;
+
 const createEnginesRequest = (request: {
   readonly installRoot: AbsolutePath;
   readonly repoRoot: AbsolutePath;
@@ -183,6 +186,7 @@ const createEnginesRequest = (request: {
   path: UNUSED_PATH,
   engine: request.engine,
   modules: MODULES,
+  readChangedFiles: READ_CHANGED_FILES,
 });
 
 const ESLINT_RUN_REQUEST = {
@@ -196,6 +200,7 @@ const ESLINT_RUN_REQUEST = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  readChangedFiles: READ_CHANGED_FILES,
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
 
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {

@@ -1,15 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Recipe, Check, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { StaleRecord } from "../../../domain/records/answering/answering.ts";
 import type {
+  AuthorisedLocation,
+  Debt,
+  Deviation,
   PlacedRecord,
   StatedDebt,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   mapIncreasedToLine,
   mapForfeitedToLine,
@@ -146,65 +150,74 @@ const CAUSAL_WHY_CHAIN: WhyChain = {
 const PRUNE_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop";
 
-const WEBHOOK_FILE = repoPathOf("src/adapters/stripe-webhook.ts");
+const WEBHOOK_FILE = "src/adapters/stripe-webhook.ts";
 
-const DEBT: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: CLAIMED_TYPE,
-    reach: WHOLE_SYMPTOM,
-    file: WEBHOOK_FILE,
-    holding: { held: "stated" },
-  },
-};
+const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
-const CARRIED_DEBT: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 1 },
-  record: {
-    kind: "debt",
-    symptom: CLAIMED_TYPE,
-    reach: WHOLE_SYMPTOM,
-    file: WEBHOOK_FILE,
-    holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
-  },
-};
+const LOCATION_FILE = "hone-records/authorised-locations/claimed-type.json";
 
-const LOCATION: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/authorised-locations/claimed-type.json"), index: 0 },
-  record: {
-    kind: "authorised-location",
-    symptom: CLAIMED_TYPE,
-    reach: { reaches: "one-check", check: CAST_CHECK },
-    file: WEBHOOK_FILE,
-    holding: {
-      binding: {},
-      held: "stated",
-      owing: {
-        matches: "not-the-catalogue",
-        note: { kind: "unknown-case", case: "parses a webhook", owes: "declared-not-asserted" },
-      },
-      whyChain: CAUSAL_WHY_CHAIN,
+const DEVIATION_FILE = "hone-records/deviations/world-values-through-a-port.json";
+
+const DEBT_RECORD = {
+  kind: "debt",
+  symptom: CLAIMED_TYPE,
+  reach: WHOLE_SYMPTOM,
+  holding: { held: "stated" },
+} satisfies Omit<Debt, "file">;
+
+const CARRIED_DEBT_RECORD = {
+  kind: "debt",
+  symptom: CLAIMED_TYPE,
+  reach: WHOLE_SYMPTOM,
+  holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+} satisfies Omit<Debt, "file">;
+
+const LOCATION_RECORD = {
+  kind: "authorised-location",
+  symptom: CLAIMED_TYPE,
+  reach: { reaches: "one-check", check: CAST_CHECK },
+  holding: {
+    binding: {},
+    held: "stated",
+    owing: {
+      matches: "not-the-catalogue",
+      note: { kind: "unknown-case", case: "parses a webhook", owes: "declared-not-asserted" },
     },
+    whyChain: CAUSAL_WHY_CHAIN,
   },
-};
+} satisfies Omit<AuthorisedLocation, "file">;
 
-const DEVIATION: PlacedRecord = {
-  place: { file: repoPathOf("hone-records/deviations/world-values-through-a-port.json"), index: 0 },
-  record: {
-    kind: "deviation",
-    recipe: WORLD_VALUES_THROUGH_A_PORT,
-    file: WEBHOOK_FILE,
-    reasonFails: "Fails.",
-    evidence: "Evidence.",
-    ruleHolds: "Holds.",
-  },
-};
+const DEVIATION_RECORD = {
+  kind: "deviation",
+  recipe: WORLD_VALUES_THROUGH_A_PORT,
+  reasonFails: "Fails.",
+  evidence: "Evidence.",
+  ruleHolds: "Holds.",
+} satisfies Omit<Deviation, "file">;
 
 describe("mapPaidToLine", () => {
   it("names the debt, each record answering in its place, then the command that removes it", () => {
+    const paths = everyOk({
+      entries: [WEBHOOK_FILE, DEBT_FILE, LOCATION_FILE, DEVIATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [webhookFile, debtFile, locationFile, deviationFile] = paths.value;
+    const debt: PlacedRecord = {
+      place: { file: debtFile, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile },
+    };
+    const location: PlacedRecord = {
+      place: { file: locationFile, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile },
+    };
+    const deviation: PlacedRecord = {
+      place: { file: deviationFile, index: 0 },
+      record: { ...DEVIATION_RECORD, file: webhookFile },
+    };
+
     const line = mapPaidToLine({
-      paid: { debt: DEBT, answeredBy: [LOCATION, DEVIATION] },
+      paid: { debt, answeredBy: [location, deviation] },
       pruneCommand: PRUNE_COMMAND,
     });
 
@@ -218,15 +231,25 @@ describe("mapStaleToLine", () => {
   it.each([
     {
       name: "debt",
-      placed: DEBT,
+      record: DEBT_RECORD,
+      index: 0,
       line: `claimed-type debt src/adapters/stripe-webhook.ts; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
     {
       name: "carried debt",
-      placed: CARRIED_DEBT,
+      record: CARRIED_DEBT_RECORD,
+      index: 1,
       line: `claimed-type debt src/adapters/stripe-webhook.ts carried; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
-  ])("ends $name with the command that removes it", ({ placed, line }) => {
+  ])("ends $name with the command that removes it", ({ record, index, line }) => {
+    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [webhookFile, debtFile] = paths.value;
+    const placed: PlacedRecord = {
+      place: { file: debtFile, index },
+      record: { ...record, file: webhookFile },
+    };
+
     const printed = mapStaleToLine({
       stale: { placed, reason: "credited-nothing" },
       pruneCommand: PRUNE_COMMAND,
@@ -253,8 +276,16 @@ describe("mapStaleToLine", () => {
       line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is in a folder with its own hone.config.json, whose own check judges it: run ${PRUNE_COMMAND} to remove it`,
     },
   ] as const)("says why debt is stale when $reason", ({ reason, line }) => {
+    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [webhookFile, debtFile] = paths.value;
+    const placed: PlacedRecord = {
+      place: { file: debtFile, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile },
+    };
+
     const printed = mapStaleToLine({
-      stale: { placed: DEBT, reason },
+      stale: { placed, reason },
       pruneCommand: PRUNE_COMMAND,
     });
 
@@ -262,11 +293,14 @@ describe("mapStaleToLine", () => {
   });
 
   it("gives an over-counted debt its recorded and answered counts and the command that lowers it", () => {
+    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [webhookFile, debtFile] = paths.value;
     const debt: StatedDebt = {
       kind: "debt",
       symptom: CLAIMED_TYPE,
       reach: WHOLE_SYMPTOM,
-      file: WEBHOOK_FILE,
+      file: webhookFile,
       findings: 3,
       holding: { held: "stated" },
     };
@@ -274,7 +308,7 @@ describe("mapStaleToLine", () => {
     const line = mapStaleToLine({
       stale: {
         reason: "over-counted",
-        place: DEBT.place,
+        place: { file: debtFile, index: 0 },
         debt,
         recorded: 3,
         answered: 1,
@@ -290,24 +324,49 @@ describe("mapStaleToLine", () => {
   it.each([
     {
       name: "an authorised location",
-      placed: LOCATION,
+      record: LOCATION_RECORD,
+      placeFile: LOCATION_FILE,
       line: `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
     {
       name: "a deviation",
-      placed: DEVIATION,
+      record: DEVIATION_RECORD,
+      placeFile: DEVIATION_FILE,
       line: `world-values-through-a-port deviation src/adapters/stripe-webhook.ts; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
     },
-  ])("ends $name with the same command that removes stale debt", ({ placed, line }) => {
-    const stale: StaleRecord = { placed, reason: "credited-nothing" };
+  ] as const)(
+    "ends $name with the same command that removes stale debt",
+    ({ record, placeFile, line }) => {
+      const paths = everyOk({
+        entries: [WEBHOOK_FILE, placeFile] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [webhookFile, recordFile] = paths.value;
+      const placed: PlacedRecord = {
+        place: { file: recordFile, index: 0 },
+        record: { ...record, file: webhookFile },
+      };
+      const stale: StaleRecord = { placed, reason: "credited-nothing" };
 
-    const printed = mapStaleToLine({ stale, pruneCommand: PRUNE_COMMAND });
+      const printed = mapStaleToLine({ stale, pruneCommand: PRUNE_COMMAND });
 
-    expect(printed).toBe(line);
-  });
+      expect(printed).toBe(line);
+    },
+  );
 
   it("says why an authorised location is stale when its file is gone", () => {
-    const stale: StaleRecord = { placed: LOCATION, reason: "file-gone" };
+    const paths = everyOk({
+      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [webhookFile, locationFile] = paths.value;
+    const location: PlacedRecord = {
+      place: { file: locationFile, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile },
+    };
+    const stale: StaleRecord = { placed: location, reason: "file-gone" };
 
     const printed = mapStaleToLine({ stale, pruneCommand: PRUNE_COMMAND });
 
@@ -319,8 +378,19 @@ describe("mapStaleToLine", () => {
 
 describe("mapLackingBindingToLine", () => {
   it("says what an authorised location lacks when its findings report a specific it does not bind, and how to remove it once authorised", () => {
+    const paths = everyOk({
+      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [webhookFile, locationFile] = paths.value;
+    const location: PlacedRecord = {
+      place: { file: locationFile, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile },
+    };
+
     const line = mapLackingBindingToLine({
-      lacking: { placed: LOCATION, lacking: ["target-type"] },
+      lacking: { placed: location, lacking: ["target-type"] },
       pruneCommand: PRUNE_COMMAND,
     });
 
@@ -332,7 +402,15 @@ describe("mapLackingBindingToLine", () => {
 
 describe("mapForfeitedToLine", () => {
   it("ends forfeited debt with what to do: pay what it held in this change, then remove it", () => {
-    const line = mapForfeitedToLine({ placed: DEBT, pruneCommand: PRUNE_COMMAND });
+    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [webhookFile, debtFile] = paths.value;
+    const debt: PlacedRecord = {
+      place: { file: debtFile, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile },
+    };
+
+    const line = mapForfeitedToLine({ placed: debt, pruneCommand: PRUNE_COMMAND });
 
     expect(line).toBe(
       "claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it",
@@ -342,9 +420,15 @@ describe("mapForfeitedToLine", () => {
 
 describe("mapIncreasedToLine", () => {
   it("names the check, the changed files holding it, both totals and the amount to remove", () => {
+    const paths = everyOk({
+      entries: ["src/order.ts", "src/receipt.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, receiptFile] = paths.value;
     const increased = {
       check: "loop-keyword#loop-statement",
-      files: [repoPathOf("src/order.ts"), repoPathOf("src/receipt.ts")],
+      files: [orderFile, receiptFile],
       ceiling: 2,
       observed: 5,
     } as const;

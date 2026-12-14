@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
@@ -334,6 +335,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
         },
         layers: [],
         generated: [],
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       });
 
       expect(report).toEqual({

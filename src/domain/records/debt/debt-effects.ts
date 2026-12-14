@@ -93,7 +93,7 @@ const mapSiteToForfeiture = (request: {
     return mapTouchedSetToDebtForfeiture({ touched: rest.touched, file: site.file });
   }
   if (!rest.changed.has(site.file)) return "keeps";
-  const total = rest.totals.find(({ check }) => check === site.address);
+  const total = rest.totals.find(({ check }) => check === siteAddressText({ site }));
   return total !== undefined && mapTotalToStanding(total).standing === "within"
     ? "keeps"
     : "forfeits";

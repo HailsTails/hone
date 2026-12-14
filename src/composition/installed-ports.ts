@@ -2,7 +2,7 @@ import { shownPathOfRepository } from "../infrastructure/command-line/installati
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createVersionOneAwareRecordsSource } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
 import { createExceptionBaseReader } from "../infrastructure/discipline-exceptions-folder/exception-base-reader.ts";
-import { exceptionRepositoryOf } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
+import { createExceptionRepositories } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { createFoundTreeRecordsSourceFactory } from "../infrastructure/discipline-exceptions-folder/found-tree-records-source.ts";
 import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
@@ -40,11 +40,13 @@ export type NodePorts = Pick<
 export const createToolPorts = (node: NodePorts & ToolPaths): ToolPorts => {
   const { measurementExecution, ...host } = node;
   const { recordsFolder, versionOneSettingsFile } = node;
-  const exceptionRepositories = exceptionRepositoryOf({
+  const exceptionRepositories = createExceptionRepositories({
     fileText: node.fileText,
     path: node.path,
     directory: node.directory,
     fileRemoval: node.fileRemoval,
+    exceptionsFile: node.exceptionsFile,
+    exceptionsFolder: node.exceptionsFolder,
   });
   return {
     ...host,
@@ -66,6 +68,8 @@ export const createToolPorts = (node: NodePorts & ToolPaths): ToolPorts => {
       createExceptionBaseReader: createExceptionBaseReader({
         git: node.git,
         gitTree: node.gitTree,
+        exceptionsFile: node.exceptionsFile,
+        exceptionsFolder: node.exceptionsFolder,
       }),
     }),
     recordsReader: createRecordsReader({ recordsFolder }),

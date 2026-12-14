@@ -39,7 +39,7 @@ type FileRequest = Omit<LandingDirectivesRequest, "pairs"> & {
 };
 
 const mapPairsToUnread = (pairs: readonly LandingPair[]): readonly LandingEscape[] =>
-  pairs.map(({ check, file }) => ({ check, file, landing: "unread" }));
+  pairs.map(({ check, file, ruleSet }) => ({ check, file, ruleSet, landing: "unread" }));
 
 const readLandingFile = (
   request: Pick<Parameters<LandingDirectivesPort["read"]>[0], "repoRoot" | "commit"> & {
@@ -85,7 +85,7 @@ const mapFileToEscapes = (request: FileRequest): readonly LandingEscape[] => {
   const fileWide = new Set(filterFileWideExceptions(exceptions.value).map(mapPairToKey));
   return request.landing.pairs
     .filter((pair) => fileWide.has(mapPairToKey(pair)))
-    .map(({ check, file }) => ({ check, file, landing: "file-wide" }));
+    .map(({ check, file, ruleSet }) => ({ check, file, ruleSet, landing: "file-wide" }));
 };
 
 const loadReaders = async (request: {

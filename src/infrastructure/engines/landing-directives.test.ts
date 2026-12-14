@@ -5,6 +5,7 @@ import type { CheckAddressText } from "../../domain/language-layer/check-address
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import { createLandingDirectivesPort } from "./landing-directives.ts";
 import type { LandingReaders, ReadTypeLanding } from "./protocol/landing/landing-readers.ts";
 
@@ -36,7 +37,13 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
     loadEslint: vi.fn(),
   };
   const port = createLandingDirectivesPort({ git: { textInBase }, readers });
-  const pair = { check, file: directive.file, landingFile: repoPathOf("src/old-order.ts") };
+  const ruleSet = { name: ruleSetNameOf("acme") };
+  const pair = {
+    check,
+    file: directive.file,
+    landingFile: repoPathOf("src/old-order.ts"),
+    ruleSet,
+  };
 
   const landing = await port.read({
     repoRoot: repoRoot.value,
@@ -47,7 +54,7 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
   });
 
   expect({ landing, asked: textInBase.mock.calls, read: readWalker.mock.calls }).toEqual({
-    landing: [{ check, file: "src/order.ts", landing: "file-wide" }],
+    landing: [{ check, file: "src/order.ts", ruleSet, landing: "file-wide" }],
     asked: [[{ repoRoot: "/repo", commit: commit.value, file: "src/old-order.ts" }]],
     read: [[{ file: "src/order.ts", text: "// landing text\n", bindings: [] }]],
   });
@@ -69,9 +76,19 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
   const readers: LandingReaders = { loadWalker: vi.fn(), loadEslint: vi.fn() };
   const port = createLandingDirectivesPort({ git: { textInBase }, readers });
   const pairs = [
-    { check, file: repoPathOf("src/failed.ts"), landingFile: repoPathOf("src/failed.ts") },
-    { check, file: repoPathOf("src/new.ts"), landingFile: repoPathOf("src/new.ts") },
-  ];
+    {
+      check,
+      file: repoPathOf("src/failed.ts"),
+      landingFile: repoPathOf("src/failed.ts"),
+      ruleSet: "hone",
+    },
+    {
+      check,
+      file: repoPathOf("src/new.ts"),
+      landingFile: repoPathOf("src/new.ts"),
+      ruleSet: "hone",
+    },
+  ] as const;
 
   const landing = await port.read({
     repoRoot: repoRoot.value,
@@ -82,7 +99,7 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
   });
 
   expect({ landing, loaded: vi.mocked(readers.loadWalker).mock.calls }).toEqual({
-    landing: [{ check, file: "src/failed.ts", landing: "unread" }],
+    landing: [{ check, file: "src/failed.ts", ruleSet: "hone", landing: "unread" }],
     loaded: [],
   });
 });

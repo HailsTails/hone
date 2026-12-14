@@ -7,6 +7,7 @@ import type {
 import type { CheckedVersionOneProjection } from "../../../application/ports/upgrade/version-one-measurement.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -66,6 +67,7 @@ const createRun = (request: {
   testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   bindings: [
     { ...ESLINT_BINDING, edition: request.edition },
     { ...WALKER_BINDING, edition: request.edition },

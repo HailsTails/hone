@@ -10,7 +10,7 @@ import type { TemporaryFolderPort } from "./temporary-folder-port.ts";
 import { writeSideTree } from "./write-side-tree.ts";
 
 describe("writeSideTree", () => {
-  it("writes the side's own settings, then projects, records debt against the target base and projects again", () => {
+  it("writes the side's own settings, then projects, records debt and prunes stale debt against the target base, and projects again, so the side starts green", () => {
     const roots = everyOk({
       entries: ["/x", "/i", "/i/hone.js", "/b"] as const,
       resolve: createAbsoluteRoot,
@@ -59,6 +59,13 @@ describe("writeSideTree", () => {
             command: "/i/hone.js",
             repo: "/i",
             step: { subcommand: "record-debt", baseRevision: "a4af1c897" },
+          },
+        ],
+        [
+          {
+            command: "/i/hone.js",
+            repo: "/i",
+            step: { subcommand: "prune-debt", baseRevision: "a4af1c897" },
           },
         ],
         [{ command: "/i/hone.js", repo: "/i", step: { subcommand: "project" } }],

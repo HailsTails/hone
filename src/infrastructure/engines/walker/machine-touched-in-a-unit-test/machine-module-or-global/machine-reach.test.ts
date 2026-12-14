@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -41,6 +42,7 @@ describe("machine reach in a unit test", () => {
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -103,6 +105,7 @@ describe("machine reach in a unit test", () => {
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["slow"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -136,6 +139,7 @@ describe("machine reach in a unit test", () => {
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });

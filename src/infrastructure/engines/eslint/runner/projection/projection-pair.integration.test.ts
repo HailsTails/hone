@@ -124,6 +124,7 @@ const writeConfigurations = (request: {
     path: path.join({ segments: [request.scratch, "hone.eslint.checks.mjs"] }),
     text: createChecksModuleText({
       kind: "mjs",
+      typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
       pluginImport: import.meta.resolve("../../../../../eslint-plugin.ts"),
       namespacePluginImport: import.meta.resolve("../../../../../namespace-plugin.ts"),
       checks: request.checks,

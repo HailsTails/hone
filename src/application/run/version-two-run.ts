@@ -68,7 +68,10 @@ export type EngineStageRequest = {
   readonly records: Pick<RecordsReading, "records">;
   readonly tree: CheckedTree;
   readonly checks: readonly EngineCheck[];
+  readonly readChangedFiles: BaseReads["changedFiles"];
 };
+
+export type ProjectionStageRequest = Omit<EngineStageRequest, "readChangedFiles">;
 
 export type VersionTwoStages = {
   readonly catalogue: () => Result<SymptomCatalogue, RunLoadFailure>;
@@ -90,7 +93,7 @@ export type VersionTwoStages = {
     request: EngineStageRequest,
   ) => Promise<Result<readonly NamedEngineRun[], RunLoadFailure>>;
   readonly projections: (
-    request: EngineStageRequest,
+    request: ProjectionStageRequest,
   ) => Promise<Result<readonly ProjectionEntry[], RunLoadFailure>>;
   readonly renamed: (request: {
     readonly renamedSinceBase: BaseReads["renamed"];
@@ -136,7 +139,7 @@ type ReadStageInputs = {
   readonly records: RecordsReading;
 };
 
-type Inputs = Omit<EngineStageRequest, "tree" | keyof ReadStageInputs> &
+type Inputs = Omit<EngineStageRequest, "tree" | "readChangedFiles" | keyof ReadStageInputs> &
   ReadStageInputs & { readonly content: RunContent };
 
 export const settledCatalogueOf = (request: {
@@ -227,6 +230,7 @@ export const measureEngines = async (request: {
   const measuring: EngineStageRequest = {
     ...stageInputs,
     tree: tree.value.tree,
+    readChangedFiles: reads.changedFiles,
   };
   const runs = await request.stages.engines(measuring);
   return runs.outcome === "failed"

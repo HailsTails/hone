@@ -7,6 +7,7 @@ import type { ModuleLoaderPort } from "../../../../application/ports/host/module
 import type { CheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
@@ -65,6 +66,7 @@ const RUN = {
   layers: [],
   generated: [],
   uncheckedPaths: [],
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<
   NamedEngineRunRequest,
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
@@ -537,6 +539,7 @@ describe("createWalkerRunner run", () => {
       },
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [firstClause],
     });
 
@@ -551,6 +554,41 @@ describe("createWalkerRunner run", () => {
         }),
       }),
     );
+  });
+
+  it("hands each piece the run's read of the changed files, leaving it unread until a piece reads it", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const createCheck = createSkippingCheck();
+    const readChangedFiles = vi.fn<NamedEngineRunRequest["readChangedFiles"]>();
+
+    await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createCheck } }),
+    }).run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      readChangedFiles,
+      bindings: [firstClause],
+    });
+
+    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ repository: expect.objectContaining({ readChangedFiles }) }),
+    );
+    expect(readChangedFiles).not.toHaveBeenCalled();
   });
 
   it("hands the run's declared layers and generated files to a piece whose check reads them, and none to one that does not", async () => {
@@ -1234,6 +1272,31 @@ describe("createWalkerRunner conform", () => {
         }),
       }),
     );
+  });
+
+  it("prepares each case over a repository whose changed files are unavailable, since a case has no base revision", async () => {
+    const configPath = createRepoPath(CONFIG);
+    assert(configPath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const createCheck = createSkippingCheck();
+
+    await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createCheck } }),
+    }).conform({
+      binding: firstClause,
+      cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
+    });
+    const [[{ repository }]] = createCheck.mock.calls;
+    const changed = repository.readChangedFiles();
+
+    expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
   it("prepares each case over a repository holding only that case's file", async () => {
