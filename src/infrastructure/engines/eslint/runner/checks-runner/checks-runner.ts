@@ -50,7 +50,6 @@ import {
   type ChecksSlices,
   declarationPathOf,
   mapSliceToRootSpecifier,
-  mapSliceToTypedFile,
   slicesOf,
 } from "../config-roots/checks-slices.ts";
 import {
@@ -583,7 +582,9 @@ const createExpectedChecks = (
         typedFiles: [
           typedFiles.configuration,
           typedFiles.checks,
-          ...request.slices.packages.map((slice) => mapSliceToTypedFile({ slice, typedFiles })),
+          ...request.slices.packages.map((slice) =>
+            declarationPathOf({ slice, declaration: typedFiles.configuration }),
+          ),
         ],
         pluginImport: pluginImport.specifier,
         namespacePluginImport: namespacePluginImport.specifier,

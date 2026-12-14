@@ -4,12 +4,10 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
-import { createEslintProjectionFiles } from "../projection/projection-kinds.ts";
 import {
   answeredWithin,
   declarationPathOf,
   mapSliceToRootSpecifier,
-  mapSliceToTypedFile,
   slicesOf,
 } from "./checks-slices.ts";
 
@@ -320,44 +318,5 @@ describe("mapSliceToRootSpecifier", () => {
     });
 
     expect(specifier).toBe("../../../hone.eslint.checks.js");
-  });
-});
-
-describe("mapSliceToTypedFile", () => {
-  it("places the configuration's typed file in a package slice's folder", () => {
-    const paths = everyOk({
-      entries: [
-        "packages/web",
-        "packages/web/hone.eslint.mjs",
-        "hone.eslint.d.mts",
-        "hone.eslint.checks.d.mts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [directory, file, configuration, checks] = paths.value;
-
-    const typedFile = mapSliceToTypedFile({
-      slice: { directory, file },
-      typedFiles: { configuration, checks },
-    });
-
-    expect(typedFile).toBe("packages/web/hone.eslint.d.mts");
-  });
-
-  it("gives the configuration's typed file itself for the root slice", () => {
-    const paths = everyOk({
-      entries: ["hone.eslint.ts", "hone.eslint.checks.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [configuration, checks] = paths.value;
-
-    const typedFile = mapSliceToTypedFile({
-      slice: { directory: undefined, file: configuration },
-      typedFiles: { configuration, checks },
-    });
-
-    expect(typedFile).toBe("hone.eslint.ts");
   });
 });
