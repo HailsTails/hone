@@ -47,7 +47,10 @@ type ReferenceTarget =
   | { readonly kind: "unchecked" }
   | { readonly kind: "ambiguous"; readonly files: readonly RepoPath[] };
 
-const findReferenceTarget = (request: Graph & { readonly file: RepoPath }): ReferenceTarget => {
+const findReferenceTarget = (request: {
+  readonly checked: ReadonlySet<RepoPath>;
+  readonly file: RepoPath;
+}): ReferenceTarget => {
   if (request.checked.has(request.file)) return { kind: "checked", file: request.file };
   const folded = request.file.toLowerCase();
   const files = [...request.checked].filter((file) => file.toLowerCase() === folded);
@@ -65,7 +68,7 @@ const followReference = (request: Step & { readonly reference: ConfigReference }
       detail: `reference ${reference.path} is missing`,
     });
   if (reference.kind === "outside") return walk;
-  const found = findReferenceTarget({ ...request, file: reference.file });
+  const found = findReferenceTarget({ checked: request.checked, file: reference.file });
   if (found.kind === "unchecked") return walk;
   if (found.kind === "ambiguous")
     return addUnresolvedReference({

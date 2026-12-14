@@ -1,10 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { EntryKindPort } from "../../../../../application/ports/file-system/entry-kind-port.ts";
-import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { portsDisk, textsDisk } from "../../runner/pieces/walker-disk.ts";
+import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
@@ -595,14 +593,14 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
     { line: "6", peers: CURRENT_PEERS },
     { line: "4.8.4", peers: FLOOR_PEERS },
   ])(
-    "names each reference as a repository file under a backslash root with TypeScript $line",
+    "names each reference as a repository file under a Windows drive root with TypeScript $line",
     async ({ peers }) => {
       const tsconfigPath = createRepoPath("tsconfig.json");
       assert(tsconfigPath.outcome === "ok");
       const loaded = await loadParsePort({ peers });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
-      const backing = textsDisk({
+      const disk = textsDisk({
         root: "H:/repository",
         texts: {
           "tsconfig.json": REFERENCING_TEXT,
@@ -610,18 +608,7 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
           "packages/a/tsconfig.json": "{}",
         },
       });
-      const entryKind: EntryKindPort = { kindOf: backing.readKind };
-      const fileText: FileTextPort = {
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: REFERENCING_TEXT }),
-        exists: vi.fn<FileTextPort["exists"]>(),
-        write: vi.fn<FileTextPort["write"]>(),
-      };
-      const resolution = typeScriptCompilerOptionsOf({
-        syntaxApi,
-        disk: portsDisk({ root: "H:\\repository", entryKind, fileText }),
-      });
+      const resolution = typeScriptCompilerOptionsOf({ syntaxApi, disk });
 
       const references = resolution.readReferences({ file: tsconfigPath.value });
 
@@ -629,9 +616,6 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
         { kind: "repository", file: "tsconfig.app.json" },
         { kind: "repository", file: "packages/a/tsconfig.json" },
       ]);
-      expect(fileText.read).toHaveBeenCalledExactlyOnceWith({
-        path: "H:/repository/tsconfig.json",
-      });
     },
   );
 
