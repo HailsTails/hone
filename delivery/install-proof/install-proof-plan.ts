@@ -280,7 +280,7 @@ const AUDIT_CONSUMER_ACTIONS: readonly ProofAction[] = [
       exitCode: 1,
       output: [
         { kind: "exact", text: "editions (1)" },
-        { kind: "exact", text: "branch-in-a-test#test-body walker edition 1 of 3" },
+        { kind: "exact", text: "branch-in-a-test#test-body walker edition 1 of 4" },
         { kind: "exact", text: "findings (1)" },
         {
           kind: "exact",
