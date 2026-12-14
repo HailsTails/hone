@@ -2,7 +2,7 @@ import { assert, expect, it, vi } from "vitest";
 
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { createLandingReaders } from "./landing-readers.ts";
 
@@ -30,6 +30,8 @@ it.each([
         loadLandingDirectives: vi.fn().mockResolvedValue({ outcome: "ok", value: readLanding }),
       },
     });
+    const order = createRepoPath("src/order.ts");
+    assert(order.outcome === "ok");
     const readers = createLandingReaders({
       modules: { load },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
@@ -40,7 +42,7 @@ it.each([
     assert(loaded.outcome === "ok");
 
     const landing = loaded.value({
-      file: repoPathOf("src/order.ts"),
+      file: order.value,
       text: "// a\n",
       bindings: [],
     });
@@ -63,6 +65,8 @@ it("loads the installed ESLint runner's landing reader, giving a reading it cann
         .mockReturnValue({ outcome: "failed", error: "unattributed" }),
     },
   });
+  const order = createRepoPath("src/order.ts");
+  assert(order.outcome === "ok");
   const readers = createLandingReaders({
     modules: { load },
     path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
@@ -73,7 +77,7 @@ it("loads the installed ESLint runner's landing reader, giving a reading it cann
   assert(loaded.outcome === "ok");
 
   const landing = loaded.value({
-    file: repoPathOf("src/order.ts"),
+    file: order.value,
     comments: [],
     bindings: [],
     checks: [],

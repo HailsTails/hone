@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { repoPathSchema } from "./repo-path.ts";
 
 const ACCEPTED = [
@@ -40,14 +39,20 @@ const REFUSED = [
 
 describe("repoPathSchema", () => {
   it.each(ACCEPTED)("accepts %j", (text) => {
-    expect(repoPathSchema.safeParse(text).success).toBe(true);
+    const parsed = repoPathSchema.safeParse(text);
+
+    expect(parsed.success).toBe(true);
   });
 
   it.each(REFUSED)("refuses %j", (text) => {
-    expect(repoPathSchema.safeParse(text).success).toBe(false);
+    const parsed = repoPathSchema.safeParse(text);
+
+    expect(parsed.success).toBe(false);
   });
 
   it("parses a path to the same text", () => {
-    expect(repoPathOf("src/é.ts")).toBe("src/é.ts");
+    const parsed = repoPathSchema.parse("src/é.ts");
+
+    expect(parsed).toBe("src/é.ts");
   });
 });

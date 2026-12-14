@@ -1,6 +1,6 @@
 import { assert, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { mapLandingToOxlintDirectives } from "./landing-directives.ts";
@@ -20,13 +20,15 @@ it("reads each landing comment's disable against the oxlint bindings, leaving ot
     edition: firstEdition.value,
   } as const;
   const walker = { ...binding, engine: "walker", address: "loop-keyword#loop-statement" } as const;
+  const order = createRepoPath("src/order.ts");
+  assert(order.outcome === "ok");
   const comments = [
     { text: "/* oxlint-disable typescript/no-explicit-any */", line: 1, column: 1 },
     { text: "// a plain comment", line: 2, column: 1 },
   ];
 
   const read = mapLandingToOxlintDirectives({
-    file: repoPathOf("src/order.ts"),
+    file: order.value,
     comments,
     bindings: [binding, walker],
   });

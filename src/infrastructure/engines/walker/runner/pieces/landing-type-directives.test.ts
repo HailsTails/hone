@@ -1,6 +1,6 @@
 import { assert, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
@@ -23,6 +23,8 @@ it("reads every comment of a landing text and attributes its type directives to 
   assert(firstEdition.outcome === "ok");
   const readLanding = createLandingDirectivesReader({ parse: loadedParsePort.value });
   const text = `// ${TYPE_NOCHECK}\nconst a = 1;\nconst b = { c: 2 /* d */ };\n// ${TYPE_EXPECTATION}\nexport const e = a as never;\n`;
+  const order = createRepoPath("src/order.ts");
+  assert(order.outcome === "ok");
   const binding = {
     address: "claimed-type#unlisted-cast-site",
     ruleSet: TOOL_RULE_SET,
@@ -34,7 +36,7 @@ it("reads every comment of a landing text and attributes its type directives to 
     edition: firstEdition.value,
   } as const;
 
-  const read = readLanding({ file: repoPathOf("src/order.ts"), text, bindings: [binding] });
+  const read = readLanding({ file: order.value, text, bindings: [binding] });
 
   expect(read).toEqual({
     comments: [
