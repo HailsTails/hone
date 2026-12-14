@@ -11,6 +11,7 @@ import type {
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import type { OxlintOverriding } from "../include-projection-instructions.ts";
 import { mapToShortRuleId } from "../selected-rule.ts";
 import type {
   ConfiguredOxlintResult,
@@ -36,6 +37,7 @@ export type ScopeObservation = {
   readonly hits: readonly CheckHit[];
   readonly measured: readonly CheckMeasurement[];
   readonly nativeExceptions: readonly CheckNativeException[];
+  readonly overriding?: OxlintOverriding;
 };
 
 type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot"> & {
@@ -185,7 +187,16 @@ const observeIncluded = (
     sources: read.value,
   });
   if (observed.outcome === "failed") return observed;
-  if (observed.value.state === "not-included") return emptyObservation(request, "not-included");
+  if (observed.value.state === "not-included") {
+    const empty = emptyObservation(request, "not-included");
+    const { overriding } = observed.value;
+    return overriding === undefined || empty.outcome === "failed"
+      ? empty
+      : {
+          outcome: "ok",
+          value: { ...empty.value, overriding: { ...overriding, config: request.config } },
+        };
+  }
   const location = createScopeFilePath(scope.folder, OXLINT_SUPPRESSIONS);
   const suppressions = readSuppressions({ ...request, location, linted: observed.value.linted });
   if (suppressions.outcome === "failed") return suppressions;

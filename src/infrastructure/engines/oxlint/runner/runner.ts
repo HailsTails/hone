@@ -10,6 +10,7 @@ import type {
   NamedChecksRunner,
   NamedChecksRunReport,
 } from "../../protocol/checks/checks-runner-types.ts";
+import { createIncludeProjectionInstructions } from "./include-projection-instructions.ts";
 import { observeProjection, type ScopeObservation } from "./projection/observe.ts";
 import { createProjectionPlan } from "./projection/project.ts";
 import {
@@ -27,13 +28,6 @@ const path = createDefaultPathPort({});
 const DISABLE_CONFIGURATION =
   "src/infrastructure/engines/oxlint/runner/toolchain/disable-inspection.json";
 
-const instructionsToIncludeProjection = (file: ScopeObservation["file"]): string => {
-  const separator = file.lastIndexOf("/");
-  const location =
-    separator === -1 ? "for the files under check" : `in ${file.slice(0, separator)}`;
-  return `extend ./${file.slice(separator + 1)} from the Oxlint configuration ${location}, after any configuration that changes the selected rules`;
-};
-
 const instructionsForMissingConfiguration = (file: ScopeObservation["file"]): string => {
   const separator = file.lastIndexOf("/");
   const folder = separator === -1 ? "the repository root" : file.slice(0, separator);
@@ -42,12 +36,15 @@ const instructionsForMissingConfiguration = (file: ScopeObservation["file"]): st
 
 const createRootProjection = (root: ScopeObservation | undefined): ChecksRunProjection => {
   if (root === undefined || root.state === "unconfigured") return { projection: "none" };
-  const { state, file } = root;
+  const { state, file, overriding } = root;
   return state === "not-included"
     ? {
         projection: state,
         projectionFile: file,
-        recovery: { kind: "engine-instructions", detail: instructionsToIncludeProjection(file) },
+        recovery: {
+          kind: "engine-instructions",
+          detail: createIncludeProjectionInstructions({ file, overriding }),
+        },
       }
     : { projection: state, projectionFile: file };
 };
@@ -60,34 +57,36 @@ const createReport = (request: {
   const root = request.observations.find(({ file }) => file === rootFile);
   return {
     ...createRootProjection(root),
-    slices: request.observations.flatMap(({ file, state }): NamedChecksRunReport["slices"] => {
-      if (state === "unconfigured") {
-        return [
-          {
-            file,
-            state,
-            recovery: {
-              kind: "engine-instructions",
-              detail: instructionsForMissingConfiguration(file),
+    slices: request.observations.flatMap(
+      ({ file, state, overriding }): NamedChecksRunReport["slices"] => {
+        if (state === "unconfigured") {
+          return [
+            {
+              file,
+              state,
+              recovery: {
+                kind: "engine-instructions",
+                detail: instructionsForMissingConfiguration(file),
+              },
             },
-          },
-        ];
-      }
-      if (state === "current" || file === rootFile) return [];
-      if (state === "not-included") {
-        return [
-          {
-            file,
-            state,
-            recovery: {
-              kind: "engine-instructions",
-              detail: instructionsToIncludeProjection(file),
+          ];
+        }
+        if (state === "current" || file === rootFile) return [];
+        if (state === "not-included") {
+          return [
+            {
+              file,
+              state,
+              recovery: {
+                kind: "engine-instructions",
+                detail: createIncludeProjectionInstructions({ file, overriding }),
+              },
             },
-          },
-        ];
-      }
-      return [{ file, state }];
-    }),
+          ];
+        }
+        return [{ file, state }];
+      },
+    ),
     nestedConfigurations: [],
     unprojectedFolders: [],
     misnamedRuleIds: [],

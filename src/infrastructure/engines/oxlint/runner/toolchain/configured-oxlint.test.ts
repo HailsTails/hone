@@ -47,6 +47,61 @@ describe("runConfiguredOxlint", () => {
     expect(run).toHaveBeenCalledTimes(6);
   });
 
+  it("names the first override that sets a selected rule after the projection, and lints nothing", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const projected = '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}';
+    const active =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}},{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off","no-console":"warn"}}]}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(projected)
+      .mockReturnValueOnce(active);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "eslint/max-params", options: [] }],
+      sources: [{ fileName: "src/wide.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        state: "not-included",
+        overriding: { files: ["src/wide.ts"], rules: ["eslint/max-params"] },
+      },
+    });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("names no override when the configuration does not extend the projection at all", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const projected = '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}';
+    const active = '{"overrides":[{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    vi.spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(projected)
+      .mockReturnValueOnce(active);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "eslint/max-params", options: [] }],
+      sources: [{ fileName: "src/wide.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({ outcome: "ok", value: { state: "not-included" } });
+  });
+
   it("reports the diagnostic from a file the selected engine cannot read", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
     const effective =

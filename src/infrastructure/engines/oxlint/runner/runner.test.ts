@@ -9,6 +9,7 @@ import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
@@ -45,6 +46,9 @@ const PARAMETER_COUNT_BINDING = {
   anchor: { kind: "keyword", keyword: "function" },
   settings: { rule: "eslint/max-params" },
 } satisfies Omit<LintCheckBinding, "edition">;
+
+const PARAMETER_COUNT_PROJECTION =
+  '{\n  "jsPlugins": [],\n  "overrides": [\n    {\n      "files": [\n        "**/*.{ts,tsx,mts,cts}"\n      ],\n      "rules": {\n        "eslint/max-params": [\n          "error",\n          {\n            "max": 2,\n            "countVoidThis": true\n          }\n        ]\n      }\n    }\n  ]\n}\n';
 
 const NAMING_BINDING = {
   address: "name-off-its-casing#naming-convention",
@@ -604,6 +608,69 @@ describe("createOxlintRunner", () => {
     expect(report).toMatchObject({
       outcome: "ok",
       value: { projection: "missing", projectionFile: "hone.oxlint.json", hits: [] },
+    });
+  });
+
+  it("names the override after the projection in the root's not-included instructions", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: ["src/value.ts", ".oxlintrc.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, config] = paths.value;
+    const root = createAbsoluteRoot("/repo");
+    assert(root.outcome === "ok");
+    const runner = createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured: vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          state: "not-included",
+          overriding: { files: ["src/wide.ts"], rules: ["eslint/max-params"] },
+        },
+      }),
+      readToolchain: vi.fn<typeof readOxlintToolchain>().mockReturnValue({
+        outcome: "ok",
+        value: "/oxlint",
+      }),
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_COUNT_PROJECTION })
+          .mockReturnValue({ outcome: "ok", value: "export const value = 1;" }),
+      },
+    });
+
+    const report = await runner.run({
+      repoRoot: root.value,
+      installRoot: INSTALL_ROOT,
+      files: [file],
+      trackedPaths: [config, file],
+      uncheckedPaths: [],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: DEFAULT_TEST_FILES,
+      layers: [],
+      generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      bindings: [{ ...PARAMETER_COUNT_BINDING, edition: firstEdition.value }],
+    });
+
+    expect(report).toMatchObject({
+      outcome: "ok",
+      value: {
+        projection: "not-included",
+        projectionFile: "hone.oxlint.json",
+        recovery: {
+          kind: "engine-instructions",
+          detail:
+            ".oxlintrc.json sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration for the files under check, after any configuration that changes the selected rules",
+        },
+      },
     });
   });
 });
