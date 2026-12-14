@@ -806,6 +806,89 @@ const createCarriedOver = (addresses: { readonly loops: ClauseAddress }) => ({
   },
 });
 
+const TEAM_FILES = ["/repo/acme/rules/ACME-1/discipline.json", "/repo/acme/rules/ACME-1"] as const;
+
+const TEAM_LAYOUT = ["acme/rules/ACME-1/discipline.json", "acme/rules/ACME-1"] as const;
+
+const createTeamRuleSetUpgrade = (request: {
+  readonly clauses: {
+    readonly loops: ClauseAddress;
+    readonly testBody: ClauseAddress;
+    readonly layering: ClauseAddress;
+  };
+  readonly versionOne: {
+    readonly carveOutFile: RepoPath;
+    readonly record: RepoPath;
+    readonly folder: RepoPath;
+    readonly settings: RepoPath;
+    readonly projection: RepoPath;
+  };
+  readonly versionTwo: {
+    readonly settingsFile: RepoPath;
+    readonly recordsFolder: RepoPath;
+    readonly versionTwoProjection: RepoPath;
+    readonly teamConfig: RepoPath;
+  };
+  readonly paths: {
+    readonly repo: AbsolutePath;
+    readonly settingsPath: AbsolutePath;
+    readonly debtPath: AbsolutePath;
+    readonly projectionPath: AbsolutePath;
+    readonly configPath: AbsolutePath;
+    readonly recordsFolder: AbsolutePath;
+    readonly debtFolder: AbsolutePath;
+    readonly carveOutFile: AbsolutePath;
+    readonly versionOneRecordsFolder: AbsolutePath;
+    readonly versionOneProjection: AbsolutePath;
+    readonly versionOneSettings: AbsolutePath;
+  };
+  readonly team: {
+    readonly teamRuleFile: AbsolutePath;
+    readonly teamFolder: AbsolutePath;
+    readonly removedRule: RepoPath;
+    readonly removedFolder: RepoPath;
+  };
+}) => {
+  const { loops, testBody, layering } = request.clauses;
+  const { carveOutFile, record, folder, settings, projection } = request.versionOne;
+  const { settingsFile, recordsFolder, versionTwoProjection, teamConfig } = request.versionTwo;
+  const { paths, team } = request;
+  const carveOut = createCarveOut({ loops, file: carveOutFile });
+  const files = { record, folder, settings, settingsFile, recordsFolder };
+  const apply = vi
+    .fn<ProofEffects["apply"]>()
+    .mockReturnValueOnce(NOTHING_PATCHED)
+    .mockReturnValueOnce(createAllWritten(paths))
+    .mockReturnValueOnce({
+      outcome: "all-applied",
+      settled: [
+        ...createVersionOneRemoved(paths).settled,
+        { effect: { kind: "remove-file", path: team.teamRuleFile }, outcome: "applied" },
+        {
+          effect: { kind: "remove-directory-if-empty", path: team.teamFolder },
+          outcome: "applied",
+        },
+      ],
+    });
+  const proofRequest: UpgradeProofRequest = {
+    ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
+    queries: {
+      fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
+      entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
+      path: teamRuleSetPath(),
+    },
+    effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
+    oracle: {
+      answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(createAnswered({ carveOut })),
+    },
+    runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
+    projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
+    versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+    ruleSetLayout: { removed: [team.removedRule], folders: [team.removedFolder] },
+  };
+  return { proofRequest, apply };
+};
+
 describe("upgradeProof", () => {
   it("writes the version 2 files, runs the record commands over them, finds this version's check passes over what it wrote and removes the version 1 files", async () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
@@ -1202,48 +1285,24 @@ describe("upgradeProof", () => {
     const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
-    const team = everyOk({
-      entries: ["/repo/acme/rules/ACME-1/discipline.json", "/repo/acme/rules/ACME-1"] as const,
-      resolve: createAbsoluteRoot,
-    });
+    const team = everyOk({ entries: TEAM_FILES, resolve: createAbsoluteRoot });
     assert(team.outcome === "ok");
     const [teamRuleFile, teamFolder] = team.value;
-    const teamLayout = everyOk({
-      entries: ["acme/rules/ACME-1/discipline.json", "acme/rules/ACME-1"] as const,
-      resolve: createRepoPath,
-    });
+    const teamLayout = everyOk({ entries: TEAM_LAYOUT, resolve: createRepoPath });
     assert(teamLayout.outcome === "ok");
     const [removedRule, removedFolder] = teamLayout.value;
-    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
-    apply.mockReturnValueOnce(createAllWritten(paths));
-    apply.mockReturnValueOnce({
-      outcome: "all-applied",
-      settled: [
-        ...createVersionOneRemoved(paths).settled,
-        { effect: { kind: "remove-file", path: teamRuleFile }, outcome: "applied" },
-        { effect: { kind: "remove-directory-if-empty", path: teamFolder }, outcome: "applied" },
-      ],
+    const { proofRequest } = createTeamRuleSetUpgrade({
+      clauses: { loops, testBody, layering },
+      versionOne: { carveOutFile, record, folder, settings, projection },
+      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      paths,
+      team: { teamRuleFile, teamFolder, removedRule, removedFolder },
     });
 
-    const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
-      queries: {
-        fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
-        entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
-        path: teamRuleSetPath(),
-      },
-      effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
-      oracle: { answer: async () => createAnswered({ carveOut }) },
-      runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
-      ruleSetLayout: { removed: [removedRule], folders: [removedFolder] },
-    });
+    const proof = upgradeProof(proofRequest);
 
     await expect(proof).resolves.toMatchObject({
       outcome: "ok",
@@ -1265,49 +1324,24 @@ describe("upgradeProof", () => {
     const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
-    const answered = createAnswered({ carveOut });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
-    const team = everyOk({
-      entries: ["/repo/acme/rules/ACME-1/discipline.json", "/repo/acme/rules/ACME-1"] as const,
-      resolve: createAbsoluteRoot,
-    });
+    const team = everyOk({ entries: TEAM_FILES, resolve: createAbsoluteRoot });
     assert(team.outcome === "ok");
     const [teamRuleFile, teamFolder] = team.value;
-    const teamLayout = everyOk({
-      entries: ["acme/rules/ACME-1/discipline.json", "acme/rules/ACME-1"] as const,
-      resolve: createRepoPath,
-    });
+    const teamLayout = everyOk({ entries: TEAM_LAYOUT, resolve: createRepoPath });
     assert(teamLayout.outcome === "ok");
     const [removedRule, removedFolder] = teamLayout.value;
-    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
-    apply.mockReturnValueOnce(createAllWritten(paths));
-    apply.mockReturnValueOnce({
-      outcome: "all-applied",
-      settled: [
-        ...createVersionOneRemoved(paths).settled,
-        { effect: { kind: "remove-file", path: teamRuleFile }, outcome: "applied" },
-        { effect: { kind: "remove-directory-if-empty", path: teamFolder }, outcome: "applied" },
-      ],
+    const { proofRequest } = createTeamRuleSetUpgrade({
+      clauses: { loops, testBody, layering },
+      versionOne: { carveOutFile, record, folder, settings, projection },
+      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      paths,
+      team: { teamRuleFile, teamFolder, removedRule, removedFolder },
     });
 
-    const proof = upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
-      queries: {
-        fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
-        entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
-        path: teamRuleSetPath(),
-      },
-      effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
-      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
-      runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
-      ruleSetLayout: { removed: [removedRule], folders: [removedFolder] },
-    });
+    const proof = upgradeProof(proofRequest);
 
     await expect(proof).resolves.toMatchObject({
       outcome: "ok",
@@ -1325,48 +1359,24 @@ describe("upgradeProof", () => {
     const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
-    const team = everyOk({
-      entries: ["/repo/acme/rules/ACME-1/discipline.json", "/repo/acme/rules/ACME-1"] as const,
-      resolve: createAbsoluteRoot,
-    });
+    const team = everyOk({ entries: TEAM_FILES, resolve: createAbsoluteRoot });
     assert(team.outcome === "ok");
     const [teamRuleFile, teamFolder] = team.value;
-    const teamLayout = everyOk({
-      entries: ["acme/rules/ACME-1/discipline.json", "acme/rules/ACME-1"] as const,
-      resolve: createRepoPath,
-    });
+    const teamLayout = everyOk({ entries: TEAM_LAYOUT, resolve: createRepoPath });
     assert(teamLayout.outcome === "ok");
     const [removedRule, removedFolder] = teamLayout.value;
-    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
-    apply.mockReturnValueOnce(createAllWritten(paths));
-    apply.mockReturnValueOnce({
-      outcome: "all-applied",
-      settled: [
-        ...createVersionOneRemoved(paths).settled,
-        { effect: { kind: "remove-file", path: teamRuleFile }, outcome: "applied" },
-        { effect: { kind: "remove-directory-if-empty", path: teamFolder }, outcome: "applied" },
-      ],
+    const { proofRequest, apply } = createTeamRuleSetUpgrade({
+      clauses: { loops, testBody, layering },
+      versionOne: { carveOutFile, record, folder, settings, projection },
+      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      paths,
+      team: { teamRuleFile, teamFolder, removedRule, removedFolder },
     });
 
-    await upgradeProof({
-      ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
-      queries: {
-        fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
-        entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
-        path: teamRuleSetPath(),
-      },
-      effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
-      oracle: { answer: async () => createAnswered({ carveOut }) },
-      runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
-      ruleSetLayout: { removed: [removedRule], folders: [removedFolder] },
-    });
+    await upgradeProof(proofRequest);
 
     expect(apply.mock.calls[2]).toEqual([
       {

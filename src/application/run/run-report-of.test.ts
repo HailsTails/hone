@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { CheckFinding } from "../../domain/finding/governance.ts";
 import { createCheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type {
   Case,
@@ -2370,7 +2371,28 @@ const COUNTED_CAST: CountedChecks = {
   symptoms: new Set(["claimed-type"]),
 };
 
-it("forfeits a touched file's debt when its check pays on touch", () => {
+it.each<{
+  readonly holding: string;
+  readonly counted: CountedChecks;
+  readonly createExpected: (built: {
+    readonly debtInA: PlacedRecord;
+    readonly castFinding: CheckFinding;
+  }) => { readonly forfeited: readonly PlacedRecord[]; readonly findings: readonly CheckFinding[] };
+}>([
+  {
+    holding: "pays on touch",
+    counted: PAYING_CAST,
+    createExpected: ({ debtInA, castFinding }) => ({
+      forfeited: [debtInA],
+      findings: [castFinding],
+    }),
+  },
+  {
+    holding: "is held to its count",
+    counted: COUNTED_CAST,
+    createExpected: () => ({ forfeited: [], findings: [] }),
+  },
+])("forfeits a touched file's debt only when its check $holding", ({ counted, createExpected }) => {
   const repoPaths = everyOk({
     entries: ["src/a.ts", "hone.eslint.mjs", "hone-records/debt/claimed-type.json"] as const,
     resolve: createRepoPath,
@@ -2394,9 +2416,10 @@ it("forfeits a touched file's debt when its check pays on touch", () => {
     projectionFile,
   });
   const debtInA = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
+  const expected = createExpected({ debtInA, castFinding });
   const request: RunReportRequest = {
     ...countedCastInA,
-    answer: answerFindingsCountedFor({ counted: PAYING_CAST }),
+    answer: answerFindingsCountedFor({ counted }),
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([fileA]),
@@ -2411,54 +2434,7 @@ it("forfeits a touched file's debt when its check pays on touch", () => {
 
   const report = createNamedRunReport(request);
 
-  expect(report).toMatchObject({
-    judged: "counted-debt",
-    forfeited: [debtInA],
-    findings: [castFinding],
-  });
-});
-
-it("holds a touched file's debt to its count when its check is held to its count", () => {
-  const repoPaths = everyOk({
-    entries: ["src/a.ts", "hone.eslint.mjs", "hone-records/debt/claimed-type.json"] as const,
-    resolve: createRepoPath,
-  });
-  assert(repoPaths.outcome === "ok");
-  const [fileA, projectionFile, debtFile] = repoPaths.value;
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-  const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
-  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-  assert(landingCommit.outcome === "ok");
-  const firstEdition = createEdition("1");
-  assert(firstEdition.outcome === "ok");
-  const countedCastInA = createCountedCastInA({
-    edition: firstEdition.value,
-    runRequest,
-    castExpressions,
-    fileA,
-    projectionFile,
-  });
-  const debtInA = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
-  const request: RunReportRequest = {
-    ...countedCastInA,
-    answer: answerFindingsCountedFor({ counted: COUNTED_CAST }),
-    touched: {
-      measured: "pinned-ancestor",
-      paths: new Set([fileA]),
-      landingRevision: landingCommit.value,
-    },
-    records: {
-      ...NO_RECORDS,
-      records: [debtInA],
-      base: { measured: "yes", placements: [debtInA] },
-    },
-  };
-
-  const report = createNamedRunReport(request);
-
-  expect(report).toMatchObject({ judged: "counted-debt", forfeited: [], findings: [] });
+  expect(report).toMatchObject({ judged: "counted-debt", ...expected });
 });
 
 it("leaves a check that pays on touch out of the count comparison", () => {
