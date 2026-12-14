@@ -1382,11 +1382,75 @@ describe("an expected value built from a template", () => {
       snippet: "`${MARKER} 1`);",
     },
     {
+      edition: "3",
+      name: "a template held under satisfies",
+      source: "expect(line).toBe(`${MARKER} 1` satisfies string);",
+      line: 1,
+      column: 18,
+      snippet: "`${MARKER} 1` satisfies string);",
+    },
+    {
       edition: "4",
       name: "a template as the expected value of propertyVal",
       source: 'assert.propertyVal(row, "label", `${MARKER} 1`);',
       line: 1,
       column: 33,
+      snippet: "`${MARKER} 1`);",
+    },
+    {
+      edition: "4",
+      name: "a template as the expected value of notPropertyVal",
+      source: 'assert.notPropertyVal(row, "label", `${MARKER} 1`);',
+      line: 1,
+      column: 36,
+      snippet: "`${MARKER} 1`);",
+    },
+    {
+      edition: "4",
+      name: "a template as the expected value of deepPropertyVal",
+      source: 'assert.deepPropertyVal(row, "label", `${MARKER} 1`);',
+      line: 1,
+      column: 37,
+      snippet: "`${MARKER} 1`);",
+    },
+    {
+      edition: "4",
+      name: "a template as the expected value of notDeepPropertyVal",
+      source: 'assert.notDeepPropertyVal(row, "label", `${MARKER} 1`);',
+      line: 1,
+      column: 40,
+      snippet: "`${MARKER} 1`);",
+    },
+    {
+      edition: "4",
+      name: "a template as the expected value of nestedPropertyVal",
+      source: 'assert.nestedPropertyVal(row, "label", `${MARKER} 1`);',
+      line: 1,
+      column: 39,
+      snippet: "`${MARKER} 1`);",
+    },
+    {
+      edition: "4",
+      name: "a template as the expected value of notNestedPropertyVal",
+      source: 'assert.notNestedPropertyVal(row, "label", `${MARKER} 1`);',
+      line: 1,
+      column: 42,
+      snippet: "`${MARKER} 1`);",
+    },
+    {
+      edition: "4",
+      name: "a template as the expected value of deepNestedPropertyVal",
+      source: 'assert.deepNestedPropertyVal(row, "label", `${MARKER} 1`);',
+      line: 1,
+      column: 43,
+      snippet: "`${MARKER} 1`);",
+    },
+    {
+      edition: "4",
+      name: "a template as the expected value of notDeepNestedPropertyVal",
+      source: 'assert.notDeepNestedPropertyVal(row, "label", `${MARKER} 1`);',
+      line: 1,
+      column: 46,
       snippet: "`${MARKER} 1`);",
     },
   ])("flags $name under edition $edition", async ({ edition, source, line, column, snippet }) => {
@@ -1623,4 +1687,107 @@ describe("an expected value built from a template", () => {
       value: { hits: [], nativeExceptions: [], applicable: [TEMPLATE_ADDRESS], inapplicable: [] },
     });
   });
+});
+
+describe("a receiver read through satisfies", () => {
+  it("traces a receiver held under satisfies to the array literal it wraps", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const prepared = check.createCheck({
+      bindings: [binding],
+      repository: { ...REPOSITORY, files: [filePath.value] },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: filePath.value,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
+          outcome: "ok",
+          value: '(["a"] satisfies string[]).join({ separator: "," });',
+        }),
+      },
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: FILE,
+            check: ADDRESS,
+            anchor: { line: 1, column: 0 },
+            snippet: '(["a"] satisfies string[]).join({ separator: "," });',
+            remedy: {
+              fix: "Computing the expectation can repeat the mistake in the implementation. Write the expected value out.",
+              form: "a-method-that-computes-a-value",
+            },
+          },
+        ],
+        nativeExceptions: [],
+        applicable: [ADDRESS],
+        inapplicable: [],
+      },
+    });
+  });
+
+  it.each<{ readonly packageName: string }>([
+    { packageName: "typescript" },
+    { packageName: "typescript-floor" },
+  ])(
+    "reads a receiver no chain reaches as the unit's own on $packageName",
+    async ({ packageName }) => {
+      const filePath = createRepoPath(FILE);
+      assert(filePath.outcome === "ok");
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const loaded = await loadParsePort({
+        peers: typeScriptPeersNamed({
+          installRoot: `${import.meta.dirname}/../../../../../..`,
+          installForm: "source",
+          packageName,
+        }),
+      });
+      assert(loaded.outcome === "ok");
+      const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+      const prepared = check.createCheck({
+        bindings: [binding],
+        repository: { ...REPOSITORY, files: [filePath.value] },
+        syntaxApi: loaded.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
+
+      const observed = observeWalkerFile({
+        file: {
+          file: filePath.value,
+          readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
+            outcome: "ok",
+            value: '(rows ?? other).join({ separator: "," });',
+          }),
+        },
+        pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+        parse: loaded.value,
+        escapes: [],
+      });
+
+      expect(observed).toEqual({
+        outcome: "ok",
+        value: { hits: [], nativeExceptions: [], applicable: [ADDRESS], inapplicable: [] },
+      });
+    },
+  );
 });

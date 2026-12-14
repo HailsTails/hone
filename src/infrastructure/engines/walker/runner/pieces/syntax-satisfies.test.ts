@@ -24,7 +24,8 @@ describe("findSatisfiesOperand", () => {
       true,
     );
     const [statement] = tree.statements;
-    assert(statement !== undefined && syntaxApi.isExpressionStatement(statement));
+    assert(statement !== undefined);
+    assert(syntaxApi.isExpressionStatement(statement));
     assert(syntaxApi.isSatisfiesExpression(statement.expression));
 
     const found = findSatisfiesOperand({ syntaxApi, node: statement.expression });
@@ -32,35 +33,15 @@ describe("findSatisfiesOperand", () => {
     expect(found).toBe(statement.expression.expression);
   });
 
-  it("finds no operand of another expression", async () => {
-    const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
-    });
-    assert(loaded.outcome === "ok");
-    const { syntaxApi } = loaded.value;
-    const tree = syntaxApi.createSourceFile(
-      "input.ts",
-      "readOrder() as Order;",
-      syntaxApi.ScriptTarget.Latest,
-      true,
-    );
-    const [statement] = tree.statements;
-    assert(statement !== undefined && syntaxApi.isExpressionStatement(statement));
-
-    const found = findSatisfiesOperand({ syntaxApi, node: statement.expression });
-
-    expect(found).toBeUndefined();
-  });
-
-  it("finds no operand on the TypeScript 4.8.4 floor, which has no satisfies", async () => {
+  it.each<{ readonly packageName: string }>([
+    { packageName: "typescript" },
+    { packageName: "typescript-floor" },
+  ])("finds no operand of another expression on $packageName", async ({ packageName }) => {
     const loaded = await loadParsePort({
       peers: typeScriptPeersNamed({
         installRoot: `${import.meta.dirname}/../../../../../..`,
         installForm: "source",
-        packageName: "typescript-floor",
+        packageName,
       }),
     });
     assert(loaded.outcome === "ok");
@@ -72,7 +53,8 @@ describe("findSatisfiesOperand", () => {
       true,
     );
     const [statement] = tree.statements;
-    assert(statement !== undefined && syntaxApi.isExpressionStatement(statement));
+    assert(statement !== undefined);
+    assert(syntaxApi.isExpressionStatement(statement));
 
     const found = findSatisfiesOperand({ syntaxApi, node: statement.expression });
 
