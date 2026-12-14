@@ -84,6 +84,46 @@ describe("runConfiguredOxlint", () => {
     expect(run).toHaveBeenCalledTimes(4);
   });
 
+  it("starts a new POSIX listing and lint launch once the measured file arguments pass 256 KiB", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+    const firstBatchClean = '{"diagnostics":[],"number_of_files":2,"number_of_rules":1}';
+    const secondBatchClean = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const measure = vi.spyOn(posixArgument, "measurePosixOxlintArgument").mockReturnValue(100_000);
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(effective)
+      .mockReturnValueOnce(effective)
+      .mockReturnValueOnce("a.ts\nb.ts\n")
+      .mockReturnValueOnce(firstBatchClean)
+      .mockReturnValueOnce("c.ts\n")
+      .mockReturnValueOnce(secondBatchClean);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [
+        { fileName: "a.ts", source: "" },
+        { fileName: "b.ts", source: "" },
+        { fileName: "c.ts", source: "" },
+      ],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { state: "included", linted: ["a.ts", "b.ts", "c.ts"], sites: [], disables: [] },
+    });
+    expect(run).toHaveBeenCalledTimes(6);
+    expect(measure.mock.calls).toEqual([["a.ts"], ["b.ts"], ["c.ts"]]);
+  });
+
   it("reports the diagnostic from a file the selected engine cannot read", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
     const effective =
