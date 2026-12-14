@@ -9,7 +9,7 @@ import type { SelectionRepository } from "../../application/ports/selection/sele
 import { UNMEASURED_EXCEPTION_BASELINE } from "../../domain/records/discipline-exceptions/exception-baseline.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { absoluteWithin } from "../../domain/repository/absolute-within.ts";
+import { createAbsolutePath } from "../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { headRecordsOf } from "../discipline-exceptions-folder/head-records.ts";
@@ -33,7 +33,7 @@ export const readVersionOne = (
   });
   const file = readSelectionFile({
     fileText: request.fileText,
-    path: absoluteWithin({ root: request.repoRoot, file: request.versionOneSettingsFile }),
+    path: createAbsolutePath({ root: request.repoRoot, file: request.versionOneSettingsFile }),
   });
   if (file.outcome === "failed") {
     return unreadable(file.error);

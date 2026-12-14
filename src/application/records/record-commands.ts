@@ -33,10 +33,7 @@ import type {
 import { createNamedRecordsFile } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
-import type {
-  BaseRequired,
-  RevisionWithoutMergeBase,
-} from "../../domain/repository/base-refusal.ts";
+import type { RevisionWithoutMergeBase } from "../../domain/repository/base-refusal.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
@@ -53,7 +50,6 @@ import { createRecordsEdit, type RecordsEditStep } from "./records-edit-steps.ts
 export type RecordCommandFailure =
   | HoneRecordsFailure
   | RecordsUnwritable
-  | BaseRequired
   | RevisionWithoutMergeBase
   | { readonly kind: "git-failed"; readonly detail: string };
 
@@ -84,7 +80,6 @@ export type RecordDebtRequest = {
   >;
   readonly runs: readonly NamedGovernedRun[];
   readonly touched: TouchedSet;
-  readonly changed: ReadonlySet<RepoPath>;
   readonly totals: readonly CheckTotal[];
   readonly baselined: readonly CheckMeasurement[];
   readonly moved: readonly RecordRepointing[];
@@ -126,23 +121,22 @@ const documentsOf = (request: {
     : read;
 };
 
-const mapUnmeasuredBaseToFailure = (request: {
+const mapUnresolvedBaseToCommanded = (request: {
   readonly base: BaseRevisionAvailability;
-}): RecordCommandFailure => {
+}): Commanded<undefined> => {
   const { base } = request;
   switch (base.state) {
     case "not-given":
-      return { kind: "base-required" };
+      return { outcome: "ok", value: undefined };
     case "git-failed":
-      return { kind: "git-failed", detail: base.gitMessage };
+      return { outcome: "failed", error: { kind: "git-failed", detail: base.gitMessage } };
     case "without-merge-base":
-      return { kind: "revision-without-merge-base", revision: base.revision };
+      return {
+        outcome: "failed",
+        error: { kind: "revision-without-merge-base", revision: base.revision },
+      };
   }
 };
-
-const mapUnmeasuredBaseToCommanded = (request: {
-  readonly base: BaseRevisionAvailability;
-}): Commanded<never> => ({ outcome: "failed", error: mapUnmeasuredBaseToFailure(request) });
 
 const createAddition = (request: {
   readonly outcome: Extract<DebtOutcome, { readonly effect: "recorded" }>;
@@ -327,7 +321,10 @@ const mapRunToOutcomes = (request: {
 }): Commanded<readonly DebtOutcome[]> => {
   const { touched } = request.run;
   if (touched.measured === "no") {
-    return mapUnmeasuredBaseToCommanded({ base: touched.base });
+    const resolved = mapUnresolvedBaseToCommanded({ base: touched.base });
+    if (resolved.outcome === "failed") {
+      return resolved;
+    }
   }
   const { engines } = request.ports;
   const { report, runs } = request.run;
@@ -352,9 +349,6 @@ const mapRunToOutcomes = (request: {
       records: request.run.records,
       refused: request.run.report.refused,
       leave: request.run.leave,
-      touched,
-      changed: request.run.changed,
-      totals: request.run.totals,
     }),
   };
 };

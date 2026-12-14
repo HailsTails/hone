@@ -6,7 +6,6 @@ import type {
   Engine,
   Principle,
   Rule,
-  RecordKind,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -46,8 +45,6 @@ import {
 const INSTALL_ROOT = "/install";
 
 const SETTINGS_PATH = "/repo/hone.config.json";
-
-const AUDIT = "walker" as const;
 
 const NO_HIDDEN_EFFECTS: Principle = {
   ruleSet: TOOL_RULE_SET,
@@ -206,6 +203,7 @@ const SETTINGS_FILE: VersionTwoSettingsFile = {
   ],
   checkSettings: [{ address: LOOPS_ADDRESS, values: { edition: "2" } }],
   forfeiture: "elsewhere",
+  forfeitureOverrides: [],
   reportOutput: "full",
   checkEditions: "pinned",
   eslintConfigLookup: { lookup: "detected" },
@@ -450,6 +448,30 @@ describe("readNamedSettings and the settings document", () => {
         selection: { selected: [{ binding: { conventions: ["layers"] } }] },
         notes: [{ kind: "declared-not-read", key: "generated" }],
       },
+    });
+  });
+
+  it("binds a selected check with the scope its piece declares", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
+    const settingsRead = readNamedSettings({
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...loopsPiece, scope: "production" },
+      }),
+    });
+
+    expect(settingsRead).toMatchObject({
+      outcome: "ok",
+      value: { selection: { selected: [{ binding: { scope: "production" } }] } },
     });
   });
 
@@ -1074,6 +1096,40 @@ describe("readNamedSettings", () => {
       ruleSetRoot: installRoot.value,
       mechanism: "walker",
     });
+  });
+
+  it("gives a selected check the forfeiture its override names, and a check with no override none", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
+    const loopsPiece = createLoopsPiece({ first, second });
+    const sources = createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT });
+    const testBody: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#test-body" };
+    const settingsFormat = formatGiving({
+      outcome: "ok",
+      value: {
+        ...SETTINGS_FILE,
+        checks: [
+          { address: LOOPS_ADDRESS, state: { state: "run", engine: "walker" } },
+          { address: testBody, state: { state: "run", engine: "walker" } },
+        ],
+        forfeitureOverrides: [{ address: LOOPS_ADDRESS, forfeiture: "no-new-findings" }],
+      },
+    });
+
+    const reading = readNamedSettings({
+      sources,
+      settingsFormat,
+      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
+    });
+
+    assert(reading.outcome === "ok");
+    const [loops, unpinned] = reading.value.selection.selected;
+    expect(loops).toMatchObject({ address: LOOPS_ADDRESS, forfeiture: "no-new-findings" });
+    expect(unpinned).toMatchObject({ address: testBody });
+    expect(unpinned).not.toHaveProperty("forfeiture");
   });
 });
 

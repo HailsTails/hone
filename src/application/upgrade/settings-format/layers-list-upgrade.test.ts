@@ -81,6 +81,7 @@ describe("runLayersListUpgrade", () => {
           checks: [],
           checkSettings: [],
           forfeiture: "elsewhere",
+          forfeitureOverrides: [],
           reportOutput: "full",
           checkEditions: "pinned",
           eslintConfigLookup: { lookup: "detected" },

@@ -58,8 +58,6 @@ const SECOND_REPO = "/scratch/second";
 
 const STORED_PACKAGE = "/node_modules/.pnpm/hone/node_modules/@hailstails/hone";
 
-const INSTALLED_ZOD = `${CONSUMER}/node_modules/.pnpm/hone/node_modules/zod`;
-
 const TARBALL = "/scratch/package-tarball/hailstails-hone-0.0.0.tgz";
 
 const PROJECTION =
@@ -186,8 +184,6 @@ const readsPort = (overrides: Partial<InstallProofReadsPort>): InstallProofReads
     .mockReturnValue({ outcome: "ok", value: PROJECTION }),
   ...overrides,
 });
-
-const LINKED_PACKAGE = "/node_modules/@hailstails/hone";
 
 const realPathsOf = (request: {
   readonly consumer: string;
