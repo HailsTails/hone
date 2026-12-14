@@ -350,6 +350,7 @@ describe("readVersionOneNames", () => {
   it("gives the names the map's text holds", () => {
     const text =
       '{ "version": 1, "clauses": [{ "clause": "CD-17#clock-sources", "sight": { "kind": "one-symptom", "symptom": "date-used-directly" }, "checks": ["date-used-directly#clock-sources"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
+
     const names = readVersionOneNames({
       fileText: fileTextHolding({ text }),
       path: PATH,
@@ -406,6 +407,7 @@ describe("readVersionOneNames", () => {
       }),
       write: vi.fn<FileTextPort["write"]>(),
     };
+
     const names = readVersionOneNames({ fileText, path: PATH, ruleSet: TOOL_RULE_SET });
 
     expect(names).toEqual({
@@ -426,6 +428,7 @@ describe("readVersionOneNames", () => {
   it("fails file-malformed with the reason when the map's text is not the names map", () => {
     const text =
       '{ "version": 1, "clauses": [{ "clause": "CD-17#clock-sources", "sight": { "kind": "outside-the-cases" }, "checks": ["a#b"], "anchor": { "kind": "file" } }, { "clause": "CD-18#other", "sight": { "kind": "outside-the-cases" }, "checks": ["a#b"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
+
     const names = readVersionOneNames({
       fileText: fileTextHolding({ text }),
       path: PATH,

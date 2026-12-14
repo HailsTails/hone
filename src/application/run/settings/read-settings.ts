@@ -248,6 +248,7 @@ const createSelectedCheck = (
           settings: piece.value.settings,
           forms: piece.value.forms,
           conventions: piece.value.conventions,
+          scope: piece.value.scope,
           checkSettings: settled.value.clauseSettings,
           edition: settled.value.edition,
         }),

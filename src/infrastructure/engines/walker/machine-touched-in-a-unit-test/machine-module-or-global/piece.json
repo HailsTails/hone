@@ -3,6 +3,7 @@
   "anchor": {
     "kind": "file"
   },
+  "scope": "unit-tests",
   "settings": {
     "module": "machine-reach.ts"
   },

@@ -96,6 +96,7 @@ describe("createChecksModuleText", () => {
   it("imports a team's plugin and turns on every check's rule", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
+
     const text = createChecksModuleText({
       kind: "mjs",
       typedFiles: ["team.eslint.d.mts", "team.checks.d.mts"],
@@ -122,6 +123,7 @@ describe("createChecksModuleText", () => {
   it("gives a team namespace drawn from two modules one plugin holding the rules of both", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
+
     const text = createChecksModuleText({
       kind: "mjs",
       typedFiles: ["team.eslint.d.mts", "team.checks.d.mts"],
