@@ -602,7 +602,10 @@ describe.each(ESLINT_LINES)(
           directoryTree.remove({ path: scratch }),
           directory.create({ path: scratch }),
         ]).toEqual([DONE, DONE]);
+        const settingsFile = createRepoPath("hone.config.json");
+        assert(settingsFile.outcome === "ok");
         const stages = createVersionTwoStages({
+          settingsFile: settingsFile.value,
           ports: VERSION_TWO_PORTS,
           locations: VERSION_TWO_LOCATIONS,
         });

@@ -4,6 +4,7 @@ import { everyOk } from "../domain/settings/every-ok.ts";
 import {
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
+  SETTINGS_FILE_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../domain/settings/settings-file.ts";
 import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
@@ -65,10 +66,12 @@ const NODE_PORTS: NodePorts = {
 };
 
 const TOOL_PATHS = [
+  SETTINGS_FILE_NAME,
   RECORDS_FOLDER,
   VERSION_ONE_SETTINGS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
+  SETTINGS_FILE_NAME,
 ] as const;
 
 const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
@@ -76,11 +79,13 @@ const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
   if (paths.outcome === "failed") {
     return paths;
   }
-  const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = paths.value;
+  const [settingsFile, recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] =
+    paths.value;
   return {
     outcome: "ok",
     value: createToolPorts({
       ...NODE_PORTS,
+      settingsFile,
       recordsFolder,
       versionOneSettingsFile,
       exceptionsFile,

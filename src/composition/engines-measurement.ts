@@ -13,7 +13,6 @@ import {
   runEnginesMeasurement,
 } from "../infrastructure/engines/protocol/child-measurement/measurement-wire.ts";
 import { INSTALLED_PORTS } from "./run-tool-command.ts";
-import { createVersionTwoStages } from "./version-two-stages.ts";
 
 const measureInProcess = async (request: {
   readonly moduleUrl: string;
@@ -24,7 +23,7 @@ const measureInProcess = async (request: {
   }
   const { tree, ...locations } = request.measuring;
   const stages = {
-    ...createVersionTwoStages({
+    ...INSTALLED_PORTS.value.stagesOver({
       ports: INSTALLED_PORTS.value,
       locations: {
         ...locations,

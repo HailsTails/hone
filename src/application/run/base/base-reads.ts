@@ -1,4 +1,5 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../../domain/repository/resolved-base.ts";
 import type { BaseReads, UnmeasuredSinceBase } from "../../ports/base-reads.ts";
 import type { LandingDirectivesPort } from "../../ports/engine/landing-directives-port.ts";
@@ -12,10 +13,11 @@ import { createHeldRead } from "./held-read.ts";
 export const createBaseReads = (request: {
   readonly base: ResolvedBase;
   readonly repoRoot: AbsolutePath;
+  readonly settingsFile: RepoPath;
   readonly git: Pick<GitPort, "changedSince" | "renamedSince" | "textInBase">;
   readonly directives: LandingDirectivesPort;
 }): BaseReads => {
-  const { base, repoRoot, git, directives } = request;
+  const { base, repoRoot, settingsFile, git, directives } = request;
   if (base.measured === "no") {
     const unmeasured: UnmeasuredSinceBase = { measured: "no", base: base.base };
     return {
@@ -43,7 +45,8 @@ export const createBaseReads = (request: {
         ? changed
         : { measured: "yes", paths: changed.paths, landingRevision: base.commit };
     },
-    comparability: () => readBaseComparability({ repoRoot, commit: base.commit, git }),
+    comparability: () =>
+      readBaseComparability({ repoRoot, commit: base.commit, settingsFile, git }),
     landing: (landing) => directives.read({ ...landing, repoRoot, commit: base.commit }),
   };
 };

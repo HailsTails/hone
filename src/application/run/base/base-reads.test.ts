@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { LandingDirectivesPort } from "../../ports/engine/landing-directives-port.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import type { RecordsSource } from "../../ports/records/records-source.ts";
@@ -12,6 +13,8 @@ describe("createBaseReads", () => {
   it("asks git nothing until a read is made", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
 
@@ -25,6 +28,7 @@ describe("createBaseReads", () => {
         provenance: "in-history",
       },
       repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
     });
@@ -38,6 +42,8 @@ describe("createBaseReads", () => {
   it("gives each read the base's own unmeasured state, reading nothing, when the base is unmeasured", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const changedSince = vi.fn<GitPort["changedSince"]>();
     const renamedSince = vi.fn<GitPort["renamedSince"]>();
     const readAt = vi.fn<RecordsSource["readAt"]>();
@@ -47,6 +53,7 @@ describe("createBaseReads", () => {
         base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
       },
       repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
     });
@@ -94,6 +101,8 @@ describe("createBaseReads", () => {
   it("reads the records at the base commit, and the renames, changed files and changes since it", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const measuredCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(measuredCommit.outcome === "ok");
 
@@ -113,6 +122,7 @@ describe("createBaseReads", () => {
         provenance: "in-history",
       },
       repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
     });
@@ -149,6 +159,8 @@ describe("createBaseReads", () => {
   it("asks git for the changed files once, however often they and the changes are read", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
     const changedSince = vi
@@ -157,6 +169,7 @@ describe("createBaseReads", () => {
     const reads = createBaseReads({
       base: { measured: "yes", commit: measuredCommit.value, provenance: "in-history" },
       repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
       git: {
         changedSince,
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
@@ -182,6 +195,8 @@ describe("createBaseReads", () => {
   it("leaves the changes unmeasured, naming the commit, when git cannot list them", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
 
@@ -192,6 +207,7 @@ describe("createBaseReads", () => {
         provenance: "in-history",
       },
       repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
       git: {
         changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({
           outcome: "failed",
@@ -215,9 +231,11 @@ describe("createBaseReads", () => {
     });
   });
 
-  it("reads whether the base commit holds hone.config.json", () => {
+  it("reads whether the base commit holds the settings file it is handed", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const measuredCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(measuredCommit.outcome === "ok");
     const textInBase = vi
@@ -227,6 +245,7 @@ describe("createBaseReads", () => {
     const reads = createBaseReads({
       base: { measured: "yes", commit: measuredCommit.value, provenance: "in-history" },
       repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
       git: {
         changedSince: vi.fn<GitPort["changedSince"]>(),
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
@@ -244,7 +263,7 @@ describe("createBaseReads", () => {
           {
             repoRoot: "/repo",
             commit: "1234567890abcdef1234567890abcdef12345678",
-            file: "hone.config.json",
+            file: "config/hone.config.json",
           },
         ],
       ],
@@ -254,11 +273,14 @@ describe("createBaseReads", () => {
   it("gives an unmeasured base as not comparable, asking git nothing", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const textInBase = vi.fn<GitPort["textInBase"]>();
 
     const reads = createBaseReads({
       base: { measured: "no", base: { state: "not-given" } },
       repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
       git: {
         changedSince: vi.fn<GitPort["changedSince"]>(),
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
@@ -283,6 +305,8 @@ describe("createBaseReads, the landing directives", () => {
   it("asks the directives port for the landing of the pairs at the base commit", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const measuredCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(measuredCommit.outcome === "ok");
     const pair = {
@@ -299,6 +323,7 @@ describe("createBaseReads, the landing directives", () => {
     const reads = createBaseReads({
       base: { measured: "yes", commit: measuredCommit.value, provenance: "in-history" },
       repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
       git: {
         changedSince: vi.fn<GitPort["changedSince"]>(),
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
@@ -330,6 +355,8 @@ describe("createBaseReads, the landing directives", () => {
   it("leaves each pair unread, asking nothing, when the base is unmeasured", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const pair = {
       check: "claimed-type#unlisted-cast-site",
       file: repoPathOf("src/order.ts"),
@@ -340,6 +367,7 @@ describe("createBaseReads, the landing directives", () => {
     const reads = createBaseReads({
       base: { measured: "no", base: { state: "not-given" } },
       repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
       git: {
         changedSince: vi.fn<GitPort["changedSince"]>(),
         renamedSince: vi.fn<GitPort["renamedSince"]>(),

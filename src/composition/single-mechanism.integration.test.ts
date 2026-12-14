@@ -13,6 +13,8 @@ import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts
 import { createBaseStage } from "../application/run/base-stages.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { EngineId } from "../domain/rule-set/identifier-types.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createChecksRunner } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
@@ -226,32 +228,40 @@ const createFixtureRunnerLoader = (eslint: ModuleLoad): RunnerModuleOf => {
   return async ({ mechanism }) => replies[mechanism];
 };
 
-const fixturePorts = createToolPorts({
-  path,
-  fileText: disk,
-  modules: createDefaultModuleLoaderPort({}),
-  git,
-  gitTree: {
-    pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] }),
-  },
-  gitCommit: {
-    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-  },
-  directory: createDefaultDirectoryPort({}),
-  fileCreation: { createNew: vi.fn<FileCreationPort["createNew"]>() },
-  fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-  directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
-  entryKind: ABSENT_ENTRY_KIND,
-  measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
-  recordsFolder: repoPathOf("hone-records"),
-  versionOneSettingsFile: repoPathOf("disciplines.json"),
-  exceptionsFile: repoPathOf("discipline-exceptions.json"),
-  exceptionsFolder: repoPathOf("discipline-exceptions"),
-});
+const createFixturePorts = (settingsFile: RepoPath) =>
+  createToolPorts({
+    settingsFile,
+    path,
+    fileText: disk,
+    modules: createDefaultModuleLoaderPort({}),
+    git,
+    gitTree: {
+      pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] }),
+    },
+    gitCommit: {
+      readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+      readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+    },
+    directory: createDefaultDirectoryPort({}),
+    fileCreation: { createNew: vi.fn<FileCreationPort["createNew"]>() },
+    fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+    directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
+    entryKind: ABSENT_ENTRY_KIND,
+    measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
+    recordsFolder: repoPathOf("hone-records"),
+    versionOneSettingsFile: repoPathOf("disciplines.json"),
+    exceptionsFile: repoPathOf("discipline-exceptions.json"),
+    exceptionsFolder: repoPathOf("discipline-exceptions"),
+  });
 
-const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: string }) => {
+const runCheck = (request: {
+  readonly eslint: ModuleLoad;
+  readonly settings: string;
+  readonly settingsFile: RepoPath;
+}) => {
+  const fixturePorts = createFixturePorts(request.settingsFile);
   const stages = createVersionTwoStages({
+    settingsFile: request.settingsFile,
     ports: {
       ...fixturePorts,
       ...runnerEnginesOver({ runnerModuleOf: createFixtureRunnerLoader(request.eslint) }),
@@ -293,10 +303,13 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   it("passes as a whole assessment with no ESLint peer resolvable, listing the check as not run", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
       settings: NOT_RUNNING_NAMING_CONVENTION,
+      settingsFile: settingsFile.value,
     });
 
     expect(checked).toEqual({
@@ -312,9 +325,13 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   });
 
   it("never loads the ESLint mechanism's module", async () => {
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_RUNNING_NAMING_CONVENTION,
+      settingsFile: settingsFile.value,
     });
 
     expect(checked).toEqual({
@@ -331,9 +348,13 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
 
 describe("adopting named checks with an ESLint check not adopted, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer, listing the check as not adopted", async () => {
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_ADOPTING_NAMING_CONVENTION,
+      settingsFile: settingsFile.value,
     });
 
     expect(checked).toEqual({
@@ -353,10 +374,13 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
       settings: RUNNING_NAMING_CONVENTION,
+      settingsFile: settingsFile.value,
     });
 
     expect(checked).toMatchObject({
@@ -376,9 +400,13 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   });
 
   it("lists an omitted sibling check as available without loading ESLint", async () => {
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: WALKER_ONLY,
+      settingsFile: settingsFile.value,
     });
 
     expect(checked).toMatchObject({
