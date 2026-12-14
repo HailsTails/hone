@@ -46,7 +46,7 @@ import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { BoundCheckHit, BoundCheckException } from "../../domain/runner/check-observations.ts";
 import type { ChecksSliceProblem, MisnamedRuleId } from "../../domain/runner/checks-run-report.ts";
 import type { NamedEngineProjection, NamedEngineRun } from "../ports/engine/engine-run.ts";
-import { type RunReportRequest, namedRunReportOf } from "./run-report-of.ts";
+import { type RunReportRequest, createNamedRunReport } from "./run-report-of.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
@@ -529,13 +529,13 @@ const EMPTY_REPORT: RunReport = {
   symptoms: [],
 };
 
-describe("namedRunReportOf, findings and records", () => {
+describe("createNamedRunReport, findings and records", () => {
   it.each(["not-included", "current", "out-of-date"] as const)(
     "names the nested folder once when the %s projection measured nothing",
     (projection) => {
       const nested = repoPathOf("packages/web");
 
-      const report = namedRunReportOf({
+      const report = createNamedRunReport({
         ...REQUEST,
         runs: [{ ...eslintRunOf({ hits: [], projection }), nestedConfigurations: [nested] }],
       });
@@ -562,7 +562,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const nested = repoPathOf("packages/web");
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       runs: [
@@ -588,7 +588,7 @@ describe("namedRunReportOf, findings and records", () => {
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast(firstEdition.value);
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
@@ -608,7 +608,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const secondHit: BoundCheckHit = { ...CAST_HIT, file: FILE_B };
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       runs: [eslintRunOf({ hits: [CAST_HIT, secondHit], projection: "current" })],
@@ -648,7 +648,7 @@ describe("namedRunReportOf, findings and records", () => {
     };
     const teamHit: BoundCheckHit = { ...CAST_HIT, ruleSet: acme, file: FILE_B };
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection,
       catalogue: {
@@ -701,7 +701,7 @@ describe("namedRunReportOf, findings and records", () => {
       ],
     };
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection,
       catalogue: {
@@ -750,7 +750,7 @@ describe("namedRunReportOf, findings and records", () => {
     };
     const teamHit = { ...CAST_HIT, ruleSet: acme };
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       answer: answerCountedFindings,
       catalogue: { ...REPORT_CATALOGUE, checks: [CAST_CHECK, teamCheck] },
@@ -797,7 +797,7 @@ describe("namedRunReportOf, findings and records", () => {
       snippet: "startedAt",
     };
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: {
         ...selectsCast,
@@ -841,7 +841,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
@@ -876,7 +876,7 @@ describe("namedRunReportOf, findings and records", () => {
       extent: "lines",
     };
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       records: { ...NO_RECORDS, records: [location] },
       runs: [
@@ -908,7 +908,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_B, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
@@ -958,7 +958,7 @@ describe("namedRunReportOf, findings and records", () => {
       debtFindingCounts: createFindingCounts({ findings: [] }),
     });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       answer,
       selection: selectsCast,
@@ -980,7 +980,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_B, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
@@ -1010,7 +1010,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
@@ -1048,7 +1048,7 @@ describe("namedRunReportOf, findings and records", () => {
       state: "missing",
     };
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
@@ -1073,7 +1073,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
@@ -1103,7 +1103,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_B, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
@@ -1129,7 +1129,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       tracked: [FILE_B],
@@ -1156,7 +1156,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       excluded: [FILE_A],
@@ -1185,7 +1185,7 @@ describe("namedRunReportOf, findings and records", () => {
     const cast = createCastSelection(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: {
         ...createSelectsCast(firstEdition.value),
@@ -1217,7 +1217,7 @@ describe("namedRunReportOf, findings and records", () => {
     const debt = debtAt({ file: repoPathOf("packages/web/a.ts"), index: 0 });
     const nested = repoPathOf("packages/web");
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       nestedRepositories: [nested],
@@ -1246,7 +1246,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_B, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
@@ -1272,7 +1272,7 @@ describe("namedRunReportOf, findings and records", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const debt = debtAt({ file: FILE_A, index: 0 });
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: selectsCast,
       touched: { measured: "yes", paths: new Set([FILE_A]) },
@@ -1305,7 +1305,7 @@ describe("namedRunReportOf, findings and records", () => {
       refusals: [{ kind: "carried-changed-since-base" }],
     };
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       records: {
         records: [carried],
@@ -1328,9 +1328,9 @@ describe("namedRunReportOf, findings and records", () => {
   });
 });
 
-describe("namedRunReportOf, what the run could not measure", () => {
+describe("createNamedRunReport, what the run could not measure", () => {
   it("lists unmeasured forfeiture before unmeasured carryover and a missing engine projection", () => {
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       touched: { measured: "no", base: { state: "not-given" } },
       records: {
@@ -1359,7 +1359,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
   });
 
   it("lists a projection that differs from what project writes now as a projection problem", () => {
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       runs: [eslintRunOf({ hits: [], projection: "out-of-date" })],
     });
@@ -1377,7 +1377,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
   });
 
   it("counts the debt records not checked for forfeiture when forfeiture is left elsewhere", () => {
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       touched: { measured: "elsewhere" },
       records: {
@@ -1392,7 +1392,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
   });
 
   it("counts the debt records left to a later change, listing nothing unmeasured, when the base holds no settings file", () => {
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       touched: { measured: "later-change" },
       records: {
@@ -1409,7 +1409,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
   });
 
   it("counts the carried records left to another run when forfeiture is left elsewhere and no base was measured, listing each both unjudged for its base and stale", () => {
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       touched: { measured: "elsewhere" },
       records: {
@@ -1454,7 +1454,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
       gitMessage: "fatal: bad object",
     } as const;
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       touched: { measured: "elsewhere" },
       records: {
@@ -1471,7 +1471,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
   });
 
   it("counts no carried records left to another run when forfeiture is left elsewhere but the base was measured", () => {
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       touched: { measured: "elsewhere" },
       records: { ...NO_RECORDS, records: [carriedLocationAt({ file: FILE_A, index: 0 })] },
@@ -1483,7 +1483,7 @@ describe("namedRunReportOf, what the run could not measure", () => {
   });
 });
 
-describe("namedRunReportOf, the selection and the settings", () => {
+describe("createNamedRunReport, the selection and the settings", () => {
   it("lists the named choices, available checks, editions, excluded paths, and settings notes", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1492,7 +1492,7 @@ describe("namedRunReportOf, the selection and the settings", () => {
     const selectsCast = createSelectsCast(firstEdition.value);
     const available: Check = { ...CAST_CHECK, name: "syntax" };
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       selection: {
         ...selectsCast,
@@ -1547,7 +1547,7 @@ describe("namedRunReportOf, the selection and the settings", () => {
       replacedBy: ["hone/authored-class-or-this#class-keyword"],
     };
 
-    const report = namedRunReportOf({
+    const report = createNamedRunReport({
       ...REQUEST,
       runs: [{ ...eslintRunOf({ hits: [], projection: "current" }), misnamedRuleIds: [misnamed] }],
     });
@@ -1571,7 +1571,7 @@ it("reports unavailable landing records in the no-new-findings assessment", () =
     records: { ...REQUEST.records, base: { measured: "no", base: { state: "not-given" } } },
   };
 
-  const report = namedRunReportOf(request);
+  const report = createNamedRunReport(request);
 
   expect(report).toMatchObject({
     debtComparison: { revision: landingCommit.value, issues: [{ kind: "base-unavailable" }] },
@@ -1624,7 +1624,7 @@ it("totals a changed file's finding held only by the proposal against a landing 
     records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
   };
 
-  const report = namedRunReportOf(request);
+  const report = createNamedRunReport(request);
 
   expect(report).toMatchObject({
     findings: [],
@@ -1659,7 +1659,7 @@ it("leaves out of the totals a finding answered by a landing location", () => {
     },
   };
 
-  const report = namedRunReportOf(request);
+  const report = createNamedRunReport(request);
 
   expect(report).toMatchObject({
     judged: "counted-debt",
@@ -1695,9 +1695,9 @@ it.each<{ readonly touched: TouchedSet; readonly standing: OverrideStanding }>([
       ...standing,
     };
 
-    const report = namedRunReportOf(request);
+    const report = createNamedRunReport(request);
 
-    expect(report).toMatchObject({ forfeitures: [expected] });
+    expect(report.forfeitures).toEqual([expected]);
   },
 );
 
@@ -1718,7 +1718,7 @@ it("lists each check whose override the run's own forfeiture replaced, with the 
     },
   };
 
-  const report = namedRunReportOf(request);
+  const report = createNamedRunReport(request);
 
   expect(report).toMatchObject({
     forfeitures: [
@@ -1770,7 +1770,7 @@ it.each([
       },
     };
 
-    const report = namedRunReportOf(request);
+    const report = createNamedRunReport(request);
 
     expect(report).toMatchObject({ judged: "counted-debt", forfeited, findings });
   },
@@ -1793,7 +1793,7 @@ it("leaves a check that pays on touch out of the count comparison", () => {
     records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
   };
 
-  const report = namedRunReportOf(request);
+  const report = createNamedRunReport(request);
 
   expect(report).toMatchObject({ checkTotals: [], debtComparison: { issues: [] } });
 });
@@ -1829,9 +1829,9 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
     selection: selectsCast,
   };
 
-  const unknown = namedRunReportOf({ ...request, runs: [run] });
+  const unknown = createNamedRunReport({ ...request, runs: [run] });
 
-  const stale = namedRunReportOf({
+  const stale = createNamedRunReport({
     ...request,
     runs: [{ ...run, projection: "out-of-date", projectionFile: repoPathOf("hone.eslint.mjs") }],
   });
@@ -1849,7 +1849,7 @@ it("refuses a counted report when a child run did not report candidate scope", (
   assert(firstEdition.outcome === "ok");
   const selectsCast = createSelectsCast(firstEdition.value);
 
-  const report = namedRunReportOf({
+  const report = createNamedRunReport({
     ...REQUEST,
     answer: answerCountedFindings,
     touched: {
@@ -1893,7 +1893,7 @@ it("hands the landing's file-wide directives to the comparison, which baselines 
     ],
   };
 
-  const report = namedRunReportOf(request);
+  const report = createNamedRunReport(request);
   assert(report.judged === "counted-debt", "the report compares counts");
 
   expect({

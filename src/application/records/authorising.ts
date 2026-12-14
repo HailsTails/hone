@@ -25,7 +25,7 @@ const mapJudgementToAuthorising = (request: {
   }
 };
 
-export const authorisingOf = (
+export const createAuthorising = (
   request: AuthorisingPorts & {
     readonly request: AuthoriseRequest;
     readonly documents: readonly RecordsDocument[];
