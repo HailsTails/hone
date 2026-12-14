@@ -1,10 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { EngineBindingsRepository } from "../../../src/application/ports/engine-bindings-repository.ts";
-import type { ClauseAddress } from "../../../src/domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../src/domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../src/domain/rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
 import { cataloguePagesOf } from "./catalogue-pages.ts";
@@ -157,17 +154,14 @@ describe("cataloguePagesOf", () => {
   });
 
   it("lists on the checks page the forms the pieces give each check, reading the pieces with the version 1 names", () => {
-    const clause: ClauseAddress = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-27"),
-      clause: clauseIdOf("test-body-logic"),
-    };
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
     const read = vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({
       outcome: "ok",
       value: {
         clauses: [
           {
-            clause,
+            clause: testBody.value,
             sight: {
               kind: "symptom-by-form",
               forms: [{ form: "a-math-call", symptom: "ambient-randomness" }],
@@ -215,16 +209,16 @@ describe("cataloguePagesOf", () => {
     expect(read).toHaveBeenCalledExactlyOnceWith({
       names: {
         clauses: [],
-        claimsPieceForms: [clause],
+        claimsPieceForms: [testBody.value],
         namedClauses: [
           {
             kind: "mechanical",
-            clause,
+            clause: testBody.value,
             checks: [{ name: "random-call", symptom: { name: "ambient-randomness" } }],
             anchor: { kind: "file" },
           },
         ],
-        clauseOfCheck: new Map([["ambient-randomness#random-call", clause]]),
+        clauseOfCheck: new Map([["ambient-randomness#random-call", testBody.value]]),
         formatsOfToday: {},
       },
     });

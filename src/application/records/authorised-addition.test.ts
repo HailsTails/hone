@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import { createAuthorisedAddition } from "./authorised-addition.ts";
@@ -81,8 +81,10 @@ describe("the record a person's authorise arguments state", () => {
   });
 
   it("states a team's outside party and files it in the team's folder", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const request: AuthoriseRequest = {
-      answers: { ruleSet: { name: ruleSetNameOf("acme") }, name: "outside-import" },
+      answers: { ruleSet: { name: acme.value }, name: "outside-import" },
       file: repoPathOf("src/adapters/schemas.ts"),
       outsideParty: "zod",
       case: "gives-a-value-its-type",

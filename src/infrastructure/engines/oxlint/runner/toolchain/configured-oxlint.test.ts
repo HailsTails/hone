@@ -12,6 +12,14 @@ import * as command from "./oxlint-command.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
+const INCLUDED_CONFIGURATION =
+  '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+const ONE_CLEAN_FILE = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
+const LAUNCH_FAILURE = {
+  outcome: "failed",
+  error: { kind: "tool-failed", detail: "Oxlint exited with status 2" },
+} as const;
+
 type OverridingRow = {
   readonly name: string;
   readonly projected: string;
@@ -38,12 +46,12 @@ describe("runConfiguredOxlint", () => {
       .mockReturnValueOnce(29_986);
     const run = vi
       .spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce("a b.ts")
-      .mockReturnValueOnce(clean)
-      .mockReturnValueOnce("ab.ts")
-      .mockReturnValueOnce(clean);
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: "a b.ts" })
+      .mockReturnValueOnce({ outcome: "ok", value: clean })
+      .mockReturnValueOnce({ outcome: "ok", value: "ab.ts" })
+      .mockReturnValueOnce({ outcome: "ok", value: clean });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -64,6 +72,129 @@ describe("runConfiguredOxlint", () => {
       value: { state: "included", linted: ["a b.ts", "ab.ts"], sites: [], disables: [] },
     });
     expect(run).toHaveBeenCalledTimes(6);
+  });
+
+  it("starts a new POSIX listing and lint launch once the measured file arguments pass 256 KiB", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+    const firstBatchClean = '{"diagnostics":[],"number_of_files":2,"number_of_rules":1}';
+    const secondBatchClean = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const measure = vi.spyOn(command, "measurePosixOxlintArgument").mockReturnValue(100_000);
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: "a.ts\nb.ts\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: firstBatchClean })
+      .mockReturnValueOnce({ outcome: "ok", value: "c.ts\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: secondBatchClean });
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [
+        { fileName: "a.ts", source: "" },
+        { fileName: "b.ts", source: "" },
+        { fileName: "c.ts", source: "" },
+      ],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { state: "included", linted: ["a.ts", "b.ts", "c.ts"], sites: [], disables: [] },
+    });
+    expect(run).toHaveBeenCalledTimes(6);
+    expect(measure.mock.calls).toEqual([["a.ts"], ["b.ts"], ["c.ts"]]);
+  });
+
+  it("fails as the tool when Oxlint cannot print the adopted configuration", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi.spyOn(command, "runOxlintCommand").mockReturnValueOnce({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Failed to parse configuration" },
+    });
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Failed to parse configuration" },
+    });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    {
+      name: "printing the adopted configuration",
+      launches: [
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        LAUNCH_FAILURE,
+        { outcome: "ok", value: "a.ts\n" },
+        { outcome: "ok", value: ONE_CLEAN_FILE },
+      ],
+      calls: 2,
+    },
+    {
+      name: "listing the files",
+      launches: [
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        LAUNCH_FAILURE,
+        { outcome: "ok", value: ONE_CLEAN_FILE },
+      ],
+      calls: 3,
+    },
+    {
+      name: "linting the listed files",
+      launches: [
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        { outcome: "ok", value: "a.ts\n" },
+        LAUNCH_FAILURE,
+      ],
+      calls: 4,
+    },
+  ] as const)("passes on Oxlint's own failure from $name", ({ launches, calls }) => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const [first, second, third, fourth] = launches;
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second)
+      .mockReturnValueOnce(third)
+      .mockReturnValueOnce(fourth);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual(LAUNCH_FAILURE);
+    expect(run).toHaveBeenCalledTimes(calls);
   });
 
   it.each<OverridingRow>([
@@ -133,8 +264,8 @@ describe("runConfiguredOxlint", () => {
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     const run = vi
       .spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce(projected)
-      .mockReturnValueOnce(active);
+      .mockReturnValueOnce({ outcome: "ok", value: projected })
+      .mockReturnValueOnce({ outcome: "ok", value: active });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -160,10 +291,10 @@ describe("runConfiguredOxlint", () => {
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     const run = vi
       .spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce(SCOPED_EFFECTIVE)
-      .mockReturnValueOnce(SCOPED_EFFECTIVE)
-      .mockReturnValueOnce("src/__tests__/a.ts\n")
-      .mockReturnValueOnce(MEASURED_CLEAN);
+      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
+      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
+      .mockReturnValueOnce({ outcome: "ok", value: "src/__tests__/a.ts\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: MEASURED_CLEAN });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -199,10 +330,10 @@ describe("runConfiguredOxlint", () => {
       '{"diagnostics":[{"message":"Failed to open file a.ts with error \\"stream did not contain valid UTF-8\\"","labels":[]}],"number_of_files":1,"number_of_rules":1}';
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     vi.spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce("a.ts\n")
-      .mockReturnValueOnce(output);
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: "a.ts\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: output });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -230,9 +361,9 @@ describe("runConfiguredOxlint", () => {
       '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     vi.spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce("other.ts\n");
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: "other.ts\n" });
 
     const observed = runConfiguredOxlint({
       folder,

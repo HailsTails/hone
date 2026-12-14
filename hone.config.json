@@ -84,6 +84,9 @@
     "double-with-a-body#logic-in-a-passed-function": {
       "edition": "2"
     },
+    "drawer-path#drawer-names": {
+      "edition": "2"
+    },
     "outside-import-past-a-boundary#import-or-require": {
       "confinedOutsideDependencies": ["eslint", "lodash"]
     },

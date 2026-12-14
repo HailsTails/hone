@@ -14,8 +14,7 @@ import { createDefaultFileTextPort } from "../../../../node/file-system/file-tex
 import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import type { SelectedOxlintRule } from "../selected-rule.ts";
-import { runOxlintCommand } from "../toolchain/oxlint-command.ts";
-import { readOxlintDiagnostics } from "../toolchain/oxlint-diagnostics.ts";
+import { runOxlintProcess } from "../toolchain/oxlint-diagnostics.ts";
 import { readOxlintToolchain } from "../toolchain/oxlint-toolchain.ts";
 import { createOxlintProjection, type ProjectionRule } from "./oxlint-projection.ts";
 
@@ -160,13 +159,15 @@ describe("the Oxlint projection's scoped overrides, under real Oxlint", () => {
     });
     const written = writeScratch({ scratch, projectionText: projection.file.text, file });
 
-    const linted = readOxlintDiagnostics({
+    const linted = runOxlintProcess({
+      cli: cli.value,
+      folder: scratch,
+      config: ".oxlintrc.json",
+      options: [],
+      targets: [file],
+      files: [file],
+      rules: 3,
       purpose: "lint",
-      text: runOxlintCommand({
-        cli: cli.value,
-        folder: scratch,
-        arguments: ["--config", ".oxlintrc.json", "--format=json", "--", file],
-      }),
     });
 
     expect(written).toEqual([
@@ -175,6 +176,6 @@ describe("the Oxlint projection's scoped overrides, under real Oxlint", () => {
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
     ]);
-    expect(linted).toMatchObject({ outcome: "ok", value: { diagnostics: reported } });
+    expect(linted).toMatchObject({ outcome: "ok", value: reported });
   });
 });
