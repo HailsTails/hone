@@ -1,4 +1,3 @@
-import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
 import { type SyntaxVisit, syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
@@ -227,7 +226,6 @@ export const check: WalkerPiece = {
       return names;
     };
     return syntaxNodeCheck({
-      eligibility: typeScriptSourceEligibility,
       found: ({ syntaxApi, node, sourceFile }) => {
         if (
           !syntaxApi.isTypeAliasDeclaration(node) &&

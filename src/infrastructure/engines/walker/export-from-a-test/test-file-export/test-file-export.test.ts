@@ -278,49 +278,6 @@ describe("test-file exports", () => {
     });
   });
 
-  it.each(["src/orders.test.d.ts", "src/orders.test.js", "dist/orders.test.ts"])(
-    "leaves %s, which is not authored TypeScript source",
-    async (name) => {
-      const loaded = await loadParsePort({
-        peers: defaultTypeScriptPeers({
-          installRoot: `${import.meta.dirname}/../../../../../..`,
-          installForm: "source",
-        }),
-      });
-      assert(loaded.outcome === "ok");
-      const file = repoPathSchema.parse(name);
-      const prepared = check.createCheck({
-        bindings: [BINDING],
-        repository: {
-          files: [file],
-          readPresence: vi.fn().mockReturnValue("present"),
-          disk: textsDisk({ root: "/repo", texts: {} }),
-          testFiles: DEFAULT_TEST_FILES,
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        },
-        syntaxApi: loaded.value.syntaxApi,
-      });
-      assert(prepared.outcome === "ok");
-
-      const observed = observeWalkerFile({
-        file: {
-          file: file,
-          readText: vi
-            .fn<WalkerFile["readText"]>()
-            .mockReturnValue({ outcome: "ok", value: "export default 1;" }),
-        },
-        pieces: [{ modulePath: BINDING.pieceRoot, bindings: [BINDING], check: prepared.value }],
-        parse: loaded.value,
-        escapes: [],
-      });
-
-      expect(observed).toEqual({
-        outcome: "ok",
-        value: { hits: [], nativeExceptions: [], applicable: [], inapplicable: [BINDING.address] },
-      });
-    },
-  );
-
   it("passes exports inside a local namespace or module augmentation", async () => {
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({

@@ -146,6 +146,26 @@ describe("syntaxNodeCheck", () => {
     expect(preparedFile).toEqual({ outcome: "ok", value: { kind: "skipped" } });
   });
 
+  it("leaves a file's reach to the piece's declared scope when given no eligibility", () => {
+    const declarationFile = createRepoPath("src/example.d.ts");
+    assert(declarationFile.outcome === "ok");
+    assert(loadedParse.outcome === "ok");
+    const scopedPiece = syntaxNodeCheck({ found: mapVisitToDebuggerSight });
+    const prepared = scopedPiece.createCheck({
+      bindings: [BINDING],
+      repository: { ...REPOSITORY, files: [declarationFile.value] },
+      syntaxApi: loadedParse.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const preparedFile = prepared.value.createFileCheck({
+      file: declarationFile.value,
+      readText: () => ({ outcome: "ok", value: "debugger;" }),
+    });
+
+    expect(preparedFile).toMatchObject({ outcome: "ok", value: { kind: "syntax" } });
+  });
+
   it("reports a matching node once per check binding", () => {
     const otherBinding: CheckBinding = { ...BINDING, address: "example-symptom#other-check" };
     const sourceFile = createRepoPath("src/example.ts");
