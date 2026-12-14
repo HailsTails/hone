@@ -1,13 +1,13 @@
 import type { ProjectionKind } from "../../../../../application/ports/settings/settings-file-format.ts";
-import type { StaticRepoPath } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { createRepoPath, NOT_A_REPO_PATH } from "../../../../../domain/repository/repo-path.ts";
+import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { createRepoPathsRefusalDetail } from "../../../../../domain/repository/repo-paths-refusal.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
 import {
   PROJECTION_FILE_NAME,
   VERSION_ONE_PROJECTION_FILE_NAME,
@@ -39,57 +39,53 @@ export type EslintProjectionFiles = {
   readonly versionOne: RepoPath;
 };
 
+const PROJECTION_FILES = {
+  configuration: PROJECTION_FILE_NAME,
+  declaration: "hone.eslint.d.mts",
+  checks: "hone.eslint.checks.mjs",
+  checksDeclaration: "hone.eslint.checks.d.mts",
+  tsConfiguration: "hone.eslint.ts",
+  tsChecks: "hone.eslint.checks.ts",
+  versionOne: VERSION_ONE_PROJECTION_FILE_NAME,
+} as const;
+
 const MJS_FILE_NAMES = [
-  PROJECTION_FILE_NAME,
-  "hone.eslint.d.mts",
-  "hone.eslint.checks.mjs",
-  "hone.eslint.checks.d.mts",
+  PROJECTION_FILES.configuration,
+  PROJECTION_FILES.declaration,
+  PROJECTION_FILES.checks,
+  PROJECTION_FILES.checksDeclaration,
 ] as const;
 
-const TS_FILE_NAMES = ["hone.eslint.ts", "hone.eslint.checks.ts"] as const;
-
-const MJS_CHECKS_IMPORT = "hone.eslint.checks.mjs";
+const TS_FILE_NAMES = [PROJECTION_FILES.tsConfiguration, PROJECTION_FILES.tsChecks] as const;
 
 const TS_CHECKS_IMPORT = "hone.eslint.checks.js";
 
-const createProjectionFile = <Text extends string>(
-  text: StaticRepoPath<Text>,
-): Result<RepoPath, RunnerFailure> => {
-  const created = createRepoPath<Text>(text);
-  return created.outcome === "ok"
-    ? created
-    : createToolFailure({ detail: `${text}: ${NOT_A_REPO_PATH}` });
-};
-
 export const createEslintProjectionFiles = (): Result<EslintProjectionFiles, RunnerFailure> => {
-  const mjs = everyOk({ entries: MJS_FILE_NAMES, resolve: createProjectionFile });
-  if (mjs.outcome === "failed") return mjs;
-  const ts = everyOk({ entries: TS_FILE_NAMES, resolve: createProjectionFile });
-  if (ts.outcome === "failed") return ts;
-  const versionOne = createProjectionFile(VERSION_ONE_PROJECTION_FILE_NAME);
-  if (versionOne.outcome === "failed") return versionOne;
-  const [configuration, declaration, checks, checksDeclaration] = mjs.value;
-  const [tsConfiguration, tsChecks] = ts.value;
+  if (!isEveryValue(PROJECTION_FILES, isRepoPath)) {
+    return createToolFailure({
+      detail: createRepoPathsRefusalDetail({ texts: PROJECTION_FILES }),
+    });
+  }
   return {
     outcome: "ok",
     value: {
       checks: {
         mjs: {
           kind: "mjs",
-          configuration,
-          declaration,
-          checks,
-          checksDeclaration,
-          checksImport: MJS_CHECKS_IMPORT,
+          configuration: PROJECTION_FILES.configuration,
+          declaration: PROJECTION_FILES.declaration,
+          checks: PROJECTION_FILES.checks,
+          checksDeclaration: PROJECTION_FILES.checksDeclaration,
+          checksImport: PROJECTION_FILES.checks,
         },
         ts: {
           kind: "ts",
-          configuration: tsConfiguration,
-          checks: tsChecks,
+          configuration: PROJECTION_FILES.tsConfiguration,
+          checks: PROJECTION_FILES.tsChecks,
           checksImport: TS_CHECKS_IMPORT,
         },
       },
-      versionOne: versionOne.value,
+      versionOne: PROJECTION_FILES.versionOne,
     },
   };
 };
