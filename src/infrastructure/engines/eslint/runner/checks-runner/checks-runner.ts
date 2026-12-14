@@ -1152,20 +1152,22 @@ const createProjectedFiles = (request: {
   return { outcome: "ok", value: [root, checks, ...packages, ...declarations, ...removals] };
 };
 
-export type ProjectedRun = (
-  request: Pick<ProjectedRunRequest, "run" | "names" | "projectionStatusOf">,
-) => Promise<MeasuredRun>;
-
 type ChecksRunnerRequest = {
   readonly ports: ChecksRunnerPorts;
   readonly platform: EslintPlatformPorts;
   readonly projectionFiles: EslintProjectionFiles;
 };
 
-export const createProjectedRun =
-  (request: ChecksRunnerRequest): ProjectedRun =>
-  (projected) =>
-    projectedRun({ ...request, ...projected });
+export const runNamedConfiguration = (
+  request: ChecksRunnerRequest & Pick<ProjectedRunRequest, "run" | "names">,
+): Promise<MeasuredRun> =>
+  projectedRun({
+    ...request,
+    projectionStatusOf: () => ({
+      outcome: "ok",
+      value: { projection: "current", projectionFile: request.names.configuration, slices: [] },
+    }),
+  });
 
 const NO_RULE_IDS: ReadonlyMap<CheckAddressText, string> = new Map();
 

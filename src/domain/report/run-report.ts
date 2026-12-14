@@ -19,12 +19,14 @@ import type {
 } from "../records/hone-records/hone-record.ts";
 import type { RecordsUnmeasured } from "../records/measurement/records-unmeasured.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
+import type { BaseJudgement } from "../repository/touched-set.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
 import type {
   ChecksSliceProblem,
   MisnamedRuleId,
   ProjectionInclusion,
 } from "../runner/checks-run-report.ts";
+import type { ForfeitureAssessment, OverrideForfeiture } from "../settings/assessment.ts";
 import type { SettingsNote } from "../settings/settings-note.ts";
 
 export type CheckEdition = {
@@ -33,6 +35,16 @@ export type CheckEdition = {
   readonly edition: Edition;
   readonly latest: Edition;
 };
+
+export type OverrideStanding =
+  | { readonly standing: "applied" }
+  | { readonly standing: "replaced"; readonly by: ForfeitureAssessment }
+  | { readonly standing: Exclude<BaseJudgement, "in-this-run"> };
+
+export type CheckForfeiture = {
+  readonly check: Check;
+  readonly forfeiture: OverrideForfeiture;
+} & OverrideStanding;
 
 export type EngineNotRun =
   | {
@@ -114,6 +126,7 @@ export type RunReportSections = {
   readonly "not-adopted": readonly Check[];
   readonly "not-run": readonly Check[];
   readonly editions: readonly CheckEdition[];
+  readonly forfeitures: readonly CheckForfeiture[];
   readonly findings: readonly CheckFinding[];
   readonly answered: readonly AnsweredFinding[];
   readonly held: readonly HeldException[];
