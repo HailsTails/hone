@@ -17,7 +17,7 @@ it("refuses as an unexpected error naming the text it is handed that is not a re
     outcome: "failed",
     error: {
       kind: "unexpected-error",
-      detail: expect.stringContaining("/repo/records"),
+      detail: "/repo/records: not a repo-relative path",
     },
   });
 });
