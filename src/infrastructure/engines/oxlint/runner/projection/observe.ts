@@ -58,7 +58,7 @@ type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot"> & {
   readonly configured: typeof runConfiguredOxlint;
 };
 
-const emptyObservation = (
+const createEmptyObservation = (
   request: ScopeRequest,
   state: EmptyState,
 ): Result<ScopeObservation, RunnerFailure> => ({
@@ -227,12 +227,13 @@ export const observeProjection = (
   request: ScopeRequest,
 ): Result<ScopeObservation, RunnerFailure> => {
   const { scope } = request;
-  if (scope.config === undefined) return emptyObservation(request, "unconfigured");
+  if (scope.config === undefined) return createEmptyObservation(request, "unconfigured");
   const projection = request.fileText.read({
     path: path.join({ segments: [request.repoRoot, scope.file] }),
   });
-  if (projection.outcome === "failed") return emptyObservation(request, "missing");
-  if (projection.value !== scope.generated.text) return emptyObservation(request, "out-of-date");
-  if (scope.files.length === 0) return emptyObservation(request, "current");
+  if (projection.outcome === "failed") return createEmptyObservation(request, "missing");
+  if (projection.value !== scope.generated.text)
+    return createEmptyObservation(request, "out-of-date");
+  if (scope.files.length === 0) return createEmptyObservation(request, "current");
   return observeIncluded({ ...request, config: scope.config });
 };

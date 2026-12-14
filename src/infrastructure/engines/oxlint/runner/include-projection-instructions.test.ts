@@ -22,7 +22,7 @@ describe("createIncludeProjectionInstructions", () => {
     });
 
     expect(instructions).toBe(
-      "an override packages/web/.oxlintrc.json loads sets max-params, no-console for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration in packages/web, after any configuration that changes the selected rules",
+      "an override loaded by packages/web/.oxlintrc.json sets max-params, no-console for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration in packages/web, after any configuration that changes the selected rules",
     );
   });
 

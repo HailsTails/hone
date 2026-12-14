@@ -4,7 +4,7 @@ import type { ScopeOverriding } from "./projection/observe.ts";
 const mapOverridingToText = (overriding: ScopeOverriding | undefined): string =>
   overriding === undefined
     ? ""
-    : `an override ${overriding.config} loads sets ${overriding.override.rules.join(", ")} for ${overriding.override.files.join(", ")} after the projection; `;
+    : `an override loaded by ${overriding.config} sets ${overriding.override.rules.join(", ")} for ${overriding.override.files.join(", ")} after the projection; `;
 
 export const createIncludeProjectionInstructions = (request: {
   readonly file: RepoPath;
