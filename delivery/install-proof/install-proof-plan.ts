@@ -37,6 +37,7 @@ export type ProofToolchain =
   | "typescript-floor"
   | "current"
   | "eslint-9"
+  | "oxlint-floor"
   | "typescript-config"
   | "without-typescript-eslint-plugin";
 
@@ -919,6 +920,60 @@ export const PROOF_CASES: readonly ProofCase[] = [
     setup: WORKSPACE_PACKAGE_CONFIG_SETUP,
     actions: WORKSPACE_ACTIONS,
   },
+  {
+    consumer: "oxlint-floor",
+    fixture: "eslint",
+    toolchain: "oxlint-floor",
+    typeStripping: "disabled",
+    setup: {
+      replace: ["disciplines.json", "disciplines.eslint.mjs", "eslint.config.mjs", "src/kept.ts"],
+      files: [
+        {
+          name: V2_CONFIG,
+          text: `${JSON.stringify({
+            version: 2,
+            ruleSets: {},
+            forfeiture: "elsewhere",
+            reportOutput: "counts",
+            checks: {
+              "authored-class-or-this#static-members-only": "oxlint",
+              "name-off-its-casing#naming-convention": "oxlint",
+            },
+          })}\n`,
+        },
+        { name: ".oxlintrc.json", text: '{"extends":["./hone.oxlint.json"]}\n' },
+        {
+          name: "src/kept.ts",
+          text: 'export class Paths { static root = "/"; }\nexport function load_profile(): void {}\n',
+        },
+      ],
+    },
+    actions: [
+      {
+        kind: "project",
+        expectation: {
+          exitCode: 0,
+          output: [{ kind: "exact", text: "hone.oxlint.json written" }],
+        },
+      },
+      { kind: "commit", message: "project" },
+      {
+        kind: "check",
+        expectation: {
+          exitCode: 1,
+          output: [
+            { kind: "exact", text: "findings (2)" },
+            { kind: "exact", text: "available (2) informational" },
+            { kind: "exact", text: "assessment (1) informational" },
+            { kind: "exact", text: "symptoms (2) guidance" },
+            { kind: "exact", text: "findings for authored-class-or-this#static-members-only: 1" },
+            { kind: "exact", text: "findings for name-off-its-casing#naming-convention: 1" },
+            { kind: "exact", text: "verdict: fail (partial assessment)" },
+          ],
+        },
+      },
+    ],
+  },
 ];
 
 export const packagedScriptsOf = (request: {
@@ -1067,6 +1122,12 @@ const FLOOR_PINS: Readonly<Record<ProofToolchain, FloorPins>> = {
   "typescript-floor": TYPESCRIPT_FLOOR,
   current: CURRENT,
   "eslint-9": { ...CURRENT, ...TYPESCRIPT_FLOOR, ...TYPESCRIPT_ESLINT_FLOOR, eslint: "eslint-9" },
+  "oxlint-floor": {
+    ...TYPESCRIPT_FLOOR,
+    ...TYPESCRIPT_ESLINT_FLOOR,
+    eslint: "eslint-9",
+    oxlint: "oxlint",
+  },
   "typescript-config": { ...CURRENT, jiti: "jiti" },
   "without-typescript-eslint-plugin": {
     typescript: "typescript",

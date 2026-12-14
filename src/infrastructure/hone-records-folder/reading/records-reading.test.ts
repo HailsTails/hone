@@ -1322,6 +1322,106 @@ describe("readRecords", () => {
     });
   });
 
+  it("establishes carried debt that the same file at the measured base holds word for word", () => {
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
+    const carried = { kind: "file-carve-out", clause: "CD-2#cast-expressions", file: ADAPTER };
+    const document = {
+      version: 2,
+      records: [{ answers: "claimed-type", file: ADAPTER, carried }],
+    };
+
+    const reading = readRecords({
+      documents: [{ file, document }],
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder,
+      namedBans: [],
+      base: { measured: "yes", documents: [{ file, document }], unmapped: [] },
+    });
+
+    assert(reading.outcome === "ok");
+    expect({ records: reading.value.records, refused: reading.value.refused }).toEqual({
+      records: [
+        {
+          place: { file, index: 0 },
+          record: {
+            kind: "debt",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+            reach: WHOLE_SYMPTOM,
+            file: ADAPTER,
+            holding: {
+              held: "carried",
+              entry: carried,
+              lacks: [],
+              standing: { judgement: "established" },
+            },
+          },
+        },
+      ],
+      refused: [],
+    });
+  });
+
+  it("refuses carried debt changed since the measured base, keeping the record as written so it still holds its symptom and file", () => {
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
+    const carried = { kind: "file-carve-out", clause: "CD-2#cast-expressions", file: ADAPTER };
+
+    const reading = readRecords({
+      documents: [
+        {
+          file,
+          document: { version: 2, records: [{ answers: "claimed-type", file: ADAPTER, carried }] },
+        },
+      ],
+      symptoms: [CLAIMED_TYPE],
+      checks: [],
+      recipes: [],
+      cases: [],
+      recordsFolder,
+      namedBans: [],
+      base: {
+        measured: "yes",
+        documents: [{ file, document: { version: 2, records: [] } }],
+        unmapped: [],
+      },
+    });
+
+    assert(reading.outcome === "ok");
+    expect({ records: reading.value.records, refused: reading.value.refused }).toEqual({
+      records: [],
+      refused: [
+        {
+          place: { file, index: 0 },
+          refusals: [{ kind: "carried-changed-since-base" }],
+          written: {
+            kind: "debt",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+            reach: WHOLE_SYMPTOM,
+            file: ADAPTER,
+            holding: {
+              held: "carried",
+              entry: carried,
+              lacks: [],
+              standing: { judgement: "unjudged", cause: "base-not-measured" },
+            },
+          },
+        },
+      ],
+    });
+  });
+
   it("refuses a records file in the folder of a rule set the catalogue holds no symptom of, naming the rule set", () => {
     const paths = everyOk({
       entries: [RECORDS_FOLDER, "hone-records/acme/debt/claimed-type.json"] as const,
