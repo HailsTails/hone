@@ -13,10 +13,11 @@ import type { Check, Symptom } from "../../src/domain/language-layer/symptom-cat
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../src/domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../src/domain/rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
 import type { RuleSetCatalogue } from "../../src/domain/settings/check-choices.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
@@ -66,18 +67,6 @@ const UNPROJECTED_REPO = absolutePathSchema.parse(
   `${INSTALL_ROOT}/artefacts/version-one-engine-pass-unprojected`,
 );
 
-const CLASS_SYNTAX = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("class-syntax"),
-};
-
-const STATIC_ONLY_CLASS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("static-only-class"),
-};
-
 const AUTHORED_CLASS: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "authored-class-or-this",
@@ -89,61 +78,23 @@ const AUTHORED_CLASS: Symptom = {
   correctUses: [],
 };
 
-const CLASS_KEYWORD_CHECK: Check = {
+const CLASS_KEYWORD_CHECK = {
   name: "class-keyword",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/class-keyword.md",
-  clause: CLASS_SYNTAX,
   forms: [],
   findingSpecifics: [],
   engines: [{ name: "walker" }, { name: "eslint" }],
-};
+} satisfies Omit<Check, "clause">;
 
-const STATIC_MEMBERS_CHECK: Check = {
+const STATIC_MEMBERS_CHECK = {
   name: "static-members-only",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/static-members-only.md",
-  clause: STATIC_ONLY_CLASS,
   forms: [],
   findingSpecifics: [],
   engines: [{ name: "walker" }, { name: "eslint" }],
-};
-
-const CATALOGUES: readonly RuleSetCatalogue[] = [
-  {
-    ruleSet: TOOL_RULE_SET,
-    catalogue: {
-      principles: [],
-      rules: [],
-      cases: [],
-      recipes: [],
-      recordKinds: [],
-      symptoms: [AUTHORED_CLASS],
-      clauses: [
-        { clause: CLASS_SYNTAX, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
-        { clause: STATIC_ONLY_CLASS, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
-      ],
-      namedBans: [],
-      checks: [CLASS_KEYWORD_CHECK, STATIC_MEMBERS_CHECK],
-    },
-  },
-];
-
-const SELECTION: ConsumerSelectionFile = {
-  version: 1,
-  ruleSets: [],
-  clauses: [
-    [CLASS_SYNTAX, { state: "run", mechanism: "eslint" }],
-    [STATIC_ONLY_CLASS, { state: "run", mechanism: "eslint" }],
-  ],
-  exclude: [],
-  eslintConfigRoots: [],
-  fileExceptionWhyChains: "required",
-  reportOutput: "full",
-  assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
-  checkEditions: "pinned",
-};
+} satisfies Omit<Check, "clause">;
 
 const REPO_PLATFORM: Omit<Parameters<typeof createSettingsSources>[0], "repoRoot"> = {
   fileText,
@@ -152,25 +103,6 @@ const REPO_PLATFORM: Omit<Parameters<typeof createSettingsSources>[0], "repoRoot
   installRoot: INSTALL_ROOT,
   moduleExtension: ".ts",
   toolRecordKinds: [],
-};
-
-const UPGRADE_INPUT = {
-  engine: RUNNER_ENGINES.namedEngine,
-  readPiece: createCheckPieceSource(REPO_PLATFORM),
-  selection: SELECTION,
-  catalogues: CATALOGUES,
-  loadFailureDetail,
-  measureVersionOne: createVersionOneEslintMeasurement({
-    loadNamedConfigurationRun: createNamedConfigurationRunLoader({
-      runnerModuleOf: runnerModuleAt,
-      location: { installRoot: INSTALL_ROOT, moduleExtension: ".ts", modules, path },
-    }),
-  }),
-  projection: RUNNER_ENGINES.versionOneProjectionOf({
-    ...REPO_PLATFORM,
-    fileRemoval: createDefaultFileRemovalPort({}),
-    modules,
-  }),
 };
 
 const CHECK_PLATFORM: Omit<
@@ -210,20 +142,99 @@ const PROJECTED = {
 
 const KEPT = repoPathOf("src/kept.ts");
 
-const CARVE_OUT: FileCarveOutRecord = {
-  kind: "file-carve-out",
-  clause: CLASS_SYNTAX,
-  mechanism: "eslint",
-  file: KEPT,
-  reason: "legacy class",
+const CLASS_ADDRESSES = ["CD-14#class-syntax", "CD-14#static-only-class"] as const;
+
+const createCatalogueFixtures = (request: {
+  readonly classSyntax: ClauseAddress;
+  readonly staticOnlyClass: ClauseAddress;
+}) => {
+  const classKeywordCheck: Check = { ...CLASS_KEYWORD_CHECK, clause: request.classSyntax };
+  const staticMembersCheck: Check = { ...STATIC_MEMBERS_CHECK, clause: request.staticOnlyClass };
+
+  const catalogues: readonly RuleSetCatalogue[] = [
+    {
+      ruleSet: TOOL_RULE_SET,
+      catalogue: {
+        principles: [],
+        rules: [],
+        cases: [],
+        recipes: [],
+        recordKinds: [],
+        symptoms: [AUTHORED_CLASS],
+        clauses: [
+          { clause: request.classSyntax, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
+          {
+            clause: request.staticOnlyClass,
+            sight: { kind: "one-symptom", symptom: AUTHORED_CLASS },
+          },
+        ],
+        namedBans: [],
+        checks: [classKeywordCheck, staticMembersCheck],
+      },
+    },
+  ];
+
+  const selection: ConsumerSelectionFile = {
+    version: 1,
+    ruleSets: [],
+    clauses: [
+      [request.classSyntax, { state: "run", mechanism: "eslint" }],
+      [request.staticOnlyClass, { state: "run", mechanism: "eslint" }],
+    ],
+    exclude: [],
+    eslintConfigRoots: [],
+    fileExceptionWhyChains: "required",
+    reportOutput: "full",
+    assessment: { forfeiture: "this-run" },
+    clauseSettings: [],
+    checkEditions: "pinned",
+  };
+
+  return { classKeywordCheck, catalogues, selection };
 };
 
-const CLASS_FINDING: Finding = {
-  clause: CLASS_SYNTAX,
-  file: KEPT,
-  anchor: { line: 1, column: 7 },
-  snippet: "export class Kept {}",
-  mechanism: "eslint",
+const createPassFixtures = (request: {
+  readonly classSyntax: ClauseAddress;
+  readonly staticOnlyClass: ClauseAddress;
+}) => {
+  const catalogueFixtures = createCatalogueFixtures(request);
+
+  const upgradeInput = {
+    engine: RUNNER_ENGINES.namedEngine,
+    readPiece: createCheckPieceSource(REPO_PLATFORM),
+    selection: catalogueFixtures.selection,
+    catalogues: catalogueFixtures.catalogues,
+    loadFailureDetail,
+    measureVersionOne: createVersionOneEslintMeasurement({
+      loadNamedConfigurationRun: createNamedConfigurationRunLoader({
+        runnerModuleOf: runnerModuleAt,
+        location: { installRoot: INSTALL_ROOT, moduleExtension: ".ts", modules, path },
+      }),
+    }),
+    projection: RUNNER_ENGINES.versionOneProjectionOf({
+      ...REPO_PLATFORM,
+      fileRemoval: createDefaultFileRemovalPort({}),
+      modules,
+    }),
+  };
+
+  const carveOut: FileCarveOutRecord = {
+    kind: "file-carve-out",
+    clause: request.classSyntax,
+    mechanism: "eslint",
+    file: KEPT,
+    reason: "legacy class",
+  };
+
+  const classFinding: Finding = {
+    clause: request.classSyntax,
+    file: KEPT,
+    anchor: { line: 1, column: 7 },
+    snippet: "export class Kept {}",
+    mechanism: "eslint",
+  };
+
+  return { ...catalogueFixtures, upgradeInput, carveOut, classFinding };
 };
 
 const CARVED_TRACKED: readonly RepoPath[] = [
@@ -259,11 +270,15 @@ describe("the toolchain the version 1 engine pass runs on", () => {
 
 describe("the version 1 engine pass over a real ESLint run of a repository that carves out src/kept.ts", () => {
   it("returns the class finding raw, though the projection it ran under carries the carve-out as a config override", async () => {
+    const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [classSyntax, staticOnlyClass] = addresses.value;
+    const fixtures = createPassFixtures({ classSyntax, staticOnlyClass });
     const repoRoot = RAW_FINDING_REPO;
     const projectionFile = createRepoPath("disciplines.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const before = createUpgradeBefore({
-      ...UPGRADE_INPUT,
+      ...fixtures.upgradeInput,
       projectionFile: projectionFile.value,
       sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
       check: {
@@ -294,14 +309,14 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       fileText.write({ path: `${repoRoot}/discipline-exceptions.json`, text: EXCEPTIONS }),
       fileText.write({ path: `${repoRoot}/eslint.config.mjs`, text: TEAM_CONFIG }),
       fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
-      await before.prepareProjections([CARVE_OUT]),
+      await before.prepareProjections([fixtures.carveOut]),
     ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED]);
-    const findings = await before.enginePass.findingsFor({ records: [CARVE_OUT] });
+    const findings = await before.enginePass.findingsFor({ records: [fixtures.carveOut] });
 
     expect(findings).toEqual({
       outcome: "ok",
       value: {
-        findings: [CLASS_FINDING],
+        findings: [fixtures.classFinding],
         runs: [
           {
             mechanism: "eslint",
@@ -314,11 +329,15 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
   });
 
   it("lets the oracle credit the carve-out with the findings it holds", async () => {
+    const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [classSyntax, staticOnlyClass] = addresses.value;
+    const fixtures = createPassFixtures({ classSyntax, staticOnlyClass });
     const repoRoot = ORACLE_REPO;
     const projectionFile = createRepoPath("disciplines.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const before = createUpgradeBefore({
-      ...UPGRADE_INPUT,
+      ...fixtures.upgradeInput,
       projectionFile: projectionFile.value,
       sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
       check: {
@@ -349,18 +368,21 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       fileText.write({ path: `${repoRoot}/discipline-exceptions.json`, text: EXCEPTIONS }),
       fileText.write({ path: `${repoRoot}/eslint.config.mjs`, text: TEAM_CONFIG }),
       fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
-      await before.prepareProjections([CARVE_OUT]),
+      await before.prepareProjections([fixtures.carveOut]),
     ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED]);
-    const oracle = createAnsweringOracle({ enginePass: before.enginePass, catalogues: CATALOGUES });
-    const answer = await oracle.answer({ records: [CARVE_OUT] });
+    const oracle = createAnsweringOracle({
+      enginePass: before.enginePass,
+      catalogues: fixtures.catalogues,
+    });
+    const answer = await oracle.answer({ records: [fixtures.carveOut] });
 
     expect(answer).toEqual({
       outcome: "ok",
       value: [
         {
           kind: "file-carve-out",
-          record: CARVE_OUT,
-          answer: { credit: "findings", checks: [CLASS_KEYWORD_CHECK] },
+          record: fixtures.carveOut,
+          answer: { credit: "findings", checks: [fixtures.classKeywordCheck] },
         },
       ],
     });
@@ -369,11 +391,15 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
 
 describe("the version 1 engine pass over a real ESLint run of a repository whose config does not include the projection", () => {
   it("fails the pass, since the run was not made", async () => {
+    const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [classSyntax, staticOnlyClass] = addresses.value;
+    const { upgradeInput, carveOut } = createPassFixtures({ classSyntax, staticOnlyClass });
     const repoRoot = UNPROJECTED_REPO;
     const projectionFile = createRepoPath("disciplines.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const before = createUpgradeBefore({
-      ...UPGRADE_INPUT,
+      ...upgradeInput,
       projectionFile: projectionFile.value,
       sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
       check: {
@@ -404,9 +430,9 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
       fileText.write({ path: `${repoRoot}/discipline-exceptions.json`, text: EXCEPTIONS }),
       fileText.write({ path: `${repoRoot}/eslint.config.mjs`, text: UNPROJECTING_CONFIG }),
       fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
-      await before.prepareProjections([CARVE_OUT]),
+      await before.prepareProjections([carveOut]),
     ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED]);
-    const findings = await before.enginePass.findingsFor({ records: [CARVE_OUT] });
+    const findings = await before.enginePass.findingsFor({ records: [carveOut] });
 
     expect(findings).toEqual({
       outcome: "failed",
