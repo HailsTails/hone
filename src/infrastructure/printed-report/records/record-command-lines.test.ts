@@ -11,7 +11,7 @@ import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts
 import type { StatedDebt, SymptomReach } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   mapAuthoriseOutcomeToLines,
@@ -155,10 +155,6 @@ const OUTCOME_LINES: readonly (readonly [
     "date-used-directly#clock-sources recorded src/orders/charge-order.ts",
   ],
   [
-    { ...SITE, ruleSet: { name: ruleSetNameOf("acme") }, effect: "recorded", findings: 1 },
-    "acme/date-used-directly#clock-sources recorded src/orders/charge-order.ts",
-  ],
-  [
     { address: "CD-99#nowhere", effect: "unrecordable", because: { kind: "no-check" } },
     "CD-99#nowhere unrecordable src/orders/charge-order.ts: the catalogue gives this finding no symptom or check to record debt against; fix the finding",
   ],
@@ -263,6 +259,27 @@ describe("the lines hone record-debt prints", () => {
     expect(line).toContain("nested-configuration");
     expect(line).toContain("eslint configuration in pkg/src");
     expect(line).toContain("pkg holds its own hone.config.json");
+  });
+
+  it("prints a team's recorded outcome as one line under its rule set", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+
+    const outcomeLine = debtOutcomeLine({
+      outcome: {
+        ...SITE,
+        ruleSet: { name: acme.value },
+        effect: "recorded",
+        findings: 1,
+        file: orderFile.value,
+      },
+    });
+
+    expect(outcomeLine).toBe(
+      "acme/date-used-directly#clock-sources recorded src/orders/charge-order.ts",
+    );
   });
 
   it.each(OUTCOME_LINES)("prints %j as one line", (outcome, line) => {
@@ -443,6 +460,8 @@ describe("the lines hone prune-debt prints", () => {
   });
 
   it("names a team's pruned debt after its rule set", () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
     const paths = everyOk({
       entries: [ORDER_FILE, RECORDS_FILE] as const,
       resolve: createRepoPath,
@@ -453,7 +472,7 @@ describe("the lines hone prune-debt prints", () => {
     const place = { file: recordsFile, index: 0 };
     const teamDebt = {
       ...debt,
-      symptom: { ...DEBT.symptom, ruleSet: { name: ruleSetNameOf("acme") } },
+      symptom: { ...DEBT.symptom, ruleSet: { name: acmeRuleSet.value } },
     };
 
     const debtLine = prunedDebtLine({ pruned: { place, debt: teamDebt, reason: "paid" } });
