@@ -9,8 +9,11 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
+import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import { mappedOutcome } from "../checks-outcomes.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
+import { mapFileToReachedChecks } from "../checks-runner/checks-selection.ts";
 import { brokenConfigVerdict, type GoverningIgnores } from "../config-roots/governing-config.ts";
 import type {
   ConfigFileSearch,
@@ -262,18 +265,28 @@ const answeredHolds = (request: {
 }): Holding =>
   answeredAt({ byPlace: request.answeredByPlace, ...request.entry, file: request.file });
 
-type ProjectedRule = Pick<SelectedNamedCheck, "ruleSet" | "address" | "symptom" | "ruleId">;
+type ProjectedRule = Pick<
+  SelectedNamedCheck,
+  "ruleSet" | "address" | "symptom" | "ruleId" | "scope"
+>;
 
-const answeredOff = (request: {
+type EffectRequest = {
   readonly selected: readonly ProjectedRule[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
-}): ProjectionEffect => {
+  readonly testFiles: TestFiles;
+};
+
+const answeredOff = (request: EffectRequest): ProjectionEffect => {
   return request.queried.checked.every(
     (checked) =>
       allOffIn({
         checked,
-        ruleIds: request.selected
+        ruleIds: mapFileToReachedChecks({
+          selected: request.selected,
+          file: checked.file,
+          testFiles: request.testFiles,
+        })
           .filter(
             (entry) =>
               answeredHolds({
@@ -289,15 +302,23 @@ const answeredOff = (request: {
     : "not-in-effect";
 };
 
-export const projectionEffectOf = (request: {
-  readonly selected: readonly ProjectedRule[];
-  readonly answeredByPlace: AnsweredByPlace;
-  readonly queried: QueriedFiles;
-}): ProjectionEffect =>
-  enabledEverywhere({
-    ruleIds: request.selected.map((entry) => entry.ruleId),
-    checked: request.queried.checked,
-  }) === "in-effect" && answeredOff(request) === "in-effect"
+const enabledWhereReached = (request: EffectRequest): ProjectionEffect =>
+  request.selected.every(
+    (entry) =>
+      enabledEverywhere({
+        ruleIds: [entry.ruleId],
+        checked: request.queried.checked.filter(
+          ({ file }) =>
+            mapFileToCheckReach({ file, testFiles: request.testFiles, scope: entry.scope }) ===
+            "reached",
+        ),
+      }) === "in-effect",
+  )
+    ? "in-effect"
+    : "not-in-effect";
+
+export const projectionEffectOf = (request: EffectRequest): ProjectionEffect =>
+  enabledWhereReached(request) === "in-effect" && answeredOff(request) === "in-effect"
     ? "in-effect"
     : "not-in-effect";
 
@@ -305,17 +326,26 @@ export const namedQueryExceptionsOf = (request: {
   readonly selected: readonly SelectedNamedCheck[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
+  readonly testFiles: TestFiles;
 }): readonly CheckNativeException[] => {
   return [
     ...request.queried.ignored.flatMap((file) =>
-      request.selected.map(({ address }): CheckNativeException => ({
+      mapFileToReachedChecks({
+        selected: request.selected,
+        file,
+        testFiles: request.testFiles,
+      }).map(({ address }): CheckNativeException => ({
         kind: "ignore",
         check: address,
         file,
       })),
     ),
     ...request.queried.checked.flatMap((checked) =>
-      request.selected
+      mapFileToReachedChecks({
+        selected: request.selected,
+        file: checked.file,
+        testFiles: request.testFiles,
+      })
         .filter((entry) => enforcedIn({ checked, ruleId: entry.ruleId }) === "does-not-hold")
         .filter(
           (entry) =>

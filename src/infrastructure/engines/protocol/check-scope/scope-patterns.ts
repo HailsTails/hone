@@ -3,6 +3,7 @@ import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-t
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "./escaped-glob-path.ts";
 import { GENERATED_FOLDER_NAMES, GENERATED_ROOT_FOLDER_NAMES } from "./generated-folders.ts";
+import { mapFoldersToFolderScope, mapFoldersToTestFolderRole } from "./source-scope.ts";
 
 export type ScopePatterns =
   | { readonly reach: "nothing" }
@@ -24,18 +25,14 @@ const NOTHING: ScopePatterns = { reach: "nothing" };
 
 const escapedName = (name: string): string => escapedGlobPath({ path: name });
 
-const sliceFoldersOf = (request: {
+const mapSliceToFolders = (request: {
   readonly sliceDirectory: RepoPath | undefined;
   readonly testFiles: TestFiles;
 }): SliceFolders => {
   const folders = request.sliceDirectory?.split("/") ?? [];
-  if (
-    GENERATED_ROOT_FOLDER_NAMES.includes(folders[0] ?? "") ||
-    folders.some((folder) => GENERATED_FOLDER_NAMES.includes(folder))
-  ) {
-    return "generated";
-  }
-  return folders.some((folder) => request.testFiles.folders.includes(folder)) ? "test" : "source";
+  return mapFoldersToFolderScope({ folders }) === "generated"
+    ? "generated"
+    : mapFoldersToTestFolderRole({ folders, testFiles: request.testFiles });
 };
 
 const authoredIgnores = (request: {
@@ -78,7 +75,7 @@ const productionIgnores = (request: { readonly testFiles: TestFiles }): readonly
   ...request.testFiles.suffixes.map((suffix) => `**/*.${escapedName(suffix)}.${SOURCE_EXTENSIONS}`),
 ];
 
-const scopedPatternsOf = (request: {
+const createScopedPatterns = (request: {
   readonly scope: CheckScope;
   readonly testFiles: TestFiles;
   readonly sliceFolders: Exclude<SliceFolders, "generated">;
@@ -104,13 +101,13 @@ const scopedPatternsOf = (request: {
   }
 };
 
-export const scopePatternsOf = (request: {
+export const createScopePatterns = (request: {
   readonly scope: CheckScope;
   readonly testFiles: TestFiles;
   readonly sliceDirectory: RepoPath | undefined;
 }): ScopePatterns => {
-  const sliceFolders = sliceFoldersOf(request);
+  const sliceFolders = mapSliceToFolders(request);
   return sliceFolders === "generated"
     ? NOTHING
-    : scopedPatternsOf({ ...request, sliceFolders, authored: authoredIgnores(request) });
+    : createScopedPatterns({ ...request, sliceFolders, authored: authoredIgnores(request) });
 };

@@ -31,6 +31,7 @@ import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.
 import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type {
   NamedChecksRunner,
   ChecksRunProjection,
@@ -790,6 +791,7 @@ const lintSelected = async (request: LintRequest): Promise<Outcome<readonly Lint
               repoRoot: run.repoRoot,
               sourceLines: repository.sourceLines,
               selected: request.selected,
+              testFiles: run.testFiles,
               checkRuleIds: request.checkRuleIds,
               versionOneRuleIds: request.versionOneRuleIds,
             }),
@@ -837,6 +839,7 @@ const lintedReport = async (
               selected: request.projectionSelected,
               answeredByPlace: request.answeredByPlace,
               queried: request.queried,
+              testFiles: request.run.testFiles,
             }),
             ...findings.value.flatMap((found) => found.nativeExceptions),
             ...tracked.value,
@@ -866,6 +869,7 @@ const unappliedPackageSlicesOf = (request: {
   readonly packageFiles: readonly RepoPath[];
   readonly selected: readonly SelectedNamedCheck[];
   readonly queried: QueriedFiles;
+  readonly testFiles: TestFiles;
 }): readonly RepoPath[] => {
   const directories = request.packageFiles.map((file) => ({
     file,
@@ -884,6 +888,7 @@ const unappliedPackageSlicesOf = (request: {
       selected: request.selected,
       answeredByPlace: request.answeredByPlace,
       queried: { checked, ignored: [] },
+      testFiles: request.testFiles,
     }) === "not-in-effect"
       ? [file]
       : [];
@@ -898,6 +903,7 @@ const projectionReachOf = (request: {
   readonly selected: readonly SelectedNamedCheck[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
+  readonly testFiles: TestFiles;
 }): Pick<NamedChecksRunReport, "nestedConfigurations" | "unprojectedFolders"> => {
   if (request.lookup === "repository-root") return NO_PROJECTION_REACH;
   const nestedConfigurations = nestedConfigurationFoldersOf(request).filter((folder) => {
@@ -976,6 +982,7 @@ const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
     selected: projectionSelected,
     answeredByPlace: answeredByPlaceOf({ answered: request.run.answered }),
     queried: queried.value,
+    testFiles: request.run.testFiles,
   };
   const report =
     projectionEffectOf(inspected) === "not-in-effect"

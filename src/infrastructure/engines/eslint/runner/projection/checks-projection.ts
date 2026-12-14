@@ -7,7 +7,7 @@ import { ownedNameText } from "../../../../../domain/rule-set/rule-set-identity.
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
-import { scopePatternsOf } from "../../../protocol/check-scope/scope-patterns.ts";
+import { createScopePatterns } from "../../../protocol/check-scope/scope-patterns.ts";
 import type {
   ReusedRuleSource,
   RuleOptions,
@@ -231,7 +231,7 @@ const scopedBlocks = (request: {
   [...Map.groupBy(request.checks, (check) => check.scope)]
     .flatMap(([scope, checks]) => {
       if (scope === undefined) return [];
-      const patterns = scopePatternsOf({ ...request, scope });
+      const patterns = createScopePatterns({ ...request, scope });
       if (patterns.reach === "nothing") return [];
       const rules = sortedRules({ rules: checks.map((check) => enabledEntry({ check })) });
       return [

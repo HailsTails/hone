@@ -6,6 +6,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { MisnamedRuleId, SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import type { LintedFile } from "../toolchain/eslint-instance.ts";
@@ -42,6 +43,7 @@ const createFindings = (request: {
       .fn<LinesReader>()
       .mockReturnValue({ outcome: "ok", value: ["", "", "  const a: any = 1;"] }),
     selected: [EXPLICIT_ANY],
+    testFiles: DEFAULT_TEST_FILES,
     checkRuleIds: [EXPLICIT_ANY.ruleId],
     versionOneRuleIds: [],
   });
@@ -94,6 +96,70 @@ describe("namedLintedFindingsOf", () => {
     expect(findings).toEqual({
       outcome: "ok",
       value: { hits: [], nativeExceptions: [], measured: [], misnamedRuleIds: NO_MISNAMED },
+    });
+  });
+
+  it("gives no hit and measures nothing for a test-scoped check at a production file", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const findings = namedLintedFindingsOf({
+      linted: {
+        filePath: "/repo/src/a.ts",
+        messages: [{ ruleId: EXPLICIT_ANY.ruleId, line: 3, column: 10, message: "any" }],
+      },
+      path: POSIX,
+      repoRoot: repoRoot.value,
+      sourceLines: vi
+        .fn<LinesReader>()
+        .mockReturnValue({ outcome: "ok", value: ["", "", "  const a: any = 1;"] }),
+      selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
+      testFiles: DEFAULT_TEST_FILES,
+      checkRuleIds: [EXPLICIT_ANY.ruleId],
+      versionOneRuleIds: [],
+    });
+
+    expect(findings).toEqual({
+      outcome: "ok",
+      value: { hits: [], nativeExceptions: [], measured: [], misnamedRuleIds: NO_MISNAMED },
+    });
+  });
+
+  it("gives a test-scoped check's hit at a test file", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const findings = namedLintedFindingsOf({
+      linted: {
+        filePath: "/repo/src/a.test.ts",
+        messages: [{ ruleId: EXPLICIT_ANY.ruleId, line: 3, column: 10, message: "any" }],
+      },
+      path: POSIX,
+      repoRoot: repoRoot.value,
+      sourceLines: vi
+        .fn<LinesReader>()
+        .mockReturnValue({ outcome: "ok", value: ["", "", "  const a: any = 1;"] }),
+      selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
+      testFiles: DEFAULT_TEST_FILES,
+      checkRuleIds: [EXPLICIT_ANY.ruleId],
+      versionOneRuleIds: [],
+    });
+
+    expect(findings).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: "src/a.test.ts",
+            anchor: { line: 3, column: 9 },
+            snippet: "const a: any = 1;",
+            check: "untyped-value#explicit-any",
+          },
+        ],
+        nativeExceptions: [],
+        measured: [{ check: "untyped-value#explicit-any", file: "src/a.test.ts" }],
+        misnamedRuleIds: NO_MISNAMED,
+      },
     });
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../../domain/settings/test-files.ts";
+import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../domain/settings/test-files.ts";
 import {
   fileRoleOf,
   mapFileToCheckScopes,
