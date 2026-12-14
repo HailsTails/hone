@@ -26,14 +26,13 @@ describe("runOxlintProcess", () => {
     expect(diagnostics).toEqual({ outcome: "ok", value: [] });
   });
 
-  it("fails as the tool when Oxlint cannot load the configuration", () => {
-    const folder = absolutePathSchema.parse(import.meta.dirname);
-    const cli = `${import.meta.dirname}/../../../../../../node_modules/oxlint/bin/oxlint`;
+  it("fails as the tool with the launch error when Oxlint cannot start", () => {
+    const folder = absolutePathSchema.parse("/absent-folder-for-an-oxlint-launch");
 
     const diagnostics = runOxlintProcess({
-      cli,
+      cli: "oxlint",
       folder,
-      config: "absent-configuration.json",
+      config: "disable-inspection.json",
       targets: ["oxlint-diagnostics.ts"],
       files: ["oxlint-diagnostics.ts"],
       rules: 0,
@@ -41,7 +40,10 @@ describe("runOxlintProcess", () => {
       purpose: "lint",
     });
 
-    expect(diagnostics).toMatchObject({ outcome: "failed", error: { kind: "tool-failed" } });
+    expect(diagnostics).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: expect.stringMatching(/ENOENT$/) },
+    });
   });
 });
 

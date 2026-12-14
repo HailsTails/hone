@@ -54,4 +54,15 @@ describe("runOxlintCommand", () => {
       error: { kind: "tool-failed", detail: "broken config" },
     });
   });
+
+  it("fails as the tool with the launch error when the process cannot start", () => {
+    const folder = absolutePathSchema.parse("/absent-folder-for-an-oxlint-launch");
+
+    const ran = runOxlintCommand({ cli: "--eval", folder, arguments: ["1"] });
+
+    expect(ran).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: expect.stringMatching(/ENOENT$/) },
+    });
+  });
 });

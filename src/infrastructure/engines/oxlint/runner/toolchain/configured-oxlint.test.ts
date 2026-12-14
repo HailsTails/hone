@@ -6,6 +6,14 @@ import * as command from "./oxlint-command.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
+const INCLUDED_CONFIGURATION =
+  '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+const ONE_CLEAN_FILE = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
+const LAUNCH_FAILURE = {
+  outcome: "failed",
+  error: { kind: "tool-failed", detail: "Oxlint exited with status 2" },
+} as const;
+
 describe("runConfiguredOxlint", () => {
   it("splits a Windows batch when quoting takes it over the target", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
@@ -111,6 +119,63 @@ describe("runConfiguredOxlint", () => {
       error: { kind: "tool-failed", detail: "Failed to parse configuration" },
     });
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    {
+      name: "printing the adopted configuration",
+      launches: [
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        LAUNCH_FAILURE,
+        { outcome: "ok", value: "a.ts\n" },
+        { outcome: "ok", value: ONE_CLEAN_FILE },
+      ],
+      calls: 2,
+    },
+    {
+      name: "listing the files",
+      launches: [
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        LAUNCH_FAILURE,
+        { outcome: "ok", value: ONE_CLEAN_FILE },
+      ],
+      calls: 3,
+    },
+    {
+      name: "linting the listed files",
+      launches: [
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        { outcome: "ok", value: "a.ts\n" },
+        LAUNCH_FAILURE,
+      ],
+      calls: 4,
+    },
+  ] as const)("passes on Oxlint's own failure from $name", ({ launches, calls }) => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const [first, second, third, fourth] = launches;
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second)
+      .mockReturnValueOnce(third)
+      .mockReturnValueOnce(fourth);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual(LAUNCH_FAILURE);
+    expect(run).toHaveBeenCalledTimes(calls);
   });
 
   it("reports the diagnostic from a file the selected engine cannot read", () => {
