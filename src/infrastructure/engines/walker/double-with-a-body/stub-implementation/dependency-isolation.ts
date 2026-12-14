@@ -1,7 +1,6 @@
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
@@ -42,49 +41,44 @@ const createStubBindingSelector = (request: {
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository, syntaxApi }) => {
+  createCheck: ({ bindings, syntaxApi }) => {
     const selectBindings = createStubBindingSelector({ bindings, syntaxApi });
     return {
       outcome: "ok",
       value: {
-        createFileCheck: ({ file }) => {
-          if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
-            return { outcome: "ok", value: { kind: "skipped" } };
-          }
-          return {
-            outcome: "ok",
-            value: {
-              kind: "syntax",
-              createObservers: ({ sourceFile, createAnchor }) => {
-                const hits: PieceHit[] = [];
-                return {
-                  readNode: ({ node }) => {
-                    if (!syntaxApi.isCallExpression(node)) return;
-                    const callee = node.expression;
-                    if (!syntaxApi.isPropertyAccessExpression(callee)) return;
-                    const findingBindings = selectBindings({
-                      name: callee.name.text,
-                      receiver: callee.expression,
-                      argumentCount: node.arguments.length,
-                    });
-                    if (findingBindings.length === 0) return;
-                    const position = node.getStart(sourceFile);
-                    const anchor = createAnchor({ position });
-                    const snippet = sourceSnippetAt({ source: sourceFile.text, position });
-                    hits.push(
-                      ...findingBindings.map(({ address }) => ({
-                        check: address,
-                        anchor,
-                        snippet,
-                      })),
-                    );
-                  },
-                  readHits: () => hits,
-                };
-              },
+        createFileCheck: () => ({
+          outcome: "ok",
+          value: {
+            kind: "syntax",
+            createObservers: ({ sourceFile, createAnchor }) => {
+              const hits: PieceHit[] = [];
+              return {
+                readNode: ({ node }) => {
+                  if (!syntaxApi.isCallExpression(node)) return;
+                  const callee = node.expression;
+                  if (!syntaxApi.isPropertyAccessExpression(callee)) return;
+                  const findingBindings = selectBindings({
+                    name: callee.name.text,
+                    receiver: callee.expression,
+                    argumentCount: node.arguments.length,
+                  });
+                  if (findingBindings.length === 0) return;
+                  const position = node.getStart(sourceFile);
+                  const anchor = createAnchor({ position });
+                  const snippet = sourceSnippetAt({ source: sourceFile.text, position });
+                  hits.push(
+                    ...findingBindings.map(({ address }) => ({
+                      check: address,
+                      anchor,
+                      snippet,
+                    })),
+                  );
+                },
+                readHits: () => hits,
+              };
             },
-          };
-        },
+          },
+        }),
         readHits: () => ({ outcome: "ok", value: [] }),
       },
     };

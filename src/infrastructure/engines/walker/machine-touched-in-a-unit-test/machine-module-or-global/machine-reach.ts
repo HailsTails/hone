@@ -5,7 +5,6 @@ import type { PieceFailure } from "../../../../../domain/runner/piece-failure-ty
 import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
 import { stringListCheckSettings } from "../../runner/pieces/piece-check-settings.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
-import { mapTestFileToKind, testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { joinSnippetLines } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
@@ -180,52 +179,42 @@ const createMachineChecks = (request: {
   });
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository, syntaxApi }) => {
+  createCheck: ({ bindings, syntaxApi }) => {
     const settled = createMachineChecks({ bindings });
     if (settled.outcome === "failed") return settled;
     const checks = settled.value;
     return {
       outcome: "ok",
       value: {
-        createFileCheck: ({ file }) => {
-          const testFiles = repository.testFiles;
-          if (
-            testFileEligibility({ file, testFiles }) === "skipped" ||
-            mapTestFileToKind({ file, testFiles }) === "integration"
-          )
-            return { outcome: "ok", value: { kind: "skipped" } };
-          return {
-            outcome: "ok",
-            value: {
-              kind: "syntax",
-              createObservers: ({ sourceFile, createAnchor }) => {
-                const readDeclarations = sourceValueLookupOf({ syntaxApi, sourceFile });
-                const sites: MachineSite[] = [];
-                const mocked = new Set<string>();
-                return {
-                  readNode: ({ node }) => {
-                    const mockedName = mapNodeToMockedModuleName({ syntaxApi, node });
-                    if (mockedName !== undefined) mocked.add(mockedName);
-                    const site = mapNodeToMachineSite({ syntaxApi, node, readDeclarations });
-                    if (site !== undefined) sites.push(site);
-                  },
-                  readHits: () =>
-                    sites.flatMap((site): readonly PieceHit[] => {
-                      const anchor = createAnchor({ position: site.node.getStart(sourceFile) });
-                      const snippet = joinSnippetLines(site.node.getText(sourceFile));
-                      return mapSiteToReachingChecks({ site, checks, mocked }).map(
-                        ({ binding }) => ({
-                          check: binding.address,
-                          anchor,
-                          snippet,
-                        }),
-                      );
-                    }),
-                };
-              },
+        createFileCheck: () => ({
+          outcome: "ok",
+          value: {
+            kind: "syntax",
+            createObservers: ({ sourceFile, createAnchor }) => {
+              const readDeclarations = sourceValueLookupOf({ syntaxApi, sourceFile });
+              const sites: MachineSite[] = [];
+              const mocked = new Set<string>();
+              return {
+                readNode: ({ node }) => {
+                  const mockedName = mapNodeToMockedModuleName({ syntaxApi, node });
+                  if (mockedName !== undefined) mocked.add(mockedName);
+                  const site = mapNodeToMachineSite({ syntaxApi, node, readDeclarations });
+                  if (site !== undefined) sites.push(site);
+                },
+                readHits: () =>
+                  sites.flatMap((site): readonly PieceHit[] => {
+                    const anchor = createAnchor({ position: site.node.getStart(sourceFile) });
+                    const snippet = joinSnippetLines(site.node.getText(sourceFile));
+                    return mapSiteToReachingChecks({ site, checks, mocked }).map(({ binding }) => ({
+                      check: binding.address,
+                      anchor,
+                      snippet,
+                    }));
+                  }),
+              };
             },
-          };
-        },
+          },
+        }),
         readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
