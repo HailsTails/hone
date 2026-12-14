@@ -1,17 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import type { ClauseSettingDeclarations } from "../../domain/rule-set/rule-set-types.ts";
 import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
 import { clauseSettingsSchema, settledClauseSettings } from "./clause-settings.ts";
-
-const ADDRESS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-6"),
-  clause: clauseIdOf("naming-convention"),
-};
 
 const DECLARATIONS: ClauseSettingDeclarations = {
   confinedPackages: { default: [] },
@@ -20,9 +12,11 @@ const DECLARATIONS: ClauseSettingDeclarations = {
 
 describe("clauseSettingsSchema", () => {
   it("reads each clause address with its settings object", () => {
-    expect(
-      clauseSettingsSchema.parse({ "CD-19#import-boundaries": { confinedPackages: ["eslint"] } }),
-    ).toEqual([
+    const parsed = clauseSettingsSchema.parse({
+      "CD-19#import-boundaries": { confinedPackages: ["eslint"] },
+    });
+
+    expect(parsed).toEqual([
       [
         { ruleSet: "hone", discipline: "CD-19", clause: "import-boundaries" },
         { confinedPackages: ["eslint"] },
@@ -34,28 +28,40 @@ describe("clauseSettingsSchema", () => {
     { name: "a key that is not a clause address", settings: { "CD-19 import-boundaries": {} } },
     { name: "settings that are not an object", settings: { "CD-19#import-boundaries": "eslint" } },
   ])("refuses $name", ({ settings }) => {
-    expect(clauseSettingsSchema.safeParse(settings).success).toBe(false);
+    const parsed = clauseSettingsSchema.safeParse(settings);
+
+    expect(parsed.success).toBe(false);
   });
 });
 
 describe("settledClauseSettings", () => {
   it("is the declared defaults when the repository gives none", () => {
-    expect(
-      settledClauseSettings({ address: ADDRESS, declarations: DECLARATIONS, given: undefined }),
-    ).toEqual({
+    const namingConvention = createClauseAddress("CD-6#naming-convention");
+    assert(namingConvention.outcome === "ok");
+
+    const settled = settledClauseSettings({
+      address: namingConvention.value,
+      declarations: DECLARATIONS,
+      given: undefined,
+    });
+
+    expect(settled).toEqual({
       outcome: "ok",
       value: { confinedPackages: [], convention: "camelCase" },
     });
   });
 
   it("replaces only the keys the repository gives", () => {
-    expect(
-      settledClauseSettings({
-        address: ADDRESS,
-        declarations: DECLARATIONS,
-        given: { convention: "snake_case" },
-      }),
-    ).toEqual({
+    const namingConvention = createClauseAddress("CD-6#naming-convention");
+    assert(namingConvention.outcome === "ok");
+
+    const settled = settledClauseSettings({
+      address: namingConvention.value,
+      declarations: DECLARATIONS,
+      given: { convention: "snake_case" },
+    });
+
+    expect(settled).toEqual({
       outcome: "ok",
       value: { confinedPackages: [], convention: "snake_case" },
     });
@@ -65,39 +71,48 @@ describe("settledClauseSettings", () => {
     readonly name: string;
     readonly declarations: ClauseSettingDeclarations;
     readonly given: ClauseSettingValues;
-    readonly detail: string;
+    readonly error: string;
   }>([
     {
       name: "a piece that declares no keys",
       declarations: {},
       given: { convention: "camelCase" },
-      detail: "its piece takes no settings",
+      error: "clauseSettings for CD-6#naming-convention: its piece takes no settings",
     },
     {
       name: "an undeclared key",
       declarations: DECLARATIONS,
       given: { naming: "camelCase" },
-      detail: "its piece takes no naming; it takes confinedPackages, convention",
+      error:
+        "clauseSettings for CD-6#naming-convention: its piece takes no naming; it takes confinedPackages, convention",
     },
     {
       name: "a value of another JSON kind than the default",
       declarations: DECLARATIONS,
       given: { confinedPackages: "eslint" },
-      detail: "confinedPackages must be an array, as its default is",
+      error:
+        "clauseSettings for CD-6#naming-convention: confinedPackages must be an array, as its default is",
     },
     {
       name: "a value outside the choices",
       declarations: DECLARATIONS,
       given: { convention: "kebab-case" },
-      detail: 'convention must be one of "camelCase", "snake_case"',
+      error:
+        'clauseSettings for CD-6#naming-convention: convention must be one of "camelCase", "snake_case"',
     },
   ])(
     "refuses $name, naming the clause, the key and what is accepted",
-    ({ declarations, given, detail }) => {
-      expect(settledClauseSettings({ address: ADDRESS, declarations, given })).toEqual({
-        outcome: "failed",
-        error: `clauseSettings for CD-6#naming-convention: ${detail}`,
+    ({ declarations, given, error }) => {
+      const namingConvention = createClauseAddress("CD-6#naming-convention");
+      assert(namingConvention.outcome === "ok");
+
+      const settled = settledClauseSettings({
+        address: namingConvention.value,
+        declarations,
+        given,
       });
+
+      expect(settled).toEqual({ outcome: "failed", error });
     },
   );
 });

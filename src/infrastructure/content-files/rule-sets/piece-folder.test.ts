@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import {
   createEnginesFolderSegments,
   createNamedPieceFolderSegments,
@@ -47,11 +47,13 @@ describe("createVersionOneEnginesFolderSegments", () => {
 
 describe("createPieceFolderSegments", () => {
   it("names the piece folder of a discipline under a mechanism in the install's own rule set", () => {
+    const cd14 = createDisciplineId("CD-14");
+    assert(cd14.outcome === "ok");
     const piece = {
       ruleSetRoot: "/install",
       installRoot: "/install",
       mechanism: "walker" as const,
-      discipline: disciplineIdOf("CD-14"),
+      discipline: cd14.value,
     };
 
     const segments = createPieceFolderSegments(piece);
@@ -60,11 +62,13 @@ describe("createPieceFolderSegments", () => {
   });
 
   it("names the piece folder of a discipline under a mechanism in another rule set", () => {
+    const tm1 = createDisciplineId("TM-1");
+    assert(tm1.outcome === "ok");
     const piece = {
       ruleSetRoot: "/team",
       installRoot: "/install",
       mechanism: "eslint" as const,
-      discipline: disciplineIdOf("TM-1"),
+      discipline: tm1.value,
     };
 
     const segments = createPieceFolderSegments(piece);

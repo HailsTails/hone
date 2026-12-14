@@ -32,7 +32,7 @@ describe("runSpeedPairs", () => {
     };
     const runSample = vi
       .fn<RunSampleStage>()
-      .mockReturnValue({ kind: "measured", times, setUpMilliseconds: 1, leftovers: [] });
+      .mockReturnValue({ kind: "measured", value: times, setUpMilliseconds: 1, leftovers: [] });
 
     runSpeedPairs({ runSample, installs, trees: { baseline: "5d1e", head: "9a7f" }, pairCount: 2 });
 
@@ -74,15 +74,15 @@ describe("runSpeedPairs", () => {
     };
     const runSample = vi
       .fn<RunSampleStage>()
-      .mockReturnValueOnce({ kind: "measured", times, setUpMilliseconds: 1, leftovers: [] })
-      .mockReturnValueOnce({ kind: "measured", times: slower, setUpMilliseconds: 2, leftovers: [] })
+      .mockReturnValueOnce({ kind: "measured", value: times, setUpMilliseconds: 1, leftovers: [] })
+      .mockReturnValueOnce({ kind: "measured", value: slower, setUpMilliseconds: 2, leftovers: [] })
       .mockReturnValueOnce({
         kind: "measured",
-        times: slower,
+        value: slower,
         setUpMilliseconds: 3,
         leftovers: [leftover],
       })
-      .mockReturnValueOnce({ kind: "measured", times, setUpMilliseconds: 4, leftovers: [] });
+      .mockReturnValueOnce({ kind: "measured", value: times, setUpMilliseconds: 4, leftovers: [] });
 
     const pairs = runSpeedPairs({
       runSample,
@@ -130,7 +130,7 @@ describe("runSpeedPairs", () => {
     };
     const runSample = vi
       .fn<RunSampleStage>()
-      .mockReturnValueOnce({ kind: "measured", times, setUpMilliseconds: 1, leftovers: [] })
+      .mockReturnValueOnce({ kind: "measured", value: times, setUpMilliseconds: 1, leftovers: [] })
       .mockReturnValueOnce({
         kind: "check-failed",
         failure: { kind: "check-exited", status: 2, output: "crash" },

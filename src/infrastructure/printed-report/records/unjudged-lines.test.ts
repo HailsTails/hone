@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import type { UnjudgedRecord } from "../../../domain/records/answering/answering.ts";
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { mapUnjudgedToLines } from "./unjudged-lines.ts";
 
@@ -36,6 +36,8 @@ describe("mapUnjudgedToLines", () => {
     });
     assert(paths.outcome === "ok");
     const [authorisedFile, webhookFile, debtFile, pageFile] = paths.value;
+    const ui = createRuleSetName("ui");
+    assert(ui.outcome === "ok");
     const createCastLocation = (request: { readonly index: number }): PlacedRecord => ({
       place: { file: authorisedFile, index: request.index },
       record: { ...CAST_LOCATION, file: webhookFile },
@@ -44,7 +46,7 @@ describe("mapUnjudgedToLines", () => {
       place: { file: debtFile, index: 3 },
       record: {
         kind: "debt",
-        symptom: { ruleSet: { name: ruleSetNameOf("ui") }, name: "inline-script" },
+        symptom: { ruleSet: { name: ui.value }, name: "inline-script" },
         reach: { reaches: "whole-symptom" },
         file: pageFile,
         holding: {
