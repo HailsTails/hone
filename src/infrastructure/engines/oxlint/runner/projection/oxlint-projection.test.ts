@@ -71,7 +71,7 @@ const ORDERED_PROJECTION_TEXT = `{
         "vendor/**"
       ],
       "rules": {
-        "eslint/max-params": [
+        "eslint/no-param-reassign": [
           "error"
         ],
         "typescript/no-explicit-any": [
@@ -99,7 +99,7 @@ const ORDERED_PROJECTION_TEXT = `{
         "**/*.integration.spec.{ts,tsx}"
       ],
       "rules": {
-        "eslint/no-param-reassign": [
+        "eslint/max-params": [
           "error"
         ]
       }
@@ -243,20 +243,20 @@ describe("createOxlintProjection", () => {
       scope: { folder: "", config, file: projectionFile, files: [] },
       rules: [
         {
-          rule: { kind: "native", id: "eslint/no-param-reassign", options: [] },
-          binding: {
-            ...PARAMETER_REASSIGNMENT_BINDING,
-            edition: firstEdition.value,
-            scope: "unit-tests",
-          },
-        },
-        {
           rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
           binding: { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value, scope: "tests" },
         },
         {
           rule: { kind: "native", id: "eslint/max-params", options: [] },
-          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value, scope: "tests" },
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value, scope: "unit-tests" },
+        },
+        {
+          rule: { kind: "native", id: "eslint/no-param-reassign", options: [] },
+          binding: {
+            ...PARAMETER_REASSIGNMENT_BINDING,
+            edition: firstEdition.value,
+            scope: "tests",
+          },
         },
       ],
       answers: [],
