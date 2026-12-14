@@ -1,6 +1,12 @@
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 
+export const TYPESCRIPT_EXTENSIONS: readonly string[] = ["ts", "tsx", "mts", "cts"];
+
+export const TEST_EXTENSIONS: readonly string[] = ["ts", "tsx"];
+
+export const DECLARATION_EXTENSIONS: readonly string[] = ["ts", "mts", "cts"];
+
 export const GENERATED_FOLDER_NAMES: readonly string[] = [
   "node_modules",
   "dist",
@@ -65,9 +71,20 @@ export const mapTestFileToKind = (request: TestFilesRequest): TestKind => {
 export const testFileEligibility = (request: TestFilesRequest): "eligible" | "skipped" =>
   typeScriptSourceKindOf(request) === "test" ? "eligible" : "skipped";
 
-const TYPESCRIPT_FILE = /\.(?:ts|tsx|mts|cts)$/;
-const DECLARATION_FILE = /\.d\.(?:ts|mts|cts)$/;
-const TEST_EXTENSION = /\.tsx?$/;
+const mapExtensionsToAlternatives = (extensions: readonly string[]): string =>
+  `(?:${extensions.join("|")})`;
+
+const TYPESCRIPT_FILE = new RegExp(
+  `\\.${mapExtensionsToAlternatives(TYPESCRIPT_EXTENSIONS)}$`,
+  "u",
+);
+
+const DECLARATION_FILE = new RegExp(
+  `\\.d\\.${mapExtensionsToAlternatives(DECLARATION_EXTENSIONS)}$`,
+  "u",
+);
+
+const TEST_EXTENSION = new RegExp(`\\.${mapExtensionsToAlternatives(TEST_EXTENSIONS)}$`, "u");
 
 export const typeScriptSourceEligibility = (request: {
   readonly file: string;

@@ -8,6 +8,7 @@ import type { AnsweredFile } from "../../../../../domain/runner/checks-run-repor
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
 import { createScopePatterns } from "../../../protocol/check-scope/scope-patterns.ts";
+import { SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
 import type {
   ReusedRuleSource,
   RuleOptions,
@@ -60,8 +61,6 @@ export const mapChecksProjectionOutputsToTypedFiles = (request: {
       return [request.outputs.configuration, request.outputs.checks];
   }
 };
-
-const SOURCE_FILES = "**/*.{ts,tsx,mts,cts}";
 
 const CHECKS_BLOCK = `${CHECKS_PLUGIN_NAMESPACE}/checks`;
 
