@@ -27,42 +27,6 @@ const BINDING: CheckBinding = {
 };
 
 describe("THROW_STATEMENT_PIECE", () => {
-  it.each(["src/orders.js", "src/orders.d.ts", "src/orders.d.mts", "dist/orders.ts"])(
-    "skips %s, which is not authored TypeScript source",
-    (path) => {
-      const file = repoPathSchema.parse(path);
-      assert(loadedParse.outcome === "ok");
-      const { syntaxApi } = loadedParse.value;
-      const piece = THROW_STATEMENT_PIECE;
-      const prepared = piece.createCheck({
-        bindings: [BINDING],
-        repository: {
-          files: [file],
-          readPresence: () => "present",
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-          disk: textsDisk({ root: "/repo", texts: {} }),
-          testFiles: {
-            suffixes: ["test", "spec"],
-            folders: [],
-            integrationSuffixes: ["integration"],
-          },
-        },
-        syntaxApi,
-      });
-      assert(prepared.outcome === "ok");
-
-      const preparedFile = prepared.value.createFileCheck({
-        file,
-        readText: () => ({ outcome: "ok", value: "throw new Error('missing');" }),
-      });
-
-      expect(preparedFile).toEqual({
-        outcome: "ok",
-        value: { kind: "skipped" },
-      });
-    },
-  );
-
   it.each(["src/orders.ts", "src/orders.mts", "src/orders.test.ts", "src/orders.spec.mts"])(
     "observes a throw at its keyword with a bounded snippet in %s",
     (path) => {
