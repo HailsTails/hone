@@ -465,8 +465,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   it("fails when a finding's clause belongs to a rule set with no catalogue", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const [loops, testBody] = addresses.value;
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });

@@ -547,19 +547,11 @@ describe("partialAssessmentsOf", () => {
   it("reports forfeiture elsewhere with no file carve-outs when none exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const paths = everyOk({
-      entries: [LEGACY_FILE, FACTORY_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [legacyFile, factoryFile] = paths.value;
-    const carveOuts = createCarveOutFixtures({
-      classSyntax: classSyntax.value,
-      legacyFile: legacyFile,
-    });
+    const factoryFile = createRepoPath(FACTORY_FILE);
+    assert(factoryFile.outcome === "ok");
     const locations = createLocationFixtures({
       classSyntax: classSyntax.value,
-      factoryFile: factoryFile,
+      factoryFile: factoryFile.value,
     });
 
     const assessments = partialAssessmentsOf({
