@@ -3761,8 +3761,9 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       governance,
       repository: createScopedRepository({ projectionFiles: projectionFiles.value, slices: [] }),
     }).run(createScopedRunRequest({ files: [test, production], edition: firstEdition.value }));
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
