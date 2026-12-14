@@ -95,13 +95,12 @@ export const runOxlintProcess = (
     readonly purpose: "lint" | "directive-discovery";
   },
 ): Result<readonly Diagnostic[], RunnerFailure> => {
-  const output = readOxlintDiagnostics({
-    purpose: request.purpose,
-    text: runOxlintCommand({
-      ...request,
-      arguments: [...createOxlintProcessPrefix(request), ...request.targets],
-    }),
+  const ran = runOxlintCommand({
+    ...request,
+    arguments: [...createOxlintProcessPrefix(request), ...request.targets],
   });
+  if (ran.outcome === "failed") return ran;
+  const output = readOxlintDiagnostics({ purpose: request.purpose, text: ran.value });
   if (output.outcome === "failed") return output;
   const { number_of_files, number_of_rules, diagnostics } = output.value;
   return number_of_files === request.files.length && number_of_rules === request.rules

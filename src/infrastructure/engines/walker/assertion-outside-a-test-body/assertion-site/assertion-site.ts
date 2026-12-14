@@ -4,7 +4,7 @@ import {
   typeScriptSourceEligibility,
 } from "../../runner/pieces/source-scope.ts";
 import { calleeRootOf } from "../../runner/pieces/syntax-callee-root.ts";
-import { type SyntaxVisit, syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
+import { type SyntaxVisit, createSyntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 import {
   outermostParenthesesOf,
   withoutParentheses,
@@ -14,7 +14,6 @@ import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   Identifier,
   ImportSpecifier,
-  SyntaxApi,
   SyntaxTree,
   TypeChecker,
 } from "../../runner/toolchain/typescript-parse.ts";
@@ -187,7 +186,7 @@ export const check: WalkerPiece = {
       sourceImports.set(sourceFile, imports);
       return imports;
     };
-    return syntaxNodeCheck({
+    return createSyntaxNodeCheck({
       eligibility: typeScriptSourceEligibility,
       found: (visit) => {
         const target = mapCallToAssertionTarget(visit);

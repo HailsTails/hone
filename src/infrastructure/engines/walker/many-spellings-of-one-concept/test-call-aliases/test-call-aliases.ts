@@ -1,5 +1,4 @@
 import { sourceBindingsOf } from "../../runner/pieces/source-bindings.ts";
-import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { calleeRootOf } from "../../runner/pieces/syntax-callee-root.ts";
 import { vitestImportedNameOf } from "../../runner/pieces/vitest-import.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
@@ -30,40 +29,37 @@ const testAliasSites = (request: {
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository, syntaxApi }) => ({
+  createCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      createFileCheck: ({ file }) =>
-        testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped"
-          ? { outcome: "ok", value: { kind: "skipped" } }
-          : {
-              outcome: "ok",
-              value: {
-                kind: "syntax",
-                createObservers: ({ sourceFile, createAnchor }) => {
-                  const candidates = new Set<SyntaxNode>();
-                  return {
-                    readNode: ({ node }) => {
-                      if (!syntaxApi.isCallExpression(node)) return;
-                      const root = calleeRootOf({ syntaxApi, node: node.expression });
-                      if (root?.text === "test" || root?.text === "suite") candidates.add(root);
-                    },
-                    readHits: () =>
-                      testAliasSites({
-                        syntaxApi,
-                        sourceFile,
-                        candidates: [...candidates],
-                      }).flatMap((node) =>
-                        bindings.map(({ address }) => ({
-                          check: address,
-                          anchor: createAnchor({ position: node.getStart(sourceFile) }),
-                          snippet: node.getText(sourceFile),
-                        })),
-                      ),
-                  };
-                },
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: {
+          kind: "syntax",
+          createObservers: ({ sourceFile, createAnchor }) => {
+            const candidates = new Set<SyntaxNode>();
+            return {
+              readNode: ({ node }) => {
+                if (!syntaxApi.isCallExpression(node)) return;
+                const root = calleeRootOf({ syntaxApi, node: node.expression });
+                if (root?.text === "test" || root?.text === "suite") candidates.add(root);
               },
-            },
+              readHits: () =>
+                testAliasSites({
+                  syntaxApi,
+                  sourceFile,
+                  candidates: [...candidates],
+                }).flatMap((node) =>
+                  bindings.map(({ address }) => ({
+                    check: address,
+                    anchor: createAnchor({ position: node.getStart(sourceFile) }),
+                    snippet: node.getText(sourceFile),
+                  })),
+                ),
+            };
+          },
+        },
+      }),
       readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
