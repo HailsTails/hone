@@ -107,7 +107,6 @@ const sideTreePorts = {
 
 const sampleStages: SampleStages = {
   writeSample: (request) => writeSample({ ...request, ports }),
-  runTimedChecks: (request) => runTimedChecks({ ...request, ports }),
   removeSample: (request) => removeTargetCopy({ ...request, ports }),
 };
 
@@ -157,6 +156,7 @@ writeSpeedBaselineReport({
             runSpeedSample({
               ...sample,
               stages: sampleStages,
+              check: (checked) => runTimedChecks({ ...checked, ports }),
               repo: request.repo,
               tree: sample.tree,
               baseRevision: request.baseRevision,
@@ -165,11 +165,7 @@ writeSpeedBaselineReport({
       count: (request) =>
         countOxlintLaunches({
           ...request,
-          stages: {
-            writeSample: sampleStages.writeSample,
-            removeSample: sampleStages.removeSample,
-            countLaunches: oxlintLaunches.count,
-          },
+          stages: { ...sampleStages, countLaunches: oxlintLaunches.count },
         }),
       cleanUp,
     },

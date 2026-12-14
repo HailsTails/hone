@@ -1,7 +1,7 @@
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
 import type { OxlintLaunchPort } from "./oxlint-launch-port.ts";
-import type { SampleStages } from "./run-speed-sample.ts";
+import { runSpeedSample, type SampleStages } from "./run-speed-sample.ts";
 import type { LaunchCountFailure, Leftover } from "./speed-baseline-outcome.ts";
 import type { SpeedSide } from "./speed-samples.ts";
 import type { SideInstall } from "./write-side-install.ts";
@@ -11,7 +11,7 @@ export type LaunchCounts = {
   readonly leftovers: readonly Leftover[];
 };
 
-export type LaunchCountStages = Pick<SampleStages, "writeSample" | "removeSample"> & {
+export type LaunchCountStages = SampleStages & {
   readonly countLaunches: OxlintLaunchPort["count"];
 };
 
@@ -32,43 +32,40 @@ type SideCount = {
 const countSideLaunches = (
   request: LaunchCountRequest & { readonly side: SpeedSide },
 ): SideCount => {
-  const { stages, repo, side } = request;
-  const install = request.installs[side];
-  const sample = stages.writeSample({
-    repo,
+  const { stages, side } = request;
+  const sample = runSpeedSample({
+    stages,
+    check: (checked) =>
+      stages.countLaunches({
+        temporaryFolder: checked.temporaryFolder,
+        command: checked.command,
+        repo: checked.copy,
+        baseRevision: checked.baseRevision,
+      }),
+    repo: request.repo,
     side,
     sampleIndex: request.sampleIndex,
-    install,
+    install: request.installs[side],
     tree: request.trees[side],
-  });
-  if (sample.kind === "unplaced") {
-    return {
-      launches: { outcome: "failed", error: { kind: "unprepared", refusal: sample.refusal } },
-      leftovers: [],
-    };
-  }
-  if (sample.kind === "unwritten") {
-    return {
-      launches: { outcome: "failed", error: { kind: "unprepared", refusal: sample.refusal } },
-      leftovers: stages.removeSample({ repo, copy: sample.copy }),
-    };
-  }
-  const launches = stages.countLaunches({
-    temporaryFolder: sample.temporaryFolder,
-    command: install.command,
-    repo: sample.copy,
     baseRevision: request.baseRevision,
   });
-  const leftovers = stages.removeSample({ repo, copy: sample.copy });
-  return launches.outcome === "failed"
-    ? {
+  switch (sample.kind) {
+    case "unprepared":
+      return {
+        launches: { outcome: "failed", error: { kind: "unprepared", refusal: sample.refusal } },
+        leftovers: sample.leftovers,
+      };
+    case "check-failed":
+      return {
         launches: {
           outcome: "failed",
-          error: { kind: "uncounted", side, failure: launches.error },
+          error: { kind: "uncounted", side, failure: sample.failure },
         },
-        leftovers,
-      }
-    : { launches, leftovers };
+        leftovers: sample.leftovers,
+      };
+    case "measured":
+      return { launches: { outcome: "ok", value: sample.value }, leftovers: sample.leftovers };
+  }
 };
 
 export const countOxlintLaunches = (request: LaunchCountRequest): LaunchCounts => {

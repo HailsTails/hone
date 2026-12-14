@@ -25,28 +25,49 @@ const CHECK_VERDICT_STATUSES: readonly number[] = [0, 1];
 
 const TEMPORARY_FOLDER_VARIABLES: readonly string[] = ["TMPDIR", "TEMP", "TMP"];
 
-export const mapCheckToEnvironment = (request: {
-  readonly ambient: ExecutionEnvironment;
-  readonly temporaryFolder: AbsolutePath;
+type CheckAdditions = {
+  readonly nodeOptions: readonly string[];
   readonly variables: Readonly<Record<string, string>>;
-}): ExecutionEnvironment => ({
+};
+
+const mapNodeOptionsToVariables = (request: {
+  readonly ambient: string | undefined;
+  readonly appended: readonly string[];
+}): Readonly<Record<string, string>> =>
+  request.appended.length === 0
+    ? {}
+    : {
+        [NODE_OPTIONS_VARIABLE]: [request.ambient, ...request.appended]
+          .filter((option): option is string => option !== undefined && option !== "")
+          .join(" "),
+      };
+
+export const mapCheckToEnvironment = (
+  request: CheckAdditions & {
+    readonly ambient: ExecutionEnvironment;
+    readonly temporaryFolder: AbsolutePath;
+  },
+): ExecutionEnvironment => ({
   ...request.ambient,
   ...Object.fromEntries(TEMPORARY_FOLDER_VARIABLES.map((name) => [name, request.temporaryFolder])),
   ...request.variables,
+  ...mapNodeOptionsToVariables({
+    ambient: request.ambient[NODE_OPTIONS_VARIABLE],
+    appended: request.nodeOptions,
+  }),
 });
 
-export const createLaunchCountVariables = (request: {
+export const createLaunchCountAdditions = (request: {
   readonly launchesFolder: AbsolutePath;
   readonly launchReportUrl: string;
-}): Readonly<Record<string, string>> => ({
-  [NODE_OPTIONS_VARIABLE]: `--import=${request.launchReportUrl}`,
-  [OXLINT_LAUNCHES_VARIABLE]: request.launchesFolder,
+}): CheckAdditions => ({
+  nodeOptions: [`--import=${request.launchReportUrl}`],
+  variables: { [OXLINT_LAUNCHES_VARIABLE]: request.launchesFolder },
 });
 
-const createCheckExecutionPort = (request: {
-  readonly temporaryFolder: AbsolutePath;
-  readonly variables: Readonly<Record<string, string>>;
-}): ExecutionPort<"captured", "none"> =>
+const createCheckExecutionPort = (
+  request: CheckAdditions & { readonly temporaryFolder: AbsolutePath },
+): ExecutionPort<"captured", "none"> =>
   createDefaultExecutionPort({
     policy: {
       executable: "node",
@@ -60,7 +81,8 @@ const createCheckExecutionPort = (request: {
 
 export const createSampleExecutionPort = (request: {
   readonly temporaryFolder: AbsolutePath;
-}): ExecutionPort<"captured", "none"> => createCheckExecutionPort({ ...request, variables: {} });
+}): ExecutionPort<"captured", "none"> =>
+  createCheckExecutionPort({ ...request, nodeOptions: [], variables: {} });
 
 export const createLaunchCountExecutionPort = (request: {
   readonly temporaryFolder: AbsolutePath;
@@ -69,7 +91,7 @@ export const createLaunchCountExecutionPort = (request: {
 }): ExecutionPort<"captured", "none"> =>
   createCheckExecutionPort({
     temporaryFolder: request.temporaryFolder,
-    variables: createLaunchCountVariables(request),
+    ...createLaunchCountAdditions(request),
   });
 
 const mapCheckRunToVerdict = (request: {
