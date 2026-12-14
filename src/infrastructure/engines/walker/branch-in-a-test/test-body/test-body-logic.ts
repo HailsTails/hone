@@ -1,7 +1,6 @@
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
-import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
@@ -950,9 +949,6 @@ export const check: WalkerPiece = {
       outcome: "ok",
       value: {
         createFileCheck: ({ file }) => {
-          if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
-            return { outcome: "ok", value: { kind: "skipped" } };
-          }
           const readModuleOrigin: ReadModuleOrigin = ({ specifier }) =>
             readModuleOriginInRepository({ file, specifier });
           return {

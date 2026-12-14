@@ -11,6 +11,7 @@ import {
 import type { SpeedSide } from "./speed-samples.ts";
 import { createSpeedVerdict } from "./speed-verdict.ts";
 import type { SideInstall } from "./write-side-install.ts";
+import type { SideSample } from "./write-side-tree.ts";
 import type { CleanUpPhase, SpeedSidesWrite } from "./write-speed-sides.ts";
 
 export type SpeedBaselinePhases = {
@@ -18,7 +19,7 @@ export type SpeedBaselinePhases = {
     readonly repo: AbsolutePath;
     readonly mode: SpeedBaselineMode;
     readonly revision: string;
-    readonly baseRevision: string;
+    readonly sample: SideSample;
   }) => SpeedSidesWrite;
   readonly measure: (request: {
     readonly repo: AbsolutePath;
@@ -43,7 +44,7 @@ export const runSpeedBaseline = (request: {
     repo,
     mode: measurement.mode,
     revision: read.value.baselineRevision,
-    baseRevision: targetBaseRevision,
+    sample: { baseRevision: targetBaseRevision, settings: read.value.sampleSettings },
   });
   if (sides.written.outcome === "failed") {
     return {

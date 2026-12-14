@@ -61,4 +61,42 @@ describe("bindCheck", () => {
 
     expect(binding).not.toHaveProperty("conventions");
   });
+
+  it("carries the scope a piece declares", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+
+    const binding = bindCheck({
+      address: "export-from-a-test#test-file-export",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/test-file-export",
+      settings: {},
+      scope: "tests",
+      checkSettings: {},
+      edition: edition.value,
+    });
+
+    expect(binding).toMatchObject({ scope: "tests" });
+  });
+
+  it("leaves scope out of the binding of a piece that declares none", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+
+    const binding = bindCheck({
+      address: "loop-keyword#loops",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/loops",
+      settings: {},
+      scope: undefined,
+      checkSettings: {},
+      edition: edition.value,
+    });
+
+    expect(binding).not.toHaveProperty("scope");
+  });
 });
