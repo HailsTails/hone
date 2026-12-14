@@ -167,12 +167,6 @@ const VERSION_ONE_TEXT =
 
 const VERSION_TWO_TEXT = 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n';
 
-const createInspectingProjection = (): Parameters<typeof createUpgradeBefore>[0]["projection"] => ({
-  inspect: async () => ({ outcome: "ok", value: INSPECTED }),
-  prepare: vi.fn(),
-  mapImportsToVersionTwo: vi.fn(),
-});
-
 const createUpgradeInputs = (request: {
   readonly read: SelectionRepository["read"];
   readonly repoRoot: AbsolutePath;
@@ -266,7 +260,6 @@ describe("createUpgradeBefore", () => {
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const piece = createPiece(firstEdition.value);
     const catalogue = createCatalogue({ loops: loops.value });
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
@@ -281,17 +274,18 @@ describe("createUpgradeBefore", () => {
       selection: { ...SELECTION, clauses: [[loops.value, { state: "run", mechanism: "eslint" }]] },
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
       sources: createSources({ catalogue }),
-      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: piece }),
-      projection: createInspectingProjection(),
+      readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(firstEdition.value) }),
+      projection: {
+        inspect: async () => ({ outcome: "ok", value: INSPECTED }),
+        prepare: vi.fn(),
+        mapImportsToVersionTwo: vi.fn(),
+      },
       measureVersionOne,
       projectionFile: projectionFile.value,
       engine: {
         load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
           outcome: "ok",
-          value: {
-            run: vi.fn<LoadedEngine["run"]>(),
-            project: async () => ({ outcome: "ok", value: [] }),
-          },
+          value: { run: vi.fn(), project: async () => ({ outcome: "ok", value: [] }) },
         }),
       },
     });

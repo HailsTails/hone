@@ -320,8 +320,11 @@ const WEBHOOK_DEBT_DOCUMENT: RecordsDocument = {
 
 const REPORT_ADDRESSES = ["CD-17#clock-sources", "CD-2#cast-expressions"] as const;
 
-const createReportFixtures = (request: { readonly addresses: readonly ClauseAddress[] }) => {
-  const [clockSources, castExpressions] = request.addresses;
+const createReportFixtures = (request: {
+  readonly clockSources: ClauseAddress;
+  readonly castExpressions: ClauseAddress;
+}) => {
+  const { clockSources, castExpressions } = request;
   const clockCheck: Check = { ...CLOCK_CHECK, clause: clockSources };
   const castCheck: Check = { ...CAST_CHECK, clause: castExpressions };
 
@@ -345,7 +348,7 @@ const createReportFixtures = (request: { readonly addresses: readonly ClauseAddr
     namedBans: [],
   };
 
-  const heldClockDebt: PlacedRecord = {
+  const heldClockDebt: { readonly place: RecordPlace; readonly record: StatedDebt } = {
     place: { file: DEBT_FILE, index: 0 },
     record: {
       kind: "debt",
@@ -537,7 +540,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("reports a missing engine run without asking the records editor to write debt", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const recordsEditor = createAddingEditor({ added: [] });
 
@@ -575,7 +579,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes one debt record under hone-records/debt for the symptom and check, as the editor adds it", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const recordsEditor = createAddingEditor({ added: [DEBT_DOCUMENT] });
 
@@ -619,7 +624,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes the debt record under the records folder the ports carry", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
     const { store } = storeOf();
@@ -652,7 +658,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("repoints each record the run found held at a moved path, writing the repointed document, with no finding to record", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue, heldClockDebt } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue, heldClockDebt } = createReportFixtures({
+      clockSources,
+      castExpressions,
+    });
     const { apply, store } = storeOf();
     const moved = repoPathOf("src/charges/charge-order.ts");
     const repointedDocument: RecordsDocument = {
@@ -710,17 +720,14 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("lowers each count the run reports as over-counted, with no new finding to record, writing the recounted document", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { clockCheck, reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { heldClockDebt, reportCatalogue } = createReportFixtures({
+      clockSources,
+      castExpressions,
+    });
     const { apply, store } = storeOf();
-    const place: RecordPlace = { file: DEBT_FILE, index: 0 };
-    const debt: StatedDebt = {
-      kind: "debt",
-      symptom: DATE_USED_DIRECTLY,
-      reach: { reaches: "one-check", check: clockCheck },
-      file: ORDER_FILE,
-      findings: 3,
-      holding: { held: "stated" },
-    };
+    const { place } = heldClockDebt;
+    const debt: StatedDebt = { ...heldClockDebt.record, findings: 3 };
     const recountedDocument: RecordsDocument = { ...DEBT_DOCUMENT };
     const recordsEditor = {
       ...createAddingEditor({ added: [] }),
@@ -773,7 +780,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes what the run answers for a pair the comparison baselined on a touched file", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { clockCheck, reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { clockCheck, reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const place: RecordPlace = { file: DEBT_FILE, index: 0 };
     const debt: StatedDebt = {
@@ -836,7 +844,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("counts new debt by the run's count of findings debt answers on its check and file, which can exceed its unanswered findings", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { store } = storeOf();
     const recordsEditor = createAddingEditor({ added: [DEBT_DOCUMENT] });
     const secondClock: CheckFinding = { ...CLOCK_FINDING, anchor: { line: 30, column: 2 } };
@@ -890,7 +899,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("records debt for a finding answered only beside debt, by a carried authorised location bound to an outside party, so the count matches what the comparison observes", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { clockCheck, reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { clockCheck, reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { store } = storeOf();
     const recordsEditor = createAddingEditor({ added: [DEBT_DOCUMENT] });
     const carriedLocation: PlacedRecord = {
@@ -950,8 +960,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes the run's count, which counts the inline disable the record will hold beside the finding", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
-    const { store } = storeOf();
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const recordsEditor = createAddingEditor({ added: [DEBT_DOCUMENT] });
     const added = vi.mocked(recordsEditor.documentsWithAdded);
     const disable: AttributedCheckException = {
@@ -972,7 +982,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [] }),
-        store,
+        store: storeOf().store,
       },
       run: {
         ...request,
@@ -1015,7 +1025,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("fails with the records-folder failure when the symptom's name cannot name a records file", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { clockCheck, castCheck } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { clockCheck, castCheck } = createReportFixtures({ clockSources, castExpressions });
     const unnameable: Symptom = { ...DATE_USED_DIRECTLY, name: "Not A Name" };
     const recordsEditor = createAddingEditor({ added: [] });
 
@@ -1053,7 +1064,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes a team check's debt under its rule set's debt folder", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { clockCheck, castCheck } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { clockCheck, castCheck } = createReportFixtures({ clockSources, castExpressions });
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
@@ -1109,7 +1121,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("prints a nested configuration result without writing debt the projection cannot apply", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const folder = repoPathOf("src/orders");
     const unprojected = { folder, selectionFolder: repoPathOf("src") };
@@ -1160,7 +1173,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes nothing beside carried debt the run refused as changed since its base, leaving the refusal for the person to settle", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue, heldClockDebt } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue, heldClockDebt } = createReportFixtures({
+      clockSources,
+      castExpressions,
+    });
     const { apply, store } = storeOf();
 
     const recorded = recordDebt({
@@ -1211,7 +1228,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes nothing the second time, when the first run's records are held", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue, heldClockDebt } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue, heldClockDebt } = createReportFixtures({
+      clockSources,
+      castExpressions,
+    });
     const { apply, store } = storeOf();
 
     const recorded = recordDebt({
@@ -1248,7 +1269,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("names each check whose total across the changed files grew past landing under no-new-findings, writing nothing, when debt answers every finding", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landingRevisionCommit.outcome === "ok");
     const { apply, store } = storeOf();
@@ -1307,7 +1329,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
     ({ touched }) => {
       const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
       assert(addresses.outcome === "ok");
-      const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+      const [clockSources, castExpressions] = addresses.value;
+      const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
       const { apply, store } = storeOf();
       const recordsEditor = createAddingEditor({ added: [WEBHOOK_DEBT_DOCUMENT] });
 
@@ -1360,7 +1383,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("gives a line to a finding it cannot record debt for, and records the others", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const recordsEditor = createAddingEditor({ added: [DEBT_DOCUMENT] });
 
@@ -1419,7 +1443,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes nothing when every finding is one it cannot record debt for", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const recordsEditor = createAddingEditor({ added: [] });
 
@@ -1464,7 +1489,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("writes nothing, reads nothing and prints nothing when the run left nothing unanswered", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const source = sourceOf({ documents: [] });
 
@@ -1490,7 +1516,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("lowers an over-counted record without a base when nothing else is to be recorded, since lowering needs no touched set", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { clockCheck, reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { clockCheck, reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const counted: { readonly place: RecordPlace; readonly debt: StatedDebt } = {
       place: { file: DEBT_FILE, index: 0 },
@@ -1554,7 +1581,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("replaces whole-symptom debt on an untouched file with counted debt per check under no-new-findings, adding them and removing it", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landing.outcome === "ok");
@@ -1596,7 +1624,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("fails with git's own words when the run could not measure the change", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
 
     const recorded = recordDebt({
@@ -1620,7 +1649,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("fails naming the revision that shares no history with HEAD", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
 
     const recorded = recordDebt({
@@ -1649,7 +1679,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it("passes on the failure of the store that could not write", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     apply.mockReturnValue({
       outcome: "failed",
@@ -1891,7 +1922,8 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
   it("raises a count of 0 on an untouched file to what the run answers, and gives back the one it leaves on a touched file", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { clockCheck } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { clockCheck } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const debt: StatedDebt = {
       kind: "debt",
@@ -1956,7 +1988,8 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
   it("raises the count of a pair the comparison baselined on a touched file to what the run answers", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { clockCheck } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { clockCheck } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const place: RecordPlace = { file: DEBT_FILE, index: 0 };
     const debt: StatedDebt = {
@@ -2191,7 +2224,8 @@ describe("hone authorise over the person's arguments", () => {
   it("writes the one record when the reading accepts it", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
 
     const authorised = authorise({
@@ -2220,7 +2254,8 @@ describe("hone authorise over the person's arguments", () => {
   it("writes nothing when the reading refuses the chain", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
 
     const authorised = authorise({
@@ -2258,7 +2293,8 @@ describe("hone authorise over the person's arguments", () => {
   it("writes nothing for a record already held", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
 
     const authorised = authorise({
@@ -2291,7 +2327,8 @@ describe("hone authorise over the person's arguments", () => {
   it("with the intent to repoint, writes the held location with only its evidence replaced", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
       recordsReadingOf: vi
@@ -2351,7 +2388,8 @@ describe("hone authorise over the person's arguments", () => {
   it("with the intent to repoint, writes nothing when no location with that identity is held", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
 
     const authorised = authorise({
@@ -2377,7 +2415,8 @@ describe("hone authorise over the person's arguments", () => {
   it("fails, without reading, when the records folder cannot be read", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+    const [clockSources, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
     const { apply, store } = storeOf();
     const recordsReader = readerHolding({ records: [] });
 
@@ -2419,7 +2458,8 @@ describe("hone authorise over the person's arguments", () => {
     (intent) => {
       const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
       assert(addresses.outcome === "ok");
-      const { reportCatalogue } = createReportFixtures({ addresses: addresses.value });
+      const [clockSources, castExpressions] = addresses.value;
+      const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
       const recordsFolder = createRepoPath("config/records");
       assert(recordsFolder.outcome === "ok");
       const { store } = storeOf();
