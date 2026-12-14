@@ -278,7 +278,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
     const repoRoot = RAW_FINDING_REPO;
     const before = createUpgradeBefore({
       ...fixtures.upgradeInput,
-      projectionFile: projectionFile,
+      projectionFile,
       sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
       check: {
         ...CHECK_PLATFORM,
@@ -336,7 +336,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
     const repoRoot = ORACLE_REPO;
     const before = createUpgradeBefore({
       ...fixtures.upgradeInput,
-      projectionFile: projectionFile,
+      projectionFile,
       sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
       check: {
         ...CHECK_PLATFORM,
