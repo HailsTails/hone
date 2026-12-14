@@ -7,7 +7,12 @@ import {
   type DebtForfeiture,
   mapTouchedSetToDebtForfeiture,
 } from "../answering/debt-forfeiture.ts";
-import type { Debt, PlacedRecord, WrittenCount } from "../hone-records/hone-record.ts";
+import type {
+  Debt,
+  PlacedRecord,
+  RefusedRecord,
+  WrittenCount,
+} from "../hone-records/hone-record.ts";
 import {
   type DebtOrigin,
   type DebtSite,
@@ -37,6 +42,7 @@ export type DebtEffectsRequest = {
   readonly sites: readonly DebtSite[];
   readonly unrecordable: readonly UnrecordableSite[];
   readonly records: readonly PlacedRecord[];
+  readonly refused: readonly RefusedRecord[];
   readonly leave: readonly RepoPath[];
   readonly touched: TouchedSet;
   readonly changed: ReadonlySet<RepoPath>;
@@ -56,8 +62,15 @@ export const debtAddressOf = (request: { readonly debt: Debt }): string =>
         : request.debt.symptom.name,
   });
 
-const heldDebtsIn = (request: { readonly records: readonly PlacedRecord[] }): readonly HeldDebt[] =>
-  request.records.flatMap((placed) =>
+const mapRecordsToHeldDebts = (
+  request: Pick<DebtEffectsRequest, "records" | "refused">,
+): readonly HeldDebt[] =>
+  [
+    ...request.records,
+    ...request.refused.flatMap(({ place, written }) =>
+      written === undefined ? [] : [{ place, record: written }],
+    ),
+  ].flatMap((placed) =>
     placed.record.kind === "debt" ? [{ place: placed.place, debt: placed.record }] : [],
   );
 
@@ -102,7 +115,7 @@ const mapSiteToForfeiture = (request: {
 const createEffect = (request: {
   readonly site: DebtSite;
   readonly held: HeldByFile;
-  readonly rest: Omit<DebtEffectsRequest, "sites" | "unrecordable" | "records">;
+  readonly rest: Omit<DebtEffectsRequest, "sites" | "unrecordable" | "records" | "refused">;
 }): DecidedDebtEffect => {
   const { site, held, rest } = request;
   const heldHere = held.get(site.file)?.get(siteAddressText({ site }));
@@ -126,7 +139,7 @@ const createEffect = (request: {
 };
 
 export const debtOutcomesOf = (request: DebtEffectsRequest): readonly DebtOutcome[] => {
-  const held = heldByFileOf({ held: heldDebtsIn(request) });
+  const held = heldByFileOf({ held: mapRecordsToHeldDebts(request) });
   const decided = request.sites.map((site): DebtOutcome => ({
     ruleSet: site.ruleSet,
     address: site.address,

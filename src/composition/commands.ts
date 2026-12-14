@@ -75,7 +75,7 @@ import { versionTwoProjectedOf } from "../operations/project/version-two-project
 import {
   type PrunedDebtRun,
   type VersionTwoRecordInput,
-  versionTwoAuthoriseOf,
+  runVersionTwoAuthorise,
   runVersionTwoPruneDebt,
   runVersionTwoRecordDebt,
 } from "../operations/version-two-record-commands.ts";
@@ -97,7 +97,7 @@ import {
 import { createWrittenRepoPath } from "./written-repo-path.ts";
 
 export type VersionTwoRecordPorts = VersionTwoRepositoryPorts &
-  Pick<ToolPorts, "fileRemoval" | "recordsReader" | "recordsEditor">;
+  Pick<ToolPorts, "fileRemoval" | "recordsFolder" | "recordsReader" | "recordsEditor">;
 
 type AuthoriseParsed = {
   readonly repo: string;
@@ -166,6 +166,7 @@ const createRecordInput = (request: {
         directory: ports.directory,
         repoRoot,
       }),
+    recordsFolder: ports.recordsFolder,
     recordsReader: ports.recordsReader,
     recordsEditor: ports.recordsEditor,
   };
@@ -463,7 +464,7 @@ export const AUTHORISE: ToolCommand<
       located: located.value,
       options: { baseRevision: undefined, target: undefined },
     });
-    const authorised = versionTwoAuthoriseOf({
+    const authorised = runVersionTwoAuthorise({
       ...input,
       intent: parsed.intent,
       authorising: parsed.authorising,
