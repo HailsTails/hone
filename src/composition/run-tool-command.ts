@@ -2,9 +2,9 @@ import { RECORDS_FOLDER } from "../domain/records/hone-records/records-layout.ts
 import type { Result } from "../domain/result.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import {
+  SETTINGS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
-  SETTINGS_FILE_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../domain/settings/settings-file.ts";
 import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
@@ -71,7 +71,6 @@ const TOOL_PATHS = [
   VERSION_ONE_SETTINGS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
-  SETTINGS_FILE_NAME,
 ] as const;
 
 const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
