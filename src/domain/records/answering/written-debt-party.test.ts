@@ -11,9 +11,10 @@ import type {
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
+import { everyOk } from "../../settings/every-ok.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import { holdsAt, type ResolvedSite } from "./record-reach.ts";
 
@@ -63,55 +64,49 @@ const REBINDING: Symptom = {
   correctUses: [],
 };
 
-const LOOPS_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
+const createChecks = (addresses: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+}) => {
+  const loopsCheck: Check = {
+    name: "loops",
+    symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    page: "loop-keyword/loops.md",
+    clause: addresses.loops,
+    engines: [WALKER, ESLINT_ENGINE],
+    forms: [],
+    findingSpecifics: [],
+  };
+
+  const loopKeywordTestBody: Check = {
+    name: "test-body",
+    symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    page: "loop-keyword/test-body.md",
+    clause: addresses.testBody,
+    engines: [WALKER],
+    forms: ["a-for-loop"],
+    findingSpecifics: [],
+  };
+
+  const rebindingTestBody: Check = {
+    name: "test-body",
+    symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
+    page: "rebinding/test-body.md",
+    clause: addresses.testBody,
+    engines: [WALKER],
+    forms: ["a-let"],
+    findingSpecifics: [],
+  };
+
+  return { loopsCheck, loopKeywordTestBody, rebindingTestBody };
 };
 
-const TEST_BODY_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const LAYERING_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-13"),
-  clause: clauseIdOf("layering"),
-};
-
-const LOOP_KEYWORD_LOOPS: Check = {
-  name: "loops",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-  page: "loop-keyword/loops.md",
-  clause: LOOPS_CLAUSE,
-  engines: [WALKER, ESLINT_ENGINE],
-  forms: [],
-  findingSpecifics: [],
-};
-
-const LOOP_KEYWORD_TEST_BODY: Check = {
-  name: "test-body",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-  page: "loop-keyword/test-body.md",
-  clause: TEST_BODY_CLAUSE,
-  engines: [WALKER],
-  forms: ["a-for-loop"],
-  findingSpecifics: [],
-};
-
-const REBINDING_TEST_BODY: Check = {
-  name: "test-body",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
-  page: "rebinding/test-body.md",
-  clause: TEST_BODY_CLAUSE,
-  engines: [WALKER],
-  forms: ["a-let"],
-  findingSpecifics: [],
-};
-
-const SETTINGS_CATALOGUE: SymptomCatalogue = {
+const createCatalogue = (request: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+  readonly layering: ClauseAddress;
+  readonly checks: readonly Check[];
+}): SymptomCatalogue => ({
   principles: [NO_HIDDEN_EFFECTS],
   rules: [],
   cases: [],
@@ -120,11 +115,11 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
   symptoms: [LOOP_KEYWORD, REBINDING],
   clauses: [
     {
-      clause: LOOPS_CLAUSE,
+      clause: request.loops,
       sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
     },
     {
-      clause: TEST_BODY_CLAUSE,
+      clause: request.testBody,
       sight: {
         kind: "symptom-by-form",
         forms: [
@@ -134,19 +129,19 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
       },
     },
     {
-      clause: LAYERING_CLAUSE,
+      clause: request.layering,
       sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
     },
   ],
-  checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+  checks: request.checks,
   namedBans: [],
-};
+});
 
 const SRC_A = "src/a.ts";
 
 const WRITTEN_DEBT = {
   kind: "debt",
-  symptom: LOOP_KEYWORD_LOOPS.symptom,
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   reach: {
     reaches: "one-check",
     check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
@@ -156,11 +151,12 @@ const WRITTEN_DEBT = {
 } satisfies Omit<Debt, "file">;
 
 const createSite = (request: {
+  readonly check: Check;
   readonly file: RepoPath;
   readonly specifics: ResolvedSite["specifics"];
 }): ResolvedSite => ({
-  symptom: LOOP_KEYWORD_LOOPS.symptom,
-  check: LOOP_KEYWORD_LOOPS,
+  symptom: request.check.symptom,
+  check: request.check,
   file: request.file,
   specifics: request.specifics,
   recipes: [],
@@ -170,11 +166,28 @@ describe("a debt the upgrade writes, which names no outside party", () => {
   it("still holds a site whose party the run reports as a specifier", () => {
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const checks = createChecks({ loops, testBody });
+    const catalogue = createCatalogue({
+      loops,
+      testBody,
+      layering,
+      checks: [checks.loopsCheck, checks.loopKeywordTestBody, checks.rebindingTestBody],
+    });
 
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
-      site: createSite({ file: srcA.value, specifics: { "outside-party": "lodash" } }),
-      catalogue: SETTINGS_CATALOGUE,
+      site: createSite({
+        check: checks.loopsCheck,
+        file: srcA.value,
+        specifics: { "outside-party": "lodash" },
+      }),
+      catalogue,
     });
 
     expect(holding).toBe("holds");
@@ -183,11 +196,24 @@ describe("a debt the upgrade writes, which names no outside party", () => {
   it("holds a site whose party is not reported", () => {
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const checks = createChecks({ loops, testBody });
+    const catalogue = createCatalogue({
+      loops,
+      testBody,
+      layering,
+      checks: [checks.loopsCheck, checks.loopKeywordTestBody, checks.rebindingTestBody],
+    });
 
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
-      site: createSite({ file: srcA.value, specifics: {} }),
-      catalogue: SETTINGS_CATALOGUE,
+      site: createSite({ check: checks.loopsCheck, file: srcA.value, specifics: {} }),
+      catalogue,
     });
 
     expect(holding).toBe("holds");

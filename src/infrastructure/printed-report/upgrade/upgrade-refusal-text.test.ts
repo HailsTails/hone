@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
@@ -11,10 +11,6 @@ import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { type UpgradeFailureOutcome, upgradeFailureOutcomeOf } from "./upgrade-refusal-text.ts";
-
-const ISSUES = "https://github.com/HailsTails/hone/issues";
-
-const FAULT = `This is a fault in hone, not in your repository. Report it at ${ISSUES}, with this output.`;
 
 const SETTINGS = "/repo/hone.config.json";
 
@@ -94,23 +90,6 @@ describe("upgradeFailureOutcomeOf", () => {
       },
     },
     {
-      name: "a carve-out is held twice",
-      failure: {
-        kind: "oracle-failed",
-        failure: {
-          kind: "record-doubly-held",
-          clause: "CD-14#class-syntax",
-          file: repoPathOf("src/a.ts"),
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nCD-14#class-syntax in src/a.ts is held by both a file carve-out and an authorised location. Remove one of them first, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
       name: "version 2's projection cannot be made",
       failure: {
         kind: "plan-refused",
@@ -130,212 +109,6 @@ describe("upgradeFailureOutcomeOf", () => {
       },
     },
     {
-      name: "a version 1 projection has no version 2 projection to take its place",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "projections-unpaired",
-          refusal: {
-            kind: "version-one-projection-unpaired",
-            projection: repoPathOf("packages/a/disciplines.eslint.mjs"),
-            config: repoPathOf("packages/a/eslint.config.mjs"),
-            folder: "packages/a",
-          },
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs has no projection in this version to take its place, since this version runs no lint config in packages/a. Remove it and its import in packages/a/eslint.config.mjs, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "version 2 would project a file no version 1 projection stands behind",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "projections-unpaired",
-          refusal: {
-            kind: "version-two-projection-unpaired",
-            file: repoPathOf("packages/a/hone.eslint.mjs"),
-            folder: "packages/a",
-          },
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthis version would project packages/a/hone.eslint.mjs, but version 1 has no matching projection in packages/a.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "version 2 would project a file at the repository root that version 1 has no projection for",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "projections-unpaired",
-          refusal: {
-            kind: "version-two-projection-unpaired",
-            file: repoPathOf("hone.eslint.mjs"),
-            folder: "",
-          },
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthis version would project hone.eslint.mjs, but version 1 has no matching projection in the repository root.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "a version 1 slice belongs to no config root and is out of date",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "slice-left-in-place",
-          files: [
-            repoPathOf("old/disciplines.eslint.mjs"),
-            repoPathOf("older/disciplines.eslint.mjs"),
-          ],
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthe version 1 projection old/disciplines.eslint.mjs belongs to no config root and is out of date. Delete it or restore its config root, commit, then run the upgrade again.\nthe version 1 projection older/disciplines.eslint.mjs belongs to no config root and is out of date. Delete it or restore its config root, commit, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "a refusal comes after version 1's project removed a slice",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "team-config-refused",
-          refusal: {
-            kind: "no-file-imports-projection",
-            projection: repoPathOf("disciplines.eslint.mjs"),
-          },
-        },
-        unrestored: [],
-        removedByVersionOne: [repoPathOf("old/disciplines.eslint.mjs")],
-      },
-      outcome: {
-        code: 1,
-        text: 'upgrade refused:\nno file imports disciplines.eslint.mjs with a static default import. Change the ESLint config next to it to import it in the form import projection from "./disciplines.eslint.mjs", then run the upgrade again.\nversion 1\'s own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n',
-      },
-    },
-    {
-      name: "the root projection is in no config",
-      failure: {
-        kind: "oracle-failed",
-        failure: {
-          kind: "projection-not-current",
-          file: repoPathOf("disciplines.eslint.mjs"),
-          state: "not-included",
-        },
-        unrestored: [],
-        removedByVersionOne: [repoPathOf("old/disciplines.eslint.mjs")],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs is not-included. Spread its default export last in the ESLint config that loads for the repository root, then run the upgrade again.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n",
-      },
-    },
-    {
-      name: "a version 1 slice has no config in its folder",
-      failure: {
-        kind: "oracle-failed",
-        failure: {
-          kind: "projection-not-current",
-          file: repoPathOf("packages/a/disciplines.eslint.mjs"),
-          state: "unconfigured",
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs is unconfigured. Spread its default export last in the ESLint config that loads for packages/a, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "a version 1 slice is not applied by its config",
-      failure: {
-        kind: "oracle-failed",
-        failure: {
-          kind: "projection-not-current",
-          file: repoPathOf("packages/a/disciplines.eslint.mjs"),
-          state: "not-applied",
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs is not-applied. Spread its default export last in the ESLint config that loads for packages/a, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "an authorised location was given no answer",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "location-unanswered",
-          clause: "CD-27#test-body-logic",
-          file: repoPathOf("src/a.ts"),
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: `upgrade refused:
-the authorised location for CD-27#test-body-logic in src/a.ts was given no answer. ${FAULT}
-Nothing was changed.
-`,
-      },
-    },
-    {
-      name: "the team config's import is not static",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "config-import-refused",
-          refusal: {
-            kind: "no-projection-import",
-            file: repoPathOf("packages/a/eslint.config.mjs"),
-            projection: repoPathOf("packages/a/disciplines.eslint.mjs"),
-          },
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: 'upgrade refused:\npackages/a/eslint.config.mjs holds no static default import of packages/a/disciplines.eslint.mjs. Change its import of it to the form import projection from "./disciplines.eslint.mjs", then run the upgrade again.\nNothing was changed.\n',
-      },
-    },
-    {
-      name: "a config names the version 1 projection outside its import",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "config-import-refused",
-          refusal: { kind: "projection-named-elsewhere", file: repoPathOf("eslint.config.mjs") },
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\neslint.config.mjs names a version 1 projection outside the imports the upgrade rewrites, or imports one version 1 did not write. Remove the other mention or import, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
       name: "the written records would reach beyond the entries",
       failure: {
         kind: "plan-refused",
@@ -348,26 +121,7 @@ Nothing was changed.
       },
       outcome: {
         code: 1,
-        text: `upgrade refused:\nthis version's records would reach beyond the version 1 entries: loop-keyword#loops in src/b.ts.\n${FAULT}\nNothing was changed.\n`,
-      },
-    },
-    {
-      name: "no file imports the version 1 projection",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "team-config-refused",
-          refusal: {
-            kind: "no-file-imports-projection",
-            projection: repoPathOf("packages/a/disciplines.eslint.mjs"),
-          },
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: 'upgrade refused:\nno file imports packages/a/disciplines.eslint.mjs with a static default import. Change the ESLint config next to it to import it in the form import projection from "./disciplines.eslint.mjs", then run the upgrade again.\nNothing was changed.\n',
+        text: `upgrade refused:\nthis version's records would reach beyond the version 1 entries: loop-keyword#loops in src/b.ts.\nThis is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nNothing was changed.\n`,
       },
     },
     {
@@ -455,179 +209,6 @@ Nothing was changed.
         text: "upgrade refused:\nthis version's check fails on the upgraded repository:\n  unrecorded (1)\n  claimed-type#cast-expressions eslint ignore hone.eslint.d.mts\nFix what it reports, then run the upgrade again.\nNothing was changed.\n",
       },
     },
-    {
-      name: "a slice version 1 removed cannot be placed in the repository",
-      failure: {
-        kind: "unplaceable-path",
-        file: repoPathOf("old/disciplines.eslint.mjs"),
-        unrestored: [],
-        removedByVersionOne: [repoPathOf("old/disciplines.eslint.mjs")],
-      },
-      outcome: {
-        code: 1,
-        text: `upgrade refused:\nold/disciplines.eslint.mjs cannot be placed in the repository. ${FAULT}\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n`,
-      },
-    },
-    {
-      name: "the engine cannot map a version 1 projection's plugin imports",
-      failure: {
-        kind: "version-one-imports-unmapped",
-        file: repoPathOf("disciplines.eslint.mjs"),
-        detail: "eslint not run: no selected check draws on the hone-cd2 rules",
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs cannot be moved onto this version's plugins (eslint not run: no selected check draws on the hone-cd2 rules). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "inline directives of both kinds, after version 1's own project removed a file",
-      failure: {
-        kind: "directives-name-no-check",
-        directives: [
-          {
-            kind: "names-no-check",
-            ruleId: "hone/no-such-check",
-            file: repoPathOf("src/a.ts"),
-            line: 3,
-            text: "the text",
-          },
-          {
-            kind: "version-1-id",
-            ruleId: "hone/no-class-authoring",
-            file: repoPathOf("src/b.ts"),
-            line: 7,
-            text: "the text",
-            replacedBy: ["hone/authored-class-or-this#class-keyword"],
-          },
-        ],
-        unrestored: [],
-        removedByVersionOne: [repoPathOf("old/disciplines.eslint.mjs")],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthese inline directives name a version 1 rule id, which this version names differently:\n  src/b.ts:7 hone/no-class-authoring: write hone/authored-class-or-this#class-keyword\nReplace each version 1 id with this version's id shown, then run the upgrade again.\nthese inline directives name a hone rule id that this version has no check under:\n  src/a.ts:3 hone/no-such-check\nFix each one to name a check of this version, or remove it, then run the upgrade again.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n",
-      },
-    },
-    {
-      name: "an inline directive naming a hone rule id that this version has no check under, with nothing changed",
-      failure: {
-        kind: "directives-name-no-check",
-        directives: [
-          {
-            kind: "names-no-check",
-            ruleId: "hone/no-such-check",
-            file: repoPathOf("src/a.ts"),
-            line: 3,
-            text: "the text",
-          },
-        ],
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthese inline directives name a hone rule id that this version has no check under:\n  src/a.ts:3 hone/no-such-check\nFix each one to name a check of this version, or remove it, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "an inline directive naming a version 1 rule id that version 2 runs as several checks, with nothing changed",
-      failure: {
-        kind: "directives-name-no-check",
-        directives: [
-          {
-            kind: "version-1-id",
-            ruleId: "hone/no-class-authoring",
-            file: repoPathOf("src/a.ts"),
-            line: 3,
-            text: "the text",
-            replacedBy: ["hone/a#first", "hone/a#second"],
-          },
-        ],
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nthese inline directives name a version 1 rule id, which this version names differently:\n  src/a.ts:3 hone/no-class-authoring: write each of hone/a#first, hone/a#second\nReplace each version 1 id with this version's id shown, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "one version 1 module serves clauses that become separate checks",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "piece-folder-unsplittable",
-          folder: repoPathOf("acme/mechanisms/audit/ACME-2"),
-          split: {
-            fault: "module-shared",
-            module: repoPathOf("scratch.ts"),
-            clauses: [
-              {
-                ruleSet: { name: ruleSetNameOf("acme") },
-                discipline: disciplineIdOf("ACME-2"),
-                clause: clauseIdOf("draft-files"),
-              },
-              {
-                ruleSet: { name: ruleSetNameOf("acme") },
-                discipline: disciplineIdOf("ACME-2"),
-                clause: clauseIdOf("scratch-files"),
-              },
-            ],
-          },
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\none module, acme/mechanisms/audit/ACME-2/scratch.ts, serves acme/ACME-2#draft-files, acme/ACME-2#scratch-files, which this version makes separate checks, and a module moves to one check only. Give each clause a module of its own, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "a moved file names a module with an expression",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "piece-folder-unsplittable",
-          folder: repoPathOf("acme/mechanisms/audit/ACME-2"),
-          split: {
-            fault: "specifier-not-literal",
-            file: repoPathOf("acme/mechanisms/audit/ACME-2/drafts.ts"),
-            line: 4,
-          },
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nacme/mechanisms/audit/ACME-2/drafts.ts:4 names a module with an expression rather than a string, so the upgrade cannot point it at where the files of acme/mechanisms/audit/ACME-2 move. Write the path as a string, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
-    {
-      name: "a moved file imports something in its folder that the upgrade does not move",
-      failure: {
-        kind: "plan-refused",
-        refusal: {
-          kind: "piece-folder-unsplittable",
-          folder: repoPathOf("acme/mechanisms/audit/ACME-2"),
-          split: {
-            fault: "target-not-moved",
-            file: repoPathOf("acme/mechanisms/audit/ACME-2/drafts.ts"),
-            line: 2,
-          },
-        },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: "upgrade refused:\nacme/mechanisms/audit/ACME-2/drafts.ts:2 imports something in acme/mechanisms/audit/ACME-2 that the upgrade does not move: piece.json, which the upgrade replaces, the folder itself, or a file that is not there. So it cannot point the import at where the folder's files move. Fix or remove the import, then run the upgrade again.\nNothing was changed.\n",
-      },
-    },
   ])("says what to do when $name", ({ failure, outcome }) => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -640,10 +221,670 @@ Nothing was changed.
     expect(upgradeFailureOutcome).toEqual(outcome);
   });
 
+  it("says what to do when a carve-out is held twice", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "oracle-failed",
+      failure: {
+        kind: "record-doubly-held",
+        clause: "CD-14#class-syntax",
+        file: srcA.value,
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nCD-14#class-syntax in src/a.ts is held by both a file carve-out and an authorised location. Remove one of them first, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when a version 1 projection has no version 2 projection to take its place", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["packages/a/disciplines.eslint.mjs", "packages/a/eslint.config.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [packageProjection, packageEslintConfig] = paths.value;
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "projections-unpaired",
+        refusal: {
+          kind: "version-one-projection-unpaired",
+          projection: packageProjection,
+          config: packageEslintConfig,
+          folder: "packages/a",
+        },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs has no projection in this version to take its place, since this version runs no lint config in packages/a. Remove it and its import in packages/a/eslint.config.mjs, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when version 2 would project a file no version 1 projection stands behind", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageHoneProjection = createRepoPath("packages/a/hone.eslint.mjs");
+    assert(packageHoneProjection.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "projections-unpaired",
+        refusal: {
+          kind: "version-two-projection-unpaired",
+          file: packageHoneProjection.value,
+          folder: "packages/a",
+        },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthis version would project packages/a/hone.eslint.mjs, but version 1 has no matching projection in packages/a.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when version 2 would project a file at the repository root that version 1 has no projection for", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const honeProjection = createRepoPath("hone.eslint.mjs");
+    assert(honeProjection.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "projections-unpaired",
+        refusal: {
+          kind: "version-two-projection-unpaired",
+          file: honeProjection.value,
+          folder: "",
+        },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthis version would project hone.eslint.mjs, but version 1 has no matching projection in the repository root.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when a version 1 slice belongs to no config root and is out of date", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["old/disciplines.eslint.mjs", "older/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [oldProjection, olderProjection] = paths.value;
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "slice-left-in-place",
+        files: [oldProjection, olderProjection],
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthe version 1 projection old/disciplines.eslint.mjs belongs to no config root and is out of date. Delete it or restore its config root, commit, then run the upgrade again.\nthe version 1 projection older/disciplines.eslint.mjs belongs to no config root and is out of date. Delete it or restore its config root, commit, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when a refusal comes after version 1's project removed a slice", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["disciplines.eslint.mjs", "old/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [rootProjection, oldProjection] = paths.value;
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "team-config-refused",
+        refusal: {
+          kind: "no-file-imports-projection",
+          projection: rootProjection,
+        },
+      },
+      unrestored: [],
+      removedByVersionOne: [oldProjection],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: 'upgrade refused:\nno file imports disciplines.eslint.mjs with a static default import. Change the ESLint config next to it to import it in the form import projection from "./disciplines.eslint.mjs", then run the upgrade again.\nversion 1\'s own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n',
+    });
+  });
+
+  it("says what to do when the root projection is in no config", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["disciplines.eslint.mjs", "old/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [rootProjection, oldProjection] = paths.value;
+    const failure: UpgradeFailure = {
+      kind: "oracle-failed",
+      failure: {
+        kind: "projection-not-current",
+        file: rootProjection,
+        state: "not-included",
+      },
+      unrestored: [],
+      removedByVersionOne: [oldProjection],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs is not-included. Spread its default export last in the ESLint config that loads for the repository root, then run the upgrade again.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n",
+    });
+  });
+
+  it("says what to do when a version 1 slice has no config in its folder", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageProjection = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(packageProjection.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "oracle-failed",
+      failure: {
+        kind: "projection-not-current",
+        file: packageProjection.value,
+        state: "unconfigured",
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs is unconfigured. Spread its default export last in the ESLint config that loads for packages/a, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when a version 1 slice is not applied by its config", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageProjection = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(packageProjection.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "oracle-failed",
+      failure: {
+        kind: "projection-not-current",
+        file: packageProjection.value,
+        state: "not-applied",
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs is not-applied. Spread its default export last in the ESLint config that loads for packages/a, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when an authorised location was given no answer", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "location-unanswered",
+        clause: "CD-27#test-body-logic",
+        file: srcA.value,
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: `upgrade refused:
+the authorised location for CD-27#test-body-logic in src/a.ts was given no answer. This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.
+Nothing was changed.
+`,
+    });
+  });
+
+  it("says what to do when the team config's import is not static", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["packages/a/eslint.config.mjs", "packages/a/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [packageEslintConfig, packageProjection] = paths.value;
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "config-import-refused",
+        refusal: {
+          kind: "no-projection-import",
+          file: packageEslintConfig,
+          projection: packageProjection,
+        },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: 'upgrade refused:\npackages/a/eslint.config.mjs holds no static default import of packages/a/disciplines.eslint.mjs. Change its import of it to the form import projection from "./disciplines.eslint.mjs", then run the upgrade again.\nNothing was changed.\n',
+    });
+  });
+
+  it("says what to do when a config names the version 1 projection outside its import", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const rootEslintConfig = createRepoPath("eslint.config.mjs");
+    assert(rootEslintConfig.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "config-import-refused",
+        refusal: { kind: "projection-named-elsewhere", file: rootEslintConfig.value },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\neslint.config.mjs names a version 1 projection outside the imports the upgrade rewrites, or imports one version 1 did not write. Remove the other mention or import, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when no file imports the version 1 projection", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageProjection = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(packageProjection.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "team-config-refused",
+        refusal: {
+          kind: "no-file-imports-projection",
+          projection: packageProjection.value,
+        },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: 'upgrade refused:\nno file imports packages/a/disciplines.eslint.mjs with a static default import. Change the ESLint config next to it to import it in the form import projection from "./disciplines.eslint.mjs", then run the upgrade again.\nNothing was changed.\n',
+    });
+  });
+
+  it("says what to do when a slice version 1 removed cannot be placed in the repository", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const oldProjection = createRepoPath("old/disciplines.eslint.mjs");
+    assert(oldProjection.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "unplaceable-path",
+      file: oldProjection.value,
+      unrestored: [],
+      removedByVersionOne: [oldProjection.value],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: `upgrade refused:\nold/disciplines.eslint.mjs cannot be placed in the repository. This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n`,
+    });
+  });
+
+  it("says what to do when the engine cannot map a version 1 projection's plugin imports", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const rootProjection = createRepoPath("disciplines.eslint.mjs");
+    assert(rootProjection.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "version-one-imports-unmapped",
+      file: rootProjection.value,
+      detail: "eslint not run: no selected check draws on the hone-cd2 rules",
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs cannot be moved onto this version's plugins (eslint not run: no selected check draws on the hone-cd2 rules). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when inline directives of both kinds, after version 1's own project removed a file", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["src/a.ts", "src/b.ts", "old/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [srcA, srcB, oldProjection] = paths.value;
+    const failure: UpgradeFailure = {
+      kind: "directives-name-no-check",
+      directives: [
+        {
+          kind: "names-no-check",
+          ruleId: "hone/no-such-check",
+          file: srcA,
+          line: 3,
+          text: "the text",
+        },
+        {
+          kind: "version-1-id",
+          ruleId: "hone/no-class-authoring",
+          file: srcB,
+          line: 7,
+          text: "the text",
+          replacedBy: ["hone/authored-class-or-this#class-keyword"],
+        },
+      ],
+      unrestored: [],
+      removedByVersionOne: [oldProjection],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthese inline directives name a version 1 rule id, which this version names differently:\n  src/b.ts:7 hone/no-class-authoring: write hone/authored-class-or-this#class-keyword\nReplace each version 1 id with this version's id shown, then run the upgrade again.\nthese inline directives name a hone rule id that this version has no check under:\n  src/a.ts:3 hone/no-such-check\nFix each one to name a check of this version, or remove it, then run the upgrade again.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n",
+    });
+  });
+
+  it("says what to do when an inline directive naming a hone rule id that this version has no check under, with nothing changed", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "directives-name-no-check",
+      directives: [
+        {
+          kind: "names-no-check",
+          ruleId: "hone/no-such-check",
+          file: srcA.value,
+          line: 3,
+          text: "the text",
+        },
+      ],
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthese inline directives name a hone rule id that this version has no check under:\n  src/a.ts:3 hone/no-such-check\nFix each one to name a check of this version, or remove it, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when an inline directive naming a version 1 rule id that version 2 runs as several checks, with nothing changed", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "directives-name-no-check",
+      directives: [
+        {
+          kind: "version-1-id",
+          ruleId: "hone/no-class-authoring",
+          file: srcA.value,
+          line: 3,
+          text: "the text",
+          replacedBy: ["hone/a#first", "hone/a#second"],
+        },
+      ],
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthese inline directives name a version 1 rule id, which this version names differently:\n  src/a.ts:3 hone/no-class-authoring: write each of hone/a#first, hone/a#second\nReplace each version 1 id with this version's id shown, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when one version 1 module serves clauses that become separate checks", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["acme/mechanisms/audit/ACME-2", "scratch.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [pieceFolder, scratch] = paths.value;
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "piece-folder-unsplittable",
+        folder: pieceFolder,
+        split: {
+          fault: "module-shared",
+          module: scratch,
+          clauses: [
+            {
+              ruleSet: { name: ruleSetNameOf("acme") },
+              discipline: disciplineIdOf("ACME-2"),
+              clause: clauseIdOf("draft-files"),
+            },
+            {
+              ruleSet: { name: ruleSetNameOf("acme") },
+              discipline: disciplineIdOf("ACME-2"),
+              clause: clauseIdOf("scratch-files"),
+            },
+          ],
+        },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\none module, acme/mechanisms/audit/ACME-2/scratch.ts, serves acme/ACME-2#draft-files, acme/ACME-2#scratch-files, which this version makes separate checks, and a module moves to one check only. Give each clause a module of its own, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when a moved file names a module with an expression", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["acme/mechanisms/audit/ACME-2", "acme/mechanisms/audit/ACME-2/drafts.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [pieceFolder, drafts] = paths.value;
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "piece-folder-unsplittable",
+        folder: pieceFolder,
+        split: {
+          fault: "specifier-not-literal",
+          file: drafts,
+          line: 4,
+        },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nacme/mechanisms/audit/ACME-2/drafts.ts:4 names a module with an expression rather than a string, so the upgrade cannot point it at where the files of acme/mechanisms/audit/ACME-2 move. Write the path as a string, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("says what to do when a moved file imports something in its folder that the upgrade does not move", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["acme/mechanisms/audit/ACME-2", "acme/mechanisms/audit/ACME-2/drafts.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [pieceFolder, drafts] = paths.value;
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "piece-folder-unsplittable",
+        folder: pieceFolder,
+        split: {
+          fault: "target-not-moved",
+          file: drafts,
+          line: 2,
+        },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nacme/mechanisms/audit/ACME-2/drafts.ts:2 imports something in acme/mechanisms/audit/ACME-2 that the upgrade does not move: piece.json, which the upgrade replaces, the folder itself, or a file that is not there. So it cannot point the import at where the folder's files move. Fix or remove the import, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
   it("says what to do when a record command's run fails and a removed file cannot be put back", () => {
     const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, settings] = roots.value;
+    const honeProjection = createRepoPath("hone.eslint.mjs");
+    assert(honeProjection.outcome === "ok");
     const failure = {
       kind: "record-command-failed",
       command: "prune-debt",
@@ -657,7 +898,7 @@ Nothing was changed.
               scope: "projection",
               engine: { name: "eslint" },
               state: "out-of-date",
-              file: repoPathOf("hone.eslint.mjs"),
+              file: honeProjection.value,
             },
             projectCommand: "hone project --repo /repo",
           },
@@ -704,11 +945,13 @@ Nothing was changed.
     const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, settings] = roots.value;
+    const oldProjection = createRepoPath("old/disciplines.eslint.mjs");
+    assert(oldProjection.outcome === "ok");
     const failure = {
       kind: "version-two-run-failed",
       failure: { kind: "run-failed", detail: "config unreadable" },
       unrestored: [{ written: "file-created", path: settings, detail: "EBUSY" }],
-      removedByVersionOne: [repoPathOf("old/disciplines.eslint.mjs")],
+      removedByVersionOne: [oldProjection.value],
     } satisfies UpgradeFailure;
 
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
@@ -803,6 +1046,17 @@ Nothing was changed.
     });
     assert(roots.outcome === "ok");
     const [repoRoot, oldFile, oldSettings] = roots.value;
+    const paths = everyOk({
+      entries: [
+        "hone.config.json",
+        "hone.eslint.mjs",
+        "eslint.config.mjs",
+        "packages/a/eslint.config.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeConfig, honeProjection, rootEslintConfig, packageEslintConfig] = paths.value;
     const failure = {
       kind: "removal-failed",
       failure: {
@@ -811,8 +1065,8 @@ Nothing was changed.
         detail: "EBUSY",
         removed: { files: [], folders: [] },
       },
-      written: [repoPathOf("hone.config.json"), repoPathOf("hone.eslint.mjs")],
-      replaced: [repoPathOf("eslint.config.mjs"), repoPathOf("packages/a/eslint.config.mjs")],
+      written: [honeConfig, honeProjection],
+      replaced: [rootEslintConfig, packageEslintConfig],
       remaining: [oldFile, oldSettings],
     } satisfies UpgradeFailure;
 
@@ -869,6 +1123,8 @@ Nothing was changed.
     assert(loopKeyword.outcome === "ok");
     const loops = createCatalogueName("loops");
     assert(loops.outcome === "ok");
+    const namesFile = createRepoPath("acme/version-two-names.json");
+    assert(namesFile.outcome === "ok");
     const failure: UpgradeFailure = {
       kind: "plan-refused",
       refusal: {
@@ -881,7 +1137,7 @@ Nothing was changed.
               discipline: disciplineIdOf("ACME-1"),
               clause: clauseIdOf("console-calls"),
             },
-            namesFile: repoPathOf("acme/version-two-names.json"),
+            namesFile: namesFile.value,
           },
           {
             missing: "own-check-name",
@@ -891,27 +1147,27 @@ Nothing was changed.
               clause: clauseIdOf("loop-calls"),
             },
             check: { symptom: loopKeyword.value, check: loops.value },
-            namesFile: repoPathOf("acme/version-two-names.json"),
+            namesFile: namesFile.value,
           },
           {
             missing: "definition",
             definition: { kind: "symptom", name: "direct-console" },
-            namesFile: repoPathOf("acme/version-two-names.json"),
+            namesFile: namesFile.value,
           },
           {
             missing: "definition",
             definition: { kind: "case", name: "changes-a-repository" },
-            namesFile: repoPathOf("acme/version-two-names.json"),
+            namesFile: namesFile.value,
           },
           {
             missing: "definition",
             definition: { kind: "principle", name: "repository-ready" },
-            namesFile: repoPathOf("acme/version-two-names.json"),
+            namesFile: namesFile.value,
           },
           {
             missing: "definition",
             definition: { kind: "rule", name: "no-console" },
-            namesFile: repoPathOf("acme/version-two-names.json"),
+            namesFile: namesFile.value,
           },
         ],
       },

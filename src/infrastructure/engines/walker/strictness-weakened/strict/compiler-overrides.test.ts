@@ -1,12 +1,14 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import type { JsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
 import { createDefaultJsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -136,6 +138,7 @@ const prepareCheck = (request: {
     readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
     disk: EMPTY_DISK,
     testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+    readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   };
   return createCompilerOverridesCheck({
     jsonc: request.jsonc,
@@ -1258,6 +1261,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
     });
@@ -1320,6 +1324,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
     });
@@ -1364,6 +1369,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
     });
@@ -1423,11 +1429,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath, tsconfigApp],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
     });
@@ -1494,6 +1497,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
     });
@@ -1545,6 +1549,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
     });

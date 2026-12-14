@@ -3,11 +3,48 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { GitPort, GitTreePort } from "../../application/ports/git-port.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createExceptionBaseReader } from "./exception-base-reader.ts";
 
+const SOURCE_A = "src/a.ts";
+const DEFAULT_FILE = "discipline-exceptions.json";
+const DEFAULT_FOLDER = "discipline-exceptions";
+const DEFAULT_CARVE_OUTS = "discipline-exceptions/file-carve-outs/cd-19.json";
+const DEFAULT_LOCATIONS = "discipline-exceptions/authorised-locations/cd-19.json";
+const CONFIG_FILE = "config/exceptions.json";
+const CONFIG_FOLDER = "config/exceptions";
+const CONFIG_CARVE_OUTS = "config/exceptions/file-carve-outs/cd-19.json";
+const CONFIG_LOCATIONS = "config/exceptions/authorised-locations/cd-19.json";
+
+const CARVE_OUTS_TEXT = `{
+  "version": 1,
+  "exceptions": [
+{
+  "kind": "file-carve-out",
+  "clause": "CD-19#import-boundaries",
+  "file": "src/a.ts",
+  "reason": "held by the adapter"
+}
+  ]
+}
+`;
+
+const LOCATIONS_TEXT = `{
+  "version": 1,
+  "exceptions": [
+{
+  "kind": "authorised-location",
+  "clause": "CD-19#import-boundaries",
+  "file": "src/c.ts",
+  "reason": "the one wrapping site"
+}
+  ]
+}
+`;
+
 describe("createExceptionBaseReader", () => {
-  it("reads the records of a base holding the single file, asking git for no other file", () => {
+  it("reads the records of a base holding the single file it is handed, asking git for no other file", () => {
     const singleText = `{
   "version": 1,
   "exceptions": [
@@ -30,6 +67,12 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
+    const paths = everyOk({
+      entries: [SOURCE_A, DEFAULT_FILE, CONFIG_FILE, CONFIG_FOLDER] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [sourceA, defaultFile, configFile, configFolder] = paths.value;
 
     const textInBase = vi.fn<GitPort["textInBase"]>().mockReturnValue({
       outcome: "ok",
@@ -37,9 +80,14 @@ describe("createExceptionBaseReader", () => {
     });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
-      value: [repoPathOf("src/a.ts"), repoPathOf("discipline-exceptions.json")],
+      value: [sourceA, defaultFile, configFile],
     });
-    const createReader = createExceptionBaseReader({ git: { textInBase }, gitTree: { pathsAt } });
+    const createReader = createExceptionBaseReader({
+      git: { textInBase },
+      gitTree: { pathsAt },
+      exceptionsFile: configFile,
+      exceptionsFolder: configFolder,
+    });
     const reader = createReader({ repoRoot: repoRoot.value });
 
     const read = reader.readAt({ commit: commit.value });
@@ -68,61 +116,52 @@ describe("createExceptionBaseReader", () => {
           {
             repoRoot: "/repo",
             commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-            file: "discipline-exceptions.json",
+            file: "config/exceptions.json",
           },
         ],
       ],
     });
   });
 
-  it("reads the rule files of a base holding the split layout", () => {
-    const carveOutsText = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/a.ts",
-      "reason": "held by the adapter"
-    }
-  ]
-}
-`;
-    const locationsText = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "authorised-location",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/c.ts",
-      "reason": "the one wrapping site"
-    }
-  ]
-}
-`;
+  it("reads the rule files of a base holding the split folder it is handed", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        CONFIG_CARVE_OUTS,
+        DEFAULT_CARVE_OUTS,
+        CONFIG_LOCATIONS,
+        CONFIG_FILE,
+        CONFIG_FOLDER,
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [configCarveOuts, defaultCarveOuts, configLocations, configFile, configFolder] =
+      paths.value;
 
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValueOnce({
         outcome: "ok",
-        value: { presence: "present-in-base", text: locationsText },
+        value: { presence: "present-in-base", text: LOCATIONS_TEXT },
       })
       .mockReturnValueOnce({
         outcome: "ok",
-        value: { presence: "present-in-base", text: carveOutsText },
+        value: { presence: "present-in-base", text: CARVE_OUTS_TEXT },
       });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
-      value: [
-        repoPathOf("discipline-exceptions/file-carve-outs/cd-19.json"),
-        repoPathOf("discipline-exceptions/authorised-locations/cd-19.json"),
-      ],
+      value: [configCarveOuts, defaultCarveOuts, configLocations],
     });
-    const createReader = createExceptionBaseReader({ git: { textInBase }, gitTree: { pathsAt } });
+    const createReader = createExceptionBaseReader({
+      git: { textInBase },
+      gitTree: { pathsAt },
+      exceptionsFile: configFile,
+      exceptionsFolder: configFolder,
+    });
     const reader = createReader({ repoRoot: repoRoot.value });
 
     const read = reader.readAt({ commit: commit.value });
@@ -147,53 +186,37 @@ describe("createExceptionBaseReader", () => {
   });
 
   it("asks git for the rule files of a base holding the split layout in path order", () => {
-    const carveOutsText = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/a.ts",
-      "reason": "held by the adapter"
-    }
-  ]
-}
-`;
-    const locationsText = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "authorised-location",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/c.ts",
-      "reason": "the one wrapping site"
-    }
-  ]
-}
-`;
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
+    const paths = everyOk({
+      entries: [DEFAULT_CARVE_OUTS, DEFAULT_LOCATIONS, DEFAULT_FILE, DEFAULT_FOLDER] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [defaultCarveOuts, defaultLocations, defaultFile, defaultFolder] = paths.value;
 
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValueOnce({
         outcome: "ok",
-        value: { presence: "present-in-base", text: locationsText },
+        value: { presence: "present-in-base", text: LOCATIONS_TEXT },
       })
       .mockReturnValueOnce({
         outcome: "ok",
-        value: { presence: "present-in-base", text: carveOutsText },
+        value: { presence: "present-in-base", text: CARVE_OUTS_TEXT },
       });
     const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
       outcome: "ok",
-      value: [
-        repoPathOf("discipline-exceptions/file-carve-outs/cd-19.json"),
-        repoPathOf("discipline-exceptions/authorised-locations/cd-19.json"),
-      ],
+      value: [defaultCarveOuts, defaultLocations],
     });
-    const createReader = createExceptionBaseReader({ git: { textInBase }, gitTree: { pathsAt } });
+    const createReader = createExceptionBaseReader({
+      git: { textInBase },
+      gitTree: { pathsAt },
+      exceptionsFile: defaultFile,
+      exceptionsFolder: defaultFolder,
+    });
     const reader = createReader({ repoRoot: repoRoot.value });
 
     reader.readAt({ commit: commit.value });
@@ -221,12 +244,23 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
+    const paths = everyOk({
+      entries: [SOURCE_A, DEFAULT_FILE, DEFAULT_FOLDER] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [sourceA, defaultFile, defaultFolder] = paths.value;
 
     const textInBase = vi.fn<GitPort["textInBase"]>();
     const pathsAt = vi
       .fn<GitTreePort["pathsAt"]>()
-      .mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
-    const createReader = createExceptionBaseReader({ git: { textInBase }, gitTree: { pathsAt } });
+      .mockReturnValue({ outcome: "ok", value: [sourceA] });
+    const createReader = createExceptionBaseReader({
+      git: { textInBase },
+      gitTree: { pathsAt },
+      exceptionsFile: defaultFile,
+      exceptionsFolder: defaultFolder,
+    });
     const reader = createReader({ repoRoot: repoRoot.value });
 
     const read = reader.readAt({ commit: commit.value });
@@ -242,8 +276,16 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
+    const paths = everyOk({
+      entries: [DEFAULT_FILE, DEFAULT_FOLDER] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [defaultFile, defaultFolder] = paths.value;
 
     const createReader = createExceptionBaseReader({
+      exceptionsFile: defaultFile,
+      exceptionsFolder: defaultFolder,
       git: { textInBase: vi.fn<GitPort["textInBase"]>() },
       gitTree: {
         pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({

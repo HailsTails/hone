@@ -142,7 +142,9 @@ type BatchObservation = {
   readonly disables: readonly DisableDirective[];
 };
 
-const readBatchDisables = (request: BatchRequest): readonly DisableDirective[] => {
+const readBatchDisables = (
+  request: BatchRequest,
+): Result<readonly DisableDirective[], RunnerFailure> => {
   const { disableConfiguration } = request;
   const sources = new Map(
     request.sources
@@ -151,7 +153,7 @@ const readBatchDisables = (request: BatchRequest): readonly DisableDirective[] =
   );
   const targets = [...sources.keys()];
   return targets.length === 0
-    ? []
+    ? { outcome: "ok", value: [] }
     : disableInspection.read({
         ...request,
         config: disableConfiguration,
@@ -219,18 +221,22 @@ const runBatch = (
 ): Result<BatchObservation, RunnerFailure> => {
   const files = request.sources.map(({ fileName }) => fileName);
   const { measurement } = request;
-  const disables = readBatchDisables(request);
+  const inspected = readBatchDisables(request);
+  if (inspected.outcome === "failed") return inspected;
+  const disables = inspected.value;
   const listed = listFiles({ ...request, prefix: prefixes.listing, files });
   if (listed.outcome === "failed") return listed;
   const linted = listed.value;
   if (linted.length === 0) return { outcome: "ok", value: { linted, sites: [], disables } };
-  const output = readOxlintDiagnostics({
+  const read = readOxlintDiagnostics({
     purpose: measurement.kind === "raw" ? "raw-measurement" : "lint",
     text: runOxlintCommand({
       ...request,
       arguments: [...prefixes.lint, ...linted],
     }),
   });
+  if (read.outcome === "failed") return read;
+  const output = read.value;
   if (output.number_of_files !== linted.length)
     return createToolFailure({
       detail: "Oxlint did not lint the files listed by its configuration",
@@ -241,10 +247,10 @@ const runBatch = (
   const diagnostics = output.diagnostics.filter(
     ({ code }) => code === undefined || codes.has(code),
   );
-  return {
-    outcome: "ok",
-    value: { linted, disables, sites: mapDiagnosticsToSites({ ...request, files, diagnostics }) },
-  };
+  const sites = mapDiagnosticsToSites({ ...request, files, diagnostics });
+  return sites.outcome === "failed"
+    ? sites
+    : { outcome: "ok", value: { linted, disables, sites: sites.value } };
 };
 
 type BatchBudget = {

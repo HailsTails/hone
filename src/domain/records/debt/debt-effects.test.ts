@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type {
   Case,
-  Check,
+  CheckAddress,
   Engine,
   Pointed,
   Principle,
@@ -14,17 +14,18 @@ import type {
 import { createCommit } from "../../repository/commit.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
-import type { PlacedRecord, SymptomReach, Debt } from "../hone-records/hone-record.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
+import type {
+  PlacedRecord,
+  RefusedRecord,
+  SymptomReach,
+  Debt,
+} from "../hone-records/hone-record.ts";
 import { type DebtEffectsRequest, debtOutcomesOf } from "./debt-effects.ts";
-
-const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
 const WALKER: Engine = { name: "walker" };
 
-const ESLINT_ENGINE: Engine = { name: "eslint" };
+const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
 const TESTS_ARE_OURS: Principle = {
   ruleSet: TOOL_RULE_SET,
@@ -167,33 +168,9 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const CLOCK_CHECK: Check = {
-  name: "clock-sources",
-  symptom: DATE_USED_DIRECTLY,
-  page: "date-used-directly/clock-sources.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-17"),
-    clause: clauseIdOf("clock-sources"),
-  },
-  engines: [WALKER],
-  forms: [],
-  findingSpecifics: [],
-};
+const CLOCK_CHECK: CheckAddress = { name: "clock-sources", symptom: DATE_USED_DIRECTLY };
 
-const CAST_CHECK: Check = {
-  name: "cast-expressions",
-  symptom: CLAIMED_TYPE,
-  page: "claimed-type/cast-expressions.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-2"),
-    clause: clauseIdOf("cast-expressions"),
-  },
-  engines: [ESLINT_ENGINE],
-  forms: [],
-  findingSpecifics: [],
-};
+const CAST_CHECK: CheckAddress = { name: "cast-expressions", symptom: CLAIMED_TYPE };
 
 const ORDER_FILE = "src/orders/charge-order.ts";
 
@@ -233,6 +210,7 @@ const HELD_CAST_DEBT = {
 const REQUEST = {
   unrecordable: [],
   records: [],
+  refused: [],
   leave: [],
   totals: [],
 } satisfies Omit<DebtEffectsRequest, "sites" | "touched" | "changed">;
@@ -269,29 +247,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
         file: orderFile.value,
         effect: "recorded",
         findings: 2,
-      },
-    ]);
-  });
-
-  it("records debt with the inline exceptions its site says the count includes", () => {
-    const orderFile = createRepoPath(ORDER_FILE);
-    assert(orderFile.outcome === "ok");
-
-    const debtOutcomes = debtOutcomesOf({
-      ...REQUEST,
-      sites: [{ ...CLOCK_SITE, file: orderFile.value, held: 1 }],
-      touched: { measured: "yes", paths: new Set() },
-      changed: new Set(),
-    });
-
-    expect(debtOutcomes).toEqual([
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: CLOCK_ADDRESS,
-        file: orderFile.value,
-        effect: "recorded",
-        findings: 2,
-        held: 1,
       },
     ]);
   });
@@ -371,6 +326,65 @@ describe("what record-debt does with each symptom and file the check finds", () 
     ]);
   });
 
+  it("writes nothing for debt the reading refused only for its carried standing, as its record still holds the check and file", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const refused: RefusedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      refusals: [{ kind: "carried-changed-since-base" }],
+      written: { ...HELD_CLOCK_DEBT, file: orderFile.value },
+    };
+
+    const debtOutcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [{ ...CLOCK_SITE, file: orderFile.value }],
+      touched: { measured: "yes", paths: new Set() },
+      changed: new Set(),
+      refused: [refused],
+    });
+
+    expect(debtOutcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: orderFile.value,
+        effect: "already-recorded",
+        heldIn: debtFile.value,
+      },
+    ]);
+  });
+
+  it("records debt beside a refused record that names no record as written", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const refused: RefusedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      refusals: [{ kind: "carried-changed-since-base" }],
+    };
+
+    const debtOutcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [{ ...CLOCK_SITE, file: orderFile.value }],
+      touched: { measured: "yes", paths: new Set() },
+      changed: new Set(),
+      refused: [refused],
+    });
+
+    expect(debtOutcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: orderFile.value,
+        effect: "recorded",
+        findings: 2,
+      },
+    ]);
+  });
+
   it("does not take Hone's debt on a symptom of the same name for a team's site", () => {
     const touchedFile = createRepoPath(TOUCHED_FILE);
     assert(touchedFile.outcome === "ok");
@@ -385,7 +399,9 @@ describe("what record-debt does with each symptom and file the check finds", () 
       record: { ...HELD_CLOCK_DEBT, file: orderFile.value },
     };
 
-    const acme = { name: ruleSetNameOf("acme") };
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const acme = { name: name.value };
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
@@ -764,19 +780,22 @@ describe("what record-debt does with each symptom and file the check finds", () 
     const newFile = createRepoPath(NEW_FILE);
     assert(newFile.outcome === "ok");
 
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const team = { name: name.value };
     const request: DebtEffectsRequest = {
       ...REQUEST,
       changed: new Set([touchedFile.value, newFile.value]),
       sites: [
         {
-          ruleSet: TOOL_RULE_SET,
+          ruleSet: team,
           address: CLOCK_ADDRESS,
           file: touchedFile.value,
           origin: "finding",
           findings: 2,
         },
         {
-          ruleSet: TOOL_RULE_SET,
+          ruleSet: team,
           address: CLOCK_ADDRESS,
           file: newFile.value,
           origin: "finding",
@@ -790,7 +809,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
       },
       totals: [
         {
-          check: CLOCK_ADDRESS,
+          check: "acme/date-used-directly#clock-sources",
           landing: 3,
           observed: 3,
           files: [touchedFile.value, newFile.value],
@@ -802,14 +821,14 @@ describe("what record-debt does with each symptom and file the check finds", () 
 
     expect(outcomes).toEqual([
       {
-        ruleSet: TOOL_RULE_SET,
+        ruleSet: team,
         address: CLOCK_ADDRESS,
         file: touchedFile.value,
         effect: "recorded",
         findings: 2,
       },
       {
-        ruleSet: TOOL_RULE_SET,
+        ruleSet: team,
         address: CLOCK_ADDRESS,
         file: newFile.value,
         effect: "recorded",

@@ -266,7 +266,7 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
       runs: [
         {
           ...ESLINT_RUN,
-          measured: [{ check: CAST, file: repoPathOf("src/a.ts") }],
+          measured: [{ check: CAST, file: repoPathOf("src/a.ts"), ruleSet: "hone" }],
         },
         WALKER_RUN,
       ],

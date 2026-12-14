@@ -26,6 +26,7 @@ export type ChecksRunProjection =
 export type NamedChecksRunReport = ChecksRunProjection & {
   readonly inapplicable: readonly CheckMeasurement[];
   readonly hits: readonly CheckHit[];
+  readonly measured: readonly CheckMeasurement[];
   readonly nativeExceptions: readonly CheckNativeException[];
 } & Omit<
     NamedEngineRun,
@@ -34,6 +35,7 @@ export type NamedChecksRunReport = ChecksRunProjection & {
     | "comparedOutputs"
     | "coverage"
     | "hits"
+    | "measured"
     | "nativeExceptions"
     | keyof ChecksRunProjection
   >;

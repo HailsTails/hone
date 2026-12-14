@@ -26,7 +26,7 @@ import {
   type ConfigRoot,
   orphanedSliceDirectoriesOf,
   sliceRecordsOf,
-  slicePathOf,
+  mapRootToSlicePath,
 } from "./projection-slices.ts";
 
 export type ProjectionClause = {
@@ -52,6 +52,7 @@ export type SliceOrigin = {
 type Outcome<Value> = Result<Value, RunnerFailure>;
 
 type SliceSource = {
+  readonly projectionFile: RepoPath;
   readonly clauses: readonly ProjectionClause[];
   readonly records: readonly ExceptionRecord[];
   readonly origin: SliceOrigin;
@@ -237,10 +238,10 @@ export const sliceTextOf = (
   };
 };
 
-const packageSliceProblem = (
+const createPackageSliceProblem = (
   request: SliceSource & { readonly states: ProjectionStates; readonly root: ConfigRoot },
 ): Outcome<readonly SliceProblem[]> => {
-  const slice = slicePathOf(request);
+  const slice = mapRootToSlicePath(request);
   const generated = sliceTextOf(request);
   if (generated.outcome === "failed") {
     return generated;
@@ -253,7 +254,7 @@ const packageSliceProblem = (
   return { outcome: "ok", value: state === "current" ? [] : [{ slice, state }] };
 };
 
-export const packageSliceProblemsOf = (
+export const listPackageSliceProblems = (
   request: SliceSource & {
     readonly projectionFiles: ProjectionFiles;
     readonly roots: readonly ConfigRoot[];
@@ -264,14 +265,14 @@ export const packageSliceProblemsOf = (
     return { outcome: "ok", value: [] };
   }
   const states = request.projectionFiles.currentOf({
-    files: packageRoots.map((root) => slicePathOf({ root })),
+    files: packageRoots.map((root) => mapRootToSlicePath({ ...request, root })),
   });
   if (states.outcome === "failed") {
     return states;
   }
   return gatheredOutcomes({
     outcomes: packageRoots.map((root) =>
-      packageSliceProblem({ ...request, states: states.value, root }),
+      createPackageSliceProblem({ ...request, states: states.value, root }),
     ),
   });
 };
@@ -288,18 +289,20 @@ type PlanRequest = SliceSource & {
   readonly trackedPaths: readonly RepoPath[];
 };
 
-const rootPlan = (request: SliceSource & { readonly root: ConfigRoot }): Outcome<RootPlan> => {
+const createRootPlan = (
+  request: SliceSource & { readonly root: ConfigRoot },
+): Outcome<RootPlan> => {
   const generated = sliceTextOf(request);
   return generated.outcome === "failed"
     ? generated
-    : { outcome: "ok", value: { file: slicePathOf(request), text: generated.value } };
+    : { outcome: "ok", value: { file: mapRootToSlicePath(request), text: generated.value } };
 };
 
-const orphanPlan = (
+const createOrphanPlan = (
   request: SliceSource & { readonly states: ProjectionStates; readonly directory: RepoPath },
 ): Outcome<OrphanPlan> => {
   const root: ConfigRoot = { placement: "package", directory: request.directory };
-  const file = slicePathOf({ root });
+  const file = mapRootToSlicePath({ ...request, root });
   const regenerated = sliceTextOf({ ...request, root });
   if (regenerated.outcome === "failed") {
     return regenerated;
@@ -320,13 +323,13 @@ const orphanPlan = (
   };
 };
 
-const slicePlanOf = (request: PlanRequest): Outcome<SlicePlan> => {
+const createSlicePlan = (request: PlanRequest): Outcome<SlicePlan> => {
   const orphanDirectories = orphanedSliceDirectoriesOf(request);
   const states = request.projectionFiles.currentOf({
     files: [
-      ...request.roots.map((root) => slicePathOf({ root })),
+      ...request.roots.map((root) => mapRootToSlicePath({ ...request, root })),
       ...orphanDirectories.map((directory) =>
-        slicePathOf({ root: { placement: "package", directory } }),
+        mapRootToSlicePath({ ...request, root: { placement: "package", directory } }),
       ),
     ],
   });
@@ -335,7 +338,7 @@ const slicePlanOf = (request: PlanRequest): Outcome<SlicePlan> => {
   }
   const roots = gatheredOutcomes({
     outcomes: request.roots.map((root) =>
-      listedOutcome({ outcome: rootPlan({ ...request, root }) }),
+      listedOutcome({ outcome: createRootPlan({ ...request, root }) }),
     ),
   });
   if (roots.outcome === "failed") {
@@ -343,7 +346,7 @@ const slicePlanOf = (request: PlanRequest): Outcome<SlicePlan> => {
   }
   const orphans = gatheredOutcomes({
     outcomes: orphanDirectories.map((directory) =>
-      listedOutcome({ outcome: orphanPlan({ ...request, states: states.value, directory }) }),
+      listedOutcome({ outcome: createOrphanPlan({ ...request, states: states.value, directory }) }),
     ),
   });
   return orphans.outcome === "failed"
@@ -384,6 +387,6 @@ const appliedPlan = (request: {
 export const slicedProjectionWrites = (
   request: PlanRequest,
 ): Outcome<readonly ProjectionWrite[]> => {
-  const plan = slicePlanOf(request);
+  const plan = createSlicePlan(request);
   return plan.outcome === "failed" ? plan : appliedPlan({ ...request, plan: plan.value });
 };

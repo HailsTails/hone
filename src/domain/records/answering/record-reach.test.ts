@@ -14,9 +14,7 @@ import type {
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type {
   AuthorisedLocation,
@@ -175,11 +173,6 @@ const CAST_CHECK: Check = {
   name: "cast-expressions",
   symptom: CLAIMED_TYPE,
   page: "claimed-type/cast-expressions.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-2"),
-    clause: clauseIdOf("cast-expressions"),
-  },
   engines: [],
   forms: [],
   findingSpecifics: [],
@@ -189,11 +182,6 @@ const NON_NULL_CHECK: Check = {
   name: "non-null-assertions",
   symptom: CLAIMED_TYPE,
   page: "claimed-type/non-null-assertions.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-2"),
-    clause: clauseIdOf("non-null-assertions"),
-  },
   engines: [],
   forms: [],
   findingSpecifics: [],
@@ -203,11 +191,6 @@ const IMPORT_CHECK: Check = {
   name: "import-or-require",
   symptom: OUTSIDE_IMPORT,
   page: "outside-import-past-a-boundary/import-or-require.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-19"),
-    clause: clauseIdOf("import-boundaries"),
-  },
   engines: [],
   forms: [],
   findingSpecifics: ["outside-party"],
@@ -417,14 +400,15 @@ describe("holdsAt, debt and authorised locations", () => {
 });
 
 describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
-  const ACME = { name: ruleSetNameOf("acme") };
-
   it("does not hold Hone's debt over the team's symptom of the same name", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const acme = { name: name.value };
     const site = {
-      check: { ...CAST_CHECK, symptom: { ...CLAIMED_TYPE, ruleSet: ACME } },
-      symptom: { ...CLAIMED_TYPE, ruleSet: ACME },
+      check: { ...CAST_CHECK, symptom: { ...CLAIMED_TYPE, ruleSet: acme } },
+      symptom: { ...CLAIMED_TYPE, ruleSet: acme },
       file: adapter.value,
       specifics: {},
       recipes: [],
@@ -442,7 +426,10 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
   it("holds the team's debt over the team's own symptom", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
-    const symptom = { ...CLAIMED_TYPE, ruleSet: ACME };
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const acme = { name: name.value };
+    const symptom = { ...CLAIMED_TYPE, ruleSet: acme };
     const site = {
       check: { ...CAST_CHECK, symptom },
       symptom,
@@ -463,9 +450,12 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
   it("does not hold Hone's authorised location bound to an outside party over the team's symptom of the same name", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const acme = { name: name.value };
     const site = {
       check: IMPORT_CHECK,
-      symptom: { ...OUTSIDE_IMPORT, ruleSet: ACME },
+      symptom: { ...OUTSIDE_IMPORT, ruleSet: acme },
       file: adapter.value,
       specifics: { "outside-party": "zod" },
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
@@ -525,7 +515,9 @@ describe("holdsAt, deviations", () => {
   it("does not hold Hone's deviation on a symptom whose recipes include only a team's recipe of the same name", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
-    const acme = { name: ruleSetNameOf("acme") };
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const acme = { name: name.value };
     const site = {
       check: { ...DOUBLE_CHECK, symptom: { ...DOUBLE_WITH_A_BODY, ruleSet: acme } },
       symptom: { ...DOUBLE_WITH_A_BODY, ruleSet: acme },

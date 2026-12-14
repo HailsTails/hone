@@ -1,13 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 
 describe("mapConfigRootUntrackedToFields", () => {
   it("gives the untracked root and what an eslintConfigRoots entry must be", () => {
-    const root = repoPathOf("packages/Web");
+    const root = createRepoPath("packages/Web");
+    assert(root.outcome === "ok");
 
-    const fields = mapConfigRootUntrackedToFields({ root });
+    const fields = mapConfigRootUntrackedToFields({ root: root.value });
 
     expect(fields).toStrictEqual([
       "packages/Web:",

@@ -1,20 +1,14 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
+import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { createEdition } from "../../rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
 import type { CheckEditions } from "./check-editions.ts";
 import { settledClauseEdition } from "./clause-edition.ts";
 
-const ADDRESS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
 describe("settledClauseEdition", () => {
   it("runs the default edition when pinned and not given one", () => {
+    const address = createClauseAddress("CD-27#test-body-logic");
+    assert(address.outcome === "ok");
     const first = createEdition("1");
     assert(first.outcome === "ok");
     const second = createEdition("2");
@@ -26,7 +20,7 @@ describe("settledClauseEdition", () => {
     };
 
     const settled = settledClauseEdition({
-      address: ADDRESS,
+      address: address.value,
       editions,
       pin: undefined,
       checkEditions: "pinned",
@@ -36,6 +30,8 @@ describe("settledClauseEdition", () => {
   });
 
   it("runs the latest edition when the repository follows the latest", () => {
+    const address = createClauseAddress("CD-27#test-body-logic");
+    assert(address.outcome === "ok");
     const first = createEdition("1");
     assert(first.outcome === "ok");
     const second = createEdition("2");
@@ -47,7 +43,7 @@ describe("settledClauseEdition", () => {
     };
 
     const settled = settledClauseEdition({
-      address: ADDRESS,
+      address: address.value,
       editions,
       pin: undefined,
       checkEditions: "latest",
@@ -62,6 +58,8 @@ describe("settledClauseEdition", () => {
   ])(
     "runs the clause's own edition $pin over checkEditions $checkEditions",
     ({ checkEditions, pin, ran }) => {
+      const address = createClauseAddress("CD-27#test-body-logic");
+      assert(address.outcome === "ok");
       const first = createEdition("1");
       assert(first.outcome === "ok");
       const second = createEdition("2");
@@ -72,13 +70,20 @@ describe("settledClauseEdition", () => {
         latest: second.value,
       };
 
-      const settled = settledClauseEdition({ address: ADDRESS, editions, pin, checkEditions });
+      const settled = settledClauseEdition({
+        address: address.value,
+        editions,
+        pin,
+        checkEditions,
+      });
 
       expect(settled).toEqual({ outcome: "ok", value: ran });
     },
   );
 
   it("refuses an edition the piece does not declare, naming those it does", () => {
+    const address = createClauseAddress("CD-27#test-body-logic");
+    assert(address.outcome === "ok");
     const first = createEdition("1");
     assert(first.outcome === "ok");
     const second = createEdition("2");
@@ -90,7 +95,7 @@ describe("settledClauseEdition", () => {
     };
 
     const settled = settledClauseEdition({
-      address: ADDRESS,
+      address: address.value,
       editions,
       pin: "3",
       checkEditions: "pinned",
@@ -103,12 +108,14 @@ describe("settledClauseEdition", () => {
   });
 
   it("refuses an edition that is not text", () => {
+    const address = createClauseAddress("CD-27#test-body-logic");
+    assert(address.outcome === "ok");
     const first = createEdition("1");
     assert(first.outcome === "ok");
     const editions = { declared: [first.value], default: first.value, latest: first.value };
 
     const settled = settledClauseEdition({
-      address: ADDRESS,
+      address: address.value,
       editions,
       pin: 2,
       checkEditions: "pinned",

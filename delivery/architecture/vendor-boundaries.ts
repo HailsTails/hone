@@ -42,8 +42,11 @@ const ESLINT_INSTANCE =
 const INLINE_CONFIG_PARSER =
   /^src\/infrastructure\/engines\/eslint\/runner\/native-exceptions\/inline-config-parser\.ts$/;
 
-const REUSED_RULES =
-  /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/reused-(?:eslint|typescript-eslint)-rules\.ts$/;
+const REUSED_ESLINT_RULES =
+  /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/reused-eslint-rules\.ts$/;
+
+const REUSED_TYPESCRIPT_ESLINT_RULES =
+  /^src\/infrastructure\/engines\/oxlint\/runner\/toolchain\/reused-typescript-eslint-rules\.ts$/;
 
 const OXLINT_NAMING_PLUGIN =
   /^src\/infrastructure\/engines\/oxlint\/name-off-its-casing\/naming-convention\/naming-plugin\.ts$/;
@@ -88,6 +91,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       PROBE_ESLINT_PIECE,
       OXLINT_NAMING_PLUGIN,
       JSONC_PARSE,
+      REUSED_TYPESCRIPT_ESLINT_RULES,
     ],
     allowed: [RELATIVE_IMPORT, ZOD_IMPORT],
   },
@@ -119,7 +123,8 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       ESLINT_INSTANCE,
       ESLINT_TOOLCHAIN,
       INLINE_CONFIG_PARSER,
-      REUSED_RULES,
+      REUSED_ESLINT_RULES,
+      REUSED_TYPESCRIPT_ESLINT_RULES,
     ],
     allowed: [RELATIVE_IMPORT, ZOD_IMPORT],
   },
@@ -222,7 +227,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
   },
   {
     name: "reused rules",
-    holds: [REUSED_RULES],
+    holds: [REUSED_ESLINT_RULES, REUSED_TYPESCRIPT_ESLINT_RULES],
     leavesOut: [],
     allowed: [
       RELATIVE_IMPORT,

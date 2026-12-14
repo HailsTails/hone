@@ -38,16 +38,17 @@ import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { TouchedSet } from "../domain/repository/touched-set.ts";
+import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../domain/rule-set/clause-id-of.ts";
+import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../domain/rule-set/discipline-id-of.ts";
+import { createRuleSetName } from "../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../domain/rule-set/edition-types.ts";
-import { ruleSetNameOf } from "../domain/rule-set/rule-set-name-of.ts";
 import type { BoundCheckHit, BoundCheckException } from "../domain/runner/check-observations.ts";
 import type { ChecksSliceProblem } from "../domain/runner/checks-run-report.ts";
 import type { ForfeitureAssessment } from "../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
@@ -432,80 +433,80 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const CLOCK_SOURCES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-17"),
-  clause: clauseIdOf("clock-sources"),
-};
-
-const TEST_BODY_LOGIC = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const CAST_EXPRESSIONS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-2"),
-  clause: clauseIdOf("cast-expressions"),
-};
-
-const CLOCK_CHECK: Check = {
+const CLOCK_CHECK = {
   name: "clock-sources",
   symptom: DATE_USED_DIRECTLY,
   page: "date-used-directly/clock-sources.md",
-  clause: CLOCK_SOURCES,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const TEST_BODY_CHECK: Check = {
+const TEST_BODY_CHECK = {
   name: "test-body",
   symptom: BRANCH_IN_A_TEST,
   page: "branch-in-a-test/test-body.md",
-  clause: TEST_BODY_LOGIC,
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const CAST_CHECK: Check = {
+const CAST_CHECK = {
   name: "cast-expressions",
   symptom: CLAIMED_TYPE,
   page: "claimed-type/cast-expressions.md",
-  clause: CAST_EXPRESSIONS,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const REPORT_CATALOGUE: SymptomCatalogue = {
-  principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
-  rules: [
-    PORTS_DECLARED_INSIDE,
-    WRITTEN_OUT_ANSWERS,
-    DOER_OR_ORCHESTRATOR,
-    STRAIGHT_THROUGH_TESTS,
-    DECLARED_NOT_ASSERTED,
-  ],
-  cases: [NEEDS_THE_CURRENT_TIME, DOES_ONE_JOB, CHECKS_A_VALUE, GIVES_A_VALUE_ITS_TYPE],
-  recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
-  recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-  clauses: [
-    { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY } },
-    {
-      clause: TEST_BODY_LOGIC,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [{ form: "branching-with-if", symptom: BRANCH_IN_A_TEST }],
+const REPORT_CLAUSES = [
+  "CD-17#clock-sources",
+  "CD-27#test-body-logic",
+  "CD-2#cast-expressions",
+] as const;
+
+const createReport = (addresses: {
+  readonly clockSources: ClauseAddress;
+  readonly testBodyLogic: ClauseAddress;
+  readonly castExpressions: ClauseAddress;
+}) => {
+  const castCheck: Check = { ...CAST_CHECK, clause: addresses.castExpressions };
+  const catalogue: SymptomCatalogue = {
+    principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
+    rules: [
+      PORTS_DECLARED_INSIDE,
+      WRITTEN_OUT_ANSWERS,
+      DOER_OR_ORCHESTRATOR,
+      STRAIGHT_THROUGH_TESTS,
+      DECLARED_NOT_ASSERTED,
+    ],
+    cases: [NEEDS_THE_CURRENT_TIME, DOES_ONE_JOB, CHECKS_A_VALUE, GIVES_A_VALUE_ITS_TYPE],
+    recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
+    recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
+    symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
+    clauses: [
+      {
+        clause: addresses.clockSources,
+        sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY },
       },
-    },
-    { clause: CAST_EXPRESSIONS, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
-  ],
-  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
-  namedBans: [{ outsideDependency: "lodash" }],
+      {
+        clause: addresses.testBodyLogic,
+        sight: {
+          kind: "symptom-by-form",
+          forms: [{ form: "branching-with-if", symptom: BRANCH_IN_A_TEST }],
+        },
+      },
+      { clause: addresses.castExpressions, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
+    ],
+    checks: [
+      { ...CLOCK_CHECK, clause: addresses.clockSources },
+      { ...TEST_BODY_CHECK, clause: addresses.testBodyLogic },
+      castCheck,
+    ],
+    namedBans: [{ outsideDependency: "lodash" }],
+  };
+  return { catalogue, castCheck };
 };
 
 const FILE_A = repoPathOf("src/a.ts");
@@ -513,13 +514,14 @@ const FILE_A = repoPathOf("src/a.ts");
 const createSettingsReading = (request: {
   readonly forfeiture: ForfeitureAssessment;
   readonly edition: Edition;
+  readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
 }): NamedSettingsReading => ({
   available: [],
   selection: {
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-        check: CAST_CHECK,
+        check: request.reportParts.castCheck,
         exceptions: "allowed",
         binding: {
           address: "claimed-type#cast-expressions",
@@ -660,9 +662,11 @@ const runHoldingNatives = (request: {
 const createNativeHoldingStages = (request: {
   readonly nativeExceptions: readonly BoundCheckException[];
   readonly edition: Edition;
+  readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
 }): RepositoryStages =>
   createStubStages({
     edition: request.edition,
+    reportParts: request.reportParts,
     engines: vi
       .fn<VersionTwoStages["engines"]>()
       .mockResolvedValue({ outcome: "ok", value: [runHoldingNatives(request)] }),
@@ -671,6 +675,7 @@ const createNativeHoldingStages = (request: {
 const createSettingsStage = (request: {
   readonly forfeiture: ForfeitureAssessment;
   readonly edition: Edition;
+  readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
 }) =>
   vi
     .fn<VersionTwoStages["settings"]>()
@@ -688,17 +693,22 @@ const BASE_READS: BaseReads = {
   renamed: vi.fn<BaseReads["renamed"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
   comparability: vi.fn<BaseReads["comparability"]>(),
+  changedFiles: vi.fn<BaseReads["changedFiles"]>(),
   landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
 };
 
 const createStubStages = ({
   edition,
+  reportParts,
   ...request
-}: Partial<RepositoryStages> & { readonly edition: Edition }): RepositoryStages => ({
+}: Partial<RepositoryStages> & {
+  readonly edition: Edition;
+  readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
+}): RepositoryStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
-    .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
-  settings: createSettingsStage({ forfeiture: "this-run", edition }),
+    .mockReturnValue({ outcome: "ok", value: reportParts.catalogue }),
+  settings: createSettingsStage({ forfeiture: "this-run", edition, reportParts }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
   records: vi
     .fn<VersionTwoStages["records"]>()
@@ -714,7 +724,9 @@ const createStubStages = ({
   engines: vi
     .fn<VersionTwoStages["engines"]>()
     .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [CAST] })] }),
-  projections: vi.fn<VersionTwoStages["projections"]>(),
+  projections: vi
+    .fn<VersionTwoStages["projections"]>()
+    .mockResolvedValue({ outcome: "ok", value: [] }),
   renamed: vi
     .fn<VersionTwoStages["renamed"]>()
     .mockReturnValue({ measured: "yes", renamed: new Map() }),
@@ -789,14 +801,15 @@ const DEBT_DOCUMENT =
 const ONE_FINDING_DEBT_DOCUMENT =
   '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n';
 
-const INLINE_DISABLE_DEBT_DOCUMENT =
-  '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1,\n      "held": 1\n    }\n  ]\n}\n';
-
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const stages = createStubStages({ edition: firstEdition.value });
+    const stages = createStubStages({ reportParts, edition: firstEdition.value });
 
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
@@ -817,6 +830,10 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("heads what it prints with the branch point of the target it is given", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -849,7 +866,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       settingsSourcesOf: createSettingsSources,
       stagesOver: vi
         .fn<StagesOver>()
-        .mockReturnValue(createStubStages({ edition: firstEdition.value })),
+        .mockReturnValue(createStubStages({ reportParts, edition: firstEdition.value })),
       recordsReader: createRecordsReader({ recordsFolder }),
       recordsEditor,
     });
@@ -860,7 +877,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nclaimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+            text: "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)\nclaimed-type#cast-expressions recorded src/a.ts\n",
           },
         ],
       ],
@@ -869,13 +886,17 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("writes the debt the run found with its count of findings and prints it recorded, exit 0", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
 
@@ -883,7 +904,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+            text: "claimed-type#cast-expressions recorded src/a.ts\n",
           },
         ],
       ],
@@ -894,7 +915,110 @@ describe("versionTwoRecordDebtCommandOf", () => {
     ]);
   });
 
-  it("repoints a record held at a path git moved, prints the repoint and the project command, and records nothing", async () => {
+  it("writes the projection after recording debt, printing each projection file it wrote after the debt", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
+      outcome: "ok",
+      value: [{ kind: "write", file: repoPathOf("hone.eslint.mjs"), text: "export default [];\n" }],
+    });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: RECORD_ARGUMENTS,
+      stages: createStubStages({ reportParts, edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [{ text: "claimed-type#cast-expressions recorded src/a.ts\nhone.eslint.mjs written\n" }],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [
+        [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
+        [{ path: "/repo/hone.eslint.mjs", text: "export default [];\n" }],
+      ],
+    });
+  });
+
+  it("writes no projection when it records nothing", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi.fn<VersionTwoStages["projections"]>();
+    const stages = createStubStages({
+      reportParts,
+      edition: firstEdition.value,
+      projections,
+      engines: vi
+        .fn<VersionTwoStages["engines"]>()
+        .mockResolvedValue({ outcome: "ok", value: [runOf({ hits: [] })] }),
+    });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: RECORD_ARGUMENTS,
+      stages,
+      held: nothingHeld(),
+    });
+
+    expect({
+      writes: ran.writes,
+      exits: ran.exits,
+      projected: projections.mock.calls.length,
+    }).toEqual({
+      writes: [[{ text: "" }]],
+      exits: [[{ code: 0 }]],
+      projected: 0,
+    });
+  });
+
+  it("keeps the debt it wrote when the projection then fails, saying the projection is not written and naming project, exit 2", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi
+      .fn<VersionTwoStages["projections"]>()
+      .mockResolvedValue({ outcome: "failed", error: CONFIG_ABSENT });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: RECORD_ARGUMENTS,
+      stages: createStubStages({ reportParts, edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type#cast-expressions recorded src/a.ts\nthe records above are written, but writing the projection failed: run npm exec --no -- hone project --repo ../repo once the failure below is fixed\nload failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+      written: [
+        [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
+      ],
+    });
+  });
+
+  it("repoints a record held at a path git moved, prints the repoint, and records nothing", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const cart = repoPathOf("src/cart.ts");
@@ -903,6 +1027,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStubStages({
+        reportParts,
         edition: firstEdition.value,
         records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
           outcome: "ok",
@@ -933,7 +1058,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "hone-records/debt/claimed-type.json records[0] repointed to src/cart.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+            text: "hone-records/debt/claimed-type.json records[0] repointed to src/cart.ts\n",
           },
         ],
       ],
@@ -950,13 +1075,22 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("refuses debt on a touched file, printing the touched line, when the repository's own setting is this-run", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const touched = createTouchedStage({ touched: FILE_A_CHANGED });
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
       touched,
-      settings: createSettingsStage({ edition: firstEdition.value, forfeiture: "this-run" }),
+      settings: createSettingsStage({
+        reportParts,
+        edition: firstEdition.value,
+        forfeiture: "this-run",
+      }),
     });
 
     const ran = await runCommandHandler({
@@ -990,13 +1124,22 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("writes debt on a touched file, printing no touched line, when the repository's own setting is elsewhere", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const touched = createTouchedStage({ touched: LEFT_TO_ANOTHER_RUN });
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
       touched,
-      settings: createSettingsStage({ edition: firstEdition.value, forfeiture: "elsewhere" }),
+      settings: createSettingsStage({
+        reportParts,
+        edition: firstEdition.value,
+        forfeiture: "elsewhere",
+      }),
     });
 
     const ran = await runCommandHandler({
@@ -1013,7 +1156,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       changes: BASE_READS.changes,
       comparability: BASE_READS.comparability,
     });
-    expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
+    expect(stages.reads).toHaveBeenNthCalledWith(1, {
       base: {
         measured: "no",
         base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
@@ -1022,7 +1165,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+          text: "claimed-type#cast-expressions recorded src/a.ts\n",
         },
       ],
     ]);
@@ -1032,13 +1175,17 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("leaves a file the person records as an authorised location, printing it left", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: [...RECORD_ARGUMENTS, "--leave", "src/a.ts"],
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
 
@@ -1052,28 +1199,55 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
-  it("writes nothing the second time, printing the held debt as already recorded", async () => {
+  it("writes and prints nothing the second time, as the run reads the counted debt the first time wrote", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({
+      reportParts,
+      edition: firstEdition.value,
+      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...NO_RECORDS,
+          records: [
+            {
+              place: HELD_DEBT.place,
+              record: {
+                kind: "debt",
+                symptom: CLAIMED_TYPE,
+                reach: WHOLE_SYMPTOM,
+                file: FILE_A,
+                holding: { held: "stated" },
+                findings: 1,
+              },
+            },
+          ],
+        },
+      }),
+    });
 
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages,
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
 
-    expect(ran.writes).toEqual([
-      [
-        {
-          text: "claimed-type#cast-expressions already-recorded src/a.ts: hone-records/debt/claimed-type.json already holds debt on this symptom and file; the check says why it does not answer\n",
-        },
-      ],
-    ]);
-    expect(ran.written).toEqual([]);
+    expect({ writes: ran.writes, written: ran.written }).toEqual({
+      writes: [[{ text: "" }]],
+      written: [],
+    });
   });
 
-  it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding held, printing it recorded", async () => {
+  it("writes the debt an inline disable needs on its check and file, counting the disable as its one finding, printing it recorded", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1081,6 +1255,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createNativeHoldingStages({
+        reportParts,
         edition: firstEdition.value,
         nativeExceptions: [INLINE_DISABLE],
       }),
@@ -1091,21 +1266,26 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+            text: "claimed-type#cast-expressions recorded src/a.ts\n",
           },
         ],
       ],
       exits: [[{ code: 0 }]],
     });
     expect(ran.written).toEqual([
-      [{ path: "/repo/hone-records/debt/claimed-type.json", text: INLINE_DISABLE_DEBT_DOCUMENT }],
+      [{ path: "/repo/hone-records/debt/claimed-type.json", text: ONE_FINDING_DEBT_DOCUMENT }],
     ]);
   });
 
   it("prints one line for a finding and an inline disable on the same check and file", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
         outcome: "ok",
@@ -1129,16 +1309,21 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: "claimed-type#cast-expressions recorded src/a.ts\nrun npm exec --no -- hone project --repo ../repo to put the recorded debt into effect\n",
+          text: "claimed-type#cast-expressions recorded src/a.ts\n",
         },
       ],
     ]);
   });
 
   it("writes nothing and names what to do instead for each exception no debt can hold", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createNativeHoldingStages({
+      reportParts,
       edition: firstEdition.value,
       nativeExceptions: [IGNORE, INLINE_RULE_CONFIG, SUPPRESSION_ENTRY, COMMAND_LINE_OPTION],
     });
@@ -1168,9 +1353,14 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("never writes debt for a config override, naming the override as unrecordable and printing no project line", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createNativeHoldingStages({
+      reportParts,
       edition: firstEdition.value,
       nativeExceptions: [CONFIG_OVERRIDE],
     });
@@ -1196,6 +1386,10 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("gives a script option the advice that matches why Hone could not judge it", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const wrapped: BoundCheckException = {
@@ -1207,6 +1401,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createNativeHoldingStages({
+        reportParts,
         edition: firstEdition.value,
         nativeExceptions: [wrapped],
       }),
@@ -1223,9 +1418,14 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("does not tell a touched file's inline disable to fix a finding that is not there", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createNativeHoldingStages({
+      reportParts,
       edition: firstEdition.value,
       nativeExceptions: [INLINE_DISABLE],
     });
@@ -1247,9 +1447,14 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
       settings: vi
         .fn<VersionTwoStages["settings"]>()
@@ -1270,6 +1475,10 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("refuses naming the project command, and writes no debt, when the projection is out of date", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1277,6 +1486,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStubStages({
+        reportParts,
         edition: firstEdition.value,
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
@@ -1306,6 +1516,10 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("lowers the count of debt its file now holds fewer findings for, with no finding to record, printing the new count and no project step", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const counted: PlacedRecord = {
@@ -1320,6 +1534,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       },
     };
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
       records: vi
         .fn<VersionTwoStages["records"]>()
@@ -1352,25 +1567,24 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
   });
 
-  it("names a check whose total across the changed files grew past landing under no-new-findings, writing nothing", async () => {
+  it("names a check whose total across the changed files grew past landing under no-new-findings, and the count it leaves on the touched file, writing nothing", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landing.outcome === "ok");
-    const counted: PlacedRecord = {
-      place: HELD_DEBT.place,
-      record: {
-        kind: "debt",
-        symptom: CLAIMED_TYPE,
-        reach: { reaches: "one-check", check: CAST_CHECK },
-        file: FILE_A,
-        holding: { held: "stated" },
-        findings: 1,
-      },
-    };
+    const counted = createCountedDebt(reportParts.castCheck);
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
-      settings: createSettingsStage({ forfeiture: "no-new-findings", edition: firstEdition.value }),
+      settings: createSettingsStage({
+        reportParts,
+        forfeiture: "no-new-findings",
+        edition: firstEdition.value,
+      }),
       records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
         outcome: "ok",
         value: {
@@ -1401,7 +1615,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n",
+            text: "claimed-type#cast-expressions left src/a.ts: counts 1, this run answers 2 with it; this change touches the file, so its findings are held to the landing count\nclaimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n",
           },
         ],
       ],
@@ -1411,13 +1625,17 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("refuses to record with no base option and no target key, naming both options and the key, and asks git nothing", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
 
@@ -1437,13 +1655,17 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("prints an arguments-invalid line and builds no stages when the arguments are not readable", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo"],
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
 
@@ -1455,12 +1677,24 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 });
 
-const STALE_LOCATION: PlacedRecord = {
+const createCountedDebt = (castCheck: Check): PlacedRecord => ({
+  place: HELD_DEBT.place,
+  record: {
+    kind: "debt",
+    symptom: CLAIMED_TYPE,
+    reach: { reaches: "one-check", check: castCheck },
+    file: FILE_A,
+    holding: { held: "stated" },
+    findings: 1,
+  },
+});
+
+const createStaleLocation = (castCheck: Check): PlacedRecord => ({
   place: { file: repoPathOf("hone-records/authorised-locations/claimed-type.json"), index: 0 },
   record: {
     kind: "authorised-location",
     symptom: CLAIMED_TYPE,
-    reach: { reaches: "one-check", check: CAST_CHECK },
+    reach: { reaches: "one-check", check: castCheck },
     file: FILE_A,
     holding: {
       held: "carried",
@@ -1470,12 +1704,15 @@ const STALE_LOCATION: PlacedRecord = {
       binding: {},
     },
   },
-};
+});
 
 describe("versionTwoPruneDebtCommandOf", () => {
-  const createHeldDebtStages = (edition: Edition) =>
+  const createHeldDebtStages = (request: {
+    readonly edition: Edition;
+    readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
+  }) =>
     createStubStages({
-      edition,
+      ...request,
       records: vi
         .fn<VersionTwoStages["records"]>()
         .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
@@ -1485,20 +1722,24 @@ describe("versionTwoPruneDebtCommandOf", () => {
           {
             ...runOf({ hits: [] }),
             coverage: { kind: "scoped", candidateFiles: [FILE_A], inapplicable: [] },
-            measured: [{ check: CAST.check, file: FILE_A }],
+            measured: [{ check: CAST.check, file: FILE_A, ruleSet: TOOL_RULE_SET }],
           },
         ],
       }),
     });
 
   it("removes the debt the run shows stale, printing each debt removed, and deletes the emptied records file", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: createHeldDebtStages(firstEdition.value),
+      stages: createHeldDebtStages({ edition: firstEdition.value, reportParts }),
       held: debtHeld({
         text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts"\n    }\n  ]\n}\n',
       }),
@@ -1511,7 +1752,80 @@ describe("versionTwoPruneDebtCommandOf", () => {
     expect(ran.written).toEqual([]);
   });
 
+  it("writes the projection after removing debt, printing each projection file it removed after the debt", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = {
+      ...createHeldDebtStages({ edition: firstEdition.value, reportParts }),
+      projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [{ kind: "remove", file: repoPathOf("packages/shop/hone.eslint.mjs") }],
+      }),
+    };
+
+    const ran = await runCommandHandler({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages,
+      held: debtHeld({
+        text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type",\n      "file": "src/a.ts"\n    }\n  ]\n}\n',
+      }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, removed: ran.removed }).toEqual({
+      writes: [
+        [
+          {
+            text: "claimed-type removed src/a.ts: stale\npackages/shop/hone.eslint.mjs removed\n",
+          },
+        ],
+      ],
+      exits: [[{ code: 0 }]],
+      removed: [
+        [{ path: "/repo/hone-records/debt/claimed-type.json" }],
+        [{ path: "/repo/packages/shop/hone.eslint.mjs" }],
+      ],
+    });
+  });
+
+  it("writes no projection when it removes nothing", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const projections = vi
+      .fn<VersionTwoStages["projections"]>()
+      .mockResolvedValue({ outcome: "ok", value: [] });
+
+    const ran = await runCommandHandler({
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages: createStubStages({ reportParts, edition: firstEdition.value, projections }),
+      held: nothingHeld(),
+    });
+
+    expect({
+      writes: ran.writes,
+      exits: ran.exits,
+      projected: projections.mock.calls.length,
+    }).toEqual({
+      writes: [[{ text: "" }]],
+      exits: [[{ code: 0 }]],
+      projected: 0,
+    });
+  });
+
   it("lowers the count of debt its file now holds fewer findings for, printing the new count", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const counted: PlacedRecord = {
@@ -1526,6 +1840,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       },
     };
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
       records: vi
         .fn<VersionTwoStages["records"]>()
@@ -1558,7 +1873,11 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
   });
 
-  it("raises a count written as 0 by the inline exception its debt holds on an untouched file, printing it raised", async () => {
+  it("raises a count written as 0 on an untouched file to what the run answers, printing it raised", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const counted: PlacedRecord = {
@@ -1573,6 +1892,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       },
     };
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
       records: vi
         .fn<VersionTwoStages["records"]>()
@@ -1582,7 +1902,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
         value: [
           {
             ...runHoldingNatives({ nativeExceptions: [INLINE_DISABLE] }),
-            measured: [{ check: INLINE_DISABLE.check, file: FILE_A }],
+            measured: [{ check: INLINE_DISABLE.check, file: FILE_A, ruleSet: TOOL_RULE_SET }],
           },
         ],
       }),
@@ -1601,7 +1921,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type raised src/a.ts: from 0 to 1 finding, counting each inline exception it holds\n",
+            text: "claimed-type raised src/a.ts: from 0 to 1 finding on a file this change does not touch\n",
           },
         ],
       ],
@@ -1612,11 +1932,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
   const runPruneWhileEngineRan = async (request: {
     readonly run: NamedEngineRun;
     readonly edition: Edition;
+    readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
   }) => {
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStubStages({
+        reportParts: request.reportParts,
         edition: request.edition,
         records: vi
           .fn<VersionTwoStages["records"]>()
@@ -1631,10 +1953,15 @@ describe("versionTwoPruneDebtCommandOf", () => {
   };
 
   it("keeps the debt, printing nothing, when the engine measuring its check was not in effect, since nothing was measured to show it stale", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const pruned = await runPruneWhileEngineRan({
+      reportParts,
       edition: firstEdition.value,
       run: {
         ...runOf({ hits: [] }),
@@ -1652,6 +1979,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("refuses, keeping the debt, when a package slice is missing, naming the project command that writes it", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const missingSlice: ChecksSliceProblem = {
@@ -1660,6 +1991,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     };
 
     const pruned = await runPruneWhileEngineRan({
+      reportParts,
       edition: firstEdition.value,
       run: { ...runOf({ hits: [] }), slices: [missingSlice] },
     });
@@ -1678,6 +2010,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes the debt on a file no longer in the tree, with no base revision, since nothing is left to measure", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1685,11 +2021,8 @@ describe("versionTwoPruneDebtCommandOf", () => {
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStubStages({
+        reportParts,
         edition: firstEdition.value,
-        settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
-          outcome: "ok",
-          value: createSettingsReading({ edition: firstEdition.value, forfeiture: "this-run" }),
-        }),
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
@@ -1736,6 +2069,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes an authorised location on a file no longer in the tree, printing it as an authorised location", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1743,14 +2080,12 @@ describe("versionTwoPruneDebtCommandOf", () => {
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStubStages({
+        reportParts,
         edition: firstEdition.value,
-        settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
           outcome: "ok",
-          value: createSettingsReading({ edition: firstEdition.value, forfeiture: "this-run" }),
+          value: { ...NO_RECORDS, records: [createStaleLocation(reportParts.castCheck)] },
         }),
-        records: vi
-          .fn<VersionTwoStages["records"]>()
-          .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [STALE_LOCATION] } }),
         tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
           outcome: "ok",
           value: {
@@ -1796,14 +2131,23 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes the debt on a file the settings exclude, saying its file is excluded, as it did before engines reported what they measured", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettingsReading({ edition: firstEdition.value, forfeiture: "this-run" });
+    const settings = createSettingsReading({
+      reportParts,
+      edition: firstEdition.value,
+      forfeiture: "this-run",
+    });
 
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
       stages: createStubStages({
+        reportParts,
         edition: firstEdition.value,
         settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
           outcome: "ok",
@@ -1849,14 +2193,22 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes the debt once the engine measured its check at its file and found nothing", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const measured: NamedEngineRun = {
       ...runOf({ hits: [] }),
-      measured: [{ check: "claimed-type#cast-expressions", file: FILE_A }],
+      measured: [{ check: "claimed-type#cast-expressions", file: FILE_A, ruleSet: TOOL_RULE_SET }],
     };
 
-    const pruned = await runPruneWhileEngineRan({ edition: firstEdition.value, run: measured });
+    const pruned = await runPruneWhileEngineRan({
+      reportParts,
+      edition: firstEdition.value,
+      run: measured,
+    });
 
     expect(pruned).toEqual({
       writes: [[{ text: "claimed-type removed src/a.ts: stale\n" }]],
@@ -1866,9 +2218,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("measures the change only when debt is held, as the check does, and prints nothing when none is shown", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const stages = createStubStages({ edition: firstEdition.value });
+    const stages = createStubStages({ reportParts, edition: firstEdition.value });
 
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
@@ -1887,6 +2243,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("heads what it prints with the branch point of the target it is given", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -1919,7 +2279,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       settingsSourcesOf: createSettingsSources,
       stagesOver: vi
         .fn<StagesOver>()
-        .mockReturnValue(createStubStages({ edition: firstEdition.value })),
+        .mockReturnValue(createStubStages({ reportParts, edition: firstEdition.value })),
       recordsReader: createRecordsReader({ recordsFolder }),
       recordsEditor,
     });
@@ -1939,9 +2299,14 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("removes each exclude entry that matches no tracked file from the settings file, printing each entry removed", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
@@ -1977,9 +2342,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("measures from the landing commit it is given under no-new-findings", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const stages = createStubStages({ edition: firstEdition.value });
+    const stages = createStubStages({ reportParts, edition: firstEdition.value });
     const landing = "1234567890abcdef1234567890abcdef12345678";
 
     const ran = await runCommandHandler({
@@ -2001,9 +2370,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("refuses no-new-findings given a branch name as its base, measuring nothing", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const stages = createStubStages({ edition: firstEdition.value });
+    const stages = createStubStages({ reportParts, edition: firstEdition.value });
 
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
@@ -2033,9 +2406,14 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("prints the load failure line and exits 2 when a stage fails", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
       records: vi
         .fn<VersionTwoStages["records"]>()
@@ -2056,13 +2434,17 @@ describe("versionTwoPruneDebtCommandOf", () => {
   });
 
   it("prints an arguments-invalid line and builds no stages when the arguments are not readable", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo"],
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
 
@@ -2123,9 +2505,13 @@ const REASONED_AGAIN_ARGUMENTS = [
 
 describe("versionTwoAuthoriseCommandOf", () => {
   it("reads the catalogue and the settings, never running the engines", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const stages = createStubStages({ edition: firstEdition.value });
+    const stages = createStubStages({ reportParts, edition: firstEdition.value });
 
     await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
@@ -2140,10 +2526,16 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("writes a team's location under the team's records folder and prints its address after the rule set", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const acme = { name: ruleSetNameOf("acme") };
-    const teamCast: Symptom = { ...CLAIMED_TYPE, ruleSet: acme, name: "team-cast" };
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const teamRuleSet = { name: acme.value };
+    const teamCast: Symptom = { ...CLAIMED_TYPE, ruleSet: teamRuleSet, name: "team-cast" };
 
     const ran = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
@@ -2155,15 +2547,20 @@ describe("versionTwoAuthoriseCommandOf", () => {
         owner: OWNER,
       }),
       stages: createStubStages({
+        reportParts,
         edition: firstEdition.value,
         settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
           outcome: "ok",
           value: {
-            ...createSettingsReading({ edition: firstEdition.value, forfeiture: "this-run" }),
+            ...createSettingsReading({
+              reportParts,
+              edition: firstEdition.value,
+              forfeiture: "this-run",
+            }),
             externalCatalogues: [
               {
-                ruleSet: acme,
-                catalogue: { ...REPORT_CATALOGUE, symptoms: [teamCast], checks: [] },
+                ruleSet: teamRuleSet,
+                catalogue: { ...reportParts.catalogue, symptoms: [teamCast], checks: [] },
               },
             ],
           },
@@ -2187,13 +2584,17 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("writes the location for the symptom and file given, and prints it authorised, exit 0", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
 
@@ -2212,13 +2613,17 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints the location already authorised, writing nothing, when the records hold it", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const first = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
     const firstWrite = first.written[0];
@@ -2227,7 +2632,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const second = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
 
@@ -2242,13 +2647,17 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("with --repoint replaces the held location's evidence and prints it repointed", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const first = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
     const firstWrite = first.written[0];
@@ -2257,7 +2666,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const repointed = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
 
@@ -2276,13 +2685,17 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("with --repoint refuses, writing nothing, when a field other than evidence differs", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const first = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ACCEPTED_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
     const firstWrite = first.written[0];
@@ -2291,7 +2704,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const refused = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REASONED_AGAIN_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
 
@@ -2305,13 +2718,17 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("with --repoint prints the location not held, writing nothing, when the records hold none", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REPOINTED_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
 
@@ -2323,13 +2740,17 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints each refusal and exits 0, writing nothing, when the form refuses the chain", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: REFUSED_ARGUMENTS,
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
 
@@ -2341,9 +2762,14 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints the load failure line and exits 2 when the catalogue cannot be read", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createStubStages({
+      reportParts,
       edition: firstEdition.value,
       catalogue: vi
         .fn<VersionTwoStages["catalogue"]>()
@@ -2364,13 +2790,17 @@ describe("versionTwoAuthoriseCommandOf", () => {
   });
 
   it("prints an arguments-invalid line and builds no stages when an option is missing a value", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const ran = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
       arguments: ["--repo"],
-      stages: createStubStages({ edition: firstEdition.value }),
+      stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });
 

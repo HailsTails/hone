@@ -4,6 +4,7 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -110,6 +111,7 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     });
 
     expect(measured).toEqual({

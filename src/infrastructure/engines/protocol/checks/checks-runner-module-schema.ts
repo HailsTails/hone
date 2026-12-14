@@ -6,6 +6,7 @@ import type {
 } from "../../../../application/ports/engine/engine-run.ts";
 import type {
   CheckHit,
+  CheckMeasurement,
   CheckNativeException,
 } from "../../../../domain/runner/check-observations.ts";
 import type {
@@ -26,6 +27,7 @@ import type {
 import {
   boundCheckExceptionSchema,
   boundCheckHitSchema,
+  boundCheckMeasurementSchema,
   checkHitSchema,
   checkMeasurementSchema,
   checkNativeExceptionSchema,
@@ -143,6 +145,7 @@ const reportWithProjection = <Shape extends z.ZodRawShape>(observations: Shape) 
 
 export const boundChecksRunReportSchema = reportWithProjection({
   hits: z.array(boundCheckHitSchema).readonly(),
+  measured: z.array(boundCheckMeasurementSchema).readonly(),
   nativeExceptions: z.array(boundCheckExceptionSchema).readonly(),
 });
 
@@ -152,7 +155,7 @@ export const namedChecksRunReportSchema = reportWithProjection({
   inapplicable: z.array(checkMeasurementSchema).readonly(),
 });
 
-type ReportObservations<Hit, Exception> = Omit<
+type ReportObservations<Hit, Exception, Measurement> = Omit<
   NamedEngineRun,
   | keyof NamedEngineProjection
   | "mechanism"
@@ -160,15 +163,21 @@ type ReportObservations<Hit, Exception> = Omit<
   | "coverage"
   | "comparedOutputs"
   | "hits"
+  | "measured"
   | "nativeExceptions"
-> & { readonly hits: readonly Hit[]; readonly nativeExceptions: readonly Exception[] };
+> & {
+  readonly hits: readonly Hit[];
+  readonly measured: readonly Measurement[];
+  readonly nativeExceptions: readonly Exception[];
+};
 
 export const decodeUnscopedChecksReport = <
   Hit extends CheckHit,
   Exception extends CheckNativeException,
+  Measurement extends CheckMeasurement,
 >(
-  wire: ReportObservations<Hit, Exception> & ChecksRunProjection,
-): ReportObservations<Hit, Exception> & NamedEngineProjection => {
+  wire: ReportObservations<Hit, Exception, Measurement> & ChecksRunProjection,
+): ReportObservations<Hit, Exception, Measurement> & NamedEngineProjection => {
   if (wire.projection !== "current") return wire;
   const { projectionFile, ...report } = wire;
   return projectionFile === undefined

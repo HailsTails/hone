@@ -2,10 +2,12 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
@@ -77,6 +79,7 @@ describe("Existing literal module-mock observations", () => {
           folders: [],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -100,19 +103,19 @@ describe("Existing literal module-mock observations", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const repository: WalkerRepository = {
-      files: [filePath.value],
-      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-    };
     const source =
       "vi.mock('module');\nvi.mock();\nconst marker = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const prepared = check.createCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository,
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -164,6 +167,7 @@ describe("Existing literal module-mock observations", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
@@ -186,6 +190,7 @@ describe("Existing literal module-mock observations", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const source = "const vi = local;\nvi.mock('module');\n";
     assert(parsed.outcome === "ok");
@@ -231,6 +236,7 @@ describe("Existing literal module-mock observations", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const source =
       "jest.mock('module');\nvitest.mock('module');\nvi['mock']('module');\nvi.doMock('module');\nvi.fn(() => 1);\nmock.mockImplementation(() => 1);\nvi.mock;\n";
@@ -289,6 +295,7 @@ describe("Global patches in edition 2", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: rowEdition.value }];
@@ -330,6 +337,7 @@ describe("Global patches in edition 2", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: secondEdition.value }];
@@ -388,6 +396,7 @@ describe("Global patches in edition 2", () => {
       readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: rowEdition.value }];
@@ -436,6 +445,7 @@ describe("the repository's declared test files", () => {
           folders: ["__tests__"],
           integrationSuffixes: ["integration"],
         },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -484,6 +494,7 @@ jest.spyOn(globalThis, 'fetch').mockImplementation(() => response);`;
       readPresence: () => "present",
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     },
     syntaxApi,
   });
@@ -538,6 +549,7 @@ it("reports a Jest module mock only for the edition 3 binding in a mixed selecti
       readPresence: () => "present",
       disk: EMPTY_DISK,
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     },
     syntaxApi,
   });

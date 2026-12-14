@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
 
@@ -43,9 +43,11 @@ describe("mapRunnerFailureToFields", () => {
   });
 
   it("gives a file failure's kind, file and detail", () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
     const failure: RunnerFailure = {
       kind: "file-unparseable",
-      file: repoPathOf("src/a.ts"),
+      file: file.value,
       detail: "unexpected token",
     };
 

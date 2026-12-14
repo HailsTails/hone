@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import type {
   AuthorisedLocation,
   AuthorisedLocationLack,
@@ -79,13 +79,15 @@ describe("sameRecordIdentity", () => {
   it("holds a team's debt different from Hone's on a symptom of the same name at one file", () => {
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
 
     const sameness = sameRecordIdentity({
       left: { ...DEBT, file: aFile.value },
       right: {
         ...DEBT,
         file: aFile.value,
-        symptom: { ...SYMPTOM, ruleSet: { name: ruleSetNameOf("acme") } },
+        symptom: { ...SYMPTOM, ruleSet: { name: acme.value } },
       },
     });
 
@@ -95,6 +97,8 @@ describe("sameRecordIdentity", () => {
   it("holds a team's deviation different from Hone's from a recipe of the same name at one file", () => {
     const aFile = createRepoPath("src/a.ts");
     assert(aFile.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
 
     const deviation: Deviation = {
       kind: "deviation",
@@ -115,7 +119,7 @@ describe("sameRecordIdentity", () => {
       left: deviation,
       right: {
         ...deviation,
-        recipe: { ...deviation.recipe, ruleSet: { name: ruleSetNameOf("acme") } },
+        recipe: { ...deviation.recipe, ruleSet: { name: acme.value } },
       },
     });
 

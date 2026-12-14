@@ -94,6 +94,7 @@ const SETTINGS_ABSENT: RunLoadFailure = {
 const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
   renamed: vi.fn<BaseReads["renamed"]>(),
+  changedFiles: vi.fn<BaseReads["changedFiles"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
   comparability: vi.fn<BaseReads["comparability"]>(),
   landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),

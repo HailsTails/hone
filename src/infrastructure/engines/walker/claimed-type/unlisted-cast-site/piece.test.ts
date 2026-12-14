@@ -5,6 +5,7 @@ import type { ModuleLoaderPort } from "../../../../../application/ports/host/mod
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
@@ -84,6 +85,7 @@ const runCastFreeRepository = (request: {
     testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     layers: [],
     generated: [],
+    readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   });
 
 const createInlineDisable = (request: {

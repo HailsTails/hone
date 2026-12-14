@@ -6,14 +6,13 @@ import type { GitPort, GitTreePort } from "../../../application/ports/git-port.t
 import type { RecordsFolderPorts } from "../../../application/ports/records/records-source-of.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createRecordsFolder } from "./records-folder.ts";
 
 const REPO = "/repo";
 
-const RECORDS_FOLDER = repoPathOf("hone-records");
+const RECORDS_FOLDER = "hone-records";
 
 const DEBT_TEXT =
   '{ "version": 2, "records": [{ "answers": "claimed-type", "file": "src/a.ts" }] }';
@@ -40,6 +39,8 @@ describe("createRecordsFolder, read", () => {
   it("reads no documents when the repository has no records folder", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
@@ -48,7 +49,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const records = folder.read();
@@ -99,6 +100,8 @@ describe("createRecordsFolder, read", () => {
   it("reads each records file under its repository path, in path order, as the JSON it holds", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const dependenciesText = '{ "version": 2, "records": [] }';
     const read = vi
       .fn<FileTextPort["read"]>()
@@ -122,7 +125,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const documents = folder.read();
@@ -149,6 +152,8 @@ describe("createRecordsFolder, read", () => {
   it("reads a team's records files inside its rule set's folder, listing its kind folders", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const list = vi
       .fn<DirectoryPort["list"]>()
       .mockReturnValueOnce({ outcome: "ok", value: [{ name: "acme", kind: "directory" }] })
@@ -168,7 +173,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const documents = folder.read();
@@ -194,6 +199,8 @@ describe("createRecordsFolder, read", () => {
   it("fails naming a file in a team's rule set folder, which holds only kind folders", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -208,7 +215,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const records = folder.read();
@@ -222,6 +229,8 @@ describe("createRecordsFolder, read", () => {
   it("fails naming a file in the records folder that is not a records file", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -232,7 +241,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const records = folder.read();
@@ -246,6 +255,8 @@ describe("createRecordsFolder, read", () => {
   it("fails naming a folder inside a kind folder, which holds only records files", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -257,7 +268,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const records = folder.read();
@@ -271,6 +282,8 @@ describe("createRecordsFolder, read", () => {
   it("fails naming an entry on disk whose name is no repository path, without throwing", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -281,7 +294,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const records = folder.read();
@@ -299,6 +312,8 @@ describe("createRecordsFolder, read", () => {
     });
     assert(roots.outcome === "ok");
     const [repo, records] = roots.value;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -314,7 +329,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const read = folder.read();
@@ -328,6 +343,8 @@ describe("createRecordsFolder, read", () => {
   it("fails naming a records file it cannot read", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -346,7 +363,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const records = folder.read();
@@ -364,6 +381,8 @@ describe("createRecordsFolder, read", () => {
   it("fails naming a records file that is not JSON", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -377,7 +396,7 @@ describe("createRecordsFolder, read", () => {
         ...UNUSED_BASE,
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const records = folder.read();
@@ -443,20 +462,24 @@ describe("createRecordsFolder, readAt", () => {
     });
   });
 
-  it("reads the records files the base revision holds, a team's included, and nothing else it holds", () => {
+  it("reads the records files the base revision holds, a team's included", () => {
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const pathsAt = vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
-      outcome: "ok",
-      value: [
-        repoPathOf("src/a.ts"),
-        repoPathOf("hone-records/debt/claimed-type.json"),
-        repoPathOf("hone-records/acme/debt/console-output.json"),
-        repoPathOf("hone-records/README.md"),
-      ],
+    const paths = everyOk({
+      entries: [
+        RECORDS_FOLDER,
+        "hone-records/debt/claimed-type.json",
+        "hone-records/acme/debt/console-output.json",
+      ] as const,
+      resolve: createRepoPath,
     });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, debtJson, acmeDebtJson] = paths.value;
+    const pathsAt = vi
+      .fn<GitTreePort["pathsAt"]>()
+      .mockReturnValue({ outcome: "ok", value: [debtJson, acmeDebtJson] });
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: DEBT_TEXT } });
@@ -469,7 +492,61 @@ describe("createRecordsFolder, readAt", () => {
         textInBase,
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder,
+    });
+
+    const documents = folder.readAt({ commit: commit.value });
+
+    expect(documents).toEqual({
+      outcome: "ok",
+      value: {
+        documents: [
+          {
+            file: "hone-records/acme/debt/console-output.json",
+            document: { version: 2, records: [{ answers: "claimed-type", file: "src/a.ts" }] },
+          },
+          {
+            file: "hone-records/debt/claimed-type.json",
+            document: { version: 2, records: [{ answers: "claimed-type", file: "src/a.ts" }] },
+          },
+        ],
+        unmapped: [],
+      },
+    });
+  });
+
+  it("reads nothing the base revision holds that is not a records file", () => {
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        RECORDS_FOLDER,
+        "src/a.ts",
+        "hone-records/debt/claimed-type.json",
+        "hone-records/README.md",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, source, debtJson, readme] = paths.value;
+    const pathsAt = vi
+      .fn<GitTreePort["pathsAt"]>()
+      .mockReturnValue({ outcome: "ok", value: [source, debtJson, readme] });
+    const textInBase = vi
+      .fn<GitPort["textInBase"]>()
+      .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: DEBT_TEXT } });
+    const folder = createRecordsFolder({
+      ...portsWith({
+        exists: vi.fn<FileTextPort["exists"]>(),
+        read: vi.fn<FileTextPort["read"]>(),
+        list: vi.fn<DirectoryPort["list"]>(),
+        pathsAt,
+        textInBase,
+      }),
+      repoRoot: repo.value,
+      recordsFolder,
     });
 
     const documents = folder.readAt({ commit: commit.value });
@@ -480,10 +557,6 @@ describe("createRecordsFolder, readAt", () => {
         value: {
           documents: [
             {
-              file: "hone-records/acme/debt/console-output.json",
-              document: { version: 2, records: [{ answers: "claimed-type", file: "src/a.ts" }] },
-            },
-            {
               file: "hone-records/debt/claimed-type.json",
               document: { version: 2, records: [{ answers: "claimed-type", file: "src/a.ts" }] },
             },
@@ -492,13 +565,6 @@ describe("createRecordsFolder, readAt", () => {
         },
       },
       asked: [
-        [
-          {
-            repoRoot: repo.value,
-            commit: commit.value,
-            file: "hone-records/acme/debt/console-output.json",
-          },
-        ],
         [
           {
             repoRoot: repo.value,
@@ -515,6 +581,8 @@ describe("createRecordsFolder, readAt", () => {
     assert(commit.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -527,7 +595,7 @@ describe("createRecordsFolder, readAt", () => {
         textInBase: vi.fn<GitPort["textInBase"]>(),
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder: recordsFolder.value,
     });
 
     const exceptions = folder.readAt({ commit: commit.value });
@@ -543,6 +611,12 @@ describe("createRecordsFolder, readAt", () => {
     assert(commit.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, "hone-records/dependency-records.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, dependencyRecords] = paths.value;
     const folder = createRecordsFolder({
       ...portsWith({
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -550,14 +624,14 @@ describe("createRecordsFolder, readAt", () => {
         list: vi.fn<DirectoryPort["list"]>(),
         pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
           outcome: "ok",
-          value: [repoPathOf("hone-records/dependency-records.json")],
+          value: [dependencyRecords],
         }),
         textInBase: vi
           .fn<GitPort["textInBase"]>()
           .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: "[" } }),
       }),
       repoRoot: repo.value,
-      recordsFolder: RECORDS_FOLDER,
+      recordsFolder,
     });
 
     const exceptions = folder.readAt({ commit: commit.value });

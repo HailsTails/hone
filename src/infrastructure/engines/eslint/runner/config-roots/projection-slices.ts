@@ -2,9 +2,11 @@ import type { ExceptionRecord } from "../../../../../domain/records/discipline-e
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { UnprojectedFolderReport } from "../../../../../domain/runner/mechanism-run.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
-import { VERSION_ONE_SETTINGS_FILE_NAME } from "../../../../../domain/settings/settings-file.ts";
+import {
+  VERSION_ONE_PROJECTION_FILE_NAME,
+  VERSION_ONE_SETTINGS_FILE_NAME,
+} from "../../../../../domain/settings/settings-file.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import { PROJECTION_PATH } from "../projection/projection-text.ts";
 import { configuredDirectoriesOf } from "./checks-config-roots.ts";
 import { directoryOf, fileNameOf } from "./checks-paths.ts";
 
@@ -75,10 +77,13 @@ export const configRootsOf = (request: RootsRequest): readonly ConfigRoot[] => [
   })),
 ];
 
-export const slicePathOf = (request: { readonly root: ConfigRoot }): RepoPath =>
+export const mapRootToSlicePath = (request: {
+  readonly root: ConfigRoot;
+  readonly projectionFile: RepoPath;
+}): RepoPath =>
   request.root.placement === "repository"
-    ? PROJECTION_PATH
-    : repoPathSchema.parse(`${request.root.directory}/${PROJECTION_PATH}`);
+    ? request.projectionFile
+    : repoPathSchema.parse(`${request.root.directory}/${request.projectionFile}`);
 
 const packageRecord = (request: {
   readonly record: ExceptionRecord;
@@ -185,7 +190,7 @@ export const orphanedSliceDirectoriesOf = (request: {
     request.roots.flatMap((root) => (root.placement === "package" ? [root.directory] : [])),
   );
   return request.trackedPaths
-    .filter((path) => fileNameOf({ path }) === PROJECTION_PATH)
+    .filter((path) => fileNameOf({ path }) === VERSION_ONE_PROJECTION_FILE_NAME)
     .map((path) => directoryOf({ path }))
     .filter((directory) => directory !== "" && !rooted.has(directory))
     .filter((directory) => insideNestedRepository({ directory, nested }) === "own")

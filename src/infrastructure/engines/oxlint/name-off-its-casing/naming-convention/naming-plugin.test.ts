@@ -3,8 +3,18 @@ import { assert, describe, expect, it } from "vitest";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { runOxlint } from "../../runner/toolchain/oxlint-port.ts";
 import { readOxlintToolchain } from "../../runner/toolchain/oxlint-toolchain.ts";
+import { reusedTypescriptEslintRules } from "../../runner/toolchain/reused-typescript-eslint-rules.ts";
+import plugin from "./naming-plugin.ts";
 
 describe("Oxlint naming convention adapter", () => {
+  it("carries typescript-eslint's reused naming rule's meta", () => {
+    const reused = reusedTypescriptEslintRules.rules["naming-convention"];
+
+    const rule = plugin.rules["naming-convention"];
+
+    expect(rule.meta).toBe(reused.meta);
+  });
+
   it("executes syntax-only naming selectors without TypeScript parser services", async () => {
     const toolchain = readOxlintToolchain({ folder: import.meta.dirname, peerFolders: [] });
     assert(toolchain.outcome === "ok");

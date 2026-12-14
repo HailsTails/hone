@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ProofRunSources } from "../../application/ports/upgrade/proof-runs.ts";
 import {
@@ -10,7 +10,7 @@ import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catal
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type { CheckReport } from "../../domain/report/check-report.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { proofRunsOf } from "./proof-runs.ts";
 
@@ -43,7 +43,7 @@ const AFTER: RunReport = {
   symptoms: [],
 };
 
-const WRITTEN = { written: [repoPathOf("hone.eslint.d.mts")] };
+const WRITTEN_FILE = "hone.eslint.d.mts";
 
 const CATALOGUE: SymptomCatalogue = {
   principles: [],
@@ -124,6 +124,9 @@ describe("proofRunsOf", () => {
   });
 
   it("hands back the version 2 run's report with no failing lines when it passes, handing the run the files the upgrade wrote", async () => {
+    const file = createRepoPath(WRITTEN_FILE);
+    assert(file.outcome === "ok");
+    const written = { written: [file.value] };
     const versionTwo = vi.fn<ProofRunSources["versionTwo"]>().mockResolvedValue({
       outcome: "ok",
       value: { report: AFTER, catalogue: CATALOGUE, content: CONTENT },
@@ -134,15 +137,18 @@ describe("proofRunsOf", () => {
       pointers: POINTERS,
     });
 
-    const checked = await runs.versionTwo(WRITTEN);
+    const checked = await runs.versionTwo(written);
 
     expect({ checked, calls: versionTwo.mock.calls }).toEqual({
       checked: { outcome: "ok", value: { report: AFTER, failing: [] } },
-      calls: [[WRITTEN]],
+      calls: [[written]],
     });
   });
 
   it("gives the failing sections' lines of a run that fails", async () => {
+    const file = createRepoPath(WRITTEN_FILE);
+    assert(file.outcome === "ok");
+    const written = { written: [file.value] };
     const failingReport: RunReport = {
       ...AFTER,
       unmeasured: [
@@ -159,7 +165,7 @@ describe("proofRunsOf", () => {
       pointers: POINTERS,
     });
 
-    const checked = await runs.versionTwo(WRITTEN);
+    const checked = await runs.versionTwo(written);
 
     expect(checked).toEqual({
       outcome: "ok",
@@ -174,6 +180,9 @@ describe("proofRunsOf", () => {
   });
 
   it("names a version 2 load failure as a failed run", async () => {
+    const file = createRepoPath(WRITTEN_FILE);
+    assert(file.outcome === "ok");
+    const written = { written: [file.value] };
     const runs = proofRunsOf({
       versionOne: vi.fn<ProofRunSources["versionOne"]>(),
       versionTwo: vi.fn<ProofRunSources["versionTwo"]>().mockResolvedValue({
@@ -183,7 +192,7 @@ describe("proofRunsOf", () => {
       pointers: POINTERS,
     });
 
-    const checked = await runs.versionTwo(WRITTEN);
+    const checked = await runs.versionTwo(written);
 
     expect(checked).toEqual({
       outcome: "failed",

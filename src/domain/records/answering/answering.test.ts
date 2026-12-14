@@ -12,15 +12,14 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
+import type { Commit } from "../../repository/commit-types.ts";
 import { createCommit } from "../../repository/commit.ts";
-import { repoPathOf } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import type { BoundCheckException, CheckMeasurement } from "../../runner/check-observations.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
+import type { BoundCheckException } from "../../runner/check-observations.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type {
   AuthorisedLocation,
@@ -47,24 +46,21 @@ const CLASS_SYNTAX_ADDRESS = "authored-class-or-this#class-syntax";
 const CLASS_SYNTAX_NONE: CheckCount = {
   check: CLASS_SYNTAX_ADDRESS,
   answered: 0,
-  inlineExceptions: 0,
 };
 
 const CLASS_SYNTAX_TWO: CheckCount = {
   check: CLASS_SYNTAX_ADDRESS,
   answered: 2,
-  inlineExceptions: 0,
 };
 
-const TWO_ANSWERED = { answered: 2, inlineExceptions: 0, checks: [CLASS_SYNTAX_TWO] };
+const TWO_ANSWERED = { answered: 2, checks: [CLASS_SYNTAX_TWO] };
 
 const ONE_HELD_ANSWERED = {
   answered: 1,
-  inlineExceptions: 1,
-  checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1, inlineExceptions: 1 }],
+  checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
 };
 
-const NONE_ANSWERED = { answered: 0, inlineExceptions: 0, checks: [CLASS_SYNTAX_NONE] };
+const NONE_ANSWERED = { answered: 0, checks: [CLASS_SYNTAX_NONE] };
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -143,35 +139,10 @@ const OUTSIDE_IMPORT: SymptomAddress = {
   name: "outside-import-past-a-boundary",
 };
 
-const NO_CLASS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("no-class-syntax"),
-};
-
-const NO_THIS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("no-this"),
-};
-
-const NO_FOR_OF = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("no-for-of"),
-};
-
-const IMPORT_BOUNDARIES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-19"),
-  clause: clauseIdOf("import-boundaries"),
-};
-
-const checkOf = (request: {
+const createCheck = (request: {
   readonly name: string;
   readonly symptom: SymptomAddress;
   readonly page: string;
-  readonly clause: Check["clause"];
 }): Check => ({
   ...request,
   engines: [{ name: "walker" }],
@@ -179,35 +150,31 @@ const checkOf = (request: {
   findingSpecifics: [],
 });
 
-const CLASS_SYNTAX = checkOf({
+const CLASS_SYNTAX = createCheck({
   name: "class-syntax",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/class-syntax.md",
-  clause: NO_CLASS,
 });
 
-const THIS_KEYWORD = checkOf({
+const THIS_KEYWORD = createCheck({
   name: "this-keyword",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/this-keyword.md",
-  clause: NO_THIS,
 });
 
 const IMPORT_OR_REQUIRE: Check = {
-  ...checkOf({
+  ...createCheck({
     name: "import-or-require",
     symptom: OUTSIDE_IMPORT,
     page: "outside-import-past-a-boundary/import-or-require.md",
-    clause: IMPORT_BOUNDARIES,
   }),
   findingSpecifics: ["outside-party"],
 };
 
-const FOR_OF = checkOf({
+const FOR_OF = createCheck({
   name: "for-of",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/for-of.md",
-  clause: NO_FOR_OF,
 });
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -231,12 +198,7 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [ADAPTER_PER_OUTSIDE_PARTY],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [OUTSIDE_IMPORT_SYMPTOM],
-  clauses: [
-    { clause: NO_CLASS, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
-    { clause: NO_THIS, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
-    { clause: NO_FOR_OF, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-    { clause: IMPORT_BOUNDARIES, sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT } },
-  ],
+  clauses: [],
   checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE],
   namedBans: [{ outsideDependency: "lodash" }],
 };
@@ -651,13 +613,9 @@ const NOTHING_ANSWERED = {
   unrecorded: [],
   debtCounts: [],
   debtFindingCounts: createFindingCounts({ findings: [] }),
-  heldExceptionCounts: createFindingCounts({ findings: [] }),
 };
 
-const OVER_COUNTED = { reason: "over-counted", inlineExceptions: 0 } satisfies Pick<
-  OverCountedDebt,
-  "reason" | "inlineExceptions"
->;
+const OVER_COUNTED = { reason: "over-counted" } satisfies Pick<OverCountedDebt, "reason">;
 
 describe("answerFindings with no records", () => {
   it("keeps every finding and lists nothing else", () => {
@@ -2095,9 +2053,6 @@ describe("answerFindings, natives held", () => {
       debtFindingCounts: createFindingCounts({
         findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
       }),
-      heldExceptionCounts: createFindingCounts({
-        findings: [{ check: "authored-class-or-this#class-syntax", file: fileA }],
-      }),
       held: [
         {
           exception: { ...disableInA, mechanism: AUDIT },
@@ -2491,11 +2446,10 @@ describe("answerFindings, natives held", () => {
   });
 });
 
-const CLASS_HERITAGE = checkOf({
+const CLASS_HERITAGE = createCheck({
   name: "class-heritage",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/class-heritage.md",
-  clause: NO_CLASS,
 });
 
 const TWO_CHECKS_ON_NO_CLASS: SymptomCatalogue = {
@@ -2702,25 +2656,12 @@ describe("answerFindings, a finding or exception that names its check", () => {
   });
 });
 
-const CLASS_IN_TYPES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("no-class-in-types"),
-};
-
-const IMPORT_IN_TYPES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-19"),
-  clause: clauseIdOf("no-import-in-types"),
-};
-
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
 const CLASS_IN_TYPES_CHECK: Check = {
   name: "class-in-types",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/class-in-types.md",
-  clause: CLASS_IN_TYPES,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
@@ -2730,7 +2671,6 @@ const IMPORT_IN_TYPES_CHECK: Check = {
   name: "import-in-types",
   symptom: OUTSIDE_IMPORT,
   page: "outside-import-past-a-boundary/import-in-types.md",
-  clause: IMPORT_IN_TYPES,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
@@ -3240,7 +3180,7 @@ it("retains touched debt and totals each check across the changed files when a f
         measured: "yes",
         placements: [debtOnClassInA],
       },
-      ruleSets: ["hone"],
+      checks: [noClassInA.check],
       coverage: { kind: "scoped", pairs: [], inapplicable: [] },
       measured: [],
       landing: [],
@@ -3285,7 +3225,7 @@ it("holds a head debt count to what it answers when an outside-party location he
   const head: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
   const landed: PlacedRecord = { ...head, record: { ...debt, findings: 3 } };
   const uuidImportInIds = createUuidImportInIds({ idsAdapter });
-  const pair = { check: uuidImportInIds.check, file: idsAdapter };
+  const pair = { check: uuidImportInIds.check, file: idsAdapter, ruleSet: TOOL_RULE_SET };
 
   const answering = answerCountedFindings({
     catalogue: CATALOGUE,
@@ -3311,7 +3251,7 @@ it("holds a head debt count to what it answers when an outside-party location he
     },
     readComparison: () => ({
       base: { measured: "yes", placements: [landed] },
-      ruleSets: [TOOL_RULE_SET],
+      checks: [pair.check],
       coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
       measured: [pair],
       ...NO_DIRECTIVES,
@@ -3485,8 +3425,7 @@ describe("answerFindings, debt counts", () => {
           place: counted.place,
           debt,
           answered: 1,
-          inlineExceptions: 0,
-          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1, inlineExceptions: 0 }],
+          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
         },
       ],
     });
@@ -3520,7 +3459,7 @@ describe("answerFindings, debt counts", () => {
       },
       readComparison: () => ({
         base: { measured: "no", base: { state: "not-given" } },
-        ruleSets: [],
+        checks: [],
         coverage: { kind: "scoped", pairs: [], inapplicable: [] },
         measured: [],
         landing: [],
@@ -3537,10 +3476,9 @@ describe("answerFindings, debt counts", () => {
       checkTotals: [],
       baselined: [],
       held: [{ exception: { ...disableInA, mechanism: AUDIT }, by: [counted] }],
-      stale: [{ ...OVER_COUNTED, ...placed, inlineExceptions: 1, recorded: 2, answered: 1 }],
+      stale: [{ ...OVER_COUNTED, ...placed, recorded: 2, answered: 1 }],
       debtCounts: [{ ...placed, ...ONE_HELD_ANSWERED }],
       debtFindingCounts: createFindingCounts({ findings: [disableInA] }),
-      heldExceptionCounts: createFindingCounts({ findings: [disableInA] }),
       debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
     });
   });
@@ -3779,8 +3717,7 @@ describe("answerFindings, debt counts", () => {
           place: counted.place,
           debt,
           answered: 1,
-          inlineExceptions: 0,
-          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1, inlineExceptions: 0 }],
+          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
         },
       ],
       stale: [{ ...OVER_COUNTED, place: counted.place, debt, answered: 1, recorded: 3 }],
@@ -3810,7 +3747,7 @@ describe("answerCountedFindings, a count just written", () => {
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const secondClass = { ...noClassInA, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: fileA };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
@@ -3832,7 +3769,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [carried, counted] },
-        ruleSets: [TOOL_RULE_SET],
+        checks: [pair.check],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -3870,7 +3807,7 @@ describe("answerCountedFindings, a count just written", () => {
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 1 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const secondClass = { ...noClassInA, anchor: { line: 12, column: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: fileA };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
@@ -3892,7 +3829,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [counted] },
-        ruleSets: [TOOL_RULE_SET],
+        checks: [pair.check],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -3929,7 +3866,7 @@ describe("answerCountedFindings, a count just written", () => {
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 1 } };
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: fileA };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
@@ -3951,7 +3888,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
-        ruleSets: [TOOL_RULE_SET],
+        checks: [pair.check],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -3967,7 +3904,65 @@ describe("answerCountedFindings, a count just written", () => {
       debtComparison: answering.debtComparison,
     }).toEqual({
       checkTotals: [],
-      baselined: [pair],
+      baselined: [{ check: pair.check, file: fileA }],
+      debtComparison: { revision: landingCommit.value, issues: [] },
+    });
+  });
+
+  it("omits the team pair from totals when a file-wide directive held at landing is removed", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const paths = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [fileA, debtFile] = paths.value;
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const ruleSet = { name: name.value };
+    const symptom = { ...AUTHORED_CLASS, ruleSet };
+    const noClassInA = { ...createNoClassInA({ fileA }), ruleSet };
+    const debt: StatedDebt = {
+      ...CLASS_SYNTAX_DEBT,
+      file: fileA,
+      symptom,
+      reach: { reaches: "one-check", check: { ...CLASS_SYNTAX, symptom } },
+      findings: 1,
+    };
+    const landed = { place: { file: debtFile, index: 0 }, record: debt };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet };
+
+    const { checkTotals, baselined, debtComparison } = answerCountedFindings({
+      catalogue: MIXED_ENGINES,
+      content: MIXED_CHECK_ENGINES,
+      records: [],
+      findings: [noClassInA, { ...noClassInA, anchor: { line: 12, column: 1 } }],
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set([fileA]),
+        landingRevision: landingCommit.value,
+      },
+      runs: [],
+      measurements: {
+        runs: [createWalkerRun({ file: fileA })],
+        tracked: [fileA],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+      },
+      readComparison: () => ({
+        base: { measured: "yes", placements: [landed] },
+        checks: [pair.check],
+        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+        measured: [pair],
+        ...NO_DIRECTIVES,
+        landing: [{ ...pair, landing: "file-wide" }],
+        changed: new Set([fileA]),
+        renamed: new Map(),
+      }),
+    });
+
+    expect({ checkTotals, baselined, debtComparison }).toEqual({
+      checkTotals: [],
+      baselined: [{ check: CLASS_SYNTAX_ADDRESS, file: fileA }],
       debtComparison: { revision: landingCommit.value, issues: [] },
     });
   });
@@ -3987,7 +3982,7 @@ describe("answerCountedFindings, a count just written", () => {
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 2 } };
     const secondClass: CheckFinding = { ...noClassInA, anchor: { line: 12, column: 1 } };
     const located = createLocatedClassInA({ fileA, authorisedFile });
-    const pair: CheckMeasurement = { check: "authored-class-or-this#class-syntax", file: fileA };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
     const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
 
     const answering = answerCountedFindings({
@@ -4010,7 +4005,7 @@ describe("answerCountedFindings, a count just written", () => {
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
-        ruleSets: [TOOL_RULE_SET],
+        checks: [pair.check],
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
@@ -4034,79 +4029,138 @@ describe("answerCountedFindings, a count just written", () => {
   });
 });
 
-const HELD_FILE = repoPathOf("src/a.ts");
-
-const HELD_DIRECTIVE = createDisableInA({ fileA: HELD_FILE });
-
-const SECOND_DIRECTIVE = { ...HELD_DIRECTIVE, line: 9 };
-
 const INCREASED_TO_TWO = {
   kind: "increased",
   check: CLASS_SYNTAX_ADDRESS,
-  files: [HELD_FILE],
+  files: [FILE_A],
   ceiling: 1,
   observed: 2,
 };
 
+const createHeldFileAnswering = (request: {
+  readonly fileA: RepoPath;
+  readonly fileB: RepoPath;
+  readonly idsAdapter: RepoPath;
+  readonly debtFile: RepoPath;
+  readonly landing: Commit;
+  readonly exceptions: readonly BoundCheckException[];
+  readonly findings: readonly CheckFinding[];
+}) => {
+  const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: request.fileA, findings: 1 };
+  const counted: PlacedRecord = { place: { file: request.debtFile, index: 0 }, record: debt };
+  const pair = {
+    check: CLASS_SYNTAX_ADDRESS,
+    file: request.fileA,
+    ruleSet: TOOL_RULE_SET,
+  } as const;
+  return answerCountedFindings({
+    catalogue: MIXED_ENGINES,
+    content: MIXED_CHECK_ENGINES,
+    records: [counted],
+    findings: request.findings,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([request.fileA]),
+      landingRevision: request.landing,
+    },
+    runs: [inlineRun({ nativeExceptions: request.exceptions })],
+    measurements: {
+      runs: [createWalkerRun({ file: request.fileA })],
+      tracked: createTracked({
+        fileA: request.fileA,
+        fileB: request.fileB,
+        idsAdapter: request.idsAdapter,
+      }),
+      nestedRepositories: [],
+      generated: [],
+      excluded: [],
+    },
+    readComparison: () => ({
+      base: { measured: "yes", placements: [counted] },
+      checks: [pair.check],
+      coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
+      measured: [pair],
+      landing: [],
+      exceptions: request.exceptions,
+      projection: "current",
+      changed: new Set([request.fileA]),
+      renamed: new Map(),
+    }),
+  });
+};
+
 describe("answerCountedFindings, debt holding an inline exception on a touched file", () => {
-  it.each([
-    { change: "a neutral edit", exceptions: [HELD_DIRECTIVE], findings: [], issues: [] },
-    {
-      change: "a second inline exception",
-      exceptions: [HELD_DIRECTIVE, SECOND_DIRECTIVE],
-      findings: [],
-      issues: [INCREASED_TO_TWO],
-    },
-    {
-      change: "a finding",
-      exceptions: [HELD_DIRECTIVE],
-      findings: [createNoClassInA({ fileA: HELD_FILE })],
-      issues: [INCREASED_TO_TWO],
-    },
-  ])("counts each inline exception as one finding, holding the file to it after $change", (row) => {
+  it("counts each inline exception as one finding, holding the file to it after a neutral edit", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
     const built = everyOk({
-      entries: [FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const [fileB, idsAdapter, debtFile] = built.value;
-    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: HELD_FILE, findings: 1 };
-    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-    const pair: CheckMeasurement = { check: CLASS_SYNTAX_ADDRESS, file: HELD_FILE };
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const exceptions = [createDisableInA({ fileA })];
 
-    const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
-      records: [counted],
-      findings: row.findings,
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([HELD_FILE]),
-        landingRevision: landingCommit.value,
-      },
-      runs: [inlineRun({ nativeExceptions: row.exceptions })],
-      measurements: {
-        runs: [createWalkerRun({ file: HELD_FILE })],
-        tracked: createTracked({ fileA: HELD_FILE, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
-      },
-      readComparison: () => ({
-        base: { measured: "yes", placements: [counted] },
-        ruleSets: [TOOL_RULE_SET],
-        coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
-        measured: [pair],
-        landing: [],
-        exceptions: row.exceptions,
-        projection: "current",
-        changed: new Set([HELD_FILE]),
-        renamed: new Map(),
-      }),
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions,
+      findings: [],
     });
 
-    expect(answering.debtComparison.issues).toEqual(row.issues);
+    expect(answering.debtComparison.issues).toEqual([]);
+  });
+
+  it("counts each inline exception as one finding, holding the file to it after a second inline exception", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const held = createDisableInA({ fileA });
+    const exceptions = [held, { ...held, line: 9 }];
+
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions,
+      findings: [],
+    });
+
+    expect(answering.debtComparison.issues).toEqual([INCREASED_TO_TWO]);
+  });
+
+  it("counts each inline exception as one finding, holding the file to it after a finding", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const exceptions = [createDisableInA({ fileA })];
+    const findings = [createNoClassInA({ fileA })];
+
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions,
+      findings,
+    });
+
+    expect(answering.debtComparison.issues).toEqual([INCREASED_TO_TWO]);
   });
 });
