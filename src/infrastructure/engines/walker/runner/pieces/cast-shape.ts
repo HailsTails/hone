@@ -1,6 +1,7 @@
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../toolchain/typescript-parse.ts";
 import { sourceSnippetAt } from "./source-snippet.ts";
 import { withoutParentheses } from "./syntax-parentheses.ts";
+import { findSatisfiesOperand } from "./syntax-satisfies.ts";
 
 export type Assertion = {
   readonly node: SyntaxNode;
@@ -52,22 +53,13 @@ export const anyBearingOf = (request: {
   );
 };
 
-const satisfiesOperand = (request: {
-  readonly node: SyntaxNode;
-  readonly syntaxApi: SyntaxApi;
-}): SyntaxNode | undefined => {
-  const { node, syntaxApi } = request;
-  if (node.kind !== syntaxApi.SyntaxKind.SatisfiesExpression) return undefined;
-  return syntaxApi.isSatisfiesExpression(node) ? node.expression : undefined;
-};
-
 const wrappedOperand = (request: {
   readonly node: SyntaxNode;
   readonly syntaxApi: SyntaxApi;
 }): SyntaxNode | undefined => {
   const { node, syntaxApi } = request;
   if (syntaxApi.isNonNullExpression(node)) return node.expression;
-  return satisfiesOperand({ node, syntaxApi });
+  return findSatisfiesOperand({ node, syntaxApi });
 };
 
 const unwrappedExpression = (request: {

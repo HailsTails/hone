@@ -197,6 +197,14 @@
       "check": "computed-value-in-a-test#test-body"
     },
     {
+      "name": "expected property value built from a template",
+      "fileName": "template.test.ts",
+      "source": "declare const row: { readonly label: string };\nconst count = 1;\nassert.propertyVal(row, \"label\", `row ${count}`);\n",
+      "expectedLines": [3],
+      "edition": "4",
+      "check": "computed-value-in-a-test#test-body"
+    },
+    {
       "name": "unit called inside expect",
       "fileName": "one-line.test.ts",
       "source": "declare const unit: (input: { readonly id: string }) => { readonly id: string };\nexpect(unit({ id: \"a\" })).toEqual({ id: \"a\" });\n",
@@ -338,6 +346,14 @@
       "name": "expected text written out",
       "fileName": "template.test.ts",
       "source": "declare const line: string;\nconst count = 1;\nexpect(line).toBe(\"row 1\");\nexpect(`row ${count}`).toBe(\"row 1\");\n",
+      "expectedLines": [],
+      "edition": "3",
+      "check": "computed-value-in-a-test#test-body"
+    },
+    {
+      "name": "expected property value from a template before the fourth edition",
+      "fileName": "template.test.ts",
+      "source": "declare const row: { readonly label: string };\nconst count = 1;\nassert.propertyVal(row, \"label\", `row ${count}`);\nassert.propertyVal(row, `la${\"bel\"}`, \"row 1\");\n",
       "expectedLines": [],
       "edition": "3",
       "check": "computed-value-in-a-test#test-body"
