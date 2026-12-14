@@ -1,4 +1,9 @@
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import type { Result } from "../../../../../domain/result.ts";
+import {
+  createToolFailure,
+  type RunnerFailure,
+} from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultExecutionPort } from "../../../../node/process/execution-port.ts";
 
 const executable = process.execPath;
@@ -45,19 +50,25 @@ export const measureWindowsOxlintPrefix = (cli: string, prefix: readonly string[
     0,
   );
 
+const POSIX_ARGUMENT_OVERHEAD = 9;
+
+export const measurePosixOxlintArgument = (argument: string): number =>
+  Buffer.byteLength(argument) + POSIX_ARGUMENT_OVERHEAD;
+
 export const runOxlintCommand = (request: {
   readonly cli: string;
   readonly folder: AbsolutePath;
   readonly arguments: readonly string[];
-}): string => {
+}): Result<string, RunnerFailure> => {
   const executed = execution.run({
     arguments: [request.cli, ...request.arguments],
     cwd: request.folder,
   });
-  if (executed.outcome === "failed") throw new Error(executed.error.detail);
+  if (executed.outcome === "failed") return createToolFailure({ detail: executed.error.detail });
   const { status, stdout, stderr } = executed.value;
-  if (status !== 0 && (status !== 1 || stdout.trim() === "")) {
-    throw new Error(stderr.trim() || stdout.trim() || `Oxlint exited with status ${status}`);
-  }
-  return stdout;
+  return status !== 0 && (status !== 1 || stdout.trim() === "")
+    ? createToolFailure({
+        detail: stderr.trim() || stdout.trim() || `Oxlint exited with status ${status}`,
+      })
+    : { outcome: "ok", value: stdout };
 };
