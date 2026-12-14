@@ -1935,17 +1935,16 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
     const [kept, packageSlice, packageDeclaration, webFolder] = built.value;
-    const paths = {
-      checksProjection,
-      checksDeclaration,
-      kept,
-      packageSlice,
-      packageDeclaration,
-      webFolder,
-    };
+    const slicePaths = { kept, packageSlice, packageDeclaration, webFolder };
+    const paths = { checksProjection, checksDeclaration, ...slicePaths };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
+    const request = {
+      ...createClassCheckRequest(paths),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      declaredConfigRoots: [paths.webFolder],
+    };
 
     const outcome = await createProjectionRunner({
       projectionFiles: projectionFiles.value,
@@ -1957,11 +1956,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       }),
       ruleState: CONFIGURED_ON,
       governance,
-    }).run({
-      ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      declaredConfigRoots: [paths.webFolder],
-    });
+    }).run(request);
 
     expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
       outcome: {
