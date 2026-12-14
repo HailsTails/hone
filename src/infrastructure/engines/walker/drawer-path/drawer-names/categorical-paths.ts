@@ -1,5 +1,8 @@
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
+import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
@@ -22,7 +25,9 @@ const FORBIDDEN_FILENAMES: readonly string[] = [
   "shared.ts",
 ];
 
-const FORBIDDEN_FOLDERS: readonly string[] = [
+const TEST_DRAWERS_EDITION: WrittenEdition = "2";
+
+const FIRST_EDITION_FOLDERS: readonly string[] = [
   "utils",
   "helpers",
   "common",
@@ -36,6 +41,34 @@ const FORBIDDEN_FOLDERS: readonly string[] = [
   "__tests__",
 ];
 
+const TEST_DRAWER_FOLDERS: readonly string[] = [...FIRST_EDITION_FOLDERS, "testing", "fixtures"];
+
+const mapBindingToFolders = (request: { readonly binding: CheckBinding }): readonly string[] =>
+  mapEditionToReach({ edition: request.binding.edition, introducedIn: TEST_DRAWERS_EDITION }) ===
+  "reached"
+    ? TEST_DRAWER_FOLDERS
+    : FIRST_EDITION_FOLDERS;
+
+const mapBindingToHits = (request: {
+  readonly binding: CheckBinding;
+  readonly segments: readonly string[];
+}): readonly PieceHit[] => {
+  const fileName = request.segments.at(-1) ?? "";
+  const folders = mapBindingToFolders({ binding: request.binding });
+  const folder = request.segments.find((segment) => folders.includes(segment));
+  const snippets = [
+    ...(FORBIDDEN_FILENAMES.includes(fileName)
+      ? [`forbidden categorical filename: ${fileName}`]
+      : []),
+    ...(folder === undefined ? [] : [`forbidden categorical folder: ${folder}`]),
+  ];
+  return snippets.map((snippet) => ({
+    check: request.binding.address,
+    anchor: { line: 1, column: 0 },
+    snippet,
+  }));
+};
+
 export const check: WalkerPiece = {
   createCheck: ({ bindings }) => ({
     outcome: "ok",
@@ -45,21 +78,7 @@ export const check: WalkerPiece = {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
         const segments = file.split("/");
-        const fileName = segments.at(-1) ?? "";
-        const folder = segments.find((segment) => FORBIDDEN_FOLDERS.includes(segment));
-        const snippets = [
-          ...(FORBIDDEN_FILENAMES.includes(fileName)
-            ? [`forbidden categorical filename: ${fileName}`]
-            : []),
-          ...(folder === undefined ? [] : [`forbidden categorical folder: ${folder}`]),
-        ];
-        const hits = snippets.flatMap((snippet) =>
-          bindings.map((binding) => ({
-            check: binding.address,
-            anchor: { line: 1, column: 0 },
-            snippet,
-          })),
-        );
+        const hits = bindings.flatMap((binding) => mapBindingToHits({ binding, segments }));
         return { outcome: "ok", value: { kind: "complete", hits } };
       },
       readHits: () => ({ outcome: "ok", value: [] }),
