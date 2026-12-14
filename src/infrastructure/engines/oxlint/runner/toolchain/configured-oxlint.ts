@@ -96,6 +96,38 @@ export const readEffectiveChecks = (request: {
   }),
 });
 
+export type OxlintOverride = {
+  readonly files: readonly string[];
+  readonly rules: readonly string[];
+};
+
+type ProjectionState =
+  | { readonly state: "not-included"; readonly overriding: OxlintOverride | undefined }
+  | { readonly state: "with-off-switches" }
+  | { readonly state: "included" };
+
+type SelectedOverride = {
+  readonly files: readonly string[];
+  readonly rules: Readonly<Record<string, ReadonlyJsonValue>>;
+};
+
+const findOverridingAfterProjection = (request: {
+  readonly configured: readonly SelectedOverride[];
+  readonly required: readonly SelectedOverride[];
+}): OxlintOverride | undefined => {
+  const required = request.required.map((override) => JSON.stringify(override));
+  const configured = request.configured.map((override) => JSON.stringify(override));
+  const start = configured.lastIndexOf(required[0] ?? "");
+  if (start === -1) return undefined;
+  const offset = configured
+    .slice(start)
+    .findIndex((override, index) => override !== required[index]);
+  const overriding = offset === -1 ? undefined : request.configured[start + offset];
+  return overriding === undefined
+    ? undefined
+    : { files: overriding.files, rules: Object.keys(overriding.rules) };
+};
+
 const readProjectionState = (request: {
   readonly cli: string;
   readonly folder: AbsolutePath;
@@ -103,7 +135,7 @@ const readProjectionState = (request: {
   readonly projection: string;
   readonly rules: readonly string[];
   readonly namespaces: ReadonlySet<string>;
-}): Result<"not-included" | "with-off-switches" | "included", RunnerFailure> => {
+}): Result<ProjectionState, RunnerFailure> => {
   const projected = printConfiguration({ ...request, config: request.projection });
   if (projected.outcome === "failed") return projected;
   const active = printConfiguration(request);
@@ -119,17 +151,25 @@ const readProjectionState = (request: {
     ids,
     namespaces: request.namespaces,
   });
+  if (JSON.stringify(configured.plugins) !== JSON.stringify(required.plugins))
+    return { outcome: "ok", value: { state: "not-included", overriding: undefined } };
   const preservesOverrides =
     JSON.stringify(configured.overrides.slice(-required.overrides.length)) ===
     JSON.stringify(required.overrides);
-  if (
-    !preservesOverrides ||
-    JSON.stringify(configured.plugins) !== JSON.stringify(required.plugins)
-  )
-    return { outcome: "ok", value: "not-included" };
+  if (!preservesOverrides)
+    return {
+      outcome: "ok",
+      value: {
+        state: "not-included",
+        overriding: findOverridingAfterProjection({
+          configured: configured.overrides,
+          required: required.overrides,
+        }),
+      },
+    };
   return {
     outcome: "ok",
-    value: required.overrides.length > 1 ? "with-off-switches" : "included",
+    value: { state: required.overrides.length > 1 ? "with-off-switches" : "included" },
   };
 };
 
@@ -399,7 +439,7 @@ export const readOxlintIgnorePattern = (request: {
 };
 
 export type ConfiguredOxlintResult =
-  | { readonly state: "not-included" }
+  | Extract<ProjectionState, { readonly state: "not-included" }>
   | ({ readonly state: "included" } & BatchObservation);
 
 export const runConfiguredOxlint = (
@@ -417,10 +457,10 @@ export const runConfiguredOxlint = (
     const batch = { ...request, rules };
     const projection = readProjectionState({ ...batch, namespaces });
     if (projection.outcome === "failed") return projection;
-    const state = projection.value;
-    if (state === "not-included") return { outcome: "ok", value: { state } };
+    if (projection.value.state === "not-included")
+      return { outcome: "ok", value: projection.value };
     const observed =
-      state === "included"
+      projection.value.state === "included"
         ? runBatches({ ...batch, measurement: { kind: "adopted" } })
         : withTemporaryDirectory({
             outside: request.repoRoot,

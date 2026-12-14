@@ -180,6 +180,7 @@ describe("namedCheckChoicesOf", () => {
       clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: LISTED_TEST_BODY,
       checkSettings: [first, second],
+      forfeitureOverrides: [],
     });
 
     expect(choices).toEqual({
@@ -223,6 +224,7 @@ describe("namedCheckChoicesOf", () => {
         },
       ],
       checkSettings: [],
+      forfeitureOverrides: [],
     });
 
     expect(choices).toMatchObject({
@@ -248,6 +250,7 @@ describe("namedCheckChoicesOf", () => {
       clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: [listed],
       checkSettings: [],
+      forfeitureOverrides: [],
     });
 
     expect(choices).toEqual({
@@ -281,6 +284,7 @@ describe("namedCheckChoicesOf", () => {
       clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: LISTED_TEST_BODY,
       checkSettings: [settings],
+      forfeitureOverrides: [],
     });
 
     expect(choices).toMatchObject({
@@ -306,6 +310,7 @@ describe("namedCheckChoicesOf", () => {
       clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
+      forfeitureOverrides: [],
     });
 
     expect(choices).toMatchObject({
@@ -357,6 +362,7 @@ describe("namedCheckChoicesOf", () => {
       }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
+      forfeitureOverrides: [],
     });
 
     expect(choices).toMatchObject({
@@ -380,6 +386,7 @@ describe("namedCheckChoicesOf", () => {
       clauseChecks: createClauseChecks({ catalogues: [{ checks: grownChecks }] }),
       checks: [...LISTED_TEST_BODY, LISTED_LOOPS],
       checkSettings: [],
+      forfeitureOverrides: [],
     });
 
     expect(choices).toEqual({
@@ -417,6 +424,7 @@ describe("namedCheckChoicesOf", () => {
         },
       ],
       checkSettings: [],
+      forfeitureOverrides: [],
       refusal: { kind: "unknown-check", address: "loop-keyword#nowhere" },
     },
     {
@@ -425,6 +433,7 @@ describe("namedCheckChoicesOf", () => {
         { address: { ruleSet: "hone", check: "rebinding#layering" }, state: { state: "not-run" } },
       ],
       checkSettings: [],
+      forfeitureOverrides: [],
       refusal: { kind: "review-only-listed", address: "rebinding#layering" },
     },
     {
@@ -436,6 +445,7 @@ describe("namedCheckChoicesOf", () => {
         },
       ],
       checkSettings: [],
+      forfeitureOverrides: [],
       refusal: {
         kind: "engine-not-allowed",
         address: "loop-keyword#test-body",
@@ -450,6 +460,7 @@ describe("namedCheckChoicesOf", () => {
         { address: { ruleSet: "hone", check: "loop-keyword#loops" }, state: { state: "not-run" } },
       ],
       checkSettings: [],
+      forfeitureOverrides: [],
       refusal: {
         kind: "duplicate-check",
         key: "checks",
@@ -515,12 +526,111 @@ describe("namedCheckChoicesOf", () => {
       clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks,
       checkSettings,
+      forfeitureOverrides: [],
     });
 
     expect(choices).toEqual({
       outcome: "failed",
       error: refusal,
     });
+  });
+
+  it("carries a forfeiture override onto the running check it names", () => {
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const [first, second] = LISTED_TEST_BODY;
+
+    const choices = namedCheckChoicesOf({
+      catalogues: fixtures.catalogues,
+      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
+      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
+      checks: LISTED_TEST_BODY,
+      checkSettings: [],
+      forfeitureOverrides: [{ address: second.address, forfeiture: "no-new-findings" }],
+    });
+
+    expect(choices).toMatchObject({
+      outcome: "ok",
+      value: {
+        checks: [
+          { address: first.address, choice: { state: "run" } },
+          { address: second.address, choice: { state: "run", forfeiture: "no-new-findings" } },
+        ],
+      },
+    });
+  });
+
+  it.each([
+    {
+      name: "an override on a check that is not adopted",
+      checks: [LISTED_LOOPS],
+      forfeitureOverrides: [
+        {
+          address: { ruleSet: "hone", check: "loop-keyword#loops" },
+          forfeiture: "no-new-findings",
+        },
+      ],
+      refusal: {
+        kind: "forfeiture-override-refused",
+        address: "loop-keyword#loops",
+        listing: "not-adopted",
+      },
+    },
+    {
+      name: "an override on a check that is not listed",
+      checks: LISTED_TEST_BODY,
+      forfeitureOverrides: [
+        { address: { ruleSet: "hone", check: "loop-keyword#loops" }, forfeiture: "this-run" },
+      ],
+      refusal: {
+        kind: "forfeiture-override-refused",
+        address: "loop-keyword#loops",
+        listing: "unlisted",
+      },
+    },
+    {
+      name: "an override on an unknown check",
+      checks: LISTED_TEST_BODY,
+      forfeitureOverrides: [
+        { address: { ruleSet: "hone", check: "loop-keyword#nowhere" }, forfeiture: "this-run" },
+      ],
+      refusal: { kind: "unknown-check", address: "loop-keyword#nowhere" },
+    },
+    {
+      name: "one check named under two modes",
+      checks: LISTED_TEST_BODY,
+      forfeitureOverrides: [
+        { address: { ruleSet: "hone", check: "rebinding#test-body" }, forfeiture: "this-run" },
+        {
+          address: { ruleSet: "hone", check: "rebinding#test-body" },
+          forfeiture: "no-new-findings",
+        },
+      ],
+      refusal: {
+        kind: "duplicate-check",
+        key: "forfeitureOverrides",
+        address: "rebinding#test-body",
+        prefixedAddress: "hone/rebinding#test-body",
+      },
+    },
+  ] as const)("refuses $name", ({ checks, forfeitureOverrides, refusal }) => {
+    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBodyLogic, layering] = addresses.value;
+    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+
+    const choices = namedCheckChoicesOf({
+      catalogues: fixtures.catalogues,
+      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
+      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
+      checks,
+      checkSettings: [],
+      forfeitureOverrides,
+    });
+
+    expect(choices).toEqual({ outcome: "failed", error: refusal });
   });
 
   it("refuses a check in a rule set with no catalogue yet", () => {
@@ -544,6 +654,7 @@ describe("namedCheckChoicesOf", () => {
       clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks,
       checkSettings: [],
+      forfeitureOverrides: [],
     });
 
     expect(choices).toEqual({

@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { absoluteWithin } from "../../../domain/repository/absolute-within.ts";
+import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
@@ -278,11 +278,11 @@ describe("removalEffectsOf", () => {
     const [root, carveOutFile, authorisedFile, projection, settings] = built.value;
     const windowsRoot = createAbsoluteRoot("C:\\repo\\discipline-exceptions");
     assert(windowsRoot.outcome === "ok");
-    const windowsFolder = absoluteWithin({
+    const windowsFolder = createAbsolutePath({
       root: windowsRoot.value,
       file: repoPathOf("file-carve-outs"),
     });
-    const windowsFile = absoluteWithin({
+    const windowsFile = createAbsolutePath({
       root: windowsRoot.value,
       file: repoPathOf("file-carve-outs/cd-15.json"),
     });
