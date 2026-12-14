@@ -319,3 +319,129 @@ describe("CD-7 existing categorical path checks", () => {
     expect(readText).not.toHaveBeenCalled();
   });
 });
+
+describe("drawer-names edition 2", () => {
+  it("flags a testing folder from edition 2", () => {
+    const edition = createEdition("2");
+    assert(edition.outcome === "ok");
+    const file = createRepoPath("src/testing/build-order.ts");
+    assert(file.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [{ ...CLAUSE, edition: edition.value }],
+      repository: {
+        files: [file.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>();
+
+    const fileCheck = prepared.value.createFileCheck({ file: file.value, readText });
+
+    expect(fileCheck).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "complete",
+        hits: [
+          {
+            check: ADDRESS,
+            anchor: { line: 1, column: 0 },
+            snippet: "forbidden categorical folder: testing",
+          },
+        ],
+      },
+    });
+  });
+
+  it("flags a fixtures folder from edition 2", () => {
+    const edition = createEdition("2");
+    assert(edition.outcome === "ok");
+    const file = createRepoPath("packages/app/fixtures/orders.ts");
+    assert(file.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [{ ...CLAUSE, edition: edition.value }],
+      repository: {
+        files: [file.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>();
+
+    const fileCheck = prepared.value.createFileCheck({ file: file.value, readText });
+
+    expect(fileCheck).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "complete",
+        hits: [
+          {
+            check: ADDRESS,
+            anchor: { line: 1, column: 0 },
+            snippet: "forbidden categorical folder: fixtures",
+          },
+        ],
+      },
+    });
+  });
+
+  it("passes a testing folder in edition 1", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const file = createRepoPath("src/testing/build-order.ts");
+    assert(file.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [{ ...CLAUSE, edition: edition.value }],
+      repository: {
+        files: [file.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>();
+
+    const fileCheck = prepared.value.createFileCheck({ file: file.value, readText });
+
+    expect(fileCheck).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
+  });
+
+  it("passes a fixtures folder in edition 1", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const file = createRepoPath("packages/app/fixtures/orders.ts");
+    assert(file.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [{ ...CLAUSE, edition: edition.value }],
+      repository: {
+        files: [file.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: loadedParsePort.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn<WalkerFile["readText"]>();
+
+    const fileCheck = prepared.value.createFileCheck({ file: file.value, readText });
+
+    expect(fileCheck).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
+  });
+});
