@@ -3,10 +3,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { SelectedRule } from "./package-script-scanner.ts";
@@ -16,16 +14,6 @@ import {
   suppressionEntriesOf,
 } from "./suppressions-scanner.ts";
 
-const classSyntax = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("class-syntax"),
-};
-const noTmpFiles = {
-  ruleSet: { name: ruleSetNameOf("probe") },
-  discipline: disciplineIdOf("PD-1"),
-  clause: clauseIdOf("no-tmp-files"),
-};
 const DEFAULT_LOCATION = "eslint-suppressions.json";
 const SCRIPT_LOCATION = "ci/lint-suppressions.json";
 const REPO_ROOT = "/repo";
@@ -35,14 +23,26 @@ const windowsPath = createPathPort({ flavour: "windows", workingDirectory: () =>
 const NESTED_LOCATION = "packages/a/eslint-suppressions.json";
 const PACKAGE_DIRECTORY = "packages/a";
 
-const classRule: SelectedRule = { ruleId: "hone/no-class-authoring", clause: classSyntax };
-const tmpRule: SelectedRule = { ruleId: "probe-lint/no-tmp-files", clause: noTmpFiles };
+const createClassrule = (request: { readonly classSyntax: ClauseAddress }): SelectedRule => ({
+  ruleId: "hone/no-class-authoring",
+  clause: request.classSyntax,
+});
+const createTmprule = (request: { readonly probeNoTmpFiles: ClauseAddress }): SelectedRule => ({
+  ruleId: "probe-lint/no-tmp-files",
+  clause: request.probeNoTmpFiles,
+});
 
 const suppressionsText =
   '{"src/a.ts":{"hone/no-class-authoring":{"count":2},"no-console":{"count":1}},"src/b.ts":{"probe-lint/no-tmp-files":{"count":1},"hone/no-class-authoring":{"count":1}},"src/c.ts":{"no-console":{"count":4}}}';
 
 describe("suppressionEntriesOf", () => {
   it("reports one suppression-entry per file and selected rule id present, at the suppressions file's location", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const probeNoTmpFiles = createClauseAddress("probe/PD-1#no-tmp-files");
+    assert(probeNoTmpFiles.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
+    const tmprule = createTmprule({ probeNoTmpFiles: probeNoTmpFiles.value });
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
 
@@ -50,7 +50,7 @@ describe("suppressionEntriesOf", () => {
       location: defaultLocation.value,
       keysRelativeTo: "repo-root",
       text: suppressionsText,
-      selectedRules: [classRule, tmpRule],
+      selectedRules: [classrule, tmprule],
     });
 
     expect(suppressionEntries).toEqual({
@@ -58,19 +58,19 @@ describe("suppressionEntriesOf", () => {
       value: [
         {
           kind: "suppression-entry",
-          clause: classSyntax,
+          clause: classSyntax.value,
           file: "src/a.ts",
           location: "eslint-suppressions.json",
         },
         {
           kind: "suppression-entry",
-          clause: noTmpFiles,
+          clause: probeNoTmpFiles.value,
           file: "src/b.ts",
           location: "eslint-suppressions.json",
         },
         {
           kind: "suppression-entry",
-          clause: classSyntax,
+          clause: classSyntax.value,
           file: "src/b.ts",
           location: "eslint-suppressions.json",
         },
@@ -79,6 +79,9 @@ describe("suppressionEntriesOf", () => {
   });
 
   it("reports nothing for entries naming only rules that are not selected", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
 
@@ -86,13 +89,16 @@ describe("suppressionEntriesOf", () => {
       location: defaultLocation.value,
       keysRelativeTo: "repo-root",
       text: '{"src/c.ts":{"no-console":{"count":4}}}',
-      selectedRules: [classRule],
+      selectedRules: [classrule],
     });
 
     expect(suppressionEntries).toEqual({ outcome: "ok", value: [] });
   });
 
   it("reports a dormant entry for a selected rule, whose file holds no finding", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const scriptLocation = createRepoPath(SCRIPT_LOCATION);
     assert(scriptLocation.outcome === "ok");
 
@@ -100,7 +106,7 @@ describe("suppressionEntriesOf", () => {
       location: scriptLocation.value,
       keysRelativeTo: "repo-root",
       text: '{"src/clean.ts":{"hone/no-class-authoring":{"count":1}}}',
-      selectedRules: [classRule],
+      selectedRules: [classrule],
     });
 
     expect(suppressionEntries).toEqual({
@@ -108,7 +114,7 @@ describe("suppressionEntriesOf", () => {
       value: [
         {
           kind: "suppression-entry",
-          clause: classSyntax,
+          clause: classSyntax.value,
           file: "src/clean.ts",
           location: "ci/lint-suppressions.json",
         },
@@ -117,6 +123,9 @@ describe("suppressionEntriesOf", () => {
   });
 
   it("does not match a rule id that only extends a selected one", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
 
@@ -124,13 +133,16 @@ describe("suppressionEntriesOf", () => {
       location: defaultLocation.value,
       keysRelativeTo: "repo-root",
       text: '{"src/a.ts":{"hone/no-class-authoring-x":{"count":1}}}',
-      selectedRules: [classRule],
+      selectedRules: [classrule],
     });
 
     expect(suppressionEntries).toEqual({ outcome: "ok", value: [] });
   });
 
   it("reports malformed JSON as tool-failed", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
 
@@ -138,7 +150,7 @@ describe("suppressionEntriesOf", () => {
       location: defaultLocation.value,
       keysRelativeTo: "repo-root",
       text: `{ "src/a.ts": `,
-      selectedRules: [classRule],
+      selectedRules: [classrule],
     });
 
     expect(suppressionEntries).toMatchObject({ outcome: "failed", error: { kind: "tool-failed" } });
@@ -147,6 +159,9 @@ describe("suppressionEntriesOf", () => {
 
 describe("suppressionEntriesOf with keys relative to a directory", () => {
   it("reads a nested eslint-suppressions.json's keys relative to its own directory, giving repo-relative files", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const paths = everyOk({
       entries: [NESTED_LOCATION, PACKAGE_DIRECTORY] as const,
       resolve: createRepoPath,
@@ -158,7 +173,7 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
       location: nestedLocation,
       keysRelativeTo: packageDirectory,
       text: '{"src/x.ts":{"hone/no-class-authoring":{"count":1}}}',
-      selectedRules: [classRule],
+      selectedRules: [classrule],
     });
 
     expect(suppressionEntries).toEqual({
@@ -166,7 +181,7 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
       value: [
         {
           kind: "suppression-entry",
-          clause: classSyntax,
+          clause: classSyntax.value,
           file: "packages/a/src/x.ts",
           location: "packages/a/eslint-suppressions.json",
         },
@@ -175,6 +190,9 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
   });
 
   it("reads a script-named file's keys relative to the declaring package.json's directory, not the file's own", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const paths = everyOk({
       entries: [SCRIPT_LOCATION, PACKAGE_DIRECTORY] as const,
       resolve: createRepoPath,
@@ -186,7 +204,7 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
       location: scriptLocation,
       keysRelativeTo: packageDirectory,
       text: '{"src/x.ts":{"hone/no-class-authoring":{"count":1}}}',
-      selectedRules: [classRule],
+      selectedRules: [classrule],
     });
 
     expect(suppressionEntries).toEqual({
@@ -194,7 +212,7 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
       value: [
         {
           kind: "suppression-entry",
-          clause: classSyntax,
+          clause: classSyntax.value,
           file: "packages/a/src/x.ts",
           location: "ci/lint-suppressions.json",
         },
@@ -205,6 +223,9 @@ describe("suppressionEntriesOf with keys relative to a directory", () => {
 
 describe("scriptSuppressionEntries", () => {
   it("reads a script-named file declared in a nested package.json with keys relative to that package's directory", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({
@@ -228,7 +249,7 @@ describe("scriptSuppressionEntries", () => {
       repoRoot: repoRoot.value,
       location: scriptLocation,
       keysRelativeTo: packageDirectory,
-      selectedRules: [classRule],
+      selectedRules: [classrule],
     });
 
     expect(scriptSuppressionEntriesOutcome).toEqual({
@@ -236,7 +257,7 @@ describe("scriptSuppressionEntries", () => {
       value: [
         {
           kind: "suppression-entry",
-          clause: classSyntax,
+          clause: classSyntax.value,
           file: "packages/a/src/x.ts",
           location: "ci/lint-suppressions.json",
         },
@@ -245,6 +266,9 @@ describe("scriptSuppressionEntries", () => {
   });
 
   it("reads the script-named suppressions file under the repo root and reports its entries", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const scriptLocation = createRepoPath(SCRIPT_LOCATION);
@@ -265,7 +289,7 @@ describe("scriptSuppressionEntries", () => {
       repoRoot: repoRoot.value,
       location: scriptLocation.value,
       keysRelativeTo: "repo-root",
-      selectedRules: [classRule],
+      selectedRules: [classrule],
     });
 
     expect(entries).toEqual({
@@ -273,7 +297,7 @@ describe("scriptSuppressionEntries", () => {
       value: [
         {
           kind: "suppression-entry",
-          clause: classSyntax,
+          clause: classSyntax.value,
           file: "src/a.ts",
           location: "ci/lint-suppressions.json",
         },
@@ -283,6 +307,9 @@ describe("scriptSuppressionEntries", () => {
   });
 
   it("reports a script-named suppressions file that is absent as file-unreadable at its location", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const scriptLocation = createRepoPath(SCRIPT_LOCATION);
@@ -302,7 +329,7 @@ describe("scriptSuppressionEntries", () => {
       repoRoot: repoRoot.value,
       location: scriptLocation.value,
       keysRelativeTo: "repo-root",
-      selectedRules: [classRule],
+      selectedRules: [classrule],
     });
 
     expect(entries).toEqual({
@@ -314,6 +341,9 @@ describe("scriptSuppressionEntries", () => {
 
 describe("scriptSuppressionEntries on Windows", () => {
   it("reads the script-named suppressions file at its Windows form under the repo root", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const windowsRepoRoot = createAbsoluteRoot(WINDOWS_REPO_ROOT);
     assert(windowsRepoRoot.outcome === "ok");
     const scriptLocation = createRepoPath(SCRIPT_LOCATION);
@@ -331,7 +361,7 @@ describe("scriptSuppressionEntries on Windows", () => {
       repoRoot: windowsRepoRoot.value,
       location: scriptLocation.value,
       keysRelativeTo: "repo-root",
-      selectedRules: [classRule],
+      selectedRules: [classrule],
     });
 
     expect(read.mock.calls).toEqual([[{ path: "C:\\repo\\ci\\lint-suppressions.json" }]]);
@@ -340,6 +370,9 @@ describe("scriptSuppressionEntries on Windows", () => {
 
 describe("suppressionEntriesFor", () => {
   it("keeps the check address and resolves package-relative suppressions", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const paths = everyOk({
       entries: [NESTED_LOCATION, PACKAGE_DIRECTORY] as const,
       resolve: createRepoPath,
@@ -354,7 +387,7 @@ describe("suppressionEntriesFor", () => {
         "src/app.ts": { "hone/no-class-authoring": { count: 1 }, "no-console": { count: 3 } },
       },
       selectedRules: [
-        { ruleId: classRule.ruleId, subject: { check: "authored-class-or-this#class-keyword" } },
+        { ruleId: classrule.ruleId, subject: { check: "authored-class-or-this#class-keyword" } },
       ],
     });
 

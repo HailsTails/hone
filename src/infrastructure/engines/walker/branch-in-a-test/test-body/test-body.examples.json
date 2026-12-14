@@ -237,14 +237,6 @@
       "source": "declare const read: () => number;\nconst port = {\n  save() {\n    expect(read()).toBe(1);\n  },\n};\n",
       "expectedLines": [4],
       "check": "call-inside-an-assertion#test-body"
-    },
-    {
-      "name": "calls inside an array passed to expect",
-      "fileName": "nested-act.test.ts",
-      "source": "declare const write: (text: string) => string;\nexpect([write(\"a\"), write(\"b\")]).toEqual([\"a\", \"b\"]);\n",
-      "expectedLines": [2],
-      "edition": "4",
-      "check": "call-inside-an-assertion#test-body"
     }
   ],
   "allow": [
@@ -376,14 +368,6 @@
       "fileName": "wait-for.test.ts",
       "source": "declare const screen: { readonly getByText: (text: string) => HTMLElement };\ndeclare const waitFor: (check: () => void) => Promise<void>;\nawait waitFor(() => {\n  const text = screen.getByText(\"x\");\n  expect(text).toBeVisible();\n});\n",
       "expectedLines": [],
-      "check": "call-inside-an-assertion#test-body"
-    },
-    {
-      "name": "edition 3 leaves calls inside an array passed to expect",
-      "fileName": "nested-act.test.ts",
-      "source": "declare const write: (text: string) => string;\nexpect([write(\"a\"), write(\"b\")]).toEqual([\"a\", \"b\"]);\n",
-      "expectedLines": [],
-      "edition": "3",
       "check": "call-inside-an-assertion#test-body"
     }
   ]

@@ -140,10 +140,6 @@ const CALL_PASSED_TO_EXPECT: TestBodyForm = {
     form: "a-call-passed-to-expect",
   },
 };
-const CALL_INSIDE_A_LITERAL_PASSED_TO_EXPECT: TestBodyForm = {
-  ...CALL_PASSED_TO_EXPECT,
-  introducedIn: "4",
-};
 const PASSED_ON_FUNCTION: Remedy = {
   fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
   form: "logic-inside-a-function-the-test-passes-on",
@@ -836,46 +832,24 @@ const expectedValueForm = (request: BodyRequest): TestBodyForm | undefined => {
     : undefined;
 };
 
-const mapLiteralToMembers = (request: FormRequest): readonly SyntaxNode[] | undefined => {
-  const { syntaxApi, node } = request;
-  if (syntaxApi.isArrayLiteralExpression(node)) return node.elements;
-  if (!syntaxApi.isObjectLiteralExpression(node)) return undefined;
-  return node.properties.map((property) =>
-    syntaxApi.isPropertyAssignment(property) ? property.initializer : property,
-  );
-};
-
-type ActedValue = "a-call" | "a-call-inside-a-literal" | "a-value";
-
-const mapActualToActedValue = (request: FormRequest): ActedValue => {
+const mapActualToActedValue = (request: FormRequest): "a-call" | "a-value" => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isCallExpression(node)) return "a-call";
-  const members = mapLiteralToMembers(request);
-  if (members !== undefined)
-    return members.some(
-      (member) => mapActualToActedValue({ syntaxApi, node: member }) !== "a-value",
-    )
-      ? "a-call-inside-a-literal"
-      : "a-value";
   const inner = syntaxApi.isAwaitExpression(node)
     ? node.expression
     : mapWrapperToExpression({ syntaxApi, node });
   return inner === undefined ? "a-value" : mapActualToActedValue({ syntaxApi, node: inner });
 };
 
-const ASSERTED_CALL_FORMS: Readonly<Record<ActedValue, TestBodyForm | undefined>> = {
-  "a-call": CALL_PASSED_TO_EXPECT,
-  "a-call-inside-a-literal": CALL_INSIDE_A_LITERAL_PASSED_TO_EXPECT,
-  "a-value": undefined,
-};
-
-const findAssertedCallForm = (request: FormRequest): TestBodyForm | undefined => {
+const assertedCallForm = (request: FormRequest): TestBodyForm | undefined => {
   const { syntaxApi, node } = request;
   if (!syntaxApi.isCallExpression(node)) return undefined;
   if (mapNodeToAssertionPart(request) !== "expect-chain") return undefined;
   const [actual] = node.arguments;
   if (actual === undefined) return undefined;
-  return ASSERTED_CALL_FORMS[mapActualToActedValue({ syntaxApi, node: actual })];
+  return mapActualToActedValue({ syntaxApi, node: actual }) === "a-call"
+    ? CALL_PASSED_TO_EXPECT
+    : undefined;
 };
 
 const expressionForm = (request: BodyRequest): TestBodyForm | undefined => {
@@ -891,7 +865,7 @@ const expressionForm = (request: BodyRequest): TestBodyForm | undefined => {
     callForm(request) ??
     optionalChainForm(request) ??
     expectedValueForm(request) ??
-    findAssertedCallForm(request)
+    assertedCallForm(request)
   );
 };
 
