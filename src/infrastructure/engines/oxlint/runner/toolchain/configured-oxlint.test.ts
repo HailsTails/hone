@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { readEffectiveChecks, runConfiguredOxlint } from "./configured-oxlint.ts";
 import * as command from "./oxlint-command.ts";
+import * as posixArgument from "./posix-argument.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -45,6 +46,42 @@ describe("runConfiguredOxlint", () => {
       value: { state: "included", linted: ["a b.ts", "ab.ts"], sites: [], disables: [] },
     });
     expect(run).toHaveBeenCalledTimes(6);
+  });
+
+  it("lints POSIX files whose arguments come to far past 12,000 bytes in one listing and one lint launch", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+    const clean = '{"diagnostics":[],"number_of_files":3,"number_of_rules":1}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    vi.spyOn(posixArgument, "measurePosixOxlintArgument").mockReturnValue(40_000);
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(effective)
+      .mockReturnValueOnce(effective)
+      .mockReturnValueOnce("a.ts\nb.ts\nc.ts\n")
+      .mockReturnValueOnce(clean);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [
+        { fileName: "a.ts", source: "" },
+        { fileName: "b.ts", source: "" },
+        { fileName: "c.ts", source: "" },
+      ],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { state: "included", linted: ["a.ts", "b.ts", "c.ts"], sites: [], disables: [] },
+    });
+    expect(run).toHaveBeenCalledTimes(4);
   });
 
   it("reports the diagnostic from a file the selected engine cannot read", () => {

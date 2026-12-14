@@ -31,6 +31,7 @@ import {
   OXLINT_DIRECTIVE_OPTIONS,
   type DisableDirective,
 } from "./oxlint-directives.ts";
+import { measurePosixOxlintArgument } from "./posix-argument.ts";
 
 const configSchema = z.object({
   jsPlugins: z
@@ -253,6 +254,8 @@ const runBatch = (
     : { outcome: "ok", value: { linted, disables, sites: sites.value } };
 };
 
+const POSIX_ARGUMENT_BUDGET = 256 * 1024;
+
 type BatchBudget = {
   readonly initialCost: number;
   readonly limit: number;
@@ -273,8 +276,8 @@ const createBatchBudget = (request: {
       }
     : {
         initialCost: 0,
-        limit: 12_000 - 1,
-        measureOperand: (fileName) => fileName.length + 4,
+        limit: POSIX_ARGUMENT_BUDGET,
+        measureOperand: (fileName) => measurePosixOxlintArgument(fileName),
       };
 
 type OxlintBatch<Source> = { readonly offset: number; readonly sources: Source[] };
