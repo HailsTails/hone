@@ -3,10 +3,9 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import type { HeldBesideItems } from "./item-document.ts";
 import { createItemFolderCatalogueRepository } from "./read-item-folder-catalogue.ts";
@@ -15,20 +14,14 @@ const ROOT = "/content";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => ROOT });
 
-const CLOCK_SOURCES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("XX-1"),
-  clause: clauseIdOf("clock-sources"),
-};
-
-const BESIDE: HeldBesideItems = {
+const createBeside = (request: { readonly clockSources: ClauseAddress }): HeldBesideItems => ({
   clauses: [
-    { clause: CLOCK_SOURCES, sight: { kind: "one-symptom", symptom: "date-used-directly" } },
+    { clause: request.clockSources, sight: { kind: "one-symptom", symptom: "date-used-directly" } },
   ],
-  clauseOfCheck: new Map([["date-used-directly#clock-sources", CLOCK_SOURCES]]),
+  clauseOfCheck: new Map([["date-used-directly#clock-sources", request.clockSources]]),
   checkForms: new Map(),
   formatsOfToday: { "authorised-location": "authorised-location" },
-};
+});
 
 const NOTHING_BESIDE: HeldBesideItems = {
   clauses: [],
@@ -152,7 +145,7 @@ const FULL_LISTING = vi
     ],
   });
 
-const ASSEMBLED_CONTENT = {
+const createAssembledContent = (request: { readonly clockSources: ClauseAddress }) => ({
   principles: [
     {
       name: "tests-are-ours",
@@ -197,13 +190,18 @@ const ASSEMBLED_CONTENT = {
       name: "clock-sources",
       symptom: { ruleSet: { name: "acme" }, name: "date-used-directly" },
       page: "/content/typescript/symptoms/date-used-directly/clock-sources.md",
-      clause: CLOCK_SOURCES,
+      clause: request.clockSources,
     },
   ],
-};
+});
 
 describe("createItemFolderCatalogueRepository", () => {
   it("assembles a catalogue from the item files under its kind folders, each named by its file, titled by its heading and owned by the rule set it reads for, with each principle, rule, case, symptom, recipe and check placed by its file under the source prefix, reading no other file", () => {
+    const clockSources = createClauseAddress("XX-1#clock-sources");
+    assert(clockSources.outcome === "ok");
+    const beside = createBeside({ clockSources: clockSources.value });
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
     const fileText = fileTextReading(
@@ -233,19 +231,19 @@ describe("createItemFolderCatalogueRepository", () => {
 
     const held = createItemFolderCatalogueRepository({
       inheritedRecordKinds: [],
-      ruleSet: { name: ruleSetNameOf("acme") },
+      ruleSet: { name: acmeRuleSet.value },
       fileText,
       directory,
       path: PATH,
       root: root.value,
-      beside: BESIDE,
+      beside,
     }).read({});
 
     expect(held).toMatchObject({
       outcome: "ok",
       value: {
         held: "catalogue",
-        content: ASSEMBLED_CONTENT,
+        content: createAssembledContent({ clockSources: clockSources.value }),
       },
     });
     expect(fileText.read).toHaveBeenNthCalledWith(1, { path: "/content/cases/does-one-job.md" });
