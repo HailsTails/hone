@@ -7,7 +7,6 @@ import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import {
   PROJECTION_FILE_NAME,
   VERSION_ONE_PROJECTION_FILE_NAME,
@@ -39,16 +38,24 @@ export type EslintProjectionFiles = {
   readonly versionOne: RepoPath;
 };
 
+const MJS_DECLARATION = "hone.eslint.d.mts";
+
+const MJS_CHECKS = "hone.eslint.checks.mjs";
+
+const MJS_CHECKS_DECLARATION = "hone.eslint.checks.d.mts";
+
+const TS_CONFIGURATION = "hone.eslint.ts";
+
+const TS_CHECKS = "hone.eslint.checks.ts";
+
 const MJS_FILE_NAMES = [
   PROJECTION_FILE_NAME,
-  "hone.eslint.d.mts",
-  "hone.eslint.checks.mjs",
-  "hone.eslint.checks.d.mts",
+  MJS_DECLARATION,
+  MJS_CHECKS,
+  MJS_CHECKS_DECLARATION,
 ] as const;
 
-const TS_FILE_NAMES = ["hone.eslint.ts", "hone.eslint.checks.ts"] as const;
-
-const MJS_CHECKS_IMPORT = "hone.eslint.checks.mjs";
+const TS_FILE_NAMES = [TS_CONFIGURATION, TS_CHECKS] as const;
 
 const TS_CHECKS_IMPORT = "hone.eslint.checks.js";
 
@@ -61,36 +68,54 @@ const createProjectionFile = <Text extends string>(
     : createToolFailure({ detail: `${text}: ${NOT_A_REPO_PATH}` });
 };
 
-export const createEslintProjectionFiles = (): Result<EslintProjectionFiles, RunnerFailure> => {
-  const mjs = everyOk({ entries: MJS_FILE_NAMES, resolve: createProjectionFile });
-  if (mjs.outcome === "failed") return mjs;
-  const ts = everyOk({ entries: TS_FILE_NAMES, resolve: createProjectionFile });
-  if (ts.outcome === "failed") return ts;
-  const versionOne = createProjectionFile(VERSION_ONE_PROJECTION_FILE_NAME);
-  if (versionOne.outcome === "failed") return versionOne;
-  const [configuration, declaration, checks, checksDeclaration] = mjs.value;
-  const [tsConfiguration, tsChecks] = ts.value;
+const createMjsOutputs = (): Result<MjsChecksProjectionOutputs, RunnerFailure> => {
+  const configuration = createProjectionFile(PROJECTION_FILE_NAME);
+  if (configuration.outcome === "failed") return configuration;
+  const declaration = createProjectionFile(MJS_DECLARATION);
+  if (declaration.outcome === "failed") return declaration;
+  const checks = createProjectionFile(MJS_CHECKS);
+  if (checks.outcome === "failed") return checks;
+  const checksDeclaration = createProjectionFile(MJS_CHECKS_DECLARATION);
+  if (checksDeclaration.outcome === "failed") return checksDeclaration;
   return {
     outcome: "ok",
     value: {
-      checks: {
-        mjs: {
-          kind: "mjs",
-          configuration,
-          declaration,
-          checks,
-          checksDeclaration,
-          checksImport: MJS_CHECKS_IMPORT,
-        },
-        ts: {
-          kind: "ts",
-          configuration: tsConfiguration,
-          checks: tsChecks,
-          checksImport: TS_CHECKS_IMPORT,
-        },
-      },
-      versionOne: versionOne.value,
+      kind: "mjs",
+      configuration: configuration.value,
+      declaration: declaration.value,
+      checks: checks.value,
+      checksDeclaration: checksDeclaration.value,
+      checksImport: MJS_CHECKS,
     },
+  };
+};
+
+const createTsOutputs = (): Result<TsChecksProjectionOutputs, RunnerFailure> => {
+  const configuration = createProjectionFile(TS_CONFIGURATION);
+  if (configuration.outcome === "failed") return configuration;
+  const checks = createProjectionFile(TS_CHECKS);
+  if (checks.outcome === "failed") return checks;
+  return {
+    outcome: "ok",
+    value: {
+      kind: "ts",
+      configuration: configuration.value,
+      checks: checks.value,
+      checksImport: TS_CHECKS_IMPORT,
+    },
+  };
+};
+
+export const createEslintProjectionFiles = (): Result<EslintProjectionFiles, RunnerFailure> => {
+  const mjs = createMjsOutputs();
+  if (mjs.outcome === "failed") return mjs;
+  const ts = createTsOutputs();
+  if (ts.outcome === "failed") return ts;
+  const versionOne = createProjectionFile(VERSION_ONE_PROJECTION_FILE_NAME);
+  if (versionOne.outcome === "failed") return versionOne;
+  return {
+    outcome: "ok",
+    value: { checks: { mjs: mjs.value, ts: ts.value }, versionOne: versionOne.value },
   };
 };
 

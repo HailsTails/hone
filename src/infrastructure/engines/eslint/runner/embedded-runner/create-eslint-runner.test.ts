@@ -20,7 +20,7 @@ import type {
   CaseVerdict,
   ProjectionWrite,
 } from "../../../../../domain/runner/runner-result-types.ts";
-import { everyOkKeyed } from "../../../../../domain/settings/every-ok-keyed.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { clauseAddressSchema } from "../../../../discipline-exceptions-folder/clause-address.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
@@ -101,7 +101,7 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
 const REPO_ROOT = "/repo";
 const INSTALL_ROOT = "/repo/node_modules/@hailstails/hone";
 
-const ROOTS = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
+const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
 const PIECE_ROOT = "/repo/node_modules/@hailstails/hone/mechanisms/eslint/CD-14";
 const LOOPS_PIECE_ROOT = "/repo/node_modules/@hailstails/hone/mechanisms/eslint/CD-15";
 const PLUGIN_MODULE_PATH =
@@ -671,67 +671,60 @@ const CLASS_VERDICTS: Result<readonly CaseVerdict[], RunnerFailure> = {
   value: [{ caseName: "class", flaggedLines: [1] }],
 };
 
-const TWO_PIECE_ADDRESSES = { classSyntax: "CD-14#class-syntax", forOf: "CD-15#for-of" } as const;
+const TWO_PIECE_ADDRESSES = ["CD-14#class-syntax", "CD-15#for-of"] as const;
 
-const HONE_AND_TEAM_CLASS_SYNTAX = {
-  classSyntax: "CD-14#class-syntax",
-  acmeClassSyntax: "acme/CD-14#class-syntax",
-} as const;
+const HONE_AND_TEAM_CLASS_SYNTAX = ["CD-14#class-syntax", "acme/CD-14#class-syntax"] as const;
 
-const CLASS_RUN_PATHS = {
-  projectionFile: "disciplines.eslint.mjs",
-  fileA: "src/a.ts",
-  factory: "src/factory.ts",
-} as const;
+const CLASS_RUN_PATHS = ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts"] as const;
 
-const SCRIPTED_RUN_PATHS = {
-  projectionFile: "disciplines.eslint.mjs",
-  fileA: "src/a.ts",
-  factory: "src/factory.ts",
-  packageJson: "package.json",
-} as const;
+const SCRIPTED_RUN_PATHS = [
+  "disciplines.eslint.mjs",
+  "src/a.ts",
+  "src/factory.ts",
+  "package.json",
+] as const;
 
-const SUPPRESSED_RUN_PATHS = {
-  projectionFile: "disciplines.eslint.mjs",
-  fileA: "src/a.ts",
-  factory: "src/factory.ts",
-  suppressionsJson: "eslint-suppressions.json",
-} as const;
+const SUPPRESSED_RUN_PATHS = [
+  "disciplines.eslint.mjs",
+  "src/a.ts",
+  "src/factory.ts",
+  "eslint-suppressions.json",
+] as const;
 
-const SCRIPTED_AND_SUPPRESSED_RUN_PATHS = {
-  projectionFile: "disciplines.eslint.mjs",
-  fileA: "src/a.ts",
-  factory: "src/factory.ts",
-  packageJson: "package.json",
-  suppressionsJson: "eslint-suppressions.json",
-} as const;
+const SCRIPTED_AND_SUPPRESSED_RUN_PATHS = [
+  "disciplines.eslint.mjs",
+  "src/a.ts",
+  "src/factory.ts",
+  "package.json",
+  "eslint-suppressions.json",
+] as const;
 
-const PACKAGE_A_RUN_PATHS = {
-  projectionFile: "disciplines.eslint.mjs",
-  fileA: "src/a.ts",
-  factory: "src/factory.ts",
-  packageFileA: "packages/a/src/a.ts",
-  packageFactory: "packages/a/src/factory.ts",
-  packageAConfig: "packages/a/eslint.config.mjs",
-  packageASliceFile: "packages/a/disciplines.eslint.mjs",
-} as const;
+const PACKAGE_A_RUN_PATHS = [
+  "disciplines.eslint.mjs",
+  "src/a.ts",
+  "src/factory.ts",
+  "packages/a/src/a.ts",
+  "packages/a/src/factory.ts",
+  "packages/a/eslint.config.mjs",
+  "packages/a/disciplines.eslint.mjs",
+] as const;
 
-const TWO_PACKAGE_RUN_PATHS = {
-  projectionFile: "disciplines.eslint.mjs",
-  packageFactory: "packages/a/src/factory.ts",
-  packageBFactory: "packages/b/src/factory.ts",
-  packageAConfig: "packages/a/eslint.config.mjs",
-  packageBConfig: "packages/b/eslint.config.mjs",
-  packageASliceFile: "packages/a/disciplines.eslint.mjs",
-  packageBSliceFile: "packages/b/disciplines.eslint.mjs",
-} as const;
+const TWO_PACKAGE_RUN_PATHS = [
+  "disciplines.eslint.mjs",
+  "packages/a/src/factory.ts",
+  "packages/b/src/factory.ts",
+  "packages/a/eslint.config.mjs",
+  "packages/b/eslint.config.mjs",
+  "packages/a/disciplines.eslint.mjs",
+  "packages/b/disciplines.eslint.mjs",
+] as const;
 
-const TEAM_PACKAGE_RUN_PATHS = {
-  projectionFile: "team.eslint.mjs",
-  packageFactory: "packages/a/src/factory.ts",
-  packageAConfig: "packages/a/eslint.config.mjs",
-  packageASliceFile: "packages/a/team.eslint.mjs",
-} as const;
+const TEAM_PACKAGE_RUN_PATHS = [
+  "team.eslint.mjs",
+  "packages/a/src/factory.ts",
+  "packages/a/eslint.config.mjs",
+  "packages/a/team.eslint.mjs",
+] as const;
 
 const EDITION_TWO_SETTINGS = {
   ...CLASS_SETTINGS,
@@ -767,12 +760,13 @@ describe("the governance run, step 1: selected pieces", () => {
   it("loads the plugin module at the piece root joined with its pluginModule", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const load = vi
@@ -789,16 +783,17 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("is piece-invalid when two selected clauses share one rule id, building no ESLint instance", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
+    const [classSyntax, forOf] = addresses.value;
     const classClause = createClassClause({ classSyntax });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslint = createEslintPort({});
@@ -831,17 +826,18 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("runs two pieces whose rules share one plugin namespace from different modules", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
+    const [classSyntax, forOf] = addresses.value;
     const classClause = createClassClause({ classSyntax });
     const loopsClause = createLoopsClause({ forOf });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -870,17 +866,18 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("is piece-invalid naming a rule two pieces select", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
+    const [classSyntax, forOf] = addresses.value;
     const classClause = createClassClause({ classSyntax });
     const loopsClause = createLoopsClause({ forOf });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -918,12 +915,13 @@ describe("the governance run, step 1: selected pieces", () => {
   it("is piece-invalid naming the piece root when the plugin module cannot be loaded", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -942,12 +940,13 @@ describe("the governance run, step 1: selected pieces", () => {
   it("is piece-invalid when the plugin module has no default export of rules", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -970,12 +969,13 @@ describe("the governance run, step 1: selected pieces", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1002,15 +1002,16 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("loads and parses a plugin module shared by two selected clauses once, selecting both clauses", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const [classSyntax, forOf] = addresses.value;
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const load = vi
@@ -1051,15 +1052,16 @@ describe("the governance run, step 1: selected pieces", () => {
   });
 
   it("is piece-invalid naming the piece root of the clause whose rule a shared plugin module lacks", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const [classSyntax, forOf] = addresses.value;
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1094,12 +1096,13 @@ describe("the governance run, the clauses it measured on each file", () => {
   it("names each selected clause as measured on each file the governance lint returned", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1125,13 +1128,13 @@ describe("the governance run, the clauses it measured on each file", () => {
   it("names no clause measured on a file the governance lint returned with a message from no rule, as ESLint's file-ignored warning is", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1165,13 +1168,13 @@ describe("the governance run, the clauses it measured on each file", () => {
   it("names no clause measured on a file the governance lint did not return", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1207,19 +1210,16 @@ describe("the governance run, step 2: the projection's presence and bytes", () =
   it("is missing with no hits and no native exceptions when the projection file it is handed is absent, building no ESLint instance", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "team.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: ["team.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslint = createEslintPort({
@@ -1256,12 +1256,13 @@ describe("the governance run, step 2: the projection's presence and bytes", () =
   it("is out-of-date for a hand-edited projection and still reports the run's hits", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1312,13 +1313,13 @@ export default [
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
     const authorisedFactory = createAuthorisedFactory({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1352,19 +1353,16 @@ export default [
   it("reads the projection at the file it is handed, passing on that it cannot be read", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "team.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: ["team.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = createAnsweringProjectionFiles(
@@ -1456,20 +1454,21 @@ describe("the governance run, step 3: a broken nested ESLint config in a folder 
   it("reports the file as an ignore native exception, the way the team's ESLint never loads that config", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        fixtureB: "fixtures/bad/b.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "fixtures/bad/b.ts",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, fixtureB] = built.value;
+    const paths = { projectionFile, fileA, factory, fixtureB };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_IGNORED);
@@ -1512,21 +1511,22 @@ describe("the governance run, step 3: a broken nested ESLint config in a folder 
   it("asks the root config about the broken config's folder once for every file under it", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        fixtureB: "fixtures/bad/b.ts",
-        fixtureC: "fixtures/bad/c.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "fixtures/bad/b.ts",
+        "fixtures/bad/c.ts",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, fixtureB, fixtureC] = built.value;
+    const paths = { projectionFile, fileA, factory, fixtureB, fixtureC };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_IGNORED);
@@ -1557,20 +1557,21 @@ describe("the governance run, step 3: a broken ESLint config the team's ESLint d
   it("stays team-config-unloadable, asking for the fix first, when the root config does not ignore the folder", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        fixtureB: "fixtures/bad/b.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "fixtures/bad/b.ts",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, fixtureB] = built.value;
+    const paths = { projectionFile, fileA, factory, fixtureB };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_CHECKED);
@@ -1602,13 +1603,13 @@ describe("the governance run, step 3: a broken ESLint config the team's ESLint d
   it("asks no governing config when the config that failed to load is the repository root's", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const team: QueryInstance = {
@@ -1642,12 +1643,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("builds the query instance on the repository root", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslint = createEslintPort({});
@@ -1664,12 +1666,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("names the file whose ESLint config failed to load when ESLint cannot say which config it was", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1697,12 +1700,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("leads with fixing a nested ESLint config that failed to load, and offers exclude only for a folder holding nothing Hone should check", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const query = configFailingQuery({
@@ -1730,12 +1734,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("asks only for a fix when the config that failed to load is the repository root's", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1766,12 +1771,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("does not repeat the full stop of an ESLint message that ends in one", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1802,12 +1808,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("asks for a config that spreads the projection when no ESLint config applies to the file at all", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1837,12 +1844,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("passes plugin-conflict through from the query instance", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1866,12 +1874,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("passes runner-invalid-output through for a resolved configuration the query refuses", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1895,13 +1904,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("is not-included with no hits and no native exceptions when the selected rule is absent on every checked file", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1932,13 +1941,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("holds direction one with the selected rule at severity 0 everywhere and no records", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1965,13 +1974,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("holds direction one when the selected rule is configured on one checked file only", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1998,13 +2007,13 @@ describe("the governance run, step 3: the projection in effect", () => {
   it("is not-included when the selected rule is configured only where every file is ignored or the rule absent", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2033,12 +2042,13 @@ describe("the governance run, step 3: the projection in effect", () => {
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
     const authorisedFactory = createAuthorisedFactory({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2069,13 +2079,13 @@ describe("the governance run, step 3: the projection in effect", () => {
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
     const authorisedFactory = createAuthorisedFactory({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2108,12 +2118,13 @@ describe("the governance run, step 3: the projection in effect", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2144,13 +2155,13 @@ describe("the governance run, step 3: the projection in effect", () => {
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
     const clauseWide = createClauseWide({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2184,13 +2195,13 @@ describe("the governance run, step 3: the projection in effect", () => {
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
     const clauseWide = createClauseWide({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2223,21 +2234,16 @@ describe("the governance run, step 3: the projection in effect", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        gone: "src/gone.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/a.ts", "src/factory.ts", "src/gone.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory, gone] = built.value;
+    const paths = { projectionFile, fileA, factory, gone };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2275,12 +2281,13 @@ describe("the governance run, step 4: the governance instance", () => {
   it("builds one governance instance on the repository root with the parsed plugin under its namespace and the selected rule ids", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslint = createEslintPort({});
@@ -2310,12 +2317,13 @@ describe("the governance run, step 4: the governance instance", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslint = createEslintPort({});
@@ -2344,13 +2352,13 @@ describe("the governance run, step 4: the governance instance", () => {
   it("lints every path in files once", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintFiles = lintResolving({ outcome: "ok", value: linted({ messagesInA: [] }) });
@@ -2367,12 +2375,13 @@ describe("the governance run, step 4: the governance instance", () => {
   it("passes tool-failed through from the lint", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2401,12 +2410,13 @@ describe("the governance run, step 5: messages", () => {
   it("reports a selected rule's message as a hit on the file's repo path at its line and column minus one", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2438,16 +2448,16 @@ describe("the governance run, step 5: messages", () => {
   });
 
   it("maps each message back to its clause by rule id across two pieces", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const [classSyntax, forOf] = addresses.value;
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2505,12 +2515,13 @@ describe("the governance run, step 5: messages", () => {
   it("reports no hit for a message of a rule no clause selected", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2546,12 +2557,13 @@ describe("the governance run, step 5: messages", () => {
   it("is file-unparseable for a file ESLint could not parse", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2592,12 +2604,13 @@ describe("the governance run, step 5: messages", () => {
   it("cuts each hit's snippet from its own line of the file's source", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const sourceLines = vi
@@ -2648,12 +2661,13 @@ describe("the governance run, step 5: messages", () => {
   it("starts the snippet of a line longer than the snippet limit at the finding's column, so a bundled line shows the flagged code, marked as cut at its start", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2697,12 +2711,13 @@ describe("the governance run, step 5: messages", () => {
   it("passes on that a linted source file with a hit cannot be read", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2736,12 +2751,13 @@ describe("the governance run, step 5: messages", () => {
   it("reports an inline-disable message as an inline-disable native exception for the clause", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2794,12 +2810,13 @@ describe("the governance run, step 5: messages", () => {
   it("reports an inline-rule-config message as an inline-rule-config native exception for the clause", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2851,12 +2868,13 @@ describe("the governance run, step 5: messages", () => {
   it("is tool-failed naming the file for an inline-config-unreadable message", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -2896,12 +2914,13 @@ describe("conform", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const built = everyOkKeyed({
-      entries: { projectionFile: "disciplines.eslint.mjs", classCase: "cases/class.ts" } as const,
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintSourceCases = vi
@@ -2938,12 +2957,13 @@ describe("conform", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const built = everyOkKeyed({
-      entries: { projectionFile: "disciplines.eslint.mjs", classCase: "cases/class.ts" } as const,
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintSourceCases = vi
@@ -2968,12 +2988,13 @@ describe("conform", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const built = everyOkKeyed({
-      entries: { projectionFile: "disciplines.eslint.mjs", classCase: "cases/class.ts" } as const,
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const failure: Result<readonly CaseVerdict[], RunnerFailure> = {
@@ -2998,12 +3019,13 @@ describe("conform", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const built = everyOkKeyed({
-      entries: { projectionFile: "disciplines.eslint.mjs", classCase: "cases/class.ts" } as const,
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintSourceCases = vi
@@ -3032,12 +3054,13 @@ describe("conform", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const built = everyOkKeyed({
-      entries: { projectionFile: "disciplines.eslint.mjs", classCase: "cases/class.ts" } as const,
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintSourceCases = vi
@@ -3084,12 +3107,13 @@ describe("project", () => {
   it("uses the edition two options in both the governed rule and the projection", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const clause = {
@@ -3138,15 +3162,16 @@ describe("project", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const authorisedFactory = createAuthorisedFactory({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: { projectionFile: "disciplines.eslint.mjs", factory: "src/factory.ts" } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/factory.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, factory] = built.value;
+    const paths = { projectionFile, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = createRootProjectionFiles({ paths, current: ABSENT_PROJECTION });
@@ -3174,9 +3199,9 @@ describe("project", () => {
   it("imports a shipped piece of a packaged core install by the package name the core install gives", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
     const projectionFile = built.value;
@@ -3216,9 +3241,9 @@ describe("project", () => {
   it("passes on that the core install cannot be named, writing nothing", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
     const projectionFile = built.value;
@@ -3259,16 +3284,16 @@ describe("project", () => {
 
 describe("native exceptions: ignores and configuration overrides over files", () => {
   it("reports an ignored file as one ignore per selected clause", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const [classSyntax, forOf] = addresses.value;
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3311,13 +3336,13 @@ describe("native exceptions: ignores and configuration overrides over files", ()
   it("reports a checked file where the selected rule is absent as a config-override", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3356,13 +3381,13 @@ describe("native exceptions: ignores and configuration overrides over files", ()
   it("reports a checked file where the selected rule is a warning as a config-override", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3407,13 +3432,13 @@ describe("native exceptions: ignores and configuration overrides over files", ()
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
     const authorisedFactory = createAuthorisedFactory({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3457,13 +3482,13 @@ describe("native exceptions: ignores and configuration overrides over files", ()
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
     const authorisedFactory = createAuthorisedFactory({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3509,12 +3534,13 @@ describe("native exceptions: suppression files over tracked paths", () => {
   it("reports an entry for a selected rule in the root eslint-suppressions.json", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const suppressionsAt = suppressionsAnswering({
@@ -3561,12 +3587,13 @@ describe("native exceptions: suppression files over tracked paths", () => {
   it("resolves a nested eslint-suppressions.json's keys against its own directory", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3612,12 +3639,13 @@ describe("native exceptions: suppression files over tracked paths", () => {
   it("passes on a suppressions file that cannot be read as suppressions", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const failure: Result<never, RunnerFailure> = {
@@ -3653,12 +3681,13 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   it("reports a dormant --rule in a lint script as a command-line-option at the declaring package.json", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3704,12 +3733,13 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   it("reads a script's --suppressions-location file and reports its entries at that location", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const packageScriptsAt = scriptsAnswering({
@@ -3764,12 +3794,13 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   it("resolves a nested package.json's suppressions location and its keys against that package's directory", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const suppressionsAt = suppressionsAnswering({
@@ -3822,12 +3853,13 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   it("reports a script naming eslint whose quotes do not pair as an unreadable command-line-option, and passes over one that names no eslint", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3873,12 +3905,13 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   it("passes on that a tracked package.json cannot be read", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: SCRIPTED_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: SCRIPTED_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, packageJson] = built.value;
+    const paths = { projectionFile, fileA, factory, packageJson };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const failure: Result<never, RunnerFailure> = {
@@ -3909,12 +3942,13 @@ describe("native exceptions: package.json scripts over tracked paths", () => {
   it("reads no tracked path whose name only ends in package.json", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const packageScriptsAt = vi.fn<EslintRepository["packageScriptsAt"]>();
@@ -3994,12 +4028,13 @@ describe("native exceptions: lint-script options whose effect the script's own f
     async ({ location, script, option }) => {
       const classSyntax = createClauseAddress("CD-14#class-syntax");
       assert(classSyntax.outcome === "ok");
-      const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
-      const { repoRoot, installRoot } = roots.value;
-      const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+      const [repoRoot, installRoot] = roots.value;
+      const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
-      const paths = built.value;
+      const [projectionFile, fileA, factory] = built.value;
+      const paths = { projectionFile, fileA, factory };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
 
@@ -4070,12 +4105,13 @@ describe("native exceptions: why a lint-script option is reported", () => {
     async ({ script, option, cause }) => {
       const classSyntax = createClauseAddress("CD-14#class-syntax");
       assert(classSyntax.outcome === "ok");
-      const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
-      const { repoRoot, installRoot } = roots.value;
-      const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+      const [repoRoot, installRoot] = roots.value;
+      const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
-      const paths = built.value;
+      const [projectionFile, fileA, factory] = built.value;
+      const paths = { projectionFile, fileA, factory };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
 
@@ -4124,12 +4160,13 @@ describe("native exceptions: lint-script options a plain invocation settles", ()
   ])("reports nothing for %s when the pattern ignores no checked file", async (script) => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -4154,15 +4191,16 @@ describe("native exceptions: lint-script options a plain invocation settles", ()
 
 describe("native exceptions: inline directives with several selected clauses", () => {
   it("reports a disable naming one selected rule for that rule's clause only", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const [classSyntax, forOf] = addresses.value;
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -4205,15 +4243,16 @@ describe("native exceptions: inline directives with several selected clauses", (
   });
 
   it("reports a disable naming both selected rules once for each clause", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const [classSyntax, forOf] = addresses.value;
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -4264,15 +4303,16 @@ describe("native exceptions: inline directives with several selected clauses", (
   });
 
   it("reports a disable naming no rule once for every selected clause", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const [classSyntax, forOf] = addresses.value;
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -4323,15 +4363,16 @@ describe("native exceptions: inline directives with several selected clauses", (
   });
 
   it("reports a rule configuration naming one selected rule for that rule's clause only", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const [classSyntax, forOf] = addresses.value;
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -4377,13 +4418,13 @@ describe("the governance run, settled message handling", () => {
   it("orders native exceptions as ignores, overrides, then inline directives", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -4433,12 +4474,13 @@ describe("the governance run, settled message handling", () => {
   it("orders native exceptions as inline directives, then suppression entries", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: SUPPRESSED_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: SUPPRESSED_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, suppressionsJson] = built.value;
+    const paths = { projectionFile, fileA, factory, suppressionsJson };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -4489,15 +4531,13 @@ describe("the governance run, settled message handling", () => {
   it("orders native exceptions as suppression entries, then script options", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: SCRIPTED_AND_SUPPRESSED_RUN_PATHS,
-      resolve: createRepoPath,
-    });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: SCRIPTED_AND_SUPPRESSED_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, packageJson, suppressionsJson] = built.value;
+    const paths = { projectionFile, fileA, factory, packageJson, suppressionsJson };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -4548,12 +4588,13 @@ describe("the governance run with nothing to lint", () => {
   it("skips the governance lint when no TypeScript file is under check, still scanning tracked paths", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: SCRIPTED_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: SCRIPTED_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, packageJson] = built.value;
+    const paths = { projectionFile, fileA, factory, packageJson };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintFiles = lintResolving({
@@ -4640,18 +4681,16 @@ describe("the governance run on Windows paths", () => {
   it("is piece-invalid without loading for a piece on another drive from the repository, naming its piece root", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({
-      entries: {
-        windowsRepoRoot: WINDOWS_REPO_ROOT,
-        windowsInstallRoot: WINDOWS_INSTALL_ROOT,
-      } as const,
+    const roots = everyOk({
+      entries: [WINDOWS_REPO_ROOT, WINDOWS_INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const { windowsRepoRoot, windowsInstallRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [windowsRepoRoot, windowsInstallRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const load = vi
@@ -4690,18 +4729,16 @@ describe("the governance run on Windows paths", () => {
   it("reports a hit in a linted file within the repository at its POSIX repository path", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({
-      entries: {
-        windowsRepoRoot: WINDOWS_REPO_ROOT,
-        windowsInstallRoot: WINDOWS_INSTALL_ROOT,
-      } as const,
+    const roots = everyOk({
+      entries: [WINDOWS_REPO_ROOT, WINDOWS_INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const { windowsRepoRoot, windowsInstallRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [windowsRepoRoot, windowsInstallRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -4743,27 +4780,24 @@ describe("the governance run on Windows paths", () => {
   it("reads the repository at its Windows root, asking for the projection and a tracked suppressions file by their repository paths", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({
-      entries: {
-        windowsRepoRoot: WINDOWS_REPO_ROOT,
-        windowsInstallRoot: WINDOWS_INSTALL_ROOT,
-      } as const,
+    const roots = everyOk({
+      entries: [WINDOWS_REPO_ROOT, WINDOWS_INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const { windowsRepoRoot, windowsInstallRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        sourceSuppressions: "src/eslint-suppressions.json",
-      } as const,
+    const [windowsRepoRoot, windowsInstallRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "src/eslint-suppressions.json",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { projectionFile } = paths;
+    const [projectionFile, fileA, factory, sourceSuppressions] = built.value;
+    const paths = { projectionFile, fileA, factory, sourceSuppressions };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const suppressionsAt = suppressionsAnswering({});
@@ -4876,13 +4910,13 @@ describe("plugin namespace ownership", () => {
   ])(
     "refuses the namespace $pluginNamespace for a team piece as belonging to the tool",
     async ({ pluginNamespace, detail }) => {
-      const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
-      const { repoRoot, installRoot } = roots.value;
-      const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+      const [repoRoot, installRoot] = roots.value;
+      const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
-      const paths = built.value;
-      const { projectionFile, fileA, factory } = paths;
+      const [projectionFile, fileA, factory] = built.value;
+      const paths = { projectionFile, fileA, factory };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
 
@@ -4934,12 +4968,13 @@ describe("plugin namespace ownership", () => {
   ])(
     "refuses the namespace $pluginNamespace for a team piece as not owned by its rule set",
     async ({ pluginNamespace, detail }) => {
-      const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
-      const { repoRoot, installRoot } = roots.value;
-      const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+      const [repoRoot, installRoot] = roots.value;
+      const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
-      const paths = built.value;
+      const [projectionFile, fileA, factory] = built.value;
+      const paths = { projectionFile, fileA, factory };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
 
@@ -4971,12 +5006,13 @@ describe("plugin namespace ownership", () => {
   it.each(["honeycomb", "honeycomb-x"])(
     "accepts the namespace %s for the team rule set honeycomb",
     async (pluginNamespace) => {
-      const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
-      const { repoRoot, installRoot } = roots.value;
-      const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+      const [repoRoot, installRoot] = roots.value;
+      const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
-      const paths = built.value;
+      const [projectionFile, fileA, factory] = built.value;
+      const paths = { projectionFile, fileA, factory };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
 
@@ -5004,12 +5040,13 @@ describe("plugin namespace ownership", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -5041,12 +5078,13 @@ describe("plugin namespace ownership", () => {
   it.each(["", "acme-", "Acme", "acme--x", "-acme"])(
     "rejects the malformed namespace %j",
     async (pluginNamespace) => {
-      const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
-      const { repoRoot, installRoot } = roots.value;
-      const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+      const [repoRoot, installRoot] = roots.value;
+      const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
-      const paths = built.value;
+      const [projectionFile, fileA, factory] = built.value;
+      const paths = { projectionFile, fileA, factory };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
 
@@ -5074,18 +5112,19 @@ describe("plugin namespace ownership", () => {
   it.each(["acme", "acme-x", "acme-cd14"])(
     "accepts the namespace %s for a team piece",
     async (pluginNamespace) => {
-      const addresses = everyOkKeyed({
+      const addresses = everyOk({
         entries: HONE_AND_TEAM_CLASS_SYNTAX,
         resolve: createClauseAddress,
       });
       assert(addresses.outcome === "ok");
-      const { classSyntax, acmeClassSyntax } = addresses.value;
-      const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+      const [classSyntax, acmeClassSyntax] = addresses.value;
+      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
-      const { repoRoot, installRoot } = roots.value;
-      const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+      const [repoRoot, installRoot] = roots.value;
+      const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
-      const paths = built.value;
+      const [projectionFile, fileA, factory] = built.value;
+      const paths = { projectionFile, fileA, factory };
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
 
@@ -5110,12 +5149,13 @@ describe("plugin namespace ownership", () => {
   it("still accepts Hone's own namespaces for the shared rule set", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -5224,21 +5264,22 @@ describe("package projection slices, their bytes", () => {
   it("treats a folder with a tracked eslint.config as a config root, naming its missing slice beside a current root projection and the run's hits", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "team.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        packageAConfig: "packages/a/eslint.config.mjs",
-        packageASliceFile: "packages/a/team.eslint.mjs",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "team.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/team.eslint.mjs",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, packageAConfig, packageASliceFile] = built.value;
+    const paths = { projectionFile, fileA, factory, packageAConfig, packageASliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = createHeldProjectionFiles(
@@ -5283,13 +5324,29 @@ describe("package projection slices, their bytes", () => {
   it("names a package slice that is out of date for the records under its folder", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: PACKAGE_A_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: PACKAGE_A_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    ] = built.value;
+    const paths = {
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -5325,23 +5382,40 @@ describe("package projection slices, applied by the team's config", () => {
   it("names the package slice as not applied when ESLint resolves per file and the package's carve-outs are not in effect", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "team.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        packageFileA: "packages/a/src/a.ts",
-        packageFactory: "packages/a/src/factory.ts",
-        packageAConfig: "packages/a/eslint.config.mjs",
-        packageASliceFile: "packages/a/team.eslint.mjs",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "team.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/src/a.ts",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/team.eslint.mjs",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    ] = built.value;
+    const paths = {
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -5367,22 +5441,22 @@ describe("package projection slices, applied by the team's config", () => {
   it("names no slice as not applied when ESLint resolves every file from the repository root config", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        packageFileA: "packages/a/src/a.ts",
-        packageFactory: "packages/a/src/factory.ts",
-        packageAConfig: "packages/a/eslint.config.mjs",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/src/a.ts",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const { projectionFile, fileA, factory, packageFileA, packageFactory, packageAConfig } =
+    const [projectionFile, fileA, factory, packageFileA, packageFactory, packageAConfig] =
       built.value;
     const paths = { projectionFile, fileA, factory, packageFileA, packageFactory, packageAConfig };
     const firstEdition = createEdition("1");
@@ -5437,9 +5511,10 @@ const createTwoPackageRun = (request: {
     readonly packageFactory: RepoPath;
   };
   readonly edition: Edition;
-  readonly roots: { readonly repoRoot: AbsolutePath; readonly installRoot: AbsolutePath };
+  readonly roots: readonly AbsolutePath[];
 }) => ({
-  ...request.roots,
+  repoRoot: request.roots[0],
+  installRoot: request.roots[1],
   declaredConfigRoots: [],
   clauses: [
     { ...createClassClause({ classSyntax: request.classSyntax }), edition: request.edition },
@@ -5467,11 +5542,11 @@ describe("package projection slices, not applied in one package of several", () 
   it("names only the package whose carve-out is lost, leaving a sibling whose carve-out holds", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const built = everyOkKeyed({ entries: TWO_PACKAGE_RUN_PATHS, resolve: createRepoPath });
+    const built = everyOk({ entries: TWO_PACKAGE_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const {
+    const [
       projectionFile,
       packageFactory,
       packageBFactory,
@@ -5479,7 +5554,7 @@ describe("package projection slices, not applied in one package of several", () 
       packageBConfig,
       packageASliceFile,
       packageBSliceFile,
-    } = built.value;
+    ] = built.value;
     const paths = { packageAConfig, packageBConfig, packageBFactory, packageFactory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -5529,12 +5604,13 @@ describe("package projection slices, projected", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const authorisedFactory = createAuthorisedFactory({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: TEAM_PACKAGE_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: TEAM_PACKAGE_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, packageFactory, packageAConfig, packageASliceFile] = built.value;
+    const paths = { projectionFile, packageFactory, packageAConfig, packageASliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = {
@@ -5584,20 +5660,21 @@ describe("package projection slices, which roots they cover", () => {
   it("requires no slice for a folder with a tracked config when ESLint resolves every file from the root config", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        packageAConfig: "packages/a/eslint.config.mjs",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/a/eslint.config.mjs",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, packageAConfig] = built.value;
+    const paths = { projectionFile, fileA, factory, packageAConfig };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -5617,21 +5694,22 @@ describe("package projection slices, which roots they cover", () => {
   it("still requires the slice of a root disciplines.json declares when ESLint resolves every file from the root config", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        packageWeb: "packages/web",
-        packageWebSliceFile: "packages/web/disciplines.eslint.mjs",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/web",
+        "packages/web/disciplines.eslint.mjs",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, packageWeb, packageWebSliceFile] = built.value;
+    const paths = { projectionFile, fileA, factory, packageWeb, packageWebSliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -5662,21 +5740,22 @@ describe("package projection slices, which roots they cover", () => {
   it("names a declared root with no eslint.config on disk as unconfigured, since nothing there loads its slice", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "team.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        packageWeb: "packages/web",
-        packageWebSliceFile: "packages/web/team.eslint.mjs",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "team.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/web",
+        "packages/web/team.eslint.mjs",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory, packageWeb, packageWebSliceFile] = built.value;
+    const paths = { projectionFile, fileA, factory, packageWeb, packageWebSliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const folderConfiguration = vi
@@ -5717,18 +5796,16 @@ describe("package projection slices, which roots they cover", () => {
   it("projects only the root slice for a folder with a tracked config when ESLint resolves every file from the root config", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        packageAConfig: "packages/a/eslint.config.mjs",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "packages/a/eslint.config.mjs"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, packageAConfig] = built.value;
+    const paths = { projectionFile, packageAConfig };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = createRootProjectionFiles({ paths, current: ABSENT_PROJECTION });
@@ -5822,13 +5899,29 @@ describe("package projection slices, under a folder the repository root config i
   it("still names the missing slice, since linting from that folder loads its config without the root's ignores", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: PACKAGE_A_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: PACKAGE_A_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    ] = built.value;
+    const paths = {
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -5851,13 +5944,29 @@ describe("package projection slices, under a folder the repository root config i
   it("still names the slice out of date after an exception is added there", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: PACKAGE_A_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: PACKAGE_A_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    ] = built.value;
+    const paths = {
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -5880,13 +5989,29 @@ describe("package projection slices, under a folder the repository root config i
   it("names the slice not applied when the package's own config, the one its lint loads, does not carry its carve-out", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: PACKAGE_A_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: PACKAGE_A_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
-    const { factory } = paths;
+    const [
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    ] = built.value;
+    const paths = {
+      projectionFile,
+      fileA,
+      factory,
+      packageFileA,
+      packageFactory,
+      packageAConfig,
+      packageASliceFile,
+    };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -5911,20 +6036,21 @@ describe("package projection slices, projected under a folder the repository roo
   it("hands the package slice there its own text, beside the root projection, asking no config about any folder", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        packageFactory: "packages/a/src/factory.ts",
-        packageAConfig: "packages/a/eslint.config.mjs",
-        packageASliceFile: "packages/a/disciplines.eslint.mjs",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, packageFactory, packageAConfig, packageASliceFile] = built.value;
+    const paths = { projectionFile, packageFactory, packageAConfig, packageASliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -5950,20 +6076,21 @@ describe("package projection slices, projected under a folder the repository roo
   it("hands the same texts whether or not the root projection exists yet", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        packageFactory: "packages/a/src/factory.ts",
-        packageAConfig: "packages/a/eslint.config.mjs",
-        packageASliceFile: "packages/a/disciplines.eslint.mjs",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "packages/a/src/factory.ts",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, packageFactory, packageAConfig, packageASliceFile] = built.value;
+    const paths = { projectionFile, packageFactory, packageAConfig, packageASliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -6051,22 +6178,22 @@ describe("package projection slices, a folder holding its own disciplines.json",
   it("names the folder beside a not-included projection when its own config loses the carve-out this repository records there", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        packageBConfig: "packages/b/eslint.config.mjs",
-        nestedSelection: "packages/b/disciplines.json",
-        nestedFile: "packages/b/src/old.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/b/eslint.config.mjs",
+        "packages/b/disciplines.json",
+        "packages/b/src/old.ts",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile } =
+    const [projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile] =
       built.value;
     const paths = { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile };
     const firstEdition = createEdition("1");
@@ -6094,22 +6221,22 @@ describe("package projection slices, a folder holding its own disciplines.json",
   it("names no slice when the projection is in effect there, yet still names the folder as one whose files load its own config", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        packageBConfig: "packages/b/eslint.config.mjs",
-        nestedSelection: "packages/b/disciplines.json",
-        nestedFile: "packages/b/src/old.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/b/eslint.config.mjs",
+        "packages/b/disciplines.json",
+        "packages/b/src/old.ts",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile } =
+    const [projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile] =
       built.value;
     const paths = { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile };
     const firstEdition = createEdition("1");
@@ -6133,22 +6260,22 @@ describe("package projection slices, a folder holding its own disciplines.json",
   it("names nothing for a folder with no file under check", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        packageBConfig: "packages/b/eslint.config.mjs",
-        nestedSelection: "packages/b/disciplines.json",
-        nestedFile: "packages/b/src/old.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/b/eslint.config.mjs",
+        "packages/b/disciplines.json",
+        "packages/b/src/old.ts",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile } =
+    const [projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile] =
       built.value;
     const paths = { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile };
     const firstEdition = createEdition("1");
@@ -6170,22 +6297,22 @@ describe("package projection slices, a folder holding its own disciplines.json",
   it("names nothing when ESLint resolves every file from the repository root config, which never loads the folder's own config", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-        packageBConfig: "packages/b/eslint.config.mjs",
-        nestedSelection: "packages/b/disciplines.json",
-        nestedFile: "packages/b/src/old.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "src/a.ts",
+        "src/factory.ts",
+        "packages/b/eslint.config.mjs",
+        "packages/b/disciplines.json",
+        "packages/b/src/old.ts",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile } =
+    const [projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile] =
       built.value;
     const paths = { projectionFile, fileA, factory, packageBConfig, nestedSelection, nestedFile };
     const firstEdition = createEdition("1");
@@ -6209,20 +6336,21 @@ describe("package projection slices, a run that cannot finish", () => {
   it("writes and removes nothing when one slice cannot be read", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "disciplines.eslint.mjs",
-        packageAConfig: "packages/a/eslint.config.mjs",
-        packageASliceFile: "packages/a/disciplines.eslint.mjs",
-        oldSliceFile: "packages/old/disciplines.eslint.mjs",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: [
+        "disciplines.eslint.mjs",
+        "packages/a/eslint.config.mjs",
+        "packages/a/disciplines.eslint.mjs",
+        "packages/old/disciplines.eslint.mjs",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, packageAConfig, packageASliceFile, oldSliceFile] = built.value;
+    const paths = { projectionFile, packageAConfig, packageASliceFile, oldSliceFile };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectionFiles = createAnsweringProjectionFiles(
@@ -6264,19 +6392,15 @@ describe("package projection slices, a run that cannot finish", () => {
 
 describe("createEslintRunner", () => {
   it("looks for the projection at the file it is handed, in the repository it runs over", async () => {
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({
-      entries: {
-        projectionFile: "team.eslint.mjs",
-        fileA: "src/a.ts",
-        factory: "src/factory.ts",
-      } as const,
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({
+      entries: ["team.eslint.mjs", "src/a.ts", "src/factory.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const { projectionFile, fileA, factory } = built.value;
+    const [projectionFile, fileA, factory] = built.value;
     const paths = { fileA, factory };
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("absent");
     const runner = createEslintRunner({
@@ -6316,9 +6440,9 @@ describe("createVersionOneProjectionPort", () => {
   it("names the projection file it is handed and the selected legacy rule without reading the file or writing", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const built = createRepoPath("team.eslint.mjs");
     assert(built.outcome === "ok");
     const projectionFile = built.value;
@@ -6366,9 +6490,9 @@ describe("createVersionOneProjectionPort", () => {
   it("prepares the projection at the file it is handed", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const built = createRepoPath("team.eslint.mjs");
     assert(built.outcome === "ok");
     const projectionFile = built.value;
@@ -6411,9 +6535,9 @@ describe("createVersionOneProjectionPort mapping a version 1 projection's import
   it("replaces a version 1 plugin import with the planned namespace's own import, relative to the projection's folder, keeping the rest of the text", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const built = createRepoPath("packages/a/disciplines.eslint.mjs");
     assert(built.outcome === "ok");
     const packageASliceFile = built.value;
@@ -6460,14 +6584,14 @@ describe("createVersionOneProjectionPort mapping a version 1 projection's import
   });
 
   it("replaces a version 1 plugin import whose namespace draws on two modules with the namespace plugin created from both, imported relative to the projection's folder", async () => {
-    const addresses = everyOkKeyed({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({ entries: TWO_PIECE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const { classSyntax, forOf } = addresses.value;
+    const [classSyntax, forOf] = addresses.value;
     const classClause = createClassClause({ classSyntax });
     const loopsClause = createLoopsClause({ forOf });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const packageASliceFile = createRepoPath("packages/a/disciplines.eslint.mjs");
     assert(packageASliceFile.outcome === "ok");
     const handed = createRepoPath("disciplines.eslint.mjs");
@@ -6529,9 +6653,9 @@ export default [{ plugins: { hone: piece0 } }];
   it("refuses naming a version 1 namespace that no planned clause holds", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
     const projectionFile = built.value;
@@ -6580,9 +6704,9 @@ export default [{ plugins: { hone: piece0 } }];
   it("returns a projection with no version 1 plugin import as it was, planning nothing", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
+    const [repoRoot, installRoot] = roots.value;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
     const projectionFile = built.value;
@@ -6629,12 +6753,13 @@ describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const unavailable: RunnerFailure = {
@@ -6687,12 +6812,13 @@ describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classClause = createClassClause({ classSyntax: classSyntax.value });
-    const built = everyOkKeyed({
-      entries: { projectionFile: "disciplines.eslint.mjs", classCase: "cases/class.ts" } as const,
+    const built = everyOk({
+      entries: ["disciplines.eslint.mjs", "cases/class.ts"] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, classCase] = built.value;
+    const paths = { projectionFile, classCase };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
@@ -6751,12 +6877,13 @@ describe("eslintRunnerOver, over a clause whose piece reuses a typescript-eslint
   it("asks for no reused package when no clause reuses a rule", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const roots = everyOkKeyed({ entries: ROOTS, resolve: createAbsoluteRoot });
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
-    const { repoRoot, installRoot } = roots.value;
-    const built = everyOkKeyed({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
+    const [repoRoot, installRoot] = roots.value;
+    const built = everyOk({ entries: CLASS_RUN_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
-    const paths = built.value;
+    const [projectionFile, fileA, factory] = built.value;
+    const paths = { projectionFile, fileA, factory };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const readSources = vi
