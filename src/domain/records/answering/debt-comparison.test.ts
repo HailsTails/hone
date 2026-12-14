@@ -996,12 +996,15 @@ it("fails a hone.config.json change whose debt count on a file it does not touch
   ]);
 });
 
-it("fails whole-symptom landing debt once on a file the change touched", () => {
+it("names Hone and team whole-symptom landing debt on a touched file", () => {
   const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingRevisionCommit.outcome === "ok");
-  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  const paths = everyOk({
+    entries: [ORDER, RECEIPT, LEDGER, "hone-records/acme/debt/loop-keyword.json"] as const,
+    resolve: createRepoPath,
+  });
   assert(paths.outcome === "ok");
-  const [order, receipt, ledger] = paths.value;
+  const [order, receipt, ledger, teamLedger] = paths.value;
   const measuredInput = createMeasuredInput({
     landing: landingRevisionCommit.value,
     order,
@@ -1009,11 +1012,20 @@ it("fails whole-symptom landing debt once on a file the change touched", () => {
     ledger,
   });
   const whole: Debt = { ...UNCOUNTED_DEBT, file: order, reach: { reaches: "whole-symptom" } };
-  const wholePlacement = { place: { file: ledger, index: 0 }, record: whole };
+  const name = createRuleSetName("acme");
+  assert(name.outcome === "ok");
+  const teamWhole: Debt = {
+    ...whole,
+    symptom: { ruleSet: { name: name.value }, name: "loop-keyword" },
+  };
+  const placements = [
+    { place: { file: ledger, index: 0 }, record: whole },
+    { place: { file: teamLedger, index: 0 }, record: teamWhole },
+  ];
   const request: Parameters<typeof compareWithoutAllowances>[0] = {
     ...measuredInput,
-    base: { measured: "yes", placements: [wholePlacement] },
-    records: [wholePlacement],
+    base: { measured: "yes", placements },
+    records: placements,
     findings: [],
     totals: [],
   };
@@ -1022,6 +1034,7 @@ it("fails whole-symptom landing debt once on a file the change touched", () => {
 
   expect(compared.issues).toEqual([
     { kind: "whole-symptom", file: order, symptom: "loop-keyword", held: "on-a-touched-file" },
+    { kind: "whole-symptom", file: order, symptom: "acme/loop-keyword", held: "on-a-touched-file" },
   ]);
 });
 
