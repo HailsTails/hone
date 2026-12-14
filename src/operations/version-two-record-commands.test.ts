@@ -4,7 +4,6 @@ import type { AuthoriseRequest } from "../application/ports/authorising.ts";
 import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
-import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
 import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
@@ -430,12 +429,6 @@ const createRenameAnsweringInput = (request: {
     recordsStoreOf: vi
       .fn<RecordsStoreOf>()
       .mockReturnValue({ apply: vi.fn().mockReturnValue({ outcome: "ok", value: undefined }) }),
-    recordsReader: {
-      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-        outcome: "ok",
-        value: RENAME_RECORDS,
-      }),
-    },
     recordsEditor: {
       ...input.recordsEditor,
       documentsWithRepointed: vi
@@ -450,7 +443,7 @@ const createRenameAnsweringInput = (request: {
 };
 
 describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => {
-  it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing and writing the count it was missing", async () => {
+  it("repoints the debt held at the file's path in the base to the path git sees it renamed to, recording nothing, writing the count it was missing, and reading no records past the run's", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const recordsFolder = createRepoPath("hone-records");
@@ -472,6 +465,7 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
     expect({
       recorded,
       repointed: vi.mocked(input.recordsEditor.documentsWithRepointed).mock.calls,
+      read: vi.mocked(input.recordsReader.recordsReadingOf).mock.calls,
     }).toEqual({
       recorded: {
         outcome: "ok",
@@ -504,6 +498,7 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
           },
         ],
       ],
+      read: [],
     });
   });
 });
@@ -535,11 +530,6 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
         renamed: vi
           .fn<VersionTwoStages["renamed"]>()
           .mockReturnValue({ measured: "yes", renamed: new Map() }),
-      },
-      recordsReader: {
-        recordsReadingOf: vi
-          .fn<RecordsReader["recordsReadingOf"]>()
-          .mockReturnValue({ outcome: "ok", value: COUNTED_DEBT_READING }),
       },
       recordsEditor: { ...input.recordsEditor, mapRecountsToDocuments },
       leave: [],
@@ -1146,11 +1136,6 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
             landingRevision: landingRevisionCommit.value,
           }),
         },
-        recordsReader: {
-          recordsReadingOf: vi
-            .fn<RecordsReader["recordsReadingOf"]>()
-            .mockReturnValue({ outcome: "ok", value: records }),
-        },
         requested: { kind: "given", base: { kind: "target", target: "origin/main" } },
         leave: [],
         projectCommand: PROJECT_COMMAND,
@@ -1345,6 +1330,7 @@ describe("the records folder the input hands in", () => {
 
     runVersionTwoAuthorise({
       ...input,
+      recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: RENAME_RECORDS }) },
       intent: "add",
       authorising: { ...AUTHORISING, answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
     });

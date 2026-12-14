@@ -28,7 +28,6 @@ import type {
   Owing,
   StatedOutsideParty,
   RecordRefusal,
-  RecordsAtBase,
   SymptomReach,
   RecordReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
@@ -51,7 +50,11 @@ import {
   deviationWireSchema,
   statedAuthorisedLocationWireSchema,
 } from "../records-wire.ts";
-import { createCarriedDebtStanding, createCarriedStanding } from "./carried-standing.ts";
+import {
+  type CarriedBase,
+  createCarriedDebtStanding,
+  createCarriedStanding,
+} from "./carried-standing.ts";
 import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
 
 type Resolution<Value> = Result<Value, readonly RecordRefusal[]>;
@@ -68,7 +71,7 @@ export type RecordLookups = Pick<
 > & { readonly recordsFolder: RepoPath };
 
 export type Resolving = RecordLookups & {
-  readonly base: RecordsAtBase;
+  readonly base: CarriedBase;
   readonly file: RepoPath;
   readonly entry: ReadonlyJsonValue;
 };
