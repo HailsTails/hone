@@ -45,10 +45,7 @@ import {
   createUpgradeRemedy,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
-import {
-  type CommandOutcome,
-  projectCommandOutcome,
-} from "../infrastructure/command-line/outcomes/command-outcome.ts";
+import { projectCommandOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import {
   mapLinesToOutcome,
   mapRecordCommandToOutcome,

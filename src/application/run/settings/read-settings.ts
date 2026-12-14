@@ -1,7 +1,6 @@
 import {
   checkAddressTextOf,
   checkNamesOf,
-  type AddressedCheck,
 } from "../../../domain/language-layer/check-address-text.ts";
 import { createClauseChecks } from "../../../domain/language-layer/clause-checks.ts";
 import { createCheckEngines } from "../../../domain/language-layer/rule-content.ts";

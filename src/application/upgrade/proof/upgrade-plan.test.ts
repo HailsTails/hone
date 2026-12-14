@@ -4,7 +4,6 @@ import type {
   Check,
   Engine,
   Principle,
-  RecordKind,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,

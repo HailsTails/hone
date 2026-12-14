@@ -6,7 +6,6 @@ import type {
   Engine,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Symptom,
   SymptomCatalogue,
@@ -833,7 +832,6 @@ describe("runVersionTwo", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettings(firstEdition.value);
     const debtAtBase = {
       place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
       record: {

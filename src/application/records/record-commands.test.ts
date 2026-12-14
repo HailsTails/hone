@@ -11,7 +11,6 @@ import type {
   Check,
   Engine,
   Principle,
-  RecordKind,
   Recipe,
   Rule,
   Symptom,
