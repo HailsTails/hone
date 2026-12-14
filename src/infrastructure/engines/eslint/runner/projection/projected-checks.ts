@@ -34,7 +34,7 @@ const PLUGIN_EXPORT = "eslint-plugin";
 
 const PLUGIN_SOURCE = "src/eslint-plugin.ts";
 
-const projectedRuleOf = (request: {
+const createProjectedRule = (request: {
   readonly check: AddressedCheck;
   readonly ruleSet: CheckBinding["ruleSet"];
   readonly settings: z.output<typeof eslintPieceSettingsSchema>;
@@ -91,7 +91,7 @@ const createProjectedCheck = (request: {
   if (check === undefined) {
     return { outcome: "failed", error: { kind: "check-unknown", address: binding.address } };
   }
-  const projected = projectedRuleOf({
+  const projected = createProjectedRule({
     check,
     ruleSet: binding.ruleSet,
     settings: settings.data,

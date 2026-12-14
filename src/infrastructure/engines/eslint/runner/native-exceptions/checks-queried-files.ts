@@ -277,7 +277,7 @@ type EffectRequest = {
   readonly testFiles: TestFiles;
 };
 
-const answeredOff = (request: EffectRequest): ProjectionEffect => {
+const createAnsweredOffEffect = (request: EffectRequest): ProjectionEffect => {
   return request.queried.checked.every(
     (checked) =>
       allOffIn({
@@ -302,7 +302,7 @@ const answeredOff = (request: EffectRequest): ProjectionEffect => {
     : "not-in-effect";
 };
 
-const enabledWhereReached = (request: EffectRequest): ProjectionEffect =>
+const createReachedEnabledEffect = (request: EffectRequest): ProjectionEffect =>
   request.selected.every(
     (entry) =>
       enabledEverywhere({
@@ -317,12 +317,13 @@ const enabledWhereReached = (request: EffectRequest): ProjectionEffect =>
     ? "in-effect"
     : "not-in-effect";
 
-export const projectionEffectOf = (request: EffectRequest): ProjectionEffect =>
-  enabledWhereReached(request) === "in-effect" && answeredOff(request) === "in-effect"
+export const createProjectionEffect = (request: EffectRequest): ProjectionEffect =>
+  createReachedEnabledEffect(request) === "in-effect" &&
+  createAnsweredOffEffect(request) === "in-effect"
     ? "in-effect"
     : "not-in-effect";
 
-export const namedQueryExceptionsOf = (request: {
+export const createNamedQueryExceptions = (request: {
   readonly selected: readonly SelectedNamedCheck[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;

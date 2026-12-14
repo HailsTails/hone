@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../domain/settings/test-files.ts";
 import {
   fileRoleOf,
+  mapFileToCheckReach,
   mapFileToCheckScopes,
   mapFileToFolderScope,
   mapTestFileToKind,
@@ -213,5 +214,22 @@ describe("mapFileToCheckScopes", () => {
     const placed = mapFileToCheckScopes({ file, testFiles: DEFAULT_TEST_FILES });
 
     expect(placed).toStrictEqual(scopes);
+  });
+});
+
+describe("mapFileToCheckReach", () => {
+  it.each([
+    { file: "src/route.d.ts", scope: undefined, reach: "reached" },
+    { file: "dist/route.js", scope: undefined, reach: "reached" },
+    { file: "src/route.test.ts", scope: "tests", reach: "reached" },
+    { file: "src/route.ts", scope: "tests", reach: "outside" },
+    { file: "src/route.integration.test.ts", scope: "unit-tests", reach: "outside" },
+    { file: "src/route.test.ts", scope: "unit-tests", reach: "reached" },
+    { file: "src/route.ts", scope: "production", reach: "reached" },
+    { file: "src/route.d.ts", scope: "production", reach: "outside" },
+  ] as const)("finds $file $reach by a check scoped to $scope", ({ file, scope, reach }) => {
+    const found = mapFileToCheckReach({ file, testFiles: DEFAULT_TEST_FILES, scope });
+
+    expect(found).toBe(reach);
   });
 });
