@@ -9,23 +9,41 @@ permissions:
 
 jobs:
   speed:
-    name: Whole-repo check speed against the last stable release or the merge base
+    name: Whole-repo check speed of the ${{ matrix.sample.name }} sample against the last stable release or the merge base
     if: "(github.event.action != 'edited' || github.event.changes.title) && (github.event.action != 'labeled' || github.event.label.name == 'speed-check' || github.event.label.name == 'speed-accepted') && (startsWith(github.event.pull_request.title, 'chore(release): ') || contains(github.event.pull_request.labels.*.name, 'speed-check'))"
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        sample:
+          - name: walker and ESLint
+            settings: delivery/speed-baseline/sample-settings.json
+            target-revision: bf77cb293be348a0a71dd74a28948594ad733577
+            cold-cpu-allowance: 8
+            cold-wall-allowance: 7
+            warm-cpu-allowance: 6
+            warm-wall-allowance: 6
+          - name: Oxlint
+            settings: delivery/speed-baseline/oxlint-sample-settings.json
+            target-revision: 200b8659d8d69f8adcd4dd83b5ed7c24a49e22e0
+            cold-cpu-allowance: 8
+            cold-wall-allowance: 7
+            warm-cpu-allowance: 6
+            warm-wall-allowance: 6
     concurrency:
-      group: speed-${{ github.ref }}
+      group: speed-${{ github.ref }}-${{ matrix.sample.settings }}
       cancel-in-progress: true
     timeout-minutes: 50
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       RELEASE_PULL_REQUEST: "${{ startsWith(github.event.pull_request.title, 'chore(release): ') }}"
-      SAMPLE_SETTINGS: delivery/speed-baseline/sample-settings.json
+      SAMPLE_SETTINGS: ${{ matrix.sample.settings }}
       TARGET_REPOSITORY: https://github.com/HailsTails/aidlc-workflows.git
-      TARGET_REVISION: bf77cb293be348a0a71dd74a28948594ad733577
-      COLD_CPU_ALLOWANCE: 8
-      COLD_WALL_ALLOWANCE: 7
-      WARM_CPU_ALLOWANCE: 6
-      WARM_WALL_ALLOWANCE: 6
+      TARGET_REVISION: ${{ matrix.sample.target-revision }}
+      COLD_CPU_ALLOWANCE: ${{ matrix.sample.cold-cpu-allowance }}
+      COLD_WALL_ALLOWANCE: ${{ matrix.sample.cold-wall-allowance }}
+      WARM_CPU_ALLOWANCE: ${{ matrix.sample.warm-cpu-allowance }}
+      WARM_WALL_ALLOWANCE: ${{ matrix.sample.warm-wall-allowance }}
     defaults:
       run:
         shell: bash
@@ -50,9 +68,13 @@ jobs:
             revision="$(node delivery/speed-baseline/baseline-releases-command.ts "$(git tag --list 'v*')" | while read -r tag; do if git cat-file -e "$tag:$SAMPLE_SETTINGS" 2>/dev/null; then echo "$tag"; break; fi; done)"
           else
             revision="$(git merge-base HEAD "$BASE_SHA")"
+            if ! git cat-file -e "$revision:$SAMPLE_SETTINGS" 2>/dev/null; then
+              echo "::notice::The merge base does not hold $SAMPLE_SETTINGS yet, so this sample has nothing to be compared with"
+              revision=""
+            fi
           fi
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
-          [ -n "$revision" ] || echo "::notice::No stable release holds $SAMPLE_SETTINGS yet, so this release has nothing to be compared with"
+          [ -n "$revision" ] || [ "$RELEASE_PULL_REQUEST" != "true" ] || echo "::notice::No stable release holds $SAMPLE_SETTINGS yet, so this release has nothing to be compared with"
       - name: Fetch the target at its pinned revision
         if: steps.baseline.outputs.revision != ''
         run: |
