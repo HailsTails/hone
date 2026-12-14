@@ -261,6 +261,24 @@ const EXPRESSION_FORMS = [
     edition: "1",
     form: "a-call-passed-to-expect",
   },
+  {
+    name: "calls inside an array passed to expect",
+    source: "expect([fileText.write(first), fileText.write(second)]);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "an awaited call inside an object passed to expect",
+    source: "expect({ saved: await save(order) });",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call spread into a nested array passed to expect",
+    source: "expect([[...read()]]);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
 ];
 
 const PLAIN_EXPRESSIONS = [
@@ -275,6 +293,9 @@ const PLAIN_EXPRESSIONS = [
   { name: "a function passed to expect", source: "expect(() => act());" },
   { name: "a mock's calls passed to expect", source: "expect(spy.mock.calls);" },
   { name: "an awaited name passed to expect", source: "expect(await pending);" },
+  { name: "an array of names passed to expect", source: "expect([first, second]);" },
+  { name: "an object of names passed to expect", source: "expect({ id, calls: spy.mock.calls });" },
+  { name: "a function inside an object passed to expect", source: "expect({ act: () => act() });" },
 ];
 
 const CALL_PASSED_TO_EXPECT_REMEDY = {
@@ -1656,6 +1677,69 @@ describe("the walker on a call passed to expect", () => {
       introducedIn: "1",
       describes: "an-assertion-shape",
       remedy: CALL_PASSED_TO_EXPECT_REMEDY,
+    });
+  });
+});
+
+describe("the walker on a call inside a literal passed to expect", () => {
+  it.each([
+    {
+      edition: "4",
+      hits: [
+        {
+          file: FILE,
+          check: ASSERTION_ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "expect([write(first), write(second)]).toEqual([]);",
+          remedy: CALL_PASSED_TO_EXPECT_REMEDY,
+        },
+      ],
+    },
+    { edition: "3", hits: [] },
+  ] as const)("reports it from edition 4, here edition $edition", async ({ edition, hits }) => {
+    const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+    assert(paths.outcome === "ok");
+    const [filePath] = paths.value;
+    const bindingEdition = createEdition(edition);
+    assert(bindingEdition.outcome === "ok");
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const bindings: readonly CheckBinding[] = [
+      {
+        ...CLAUSE,
+        address: ASSERTION_ADDRESS,
+        forms: ASSERTION_FORMS,
+        edition: bindingEdition.value,
+      },
+    ];
+    const prepared = check.createCheck({
+      bindings,
+      repository: { ...REPOSITORY, files: paths.value },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: filePath,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
+          outcome: "ok",
+          value: "expect([write(first), write(second)]).toEqual([]);",
+        }),
+      },
+      pieces: [{ modulePath: PIECE_ROOT, bindings, check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { hits, nativeExceptions: [], applicable: [ASSERTION_ADDRESS], inapplicable: [] },
     });
   });
 });
