@@ -4,7 +4,8 @@ import type { Result } from "../../src/domain/result.ts";
 export type HoneCheckFailure =
   | { readonly kind: "check-exited"; readonly status: number; readonly output: string }
   | { readonly kind: "check-unlaunched"; readonly detail: string }
-  | { readonly kind: "cpu-time-missing" };
+  | { readonly kind: "cpu-time-missing" }
+  | { readonly kind: "oxlint-launches-unread"; readonly path: string; readonly detail: string };
 
 export type HoneCheckPort = {
   readonly run: (request: {

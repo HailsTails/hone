@@ -3,8 +3,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { Anchor } from "../../../../domain/finding/anchor.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
+import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
-import { ruleSetNameOf } from "../../../../domain/rule-set/rule-set-name-of.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
 import type { CodeLine } from "./pieces/code-text.ts";
@@ -285,6 +285,8 @@ describe("observeWalkerFile", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
     const teamPiece = preparedPiece({
       modulePath: "team.ts",
@@ -292,7 +294,7 @@ describe("observeWalkerFile", () => {
         {
           ...SECOND_CLAUSE,
           address: "team-cast#cast-site",
-          ruleSet: { name: ruleSetNameOf("acme") },
+          ruleSet: { name: acme.value },
           edition: firstEdition.value,
         },
       ],

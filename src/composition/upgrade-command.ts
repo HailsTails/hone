@@ -14,8 +14,9 @@ import {
 } from "../application/upgrade/settings-format/layers-list-upgrade.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
+import { isRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
+import { isEveryValue } from "../domain/settings/every-value.ts";
 import {
   SETTINGS_FILE_NAME,
   type SettingsFileFault,
@@ -66,7 +67,7 @@ import {
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
-import { createWrittenRepoPath, type WrittenRepoPathRefused } from "./written-repo-path.ts";
+import { createWrittenRepoPathsRefused, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
@@ -246,16 +247,16 @@ export const createUpgradeInput = (
   };
 };
 
+const UPGRADE_FILES = {
+  settingsFile: SETTINGS_FILE_NAME,
+  versionOneProjectionFile: VERSION_ONE_PROJECTION_FILE_NAME,
+} as const;
+
 export const createUpgradeFiles = (): Result<UpgradeFiles, WrittenRepoPathRefused> => {
-  const files = everyOk({
-    entries: [SETTINGS_FILE_NAME, VERSION_ONE_PROJECTION_FILE_NAME] as const,
-    resolve: createWrittenRepoPath,
-  });
-  if (files.outcome === "failed") {
-    return files;
+  if (!isEveryValue(UPGRADE_FILES, isRepoPath)) {
+    return createWrittenRepoPathsRefused({ texts: UPGRADE_FILES });
   }
-  const [settingsFile, versionOneProjectionFile] = files.value;
-  return { outcome: "ok", value: { settingsFile, versionOneProjectionFile } };
+  return { outcome: "ok", value: UPGRADE_FILES };
 };
 
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {

@@ -2,7 +2,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import { readRenamedSinceBase } from "./renamed-since-base.ts";
 
@@ -12,15 +13,15 @@ describe("readRenamedSinceBase", () => {
     assert(repoRoot.outcome === "ok");
     const sinceCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(sinceCommit.outcome === "ok");
-
+    const paths = everyOk({
+      entries: ["src/cart.ts", "src/basket.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [cart, basket] = paths.value;
     const renamedSince = vi.fn<GitPort["renamedSince"]>().mockReturnValue({
       outcome: "ok",
-      value: new Map([
-        [
-          repoPathOf("src/cart.ts"),
-          { basePath: repoPathOf("src/basket.ts"), content: "unchanged" },
-        ],
-      ]),
+      value: new Map([[cart, { basePath: basket, content: "unchanged" }]]),
     });
 
     const renamed = readRenamedSinceBase({
@@ -32,12 +33,7 @@ describe("readRenamedSinceBase", () => {
     expect({ renamed, asked: renamedSince.mock.calls }).toEqual({
       renamed: {
         measured: "yes",
-        renamed: new Map([
-          [
-            repoPathOf("src/cart.ts"),
-            { basePath: repoPathOf("src/basket.ts"), content: "unchanged" },
-          ],
-        ]),
+        renamed: new Map([["src/cart.ts", { basePath: "src/basket.ts", content: "unchanged" }]]),
       },
       asked: [
         [

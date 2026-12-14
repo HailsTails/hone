@@ -2,14 +2,14 @@ import type { AbsolutePath } from "../../src/domain/repository/absolute-path-typ
 import type { Result } from "../../src/domain/result.ts";
 import type { HoneCheckFailure } from "./hone-check-port.ts";
 import type { Leftover, PreparationRefusal } from "./speed-baseline-outcome.ts";
-import type { SampleTimes, SpeedSide } from "./speed-samples.ts";
+import type { SpeedSide } from "./speed-samples.ts";
 import type { WrittenSample } from "./write-sample.ts";
 import type { SideInstall } from "./write-side-install.ts";
 
-export type SampleRun =
+export type SampleRun<Value> =
   | {
       readonly kind: "measured";
-      readonly times: SampleTimes;
+      readonly value: Value;
       readonly setUpMilliseconds: number;
       readonly leftovers: readonly Leftover[];
     }
@@ -24,6 +24,13 @@ export type SampleRun =
       readonly leftovers: readonly Leftover[];
     };
 
+export type SampleCheck<Value> = (request: {
+  readonly temporaryFolder: AbsolutePath;
+  readonly command: AbsolutePath;
+  readonly copy: AbsolutePath;
+  readonly baseRevision: string;
+}) => Result<Value, HoneCheckFailure>;
+
 export type SampleStages = {
   readonly writeSample: (request: {
     readonly repo: AbsolutePath;
@@ -32,27 +39,22 @@ export type SampleStages = {
     readonly install: SideInstall;
     readonly tree: string;
   }) => WrittenSample;
-  readonly runTimedChecks: (request: {
-    readonly temporaryFolder: AbsolutePath;
-    readonly command: AbsolutePath;
-    readonly copy: AbsolutePath;
-    readonly baseRevision: string;
-  }) => Result<SampleTimes, HoneCheckFailure>;
   readonly removeSample: (request: {
     readonly repo: AbsolutePath;
     readonly copy: AbsolutePath;
   }) => readonly Leftover[];
 };
 
-export const runSpeedSample = (request: {
+export const runSpeedSample = <Value>(request: {
   readonly stages: SampleStages;
+  readonly check: SampleCheck<Value>;
   readonly repo: AbsolutePath;
   readonly side: SpeedSide;
   readonly sampleIndex: number;
   readonly install: SideInstall;
   readonly tree: string;
   readonly baseRevision: string;
-}): SampleRun => {
+}): SampleRun<Value> => {
   const { stages, repo } = request;
   const sample = stages.writeSample({
     repo,
@@ -68,18 +70,18 @@ export const runSpeedSample = (request: {
     const leftovers = stages.removeSample({ repo, copy: sample.copy });
     return { kind: "unprepared", refusal: sample.refusal, leftovers };
   }
-  const times = stages.runTimedChecks({
+  const checked = request.check({
     temporaryFolder: sample.temporaryFolder,
     command: request.install.command,
     copy: sample.copy,
     baseRevision: request.baseRevision,
   });
   const leftovers = stages.removeSample({ repo, copy: sample.copy });
-  return times.outcome === "failed"
-    ? { kind: "check-failed", failure: times.error, leftovers }
+  return checked.outcome === "failed"
+    ? { kind: "check-failed", failure: checked.error, leftovers }
     : {
         kind: "measured",
-        times: times.value,
+        value: checked.value,
         setUpMilliseconds: sample.setUpMilliseconds,
         leftovers,
       };

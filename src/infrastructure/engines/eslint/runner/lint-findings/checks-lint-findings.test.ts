@@ -4,20 +4,13 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { MisnamedRuleId, SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import type { LintedFile } from "../toolchain/eslint-instance.ts";
 import { createNamedLintedFindings, measuredOn, parseableFile } from "./checks-lint-findings.ts";
 import type { LinesReader } from "./source-lines.ts";
-
-const CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-1"),
-  clause: clauseIdOf("explicit-any"),
-};
 
 const EXPLICIT_ANY: SelectedNamedCheck = {
   ruleSet: TOOL_RULE_SET,
@@ -239,19 +232,23 @@ describe("parseableFile", () => {
 
 describe("measuredOn", () => {
   it("measures each distinct clause once on the file", () => {
+    const explicitAny = createClauseAddress("CD-1#explicit-any");
+    assert(explicitAny.outcome === "ok");
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
 
     const measured = measuredOn({
       file: srcA.value,
       linted: { filePath: "/repo/src/a.ts", messages: [] },
-      clauses: [CLAUSE, CLAUSE],
+      clauses: [explicitAny.value, explicitAny.value],
     });
 
-    expect(measured).toEqual([{ clause: CLAUSE, file: "src/a.ts" }]);
+    expect(measured).toEqual([{ clause: explicitAny.value, file: "src/a.ts" }]);
   });
 
   it("measures nothing when a message names no rule", () => {
+    const explicitAny = createClauseAddress("CD-1#explicit-any");
+    assert(explicitAny.outcome === "ok");
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
 
@@ -261,7 +258,7 @@ describe("measuredOn", () => {
         filePath: "/repo/src/a.ts",
         messages: [{ ruleId: null, line: 1, column: 1, message: "odd" }],
       },
-      clauses: [CLAUSE],
+      clauses: [explicitAny.value],
     });
 
     expect(measured).toEqual([]);
