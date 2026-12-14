@@ -1,6 +1,6 @@
 import { assert, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { mapLandingToEslintDirectives } from "./landing-directives.ts";
@@ -13,6 +13,8 @@ it.each([
   ({ closing, extent }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const orderTest = createRepoPath("src/order.test.ts");
+    assert(orderTest.outcome === "ok");
     const disable = "/* eslint-disable hone/test-switched-off#skipped-tests */";
     const comments = [{ text: disable, line: 1, column: 1 }, ...closing];
     const binding = {
@@ -37,7 +39,7 @@ it.each([
     } as const;
 
     const read = mapLandingToEslintDirectives({
-      file: repoPathOf("src/order.test.ts"),
+      file: orderTest.value,
       comments,
       bindings: [binding],
       checks: [check],
