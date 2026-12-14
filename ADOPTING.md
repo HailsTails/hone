@@ -392,7 +392,7 @@ A setting in your lint or test tools that turns a check off names no Hone check.
 | `eslint-disable` or `oxlint-disable` comment | `inline-disable` | Debt or an authorised location on that check and file |
 | ESLint suppressions file | `suppression-entry` | Remove it |
 | Lint-script option such as `--rule` or `-c` | `command-line-option` | Cannot be recorded |
-| Oxlint `overrides` that change a selected rule after the projection | That config's scope is `not-included`, and the line names the override's config, rules and files | Extend the projection after that override (step 4b) |
+| Oxlint `overrides` that change a selected rule after the projection | That config's scope is `not-included`, and the line names the override's rules and files and the config that loads it | Extend the projection after that override (step 4b) |
 | vitest `include`, `exclude` or `coverage.exclude`, and coverage thresholds | Not read: none of them says which check it waives | `testFiles` names your test files (step 4) |
 
 ## 7. Record what a check cannot be made to accept
