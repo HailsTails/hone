@@ -13,7 +13,6 @@ import {
   type SymptomCatalogue,
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import type { Edition } from "../../rule-set/edition-types.ts";
 import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../runner/checks-run-report.ts";
 import type {
@@ -321,7 +320,6 @@ export const mapSiteToLackingSpecifics = (request: {
 export type UnreportedSpecific = {
   readonly specific: Specific;
   readonly check: CheckAddressText;
-  readonly from: Edition;
 };
 
 export const mapSiteToUnreportedSpecifics = (request: {
@@ -331,14 +329,14 @@ export const mapSiteToUnreportedSpecifics = (request: {
 }): readonly UnreportedSpecific[] => {
   const { record, site } = request;
   if (record.kind !== "authorised-location" || sitedAt(request) === "does-not-hold") return [];
-  return mapSiteToBoundSpecifics(request).flatMap((specific) => {
-    const from = site.check.findingSpecificsFrom?.[specific];
-    return from === undefined ||
-      site.specifics[specific] !== undefined ||
-      record.holding.binding[specific] === undefined
-      ? []
-      : [{ specific, check: checkAddressTextOf({ check: site.check }), from }];
-  });
+  return mapSiteToBoundSpecifics(request)
+    .filter(
+      (specific) =>
+        site.check.findingSpecifics.includes(specific) &&
+        site.specifics[specific] === undefined &&
+        record.holding.binding[specific] !== undefined,
+    )
+    .map((specific) => ({ specific, check: checkAddressTextOf({ check: site.check }) }));
 };
 
 export const holdsAt = (request: {

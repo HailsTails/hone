@@ -3,10 +3,13 @@ import type {
   PaidDebt,
   StaleReason,
   StaleRecord,
-  UnreportedBinding,
 } from "../../../domain/records/answering/answering.ts";
 import type { IncreasedTotal } from "../../../domain/records/answering/check-totals.ts";
 import type { OverCountedDebt } from "../../../domain/records/answering/debt-counts.ts";
+import type {
+  EditionedSpecific,
+  EditionedUnreportedBinding,
+} from "../../../domain/records/answering/unreported-editions.ts";
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import { counted } from "../printed-text.ts";
 import { recordSubjectText, referencesText } from "./record-lines.ts";
@@ -44,14 +47,18 @@ export const mapLackingBindingToLine = (
 ): string =>
   `${recordSubjectText(request.lacking.placed)}; its findings report ${request.lacking.lacking.join(" and ")}, which it does not bind: authorise each one it should answer, then run ${request.pruneCommand} to remove it`;
 
+const mapEditionedToText = (request: { readonly editioned: EditionedSpecific }): string => {
+  const { specific, check, from } = request.editioned;
+  return from === undefined
+    ? `it binds ${specific}, which ${check} does not report at the edition it runs`
+    : `it binds ${specific}, which ${check} reports from edition ${from}: set its edition to ${from} or later in checkSettings`;
+};
+
 export const mapUnreportedBindingToLine = (request: {
-  readonly unreported: UnreportedBinding;
+  readonly unreported: EditionedUnreportedBinding;
 }): string =>
   `${recordSubjectText(request.unreported.placed)}; ${request.unreported.unreported
-    .map(
-      ({ specific, check, from }) =>
-        `it binds ${specific}, which ${check} reports from edition ${from}: set its edition to ${from} or later in checkSettings`,
-    )
+    .map((editioned) => mapEditionedToText({ editioned }))
     .join("; ")}`;
 
 export const mapForfeitedToLine = (

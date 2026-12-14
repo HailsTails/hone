@@ -1003,7 +1003,7 @@ describe("answerFindings, answer", () => {
     });
   });
 
-  it("lists a location bound to RowShape as unreported, not stale, where its cast check runs an edition that reports no target", () => {
+  it("lists a location bound to RowShape once as unreported, not stale, where none of its file's casts reports a target", () => {
     const built = everyOk({
       entries: [
         "src/rows/read-row.ts",
@@ -1013,12 +1013,6 @@ describe("answerFindings, answer", () => {
     });
     assert(built.outcome === "ok");
     const [readRow, castLocationsFile] = built.value;
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const reportingFromSecond: Check = {
-      ...UNLISTED_CAST_SITE,
-      findingSpecificsFrom: { "target-type": secondEdition.value },
-    };
     const castWithNoTarget: CheckFinding = {
       ruleSet: TOOL_RULE_SET,
       check: "claimed-type#unlisted-cast-site",
@@ -1027,19 +1021,21 @@ describe("answerFindings, answer", () => {
       snippet: "JSON.parse(text) as RowShape",
       mechanism: AUDIT,
     };
+    const secondCastWithNoTarget: CheckFinding = {
+      ...castWithNoTarget,
+      anchor: { line: 7, column: 10 },
+    };
     const rowLocation = createRowLocation({
       readRow,
       castLocationsFile,
-      check: reportingFromSecond,
+      check: UNLISTED_CAST_SITE,
     });
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: createCheckEngines({
-        catalogues: [{ checks: [{ ...reportingFromSecond, heldSymptom: { recipes: [] } }] }],
-      }),
+      content: CATALOGUE_ENGINES,
       records: [rowLocation],
-      findings: [castWithNoTarget],
+      findings: [castWithNoTarget, secondCastWithNoTarget],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
@@ -1047,17 +1043,18 @@ describe("answerFindings, answer", () => {
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
-      findings: [castWithNoTarget],
+      findings: [castWithNoTarget, secondCastWithNoTarget],
       unreported: [
         {
           placed: rowLocation,
-          unreported: [
-            { specific: "target-type", check: "claimed-type#unlisted-cast-site", from: "2" },
-          ],
+          unreported: [{ specific: "target-type", check: "claimed-type#unlisted-cast-site" }],
         },
       ],
       debtFindingCounts: createFindingCounts({
-        findings: [{ check: "claimed-type#unlisted-cast-site", file: readRow }],
+        findings: [
+          { check: "claimed-type#unlisted-cast-site", file: readRow },
+          { check: "claimed-type#unlisted-cast-site", file: readRow },
+        ],
       }),
     });
   });

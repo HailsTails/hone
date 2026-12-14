@@ -14,7 +14,6 @@ import type {
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { createEdition } from "../../rule-set/create-edition.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type {
@@ -1160,27 +1159,29 @@ describe("holdsAt, an authorised location on a cast check", () => {
 describe("mapSiteToUnreportedSpecifics", () => {
   it.each([
     {
-      name: "a cast that reports no target",
+      name: "a location bound to RowShape at a cast that reports no target",
+      binding: { "target-type": "RowShape" },
       reported: {},
-      unreported: [{ specific: "target-type", check: "claimed-type#cast-expressions", from: "2" }],
+      unreported: [{ specific: "target-type", check: "claimed-type#cast-expressions" }],
     },
     {
-      name: "a cast that reports its target",
+      name: "a location bound to RowShape at a cast that reports its target",
+      binding: { "target-type": "RowShape" },
       reported: { "target-type": "RowShape" },
       unreported: [],
     },
+    {
+      name: "a location that binds no target at a cast that reports none",
+      binding: {},
+      reported: {},
+      unreported: [],
+    },
   ] as const)(
-    "names the edition that reports the bound target type for $name",
-    ({ reported, unreported }) => {
+    "names what the check does not report for $name",
+    ({ binding, reported, unreported }) => {
       const adapter = createRepoPath(ADAPTER);
       assert(adapter.outcome === "ok");
-      const secondEdition = createEdition("2");
-      assert(secondEdition.outcome === "ok");
-      const check: Check = {
-        ...CAST_CHECK,
-        findingSpecifics: ["target-type"],
-        findingSpecificsFrom: { "target-type": secondEdition.value },
-      };
+      const check: Check = { ...CAST_CHECK, findingSpecifics: ["target-type"] };
       const site = {
         check,
         symptom: CLAIMED_TYPE,
@@ -1190,7 +1191,7 @@ describe("mapSiteToUnreportedSpecifics", () => {
       };
       const record: AuthorisedLocation = {
         ...createCastLocation({ adapter: adapter.value }),
-        holding: { ...CARRIED_HOLDING, binding: { "target-type": "RowShape" } },
+        holding: { ...CARRIED_HOLDING, binding },
       };
 
       const named = mapSiteToUnreportedSpecifics({ record, site, catalogue: CATALOGUE });
@@ -1199,7 +1200,7 @@ describe("mapSiteToUnreportedSpecifics", () => {
     },
   );
 
-  it("names nothing for a check that declares no edition its target type comes from", () => {
+  it("names nothing for a check whose findings never report a target type", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
     const site = {
@@ -1211,6 +1212,22 @@ describe("mapSiteToUnreportedSpecifics", () => {
     };
     const record: AuthorisedLocation = {
       ...createCastLocation({ adapter: adapter.value }),
+      holding: { ...CARRIED_HOLDING, binding: { "target-type": "RowShape" } },
+    };
+
+    const named = mapSiteToUnreportedSpecifics({ record, site, catalogue: CATALOGUE });
+
+    expect(named).toEqual([]);
+  });
+
+  it("names nothing for a location in another file", () => {
+    const built = everyOk({ entries: [ADAPTER, OTHER_FILE] as const, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const [adapter, otherFile] = built.value;
+    const check: Check = { ...CAST_CHECK, findingSpecifics: ["target-type"] };
+    const site = { check, symptom: CLAIMED_TYPE, file: otherFile, specifics: {}, recipes: [] };
+    const record: AuthorisedLocation = {
+      ...createCastLocation({ adapter }),
       holding: { ...CARRIED_HOLDING, binding: { "target-type": "RowShape" } },
     };
 

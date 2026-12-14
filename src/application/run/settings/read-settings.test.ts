@@ -554,6 +554,35 @@ describe("readNamedSettings and the settings document", () => {
     });
   });
 
+  it("binds a selected check with the specific editions its piece declares", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const { settingsCatalogue } = createSettingsFixtures({ loops, testBody, layering });
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
+    const settingsRead = readNamedSettings({
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...loopsPiece, findingSpecificsFrom: { "target-type": secondEdition.value } },
+      }),
+    });
+
+    expect(settingsRead).toMatchObject({
+      outcome: "ok",
+      value: {
+        selection: { selected: [{ binding: { findingSpecificsFrom: { "target-type": "2" } } }] },
+      },
+    });
+  });
   it("refuses a selected check that reads layers when none are declared, naming the check and the key", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");

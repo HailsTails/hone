@@ -5,13 +5,13 @@ import type {
   ForfeitureJudgement,
   HeldException,
   LackingBinding,
-  UnreportedBinding,
   PaidDebt,
   StaleRecord,
   UnjudgedRecord,
 } from "../records/answering/answering.ts";
 import type { DebtCount } from "../records/answering/debt-counts.ts";
 import type { FindingCounts } from "../records/answering/finding-counts.ts";
+import type { EditionedUnreportedBinding } from "../records/answering/unreported-editions.ts";
 import type {
   CarriedListing,
   PlacedRecord,
@@ -120,7 +120,7 @@ export type StaleEntry =
   | { readonly kind: "record"; readonly record: StaleRecord }
   | { readonly kind: "exclude"; readonly exclude: RepoPath }
   | { readonly kind: "lacking-binding"; readonly lacking: LackingBinding }
-  | { readonly kind: "unreported-binding"; readonly unreported: UnreportedBinding };
+  | { readonly kind: "unreported-binding"; readonly unreported: EditionedUnreportedBinding };
 
 export type RunReportSections = {
   readonly excluded: readonly RepoPath[];

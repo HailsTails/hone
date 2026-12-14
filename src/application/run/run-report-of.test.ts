@@ -1058,7 +1058,7 @@ describe("createNamedRunReport, findings and records", () => {
     });
   });
 
-  it("reports each authorised location binding a specific its check's edition does not report as stale, after the lacking ones", () => {
+  it("reports each authorised location binding a specific its check's edition does not report as stale, naming the edition its binding reports it from", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1066,11 +1066,20 @@ describe("createNamedRunReport, findings and records", () => {
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const [firstEdition, secondEdition] = editions.value;
-    const selectsCast = createSelectsCast({ edition: firstEdition, castExpressions });
+    const castSelection = createCastSelection({ edition: firstEdition, castExpressions });
+    const selectsCast = {
+      ...createSelectsCast({ edition: firstEdition, castExpressions }),
+      selected: [
+        {
+          ...castSelection,
+          binding: {
+            ...castSelection.binding,
+            findingSpecificsFrom: { "target-type": secondEdition },
+          },
+        },
+      ],
+    };
     const location = carriedLocationAt({ file: FILE_A, index: 0 });
-    const unreported = [
-      { specific: "target-type", check: "claimed-type#unlisted-cast-site", from: secondEdition },
-    ] as const;
     const answer: FindingAssessment = () => ({
       judged: "touched-debt",
       unmeasured: [],
@@ -1079,7 +1088,12 @@ describe("createNamedRunReport, findings and records", () => {
       held: [],
       stale: [],
       lacking: [],
-      unreported: [{ placed: location, unreported }],
+      unreported: [
+        {
+          placed: location,
+          unreported: [{ specific: "target-type", check: "claimed-type#cast-expressions" }],
+        },
+      ],
       unjudged: [],
       forfeited: [],
       paid: [],
@@ -1096,7 +1110,17 @@ describe("createNamedRunReport, findings and records", () => {
     });
 
     expect(report).toMatchObject({
-      stale: [{ kind: "unreported-binding", unreported: { placed: location, unreported } }],
+      stale: [
+        {
+          kind: "unreported-binding",
+          unreported: {
+            placed: location,
+            unreported: [
+              { specific: "target-type", check: "claimed-type#cast-expressions", from: "2" },
+            ],
+          },
+        },
+      ],
     });
   });
 

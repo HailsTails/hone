@@ -249,6 +249,7 @@ const createSelectedCheck = (
           forms: piece.value.forms,
           conventions: piece.value.conventions,
           scope: piece.value.scope,
+          findingSpecificsFrom: piece.value.findingSpecificsFrom,
           checkSettings: settled.value.clauseSettings,
           edition: settled.value.edition,
         }),

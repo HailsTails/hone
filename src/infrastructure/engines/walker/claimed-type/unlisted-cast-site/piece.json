@@ -8,5 +8,6 @@
     "module": "cast-expressions.ts",
     "escapingDirectives": ["@ts-expect-error", "@ts-ignore", "@ts-nocheck"]
   },
-  "editions": ["1", "2"]
+  "editions": ["1", "2"],
+  "findingSpecificsFrom": { "target-type": "2" }
 }

@@ -1,7 +1,6 @@
 import type { Finding } from "../finding/governance.ts";
 import type { ClauseAddress, RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import { sameClauseAddress } from "../rule-set/clause-address.ts";
-import type { Edition } from "../rule-set/edition-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { Remedy } from "../runner/runner-result-types.ts";
@@ -132,10 +131,7 @@ export type CheckContent = CheckAddress & {
   readonly clause?: ClauseAddress;
   readonly forms: readonly string[];
   readonly findingSpecifics: readonly Specific[];
-  readonly findingSpecificsFrom?: FindingSpecificsFrom;
 };
-
-export type FindingSpecificsFrom = Partial<Readonly<Record<Specific, Edition>>>;
 
 export type Check = CheckContent & { readonly engines: readonly Engine[] };
 

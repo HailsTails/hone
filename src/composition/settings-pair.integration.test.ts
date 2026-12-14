@@ -237,6 +237,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       conventions: ["generated"],
       checkSettings: {},
+      findingSpecificsFrom: { "target-type": "2" },
     },
     editions: TWO_EDITIONS,
   },

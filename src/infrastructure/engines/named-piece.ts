@@ -8,6 +8,7 @@ import {
   checkAddressOfNames,
   type CheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
+import { SPECIFICS, type SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { Result } from "../../domain/result.ts";
 import type {
@@ -17,6 +18,7 @@ import type {
 import type { PieceSettings } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
+import { editionSchema } from "../content-files/edition.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
 import { createNamedPieceFolderSegments } from "../content-files/rule-sets/piece-folder.ts";
 import { anchorKindSchema, pieceFileSchema } from "../content-files/rule-sets/rule-set-reader.ts";
@@ -45,6 +47,7 @@ export type NamedPiece = PieceClause & {
   readonly forms: Readonly<Record<string, CheckNames>>;
   readonly conventions: readonly ConventionKey[];
   readonly scope?: CheckScope | undefined;
+  readonly findingSpecificsFrom?: SpecificEditions | undefined;
   readonly declarationPath: string;
   readonly implementation: CheckNames;
   readonly exampleOwner: CheckNames;
@@ -66,6 +69,7 @@ const implementationSchema = z.strictObject({
   settings: z.record(z.string(), z.json()),
   forms: z.record(z.string(), namedPieceImplementationSchema).default({}),
   editions: legacyPieceEntry.editions,
+  findingSpecificsFrom: z.partialRecord(z.enum(SPECIFICS), editionSchema).optional(),
 });
 
 const SHARED_SETTING_FIELDS: ReadonlySet<string> = new Set([
@@ -263,6 +267,7 @@ export const readNamedPiece = (
       forms: owner.forms,
       conventions: owner.conventions,
       scope: owner.scope,
+      findingSpecificsFrom: owner.findingSpecificsFrom,
       declarationPath,
       implementation,
       exampleOwner,
@@ -281,6 +286,7 @@ export const mapNamedPieceToCheckPiece = (piece: NamedPiece): CheckPiece => ({
   editions: piece.editions,
   conventions: piece.conventions,
   scope: piece.scope,
+  findingSpecificsFrom: piece.findingSpecificsFrom,
   forms: Object.fromEntries(
     Object.entries(piece.forms).map(([form, name]) => [form, checkAddressOfNames(name)]),
   ),

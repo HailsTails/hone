@@ -506,35 +506,6 @@ describe("catalogueContentOf", () => {
     });
   });
 
-  it("keeps the edition from which a check's findings report each specific", () => {
-    const document = {
-      ...FINDING_SPECIFICS_DOCUMENT,
-      checks: [
-        {
-          symptom: "work-inside-a-condition",
-          name: "useless-else",
-          clause: "CD-42#useless-else",
-          findingSpecifics: ["outside-party"],
-          findingSpecificsFrom: { "outside-party": "2" },
-        },
-      ],
-    };
-
-    const content = catalogueContentOf({ ruleSet: TOOL_RULE_SET, document });
-
-    assert(content.outcome === "ok");
-    const [check] = content.value.checks;
-    expect(check).toEqual({
-      name: "useless-else",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
-      page: "work-inside-a-condition/useless-else.md",
-      clause: { ruleSet: "hone", discipline: "CD-42", clause: "useless-else" },
-      forms: [],
-      findingSpecifics: ["outside-party"],
-      findingSpecificsFrom: { "outside-party": "2" },
-    });
-  });
-
   it("resolves the principles, rules, cases and recipes a document names", () => {
     const document = { ...DOCUMENT, symptoms: [], clauses: [], checks: [], namedBans: [] };
 

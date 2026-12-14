@@ -163,7 +163,7 @@ type Holders = {
   readonly unreported: readonly UnreportedBinding[];
 };
 
-const holdersAt = (
+const mapSitesToHolders = (
   request: Pick<Catalogued, "catalogue"> & {
     readonly byPlace: RecordsByPlace;
     readonly sites: readonly Site<HeldCheck<"recipes">>[];
@@ -336,7 +336,7 @@ const nativeHoldings = (
   request.runs.flatMap((run) =>
     run.nativeExceptions.map((exception) => ({
       exception: attributed({ exception, mechanism: run.mechanism }),
-      holders: holdersAt({
+      holders: mapSitesToHolders({
         byPlace: request.byPlace,
         sites: nativeSitesOf({ exception, run, engines: request.content }),
         catalogue: request.catalogue,
@@ -468,7 +468,7 @@ const findingHoldings = (
 ): readonly FindingHolding[] =>
   request.findings.map((finding) => ({
     finding,
-    ...holdersAt({
+    ...mapSitesToHolders({
       byPlace: request.byPlace,
       sites: findingSitesOf({ finding, engines: request.content }),
       catalogue: request.catalogue,

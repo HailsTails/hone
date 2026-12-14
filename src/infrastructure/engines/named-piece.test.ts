@@ -210,7 +210,7 @@ describe("readNamedPiece", () => {
       latest: "3",
     },
   ])(
-    "takes shared fields and scope from the implementation and keeps the check's own settings and editions $latest",
+    "takes shared fields, scope and specific editions from the implementation and keeps the check's own settings and editions $latest",
     ({ declaration, declared, latest }) => {
       const ambientRandomness = createCatalogueName("ambient-randomness");
       assert(ambientRandomness.outcome === "ok");
@@ -235,7 +235,7 @@ describe("readNamedPiece", () => {
         .mockReturnValueOnce({
           outcome: "ok",
           value:
-            '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"scope":"tests","settings":{"module":"random-call.ts"},"editions":["1","2"]}',
+            '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"scope":"tests","settings":{"module":"random-call.ts"},"editions":["1","2"],"findingSpecificsFrom":{"target-type":"2"}}',
         });
       const piece = readNamedPiece({
         ...SUBJECT,
@@ -251,6 +251,7 @@ describe("readNamedPiece", () => {
           pieceRoot: implementationRoot,
           anchor: { kind: "keyword", keyword: "new" },
           scope: "tests",
+          findingSpecificsFrom: { "target-type": "2" },
           settings: { module: "random-call.ts", operation: "ambient" },
           editions: { declared, default: "1", latest },
           declarations: { limit: { default: 3 } },
@@ -421,9 +422,11 @@ describe("readNamedPiece", () => {
 });
 
 describe("mapNamedPieceToCheckPiece", () => {
-  it("hands settings load the conventions the check reads and its scope", () => {
+  it("hands settings load the conventions the check reads, its scope and its specific editions", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const ambientRandomness = createCatalogueName("ambient-randomness");
     assert(ambientRandomness.outcome === "ok");
     const directCall = createCatalogueName("direct-call");
@@ -444,6 +447,7 @@ describe("mapNamedPieceToCheckPiece", () => {
       forms: {},
       conventions: ["layers"],
       scope: "production",
+      findingSpecificsFrom: { "target-type": secondEdition.value },
       declarationPath: PIECE_PATH,
       implementation: names,
       exampleOwner: names,
@@ -462,6 +466,7 @@ describe("mapNamedPieceToCheckPiece", () => {
       forms: {},
       conventions: ["layers"],
       scope: "production",
+      findingSpecificsFrom: { "target-type": "2" },
     });
   });
 });

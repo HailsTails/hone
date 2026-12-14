@@ -33,6 +33,33 @@ describe("named runner messages", () => {
     });
   });
 
+  it("holds the edition from which the binding's findings report each specific", () => {
+    const binding = {
+      ...TEAM_BINDING,
+      ruleSet: "hone",
+      findingSpecificsFrom: { "target-type": "2" },
+    };
+
+    const parsed = checkBindingSchema.safeParse(binding);
+
+    expect(parsed).toMatchObject({
+      success: true,
+      data: { findingSpecificsFrom: { "target-type": "2" } },
+    });
+  });
+
+  it("refuses a specific edition for a specific Hone does not name", () => {
+    const binding = {
+      ...TEAM_BINDING,
+      ruleSet: "hone",
+      findingSpecificsFrom: { "row-shape": "2" },
+    };
+
+    const parsed = checkBindingSchema.safeParse(binding);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("reads a named binding owned by a team's rule set", () => {
     const binding = { ...TEAM_BINDING, ruleSet: { name: "acme" } };
 

@@ -62,7 +62,6 @@ import type {
 } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseAddressText, sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
-import { editionSchema } from "../edition.ts";
 
 export const SUPPORTED_VERSION = 1;
 
@@ -177,7 +176,6 @@ export const checkWireSchema = z.strictObject({
   clause: clauseAddressSchema.optional(),
   forms: z.array(textSchema).optional(),
   findingSpecifics: specificsSchema.optional(),
-  findingSpecificsFrom: z.partialRecord(specificSchema, editionSchema).optional(),
   flagsBeyondTheSymptom: textSchema.optional(),
   misses: textSchema.optional(),
   settingsTracedTo: textSchema.optional(),
@@ -754,13 +752,6 @@ const createCheckPage = (request: {
   readonly name: string;
 }): string => `${request.symptom.name}/${request.name}${CHECK_PAGE_EXTENSION}`;
 
-const mapWireToSpecificsFrom = (request: {
-  readonly wire: CheckWire;
-}): Pick<CheckContent, "findingSpecificsFrom"> =>
-  request.wire.findingSpecificsFrom === undefined
-    ? {}
-    : { findingSpecificsFrom: request.wire.findingSpecificsFrom };
-
 const sightedCheckOf = (request: {
   readonly wire: CheckWire;
   readonly symptom: SymptomAddress;
@@ -774,7 +765,6 @@ const sightedCheckOf = (request: {
         clause: request.clause.clause,
         forms: request.wire.forms ?? [],
         findingSpecifics: request.wire.findingSpecifics ?? [],
-        ...mapWireToSpecificsFrom({ wire: request.wire }),
       })
     : {
         outcome: "failed",
@@ -802,7 +792,6 @@ const checkOf = (request: Checking & { readonly wire: CheckWire }): Resolution<C
           page: createCheckPage({ symptom: symptom.value, name: wire.name }),
           forms: wire.forms ?? [],
           findingSpecifics: wire.findingSpecifics ?? [],
-          ...mapWireToSpecificsFrom({ wire }),
         });
   }
   const clause = checkedClauseOf({ ...request, address: wire.clause });

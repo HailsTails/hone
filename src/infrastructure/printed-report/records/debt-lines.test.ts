@@ -434,6 +434,30 @@ describe("mapUnreportedBindingToLine", () => {
       'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; it binds target-type, which claimed-type#unlisted-cast-site reports from edition 2: set its edition to 2 or later in checkSettings',
     );
   });
+
+  it("says the location's check does not report its bound target type at its edition when its binding names no edition", () => {
+    const paths = everyOk({
+      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [webhookFile, locationFile] = paths.value;
+    const location: PlacedRecord = {
+      place: { file: locationFile, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile },
+    };
+
+    const line = mapUnreportedBindingToLine({
+      unreported: {
+        placed: location,
+        unreported: [{ specific: "target-type", check: "acme-cast#team-casts" }],
+      },
+    });
+
+    expect(line).toBe(
+      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; it binds target-type, which acme-cast#team-casts does not report at the edition it runs',
+    );
+  });
 });
 
 describe("mapForfeitedToLine", () => {

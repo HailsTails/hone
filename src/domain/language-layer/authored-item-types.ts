@@ -61,7 +61,6 @@ export type SymptomItem = {
 
 export type CheckItem = {
   readonly findingSpecifics?: readonly Specific[] | undefined;
-  readonly findingSpecificsFrom?: { readonly [Reported in Specific]?: string } | undefined;
   readonly flagsBeyondTheSymptom?: string | undefined;
   readonly misses?: string | undefined;
   readonly settingsTracedTo?: string | undefined;

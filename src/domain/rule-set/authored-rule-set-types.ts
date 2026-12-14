@@ -1,4 +1,5 @@
 import type { AnchorKind } from "../finding/anchor.ts";
+import type { Specific } from "../language-layer/specifics.ts";
 import type { ConventionKey, DeclaredLayer } from "../settings/conventions.ts";
 import type { ReadonlyJsonValue } from "../settings/json-values/json-value.ts";
 
@@ -44,6 +45,7 @@ export type AuthoredPieceDeclaration =
       readonly scope?: CheckScope | undefined;
       readonly forms?: { readonly [form: string]: ImplementingCheck };
       readonly editions?: readonly string[] | undefined;
+      readonly findingSpecificsFrom?: { readonly [Reported in Specific]?: string } | undefined;
     }
   | {
       readonly version: 2;
