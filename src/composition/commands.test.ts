@@ -1729,7 +1729,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
   });
 
-  it("names a check whose total across the changed files grew past landing under no-new-findings, and the count it leaves on the touched file, writing nothing", async () => {
+  it("names a check whose total across the changed files grew past landing under no-new-findings, and the count it leaves on the touched file", async () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1743,6 +1743,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     assert(landing.outcome === "ok");
     const counted = createCountedDebt({ castCheck: reportParts.castCheck, file: fileA, debtFile });
     const cast = createCast({ file: fileA });
+    const hits = [cast, { ...cast, anchor: { line: 9, column: 2 } }];
     const stages = createStubStages({
       file: fileA,
       reportParts,
@@ -1762,12 +1763,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       }),
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
         outcome: "ok",
-        value: [
-          createEngineRun({
-            file: fileA,
-            hits: [cast, { ...cast, anchor: { line: 9, column: 2 } }],
-          }),
-        ],
+        value: [createEngineRun({ file: fileA, hits })],
       }),
       touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
         measured: "pinned-ancestor",
@@ -1784,14 +1780,67 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       held: debtHeld({ text: ONE_FINDING_DEBT_DOCUMENT }),
     });
 
-    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
-      writes: [
-        [
-          {
-            text: "claimed-type#cast-expressions left src/a.ts: counts 1, this run answers 2 with it; this change touches the file, so its findings are held to the landing count\nclaimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n",
-          },
-        ],
+    expect(ran.writes).toEqual([
+      [
+        {
+          text: "claimed-type#cast-expressions left src/a.ts: counts 1, this run answers 2 with it; this change touches the file, so its findings are held to the landing count\nclaimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n",
+        },
       ],
+    ]);
+  });
+
+  it("writes nothing and exits 0 when a check's total across the changed files grew past landing under no-new-findings", async () => {
+    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [fileA, recordsFolder, debtFile] = paths.value;
+    const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
+    assert(landing.outcome === "ok");
+    const counted = createCountedDebt({ castCheck: reportParts.castCheck, file: fileA, debtFile });
+    const cast = createCast({ file: fileA });
+    const hits = [cast, { ...cast, anchor: { line: 9, column: 2 } }];
+    const stages = createStubStages({
+      file: fileA,
+      reportParts,
+      edition: firstEdition.value,
+      settings: createSettingsStage({
+        reportParts,
+        forfeiture: "no-new-findings",
+        edition: firstEdition.value,
+      }),
+      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...NO_RECORDS,
+          records: [counted],
+          base: { measured: "yes", placements: [counted] },
+        },
+      }),
+      engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [createEngineRun({ file: fileA, hits })],
+      }),
+      touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
+        measured: "pinned-ancestor",
+        paths: new Set([fileA]),
+        landingRevision: landing.value,
+      }),
+    });
+
+    const ran = await runCommandHandler({
+      recordsFolder,
+      handler: versionTwoRecordDebtCommandOf,
+      arguments: ["--repo", "/repo", "--base-revision", landing.value],
+      stages,
+      held: debtHeld({ text: ONE_FINDING_DEBT_DOCUMENT }),
+    });
+
+    expect({ exits: ran.exits, written: ran.written }).toEqual({
       exits: [[{ code: 0 }]],
       written: [],
     });
