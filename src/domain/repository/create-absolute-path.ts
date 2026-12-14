@@ -5,7 +5,7 @@ const BACKSLASH = "\\";
 
 const BACKSLASH_FORM = /^(?:[A-Za-z]:\\|\\\\)/;
 
-export const absoluteWithin = (request: {
+export const createAbsolutePath = (request: {
   readonly root: AbsolutePath;
   readonly file: RepoPath;
 }): AbsolutePath => {
