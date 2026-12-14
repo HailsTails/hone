@@ -109,8 +109,6 @@ const FIXTURE_PATHS = [
   "discipline-exceptions",
 ] as const;
 
-type FixturePaths = readonly RepoPath[];
-
 const disk = createDefaultFileTextPort({});
 
 const SOURCE_FILES: FileTextPort = {
@@ -237,15 +235,24 @@ const createFixtureRunnerLoader = (eslint: ModuleLoad): RunnerModuleOf => {
   return async ({ mechanism }) => replies[mechanism];
 };
 
-const createFixturePorts = (request: { readonly paths: FixturePaths }) => {
-  const [
+const createFixturePorts = (request: {
+  readonly paths: {
+    readonly configFile: RepoPath;
+    readonly sourceFile: RepoPath;
+    readonly recordsFolder: RepoPath;
+    readonly versionOneSettingsFile: RepoPath;
+    readonly exceptionsFile: RepoPath;
+    readonly exceptionsFolder: RepoPath;
+  };
+}) => {
+  const {
     configFile,
     sourceFile,
     recordsFolder,
     versionOneSettingsFile,
     exceptionsFile,
     exceptionsFolder,
-  ] = request.paths;
+  } = request.paths;
   return createToolPorts({
     path,
     fileText: disk,
@@ -274,10 +281,17 @@ const createFixturePorts = (request: { readonly paths: FixturePaths }) => {
 const runCheck = (request: {
   readonly eslint: ModuleLoad;
   readonly settings: string;
-  readonly paths: FixturePaths;
+  readonly paths: {
+    readonly configFile: RepoPath;
+    readonly sourceFile: RepoPath;
+    readonly recordsFolder: RepoPath;
+    readonly versionOneSettingsFile: RepoPath;
+    readonly exceptionsFile: RepoPath;
+    readonly exceptionsFolder: RepoPath;
+  };
 }) => {
   const fixturePorts = createFixturePorts({ paths: request.paths });
-  const [configFile, sourceFile] = request.paths;
+  const { configFile, sourceFile } = request.paths;
   const stages = createVersionTwoStages({
     ports: {
       ...fixturePorts,
@@ -320,13 +334,28 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   it("passes as a whole assessment with no ESLint peer resolvable, listing the check as not run", async () => {
     const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
+    const [
+      configFile,
+      sourceFile,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    ] = paths.value;
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
       settings: NOT_RUNNING_NAMING_CONVENTION,
-      paths: paths.value,
+      paths: {
+        configFile,
+        sourceFile,
+        recordsFolder,
+        versionOneSettingsFile,
+        exceptionsFile,
+        exceptionsFolder,
+      },
     });
 
     expect(checked).toEqual({
@@ -344,10 +373,25 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   it("never loads the ESLint mechanism's module", async () => {
     const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
+    const [
+      configFile,
+      sourceFile,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    ] = paths.value;
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_RUNNING_NAMING_CONVENTION,
-      paths: paths.value,
+      paths: {
+        configFile,
+        sourceFile,
+        recordsFolder,
+        versionOneSettingsFile,
+        exceptionsFile,
+        exceptionsFolder,
+      },
     });
 
     expect(checked).toEqual({
@@ -366,10 +410,25 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
   it("passes as a whole assessment with no ESLint peer, listing the check as not adopted", async () => {
     const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
+    const [
+      configFile,
+      sourceFile,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    ] = paths.value;
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_ADOPTING_NAMING_CONVENTION,
-      paths: paths.value,
+      paths: {
+        configFile,
+        sourceFile,
+        recordsFolder,
+        versionOneSettingsFile,
+        exceptionsFile,
+        exceptionsFolder,
+      },
     });
 
     expect(checked).toEqual({
@@ -389,13 +448,28 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
     const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
+    const [
+      configFile,
+      sourceFile,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    ] = paths.value;
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
       settings: RUNNING_NAMING_CONVENTION,
-      paths: paths.value,
+      paths: {
+        configFile,
+        sourceFile,
+        recordsFolder,
+        versionOneSettingsFile,
+        exceptionsFile,
+        exceptionsFolder,
+      },
     });
 
     expect(checked).toMatchObject({
@@ -417,10 +491,25 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("lists an omitted sibling check as available without loading ESLint", async () => {
     const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
+    const [
+      configFile,
+      sourceFile,
+      recordsFolder,
+      versionOneSettingsFile,
+      exceptionsFile,
+      exceptionsFolder,
+    ] = paths.value;
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: WALKER_ONLY,
-      paths: paths.value,
+      paths: {
+        configFile,
+        sourceFile,
+        recordsFolder,
+        versionOneSettingsFile,
+        exceptionsFile,
+        exceptionsFolder,
+      },
     });
 
     expect(checked).toMatchObject({

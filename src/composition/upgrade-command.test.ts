@@ -13,14 +13,19 @@ import type { FoundTreeRecordsSource } from "../application/ports/records/record
 import type { SelectionRepository } from "../application/ports/selection/selection-repository.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
-import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
+import type {
+  RecordsDocumentRefusal,
+  RecordsReading,
+} from "../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
+import type { Result } from "../domain/result.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../domain/settings/selection/selection.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { commandOf } from "./composed-command.ts";
+import { createToolPaths } from "./tool-paths.ts";
 import type { ToolInvocation } from "./tool-ports.ts";
 import {
   createFoundTreeReach,
@@ -65,12 +70,9 @@ const PORTS = {
   versionOneProjectionOf: vi.fn(),
 };
 
-const PORT_FOLDER_PATHS = [
-  "hone-records",
-  "disciplines.json",
-  "discipline-exceptions.json",
-  "discipline-exceptions",
-] as const;
+const ROOT_PATHS = ["/repo", "/install"] as const;
+
+const TRACKED_AND_WRITTEN_PATHS = ["src/a.ts", "hone-records/debt/loop-keyword.json"] as const;
 
 const MOVED_VERSION_ONE_PATHS = [
   "config/disciplines.json",
@@ -141,19 +143,15 @@ const createGitListing = (listed: ReturnType<GitPort["trackedPaths"]>): GitPort 
 
 describe("the upgrade command", () => {
   it("exits 2 with an arguments-invalid line, reading nothing, when --repo is not given", async () => {
-    const folders = everyOk({ entries: PORT_FOLDER_PATHS, resolve: createRepoPath });
-    assert(folders.outcome === "ok");
-    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = folders.value;
+    const toolPaths = createToolPaths();
+    assert(toolPaths.outcome === "ok");
     const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
     const upgrade = commandOf({
       tool: UPGRADE,
       ports: {
         ...command,
         ...PORTS,
-        recordsFolder,
-        versionOneSettingsFile,
-        exceptionsFile,
-        exceptionsFolder,
+        ...toolPaths.value,
       },
     });
 
@@ -170,9 +168,8 @@ describe("the upgrade command", () => {
   });
 
   it("exits 2 with a git-failed line when the tracked files cannot be listed", async () => {
-    const folders = everyOk({ entries: PORT_FOLDER_PATHS, resolve: createRepoPath });
-    assert(folders.outcome === "ok");
-    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = folders.value;
+    const toolPaths = createToolPaths();
+    assert(toolPaths.outcome === "ok");
     const command = createCommandRequest({
       arguments: ["--repo", "/repo"],
       git: createGitListing(GIT_FAILED),
@@ -182,10 +179,7 @@ describe("the upgrade command", () => {
       ports: {
         ...command,
         ...PORTS,
-        recordsFolder,
-        versionOneSettingsFile,
-        exceptionsFile,
-        exceptionsFolder,
+        ...toolPaths.value,
       },
     });
 
@@ -405,8 +399,8 @@ describe("createUpgradeFiles", () => {
 });
 
 describe("createUpgradeInput", () => {
-  it("hands the upgrade the settings file, projection file and records folder it is given, reading each settings file where it is given", () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+  it("hands the upgrade the settings file, projection file and records folder it is given", () => {
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const files = everyOk({
@@ -414,36 +408,59 @@ describe("createUpgradeInput", () => {
         "config/hone.config.json",
         "packages/a/disciplines.eslint.mjs",
         "config/records",
-        "config/disciplines.json",
-        "config/exceptions.json",
-        "config/exceptions",
       ] as const,
       resolve: createRepoPath,
     });
     assert(files.outcome === "ok");
-    const [
-      settingsFile,
-      versionOneProjectionFile,
-      recordsFolder,
-      versionOneSettingsFile,
-      exceptionsFile,
-      exceptionsFolder,
-    ] = files.value;
+    const [settingsFile, versionOneProjectionFile, recordsFolder] = files.value;
+    const toolPaths = createToolPaths();
+    assert(toolPaths.outcome === "ok");
     const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
-    const ports = {
-      ...command,
-      ...PORTS,
-      recordsFolder,
-      versionOneSettingsFile,
-      exceptionsFile,
-      exceptionsFolder,
-    };
+    const ports = { ...command, ...PORTS, ...toolPaths.value, recordsFolder };
     const placed = { ports, command, located: { repoRoot, installRoot } };
     const pointers = createUpgradeReportPointers(placed);
 
     const input = createUpgradeInput({
       ...placed,
-      pointers: pointers,
+      pointers,
+      settingsFile,
+      versionOneProjectionFile,
+    });
+
+    expect({
+      settingsFile: input.settingsFile,
+      versionOneProjectionFile: input.versionOneProjectionFile,
+      recordsFolder: input.recordsFolder,
+    }).toEqual({
+      settingsFile: "config/hone.config.json",
+      versionOneProjectionFile: "packages/a/disciplines.eslint.mjs",
+      recordsFolder: "config/records",
+    });
+  });
+
+  it("reads each settings file where it is given", () => {
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({
+      entries: [
+        "config/hone.config.json",
+        "disciplines.eslint.mjs",
+        "config/disciplines.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [settingsFile, versionOneProjectionFile, versionOneSettingsFile] = files.value;
+    const toolPaths = createToolPaths();
+    assert(toolPaths.outcome === "ok");
+    const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
+    const ports = { ...command, ...PORTS, ...toolPaths.value, versionOneSettingsFile };
+    const placed = { ports, command, located: { repoRoot, installRoot } };
+    const pointers = createUpgradeReportPointers(placed);
+    const input = createUpgradeInput({
+      ...placed,
+      pointers,
       settingsFile,
       versionOneProjectionFile,
     });
@@ -452,16 +469,10 @@ describe("createUpgradeInput", () => {
     const runSettings = input.runSettingsOf({ repoRoot });
 
     expect({
-      settingsFile: input.settingsFile,
-      versionOneProjectionFile: input.versionOneProjectionFile,
-      recordsFolder: input.recordsFolder,
       settingsText,
       runSettings,
       settingsRead: vi.mocked(command.fileText.read).mock.calls,
     }).toEqual({
-      settingsFile: "config/hone.config.json",
-      versionOneProjectionFile: "packages/a/disciplines.eslint.mjs",
-      recordsFolder: "config/records",
       settingsText: { outcome: "ok", value: SELECTION },
       runSettings: {
         outcome: "ok",
@@ -474,14 +485,11 @@ describe("createUpgradeInput", () => {
       ],
     });
   });
-});
 
-describe("createUpgradeReportPointers", () => {
   it("gives the upgrade proof a page formatter relative to the adopter repository", () => {
-    const folders = everyOk({ entries: PORT_FOLDER_PATHS, resolve: createRepoPath });
-    assert(folders.outcome === "ok");
-    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = folders.value;
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    const toolPaths = createToolPaths();
+    assert(toolPaths.outcome === "ok");
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
@@ -492,10 +500,7 @@ describe("createUpgradeReportPointers", () => {
       ports: {
         ...command,
         ...PORTS,
-        recordsFolder,
-        versionOneSettingsFile,
-        exceptionsFile,
-        exceptionsFolder,
+        ...toolPaths.value,
       },
       located,
     });
@@ -508,10 +513,9 @@ describe("createUpgradeReportPointers", () => {
 
 describe("createFoundTreeReach", () => {
   it("measures in a child process, over git that counts the files the upgrade wrote as tracked and not those it removes", () => {
-    const folders = everyOk({ entries: PORT_FOLDER_PATHS, resolve: createRepoPath });
-    assert(folders.outcome === "ok");
-    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = folders.value;
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    const toolPaths = createToolPaths();
+    assert(toolPaths.outcome === "ok");
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const files = everyOk({
@@ -530,10 +534,7 @@ describe("createFoundTreeReach", () => {
       ports: {
         ...command,
         ...PORTS,
-        recordsFolder,
-        versionOneSettingsFile,
-        exceptionsFile,
-        exceptionsFolder,
+        ...toolPaths.value,
         childMeasuredStagesOver,
       },
       command,
@@ -551,21 +552,17 @@ describe("createFoundTreeReach", () => {
     });
   });
 
-  it("reads records through the found tree's records source, with the found tree's entries as the base", () => {
-    const folders = everyOk({ entries: PORT_FOLDER_PATHS, resolve: createRepoPath });
-    assert(folders.outcome === "ok");
-    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = folders.value;
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+  it("reads records through the found tree's records source", () => {
+    const toolPaths = createToolPaths();
+    assert(toolPaths.outcome === "ok");
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const foundTreeNothing: FoundTreeRecordsSource = {
       read: () => ({ outcome: "ok", value: [] }),
       readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
     };
-    const files = everyOk({
-      entries: ["src/a.ts", "hone-records/debt/loop-keyword.json"] as const,
-      resolve: createRepoPath,
-    });
+    const files = everyOk({ entries: TRACKED_AND_WRITTEN_PATHS, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [trackedFile, writtenRecord] = files.value;
     const command = createCommandRequest({
@@ -573,9 +570,7 @@ describe("createFoundTreeReach", () => {
       git: createGitListing({ outcome: "ok", value: [trackedFile] }),
     });
     const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue(foundTreeNothing);
-    const createFoundTreeRecordsSourceFactory = vi
-      .fn<UpgradeCommandPorts["createFoundTreeRecordsSourceFactory"]>()
-      .mockReturnValue(foundSource);
+    const createFoundTreeRecordsSourceFactory = () => foundSource;
     const recordsReadingOf = vi
       .fn<RecordsReader["recordsReadingOf"]>()
       .mockReturnValue({ outcome: "ok", value: NOTHING_READ });
@@ -583,10 +578,7 @@ describe("createFoundTreeReach", () => {
       ports: {
         ...command,
         ...PORTS,
-        recordsFolder,
-        versionOneSettingsFile,
-        exceptionsFile,
-        exceptionsFolder,
+        ...toolPaths.value,
         createFoundTreeRecordsSourceFactory,
         recordsReader: { recordsReadingOf },
       },
@@ -606,34 +598,72 @@ describe("createFoundTreeReach", () => {
       records,
       repoRoot: handed.repoRoot,
       catalogue: handed.catalogue,
-      judgedAgainst: recordsReadingOf.mock.calls,
     }).toEqual({
       records: { outcome: "ok", value: NOTHING_READ },
       repoRoot,
       catalogue: CATALOGUE,
-      judgedAgainst: [
-        [
-          {
-            documents: [],
-            catalogue: CATALOGUE,
-            base: { measured: "yes", documents: [], unmapped: [] },
-          },
-        ],
-      ],
     });
   });
 
-  it("reads nothing renamed in the found tree, without asking git", () => {
-    const folders = everyOk({ entries: PORT_FOLDER_PATHS, resolve: createRepoPath });
-    assert(folders.outcome === "ok");
-    const [recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder] = folders.value;
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+  it("judges the records with the found tree's entries as the base", () => {
+    const toolPaths = createToolPaths();
+    assert(toolPaths.outcome === "ok");
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: ["src/a.ts", "hone-records/debt/loop-keyword.json"] as const,
-      resolve: createRepoPath,
+    const foundTreeNothing: FoundTreeRecordsSource = {
+      read: () => ({ outcome: "ok", value: [] }),
+      readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
+    };
+    const files = everyOk({ entries: TRACKED_AND_WRITTEN_PATHS, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [trackedFile, writtenRecord] = files.value;
+    const command = createCommandRequest({
+      arguments: [],
+      git: createGitListing({ outcome: "ok", value: [trackedFile] }),
     });
+    const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue(foundTreeNothing);
+    const createFoundTreeRecordsSourceFactory = () => foundSource;
+    const recordsReadingOf = vi
+      .fn<RecordsReader["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "ok", value: NOTHING_READ });
+    const reach = createFoundTreeReach({
+      ports: {
+        ...command,
+        ...PORTS,
+        ...toolPaths.value,
+        createFoundTreeRecordsSourceFactory,
+        recordsReader: { recordsReadingOf },
+      },
+      command,
+      located: { repoRoot, installRoot },
+      written: [writtenRecord],
+      removed: [],
+    });
+
+    reach.stages.records({
+      catalogue: CATALOGUE,
+      recordsAtBase: vi.fn<BaseReads["records"]>(),
+    });
+
+    expect(recordsReadingOf.mock.calls).toEqual([
+      [
+        {
+          documents: [],
+          catalogue: CATALOGUE,
+          base: { measured: "yes", documents: [], unmapped: [] },
+        },
+      ],
+    ]);
+  });
+
+  it("reads nothing renamed in the found tree, without asking git", () => {
+    const toolPaths = createToolPaths();
+    assert(toolPaths.outcome === "ok");
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({ entries: TRACKED_AND_WRITTEN_PATHS, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [trackedFile, writtenRecord] = files.value;
     const command = createCommandRequest({
@@ -644,10 +674,7 @@ describe("createFoundTreeReach", () => {
       ports: {
         ...command,
         ...PORTS,
-        recordsFolder,
-        versionOneSettingsFile,
-        exceptionsFile,
-        exceptionsFolder,
+        ...toolPaths.value,
       },
       command,
       located: { repoRoot, installRoot },

@@ -635,11 +635,7 @@ describe("createToolPorts", () => {
     const ports = createToolPorts(node);
     const stages = ports.childMeasuredStagesOver({
       ports,
-      locations: {
-        repoRoot,
-        installRoot,
-        moduleExtension: ".js",
-      },
+      locations: { repoRoot, installRoot, moduleExtension: ".js" },
     });
     const stage: EngineStageRequest = {
       settings: {

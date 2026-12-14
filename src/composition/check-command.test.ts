@@ -558,6 +558,20 @@ const runCheckCommand = async (request: {
   };
 };
 
+const createPushPorts = (request: {
+  readonly gitCommit: GitCommitPort;
+  readonly stagesOver: StagesOver;
+}): Omit<VersionTwoRepositoryPorts, keyof CommandRequest> => ({
+  namedEngine: { load: vi.fn() },
+  recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
+  gitCommit: request.gitCommit,
+  gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+  directory: { list: vi.fn(), create: vi.fn() },
+  recordsSourceOf: vi.fn<RecordsSourceOf>(),
+  settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+  stagesOver: request.stagesOver,
+});
+
 const createDebtOnFile = (request: {
   readonly file: RepoPath;
   readonly recordFile: RepoPath;
@@ -699,14 +713,10 @@ describe("versionTwoCheckCommandOf", () => {
       tool: check,
       ports: {
         ...command,
-        namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-        gitCommit: { readCommit, readMergeBase },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-        directory: { list: vi.fn(), create: vi.fn() },
-        recordsSourceOf: vi.fn<RecordsSourceOf>(),
-        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => createStubStages({ reportCatalogue }),
+        ...createPushPorts({
+          gitCommit: { readCommit, readMergeBase },
+          stagesOver: () => createStubStages({ reportCatalogue }),
+        }),
       },
     });
 
@@ -764,19 +774,15 @@ describe("versionTwoCheckCommandOf", () => {
       tool: check,
       ports: {
         ...command,
-        namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-        gitCommit: { readCommit, readMergeBase },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-        directory: { list: vi.fn(), create: vi.fn() },
-        recordsSourceOf: vi.fn<RecordsSourceOf>(),
-        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () =>
-          createStubStages({
-            reportCatalogue,
-            records: () => ({ outcome: "ok", value: createDebtOnFile({ file, recordFile }) }),
-            touched: () => ({ measured: "yes", paths: new Set([file]) }),
-          }),
+        ...createPushPorts({
+          gitCommit: { readCommit, readMergeBase },
+          stagesOver: () =>
+            createStubStages({
+              reportCatalogue,
+              records: () => ({ outcome: "ok", value: createDebtOnFile({ file, recordFile }) }),
+              touched: () => ({ measured: "yes", paths: new Set([file]) }),
+            }),
+        }),
       },
     });
 
@@ -839,19 +845,15 @@ verdict: fail
       tool: check,
       ports: {
         ...command,
-        namedEngine: { load: vi.fn() },
-        gitCommit: { readCommit, readMergeBase },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-        directory: { list: vi.fn(), create: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-        recordsSourceOf: vi.fn<RecordsSourceOf>(),
-        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () =>
-          createStubStages({
-            reportCatalogue,
-            records: () => ({ outcome: "ok", value: createDebtOnFile({ file, recordFile }) }),
-            touched: () => ({ measured: "yes", paths: new Set([file]) }),
-          }),
+        ...createPushPorts({
+          gitCommit: { readCommit, readMergeBase },
+          stagesOver: () =>
+            createStubStages({
+              reportCatalogue,
+              records: () => ({ outcome: "ok", value: createDebtOnFile({ file, recordFile }) }),
+              touched: () => ({ measured: "yes", paths: new Set([file]) }),
+            }),
+        }),
       },
     });
 
@@ -889,14 +891,10 @@ verdict: fail
       tool: check,
       ports: {
         ...command,
-        namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-        gitCommit: { readCommit, readMergeBase },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-        directory: { list: vi.fn(), create: vi.fn() },
-        recordsSourceOf: vi.fn<RecordsSourceOf>(),
-        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => createStubStages({ reportCatalogue }),
+        ...createPushPorts({
+          gitCommit: { readCommit, readMergeBase },
+          stagesOver: () => createStubStages({ reportCatalogue }),
+        }),
       },
     });
 
@@ -944,14 +942,10 @@ verdict: fail
       tool: check,
       ports: {
         ...command,
-        namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-        gitCommit: { readCommit, readMergeBase },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-        directory: { list: vi.fn(), create: vi.fn() },
-        recordsSourceOf: vi.fn<RecordsSourceOf>(),
-        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => createStubStages({ reportCatalogue }),
+        ...createPushPorts({
+          gitCommit: { readCommit, readMergeBase },
+          stagesOver: () => createStubStages({ reportCatalogue }),
+        }),
       },
     });
 

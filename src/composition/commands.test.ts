@@ -1335,14 +1335,15 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = everyOk({ entries: RECORD_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [fileA, recordsFolder] = paths.value;
 
     const ran = await runCommandHandler({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
-      stages: createStubStages({ reportParts, edition: firstEdition.value }),
+      stages: createStubStages({ file: fileA, reportParts, edition: firstEdition.value }),
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
 

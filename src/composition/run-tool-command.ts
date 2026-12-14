@@ -1,12 +1,4 @@
-import { RECORDS_FOLDER } from "../domain/records/hone-records/records-layout.ts";
-import { isRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
-import { isEveryValue } from "../domain/settings/every-value.ts";
-import {
-  VERSION_ONE_EXCEPTIONS_FILE_NAME,
-  VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
-  VERSION_ONE_SETTINGS_FILE_NAME,
-} from "../domain/settings/settings-file.ts";
 import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import {
   createDefaultGitCommitPort,
@@ -41,6 +33,7 @@ import {
 } from "./composed-command.ts";
 import { EXPLAIN } from "./explain-command.ts";
 import { createToolPorts, type NodePorts } from "./installed-ports.ts";
+import { createToolPaths } from "./tool-paths.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 import { UPGRADE, VERSION_TWO_UPGRADE } from "./upgrade-command.ts";
 import {
@@ -48,7 +41,7 @@ import {
   settingsRequiringCommandOf,
   createNamedSettingsCommand,
 } from "./version-chosen-command.ts";
-import { createWrittenRepoPathsRefused, type WrittenRepoPathRefused } from "./written-repo-path.ts";
+import type { WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 const NODE_PORTS: NodePorts = {
   path: createDefaultPathPort({}),
@@ -65,18 +58,12 @@ const NODE_PORTS: NodePorts = {
   measurementExecution: createDefaultMeasurementExecutionPort(),
 };
 
-const TOOL_PATHS = {
-  recordsFolder: RECORDS_FOLDER,
-  versionOneSettingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
-  exceptionsFile: VERSION_ONE_EXCEPTIONS_FILE_NAME,
-  exceptionsFolder: VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
-} as const;
-
 const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
-  if (!isEveryValue(TOOL_PATHS, isRepoPath)) {
-    return createWrittenRepoPathsRefused({ texts: TOOL_PATHS });
+  const paths = createToolPaths();
+  if (paths.outcome === "failed") {
+    return paths;
   }
-  return { outcome: "ok", value: createToolPorts({ ...NODE_PORTS, ...TOOL_PATHS }) };
+  return { outcome: "ok", value: createToolPorts({ ...NODE_PORTS, ...paths.value }) };
 };
 
 export const INSTALLED_PORTS: Result<ToolPorts, WrittenRepoPathRefused> = createInstalledPorts();

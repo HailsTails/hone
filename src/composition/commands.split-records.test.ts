@@ -13,16 +13,15 @@ import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { SPLIT_RECORDS } from "./commands.ts";
 import { commandOf } from "./composed-command.ts";
 
+const SPLIT_PATHS = [
+  "discipline-exceptions/authorised-locations/cd-19.json",
+  "discipline-exceptions/file-carve-outs/cd-19.json",
+  "discipline-exceptions.json",
+] as const;
+
 describe("SPLIT_RECORDS", () => {
   it("prints each rule file written and the single file removed, and exits 0", async () => {
-    const paths = everyOk({
-      entries: [
-        "discipline-exceptions/authorised-locations/cd-19.json",
-        "discipline-exceptions/file-carve-outs/cd-19.json",
-        "discipline-exceptions.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
+    const paths = everyOk({ entries: SPLIT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [locations, carveOuts, single] = paths.value;
     const moveToSplitLayout = vi.fn<ExceptionRepository["moveToSplitLayout"]>().mockReturnValue({
@@ -30,14 +29,8 @@ describe("SPLIT_RECORDS", () => {
       value: {
         effect: "split",
         writes: [
-          {
-            path: locations,
-            effect: "written",
-          },
-          {
-            path: carveOuts,
-            effect: "written",
-          },
+          { path: locations, effect: "written" },
+          { path: carveOuts, effect: "written" },
           { path: single, effect: "removed" },
         ],
       },
