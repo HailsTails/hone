@@ -1,3 +1,4 @@
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "./escaped-glob-path.ts";
@@ -26,10 +27,10 @@ const DECLARATION_FILES: readonly string[] = ["**/*.d.ts", "**/*.d.mts", "**/*.d
 
 const NOTHING: ScopePatterns = { reach: "nothing" };
 
-const escapedName = (name: string): string => escapedGlobPath({ path: name });
+const mapNameToGlob = (name: string): string => escapedGlobPath({ path: name });
 
 const mapSliceToFolders = (request: {
-  readonly sliceDirectory: string | undefined;
+  readonly sliceDirectory: RepoPath | undefined;
   readonly testFiles: TestFiles;
 }): SliceFolders => {
   const folders = request.sliceDirectory?.split("/") ?? [];
@@ -38,17 +39,17 @@ const mapSliceToFolders = (request: {
     : mapFoldersToTestFolderRole({ folders, testFiles: request.testFiles });
 };
 
-const authoredIgnores = (request: {
-  readonly sliceDirectory: string | undefined;
+const createAuthoredIgnores = (request: {
+  readonly sliceDirectory: RepoPath | undefined;
 }): readonly string[] => [
   ...DECLARATION_FILES,
-  ...GENERATED_FOLDER_NAMES.map((folder) => `**/${escapedName(folder)}/**`),
+  ...GENERATED_FOLDER_NAMES.map((folder) => `**/${mapNameToGlob(folder)}/**`),
   ...(request.sliceDirectory === undefined
-    ? GENERATED_ROOT_FOLDER_NAMES.map((folder) => `${escapedName(folder)}/**`)
+    ? GENERATED_ROOT_FOLDER_NAMES.map((folder) => `${mapNameToGlob(folder)}/**`)
     : []),
 ];
 
-const testFilePatterns = (request: {
+const createTestFilePatterns = (request: {
   readonly testFiles: TestFiles;
   readonly sliceFolders: SliceFolders;
 }): readonly string[] =>
@@ -56,26 +57,30 @@ const testFilePatterns = (request: {
     ? [`**/*.${TEST_EXTENSIONS}`]
     : [
         ...request.testFiles.folders.map(
-          (folder) => `**/${escapedName(folder)}/**/*.${TEST_EXTENSIONS}`,
+          (folder) => `**/${mapNameToGlob(folder)}/**/*.${TEST_EXTENSIONS}`,
         ),
         ...request.testFiles.suffixes.map(
-          (suffix) => `**/*.${escapedName(suffix)}.${TEST_EXTENSIONS}`,
+          (suffix) => `**/*.${mapNameToGlob(suffix)}.${TEST_EXTENSIONS}`,
         ),
       ];
 
-const integrationTestPatterns = (request: { readonly testFiles: TestFiles }): readonly string[] =>
+const createIntegrationTestPatterns = (request: {
+  readonly testFiles: TestFiles;
+}): readonly string[] =>
   request.testFiles.integrationSuffixes.flatMap((integration) => [
     ...(request.testFiles.suffixes.includes(integration)
       ? []
-      : [`**/*.${escapedName(integration)}.${TEST_EXTENSIONS}`]),
+      : [`**/*.${mapNameToGlob(integration)}.${TEST_EXTENSIONS}`]),
     ...request.testFiles.suffixes.map(
-      (suffix) => `**/*.${escapedName(integration)}.${escapedName(suffix)}.${TEST_EXTENSIONS}`,
+      (suffix) => `**/*.${mapNameToGlob(integration)}.${mapNameToGlob(suffix)}.${TEST_EXTENSIONS}`,
     ),
   ]);
 
-const productionIgnores = (request: { readonly testFiles: TestFiles }): readonly string[] => [
-  ...request.testFiles.folders.map((folder) => `**/${escapedName(folder)}/**`),
-  ...request.testFiles.suffixes.map((suffix) => `**/*.${escapedName(suffix)}.${SOURCE_EXTENSIONS}`),
+const createProductionIgnores = (request: { readonly testFiles: TestFiles }): readonly string[] => [
+  ...request.testFiles.folders.map((folder) => `**/${mapNameToGlob(folder)}/**`),
+  ...request.testFiles.suffixes.map(
+    (suffix) => `**/*.${mapNameToGlob(suffix)}.${SOURCE_EXTENSIONS}`,
+  ),
 ];
 
 const createScopedPatterns = (request: {
@@ -86,12 +91,16 @@ const createScopedPatterns = (request: {
 }): ScopePatterns => {
   switch (request.scope) {
     case "tests":
-      return { reach: "patterns", files: testFilePatterns(request), ignores: request.authored };
+      return {
+        reach: "patterns",
+        files: createTestFilePatterns(request),
+        ignores: request.authored,
+      };
     case "unit-tests":
       return {
         reach: "patterns",
-        files: testFilePatterns(request),
-        ignores: [...request.authored, ...integrationTestPatterns(request)],
+        files: createTestFilePatterns(request),
+        ignores: [...request.authored, ...createIntegrationTestPatterns(request)],
       };
     case "production":
       return request.sliceFolders === "test"
@@ -99,7 +108,7 @@ const createScopedPatterns = (request: {
         : {
             reach: "patterns",
             files: [`**/*.${SOURCE_EXTENSIONS}`],
-            ignores: [...request.authored, ...productionIgnores(request)],
+            ignores: [...request.authored, ...createProductionIgnores(request)],
           };
   }
 };
@@ -107,10 +116,10 @@ const createScopedPatterns = (request: {
 export const createScopePatterns = (request: {
   readonly scope: CheckScope;
   readonly testFiles: TestFiles;
-  readonly sliceDirectory: string | undefined;
+  readonly sliceDirectory: RepoPath | undefined;
 }): ScopePatterns => {
   const sliceFolders = mapSliceToFolders(request);
   return sliceFolders === "generated"
     ? NOTHING
-    : createScopedPatterns({ ...request, sliceFolders, authored: authoredIgnores(request) });
+    : createScopedPatterns({ ...request, sliceFolders, authored: createAuthoredIgnores(request) });
 };

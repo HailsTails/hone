@@ -10,7 +10,7 @@ import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { MisnamedRuleId, SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import type { LintedFile } from "../toolchain/eslint-instance.ts";
-import { namedLintedFindingsOf, measuredOn, parseableFile } from "./checks-lint-findings.ts";
+import { createNamedLintedFindings, measuredOn, parseableFile } from "./checks-lint-findings.ts";
 import type { LinesReader } from "./source-lines.ts";
 
 const CLAUSE = {
@@ -35,7 +35,7 @@ const createFindings = (request: {
   readonly linted: LintedFile;
   readonly repoRoot: AbsolutePath;
 }) =>
-  namedLintedFindingsOf({
+  createNamedLintedFindings({
     linted: request.linted,
     path: POSIX,
     repoRoot: request.repoRoot,
@@ -50,7 +50,7 @@ const createFindings = (request: {
 
 const NO_MISNAMED: readonly MisnamedRuleId[] = [];
 
-describe("namedLintedFindingsOf", () => {
+describe("createNamedLintedFindings", () => {
   it("gives a rule's message as a named hit at its line and column, cuts its source snippet, and measures the check", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -103,7 +103,7 @@ describe("namedLintedFindingsOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const findings = namedLintedFindingsOf({
+    const findings = createNamedLintedFindings({
       linted: {
         filePath: "/repo/src/a.ts",
         messages: [{ ruleId: EXPLICIT_ANY.ruleId, line: 3, column: 10, message: "any" }],
@@ -129,7 +129,7 @@ describe("namedLintedFindingsOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const findings = namedLintedFindingsOf({
+    const findings = createNamedLintedFindings({
       linted: {
         filePath: "/repo/src/a.test.ts",
         messages: [{ ruleId: EXPLICIT_ANY.ruleId, line: 3, column: 10, message: "any" }],

@@ -36,6 +36,21 @@ const SCOPED_SITES = [
   { rule: "eslint/max-params", index: 1, line: 1, column: 1 },
 ];
 
+const SCOPED_DISABLES = [
+  { fileName: "src/value.ts", line: 1, text: "// oxlint-disable-next-line max-params" },
+  { fileName: "src/value.test.ts", line: 1, text: "// oxlint-disable-next-line max-params" },
+];
+
+const SCOPED_DISABLE_EXCEPTION = {
+  kind: "inline-disable",
+  file: "src/value.test.ts",
+  line: 1,
+  text: "// oxlint-disable-next-line max-params",
+  check: PARAMETER_COUNT,
+  reach: "one-check",
+  extent: "lines",
+};
+
 const PROJECTION_READ: FileReadResult = { outcome: "ok", value: "{}\n" };
 
 const SOURCE_READ: FileReadResult = { outcome: "ok", value: "export const value = 1;" };
@@ -346,6 +361,61 @@ describe("observeProjection", () => {
         hits: [],
         measured: [],
         nativeExceptions: [{ kind: "ignore", file: test, check: PARAMETER_COUNT }],
+      },
+    });
+  });
+
+  it("reads a disable comment as a test-scoped check's exception only at test files", () => {
+    const repoRoot = createAbsoluteRoot("C:/repo");
+    assert(repoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone.oxlint.json", ".oxlintrc.json", "src/value.ts", "src/value.test.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, config, production, test] = paths.value;
+    const binding = bindCheck({
+      ...PARAMETER_COUNT_CHECK,
+      edition: firstEdition.value,
+      scope: "tests",
+    });
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        state: "included",
+        linted: ["src/value.ts", "src/value.test.ts"],
+        sites: [],
+        disables: SCOPED_DISABLES,
+      },
+    });
+
+    const observation = observeProjection({
+      scope: {
+        folder: "",
+        file: projection,
+        config,
+        files: [production, test],
+        generated: { kind: "write", file: projection, text: "{}\n" },
+      },
+      repoRoot: repoRoot.value,
+      testFiles: DEFAULT_TEST_FILES,
+      rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
+      fileText: { read: () => PROJECTION_READ, exists: () => "absent" },
+      resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
+      disableConfiguration: "/install/disable-inspection.json",
+      configured,
+    });
+
+    expect(observation).toEqual({
+      outcome: "ok",
+      value: {
+        state: "current",
+        file: projection,
+        hits: [],
+        measured: [{ file: test, check: PARAMETER_COUNT }],
+        nativeExceptions: [SCOPED_DISABLE_EXCEPTION],
       },
     });
   });

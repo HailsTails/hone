@@ -60,19 +60,20 @@ type EffectiveConfig = z.output<typeof configSchema>;
 const path = createDefaultPathPort({});
 const text = createDefaultFileTextPort({});
 
+export const mapPrintedTextToConfig = (request: { readonly printed: string }): EffectiveConfig =>
+  configSchema.parse(JSON.parse(request.printed));
+
 const printConfiguration = (request: {
   readonly cli: string;
   readonly folder: AbsolutePath;
   readonly config: string;
 }): EffectiveConfig =>
-  configSchema.parse(
-    JSON.parse(
-      runOxlintCommand({
-        ...request,
-        arguments: ["--config", request.config, "--print-config"],
-      }),
-    ),
-  );
+  mapPrintedTextToConfig({
+    printed: runOxlintCommand({
+      ...request,
+      arguments: ["--config", request.config, "--print-config"],
+    }),
+  });
 
 const selectRules = (request: {
   readonly rules: Readonly<Record<string, ReadonlyJsonValue>>;

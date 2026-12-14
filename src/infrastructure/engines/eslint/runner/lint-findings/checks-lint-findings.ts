@@ -91,7 +91,7 @@ type NamedFileFindings = {
   readonly misnamedRuleIds: readonly MisnamedRuleId[];
 };
 
-export const namedLintedFindingsOf = (request: FileRequest): Outcome<NamedFileFindings> => {
+export const createNamedLintedFindings = (request: FileRequest): Outcome<NamedFileFindings> => {
   const parsed = parseableFile(request);
   if (parsed.outcome === "failed") return parsed;
   const file = parsed.value;

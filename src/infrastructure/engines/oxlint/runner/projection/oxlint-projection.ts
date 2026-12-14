@@ -1,5 +1,6 @@
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { checkNamesOf } from "../../../../../domain/language-layer/check-address-text.ts";
+import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type {
@@ -82,7 +83,7 @@ const createOverride = (request: {
       ];
 };
 
-const enabledRule = (request: { readonly rule: SelectedOxlintRule }): ConfigRule => [
+const createEnabledRule = (request: { readonly rule: SelectedOxlintRule }): ConfigRule => [
   "error",
   ...request.rule.options,
 ];
@@ -98,7 +99,7 @@ const createScopedOverrides = (request: {
       const patterns = createScopePatterns({
         scope,
         testFiles: request.testFiles,
-        sliceDirectory: request.folder === "" ? undefined : request.folder,
+        sliceDirectory: isRepoPath(request.folder) ? request.folder : undefined,
       });
       if (patterns.reach === "nothing") return [];
       return [
@@ -108,10 +109,7 @@ const createScopedOverrides = (request: {
             files: patterns.files,
             excludeFiles: patterns.ignores,
             rules: Object.fromEntries(
-              rules
-                .map(({ rule }) => rule)
-                .toSorted((left, right) => left.id.localeCompare(right.id, "en"))
-                .map((rule) => [rule.id, enabledRule({ rule })]),
+              rules.map(({ rule }) => [rule.id, createEnabledRule({ rule })]),
             ),
           },
         },
@@ -156,12 +154,12 @@ export const createOxlintProjection = (request: {
         rules: Object.fromEntries(
           sortedRules.map(({ binding, rule }) => [
             rule.id,
-            binding.scope === undefined ? enabledRule({ rule }) : "off",
+            binding.scope === undefined ? createEnabledRule({ rule }) : "off",
           ]),
         ),
       },
       ...createScopedOverrides({
-        rules: request.rules,
+        rules: sortedRules,
         testFiles: request.testFiles,
         folder: scope.folder,
       }),

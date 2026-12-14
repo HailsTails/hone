@@ -72,7 +72,7 @@ import {
 } from "../hone-plugin/check-rule-id.ts";
 import type { ChecksPlugin } from "../hone-plugin/checks-plugin.ts";
 import { honePluginAt, honePluginFailureText } from "../hone-plugin/hone-plugin.ts";
-import { namedLintedFindingsOf } from "../lint-findings/checks-lint-findings.ts";
+import { createNamedLintedFindings } from "../lint-findings/checks-lint-findings.ts";
 import {
   MISNAMED_DISABLE_RULE,
   MISNAMED_DISABLE_RULE_ID,
@@ -80,8 +80,8 @@ import {
 } from "../lint-findings/misnamed-disable-rule.ts";
 import {
   queriedFiles,
-  projectionEffectOf,
-  namedQueryExceptionsOf,
+  createProjectionEffect,
+  createNamedQueryExceptions,
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
 import { trackedNamedExceptionsOf } from "../native-exceptions/checks-tracked-exceptions.ts";
@@ -135,7 +135,7 @@ import type {
   SelectedNamedCheck,
   VersionOneRuleId,
 } from "./checks-run-types.ts";
-import { selectedNamedChecksOf } from "./checks-selection.ts";
+import { createSelectedNamedChecks } from "./checks-selection.ts";
 
 type Outcome<Value> = Result<Value, ChecksRunFailure>;
 
@@ -785,7 +785,7 @@ const lintSelected = async (request: LintRequest): Promise<Outcome<readonly Lint
     : gatheredOutcomes({
         outcomes: linted.value.map((file) =>
           listedOutcome({
-            outcome: namedLintedFindingsOf({
+            outcome: createNamedLintedFindings({
               linted: file,
               path: ports.path,
               repoRoot: run.repoRoot,
@@ -820,7 +820,7 @@ const readTrackedExceptions = (
   });
 };
 
-const lintedReport = async (
+const createLintedReport = async (
   request: LintRequest & { readonly status: ProjectionStatus },
 ): Promise<Outcome<NamedChecksRunReport>> => {
   const findings = await lintSelected(request);
@@ -835,7 +835,7 @@ const lintedReport = async (
         value: {
           hits: findings.value.flatMap((found) => found.hits),
           nativeExceptions: [
-            ...namedQueryExceptionsOf({
+            ...createNamedQueryExceptions({
               selected: request.projectionSelected,
               answeredByPlace: request.answeredByPlace,
               queried: request.queried,
@@ -864,7 +864,7 @@ const projectionWhenNotInEffect = (request: {
     ? "not-included"
     : request.status.projection;
 
-const unappliedPackageSlicesOf = (request: {
+const createUnappliedPackageSlices = (request: {
   readonly answeredByPlace: AnsweredByPlace;
   readonly packageFiles: readonly RepoPath[];
   readonly selected: readonly SelectedNamedCheck[];
@@ -884,7 +884,7 @@ const unappliedPackageSlicesOf = (request: {
   );
   return directories.flatMap(({ file }) => {
     const checked = checkedByDirectory.get(file) ?? [];
-    return projectionEffectOf({
+    return createProjectionEffect({
       selected: request.selected,
       answeredByPlace: request.answeredByPlace,
       queried: { checked, ignored: [] },
@@ -895,7 +895,7 @@ const unappliedPackageSlicesOf = (request: {
   });
 };
 
-const projectionReachOf = (request: {
+const createProjectionReach = (request: {
   readonly trackedPaths: readonly RepoPath[];
   readonly files: readonly RepoPath[];
   readonly settingsFile: string;
@@ -912,7 +912,7 @@ const projectionReachOf = (request: {
     );
     return (
       checked.length > 0 &&
-      projectionEffectOf({ ...request, queried: { checked, ignored: [] } }) === "not-in-effect"
+      createProjectionEffect({ ...request, queried: { checked, ignored: [] } }) === "not-in-effect"
     );
   });
   const unprojectedFolders = unprojectedFoldersOf(request);
@@ -964,7 +964,7 @@ const restrictReportToReach = (request: {
   };
 };
 
-const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
+const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
   const { settingsFile } = request.names;
   const query = queryInstanceOf({ ...request, settingsFile });
   if (query.outcome === "failed") {
@@ -985,7 +985,7 @@ const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
     testFiles: request.run.testFiles,
   };
   const report =
-    projectionEffectOf(inspected) === "not-in-effect"
+    createProjectionEffect(inspected) === "not-in-effect"
       ? reportAs({
           projection: reportProjection({
             ...request.status,
@@ -993,7 +993,7 @@ const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
           }),
           slices: request.status.slices,
         })
-      : await lintedReport({
+      : await createLintedReport({
           ...request,
           projectionSelected,
           answeredByPlace: inspected.answeredByPlace,
@@ -1001,7 +1001,7 @@ const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
           queried: queried.value,
         });
   if (report.outcome === "failed") return report;
-  const reach = projectionReachOf({
+  const reach = createProjectionReach({
     ...inspected,
     trackedPaths: request.run.trackedPaths,
     files: request.run.files,
@@ -1021,7 +1021,7 @@ const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
         reach,
       }),
     },
-    unappliedSlices: unappliedPackageSlicesOf({
+    unappliedSlices: createUnappliedPackageSlices({
       ...inspected,
       packageFiles: request.names.packageFiles,
     }),
@@ -1088,7 +1088,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
   if (projected.outcome === "failed") {
     return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
   }
-  const selected = selectedNamedChecksOf({ checks, projected: projected.value });
+  const selected = createSelectedNamedChecks({ checks, projected: projected.value });
   if (selected.outcome === "failed" || selected.value.length === 0) {
     return selected.outcome === "failed"
       ? selected
@@ -1110,7 +1110,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
   ];
   const plugins = await loadPlugins({ ...request, projected: projected.value, checkRuleIds });
   if (plugins.outcome === "failed") return plugins;
-  return queriedRun({
+  return createQueriedRun({
     ...request,
     run,
     selected: selected.value,
@@ -1135,7 +1135,7 @@ const createProjectedFiles = (request: {
   if (projected.outcome === "failed") {
     return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
   }
-  const selected = selectedNamedChecksOf({
+  const selected = createSelectedNamedChecks({
     checks: request.run.checks ?? [],
     projected: projected.value,
   });

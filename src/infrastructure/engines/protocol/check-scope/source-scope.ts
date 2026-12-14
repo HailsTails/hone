@@ -25,12 +25,13 @@ export const mapFoldersToTestFolderRole = (request: {
 }): "test" | "source" =>
   request.folders.some((folder) => request.testFiles.folders.includes(folder)) ? "test" : "source";
 
-const foldersAbove = (request: { readonly file: string }): readonly string[] =>
+const mapFileToFoldersAbove = (request: { readonly file: string }): readonly string[] =>
   request.file.split("/").slice(0, -1);
 
 export const mapFileToFolderScope = (request: {
   readonly file: string;
-}): "generated" | "authored" => mapFoldersToFolderScope({ folders: foldersAbove(request) });
+}): "generated" | "authored" =>
+  mapFoldersToFolderScope({ folders: mapFileToFoldersAbove(request) });
 
 type TestFilesRequest = { readonly file: string; readonly testFiles: TestFiles };
 
@@ -39,7 +40,7 @@ const NAME_SUFFIX = /\.([^./]+)\.[^./]+$/;
 export const fileRoleOf = (request: TestFilesRequest): "test" | "source" => {
   const suffix = NAME_SUFFIX.exec(request.file)?.[1];
   return mapFoldersToTestFolderRole({
-    folders: foldersAbove(request),
+    folders: mapFileToFoldersAbove(request),
     testFiles: request.testFiles,
   }) === "test" ||
     (suffix !== undefined && request.testFiles.suffixes.includes(suffix))

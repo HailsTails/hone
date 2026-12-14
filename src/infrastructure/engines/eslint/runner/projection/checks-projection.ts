@@ -76,23 +76,25 @@ const rulesText = (request: { readonly rules: readonly RuleEntry[] }): string =>
   return entries.length === 0 ? "{}" : `{ ${entries.join(LIST_SEPARATOR)} }`;
 };
 
-const enabledEntry = (request: { readonly check: ProjectedCheck }): RuleEntry => ({
+const createEnabledEntry = (request: { readonly check: ProjectedCheck }): RuleEntry => ({
   ruleId: request.check.ruleId,
   entry: JSON.stringify(enabledRuleEntry({ options: request.check.options })),
 });
 
-const sortedRules = (request: { readonly rules: readonly RuleEntry[] }): readonly RuleEntry[] =>
+const createSortedRules = (request: {
+  readonly rules: readonly RuleEntry[];
+}): readonly RuleEntry[] =>
   request.rules.toSorted((left, right) =>
     codeUnitOrder({ left: left.ruleId, right: right.ruleId }),
   );
 
-const moduleRules = (request: {
+const createModuleRules = (request: {
   readonly checks: readonly ProjectedCheck[];
 }): readonly RuleEntry[] =>
-  sortedRules({
+  createSortedRules({
     rules: request.checks.map((check) =>
       check.scope === undefined
-        ? enabledEntry({ check })
+        ? createEnabledEntry({ check })
         : { ruleId: check.ruleId, entry: quoted({ text: "off" }) },
     ),
   });
@@ -113,7 +115,7 @@ const createChecksBlock = (request: {
     ({ namespace, text }) => `${quoted({ text: namespace })}: ${text.plugin}`,
   );
   const typedFiles = request.typedFiles.map((file) => quoted({ text: file })).join(LIST_SEPARATOR);
-  return `{ name: ${quoted({ text: CHECKS_BLOCK })}, files: [${quoted({ text: SOURCE_FILES })}], ignores: [${typedFiles}], plugins: { ${[CHECKS_PLUGIN_NAMESPACE, ...entries].join(LIST_SEPARATOR)} }, rules: ${rulesText({ rules: moduleRules(request) })} }`;
+  return `{ name: ${quoted({ text: CHECKS_BLOCK })}, files: [${quoted({ text: SOURCE_FILES })}], ignores: [${typedFiles}], plugins: { ${[CHECKS_PLUGIN_NAMESPACE, ...entries].join(LIST_SEPARATOR)} }, rules: ${rulesText({ rules: createModuleRules(request) })} }`;
 };
 
 const reachOfAnswer = (request: { readonly answer: AnsweredFile }): string =>
@@ -219,10 +221,10 @@ export const createChecksModuleText = (request: {
   return `import ${CHECKS_PLUGIN_NAMESPACE} from ${quoted({ text: request.pluginImport })};\n${imports.join("")}${createExportedListText({ kind: request.kind, name: CHECKS_IMPORT_NAME, entries: [block] })}`;
 };
 
-const quotedList = (request: { readonly texts: readonly string[] }): string =>
+const createQuotedList = (request: { readonly texts: readonly string[] }): string =>
   `[${request.texts.map((text) => quoted({ text })).join(LIST_SEPARATOR)}]`;
 
-const scopedBlocks = (request: {
+const createScopedBlocks = (request: {
   readonly checks: readonly ProjectedCheck[];
   readonly typedFiles: readonly string[];
   readonly testFiles: TestFiles;
@@ -233,11 +235,13 @@ const scopedBlocks = (request: {
       if (scope === undefined) return [];
       const patterns = createScopePatterns({ ...request, scope });
       if (patterns.reach === "nothing") return [];
-      const rules = sortedRules({ rules: checks.map((check) => enabledEntry({ check })) });
+      const rules = createSortedRules({
+        rules: checks.map((check) => createEnabledEntry({ check })),
+      });
       return [
         {
           scope,
-          text: `{ name: ${quoted({ text: `${CHECKS_BLOCK}/${scope}` })}, files: ${quotedList({ texts: patterns.files })}, ignores: ${quotedList({ texts: [...patterns.ignores, ...request.typedFiles] })}, rules: ${rulesText({ rules })} }`,
+          text: `{ name: ${quoted({ text: `${CHECKS_BLOCK}/${scope}` })}, files: ${createQuotedList({ texts: patterns.files })}, ignores: ${createQuotedList({ texts: [...patterns.ignores, ...request.typedFiles] })}, rules: ${rulesText({ rules })} }`,
         },
       ];
     })
@@ -255,7 +259,7 @@ export const createChecksProjectionText = (request: {
 }): string => {
   const entries = [
     `...${CHECKS_IMPORT_NAME}`,
-    ...scopedBlocks(request),
+    ...createScopedBlocks(request),
     ...answeredGroupsOf(request).map((group) => answeredBlock({ group, checks: request.checks })),
   ];
   return `import ${CHECKS_IMPORT_NAME} from ${quoted({ text: request.checksImport })};\n${createExportedListText({ kind: request.kind, name: PROJECTION_NAME, entries })}`;

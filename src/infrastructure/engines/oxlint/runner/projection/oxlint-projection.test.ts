@@ -30,6 +30,84 @@ const PARAMETER_COUNT_BINDING = {
   checkSettings: {},
 } as const;
 
+const PARAMETER_REASSIGNMENT_BINDING = {
+  ruleSet: TOOL_RULE_SET,
+  engine: "oxlint",
+  checkOptions: { kind: "none" },
+  address: "rebinding#parameter-reassignment",
+  pieceRoot: "/install/parameter-reassignment",
+  anchor: { kind: "keyword", keyword: "function" },
+  settings: { rule: "eslint/no-param-reassign" },
+  checkSettings: {},
+} as const;
+
+const ORDERED_PROJECTION_TEXT = `{
+  "jsPlugins": [],
+  "overrides": [
+    {
+      "files": [
+        "**/*.{ts,tsx,mts,cts}"
+      ],
+      "rules": {
+        "eslint/max-params": "off",
+        "eslint/no-param-reassign": "off",
+        "typescript/no-explicit-any": "off"
+      }
+    },
+    {
+      "files": [
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}"
+      ],
+      "excludeFiles": [
+        "**/*.d.ts",
+        "**/*.d.mts",
+        "**/*.d.cts",
+        "**/node_modules/**",
+        "**/dist/**",
+        "**/build/**",
+        "**/coverage/**",
+        "**/.git/**",
+        "vendor/**"
+      ],
+      "rules": {
+        "eslint/max-params": [
+          "error"
+        ],
+        "typescript/no-explicit-any": [
+          "error"
+        ]
+      }
+    },
+    {
+      "files": [
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}"
+      ],
+      "excludeFiles": [
+        "**/*.d.ts",
+        "**/*.d.mts",
+        "**/*.d.cts",
+        "**/node_modules/**",
+        "**/dist/**",
+        "**/build/**",
+        "**/coverage/**",
+        "**/.git/**",
+        "vendor/**",
+        "**/*.integration.{ts,tsx}",
+        "**/*.integration.test.{ts,tsx}",
+        "**/*.integration.spec.{ts,tsx}"
+      ],
+      "rules": {
+        "eslint/no-param-reassign": [
+          "error"
+        ]
+      }
+    }
+  ]
+}
+`;
+
 const PRODUCTION_EXCLUDES = [
   "**/*.d.ts",
   "**/*.d.mts",
@@ -144,6 +222,83 @@ describe("createOxlintProjection", () => {
           excludeFiles: PRODUCTION_EXCLUDES,
           rules: { "eslint/max-params": ["error", { max: 2 }] },
         },
+      ],
+    });
+  });
+
+  it("orders scoped overrides by scope and their rules by id, whatever order the rules come in", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: [".oxlintrc.json", "hone.oxlint.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [config, projectionFile] = paths.value;
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { folder: "", config, file: projectionFile, files: [] },
+      rules: [
+        {
+          rule: { kind: "native", id: "eslint/no-param-reassign", options: [] },
+          binding: {
+            ...PARAMETER_REASSIGNMENT_BINDING,
+            edition: firstEdition.value,
+            scope: "unit-tests",
+          },
+        },
+        {
+          rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
+          binding: { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value, scope: "tests" },
+        },
+        {
+          rule: { kind: "native", id: "eslint/max-params", options: [] },
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value, scope: "tests" },
+        },
+      ],
+      answers: [],
+      testFiles: DEFAULT_TEST_FILES,
+    });
+
+    expect(projection.file.text).toBe(ORDERED_PROJECTION_TEXT);
+  });
+
+  it("writes no override for a scope that reaches nothing in a slice inside a test folder", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: ["src/__tests__/.oxlintrc.json", "src/__tests__/hone.oxlint.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [config, projectionFile] = paths.value;
+
+    const projection = createOxlintProjection({
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { folder: "src/__tests__", config, file: projectionFile, files: [] },
+      rules: [
+        {
+          rule: { kind: "native", id: "eslint/no-param-reassign", options: [] },
+          binding: {
+            ...PARAMETER_REASSIGNMENT_BINDING,
+            edition: firstEdition.value,
+            scope: "production",
+          },
+        },
+      ],
+      answers: [],
+      testFiles: { suffixes: ["test"], folders: ["__tests__"], integrationSuffixes: [] },
+    });
+
+    expect(projection.config).toEqual({
+      jsPlugins: [],
+      overrides: [
+        { files: ["**/*.{ts,tsx,mts,cts}"], rules: { "eslint/no-param-reassign": "off" } },
       ],
     });
   });

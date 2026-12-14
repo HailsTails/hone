@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
-import { readEffectiveChecks, runConfiguredOxlint } from "./configured-oxlint.ts";
+import {
+  mapPrintedTextToConfig,
+  readEffectiveChecks,
+  runConfiguredOxlint,
+} from "./configured-oxlint.ts";
 import * as command from "./oxlint-command.ts";
 
 afterEach(() => vi.restoreAllMocks());
@@ -167,6 +171,18 @@ describe("readEffectiveChecks", () => {
       overrides: [
         { files: ["**/*.test.{ts,tsx}"], excludeFiles: ["**/dist/**"], rules: { [rule]: "error" } },
       ],
+    });
+  });
+
+  it("reads an override Oxlint prints without excluded files as excluding none", () => {
+    const printed =
+      '{ "plugins": null, "overrides": [{ "files": ["**/*.ts"], "env": null, "globals": null, "plugins": null, "rules": { "max-params": "deny" } }] }';
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      jsPlugins: [],
+      overrides: [{ files: ["**/*.ts"], excludeFiles: [], rules: { "max-params": "deny" } }],
     });
   });
 });

@@ -13,7 +13,7 @@ import { checkRuleIdOf, type PluginCheck, runsOnEslint } from "../hone-plugin/ch
 import type { ProjectedCheck } from "../projection/checks-projection.ts";
 import type { SelectedNamedCheck } from "./checks-run-types.ts";
 
-export const selectedNamedChecksOf = (request: {
+export const createSelectedNamedChecks = (request: {
   readonly checks: readonly PluginCheck[];
   readonly projected: readonly ProjectedCheck[];
 }): Result<readonly SelectedNamedCheck[], RunnerFailure> => {
