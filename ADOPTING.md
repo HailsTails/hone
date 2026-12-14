@@ -385,14 +385,15 @@ To print less, set `"reportOutput"` in `hone.config.json`, or pass `--report-out
 
 ### 6a. Your tools' own off-switches
 
-A setting in your lint or test tools that turns a check off names no Hone check. Hone reports each one as a native exception kind, never as a waiver:
+A setting in your lint or test tools that turns a check off names no Hone check, so none of them is a waiver. Hone reports most as a native exception kind, reports an Oxlint override after the projection as a projection state, and does not read test-runner config:
 
 | Tool setting | Hone reports | What holds it |
 |---|---|---|
 | ESLint `ignores`, Oxlint `ignorePatterns` | `ignore` per selected check and file, under `unrecorded`; Oxlint shows no findings for the file | Remove it, or `exclude` generated or vendored code |
 | ESLint rule turned off in a `files` block | `config-override` per file | Remove or narrow it; a finding there is debt |
 | `eslint-disable` or `oxlint-disable` comment | `inline-disable` | Debt or an authorised location on that check and file |
-| ESLint suppressions file | `suppression-entry` | Remove it |
+| ESLint suppressions file, Oxlint `oxlint-suppressions.json` | `suppression-entry` | Remove it |
+| Inline rule configuration comment such as `/* eslint max-params: "off" */` | `inline-rule-config`, under `unrecorded` | Remove the comment |
 | Lint-script option such as `--rule` or `-c` | `command-line-option` | Cannot be recorded |
 | Oxlint `overrides` that change a selected rule after the projection | That config's scope is `not-included`, and the line names the override's rules and files and the config that loads it | Extend the projection after that override (step 4b) |
 | vitest `include`, `exclude` or `coverage.exclude`, and coverage thresholds | Not read: none of them says which check it waives | `testFiles` names your test files (step 4) |
