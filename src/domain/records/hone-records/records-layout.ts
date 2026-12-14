@@ -1,5 +1,5 @@
 import { isCatalogueName } from "../../language-layer/catalogue-name.ts";
-import { repoPathBeneath, repoPathOf } from "../../repository/repo-path-of.ts";
+import { repoPathBeneath } from "../../repository/repo-path-of.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { isRepoPath } from "../../repository/repo-path.ts";
 import type { Result } from "../../result.ts";
@@ -14,8 +14,6 @@ export const RECORDS_VERSION = 2;
 export const RECORDS_FOLDER = "hone-records";
 
 export const RECORDS_FILE_EXTENSION = ".json";
-
-const RECORDS_ROOT = repoPathOf(RECORDS_FOLDER);
 
 export type SingleFileKind = Extract<RecordsFolderKind, "dependency-records">;
 
@@ -134,10 +132,3 @@ export const createNamedRecordsFile = (request: {
         error: { kind: "not-a-records-name", folder, name: request.name },
       };
 };
-
-export const createNamedRecordsFileUnderRoot = (request: {
-  readonly ruleSet: RuleSetIdentity;
-  readonly kind: NamedFolderKind;
-  readonly name: string;
-}): Result<RepoPath, NotARecordsName> =>
-  createNamedRecordsFile({ ...request, recordsFolder: RECORDS_ROOT });

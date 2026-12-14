@@ -45,10 +45,7 @@ import {
   createUpgradeRemedy,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
-import {
-  type CommandOutcome,
-  projectCommandOutcome,
-} from "../infrastructure/command-line/outcomes/command-outcome.ts";
+import { projectCommandOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import {
   mapLinesToOutcome,
   mapRecordCommandToOutcome,
@@ -75,7 +72,7 @@ import { versionTwoProjectedOf } from "../operations/project/version-two-project
 import {
   type PrunedDebtRun,
   type VersionTwoRecordInput,
-  versionTwoAuthoriseOf,
+  runVersionTwoAuthorise,
   runVersionTwoPruneDebt,
   runVersionTwoRecordDebt,
 } from "../operations/version-two-record-commands.ts";
@@ -97,7 +94,7 @@ import {
 import { createWrittenRepoPath } from "./written-repo-path.ts";
 
 export type VersionTwoRecordPorts = VersionTwoRepositoryPorts &
-  Pick<ToolPorts, "fileRemoval" | "recordsReader" | "recordsEditor">;
+  Pick<ToolPorts, "fileRemoval" | "recordsFolder" | "recordsReader" | "recordsEditor">;
 
 type AuthoriseParsed = {
   readonly repo: string;
@@ -160,6 +157,7 @@ const createRecordInput = (request: {
         directory: ports.directory,
         repoRoot,
       }),
+    recordsFolder: ports.recordsFolder,
     recordsReader: ports.recordsReader,
     recordsEditor: ports.recordsEditor,
   };
@@ -447,7 +445,7 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTw
     if (located.outcome === "failed") {
       return Promise.resolve(loadFailed({ failure: located.error }));
     }
-    const authorised = versionTwoAuthoriseOf({
+    const authorised = runVersionTwoAuthorise({
       ...createRecordInput({
         ports,
         command,
