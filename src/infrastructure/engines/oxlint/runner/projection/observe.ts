@@ -15,6 +15,7 @@ import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.
 import { mapToShortRuleId } from "../selected-rule.ts";
 import type {
   ConfiguredOxlintResult,
+  OxlintOverride,
   runConfiguredOxlint,
 } from "../toolchain/configured-oxlint.ts";
 import {
@@ -31,13 +32,23 @@ const path = createDefaultPathPort({});
 
 type ScopeState = "current" | "missing" | "out-of-date" | "not-included" | "unconfigured";
 
-export type ScopeObservation = {
-  readonly state: ScopeState;
+export type ScopeOverriding = { readonly config: RepoPath; readonly override: OxlintOverride };
+
+type ObservedScope = {
   readonly file: RepoPath;
   readonly hits: readonly CheckHit[];
   readonly measured: readonly CheckMeasurement[];
   readonly nativeExceptions: readonly CheckNativeException[];
 };
+
+type EmptyState = Exclude<ScopeState, "not-included">;
+
+export type ScopeObservation =
+  | (ObservedScope & { readonly state: EmptyState })
+  | (ObservedScope & {
+      readonly state: "not-included";
+      readonly overriding: ScopeOverriding | undefined;
+    });
 
 type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot" | "testFiles"> & {
   readonly scope: PlannedProjection;
@@ -48,9 +59,9 @@ type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot" | "testFiles"> & {
   readonly configured: typeof runConfiguredOxlint;
 };
 
-const emptyObservation = (
+const createEmptyObservation = (
   request: ScopeRequest,
-  state: ScopeState,
+  state: EmptyState,
 ): Result<ScopeObservation, RunnerFailure> => ({
   outcome: "ok",
   value: { state, file: request.scope.file, hits: [], measured: [], nativeExceptions: [] },
@@ -225,7 +236,21 @@ const observeIncluded = (
     sources: read.value,
   });
   if (observed.outcome === "failed") return observed;
-  if (observed.value.state === "not-included") return emptyObservation(request, "not-included");
+  if (observed.value.state === "not-included") {
+    const { overriding } = observed.value;
+    return {
+      outcome: "ok",
+      value: {
+        state: "not-included",
+        file: scope.file,
+        hits: [],
+        measured: [],
+        nativeExceptions: [],
+        overriding:
+          overriding === undefined ? undefined : { config: request.config, override: overriding },
+      },
+    };
+  }
   const location = createScopeFilePath(scope.folder, OXLINT_SUPPRESSIONS);
   const suppressions = readSuppressions({ ...request, location, linted: observed.value.linted });
   if (suppressions.outcome === "failed") return suppressions;
@@ -242,12 +267,13 @@ export const observeProjection = (
   request: ScopeRequest,
 ): Result<ScopeObservation, RunnerFailure> => {
   const { scope } = request;
-  if (scope.config === undefined) return emptyObservation(request, "unconfigured");
+  if (scope.config === undefined) return createEmptyObservation(request, "unconfigured");
   const projection = request.fileText.read({
     path: path.join({ segments: [request.repoRoot, scope.file] }),
   });
-  if (projection.outcome === "failed") return emptyObservation(request, "missing");
-  if (projection.value !== scope.generated.text) return emptyObservation(request, "out-of-date");
-  if (scope.files.length === 0) return emptyObservation(request, "current");
+  if (projection.outcome === "failed") return createEmptyObservation(request, "missing");
+  if (projection.value !== scope.generated.text)
+    return createEmptyObservation(request, "out-of-date");
+  if (scope.files.length === 0) return createEmptyObservation(request, "current");
   return observeIncluded({ ...request, config: scope.config });
 };

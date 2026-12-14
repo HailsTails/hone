@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import type { SelectedOxlintRule } from "../selected-rule.ts";
 import {
+  type ConfiguredOxlintResult,
   mapPrintedTextToConfig,
   readEffectiveChecks,
   runConfiguredOxlint,
@@ -9,6 +11,14 @@ import {
 import * as command from "./oxlint-command.ts";
 
 afterEach(() => vi.restoreAllMocks());
+
+type OverridingRow = {
+  readonly name: string;
+  readonly projected: string;
+  readonly active: string;
+  readonly plugin: readonly SelectedOxlintRule[];
+  readonly expected: ConfiguredOxlintResult;
+};
 
 describe("runConfiguredOxlint", () => {
   it("splits a Windows batch when quoting takes it over the target", () => {
@@ -49,6 +59,95 @@ describe("runConfiguredOxlint", () => {
       value: { state: "included", linted: ["a b.ts", "ab.ts"], sites: [], disables: [] },
     });
     expect(run).toHaveBeenCalledTimes(6);
+  });
+
+  it.each<OverridingRow>([
+    {
+      name: "the first override after the projection, with each selected rule it sets",
+      projected:
+        '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error","typescript/no-explicit-any":"error"}}]}',
+      active:
+        '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error","typescript/no-explicit-any":"error"}},{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off","no-console":"warn","typescript/no-explicit-any":"off"}}]}',
+      plugin: [],
+      expected: {
+        state: "not-included",
+        overriding: {
+          files: ["src/wide.ts"],
+          rules: ["eslint/max-params", "typescript/no-explicit-any"],
+        },
+      },
+    },
+    {
+      name: "the override after the last copy of the projection's first override",
+      projected: '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
+      active:
+        '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}},{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}},{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
+      plugin: [],
+      expected: {
+        state: "not-included",
+        overriding: { files: ["src/wide.ts"], rules: ["eslint/max-params"] },
+      },
+    },
+    {
+      name: "the override after the projection, past a different override before it",
+      projected: '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
+      active:
+        '{"overrides":[{"files":["src/early.ts"],"rules":{"eslint/max-params":"warn"}},{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}},{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
+      plugin: [],
+      expected: {
+        state: "not-included",
+        overriding: { files: ["src/wide.ts"], rules: ["eslint/max-params"] },
+      },
+    },
+    {
+      name: "no override when the configuration does not extend the projection at all",
+      projected: '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
+      active: '{"overrides":[{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
+      plugin: [],
+      expected: { state: "not-included", overriding: undefined },
+    },
+    {
+      name: "no override when the configuration loads a selected plugin from elsewhere",
+      projected:
+        '{"jsPlugins":[{"name":"hone","specifier":"@hailstails/hone/check.js"}],"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
+      active:
+        '{"jsPlugins":[{"name":"hone","specifier":"./vendored-check.js"}],"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}},{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
+      plugin: [
+        {
+          kind: "plugin",
+          namespace: "hone",
+          id: "hone/check",
+          module: "check.js",
+          options: [],
+        },
+      ],
+      expected: { state: "not-included", overriding: undefined },
+    },
+  ])("names $name, and lints nothing", ({ projected, active, plugin, expected }) => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(projected)
+      .mockReturnValueOnce(active);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [
+        { kind: "native", id: "eslint/max-params", options: [] },
+        { kind: "native", id: "typescript/no-explicit-any", options: [] },
+        ...plugin,
+      ],
+      sources: [{ fileName: "src/wide.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({ outcome: "ok", value: expected });
+    expect(run).toHaveBeenCalledTimes(2);
   });
 
   it("reports the diagnostic from a file the selected engine cannot read", () => {

@@ -11,10 +11,11 @@ import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { ownedNameText } from "../rule-set/rule-set-identity.ts";
+import type { OverrideForfeiture } from "./assessment.ts";
 import type { ConventionKey } from "./conventions.ts";
 import { everyOk } from "./every-ok.ts";
 import { type ListedAddress, listedAddressText, sameListedAddress } from "./listed-address.ts";
-import type { GivenCheckSettings, ListedCheck } from "./settings-file.ts";
+import type { GivenCheckSettings, GivenForfeitureOverride, ListedCheck } from "./settings-file.ts";
 
 export type RuleSetCatalogue = {
   readonly ruleSet: ClauseAddress["ruleSet"];
@@ -26,6 +27,7 @@ export type ClauseChoice =
       readonly state: "run";
       readonly mechanism: EngineId;
       readonly settings: GivenCheckSettings | undefined;
+      readonly forfeiture?: OverrideForfeiture;
     }
   | { readonly state: "not-run" }
   | { readonly state: "not-adopted" };
@@ -43,6 +45,8 @@ export type NamedCheckChoices = {
 
 export type CheckSettingsListing = "unlisted" | "not-run" | "not-adopted";
 
+type DuplicateKey = "checks" | "checkSettings" | "forfeitureOverrides";
+
 export type CheckChoiceRefusal =
   | { readonly kind: "unknown-check"; readonly address: string }
   | { readonly kind: "review-only-listed"; readonly address: string }
@@ -54,7 +58,7 @@ export type CheckChoiceRefusal =
     }
   | {
       readonly kind: "duplicate-check";
-      readonly key: "checks" | "checkSettings";
+      readonly key: DuplicateKey;
       readonly address: string;
       readonly prefixedAddress: string;
     }
@@ -65,6 +69,11 @@ export type CheckChoiceRefusal =
     }
   | {
       readonly kind: "check-settings-refused";
+      readonly address: string;
+      readonly listing: CheckSettingsListing;
+    }
+  | {
+      readonly kind: "forfeiture-override-refused";
       readonly address: string;
       readonly listing: CheckSettingsListing;
     }
@@ -194,7 +203,7 @@ const resolvedCheckOf = (
 };
 
 const duplicateRefusalOf = (request: {
-  readonly key: "checks" | "checkSettings";
+  readonly key: DuplicateKey;
   readonly addresses: readonly ListedAddress[];
 }): CheckChoiceRefusal | undefined => {
   const repeated = request.addresses.find((address, index) =>
@@ -236,6 +245,7 @@ const failedWith = (
 type ChoicesRequest = EnginesRequest & {
   readonly checks: readonly ListedCheck[];
   readonly checkSettings: readonly GivenCheckSettings[];
+  readonly forfeitureOverrides: readonly GivenForfeitureOverride[];
 };
 
 const resolvedChecksOf = (
@@ -249,6 +259,10 @@ const resolvedChecksOf = (
     duplicateRefusalOf({
       key: "checkSettings",
       addresses: request.checkSettings.map((given) => given.address),
+    }) ??
+    duplicateRefusalOf({
+      key: "forfeitureOverrides",
+      addresses: request.forfeitureOverrides.map((given) => given.address),
     });
   if (duplicate !== undefined) {
     return failedWith(duplicate);
@@ -259,39 +273,58 @@ const resolvedChecksOf = (
   });
 };
 
-const validGivenSettingsOf = (
+const findListing = (request: {
+  readonly address: ListedAddress;
+  readonly resolved: readonly ResolvedCheck[];
+}): CheckSettingsListing | "run" => {
+  const chosen = request.resolved.find(
+    ({ listed }) => sameListedAddress({ left: listed.address, right: request.address }) === "same",
+  );
+  return chosen === undefined ? "unlisted" : chosen.choice.state;
+};
+
+const findRunningGiven = <Given extends { readonly address: ListedAddress }>(
   request: EnginesRequest & {
-    readonly given: GivenCheckSettings;
+    readonly given: Given;
     readonly resolved: readonly ResolvedCheck[];
+    readonly refusal: "check-settings-refused" | "forfeiture-override-refused";
   },
-): Result<GivenCheckSettings, CheckChoiceRefusal> => {
+): Result<Given, CheckChoiceRefusal> => {
   const found = checkOf({ ...request, address: request.given.address });
   if (found.outcome === "failed") return found;
-  const chosen = request.resolved.find(
-    ({ listed }) =>
-      sameListedAddress({ left: listed.address, right: request.given.address }) === "same",
-  );
-  const address = listedAddressText({ address: request.given.address });
-  if (chosen === undefined) {
-    return failedWith({ kind: "check-settings-refused", address, listing: "unlisted" });
-  }
-  return chosen.choice.state === "run"
+  const listing = findListing({ ...request, address: request.given.address });
+  return listing === "run"
     ? { outcome: "ok", value: request.given }
-    : failedWith({ kind: "check-settings-refused", address, listing: chosen.choice.state });
+    : failedWith({
+        kind: request.refusal,
+        address: listedAddressText({ address: request.given.address }),
+        listing,
+      });
 };
 
 const namedChoiceOf = (request: {
   readonly resolved: ResolvedCheck;
   readonly given: readonly GivenCheckSettings[];
+  readonly overrides: readonly GivenForfeitureOverride[];
 }): ChosenCheck => {
   const { listed, check, choice } = request.resolved;
   const settings = request.given.find(
     (given) => sameListedAddress({ left: given.address, right: listed.address }) === "same",
   );
+  const override = request.overrides.find(
+    (given) => sameListedAddress({ left: given.address, right: listed.address }) === "same",
+  );
   return {
     address: listed.address,
     check,
-    choice: choice.state === "run" ? { ...choice, settings } : choice,
+    choice:
+      choice.state === "run"
+        ? {
+            ...choice,
+            settings,
+            ...(override === undefined ? {} : { forfeiture: override.forfeiture }),
+          }
+        : choice,
   };
 };
 
@@ -302,15 +335,32 @@ export const namedCheckChoicesOf = (
   if (resolved.outcome === "failed") return resolved;
   const given = everyOk({
     entries: request.checkSettings,
-    resolve: (given) => validGivenSettingsOf({ ...request, given, resolved: resolved.value }),
+    resolve: (given) =>
+      findRunningGiven({
+        ...request,
+        given,
+        resolved: resolved.value,
+        refusal: "check-settings-refused",
+      }),
   });
-  return given.outcome === "failed"
-    ? given
+  if (given.outcome === "failed") return given;
+  const overrides = everyOk({
+    entries: request.forfeitureOverrides,
+    resolve: (given) =>
+      findRunningGiven({
+        ...request,
+        given,
+        resolved: resolved.value,
+        refusal: "forfeiture-override-refused",
+      }),
+  });
+  return overrides.outcome === "failed"
+    ? overrides
     : {
         outcome: "ok",
         value: {
           checks: resolved.value.map((each) =>
-            namedChoiceOf({ resolved: each, given: given.value }),
+            namedChoiceOf({ resolved: each, given: given.value, overrides: overrides.value }),
           ),
           available: availableOf({
             catalogues: request.catalogues,

@@ -97,6 +97,69 @@ describe("observeProjection", () => {
     expect(configured).not.toHaveBeenCalled();
   });
 
+  it("carries the override that comes after the projection, with the scope's config, when the scope is not included", () => {
+    const packageRepoRoot = createAbsoluteRoot(PACKAGE_REPO_ROOT);
+    assert(packageRepoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        "packages/app/hone.oxlint.json",
+        "packages/app/src/value.ts",
+        "packages/app/.oxlintrc.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, file, config] = paths.value;
+    const binding = bindCheck({ ...PARAMETER_COUNT_CHECK, edition: firstEdition.value });
+    const contents: Record<string, FileReadResult> = {
+      [PATH.join({ segments: [packageRepoRoot.value, projection] })]: PROJECTION_READ,
+      [PATH.join({ segments: [packageRepoRoot.value, file] })]: SOURCE_READ,
+    };
+
+    const observation = observeProjection({
+      scope: {
+        folder: "packages/app",
+        file: projection,
+        config,
+        files: [file],
+        generated: { kind: "write", file: projection, text: "{}\n" },
+      },
+      repoRoot: packageRepoRoot.value,
+      testFiles: DEFAULT_TEST_FILES,
+      rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
+      fileText: {
+        read: ({ path }) => contents[path],
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      },
+      resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
+      disableConfiguration: "/install/disable-inspection.json",
+      configured: vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          state: "not-included",
+          overriding: { files: ["src/wide.ts"], rules: ["max-params"] },
+        },
+      }),
+    });
+
+    expect(observation).toEqual({
+      outcome: "ok",
+      value: {
+        state: "not-included",
+        file: "packages/app/hone.oxlint.json",
+        hits: [],
+        measured: [],
+        nativeExceptions: [],
+        overriding: {
+          config: "packages/app/.oxlintrc.json",
+          override: { files: ["src/wide.ts"], rules: ["max-params"] },
+        },
+      },
+    });
+  });
+
   it("withholds measurement for the selected file and check in a package's native suppressions", () => {
     const packageRepoRoot = createAbsoluteRoot(PACKAGE_REPO_ROOT);
     assert(packageRepoRoot.outcome === "ok");

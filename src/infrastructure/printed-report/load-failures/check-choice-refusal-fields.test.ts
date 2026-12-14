@@ -86,6 +86,32 @@ describe("mapCheckChoiceRefusalToFields", () => {
     },
     {
       failure: {
+        kind: "forfeiture-override-refused",
+        address: "long-function#function-length",
+        listing: "unlisted",
+      },
+      fields: [
+        "forfeiture-override-refused",
+        "long-function#function-length",
+        "unlisted:",
+        "forfeitureOverrides sets the forfeiture only of a check listed to run; list it under checks or remove it from forfeitureOverrides",
+      ],
+    },
+    {
+      failure: {
+        kind: "forfeiture-override-refused",
+        address: "long-function#function-length",
+        listing: "not-adopted",
+      },
+      fields: [
+        "forfeiture-override-refused",
+        "long-function#function-length",
+        "not-adopted:",
+        "forfeitureOverrides sets the forfeiture only of a check listed to run; run it or remove it from forfeitureOverrides",
+      ],
+    },
+    {
+      failure: {
         kind: "check-settings-differ",
         address: "branch-in-a-test#loops",
         other: "branch-in-a-test#conditionals",

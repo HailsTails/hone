@@ -7,7 +7,6 @@ import type { RecordsAtRevision } from "../../domain/records/hone-records/hone-r
 import type { RecordsFolderFailure } from "../../domain/records/records-folder-failure.ts";
 import { createBaseStandingRecords } from "../../domain/records/upgrade/base-standing-documents.ts";
 import type { RecordInput } from "../../domain/records/upgrade/records-mapping.ts";
-import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
