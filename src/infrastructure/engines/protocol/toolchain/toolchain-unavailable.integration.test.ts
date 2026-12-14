@@ -94,7 +94,10 @@ const SHADOWED_ESLINT_LOCATION = absolutePathSchema.parse(
 const shadowedEslint: PackageLocationPort = {
   installRoot: INSTALL_ROOT,
   installForm: "package",
-  locate: () => ({ outcome: "ok", value: SHADOWED_ESLINT_LOCATION }),
+  locate: ({ packageName }) => ({
+    outcome: "ok",
+    value: `${INSTALL_ROOT}/node_modules/${packageName}/lib/api.js`,
+  }),
 };
 
 const createLocatingEslintRunner = (request: {

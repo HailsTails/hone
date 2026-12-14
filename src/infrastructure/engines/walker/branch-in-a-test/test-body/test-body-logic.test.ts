@@ -5,6 +5,7 @@ import type { CheckAddressText } from "../../../../../domain/language-layer/chec
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
+import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
@@ -1287,169 +1288,197 @@ const TEMPLATE_FORM_REMEDY = {
   form: "building-an-expected-value-from-a-template",
 };
 
-const FLAGGED_EXPECTED_TEMPLATES = [
-  {
-    name: "a template given to a matcher",
-    source: "expect(line).toBe(`${MARKER} ${count}`);",
-    line: 1,
-    column: 18,
-    snippet: "`${MARKER} ${count}`);",
-  },
-  {
-    name: "a template nested in an expected object",
-    source: "expect(line).toEqual({ text: `${MARKER} 1` });",
-    line: 1,
-    column: 21,
-    snippet: "{ text: `${MARKER} 1` });",
-  },
-  {
-    name: "a template held in a const and given to a matcher",
-    source: "const expected = `${MARKER} 1`;\nexpect(line).toBe(expected);",
-    line: 2,
-    column: 18,
-    snippet: "expected);",
-  },
-  {
-    name: "an imported constant in a template",
-    source: 'import { MARKER } from "./marker.ts";\nexpect(line).toBe(`${MARKER}`);',
-    line: 2,
-    column: 18,
-    snippet: "`${MARKER}`);",
-  },
-  {
-    name: "a template inside an asymmetric matcher",
-    source: "expect(line).toEqual(expect.stringContaining(`${MARKER}`));",
-    line: 1,
-    column: 21,
-    snippet: "expect.stringContaining(`${MARKER}`));",
-  },
-  {
-    name: "a tagged template with a substitution",
-    source: "expect(line).toBe(String.raw`a${MARKER}`);",
-    line: 1,
-    column: 18,
-    snippet: "String.raw`a${MARKER}`);",
-  },
-  {
-    name: "a template after a negated matcher",
-    source: "expect(line).not.toBe(`${MARKER}`);",
-    line: 1,
-    column: 22,
-    snippet: "`${MARKER}`);",
-  },
-  {
-    name: "a template given to a matcher on a soft expect",
-    source: "expect.soft(line).toBe(`${MARKER} 1`);",
-    line: 1,
-    column: 23,
-    snippet: "`${MARKER} 1`);",
-  },
-  {
-    name: "a template given to a matcher on a polled expect",
-    source: "await expect.poll(readLine).toBe(`${MARKER} 1`);",
-    line: 1,
-    column: 33,
-    snippet: "`${MARKER} 1`);",
-  },
-  {
-    name: "a template as the expected argument of assert",
-    source: "assert.equal(line, `${MARKER} 1`);",
-    line: 1,
-    column: 19,
-    snippet: "`${MARKER} 1`);",
-  },
-];
+type FlaggedTemplateRow = {
+  readonly edition: WrittenEdition;
+  readonly name: string;
+  readonly source: string;
+  readonly line: number;
+  readonly column: number;
+  readonly snippet: string;
+};
 
-const ALLOWED_TEMPLATES = [
-  { name: "a written-out expected value", source: 'expect(line).toBe("x 1");' },
-  { name: "a template without a substitution", source: "expect(line).toBe(`x 1`);" },
-  {
-    name: "a template used as input",
-    source: 'const input = `${MARKER} 1`;\nexpect(run(input)).toBe("x 1");',
-  },
-  { name: "a template in a test title", source: "it(`reads ${MARKER}`, run);" },
-  { name: "a template as the actual value of assert", source: 'assert.equal(`${MARKER}`, "x");' },
-  {
-    name: "a template as the message of a one-argument assert",
-    source: "assert.ok(found, `missing ${MARKER}`);",
-  },
-  {
-    name: "a template as the message of assert",
-    source: 'assert.equal(line, "x", `failed for ${MARKER}`);',
-  },
-  {
-    name: "a template given to a call whose result is held in a const",
-    source: "const expected = render(`${MARKER}`);\nexpect(line).toBe(expected);",
-  },
-];
+type AllowedTemplateRow = { readonly name: string; readonly source: string };
 
 describe("an expected value built from a template", () => {
-  it.each(FLAGGED_EXPECTED_TEMPLATES)(
-    "flags $name under the third edition",
-    async ({ source, line, column, snippet }) => {
-      const filePath = createRepoPath(FILE);
-      assert(filePath.outcome === "ok");
-      const thirdEdition = createEdition("3");
-      assert(thirdEdition.outcome === "ok");
-      const loaded = await loadParsePort({
-        peers: defaultTypeScriptPeers({
-          installRoot: `${import.meta.dirname}/../../../../../..`,
-          installForm: "source",
-        }),
-      });
-      assert(loaded.outcome === "ok");
-      const binding: CheckBinding = {
-        ...CLAUSE,
-        address: TEMPLATE_ADDRESS,
-        forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
-        edition: thirdEdition.value,
-      };
-      const prepared = check.createCheck({
-        bindings: [binding],
-        repository: { ...REPOSITORY, files: [filePath.value] },
-        syntaxApi: loaded.value.syntaxApi,
-      });
-      assert(prepared.outcome === "ok");
+  it.each<FlaggedTemplateRow>([
+    {
+      edition: "3",
+      name: "a template given to a matcher",
+      source: "expect(line).toBe(`${MARKER} ${count}`);",
+      line: 1,
+      column: 18,
+      snippet: "`${MARKER} ${count}`);",
+    },
+    {
+      edition: "3",
+      name: "a template nested in an expected object",
+      source: "expect(line).toEqual({ text: `${MARKER} 1` });",
+      line: 1,
+      column: 21,
+      snippet: "{ text: `${MARKER} 1` });",
+    },
+    {
+      edition: "3",
+      name: "a template held in a const and given to a matcher",
+      source: "const expected = `${MARKER} 1`;\nexpect(line).toBe(expected);",
+      line: 2,
+      column: 18,
+      snippet: "expected);",
+    },
+    {
+      edition: "3",
+      name: "an imported constant in a template",
+      source: 'import { MARKER } from "./marker.ts";\nexpect(line).toBe(`${MARKER}`);',
+      line: 2,
+      column: 18,
+      snippet: "`${MARKER}`);",
+    },
+    {
+      edition: "3",
+      name: "a template inside an asymmetric matcher",
+      source: "expect(line).toEqual(expect.stringContaining(`${MARKER}`));",
+      line: 1,
+      column: 21,
+      snippet: "expect.stringContaining(`${MARKER}`));",
+    },
+    {
+      edition: "3",
+      name: "a tagged template with a substitution",
+      source: "expect(line).toBe(String.raw`a${MARKER}`);",
+      line: 1,
+      column: 18,
+      snippet: "String.raw`a${MARKER}`);",
+    },
+    {
+      edition: "3",
+      name: "a template after a negated matcher",
+      source: "expect(line).not.toBe(`${MARKER}`);",
+      line: 1,
+      column: 22,
+      snippet: "`${MARKER}`);",
+    },
+    {
+      edition: "3",
+      name: "a template given to a matcher on a soft expect",
+      source: "expect.soft(line).toBe(`${MARKER} 1`);",
+      line: 1,
+      column: 23,
+      snippet: "`${MARKER} 1`);",
+    },
+    {
+      edition: "3",
+      name: "a template given to a matcher on a polled expect",
+      source: "await expect.poll(readLine).toBe(`${MARKER} 1`);",
+      line: 1,
+      column: 33,
+      snippet: "`${MARKER} 1`);",
+    },
+    {
+      edition: "3",
+      name: "a template as the expected argument of assert",
+      source: "assert.equal(line, `${MARKER} 1`);",
+      line: 1,
+      column: 19,
+      snippet: "`${MARKER} 1`);",
+    },
+    {
+      edition: "4",
+      name: "a template as the expected value of propertyVal",
+      source: 'assert.propertyVal(row, "label", `${MARKER} 1`);',
+      line: 1,
+      column: 33,
+      snippet: "`${MARKER} 1`);",
+    },
+  ])("flags $name under edition $edition", async ({ edition, source, line, column, snippet }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const pinned = createEdition(edition);
+    assert(pinned.outcome === "ok");
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const binding: CheckBinding = {
+      ...CLAUSE,
+      address: TEMPLATE_ADDRESS,
+      forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
+      edition: pinned.value,
+    };
+    const prepared = check.createCheck({
+      bindings: [binding],
+      repository: { ...REPOSITORY, files: [filePath.value] },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-      const observed = observeWalkerFile({
-        file: {
-          file: filePath.value,
-          readText: vi
-            .fn<WalkerFile["readText"]>()
-            .mockReturnValue({ outcome: "ok", value: source }),
+    const observed = observeWalkerFile({
+      file: {
+        file: filePath.value,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
+      },
+      pieces: [
+        {
+          modulePath: CLAUSE.pieceRoot,
+          bindings: [binding],
+          check: prepared.value,
         },
-        pieces: [
+      ],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
           {
-            modulePath: CLAUSE.pieceRoot,
-            bindings: [binding],
-            check: prepared.value,
+            file: FILE,
+            check: TEMPLATE_ADDRESS,
+            anchor: { line, column },
+            snippet,
+            remedy: TEMPLATE_FORM_REMEDY,
           },
         ],
-        parse: loaded.value,
-        escapes: [],
-      });
+        nativeExceptions: [],
+        applicable: [TEMPLATE_ADDRESS],
+        inapplicable: [],
+      },
+    });
+  });
 
-      expect(observed).toEqual({
-        outcome: "ok",
-        value: {
-          hits: [
-            {
-              file: FILE,
-              check: TEMPLATE_ADDRESS,
-              anchor: { line, column },
-              snippet,
-              remedy: TEMPLATE_FORM_REMEDY,
-            },
-          ],
-          nativeExceptions: [],
-          applicable: [TEMPLATE_ADDRESS],
-          inapplicable: [],
-        },
-      });
+  it.each<AllowedTemplateRow>([
+    { name: "a written-out expected value", source: 'expect(line).toBe("x 1");' },
+    { name: "a template without a substitution", source: "expect(line).toBe(`x 1`);" },
+    {
+      name: "a template used as input",
+      source: 'const input = `${MARKER} 1`;\nexpect(run(input)).toBe("x 1");',
     },
-  );
-
-  it.each(ALLOWED_TEMPLATES)("allows $name under the third edition", async ({ source }) => {
+    { name: "a template in a test title", source: "it(`reads ${MARKER}`, run);" },
+    { name: "a template as the actual value of assert", source: 'assert.equal(`${MARKER}`, "x");' },
+    {
+      name: "a template as the message of a one-argument assert",
+      source: "assert.ok(found, `missing ${MARKER}`);",
+    },
+    {
+      name: "a template as the message of assert",
+      source: 'assert.equal(line, "x", `failed for ${MARKER}`);',
+    },
+    {
+      name: "a template given to a call whose result is held in a const",
+      source: "const expected = render(`${MARKER}`);\nexpect(line).toBe(expected);",
+    },
+    {
+      name: "a template as the expected value of propertyVal before the fourth edition",
+      source: 'assert.propertyVal(row, "label", `${MARKER} 1`);',
+    },
+    {
+      name: "a template as the property name of propertyVal",
+      source: 'assert.propertyVal(row, `${MARKER}`, "x");',
+    },
+  ])("allows $name under the third edition", async ({ source }) => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const thirdEdition = createEdition("3");
