@@ -8,8 +8,8 @@ import {
 } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import { absoluteWithin } from "../../../domain/repository/absolute-within.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
+import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { parsedJson } from "../../content-files/parsed-json.ts";
@@ -61,7 +61,7 @@ const entriesIn = (
   request: FolderRequest & { readonly folder: RepoPath },
 ): Result<readonly DirectoryEntry[], RecordsFolderFailure> => {
   const listed = request.directory.list({
-    path: absoluteWithin({ root: request.repoRoot, file: request.folder }),
+    path: createAbsolutePath({ root: request.repoRoot, file: request.folder }),
   });
   return listed.outcome === "failed"
     ? {
@@ -180,7 +180,7 @@ const readWorkingDocument = (request: FolderRequest & { readonly file: RepoPath 
     return { outcome: "failed", error: { kind: "not-a-records-file", file: request.file } };
   }
   const text = request.fileText.read({
-    path: absoluteWithin({ root: request.repoRoot, file: request.file }),
+    path: createAbsolutePath({ root: request.repoRoot, file: request.file }),
   });
   return text.outcome === "failed"
     ? {
@@ -193,7 +193,7 @@ const readWorkingDocument = (request: FolderRequest & { readonly file: RepoPath 
 const readWorkingDocuments = (request: FolderRequest): Documents => {
   if (
     request.fileText.exists({
-      path: absoluteWithin({ root: request.repoRoot, file: request.recordsFolder }),
+      path: createAbsolutePath({ root: request.repoRoot, file: request.recordsFolder }),
     }) === "absent"
   ) {
     return { outcome: "ok", value: [] };

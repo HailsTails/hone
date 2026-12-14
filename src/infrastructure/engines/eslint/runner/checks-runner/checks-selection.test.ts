@@ -1,9 +1,10 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import type { TeamRuleSet } from "../../../../../domain/rule-set/clause-address-types.ts";
-import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
+import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import type { PluginCheck } from "../hone-plugin/check-rule-id.ts";
 import { selectedNamedChecksOf } from "./checks-selection.ts";
+
+const TEAM = { name: ruleSetNameOf("team") };
 
 const EXPLICIT_ANY: PluginCheck = {
   name: "explicit-any",
@@ -11,8 +12,13 @@ const EXPLICIT_ANY: PluginCheck = {
   engines: [{ name: "eslint" }],
 };
 
-const createTeamProjected = (request: { readonly team: TeamRuleSet }) => ({
-  ruleSet: request.team,
+const TEAM_EXPLICIT_ANY: PluginCheck = {
+  ...EXPLICIT_ANY,
+  symptom: { ...EXPLICIT_ANY.symptom, ruleSet: TEAM },
+};
+
+const TEAM_PROJECTED = {
+  ruleSet: TEAM,
   symptom: "untyped-value",
   check: "explicit-any",
   ruleId: "team/no-any",
@@ -23,24 +29,24 @@ const createTeamProjected = (request: { readonly team: TeamRuleSet }) => ({
     module: "plugin.ts",
     pieceRoot: "/repo/tools/team",
   },
-});
+};
 
 describe("selectedNamedChecksOf", () => {
   it("gives each projected check its address, rule id and options", () => {
-    const selected = selectedNamedChecksOf({
-      checks: [EXPLICIT_ANY],
-      projected: [
-        {
-          ruleSet: "hone",
-          symptom: "untyped-value",
-          check: "explicit-any",
-          ruleId: "hone/untyped-value#explicit-any",
-          options: [{ ignoreRestArgs: true }],
-        },
-      ],
-    });
-
-    expect(selected).toEqual({
+    expect(
+      selectedNamedChecksOf({
+        checks: [EXPLICIT_ANY],
+        projected: [
+          {
+            ruleSet: "hone",
+            symptom: "untyped-value",
+            check: "explicit-any",
+            ruleId: "hone/untyped-value#explicit-any",
+            options: [{ ignoreRestArgs: true }],
+          },
+        ],
+      }),
+    ).toEqual({
       outcome: "ok",
       value: [
         {
@@ -55,20 +61,20 @@ describe("selectedNamedChecksOf", () => {
   });
 
   it("fails for a projected rule id that names no check of the catalogue that runs on ESLint", () => {
-    const selected = selectedNamedChecksOf({
-      checks: [EXPLICIT_ANY],
-      projected: [
-        {
-          ruleSet: "hone",
-          symptom: "untyped-value",
-          check: "gone",
-          ruleId: "hone/untyped-value#gone",
-          options: [],
-        },
-      ],
-    });
-
-    expect(selected).toEqual({
+    expect(
+      selectedNamedChecksOf({
+        checks: [EXPLICIT_ANY],
+        projected: [
+          {
+            ruleSet: "hone",
+            symptom: "untyped-value",
+            check: "gone",
+            ruleId: "hone/untyped-value#gone",
+            options: [],
+          },
+        ],
+      }),
+    ).toEqual({
       outcome: "failed",
       error: {
         kind: "tool-failed",
@@ -79,13 +85,7 @@ describe("selectedNamedChecksOf", () => {
   });
 
   it("does not resolve a team's projected rule to Hone's check of the same address", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
-    const teamProjected = createTeamProjected({ team: { name: team.value } });
-
-    const selected = selectedNamedChecksOf({ checks: [EXPLICIT_ANY], projected: [teamProjected] });
-
-    expect(selected).toEqual({
+    expect(selectedNamedChecksOf({ checks: [EXPLICIT_ANY], projected: [TEAM_PROJECTED] })).toEqual({
       outcome: "failed",
       error: {
         kind: "tool-failed",
@@ -95,24 +95,30 @@ describe("selectedNamedChecksOf", () => {
   });
 
   it("retains the team's projected rule id and rule set and resolves it to the named check", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
-    const teamExplicitAny: PluginCheck = {
-      ...EXPLICIT_ANY,
-      symptom: { ...EXPLICIT_ANY.symptom, ruleSet: { name: team.value } },
-    };
-    const teamProjected = createTeamProjected({ team: { name: team.value } });
-
-    const selected = selectedNamedChecksOf({
-      checks: [EXPLICIT_ANY, teamExplicitAny],
-      projected: [teamProjected],
-    });
-
-    expect(selected).toEqual({
+    expect(
+      selectedNamedChecksOf({
+        checks: [EXPLICIT_ANY, TEAM_EXPLICIT_ANY],
+        projected: [
+          {
+            ruleSet: TEAM,
+            symptom: "untyped-value",
+            check: "explicit-any",
+            ruleId: "team/no-any",
+            options: [],
+            plugin: {
+              namespace: "team",
+              rule: "no-any",
+              module: "plugin.ts",
+              pieceRoot: "/repo/tools/team",
+            },
+          },
+        ],
+      }),
+    ).toEqual({
       outcome: "ok",
       value: [
         {
-          ruleSet: { name: "team" },
+          ruleSet: TEAM,
           address: "untyped-value#explicit-any",
           symptom: "untyped-value",
           ruleId: "team/no-any",

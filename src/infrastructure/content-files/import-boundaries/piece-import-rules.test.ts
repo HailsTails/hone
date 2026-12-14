@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
-import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
+import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   type PieceLocation,
@@ -22,10 +22,11 @@ const TYPE_PACKAGES_KEY = "../../src/infrastructure/engines/walker/runner/piece-
 
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
-const WALKER_PIECE = {
+const WALKER_PIECE: PieceLocation = {
   file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
   ruleSetRoot: INSTALL_ROOT,
-  mechanism: "walker" as const,
+  mechanism: "walker",
+  discipline: disciplineIdOf("CD-14"),
 };
 
 const TEAM_PIECE = {
@@ -45,9 +46,6 @@ const refusalsOf = (request: { readonly piece: PieceLocation; readonly source: s
 
 describe("pieceFilesOf", () => {
   it("lists a non-test TypeScript file in an install piece folder with its rule set, mechanism and discipline", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const files = pieceFilesOf({
       trackedPaths: [
         "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
@@ -58,7 +56,7 @@ describe("pieceFilesOf", () => {
       installRoot: INSTALL_ROOT,
     });
 
-    expect(files).toEqual({ outcome: "ok", value: [walkerPiece] });
+    expect(files).toEqual({ outcome: "ok", value: [WALKER_PIECE] });
   });
 
   it("lists a team's piece file under its engines folder with its engine, symptom and check", () => {
@@ -193,11 +191,8 @@ describe("pieceFilesOf", () => {
 
 describe("pieceImportRefusals allows", () => {
   it("a relative import inside the piece's own folder", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const refusals = refusalsOf({
-      piece: walkerPiece,
+      piece: WALKER_PIECE,
       source: 'import { helper } from "./nested/helper.ts";\n',
     });
 
@@ -205,11 +200,8 @@ describe("pieceImportRefusals allows", () => {
   });
 
   it("a relative import of the piece's own mechanism runner", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const refusals = refusalsOf({
-      piece: walkerPiece,
+      piece: WALKER_PIECE,
       source: 'import type { WalkerPiece } from "../runner/walker-piece.ts";\n',
     });
 
@@ -217,11 +209,8 @@ describe("pieceImportRefusals allows", () => {
   });
 
   it("a relative import of the domain", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const refusals = refusalsOf({
-      piece: walkerPiece,
+      piece: WALKER_PIECE,
       source: 'import type { Result } from "../../../../../src/domain/values/result.ts";\n',
     });
 
@@ -229,11 +218,8 @@ describe("pieceImportRefusals allows", () => {
   });
 
   it("a relative import of its own discipline's rule files", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const refusals = refusalsOf({
-      piece: walkerPiece,
+      piece: WALKER_PIECE,
       source:
         'import discipline from "../../../../../rules/CD-14/discipline.json" with { type: "json" };\n',
     });
@@ -242,11 +228,8 @@ describe("pieceImportRefusals allows", () => {
   });
 
   it("a type import of a package its runner lists", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const refusals = refusalsOf({
-      piece: walkerPiece,
+      piece: WALKER_PIECE,
       source: 'import type { Node } from "typescript";\n',
     });
 
@@ -256,11 +239,8 @@ describe("pieceImportRefusals allows", () => {
 
 describe("pieceImportRefusals refuses", () => {
   it("a relative import of another mechanism's piece for the same discipline", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const refusals = refusalsOf({
-      piece: walkerPiece,
+      piece: WALKER_PIECE,
       source: 'import { rule } from "../../eslint/CD-14/cd14.ts";\n',
     });
 
@@ -270,11 +250,8 @@ describe("pieceImportRefusals refuses", () => {
   });
 
   it("a relative import of another discipline's piece in the same mechanism", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const refusals = refusalsOf({
-      piece: walkerPiece,
+      piece: WALKER_PIECE,
       source: 'import { check } from "../CD-15/no-for-of.ts";\n',
     });
 
@@ -284,11 +261,8 @@ describe("pieceImportRefusals refuses", () => {
   });
 
   it("a relative import of another mechanism's runner", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const refusals = refusalsOf({
-      piece: walkerPiece,
+      piece: WALKER_PIECE,
       source: 'import { lintSourceCases } from "../../eslint/runner/eslint-instance.ts";\n',
     });
 
@@ -298,11 +272,8 @@ describe("pieceImportRefusals refuses", () => {
   });
 
   it("a dynamic import inside the piece's own folder", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const refusals = refusalsOf({
-      piece: walkerPiece,
+      piece: WALKER_PIECE,
       source: 'export const load = () => import("./nested/helper.ts");\n',
     });
 
@@ -310,10 +281,7 @@ describe("pieceImportRefusals refuses", () => {
   });
 
   it("a value import of a package its runner lists", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
-    const refusals = refusalsOf({ piece: walkerPiece, source: 'import ts from "typescript";\n' });
+    const refusals = refusalsOf({ piece: WALKER_PIECE, source: 'import ts from "typescript";\n' });
 
     expect(refusals).toEqual([{ specifier: "typescript", reason: "value-import-of-package" }]);
   });
@@ -338,11 +306,8 @@ describe("pieceImportRefusals refuses", () => {
   });
 
   it("a type import of a package its runner does not list", () => {
-    const classDiscipline = createDisciplineId("CD-14");
-    assert(classDiscipline.outcome === "ok");
-    const walkerPiece: PieceLocation = { ...WALKER_PIECE, discipline: classDiscipline.value };
     const refusals = refusalsOf({
-      piece: walkerPiece,
+      piece: WALKER_PIECE,
       source: 'import type { Program } from "acorn";\n',
     });
 

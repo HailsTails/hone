@@ -6,7 +6,7 @@ import type { FileTextPort } from "../../application/ports/file-system/file-text
 import type { RecordsOnDisk } from "../../application/ports/records/version-one-reading.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { absoluteWithin } from "../../domain/repository/absolute-within.ts";
+import { createAbsolutePath } from "../../domain/repository/create-absolute-path.ts";
 import type { FilePresence } from "../../domain/repository/file-presence.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -71,7 +71,7 @@ const entryTreeOf = (
 const folderTreeOf = (
   request: RecordsOnDiskRequest & { readonly folder: RepoPath },
 ): Result<Tree, LoadFailure> => {
-  const absolute = absoluteWithin({ root: request.repoRoot, file: request.folder });
+  const absolute = createAbsolutePath({ root: request.repoRoot, file: request.folder });
   const listed = request.directory.list({ path: absolute });
   if (listed.outcome === "failed") {
     return unreadable({ path: absolute, detail: listed.error.detail });
@@ -87,7 +87,7 @@ const folderTreeOf = (
 
 const presenceOf = (request: RecordsOnDiskRequest & { readonly shown: RepoPath }): FilePresence => {
   return request.fileText.exists({
-    path: absoluteWithin({ root: request.repoRoot, file: request.shown }),
+    path: createAbsolutePath({ root: request.repoRoot, file: request.shown }),
   });
 };
 

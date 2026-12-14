@@ -1,9 +1,7 @@
 import type { Result } from "../result.ts";
 import type { RuleSetName } from "./identifier-types.ts";
 import { isRuleSetName } from "./identifiers.ts";
-import type { StaticName } from "./name-grammar-types.ts";
-
-export type StaticRuleSetName<Text extends string> = StaticName<Text>;
+import type { StaticRuleSetName } from "./rule-set-name-of.ts";
 
 export type RuleSetNameRefused = { readonly kind: "not-a-rule-set-name" };
 

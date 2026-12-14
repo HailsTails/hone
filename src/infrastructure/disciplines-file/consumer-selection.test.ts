@@ -8,9 +8,10 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
-import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
+import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
+import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type {
   ClauseDefinition,
   ClauseSettingDeclarations,
@@ -58,11 +59,11 @@ const mechanical = (request: {
 const auditClause = (id: string): ClauseDefinition =>
   mechanical({ id, mechanisms: [AUDIT], keyword: "class" });
 
-const createJudgementClause = (id: string): ClauseDefinition => ({
+const LIBRARY_CONSTRUCTION: ClauseDefinition = {
   kind: "judgement",
-  id: clauseIdSchema.parse(id),
+  id: clauseIdOf("library-construction"),
   enforcedBy: "review",
-});
+};
 
 const disciplineFile = (request: {
   readonly id: string;
@@ -113,11 +114,7 @@ const moduleClause = (request: {
 
 const CD_14 = disciplineFile({
   id: "CD-14",
-  clauses: [
-    auditClause("class-syntax"),
-    auditClause("abstract-syntax"),
-    createJudgementClause("library-construction"),
-  ],
+  clauses: [auditClause("class-syntax"), auditClause("abstract-syntax"), LIBRARY_CONSTRUCTION],
 });
 
 const CD_14_WITH_THREE_MECHANICAL = disciplineFile({
@@ -126,7 +123,7 @@ const CD_14_WITH_THREE_MECHANICAL = disciplineFile({
     auditClause("class-syntax"),
     auditClause("abstract-syntax"),
     auditClause("decorator-syntax"),
-    createJudgementClause("library-construction"),
+    LIBRARY_CONSTRUCTION,
   ],
 });
 
@@ -147,28 +144,6 @@ const CD_14_PIECE = pieceFile({
   ],
 });
 
-const CD_14_ON_TWO_MECHANISMS = disciplineFile({
-  id: "CD-14",
-  clauses: [
-    mechanical({ id: "class-syntax", mechanisms: [AUDIT, ESLINT], keyword: "class" }),
-    mechanical({ id: "abstract-syntax", mechanisms: [AUDIT, ESLINT], keyword: "class" }),
-  ],
-});
-
-const CD_14_ESLINT_PIECE = pieceFile({
-  discipline: "CD-14",
-  mechanism: ESLINT,
-  clauses: [
-    pieceClause({
-      pieceRoot: "/install/src/infrastructure/engines/eslint/CD-14",
-      clause: "abstract-syntax",
-      settings: { rule: "no-abstract" },
-      clauseSettings: NO_DECLARATIONS,
-      editions: ONE_EDITION,
-    }),
-  ],
-});
-
 const CD_14_WITHOUT_CLASS_SYNTAX_PIECE = pieceFile({
   discipline: "CD-14",
   mechanism: AUDIT,
@@ -177,23 +152,6 @@ const CD_14_WITHOUT_CLASS_SYNTAX_PIECE = pieceFile({
       pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
       clause: "abstract-syntax",
       module: "abstract-syntax.ts",
-    }),
-  ],
-});
-
-const TEAM_CD_14 = disciplineFile({
-  id: "CD-14",
-  clauses: [mechanical({ id: "class-syntax", mechanisms: [AUDIT], keyword: "enum" })],
-});
-
-const TEAM_CD_14_PIECE = pieceFile({
-  discipline: "CD-14",
-  mechanism: AUDIT,
-  clauses: [
-    moduleClause({
-      pieceRoot: "/repo/team-rules/mechanisms/audit/CD-14",
-      clause: "class-syntax",
-      module: "team-class-syntax.ts",
     }),
   ],
 });
@@ -353,35 +311,80 @@ const listingRules = (
   runner: vi.fn<RuleSetFiles["runner"]>().mockReturnValue("absent"),
 });
 
-const createClassSyntaxBinding = (request: { readonly classSyntax: ClauseAddress }) => ({
+const HONE_CLASS_SYNTAX: ClauseAddress = {
+  ruleSet: "hone",
+  discipline: disciplineIdOf("CD-14"),
+  clause: clauseIdOf("class-syntax"),
+};
+const HONE_ABSTRACT_SYNTAX: ClauseAddress = {
+  ruleSet: "hone",
+  discipline: disciplineIdOf("CD-14"),
+  clause: clauseIdOf("abstract-syntax"),
+};
+const HONE_DECORATOR_SYNTAX: ClauseAddress = {
+  ruleSet: "hone",
+  discipline: disciplineIdOf("CD-14"),
+  clause: clauseIdOf("decorator-syntax"),
+};
+const HONE_NO_SUCH_CLAUSE: ClauseAddress = {
+  ruleSet: "hone",
+  discipline: disciplineIdOf("CD-14"),
+  clause: clauseIdOf("no-such-clause"),
+};
+const HONE_LIBRARY_CONSTRUCTION: ClauseAddress = {
+  ruleSet: "hone",
+  discipline: disciplineIdOf("CD-14"),
+  clause: clauseIdOf("library-construction"),
+};
+const HONE_UNKNOWN_DISCIPLINE: ClauseAddress = {
+  ruleSet: "hone",
+  discipline: disciplineIdOf("CD-99"),
+  clause: clauseIdOf("class-syntax"),
+};
+const HONE_NAMING_CONVENTION: ClauseAddress = {
+  ruleSet: "hone",
+  discipline: disciplineIdOf("CD-6"),
+  clause: clauseIdOf("naming-convention"),
+};
+const TEAM_NO_TMP_FILES: ClauseAddress = {
+  ruleSet: { name: ruleSetNameOf("team") },
+  discipline: disciplineIdOf("TM-1"),
+  clause: clauseIdOf("no-tmp-files"),
+};
+const TEAM_X: ClauseAddress = {
+  ruleSet: { name: ruleSetNameOf("team") },
+  discipline: disciplineIdOf("TD-1"),
+  clause: clauseIdOf("x"),
+};
+
+const CLASS_SYNTAX_BINDING = {
   mechanism: "walker",
   clause: {
-    address: request.classSyntax,
+    address: HONE_CLASS_SYNTAX,
     anchor: { kind: "keyword", keyword: "class" },
     pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
     settings: { module: "class-syntax.ts" },
     clauseSettings: {},
     edition: "1",
   },
-});
-
-const SYNTAX_ADDRESSES = ["CD-14#class-syntax", "CD-14#abstract-syntax"] as const;
+};
 
 describe("selectionFrom selecting clauses", () => {
   it("selects a named clause from a declared rule set", () => {
-    const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
-    assert(teamNoTmpFiles.outcome === "ok");
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
+    const rules = rulesReturning({
+      disciplines: [present(TM_1)],
+      pieces: [present(TM_1_PIECE)],
+      runner: "present",
+    });
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
+      clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -392,11 +395,7 @@ describe("selectionFrom selecting clauses", () => {
     };
 
     const reading = selectionFrom({
-      ruleSetFiles: rulesReturning({
-        disciplines: [present(TM_1)],
-        pieces: [present(TM_1_PIECE)],
-        runner: "present",
-      }),
+      ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot,
       installRoot,
@@ -414,13 +413,13 @@ describe("selectionFrom selecting clauses", () => {
       fileExceptionWhyChains: reading.value.fileExceptionWhyChains,
     }).toEqual({
       selection: {
-        selected: [{ address: teamNoTmpFiles.value, mechanism: "walker", exceptions: "allowed" }],
+        selected: [{ address: TEAM_NO_TMP_FILES, mechanism: "walker", exceptions: "allowed" }],
         uncovered: [],
         notAdopted: [],
         notRun: [],
         editions: [],
       },
-      clauseRoots: [{ clause: teamNoTmpFiles.value, ruleSetRoot: "/repo/team-rules", checks: [] }],
+      clauseRoots: [{ clause: TEAM_NO_TMP_FILES, ruleSetRoot: "/repo/team-rules", checks: [] }],
       eslintConfigRoots: [],
       excluded: [],
       fileExceptionWhyChains: "required",
@@ -428,10 +427,6 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("binds a named clause to its mechanism at the rule set's piece root", () => {
-    const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
-    assert(teamNoTmpFiles.outcome === "ok");
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -444,8 +439,8 @@ describe("selectionFrom selecting clauses", () => {
     });
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
+      clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -470,7 +465,7 @@ describe("selectionFrom selecting clauses", () => {
       {
         mechanism: "walker",
         clause: {
-          address: teamNoTmpFiles.value,
+          address: TEAM_NO_TMP_FILES,
           anchor: { kind: "keyword", keyword: "class" },
           pieceRoot: "/repo/team-rules/mechanisms/audit/TM-1",
           settings: { module: "no-tmp-files.ts" },
@@ -482,10 +477,6 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("reads a named clause's discipline and piece from its rule set's root", () => {
-    const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
-    assert(teamNoTmpFiles.outcome === "ok");
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -498,8 +489,8 @@ describe("selectionFrom selecting clauses", () => {
     });
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
+      clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -540,8 +531,6 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("carries what the document excludes, the ESLint config roots and the why-chain rule onto the reading", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -555,7 +544,7 @@ describe("selectionFrom selecting clauses", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }]],
       exclude: [vendor, generated],
       eslintConfigRoots: [a],
       fileExceptionWhyChains: "optional",
@@ -586,10 +575,6 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("roots a named rule set declared as . at the repo root", () => {
-    const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
-    assert(teamNoTmpFiles.outcome === "ok");
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -611,8 +596,8 @@ describe("selectionFrom selecting clauses", () => {
     });
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[teamRuleSet.value, { location: "repo-root" }]],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "repo-root" }]],
+      clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -642,8 +627,6 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("roots each clause with the checks its rule set gives it", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -657,7 +640,7 @@ describe("selectionFrom selecting clauses", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -682,7 +665,7 @@ describe("selectionFrom selecting clauses", () => {
       value: {
         clauseRoots: [
           {
-            clause: classSyntax.value,
+            clause: HONE_CLASS_SYNTAX,
             ruleSetRoot: "/install",
             checks: [{ name: "class-keyword", symptom: { name: "authored-class-or-this" } }],
           },
@@ -691,13 +674,11 @@ describe("selectionFrom selecting clauses", () => {
     });
     expect(rules.checks).toHaveBeenCalledExactlyOnceWith({
       installRoot: "/install",
-      clause: classSyntax.value,
+      clause: HONE_CLASS_SYNTAX,
     });
   });
 
   it("fails as the rule set fails when a clause's checks cannot be read", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -711,7 +692,7 @@ describe("selectionFrom selecting clauses", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -738,9 +719,6 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("lists the unlisted mechanical clauses of an adopted discipline as uncovered, never its judgement clauses", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classSyntaxBinding = createClassSyntaxBinding({ classSyntax: classSyntax.value });
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -748,7 +726,7 @@ describe("selectionFrom selecting clauses", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -772,15 +750,15 @@ describe("selectionFrom selecting clauses", () => {
       outcome: "ok",
       value: {
         selection: {
-          selected: [{ address: classSyntax.value, mechanism: "walker", exceptions: "allowed" }],
-          uncovered: [{ ruleSet: "hone", discipline: "CD-14", clause: "abstract-syntax" }],
+          selected: [{ address: HONE_CLASS_SYNTAX, mechanism: "walker", exceptions: "allowed" }],
+          uncovered: [HONE_ABSTRACT_SYNTAX],
           notAdopted: [],
           notRun: [],
           editions: [],
         },
-        bindings: [classSyntaxBinding],
+        bindings: [CLASS_SYNTAX_BINDING],
         eslintConfigRoots: [],
-        clauseRoots: [{ clause: classSyntax.value, ruleSetRoot: "/install", checks: [] }],
+        clauseRoots: [{ clause: HONE_CLASS_SYNTAX, ruleSetRoot: "/install", checks: [] }],
         excluded: [],
         fileExceptionWhyChains: "required",
       },
@@ -788,9 +766,6 @@ describe("selectionFrom selecting clauses", () => {
   });
 
   it("lists an unlisted mechanical clause once when two clauses of its discipline are selected", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -803,8 +778,8 @@ describe("selectionFrom selecting clauses", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "run", mechanism: "walker" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
@@ -827,19 +802,11 @@ describe("selectionFrom selecting clauses", () => {
 
     expect(reading).toMatchObject({
       outcome: "ok",
-      value: {
-        selection: {
-          uncovered: [{ ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" }],
-        },
-      },
+      value: { selection: { uncovered: [HONE_DECORATOR_SYNTAX] } },
     });
   });
 
   it("adopts no discipline none of whose clauses is listed", () => {
-    const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
-    assert(teamNoTmpFiles.outcome === "ok");
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -852,8 +819,8 @@ describe("selectionFrom selecting clauses", () => {
     });
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
+      clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -879,8 +846,6 @@ describe("selectionFrom selecting clauses", () => {
 
 describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   it("is unknown-rule-set for a clause naming a rule set the file does not declare", () => {
-    const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
-    assert(teamNoTmpFiles.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -888,7 +853,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[TEAM_NO_TMP_FILES, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -915,8 +880,6 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is unknown-discipline for a discipline the rule set does not hold", () => {
-    const cd99ClassSyntax = createClauseAddress("CD-99#class-syntax");
-    assert(cd99ClassSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -924,7 +887,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[cd99ClassSyntax.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_UNKNOWN_DISCIPLINE, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -951,8 +914,6 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is unknown-clause for a clause the discipline does not declare", () => {
-    const noSuchClause = createClauseAddress("CD-14#no-such-clause");
-    assert(noSuchClause.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -960,7 +921,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[noSuchClause.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_NO_SUCH_CLAUSE, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -987,8 +948,6 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is judgement-clause-selected for a judgement clause", () => {
-    const libraryConstruction = createClauseAddress("CD-14#library-construction");
-    assert(libraryConstruction.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -996,7 +955,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[libraryConstruction.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_LIBRARY_CONSTRUCTION, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -1023,8 +982,6 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is mechanism-not-allowed for a mechanism the clause does not list", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1032,7 +989,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "eslint" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "run", mechanism: "eslint" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -1059,8 +1016,6 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is runner-missing when the mechanism's runner module is absent from the install", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1068,7 +1023,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -1095,8 +1050,6 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is piece-missing when the clause's rule set has no piece for the mechanism and discipline", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1108,7 +1061,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -1135,8 +1088,6 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is piece-missing when the piece has no entry for the clause", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1148,7 +1099,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -1175,8 +1126,6 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("carries a selected discipline file's refusal as rule-set-invalid", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1191,7 +1140,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -1234,9 +1183,6 @@ describe("selectionFrom with clauseSettings", () => {
   });
 
   it("delivers the piece's declared defaults beside its untouched mechanism settings when disciplines.json sets none", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1245,8 +1191,8 @@ describe("selectionFrom with clauseSettings", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "run", mechanism: "walker" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
@@ -1271,9 +1217,6 @@ describe("selectionFrom with clauseSettings", () => {
   });
 
   it("replaces only the declared keys disciplines.json gives", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1282,15 +1225,15 @@ describe("selectionFrom with clauseSettings", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "run", mechanism: "walker" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [[classSyntax, { allowedNames: ["Widget"], style: "strict" }]],
+      clauseSettings: [[HONE_CLASS_SYNTAX, { allowedNames: ["Widget"], style: "strict" }]],
       checkEditions: "pinned",
     };
 
@@ -1308,10 +1251,6 @@ describe("selectionFrom with clauseSettings", () => {
   });
 
   it("settles a team rule set's clause from its own piece's declarations", () => {
-    const teamX = createClauseAddress("team/TD-1#x");
-    assert(teamX.outcome === "ok");
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1324,14 +1263,14 @@ describe("selectionFrom with clauseSettings", () => {
     });
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamX.value, { state: "run", mechanism: "walker" }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
+      clauses: [[TEAM_X, { state: "run", mechanism: "walker" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [[teamX.value, { limit: 5 }]],
+      clauseSettings: [[TEAM_X, { limit: 5 }]],
       checkEditions: "pinned",
     };
 
@@ -1355,44 +1294,34 @@ describe("selectionFrom with clauseSettings", () => {
 
   it.each<{
     readonly name: string;
-    readonly address: "CD-14#class-syntax" | "CD-14#abstract-syntax";
-    readonly settings: ConsumerSelectionFile["clauseSettings"][number][1];
+    readonly clauseSettings: ConsumerSelectionFile["clauseSettings"];
     readonly detail: string;
   }>([
     {
       name: "a key the piece does not declare",
-      address: "CD-14#class-syntax",
-      settings: { module: "elsewhere.ts" },
+      clauseSettings: [[HONE_CLASS_SYNTAX, { module: "elsewhere.ts" }]],
       detail:
         "clauseSettings for CD-14#class-syntax: its piece takes no module; it takes allowedNames, style",
     },
     {
       name: "a value of another JSON kind than the default",
-      address: "CD-14#class-syntax",
-      settings: { allowedNames: "Widget" },
+      clauseSettings: [[HONE_CLASS_SYNTAX, { allowedNames: "Widget" }]],
       detail:
         "clauseSettings for CD-14#class-syntax: allowedNames must be an array, as its default is",
     },
     {
       name: "a value outside the declared choices",
-      address: "CD-14#class-syntax",
-      settings: { style: "loose" },
+      clauseSettings: [[HONE_CLASS_SYNTAX, { style: "loose" }]],
       detail: 'clauseSettings for CD-14#class-syntax: style must be one of "plain", "strict"',
     },
     {
       name: "settings for a clause whose piece declares none",
-      address: "CD-14#abstract-syntax",
-      settings: { limit: 1 },
+      clauseSettings: [[HONE_ABSTRACT_SYNTAX, { limit: 1 }]],
       detail: "clauseSettings for CD-14#abstract-syntax: its piece takes no settings",
     },
   ])(
     "is file-malformed for $name, naming the clause, the key and what is accepted",
-    ({ address, settings, detail }) => {
-      const listed = createClauseAddress(address);
-      assert(listed.outcome === "ok");
-      const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [classSyntax, abstractSyntax] = addresses.value;
+    ({ clauseSettings, detail }) => {
       const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
       assert(roots.outcome === "ok");
       const [repoRoot, installRoot] = roots.value;
@@ -1401,15 +1330,15 @@ describe("selectionFrom with clauseSettings", () => {
         version: 1,
         ruleSets: [],
         clauses: [
-          [classSyntax, { state: "run", mechanism: "walker" }],
-          [abstractSyntax, { state: "run", mechanism: "walker" }],
+          [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+          [HONE_ABSTRACT_SYNTAX, { state: "run", mechanism: "walker" }],
         ],
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: [[listed.value, settings]],
+        clauseSettings,
         checkEditions: "pinned",
       };
 
@@ -1431,8 +1360,6 @@ describe("selectionFrom with clauseSettings", () => {
   );
 
   it("refuses settings for Hone's ESLint naming clause, whose piece declares no keys, as file-malformed", () => {
-    const namingConvention = createClauseAddress("CD-6#naming-convention");
-    assert(namingConvention.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1444,13 +1371,13 @@ describe("selectionFrom with clauseSettings", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[namingConvention.value, { state: "run", mechanism: "eslint" }]],
+      clauses: [[HONE_NAMING_CONVENTION, { state: "run", mechanism: "eslint" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [[namingConvention.value, { convention: "snake_case" }]],
+      clauseSettings: [[HONE_NAMING_CONVENTION, { convention: "snake_case" }]],
       checkEditions: "pinned",
     };
 
@@ -1482,7 +1409,7 @@ describe("selectionFrom settling each clause's edition", () => {
       selection: {
         editions: [
           {
-            address: { ruleSet: "hone", discipline: "CD-14", clause: "class-syntax" },
+            address: HONE_CLASS_SYNTAX,
             mechanism: "walker",
             edition: request.classSyntax,
             latest: "2",
@@ -1497,9 +1424,6 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("runs each clause's default edition and reads only clauses with more than one edition", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1508,8 +1432,8 @@ describe("selectionFrom settling each clause's edition", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "run", mechanism: "walker" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
@@ -1534,9 +1458,6 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("runs the latest edition of every clause when checkEditions is latest", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1545,8 +1466,8 @@ describe("selectionFrom settling each clause's edition", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "run", mechanism: "walker" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
@@ -1571,9 +1492,6 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("runs the edition a clause's settings give, keeping the piece's own settings apart", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1582,15 +1500,15 @@ describe("selectionFrom settling each clause's edition", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "run", mechanism: "walker" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [[classSyntax, { edition: "2", style: "strict" }]],
+      clauseSettings: [[HONE_CLASS_SYNTAX, { edition: "2", style: "strict" }]],
       checkEditions: "pinned",
     };
 
@@ -1608,9 +1526,6 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("holds a clause to the edition its settings give when checkEditions is latest", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1619,15 +1534,15 @@ describe("selectionFrom settling each clause's edition", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "run", mechanism: "walker" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [[classSyntax, { edition: "1" }]],
+      clauseSettings: [[HONE_CLASS_SYNTAX, { edition: "1" }]],
       checkEditions: "latest",
     };
 
@@ -1645,9 +1560,6 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("accepts an edition for a clause whose piece declares no other settings", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1656,15 +1568,15 @@ describe("selectionFrom settling each clause's edition", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "run", mechanism: "walker" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [[abstractSyntax, { edition: "1" }]],
+      clauseSettings: [[HONE_ABSTRACT_SYNTAX, { edition: "1" }]],
       checkEditions: "pinned",
     };
 
@@ -1682,9 +1594,6 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 
   it("is file-malformed for an edition the piece does not declare, naming those it does", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1693,15 +1602,15 @@ describe("selectionFrom settling each clause's edition", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "run", mechanism: "walker" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [[classSyntax, { edition: "3" }]],
+      clauseSettings: [[HONE_CLASS_SYNTAX, { edition: "3" }]],
       checkEditions: "pinned",
     };
 
@@ -1728,10 +1637,6 @@ describe("selectionFrom settling each clause's edition", () => {
 
 describe("selectionFrom with clauses not adopted", () => {
   it("lists a not-adopted clause apart from the selected ones and binds no mechanism for it", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const classSyntaxBinding = createClassSyntaxBinding({ classSyntax });
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1740,8 +1645,8 @@ describe("selectionFrom with clauses not adopted", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "not-adopted" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "not-adopted" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
@@ -1766,19 +1671,16 @@ describe("selectionFrom with clauses not adopted", () => {
       outcome: "ok",
       value: {
         selection: {
-          selected: [{ address: classSyntax, mechanism: "walker", exceptions: "allowed" }],
+          selected: [{ address: HONE_CLASS_SYNTAX, mechanism: "walker", exceptions: "allowed" }],
           uncovered: [],
-          notAdopted: [abstractSyntax],
+          notAdopted: [HONE_ABSTRACT_SYNTAX],
         },
-        bindings: [classSyntaxBinding],
+        bindings: [CLASS_SYNTAX_BINDING],
       },
     });
   });
 
   it("reads no runner and no piece when no clause of a discipline is adopted", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1787,8 +1689,8 @@ describe("selectionFrom with clauses not adopted", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "not-adopted" }],
-        [abstractSyntax, { state: "not-adopted" }],
+        [HONE_CLASS_SYNTAX, { state: "not-adopted" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "not-adopted" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
@@ -1815,7 +1717,7 @@ describe("selectionFrom with clauses not adopted", () => {
         selection: {
           selected: [],
           uncovered: [],
-          notAdopted: [classSyntax, abstractSyntax],
+          notAdopted: [HONE_CLASS_SYNTAX, HONE_ABSTRACT_SYNTAX],
           notRun: [],
           editions: [],
         },
@@ -1833,8 +1735,6 @@ describe("selectionFrom with clauses not adopted", () => {
   });
 
   it("still lists a clause missing from the selection as uncovered beside a not-adopted one", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1842,7 +1742,7 @@ describe("selectionFrom with clauses not adopted", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "not-adopted" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "not-adopted" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -1866,21 +1766,14 @@ describe("selectionFrom with clauses not adopted", () => {
       outcome: "ok",
       value: {
         selection: {
-          uncovered: [
-            { ruleSet: "hone", discipline: "CD-14", clause: "abstract-syntax" },
-            { ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" },
-          ],
-          notAdopted: [classSyntax.value],
+          uncovered: [HONE_ABSTRACT_SYNTAX, HONE_DECORATOR_SYNTAX],
+          notAdopted: [HONE_CLASS_SYNTAX],
         },
       },
     });
   });
 
   it("reads a team rule set's not-adopted clause from its own discipline, reading no piece", () => {
-    const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
-    assert(teamNoTmpFiles.outcome === "ok");
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1889,8 +1782,8 @@ describe("selectionFrom with clauses not adopted", () => {
     const rules = listingRules(present(TM_1));
     const file: ConsumerSelectionFile = {
       version: 1,
-      ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamNoTmpFiles.value, { state: "not-adopted" }]],
+      ruleSets: [[ruleSetNameOf("team"), { location: "folder", path: teamRules.value }]],
+      clauses: [[TEAM_NO_TMP_FILES, { state: "not-adopted" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -1912,7 +1805,7 @@ describe("selectionFrom with clauses not adopted", () => {
 
     expect(reading).toMatchObject({
       outcome: "ok",
-      value: { selection: { notAdopted: [teamNoTmpFiles.value] }, bindings: [] },
+      value: { selection: { notAdopted: [TEAM_NO_TMP_FILES] }, bindings: [] },
     });
     expect(rules.piece).not.toHaveBeenCalled();
   });
@@ -1920,31 +1813,29 @@ describe("selectionFrom with clauses not adopted", () => {
   it.each([
     {
       name: "a clause its discipline does not declare",
-      address: "CD-14#no-such-clause",
+      address: HONE_NO_SUCH_CLAUSE,
       read: present(CD_14),
       error: { kind: "unknown-clause", address: "CD-14#no-such-clause" },
     },
     {
       name: "a discipline the rule set does not hold",
-      address: "CD-99#class-syntax",
+      address: HONE_UNKNOWN_DISCIPLINE,
       read: ABSENT,
       error: { kind: "unknown-discipline", address: "CD-99#class-syntax" },
     },
     {
       name: "a judgement clause",
-      address: "CD-14#library-construction",
+      address: HONE_LIBRARY_CONSTRUCTION,
       read: present(CD_14),
       error: { kind: "judgement-clause-listed", address: "CD-14#library-construction" },
     },
     {
       name: "a rule set the file does not declare",
-      address: "team/TM-1#no-tmp-files",
+      address: TEAM_NO_TMP_FILES,
       read: present(CD_14),
       error: { kind: "unknown-rule-set", name: "team" },
     },
-  ] as const)("refuses not adopting $name", ({ address, read, error }) => {
-    const listed = createClauseAddress(address);
-    assert(listed.outcome === "ok");
+  ])("refuses not adopting $name", ({ address, read, error }) => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1952,7 +1843,7 @@ describe("selectionFrom with clauses not adopted", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[listed.value, { state: "not-adopted" }]],
+      clauses: [[address, { state: "not-adopted" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -1978,10 +1869,6 @@ describe("selectionFrom with clauses not adopted", () => {
 
 describe("selectionFrom with clauses adopted but not run", () => {
   it("lists a not-run clause apart from the selected and not-adopted ones and binds no mechanism for it", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
-    const classSyntaxBinding = createClassSyntaxBinding({ classSyntax });
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1990,8 +1877,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "not-run" }],
+        [HONE_CLASS_SYNTAX, { state: "run", mechanism: "walker" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "not-run" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
@@ -2016,21 +1903,18 @@ describe("selectionFrom with clauses adopted but not run", () => {
       outcome: "ok",
       value: {
         selection: {
-          selected: [{ address: classSyntax, mechanism: "walker", exceptions: "allowed" }],
+          selected: [{ address: HONE_CLASS_SYNTAX, mechanism: "walker", exceptions: "allowed" }],
           uncovered: [],
           notAdopted: [],
-          notRun: [abstractSyntax],
+          notRun: [HONE_ABSTRACT_SYNTAX],
           editions: [],
         },
-        bindings: [classSyntaxBinding],
+        bindings: [CLASS_SYNTAX_BINDING],
       },
     });
   });
 
   it("reads no runner and no piece when no clause of a discipline runs", () => {
-    const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, abstractSyntax] = addresses.value;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -2039,8 +1923,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
       version: 1,
       ruleSets: [],
       clauses: [
-        [classSyntax, { state: "not-run" }],
-        [abstractSyntax, { state: "not-adopted" }],
+        [HONE_CLASS_SYNTAX, { state: "not-run" }],
+        [HONE_ABSTRACT_SYNTAX, { state: "not-adopted" }],
       ],
       exclude: [],
       eslintConfigRoots: [],
@@ -2067,8 +1951,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
         selection: {
           selected: [],
           uncovered: [],
-          notAdopted: [abstractSyntax],
-          notRun: [classSyntax],
+          notAdopted: [HONE_ABSTRACT_SYNTAX],
+          notRun: [HONE_CLASS_SYNTAX],
           editions: [],
         },
         bindings: [],
@@ -2085,8 +1969,6 @@ describe("selectionFrom with clauses adopted but not run", () => {
   });
 
   it("still lists a clause missing from the selection as uncovered beside a not-run one", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -2094,7 +1976,7 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "not-run" }]],
+      clauses: [[HONE_CLASS_SYNTAX, { state: "not-run" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -2118,11 +2000,8 @@ describe("selectionFrom with clauses adopted but not run", () => {
       outcome: "ok",
       value: {
         selection: {
-          uncovered: [
-            { ruleSet: "hone", discipline: "CD-14", clause: "abstract-syntax" },
-            { ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" },
-          ],
-          notRun: [classSyntax.value],
+          uncovered: [HONE_ABSTRACT_SYNTAX, HONE_DECORATOR_SYNTAX],
+          notRun: [HONE_CLASS_SYNTAX],
           editions: [],
         },
       },
@@ -2132,22 +2011,20 @@ describe("selectionFrom with clauses adopted but not run", () => {
   it.each([
     {
       name: "a clause its discipline does not declare",
-      address: "CD-14#no-such-clause",
+      address: HONE_NO_SUCH_CLAUSE,
       error: { kind: "unknown-clause", address: "CD-14#no-such-clause" },
     },
     {
       name: "a judgement clause",
-      address: "CD-14#library-construction",
+      address: HONE_LIBRARY_CONSTRUCTION,
       error: { kind: "judgement-clause-listed", address: "CD-14#library-construction" },
     },
     {
       name: "a rule set the file does not declare",
-      address: "team/TM-1#no-tmp-files",
+      address: TEAM_NO_TMP_FILES,
       error: { kind: "unknown-rule-set", name: "team" },
     },
-  ] as const)("refuses not running $name", ({ address, error }) => {
-    const listed = createClauseAddress(address);
-    assert(listed.outcome === "ok");
+  ])("refuses not running $name", ({ address, error }) => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -2155,7 +2032,7 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const file: ConsumerSelectionFile = {
       version: 1,
       ruleSets: [],
-      clauses: [[listed.value, { state: "not-run" }]],
+      clauses: [[address, { state: "not-run" }]],
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
@@ -2213,8 +2090,6 @@ describe("ruleSetRootOf", () => {
   });
 
   it("roots a named rule set at the resolved join of the repo root and its declared directory", () => {
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -2222,7 +2097,7 @@ describe("ruleSetRootOf", () => {
     assert(teamFolder.outcome === "ok");
 
     const root = ruleSetRootOf({
-      ruleSet: { name: teamRuleSet.value },
+      ruleSet: { name: ruleSetNameOf("team") },
       ruleSets: createTeamRuleSets(teamFolder.value),
       repoRoot,
       installRoot,
@@ -2233,8 +2108,6 @@ describe("ruleSetRootOf", () => {
   });
 
   it("is unknown-rule-set for a named rule set the consumer file does not declare", () => {
-    const ghostRuleSet = createRuleSetName("ghost");
-    assert(ghostRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -2242,7 +2115,7 @@ describe("ruleSetRootOf", () => {
     assert(teamFolder.outcome === "ok");
 
     const root = ruleSetRootOf({
-      ruleSet: { name: ghostRuleSet.value },
+      ruleSet: { name: ruleSetNameOf("ghost") },
       ruleSets: createTeamRuleSets(teamFolder.value),
       repoRoot,
       installRoot,
@@ -2253,8 +2126,6 @@ describe("ruleSetRootOf", () => {
   });
 
   it("is rule-set-invalid at the joined directory when a named rule set's directory resolves to no absolute path", () => {
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -2262,7 +2133,7 @@ describe("ruleSetRootOf", () => {
     assert(teamFolder.outcome === "ok");
 
     const root = ruleSetRootOf({
-      ruleSet: { name: teamRuleSet.value },
+      ruleSet: { name: ruleSetNameOf("team") },
       ruleSets: createTeamRuleSets(teamFolder.value),
       repoRoot,
       installRoot,

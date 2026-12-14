@@ -6,10 +6,9 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
+import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
@@ -23,12 +22,9 @@ const REPO_ROOT = "/repo";
 
 const INSTALL_ROOT = "/install";
 
-const createSelection = (request: {
-  readonly acme: RuleSetName;
-  readonly acmeFolder: RepoPath;
-}): ConsumerSelectionFile => ({
+const createSelection = (acmeFolder: RepoPath): ConsumerSelectionFile => ({
   version: 1,
-  ruleSets: [[request.acme, { location: "folder", path: request.acmeFolder }]],
+  ruleSets: [[ruleSetNameOf("acme"), { location: "folder", path: acmeFolder }]],
   clauses: [],
   exclude: [],
   eslintConfigRoots: [],
@@ -39,13 +35,18 @@ const createSelection = (request: {
   checkEditions: "pinned",
 });
 
-const createUsingAcme = (request: {
-  readonly acme: RuleSetName;
-  readonly acmeFolder: RepoPath;
-  readonly consoleCalls: ClauseAddress;
-}): ConsumerSelectionFile => ({
-  ...createSelection(request),
-  clauses: [[request.consoleCalls, { state: "run", mechanism: "eslint" }]],
+const createUsingAcme = (acmeFolder: RepoPath): ConsumerSelectionFile => ({
+  ...createSelection(acmeFolder),
+  clauses: [
+    [
+      {
+        ruleSet: { name: ruleSetNameOf("acme") },
+        discipline: disciplineIdOf("ACME-1"),
+        clause: clauseIdOf("console-calls"),
+      },
+      { state: "run", mechanism: "eslint" },
+    ],
+  ],
 });
 
 const createSources = (request: {
@@ -78,11 +79,9 @@ describe("upgradeRuleSetCataloguesOf", () => {
     const [repoRoot, installRoot] = roots.value;
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
     const sources = createSources({
       fileText,
-      selection: createSelection({ acme: acme.value, acmeFolder: acmeFolder.value }),
+      selection: createSelection(acmeFolder.value),
       repoRoot,
       installRoot,
     });
@@ -107,17 +106,9 @@ describe("upgradeRuleSetCataloguesOf", () => {
     const [repoRoot, installRoot] = roots.value;
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const consoleCalls = createClauseAddress("acme/ACME-1#console-calls");
-    assert(consoleCalls.outcome === "ok");
     const sources = createSources({
       fileText,
-      selection: createUsingAcme({
-        acme: acme.value,
-        acmeFolder: acmeFolder.value,
-        consoleCalls: consoleCalls.value,
-      }),
+      selection: createUsingAcme(acmeFolder.value),
       repoRoot,
       installRoot,
     });

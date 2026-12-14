@@ -146,6 +146,7 @@ export type RecordRefusal =
 export type RefusedRecord = {
   readonly place: RecordPlace;
   readonly refusals: readonly RecordRefusal[];
+  readonly written?: HoneRecord;
 };
 
 export type RecordsDocument = { readonly file: RepoPath; readonly document: unknown };

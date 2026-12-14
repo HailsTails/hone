@@ -2,7 +2,9 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { readInstallChecks } from "./install-checks.ts";
 
@@ -22,10 +24,20 @@ const NAMES_TEXT = `{
   "recordKinds": {}
 }`;
 
+const CLASS_SYNTAX = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-14"),
+  clause: clauseIdOf("class-syntax"),
+};
+
+const CLASS_INTENT = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-14"),
+  clause: clauseIdOf("class-intent"),
+};
+
 describe("readInstallChecks", () => {
   it("gives the checks the version 1 names map gives the clause, in address order", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
@@ -38,7 +50,7 @@ describe("readInstallChecks", () => {
       fileText,
       path: PATH,
       installRoot: installRoot.value,
-      clause: classSyntax.value,
+      clause: CLASS_SYNTAX,
     });
 
     expect(installChecks).toEqual({
@@ -52,8 +64,6 @@ describe("readInstallChecks", () => {
   });
 
   it("gives no checks for a clause the map names with none", () => {
-    const classIntent = createClauseAddress("CD-14#class-intent");
-    assert(classIntent.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
@@ -66,15 +76,13 @@ describe("readInstallChecks", () => {
       fileText,
       path: PATH,
       installRoot: installRoot.value,
-      clause: classIntent.value,
+      clause: CLASS_INTENT,
     });
 
     expect(installChecks).toEqual({ outcome: "ok", value: [] });
   });
 
   it("fails as the map fails when it cannot be read", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
@@ -90,7 +98,7 @@ describe("readInstallChecks", () => {
       fileText,
       path: PATH,
       installRoot: installRoot.value,
-      clause: classSyntax.value,
+      clause: CLASS_SYNTAX,
     });
 
     expect(installChecks).toEqual({
@@ -100,8 +108,6 @@ describe("readInstallChecks", () => {
   });
 
   it("fails file-malformed at the names path when the names hold a team's clause", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
@@ -118,7 +124,7 @@ describe("readInstallChecks", () => {
       fileText,
       path: PATH,
       installRoot: installRoot.value,
-      clause: classSyntax.value,
+      clause: CLASS_SYNTAX,
     });
 
     expect(checks).toEqual({

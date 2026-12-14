@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
+import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import {
   createChecksModuleText,
@@ -15,6 +15,8 @@ const PACKAGE_IMPORT = "@hailstails/hone/eslint-plugin";
 const NAMESPACE_PLUGIN_IMPORT = "@hailstails/hone/namespace-plugin";
 
 const CHECKS_IMPORT = "../hone.eslint.checks.mjs";
+
+const TEAM = { name: ruleSetNameOf("team") };
 
 const SKIPPED_TESTS: ProjectedCheck = {
   ruleSet: "hone",
@@ -94,8 +96,6 @@ describe("mapChecksProjectionOutputsToTypedFiles", () => {
 
 describe("createChecksModuleText", () => {
   it("imports a team's plugin and turns on every check's rule", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
     const text = createChecksModuleText({
       kind: "mjs",
       typedFiles: ["team.eslint.d.mts", "team.checks.d.mts"],
@@ -108,10 +108,7 @@ describe("createChecksModuleText", () => {
           rules: [{ rule: "no-skips", source: 0 }],
         },
       ],
-      checks: [
-        SKIPPED_TESTS,
-        { ...SKIPPED_TESTS, ruleSet: { name: team.value }, ruleId: "team/no-skips" },
-      ],
+      checks: [SKIPPED_TESTS, { ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
     });
 
     expect(text).toBe(
@@ -120,8 +117,6 @@ describe("createChecksModuleText", () => {
   });
 
   it("gives a team namespace drawn from two modules one plugin holding the rules of both", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
     const text = createChecksModuleText({
       kind: "mjs",
       typedFiles: ["team.eslint.d.mts", "team.checks.d.mts"],
@@ -137,7 +132,7 @@ describe("createChecksModuleText", () => {
           ],
         },
       ],
-      checks: [{ ...SKIPPED_TESTS, ruleSet: { name: team.value }, ruleId: "team/no-skips" }],
+      checks: [{ ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
     });
 
     expect(text).toBe(
@@ -248,8 +243,6 @@ describe("createChecksProjectionText", () => {
   });
 
   it("switches off a team's named check only on the team's answered files", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
     const paths = everyOk({
       entries: ["src/a.ts", "src/b.ts"] as const,
       resolve: createRepoPath,
@@ -260,17 +253,9 @@ describe("createChecksProjectionText", () => {
     const text = createChecksProjectionText({
       kind: "mjs",
       checksImport: CHECKS_IMPORT,
-      checks: [
-        SKIPPED_TESTS,
-        { ...SKIPPED_TESTS, ruleSet: { name: team.value }, ruleId: "team/no-skips" },
-      ],
+      checks: [SKIPPED_TESTS, { ...SKIPPED_TESTS, ruleSet: TEAM, ruleId: "team/no-skips" }],
       answered: [
-        {
-          ruleSet: { name: team.value },
-          symptom: "test-switched-off",
-          check: "skipped-tests",
-          file: srcA,
-        },
+        { ruleSet: TEAM, symptom: "test-switched-off", check: "skipped-tests", file: srcA },
         { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: srcB },
       ],
     });

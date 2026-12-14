@@ -1,8 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
+import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
+import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import {
   commandLineOptionsOf,
   eslintInvocationsInScript,
@@ -16,19 +18,23 @@ import {
   suppressionsLocationValuesOf,
 } from "./package-script-scanner.ts";
 
+const classSyntax = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-14"),
+  clause: clauseIdOf("class-syntax"),
+};
+const noTmpFiles = {
+  ruleSet: { name: ruleSetNameOf("probe") },
+  discipline: disciplineIdOf("PD-1"),
+  clause: clauseIdOf("no-tmp-files"),
+};
 const noClassAuthoring = "hone/no-class-authoring";
 const ROOT_PACKAGE_JSON = "package.json";
 
 const WEAKENS: OptionEffect = { kind: "weakens" };
 
-const createClassrule = (request: { readonly classSyntax: ClauseAddress }): SelectedRule => ({
-  ruleId: noClassAuthoring,
-  clause: request.classSyntax,
-});
-const createTmprule = (request: { readonly probeNoTmpFiles: ClauseAddress }): SelectedRule => ({
-  ruleId: "probe-lint/no-tmp-files",
-  clause: request.probeNoTmpFiles,
-});
+const classRule: SelectedRule = { ruleId: noClassAuthoring, clause: classSyntax };
+const tmpRule: SelectedRule = { ruleId: "probe-lint/no-tmp-files", clause: noTmpFiles };
 
 describe("the ordinary script forms", () => {
   it.each([
@@ -57,16 +63,13 @@ describe("the ordinary script forms", () => {
     },
     { script: 'sh -c "eslint --rule hone/no-class-authoring:off"', command: "eslint" },
   ])("reports the option in $script", ({ script, command }) => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: script },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toMatchObject({
@@ -79,16 +82,13 @@ describe("the ordinary script forms", () => {
     { script: "cat <<EOF\n# don't reset eslint\nEOF", form: "here-document" },
     { script: 'echo $("esl"int --no-config-lookup .)', form: "command-substitution" },
   ])("refuses $script when its text names ESLint", ({ script, form }) => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: script },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toMatchObject({
@@ -98,16 +98,13 @@ describe("the ordinary script forms", () => {
   });
 
   it("reports a nested ESLint command when an outer sibling makes the script unreadable", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: `sh -c 'eslint --ignore-pattern harmless.ts .'; echo "$(printf ok)"` },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toMatchObject({
@@ -120,16 +117,13 @@ describe("the ordinary script forms", () => {
   });
 
   it("keeps a readable ESLint command beside an unsupported nested script", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: "sh -c 'echo $(printf eslint)'; eslint --ignore-pattern harmless.ts ." },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toMatchObject({
@@ -469,16 +463,13 @@ describe("scanPackageJson, whether the script's own folder settles an option's e
     { script: "eslint --ignore-pattern 'legacy/**' /repo/src", settlement: UNRESOLVED },
     { script: "eslint --ignore-pattern 'legacy/**' ~/src", settlement: UNRESOLVED },
   ])("marks the option in $script as $settlement.kind", ({ script, settlement }) => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: script },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toMatchObject({
@@ -490,16 +481,13 @@ describe("scanPackageJson, whether the script's own folder settles an option's e
 
 describe("scanPackageJson", () => {
   it("reports malformed JSON as tool-failed", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scanPackageJson({
       path: rootPackageJson.value,
       text: `{ "scripts": `,
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toMatchObject({
@@ -509,16 +497,13 @@ describe("scanPackageJson", () => {
   });
 
   it("finds nothing in a package.json with no scripts", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scanPackageJson({
       path: rootPackageJson.value,
       text: '{"name":"app"}',
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toEqual({
@@ -532,16 +517,13 @@ describe("scanPackageJson", () => {
     { script: "echo don\\'t stop" },
     { script: `prettier --write "src` },
   ])("passes over $script, whose quotes do not pair and which names no ESLint", ({ script }) => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { say: script },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toEqual({
@@ -557,19 +539,13 @@ describe("scanPackageJson", () => {
   ])(
     "reports $script, whose quotes do not pair, as unreadable to $command once per selected clause",
     ({ script, command }) => {
-      const classSyntax = createClauseAddress("CD-14#class-syntax");
-      assert(classSyntax.outcome === "ok");
-      const probeNoTmpFiles = createClauseAddress("probe/PD-1#no-tmp-files");
-      assert(probeNoTmpFiles.outcome === "ok");
-      const classrule = createClassrule({ classSyntax: classSyntax.value });
-      const tmprule = createTmprule({ probeNoTmpFiles: probeNoTmpFiles.value });
       const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
       assert(rootPackageJson.outcome === "ok");
 
       const scanned = scannedPackageScripts({
         path: rootPackageJson.value,
         scripts: { "lint:strict": script },
-        selectedRules: [classrule, tmprule],
+        selectedRules: [classRule, tmpRule],
       });
 
       expect(scanned).toEqual({
@@ -584,14 +560,14 @@ describe("scanPackageJson", () => {
               exceptions: [
                 {
                   kind: "command-line-option",
-                  clause: classSyntax.value,
+                  clause: classSyntax,
                   location: "package.json",
                   script: "lint:strict",
                   option: script,
                 },
                 {
                   kind: "command-line-option",
-                  clause: probeNoTmpFiles.value,
+                  clause: noTmpFiles,
                   location: "package.json",
                   script: "lint:strict",
                   option: script,
@@ -605,16 +581,13 @@ describe("scanPackageJson", () => {
   );
 
   it("still reads the other scripts of a package.json holding an unreadable one", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { say: "echo don't stop", lint: "eslint --suppress-all src" },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toMatchObject({
@@ -628,16 +601,13 @@ describe("scanPackageJson", () => {
   });
 
   it("reports a dormant --rule turning a selected rule off as a command-line-option at the declaring package.json", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: "eslint --rule 'hone/no-class-authoring: off' src" },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toEqual({
@@ -652,7 +622,7 @@ describe("scanPackageJson", () => {
             exceptions: [
               {
                 kind: "command-line-option",
-                clause: classSyntax.value,
+                clause: classSyntax,
                 location: "package.json",
                 script: "lint",
                 option: "--rule hone/no-class-authoring: off",
@@ -667,16 +637,13 @@ describe("scanPackageJson", () => {
   });
 
   it("does not report a --rule for a rule id that merely extends a selected one", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: "eslint --rule 'hone/no-class-authoring-x: off' src" },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toEqual({
@@ -686,19 +653,13 @@ describe("scanPackageJson", () => {
   });
 
   it("reports an every-clause option once per selected clause", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const probeNoTmpFiles = createClauseAddress("probe/PD-1#no-tmp-files");
-    assert(probeNoTmpFiles.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
-    const tmprule = createTmprule({ probeNoTmpFiles: probeNoTmpFiles.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { lint: "eslint -c alt.config.mjs src" },
-      selectedRules: [classrule, tmprule],
+      selectedRules: [classRule, tmpRule],
     });
 
     expect(scanned).toEqual({
@@ -713,14 +674,14 @@ describe("scanPackageJson", () => {
             exceptions: [
               {
                 kind: "command-line-option",
-                clause: classSyntax.value,
+                clause: classSyntax,
                 location: "package.json",
                 script: "lint",
                 option: "-c alt.config.mjs",
               },
               {
                 kind: "command-line-option",
-                clause: probeNoTmpFiles.value,
+                clause: noTmpFiles,
                 location: "package.json",
                 script: "lint",
                 option: "-c alt.config.mjs",
@@ -735,16 +696,13 @@ describe("scanPackageJson", () => {
   });
 
   it("ignores an option outside a recognised ESLint invocation", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
       scripts: { format: "prettier --config .prettierrc --ignore-pattern dist ." },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toEqual({
@@ -754,9 +712,6 @@ describe("scanPackageJson", () => {
   });
 
   it("reads --suppressions-location in space and = forms from a root package.json", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
     assert(rootPackageJson.outcome === "ok");
 
@@ -766,7 +721,7 @@ describe("scanPackageJson", () => {
         lint: "eslint --suppressions-location lint-suppressions.json src",
         "lint:ci": "eslint --suppressions-location=ci/suppressions.json src",
       },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toEqual({
@@ -783,16 +738,13 @@ describe("scanPackageJson", () => {
   });
 
   it("resolves a nested script's --suppressions-location ../x against the declaring package.json's directory", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
     const nestedPackageJson = createRepoPath("packages/a/package.json");
     assert(nestedPackageJson.outcome === "ok");
 
     const scanned = scannedPackageScripts({
       path: nestedPackageJson.value,
       scripts: { lint: "eslint --suppressions-location ../x/suppressions.json src" },
-      selectedRules: [classrule],
+      selectedRules: [classRule],
     });
 
     expect(scanned).toEqual({

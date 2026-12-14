@@ -10,8 +10,8 @@ export type SyntaxVisit = {
   readonly sourceFile: SyntaxTree;
 };
 
-export const syntaxNodeCheck = (request: {
-  readonly eligibility: (request: {
+export const createSyntaxNodeCheck = (request: {
+  readonly eligibility?: (request: {
     readonly file: RepoPath;
     readonly testFiles: TestFiles;
   }) => "eligible" | "skipped";
@@ -23,7 +23,7 @@ export const syntaxNodeCheck = (request: {
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) =>
-        request.eligibility({ file, testFiles: repository.testFiles }) === "skipped" ||
+        request.eligibility?.({ file, testFiles: repository.testFiles }) === "skipped" ||
         bindings.length === 0
           ? { outcome: "ok", value: { kind: "skipped" } }
           : {

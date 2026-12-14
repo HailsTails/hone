@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
+import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { readHeldDiscipline } from "./held-discipline.ts";
@@ -12,6 +12,8 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" 
 const INSTALL_ROOT = "/install";
 
 const TEAM_ROOT = "/repo/team-rules";
+
+const TM_1 = disciplineIdOf("TM-1");
 
 const TM_1_PATH = "/repo/team-rules/rules/TM-1/discipline.json";
 
@@ -29,8 +31,6 @@ const createFileText = (request: {
 
 describe("readHeldDiscipline", () => {
   it("reads a team rule set's discipline from its own discipline file", () => {
-    const tm1 = createDisciplineId("TM-1");
-    assert(tm1.outcome === "ok");
     const roots = everyOk({
       entries: [INSTALL_ROOT, TEAM_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -47,7 +47,7 @@ describe("readHeldDiscipline", () => {
       path: PATH,
       ruleSetRoot: teamRoot,
       installRoot,
-      discipline: tm1.value,
+      discipline: TM_1,
     });
 
     expect(heldDiscipline).toEqual({
@@ -65,8 +65,6 @@ describe("readHeldDiscipline", () => {
   });
 
   it("holds nothing, reading nothing, when a team rule set has no file for the discipline", () => {
-    const tm1 = createDisciplineId("TM-1");
-    assert(tm1.outcome === "ok");
     const roots = everyOk({
       entries: [INSTALL_ROOT, TEAM_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -81,7 +79,7 @@ describe("readHeldDiscipline", () => {
       path: PATH,
       ruleSetRoot: teamRoot,
       installRoot,
-      discipline: tm1.value,
+      discipline: TM_1,
     });
 
     expect(heldDiscipline).toEqual({
@@ -93,8 +91,6 @@ describe("readHeldDiscipline", () => {
   });
 
   it("carries a team discipline file's refusal", () => {
-    const tm1 = createDisciplineId("TM-1");
-    assert(tm1.outcome === "ok");
     const roots = everyOk({
       entries: [INSTALL_ROOT, TEAM_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -111,7 +107,7 @@ describe("readHeldDiscipline", () => {
       path: PATH,
       ruleSetRoot: teamRoot,
       installRoot,
-      discipline: tm1.value,
+      discipline: TM_1,
     });
 
     expect(heldDiscipline).toMatchObject({
@@ -121,8 +117,6 @@ describe("readHeldDiscipline", () => {
   });
 
   it("reads the install's discipline from its names map rather than a discipline file, carrying the map's failure", () => {
-    const cd14 = createDisciplineId("CD-14");
-    assert(cd14.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const exists = vi.fn<FileTextPort["exists"]>();
@@ -140,7 +134,7 @@ describe("readHeldDiscipline", () => {
       path: PATH,
       ruleSetRoot: installRoot.value,
       installRoot: installRoot.value,
-      discipline: cd14.value,
+      discipline: disciplineIdOf("CD-14"),
     });
 
     expect(heldDiscipline).toEqual({

@@ -17,6 +17,20 @@
       "fileName": "src/helpers/format-price.ts",
       "source": "export const formatPrice = (): string => \"\";\n",
       "expectedLines": [1]
+    },
+    {
+      "name": "testing folder from edition 2",
+      "edition": "2",
+      "fileName": "src/testing/build-order.ts",
+      "source": "export const buildOrder = (): string => \"\";\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "fixtures folder from edition 2",
+      "edition": "2",
+      "fileName": "packages/app/fixtures/orders.ts",
+      "source": "export const orders: readonly string[] = [];\n",
+      "expectedLines": [1]
     }
   ],
   "allow": [
@@ -36,6 +50,13 @@
       "name": "tsx extension is not an exact match",
       "fileName": "src/types.tsx",
       "source": "export type ProfileName = string;\n",
+      "expectedLines": []
+    },
+    {
+      "name": "edition one leaves testing and fixtures folders",
+      "edition": "1",
+      "fileName": "src/testing/build-order.ts",
+      "source": "export const buildOrder = (): string => \"\";\n",
       "expectedLines": []
     }
   ]

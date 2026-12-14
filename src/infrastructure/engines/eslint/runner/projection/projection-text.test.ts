@@ -3,8 +3,10 @@ import { assert, describe, expect, it } from "vitest";
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
+import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
+import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { type ProjectedPiece, projectionText } from "./projection-text.ts";
 
@@ -50,89 +52,89 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   owner: "capture 01a0b421",
 };
 
+const classSyntax = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-14"),
+  clause: clauseIdOf("class-syntax"),
+};
+const noTmpFiles = {
+  ruleSet: { name: ruleSetNameOf("probe") },
+  discipline: disciplineIdOf("PD-1"),
+  clause: clauseIdOf("no-tmp-files"),
+};
 const NAMESPACE_PLUGIN_IMPORT = "@hailstails/hone/namespace-plugin";
 
 const eslint = "eslint" as const;
 const audit = "walker" as const;
 
-const createCd14piece = (request: { readonly classSyntax: ClauseAddress }): ProjectedPiece => ({
+const cd14Piece: ProjectedPiece = {
   pluginNamespace: "hone",
   pluginImports: [
     "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
   ],
   pluginRules: [{ rule: "no-class-authoring", source: 0 }],
-  clauses: [{ address: request.classSyntax, ruleId: "hone/no-class-authoring", options: [] }],
-});
+  clauses: [{ address: classSyntax, ruleId: "hone/no-class-authoring", options: [] }],
+};
 
-const createProbepiece = (request: {
-  readonly probeNoTmpFiles: ClauseAddress;
-}): ProjectedPiece => ({
+const probePiece: ProjectedPiece = {
   pluginNamespace: "custom-lint",
   pluginImports: ["../team-rules/mechanisms/eslint/PD-1/plugin.ts"],
   pluginRules: [{ rule: "no-tmp-files", source: 0 }],
-  clauses: [{ address: request.probeNoTmpFiles, ruleId: "custom-lint/no-tmp-files", options: [] }],
-});
+  clauses: [{ address: noTmpFiles, ruleId: "custom-lint/no-tmp-files", options: [] }],
+};
 
-const createClasssyntaxlocation = (request: { readonly classSyntax: ClauseAddress }) =>
-  ({
-    kind: "authorised-location",
-    provenance: {
-      kind: "existing-authorisation",
-      source:
-        "fictional unit fixture mechanisms/eslint/runner/projection.test.ts#authorisedInB; not historical authorisation",
-    },
-    clause: request.classSyntax,
-    mechanism: eslint,
-    reason: "Structural location for the vendor adapter",
-  }) satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
+const classSyntaxLocation = {
+  kind: "authorised-location",
+  provenance: {
+    kind: "existing-authorisation",
+    source:
+      "fictional unit fixture mechanisms/eslint/runner/projection.test.ts#authorisedInB; not historical authorisation",
+  },
+  clause: classSyntax,
+  mechanism: eslint,
+  reason: "Structural location for the vendor adapter",
+} satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
 
-const createClasssyntaxcarveout = (request: { readonly classSyntax: ClauseAddress }) =>
-  ({
-    kind: "file-carve-out",
-    clause: request.classSyntax,
-    mechanism: eslint,
-    reason: "Inherited class awaiting paydown",
-    whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-  }) satisfies Omit<Extract<ExceptionRecord, { kind: "file-carve-out" }>, "file">;
+const classSyntaxCarveOut = {
+  kind: "file-carve-out",
+  clause: classSyntax,
+  mechanism: eslint,
+  reason: "Inherited class awaiting paydown",
+  whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+} satisfies Omit<Extract<ExceptionRecord, { kind: "file-carve-out" }>, "file">;
 
-const createNotmpfileslocation = (request: { readonly probeNoTmpFiles: ClauseAddress }) =>
-  ({
-    kind: "authorised-location",
-    provenance: {
-      kind: "existing-authorisation",
-      source:
-        "fictional unit fixture mechanisms/eslint/runner/projection.test.ts#authorisedRoute; not historical authorisation",
-    },
-    clause: request.probeNoTmpFiles,
-    mechanism: eslint,
-    reason: "Route file named by the framework",
-  }) satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
+const noTmpFilesLocation = {
+  kind: "authorised-location",
+  provenance: {
+    kind: "existing-authorisation",
+    source:
+      "fictional unit fixture mechanisms/eslint/runner/projection.test.ts#authorisedRoute; not historical authorisation",
+  },
+  clause: noTmpFiles,
+  mechanism: eslint,
+  reason: "Route file named by the framework",
+} satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
 
-const createClausewidenotmp = (request: {
-  readonly probeNoTmpFiles: ClauseAddress;
-}): ExceptionRecord => ({
+const clauseWideNoTmp: ExceptionRecord = {
   kind: "clause-wide-carve-out",
-  clause: request.probeNoTmpFiles,
+  clause: noTmpFiles,
   mechanism: eslint,
   reason: "Probe clause carved out while the probe is retired",
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-});
+};
 
-const createClausewideclasssyntax = (request: {
-  readonly classSyntax: ClauseAddress;
-}): ExceptionRecord => ({
+const clauseWideClassSyntax: ExceptionRecord = {
   kind: "clause-wide-carve-out",
-  clause: request.classSyntax,
+  clause: classSyntax,
   mechanism: eslint,
   reason: "Class syntax carved out during migration",
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-});
+};
 
-const createClasssyntaxlocationunderaudit = (request: { readonly classSyntax: ClauseAddress }) =>
-  ({
-    ...createClasssyntaxlocation({ classSyntax: request.classSyntax }),
-    mechanism: audit,
-  }) satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "file">;
+const classSyntaxLocationUnderAudit = { ...classSyntaxLocation, mechanism: audit } satisfies Omit<
+  Extract<ExceptionRecord, { kind: "authorised-location" }>,
+  "file"
+>;
 
 const fullProjection = `import piece0 from "../team-rules/mechanisms/eslint/PD-1/plugin.ts";
 import piece1 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
@@ -273,17 +275,6 @@ export default [
 
 describe("projectionText", () => {
   it("generates the whole projection: piece blocks, then one block per set of clauses its files are excepted from, by that set's text, then clause-wide blocks by clause text", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const probeNoTmpFiles = createClauseAddress("probe/PD-1#no-tmp-files");
-    assert(probeNoTmpFiles.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
-    const probepiece = createProbepiece({ probeNoTmpFiles: probeNoTmpFiles.value });
-    const classsyntaxlocation = createClasssyntaxlocation({ classSyntax: classSyntax.value });
-    const classsyntaxcarveout = createClasssyntaxcarveout({ classSyntax: classSyntax.value });
-    const notmpfileslocation = createNotmpfileslocation({ probeNoTmpFiles: probeNoTmpFiles.value });
-    const clausewidenotmp = createClausewidenotmp({ probeNoTmpFiles: probeNoTmpFiles.value });
-    const clausewideclasssyntax = createClausewideclasssyntax({ classSyntax: classSyntax.value });
     const paths = everyOk({
       entries: ["src/b.ts", "src/a.ts", "route/[id].ts"] as const,
       resolve: createRepoPath,
@@ -293,13 +284,13 @@ describe("projectionText", () => {
 
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece, probepiece],
+      selectedPieces: [cd14Piece, probePiece],
       records: [
-        { ...classsyntaxlocation, file: b },
-        clausewidenotmp,
-        { ...classsyntaxcarveout, file: a },
-        { ...notmpfileslocation, file: id },
-        clausewideclasssyntax,
+        { ...classSyntaxLocation, file: b },
+        clauseWideNoTmp,
+        { ...classSyntaxCarveOut, file: a },
+        { ...noTmpFilesLocation, file: id },
+        clauseWideClassSyntax,
       ],
     });
 
@@ -307,17 +298,6 @@ describe("projectionText", () => {
   });
 
   it("generates the same text whatever order the pieces and records arrive in", () => {
-    const probeNoTmpFiles = createClauseAddress("probe/PD-1#no-tmp-files");
-    assert(probeNoTmpFiles.outcome === "ok");
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
-    const probepiece = createProbepiece({ probeNoTmpFiles: probeNoTmpFiles.value });
-    const classsyntaxlocation = createClasssyntaxlocation({ classSyntax: classSyntax.value });
-    const classsyntaxcarveout = createClasssyntaxcarveout({ classSyntax: classSyntax.value });
-    const notmpfileslocation = createNotmpfileslocation({ probeNoTmpFiles: probeNoTmpFiles.value });
-    const clausewidenotmp = createClausewidenotmp({ probeNoTmpFiles: probeNoTmpFiles.value });
-    const clausewideclasssyntax = createClausewideclasssyntax({ classSyntax: classSyntax.value });
     const paths = everyOk({
       entries: ["src/b.ts", "src/a.ts", "route/[id].ts"] as const,
       resolve: createRepoPath,
@@ -327,13 +307,13 @@ describe("projectionText", () => {
 
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [probepiece, cd14piece],
+      selectedPieces: [probePiece, cd14Piece],
       records: [
-        clausewideclasssyntax,
-        { ...notmpfileslocation, file: id },
-        { ...classsyntaxcarveout, file: a },
-        clausewidenotmp,
-        { ...classsyntaxlocation, file: b },
+        clauseWideClassSyntax,
+        { ...noTmpFilesLocation, file: id },
+        { ...classSyntaxCarveOut, file: a },
+        clauseWideNoTmp,
+        { ...classSyntaxLocation, file: b },
       ],
     });
 
@@ -341,13 +321,9 @@ describe("projectionText", () => {
   });
 
   it("holds only the enabling block when there are no records", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
-
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece],
+      selectedPieces: [cd14Piece],
       records: [],
     });
 
@@ -355,21 +331,13 @@ describe("projectionText", () => {
   });
 
   it("enables a rule with options as an error entry followed by those options", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
-
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [
         {
-          ...cd14piece,
+          ...cd14Piece,
           clauses: [
-            {
-              address: classSyntax.value,
-              ruleId: "hone/no-class-authoring",
-              options: [{ max: 2 }],
-            },
+            { address: classSyntax, ruleId: "hone/no-class-authoring", options: [{ max: 2 }] },
           ],
         },
       ],
@@ -380,11 +348,8 @@ describe("projectionText", () => {
   });
 
   it("gives a namespace drawn from two modules the namespace plugin created from the rules of both", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
     const piece: ProjectedPiece = {
-      ...cd14piece,
+      ...cd14Piece,
       pluginImports: ["./tools/class.ts", "./tools/loops.ts"],
       pluginRules: [
         { rule: "no-class-authoring", source: 0 },
@@ -414,47 +379,32 @@ export default [
   });
 
   it("emits a file carve-out block whether or not the carve-out is forfeited, since the projection takes no touched set", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
-    const classsyntaxcarveout = createClasssyntaxcarveout({ classSyntax: classSyntax.value });
     const a = createRepoPath("src/a.ts");
     assert(a.outcome === "ok");
 
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece],
-      records: [{ ...classsyntaxcarveout, file: a.value }],
+      selectedPieces: [cd14Piece],
+      records: [{ ...classSyntaxCarveOut, file: a.value }],
     });
 
     expect(text).toBe(carveOutOnlyProjection);
   });
 
   it("emits the off block of a record whichever mechanism it carries", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
-    const classsyntaxlocationunderaudit = createClasssyntaxlocationunderaudit({
-      classSyntax: classSyntax.value,
-    });
     const b = createRepoPath("src/b.ts");
     assert(b.outcome === "ok");
 
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece],
-      records: [{ ...classsyntaxlocationunderaudit, file: b.value }],
+      selectedPieces: [cd14Piece],
+      records: [{ ...classSyntaxLocationUnderAudit, file: b.value }],
     });
 
     expect(text).toBe(authorisedInBOnlyProjection);
   });
 
   it("orders the files of a block by code unit, so src/B.ts precedes src/a.ts", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
-    const classsyntaxlocation = createClasssyntaxlocation({ classSyntax: classSyntax.value });
-    const classsyntaxcarveout = createClasssyntaxcarveout({ classSyntax: classSyntax.value });
     const paths = everyOk({
       entries: ["src/a.ts", "src/B.ts"] as const,
       resolve: createRepoPath,
@@ -464,10 +414,10 @@ export default [
 
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece],
+      selectedPieces: [cd14Piece],
       records: [
-        { ...classsyntaxcarveout, file: srcA },
-        { ...classsyntaxlocation, file: b },
+        { ...classSyntaxCarveOut, file: srcA },
+        { ...classSyntaxLocation, file: b },
       ],
     });
 
@@ -494,15 +444,6 @@ export default [
   });
 
   it("gives a file excepted from several clauses one block turning all their rules off, apart from files excepted from fewer", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const probeNoTmpFiles = createClauseAddress("probe/PD-1#no-tmp-files");
-    assert(probeNoTmpFiles.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
-    const probepiece = createProbepiece({ probeNoTmpFiles: probeNoTmpFiles.value });
-    const classsyntaxlocation = createClasssyntaxlocation({ classSyntax: classSyntax.value });
-    const classsyntaxcarveout = createClasssyntaxcarveout({ classSyntax: classSyntax.value });
-    const notmpfileslocation = createNotmpfileslocation({ probeNoTmpFiles: probeNoTmpFiles.value });
     const paths = everyOk({
       entries: ["src/b.ts", "src/a.ts"] as const,
       resolve: createRepoPath,
@@ -512,11 +453,11 @@ export default [
 
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece, probepiece],
+      selectedPieces: [cd14Piece, probePiece],
       records: [
-        { ...classsyntaxcarveout, file: a },
-        { ...classsyntaxlocation, file: b },
-        { ...notmpfileslocation, file: a },
+        { ...classSyntaxCarveOut, file: a },
+        { ...classSyntaxLocation, file: b },
+        { ...noTmpFilesLocation, file: a },
       ],
     });
 
@@ -524,15 +465,6 @@ export default [
   });
 
   it("groups the same files whatever order their records arrive in", () => {
-    const probeNoTmpFiles = createClauseAddress("probe/PD-1#no-tmp-files");
-    assert(probeNoTmpFiles.outcome === "ok");
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
-    const probepiece = createProbepiece({ probeNoTmpFiles: probeNoTmpFiles.value });
-    const classsyntaxlocation = createClasssyntaxlocation({ classSyntax: classSyntax.value });
-    const classsyntaxcarveout = createClasssyntaxcarveout({ classSyntax: classSyntax.value });
-    const notmpfileslocation = createNotmpfileslocation({ probeNoTmpFiles: probeNoTmpFiles.value });
     const paths = everyOk({
       entries: ["src/b.ts", "src/a.ts"] as const,
       resolve: createRepoPath,
@@ -542,11 +474,11 @@ export default [
 
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [probepiece, cd14piece],
+      selectedPieces: [probePiece, cd14Piece],
       records: [
-        { ...notmpfileslocation, file: a },
-        { ...classsyntaxlocation, file: b },
-        { ...classsyntaxcarveout, file: a },
+        { ...noTmpFilesLocation, file: a },
+        { ...classSyntaxLocation, file: b },
+        { ...classSyntaxCarveOut, file: a },
       ],
     });
 
@@ -554,20 +486,15 @@ export default [
   });
 
   it("lists a file once when both an authorised location and a carve-out except it from the same clause", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const cd14piece = createCd14piece({ classSyntax: classSyntax.value });
-    const classsyntaxlocation = createClasssyntaxlocation({ classSyntax: classSyntax.value });
-    const classsyntaxcarveout = createClasssyntaxcarveout({ classSyntax: classSyntax.value });
     const b = createRepoPath("src/b.ts");
     assert(b.outcome === "ok");
 
     const text = projectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
-      selectedPieces: [cd14piece],
+      selectedPieces: [cd14Piece],
       records: [
-        { ...classsyntaxlocation, file: b.value },
-        { ...classsyntaxcarveout, file: b.value },
+        { ...classSyntaxLocation, file: b.value },
+        { ...classSyntaxCarveOut, file: b.value },
       ],
     });
 

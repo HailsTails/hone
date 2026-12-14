@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import { mapEntriesToCarveOuts } from "./carve-out-entries.ts";
 import type { VersionOneEntry } from "./version-one-entries.ts";
 
@@ -20,8 +22,8 @@ describe("mapEntriesToCarveOuts", () => {
         carveOut: "read",
         clause: {
           ruleSet: TOOL_RULE_SET,
-          discipline: "CD-15",
-          clause: "loops",
+          discipline: disciplineIdOf("CD-15"),
+          clause: clauseIdOf("loops"),
         },
         file: "src/a.ts",
         entry,

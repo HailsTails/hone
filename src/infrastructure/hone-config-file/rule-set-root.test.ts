@@ -5,8 +5,7 @@ import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
-import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
+import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 import { absolutePathSchema } from "../content-files/absolute-path.ts";
@@ -16,18 +15,17 @@ const REPO_ROOT = "/repo";
 
 const INSTALL_ROOT = "/install";
 
+const TEAM = ruleSetNameOf("team");
+
+const GHOST = ruleSetNameOf("ghost");
+
 const TEAM_FOLDER = "rules/team";
 
-const createInFolder = (request: {
-  readonly team: RuleSetName;
-  readonly path: RepoPath;
-}): readonly DeclaredRuleSet[] => [
-  { name: request.team, location: { location: "folder", path: request.path } },
+const createInFolder = (path: RepoPath): readonly DeclaredRuleSet[] => [
+  { name: TEAM, location: { location: "folder", path } },
 ];
 
-const createAtRoot = (request: { readonly team: RuleSetName }): readonly DeclaredRuleSet[] => [
-  { name: request.team, location: { location: "repo-root" } },
-];
+const AT_ROOT: readonly DeclaredRuleSet[] = [{ name: TEAM, location: { location: "repo-root" } }];
 
 const pathResolving = (request: { readonly to: string }): Pick<PathPort, "join" | "resolve"> => ({
   join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/rules/team"),
@@ -46,8 +44,6 @@ const pathNotResolving: Pick<PathPort, "join" | "resolve"> = {
 
 describe("ruleSetRootOf", () => {
   it("roots the tool's own rule set at the install root", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
     const roots = everyOk({
       entries: [REPO_ROOT, INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -59,7 +55,7 @@ describe("ruleSetRootOf", () => {
 
     const root = ruleSetRootOf({
       ruleSet: TOOL_RULE_SET,
-      ruleSets: createInFolder({ team: team.value, path: teamFolder.value }),
+      ruleSets: createInFolder(teamFolder.value),
       repoRoot,
       installRoot,
       path: pathResolving({ to: "/repo/rules/team" }),
@@ -72,8 +68,6 @@ describe("ruleSetRootOf", () => {
   });
 
   it("roots a rule set declared at the repository root at the repository root", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
     const roots = everyOk({
       entries: [REPO_ROOT, INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -82,8 +76,8 @@ describe("ruleSetRootOf", () => {
     const [repoRoot, installRoot] = roots.value;
 
     const root = ruleSetRootOf({
-      ruleSet: { name: team.value },
-      ruleSets: createAtRoot({ team: team.value }),
+      ruleSet: { name: TEAM },
+      ruleSets: AT_ROOT,
       repoRoot,
       installRoot,
       path: pathResolving({ to: "/repo/rules/team" }),
@@ -96,8 +90,6 @@ describe("ruleSetRootOf", () => {
   });
 
   it("roots a rule set declared in a folder at that folder resolved", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
     const roots = everyOk({
       entries: [REPO_ROOT, INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -108,8 +100,8 @@ describe("ruleSetRootOf", () => {
     assert(teamFolder.outcome === "ok");
 
     const root = ruleSetRootOf({
-      ruleSet: { name: team.value },
-      ruleSets: createInFolder({ team: team.value, path: teamFolder.value }),
+      ruleSet: { name: TEAM },
+      ruleSets: createInFolder(teamFolder.value),
       repoRoot,
       installRoot,
       path: pathResolving({ to: "/repo/rules/team" }),
@@ -122,10 +114,6 @@ describe("ruleSetRootOf", () => {
   });
 
   it("is unknown-rule-set for a named rule set the settings do not declare", () => {
-    const ghost = createRuleSetName("ghost");
-    assert(ghost.outcome === "ok");
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
     const roots = everyOk({
       entries: [REPO_ROOT, INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -136,8 +124,8 @@ describe("ruleSetRootOf", () => {
     assert(teamFolder.outcome === "ok");
 
     const root = ruleSetRootOf({
-      ruleSet: { name: ghost.value },
-      ruleSets: createInFolder({ team: team.value, path: teamFolder.value }),
+      ruleSet: { name: GHOST },
+      ruleSets: createInFolder(teamFolder.value),
       repoRoot,
       installRoot,
       path: pathResolving({ to: "/repo/rules/team" }),
@@ -150,8 +138,6 @@ describe("ruleSetRootOf", () => {
   });
 
   it("is rule-set-invalid at the joined directory when the folder resolves to no absolute path", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
     const roots = everyOk({
       entries: [REPO_ROOT, INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -162,8 +148,8 @@ describe("ruleSetRootOf", () => {
     assert(teamFolder.outcome === "ok");
 
     const root = ruleSetRootOf({
-      ruleSet: { name: team.value },
-      ruleSets: createInFolder({ team: team.value, path: teamFolder.value }),
+      ruleSet: { name: TEAM },
+      ruleSets: createInFolder(teamFolder.value),
       repoRoot,
       installRoot,
       path: pathNotResolving,

@@ -3,8 +3,9 @@ import { assert, describe, expect, it } from "vitest";
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
+import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import {
@@ -61,6 +62,11 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   owner: "capture 01a0b421",
 };
 
+const classSyntax = {
+  ruleSet: TOOL_RULE_SET,
+  discipline: disciplineIdOf("CD-14"),
+  clause: clauseIdOf("class-syntax"),
+};
 const eslint = "eslint" as const;
 
 const tracked = (paths: readonly string[]) => repoPathSchema.array().parse(paths);
@@ -70,25 +76,22 @@ const PACKAGE_A = { placement: "package", directory: "packages/a" } as const;
 const PACKAGE_B = { placement: "package", directory: "packages/b" } as const;
 const NESTED_IN_A = { placement: "package", directory: "packages/a/tools" } as const;
 
-const createCarveOut = (request: {
-  readonly classSyntax: ClauseAddress;
-  readonly file: string;
-}): ExceptionRecord => ({
+const carveOutIn = (file: string): ExceptionRecord => ({
   kind: "file-carve-out",
-  clause: request.classSyntax,
+  clause: classSyntax,
   mechanism: eslint,
-  file: repoPathSchema.parse(request.file),
+  file: repoPathSchema.parse(file),
   reason: "Inherited class awaiting paydown",
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
 });
 
-const createClauseWide = (request: { readonly classSyntax: ClauseAddress }): ExceptionRecord => ({
+const clauseWide: ExceptionRecord = {
   kind: "clause-wide-carve-out",
-  clause: request.classSyntax,
+  clause: classSyntax,
   mechanism: eslint,
   reason: "Class syntax carved out during migration",
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-});
+};
 
 describe("configRootsOf", () => {
   it("is only the repository root when no package carries its own eslint.config", () => {
@@ -184,65 +187,50 @@ describe("mapRootToSlicePath", () => {
 
 describe("sliceRecordsOf", () => {
   it("gives the repository root every record unchanged", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-
     const sliceRecords = sliceRecordsOf({
       root: REPOSITORY,
-      records: [
-        createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/src/old.ts" }),
-        createCarveOut({ classSyntax: classSyntax.value, file: "src/old.ts" }),
-        createClauseWide({ classSyntax: classSyntax.value }),
-      ],
+      records: [carveOutIn("packages/a/src/old.ts"), carveOutIn("src/old.ts"), clauseWide],
     });
 
     expect(sliceRecords).toEqual([
-      createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/src/old.ts" }),
-      createCarveOut({ classSyntax: classSyntax.value, file: "src/old.ts" }),
-      createClauseWide({ classSyntax: classSyntax.value }),
+      carveOutIn("packages/a/src/old.ts"),
+      carveOutIn("src/old.ts"),
+      clauseWide,
     ]);
   });
 
   it("gives a package only the file records under it, with paths relative to the package, and every clause-wide record", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
 
     const sliceRecords = sliceRecordsOf({
       root: { placement: "package", directory: packagesA.value },
       records: [
-        createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/src/old.ts" }),
-        createCarveOut({ classSyntax: classSyntax.value, file: "packages/ab/src/old.ts" }),
-        createCarveOut({ classSyntax: classSyntax.value, file: "src/old.ts" }),
-        createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/route/[id].ts" }),
-        createClauseWide({ classSyntax: classSyntax.value }),
+        carveOutIn("packages/a/src/old.ts"),
+        carveOutIn("packages/ab/src/old.ts"),
+        carveOutIn("src/old.ts"),
+        carveOutIn("packages/a/route/[id].ts"),
+        clauseWide,
       ],
     });
 
     expect(sliceRecords).toEqual([
-      createCarveOut({ classSyntax: classSyntax.value, file: "src/old.ts" }),
-      createCarveOut({ classSyntax: classSyntax.value, file: "route/[id].ts" }),
-      createClauseWide({ classSyntax: classSyntax.value }),
+      carveOutIn("src/old.ts"),
+      carveOutIn("route/[id].ts"),
+      clauseWide,
     ]);
   });
 
   it("keeps a record under a nested package in the enclosing package's slice too", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
 
     const sliceRecords = sliceRecordsOf({
       root: { placement: "package", directory: packagesA.value },
-      records: [
-        createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/tools/old.ts" }),
-      ],
+      records: [carveOutIn("packages/a/tools/old.ts")],
     });
 
-    expect(sliceRecords).toEqual([
-      createCarveOut({ classSyntax: classSyntax.value, file: "tools/old.ts" }),
-    ]);
+    expect(sliceRecords).toEqual([carveOutIn("tools/old.ts")]);
   });
 });
 

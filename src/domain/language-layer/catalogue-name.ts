@@ -1,6 +1,6 @@
 import type { Branded } from "../repository/branded.ts";
 import type { Result } from "../result.ts";
-import type { StaticRuleSetName } from "../rule-set/create-rule-set-name.ts";
+import type { StaticRuleSetName } from "../rule-set/rule-set-name-of.ts";
 
 export const CATALOGUE_NAME = "[a-z][a-z0-9]*(?:-[a-z0-9]+)*";
 

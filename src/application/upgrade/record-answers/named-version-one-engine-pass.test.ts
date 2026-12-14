@@ -250,18 +250,6 @@ const ESLINT_JUDGED_RUN = {
   ],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
 
-const createLoading = (request: {
-  readonly run: LoadedEngine["run"];
-  readonly projected: Awaited<ReturnType<LoadedEngine["project"]>>;
-}) =>
-  vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
-    outcome: "ok",
-    value: {
-      run: request.run,
-      project: vi.fn<LoadedEngine["project"]>().mockResolvedValue(request.projected),
-    },
-  });
-
 const createTeamCatalogue = (request: {
   readonly loop: Check;
   readonly clause: ClauseAddress;
@@ -416,15 +404,18 @@ describe("createNamedVersionOneEnginePass", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
-    const loopBinding: CheckBinding = { ...LOOP_BINDING, edition: firstEdition.value };
     const declaration = repoPathOf("hone.eslint.d.mts");
     const source = repoPathOf("src/a.ts");
+    const written = [{ kind: "write", file: declaration, text: "" }] as const;
     const run = vi
       .fn<LoadedEngine["run"]>()
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
-    const load = createLoading({
-      run,
-      projected: { outcome: "ok", value: [{ kind: "write", file: declaration, text: "" }] },
+    const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        run,
+        project: async () => ({ outcome: "ok", value: written }),
+      },
     });
     const pass = createNamedVersionOneEnginePass({
       ...input,
@@ -450,7 +441,7 @@ describe("createNamedVersionOneEnginePass", () => {
       files: [source],
       trackedPaths: [source],
       uncheckedPaths: [],
-      bindings: [loopBinding],
+      bindings: [{ ...LOOP_BINDING, edition: firstEdition.value }],
       checks: [WALKER_JUDGED_LOOP],
       answered: [],
       declaredConfigRoots: [],

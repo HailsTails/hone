@@ -2,7 +2,9 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
+import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
+import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
+import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import SHIPPED_NAMES from "./version-one-names.json" with { type: "json" };
 import {
   locateVersionOneNames,
@@ -51,30 +53,30 @@ describe("versionOneNamesOf", () => {
   });
 
   it("gives each clause its sight, a mechanical clause the checks it names, each check named under a clause that clause, and each record kind its format of today", () => {
-    const names = versionOneNamesOf({
-      document: {
-        version: 1,
-        clauses: [
-          {
-            clause: "CD-17#clock-sources",
-            sight: { kind: "outside-the-cases" },
-            checks: ["date-used-directly#clock-sources"],
-            anchor: { kind: "file" },
-          },
-        ],
-        recordKinds: { debt: "file-carve-out" },
-      },
-    });
-
-    expect(names).toEqual({
+    expect(
+      versionOneNamesOf({
+        document: {
+          version: 1,
+          clauses: [
+            {
+              clause: "CD-17#clock-sources",
+              sight: { kind: "outside-the-cases" },
+              checks: ["date-used-directly#clock-sources"],
+              anchor: { kind: "file" },
+            },
+          ],
+          recordKinds: { debt: "file-carve-out" },
+        },
+      }),
+    ).toEqual({
       outcome: "ok",
       value: {
         clauses: [
           {
             clause: {
               ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
+              discipline: disciplineIdOf("CD-17"),
+              clause: clauseIdOf("clock-sources"),
             },
             sight: { kind: "outside-the-cases" },
           },
@@ -84,8 +86,8 @@ describe("versionOneNamesOf", () => {
           {
             clause: {
               ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
+              discipline: disciplineIdOf("CD-17"),
+              clause: clauseIdOf("clock-sources"),
             },
             kind: "mechanical",
             anchor: { kind: "file" },
@@ -97,8 +99,8 @@ describe("versionOneNamesOf", () => {
             "date-used-directly#clock-sources",
             {
               ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
+              discipline: disciplineIdOf("CD-17"),
+              clause: clauseIdOf("clock-sources"),
             },
           ],
         ]),
@@ -108,59 +110,59 @@ describe("versionOneNamesOf", () => {
   });
 
   it("fails when a record kind is given none-yet, which a kind the map leaves out already has", () => {
-    const names = versionOneNamesOf({
-      document: { version: 1, clauses: [], recordKinds: { debt: "none-yet" } },
-    });
-
-    expect(names).toEqual({
+    expect(
+      versionOneNamesOf({
+        document: { version: 1, clauses: [], recordKinds: { debt: "none-yet" } },
+      }),
+    ).toEqual({
       outcome: "failed",
       error: expect.stringContaining("recordKinds.debt"),
     });
   });
 
   it("fails when one check is named by two clauses", () => {
-    const names = versionOneNamesOf({
-      document: {
-        version: 1,
-        clauses: [
-          {
-            clause: "CD-17#clock-sources",
-            sight: { kind: "outside-the-cases" },
-            checks: ["a#b"],
-            anchor: { kind: "file" },
-          },
-          {
-            clause: "CD-18#other",
-            sight: { kind: "outside-the-cases" },
-            checks: ["a#b"],
-            anchor: { kind: "file" },
-          },
-        ],
-        recordKinds: {},
-      },
-    });
-
-    expect(names).toEqual({ outcome: "failed", error: "✖ a#b is named by more than one clause" });
+    expect(
+      versionOneNamesOf({
+        document: {
+          version: 1,
+          clauses: [
+            {
+              clause: "CD-17#clock-sources",
+              sight: { kind: "outside-the-cases" },
+              checks: ["a#b"],
+              anchor: { kind: "file" },
+            },
+            {
+              clause: "CD-18#other",
+              sight: { kind: "outside-the-cases" },
+              checks: ["a#b"],
+              anchor: { kind: "file" },
+            },
+          ],
+          recordKinds: {},
+        },
+      }),
+    ).toEqual({ outcome: "failed", error: "✖ a#b is named by more than one clause" });
   });
 
   it("names a clause with no checks and no anchor a judgement clause", () => {
-    const names = versionOneNamesOf({
-      document: {
-        version: 1,
-        clauses: [{ clause: "CD-32#outside", sight: { kind: "outside-the-cases" }, checks: [] }],
-        recordKinds: {},
-      },
-    });
-
-    expect(names).toMatchObject({
+    expect(
+      versionOneNamesOf({
+        document: {
+          version: 1,
+          clauses: [{ clause: "CD-32#outside", sight: { kind: "outside-the-cases" }, checks: [] }],
+          recordKinds: {},
+        },
+      }),
+    ).toMatchObject({
       outcome: "ok",
       value: {
         namedClauses: [
           {
             clause: {
               ruleSet: TOOL_RULE_SET,
-              discipline: "CD-32",
-              clause: "outside",
+              discipline: disciplineIdOf("CD-32"),
+              clause: clauseIdOf("outside"),
             },
             kind: "judgement",
           },
@@ -170,30 +172,30 @@ describe("versionOneNamesOf", () => {
   });
 
   it("reads a clause outside the cases that carries its review line", () => {
-    const names = versionOneNamesOf({
-      document: {
-        version: 1,
-        clauses: [
-          {
-            clause: "CD-39#cite-by-id",
-            sight: { kind: "outside-the-cases" },
-            checks: [],
-            review: "reviews cite principles by identifier",
-          },
-        ],
-        recordKinds: {},
-      },
-    });
-
-    expect(names).toMatchObject({
+    expect(
+      versionOneNamesOf({
+        document: {
+          version: 1,
+          clauses: [
+            {
+              clause: "CD-39#cite-by-id",
+              sight: { kind: "outside-the-cases" },
+              checks: [],
+              review: "reviews cite principles by identifier",
+            },
+          ],
+          recordKinds: {},
+        },
+      }),
+    ).toMatchObject({
       outcome: "ok",
       value: {
         namedClauses: [
           {
             clause: {
               ruleSet: TOOL_RULE_SET,
-              discipline: "CD-39",
-              clause: "cite-by-id",
+              discipline: disciplineIdOf("CD-39"),
+              clause: clauseIdOf("cite-by-id"),
             },
             kind: "judgement",
           },
@@ -203,92 +205,90 @@ describe("versionOneNamesOf", () => {
   });
 
   it("fails when a review line is empty", () => {
-    const names = versionOneNamesOf({
-      document: {
-        version: 1,
-        clauses: [
-          {
-            clause: "CD-39#cite-by-id",
-            sight: { kind: "outside-the-cases" },
-            checks: [],
-            review: "",
-          },
-        ],
-        recordKinds: {},
-      },
-    });
-
-    expect(names).toMatchObject({ outcome: "failed" });
+    expect(
+      versionOneNamesOf({
+        document: {
+          version: 1,
+          clauses: [
+            {
+              clause: "CD-39#cite-by-id",
+              sight: { kind: "outside-the-cases" },
+              checks: [],
+              review: "",
+            },
+          ],
+          recordKinds: {},
+        },
+      }),
+    ).toMatchObject({ outcome: "failed" });
   });
 
   it("fails when a clause names a check without an anchor", () => {
-    const names = versionOneNamesOf({
-      document: {
-        version: 1,
-        clauses: [
-          {
-            clause: "CD-17#clock-sources",
-            sight: { kind: "outside-the-cases" },
-            checks: ["a#b"],
-          },
-        ],
-        recordKinds: {},
-      },
-    });
-
-    expect(names).toEqual({
+    expect(
+      versionOneNamesOf({
+        document: {
+          version: 1,
+          clauses: [
+            {
+              clause: "CD-17#clock-sources",
+              sight: { kind: "outside-the-cases" },
+              checks: ["a#b"],
+            },
+          ],
+          recordKinds: {},
+        },
+      }),
+    ).toEqual({
       outcome: "failed",
       error: "✖ CD-17#clock-sources needs an anchor exactly when it names a check",
     });
   });
 
   it("fails when a clause has an anchor but names no check", () => {
-    const names = versionOneNamesOf({
-      document: {
-        version: 1,
-        clauses: [
-          {
-            clause: "CD-17#clock-sources",
-            sight: { kind: "outside-the-cases" },
-            checks: [],
-            anchor: { kind: "file" },
-          },
-        ],
-        recordKinds: {},
-      },
-    });
-
-    expect(names).toEqual({
+    expect(
+      versionOneNamesOf({
+        document: {
+          version: 1,
+          clauses: [
+            {
+              clause: "CD-17#clock-sources",
+              sight: { kind: "outside-the-cases" },
+              checks: [],
+              anchor: { kind: "file" },
+            },
+          ],
+          recordKinds: {},
+        },
+      }),
+    ).toEqual({
       outcome: "failed",
       error: "✖ CD-17#clock-sources needs an anchor exactly when it names a check",
     });
   });
 
   it("fails when a check is no check address", () => {
-    const names = versionOneNamesOf({
-      document: {
-        version: 1,
-        clauses: [
-          {
-            clause: "CD-17#clock-sources",
-            sight: { kind: "outside-the-cases" },
-            checks: ["clock-sources"],
-          },
-        ],
-        recordKinds: {},
-      },
-    });
-
-    expect(names).toEqual({
+    expect(
+      versionOneNamesOf({
+        document: {
+          version: 1,
+          clauses: [
+            {
+              clause: "CD-17#clock-sources",
+              sight: { kind: "outside-the-cases" },
+              checks: ["clock-sources"],
+            },
+          ],
+          recordKinds: {},
+        },
+      }),
+    ).toEqual({
       outcome: "failed",
       error: expect.stringContaining("is not a check address of the form <symptom>#<check>"),
     });
   });
 
   it("fails with the reason when the document is not the names map", () => {
-    const names = versionOneNamesOf({ document: { version: 2, clauses: [], recordKinds: {} } });
-
-    expect(names).toEqual({
+    expect(versionOneNamesOf({ document: { version: 2, clauses: [], recordKinds: {} } })).toEqual({
       outcome: "failed",
       error: "✖ Invalid input: expected 1\n  → at version",
     });
@@ -311,15 +311,13 @@ describe("locateVersionOneNames", () => {
 
 describe("readVersionOneNames", () => {
   it("fails file-malformed naming each clause of another rule set, for Hone's names as for a team's", () => {
-    const acmeRuleSet = createRuleSetName("acme");
-    assert(acmeRuleSet.outcome === "ok");
     const text =
       '{ "version": 1, "clauses": [{ "clause": "acme/ACME-1#console-calls", "sight": { "kind": "one-symptom", "symptom": "direct-console" }, "checks": ["direct-console#console-calls"], "anchor": { "kind": "file" } }, { "clause": "CD-15#loops", "sight": { "kind": "one-symptom", "symptom": "loop-keyword" }, "checks": ["loop-keyword#loops"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
 
     const asTeam = readVersionOneNames({
       fileText: fileTextHolding({ text }),
       path: PATH,
-      ruleSet: { name: acmeRuleSet.value },
+      ruleSet: { name: ruleSetNameOf("acme") },
     });
     const asTool = readVersionOneNames({
       fileText: fileTextHolding({ text }),
@@ -350,21 +348,21 @@ describe("readVersionOneNames", () => {
   it("gives the names the map's text holds", () => {
     const text =
       '{ "version": 1, "clauses": [{ "clause": "CD-17#clock-sources", "sight": { "kind": "one-symptom", "symptom": "date-used-directly" }, "checks": ["date-used-directly#clock-sources"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
-    const names = readVersionOneNames({
-      fileText: fileTextHolding({ text }),
-      path: PATH,
-      ruleSet: TOOL_RULE_SET,
-    });
-
-    expect(names).toEqual({
+    expect(
+      readVersionOneNames({
+        fileText: fileTextHolding({ text }),
+        path: PATH,
+        ruleSet: TOOL_RULE_SET,
+      }),
+    ).toEqual({
       outcome: "ok",
       value: {
         clauses: [
           {
             clause: {
               ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
+              discipline: disciplineIdOf("CD-17"),
+              clause: clauseIdOf("clock-sources"),
             },
             sight: { kind: "one-symptom", symptom: "date-used-directly" },
           },
@@ -374,8 +372,8 @@ describe("readVersionOneNames", () => {
           {
             clause: {
               ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
+              discipline: disciplineIdOf("CD-17"),
+              clause: clauseIdOf("clock-sources"),
             },
             kind: "mechanical",
             anchor: { kind: "file" },
@@ -387,8 +385,8 @@ describe("readVersionOneNames", () => {
             "date-used-directly#clock-sources",
             {
               ruleSet: TOOL_RULE_SET,
-              discipline: "CD-17",
-              clause: "clock-sources",
+              discipline: disciplineIdOf("CD-17"),
+              clause: clauseIdOf("clock-sources"),
             },
           ],
         ]),
@@ -406,18 +404,16 @@ describe("readVersionOneNames", () => {
       }),
       write: vi.fn<FileTextPort["write"]>(),
     };
-    const names = readVersionOneNames({ fileText, path: PATH, ruleSet: TOOL_RULE_SET });
-
-    expect(names).toEqual({
+    expect(readVersionOneNames({ fileText, path: PATH, ruleSet: TOOL_RULE_SET })).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: PATH, detail: "ENOENT" },
     });
   });
 
   it("fails file-unreadable when the map cannot be read", () => {
-    const names = readVersionOneNames({ fileText: UNREADABLE, path: PATH, ruleSet: TOOL_RULE_SET });
-
-    expect(names).toEqual({
+    expect(
+      readVersionOneNames({ fileText: UNREADABLE, path: PATH, ruleSet: TOOL_RULE_SET }),
+    ).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: PATH, detail: "EACCES" },
     });
@@ -426,13 +422,13 @@ describe("readVersionOneNames", () => {
   it("fails file-malformed with the reason when the map's text is not the names map", () => {
     const text =
       '{ "version": 1, "clauses": [{ "clause": "CD-17#clock-sources", "sight": { "kind": "outside-the-cases" }, "checks": ["a#b"], "anchor": { "kind": "file" } }, { "clause": "CD-18#other", "sight": { "kind": "outside-the-cases" }, "checks": ["a#b"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
-    const names = readVersionOneNames({
-      fileText: fileTextHolding({ text }),
-      path: PATH,
-      ruleSet: TOOL_RULE_SET,
-    });
-
-    expect(names).toEqual({
+    expect(
+      readVersionOneNames({
+        fileText: fileTextHolding({ text }),
+        path: PATH,
+        ruleSet: TOOL_RULE_SET,
+      }),
+    ).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
