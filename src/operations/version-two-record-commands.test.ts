@@ -1047,6 +1047,14 @@ describe("versionTwoAuthoriseOf", () => {
   });
 });
 
+const SPLIT_SITE_RECORDED = {
+  ruleSet: TOOL_RULE_SET,
+  address: CAST_ADDRESS,
+  file: MOVED_BASKET,
+  effect: "recorded",
+  findings: 1,
+};
+
 const SPLIT_LANDINGS: readonly { readonly landing: number }[] = [{ landing: 1 }, { landing: 0 }];
 
 describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
@@ -1109,15 +1117,7 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
       expect(recorded).toMatchObject({
         outcome: "ok",
         value: {
-          outcomes: [
-            {
-              ruleSet: TOOL_RULE_SET,
-              address: CAST_ADDRESS,
-              file: MOVED_BASKET,
-              effect: "recorded",
-              findings: 1,
-            },
-          ],
+          outcomes: [SPLIT_SITE_RECORDED],
         },
       });
     },
