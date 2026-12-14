@@ -8,11 +8,6 @@
     },
     {
       "answers": "boolean-in-a-signature#boolean-annotation",
-      "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts",
-      "findings": 1
-    },
-    {
-      "answers": "boolean-in-a-signature#boolean-annotation",
       "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.ts",
       "findings": 1
     }
