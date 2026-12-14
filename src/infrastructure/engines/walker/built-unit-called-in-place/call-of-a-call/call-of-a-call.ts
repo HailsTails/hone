@@ -1,5 +1,5 @@
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
-import { type SyntaxVisit, syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
+import { type SyntaxVisit, createSyntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 import { withoutParentheses } from "../../runner/pieces/syntax-parentheses.ts";
 
 const mapNodeToImmediateBuilder = ({
@@ -24,7 +24,7 @@ export const mapVisitToCallOfACallSight = (visit: SyntaxVisit) => {
   return { at: builder, snippet: builder.expression.getText(visit.sourceFile) };
 };
 
-export const check = syntaxNodeCheck({
+export const check = createSyntaxNodeCheck({
   eligibility: typeScriptSourceEligibility,
   found: mapVisitToCallOfACallSight,
 });

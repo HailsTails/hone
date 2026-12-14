@@ -3,18 +3,12 @@ import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import { SETTINGS_FILE_NAME } from "../../src/domain/settings/settings-file.ts";
 import type { SampleSettingsPort } from "./sample-settings-port.ts";
 
-const SAMPLE_SETTINGS_SEGMENTS: readonly string[] = [
-  "delivery",
-  "speed-baseline",
-  "sample-settings.json",
-];
-
 export const createSampleSettingsPort = (options: {
   readonly fileText: Pick<FileTextPort, "read" | "write">;
   readonly path: Pick<PathPort, "join">;
 }): SampleSettingsPort => ({
   write: (request) => {
-    const source = options.path.join({ segments: [request.honeRoot, ...SAMPLE_SETTINGS_SEGMENTS] });
+    const source = options.path.join({ segments: [request.honeRoot, request.settings] });
     const text = options.fileText.read({ path: source });
     if (text.outcome === "failed") {
       return {

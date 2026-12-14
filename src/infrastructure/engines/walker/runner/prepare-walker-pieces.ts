@@ -6,10 +6,13 @@ import type {
 } from "../../../../application/ports/host/module-loader-port.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
+import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
+import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
+import { mapFileToCheckScopes } from "./pieces/source-scope.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
 import {
@@ -83,19 +86,21 @@ type ImplementationGroup = {
   readonly bindings: readonly CheckBinding[];
 };
 
+const isSameImplementation = (left: SelectedWalkerBinding, right: SelectedWalkerBinding) =>
+  left.modulePath === right.modulePath && left.binding.scope === right.binding.scope;
+
 const createImplementationGroups = (request: {
   readonly selected: readonly SelectedWalkerBinding[];
 }): readonly ImplementationGroup[] =>
   request.selected
     .filter(
       (selected, index) =>
-        request.selected.findIndex((earlier) => earlier.modulePath === selected.modulePath) ===
-        index,
+        request.selected.findIndex((earlier) => isSameImplementation(earlier, selected)) === index,
     )
     .map((selected) => ({
       selected,
       bindings: request.selected
-        .filter((member) => member.modulePath === selected.modulePath)
+        .filter((member) => isSameImplementation(member, selected))
         .map((member) => member.binding),
     }));
 
@@ -115,10 +120,29 @@ export const createConventionsByReaders =
     };
   };
 
+const SKIPPED_FILE = { outcome: "ok", value: { kind: "skipped" } } as const;
+
+const createScopedCheck = (request: {
+  readonly check: LoadedPreparedWalkerCheck;
+  readonly scope: CheckScope | undefined;
+  readonly testFiles: TestFiles;
+}): LoadedPreparedWalkerCheck => {
+  const { check, scope, testFiles } = request;
+  if (scope === undefined) return check;
+  return {
+    createFileCheck: (file) =>
+      mapFileToCheckScopes({ file: file.file, testFiles }).includes(scope)
+        ? check.createFileCheck(file)
+        : SKIPPED_FILE,
+    readHits: check.readHits,
+  };
+};
+
 const mapReturnedToPreparedPiece = (request: {
   readonly returned: unknown;
   readonly selected: SelectedWalkerBinding;
   readonly bindings: readonly CheckBinding[];
+  readonly testFiles: TestFiles;
 }): PreparedWalkerPieceResult => {
   const pieceRoot = request.selected.binding.pieceRoot;
   const returned = preparedMembersSchema.safeParse(request.returned);
@@ -140,7 +164,11 @@ const mapReturnedToPreparedPiece = (request: {
     value: {
       modulePath: request.selected.modulePath,
       bindings: request.bindings,
-      check: parsed.data.value,
+      check: createScopedCheck({
+        check: parsed.data.value,
+        scope: request.selected.binding.scope,
+        testFiles: request.testFiles,
+      }),
     },
   };
 };
@@ -181,6 +209,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
       }),
       selected: request.selected,
       bindings: request.bindings,
+      testFiles: request.repository.testFiles,
     });
   } catch (thrown) {
     return createPieceInvalidFailure({

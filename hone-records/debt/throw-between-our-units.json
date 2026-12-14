@@ -5,11 +5,6 @@
       "answers": "throw-between-our-units#throw-statement",
       "file": "src/infrastructure/engines/oxlint/runner/projection/scopes.ts",
       "findings": 2
-    },
-    {
-      "answers": "throw-between-our-units#throw-statement",
-      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-command.ts",
-      "findings": 2
     }
   ]
 }

@@ -1,5 +1,4 @@
-import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
-import { type SyntaxVisit, syntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
+import { type SyntaxVisit, createSyntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   Identifier,
@@ -226,8 +225,7 @@ export const check: WalkerPiece = {
       importedNames.set(visit.sourceFile, names);
       return names;
     };
-    return syntaxNodeCheck({
-      eligibility: testFileEligibility,
+    return createSyntaxNodeCheck({
       found: ({ syntaxApi, node, sourceFile }) => {
         if (
           !syntaxApi.isTypeAliasDeclaration(node) &&

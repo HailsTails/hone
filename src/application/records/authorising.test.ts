@@ -17,6 +17,7 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
@@ -24,7 +25,7 @@ import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
-import { authorisingOf } from "./authorising.ts";
+import { createAuthorising } from "./authorising.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -244,8 +245,11 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
       catalogue: reportCatalogue,
@@ -263,18 +267,22 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    authorisingOf({
+
+    createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
       catalogue: reportCatalogue,
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
+
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
       additions: [{ file: RECORDS_FILE, entry: WEBHOOK_ENTRY }],
@@ -285,12 +293,15 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    authorisingOf({
+
+    createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: {
         ...REQUEST,
         answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
@@ -300,6 +311,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
+
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
       additions: [
@@ -315,7 +327,8 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const outsideImport: Symptom = {
       ...CLAIMED_TYPE,
       name: "outside-import-past-a-boundary",
@@ -332,7 +345,9 @@ describe("the authorised location a person's arguments write", () => {
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    authorisingOf({
+
+    createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: {
         ...REQUEST,
         answers: {
@@ -346,6 +361,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
+
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
       additions: [
@@ -365,6 +381,8 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const castSite: Symptom = {
       ...CLAIMED_TYPE,
@@ -381,7 +399,8 @@ describe("the authorised location a person's arguments write", () => {
       place: ADDED_PLACE,
     });
 
-    authorisingOf({
+    createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: { ...REQUEST, targetType: "ReadonlyArray<RowShape>" },
       documents: [],
       catalogue: { ...reportCatalogue, symptoms: [castSite] },
@@ -404,6 +423,8 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
@@ -415,7 +436,8 @@ describe("the authorised location a person's arguments write", () => {
       specific: "outside-party",
     };
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: {
         ...REQUEST,
         answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
@@ -455,6 +477,8 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const loopKeyword: Symptom = {
       ...CLAIMED_TYPE,
@@ -468,7 +492,8 @@ describe("the authorised location a person's arguments write", () => {
     });
     const refusal: RecordRefusal = { kind: "no-authorised-correct-use", symptom: "loop-keyword" };
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
       documents: [],
       catalogue: { ...reportCatalogue, symptoms: [CLAIMED_TYPE, loopKeyword] },
@@ -504,8 +529,11 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
       catalogue: reportCatalogue,
@@ -523,15 +551,17 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
 
-    authorisingOf({
+    createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: {
         ...REQUEST,
         answers: { ruleSet: { name: acme.value }, name: "claimed-type" },
@@ -541,6 +571,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
+
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
       additions: [
@@ -553,19 +584,23 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
-
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const recordsReader = readerRefusing([]);
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [BOTH_DOCUMENT] },
       place: OTHER_PLACE,
     });
-    const authorised = authorisingOf({
+
+    const authorised = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: { ...REQUEST, file: OTHER_FILE },
       documents: [WEBHOOK_DOCUMENT, UNRELATED_DOCUMENT],
       catalogue: reportCatalogue,
       recordsReader,
       recordsEditor,
     });
+
     expect(authorised).toEqual({
       outcome: "ok",
       value: { judged: "accepted", edit: { write: [BOTH_DOCUMENT], remove: [] } },
@@ -581,8 +616,11 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [WEBHOOK_DOCUMENT],
       catalogue: reportCatalogue,
@@ -605,8 +643,11 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
       catalogue: reportCatalogue,
@@ -629,8 +670,11 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: { ...REQUEST, rootCause: "no" },
       documents: [],
       catalogue: reportCatalogue,
@@ -656,8 +700,11 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
       catalogue: reportCatalogue,
@@ -689,8 +736,11 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "no-such-symptom" } },
       documents: [],
       catalogue: reportCatalogue,
@@ -716,13 +766,16 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [WEBHOOK_DOCUMENT] },
       place: ADDED_PLACE,
     });
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: { ...REQUEST, answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" } },
       documents: [],
       catalogue: reportCatalogue,
@@ -750,8 +803,11 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [{ file: RECORDS_FILE, document: { records: [] } }],
       catalogue: reportCatalogue,
@@ -769,8 +825,11 @@ describe("the authorised location a person's arguments write", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const reportCatalogue = createReportCatalogue({ castExpressions: castExpressions.value });
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
 
-    const authorising = authorisingOf({
+    const authorising = createAuthorising({
+      recordsFolder: recordsFolder.value,
       request: REQUEST,
       documents: [],
       catalogue: reportCatalogue,

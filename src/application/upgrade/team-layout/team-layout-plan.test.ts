@@ -35,6 +35,8 @@ const importsRewritten = vi
 
 const LAYOUT_ADDRESSES = ["acme/ACME-1#console-calls", "acme/ACME-1#draft-calls"] as const;
 
+const SHARING_CATALOGUE_NAMES = ["direct-console", "console-calls", "draft-calls"] as const;
+
 const createConsolePieces = (edition: Edition): VersionOneTeamClause["pieces"] => [
   {
     mechanism: "eslint",
@@ -166,15 +168,13 @@ const MOVED = new Map([
 const createLayoutFixtures = (request: {
   readonly edition: Edition;
   readonly acme: RuleSetName;
-  readonly clauses: readonly ClauseAddress[];
-}) => {
-  const [consoleClause, draftClause] = request.clauses;
-  return {
-    console: createConsole({ edition: request.edition, clause: consoleClause }),
-    draft: { ...DRAFT, clause: draftClause },
-    teamLayout: { ...LAYOUT, ruleSet: { name: request.acme } },
-  };
-};
+  readonly consoleClause: ClauseAddress;
+  readonly draftClause: ClauseAddress;
+}) => ({
+  console: createConsole({ edition: request.edition, clause: request.consoleClause }),
+  draft: { ...DRAFT, clause: request.draftClause },
+  teamLayout: { ...LAYOUT, ruleSet: { name: request.acme } },
+});
 
 const createNamedLayout = (request: {
   readonly console: Omit<VersionOneTeamClause, "naming">;
@@ -191,18 +191,27 @@ const createNamedLayout = (request: {
 });
 
 const createSharingLayout = (request: {
-  readonly layout: VersionOneTeamLayout;
+  readonly console: Omit<VersionOneTeamClause, "naming">;
+  readonly draft: Omit<VersionOneTeamClause, "naming">;
+  readonly teamLayout: Omit<VersionOneTeamLayout, "clauses">;
+  readonly consoleCheck: CheckNames;
+  readonly draftCheck: CheckNames;
   readonly edition: Edition;
-}): VersionOneTeamLayout => {
-  const [console, draft] = request.layout.clauses;
-  return {
-    ...request.layout,
-    clauses: [
-      { ...draft, pieces: createDraftSharingPieces(request.edition) },
-      { ...console, pieces: createConsoleSharingPieces(request.edition) },
-    ],
-  };
-};
+}): VersionOneTeamLayout => ({
+  ...request.teamLayout,
+  clauses: [
+    {
+      ...request.draft,
+      naming: { ...DRAFT_NAMING, check: request.draftCheck },
+      pieces: createDraftSharingPieces(request.edition),
+    },
+    {
+      ...request.console,
+      naming: { ...CONSOLE_NAMING, check: request.consoleCheck },
+      pieces: createConsoleSharingPieces(request.edition),
+    },
+  ],
+});
 
 describe("teamLayoutPlanOf", () => {
   it("writes the team's definitions, a page per check, the clauses' version 1 names, and each piece's folder through the import rewriter with its examples", () => {
@@ -210,12 +219,14 @@ describe("teamLayoutPlanOf", () => {
     assert(firstEdition.outcome === "ok");
     const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
+    const [consoleClause, draftClause] = addresses.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      clauses: addresses.value,
+      consoleClause,
+      draftClause,
     });
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
@@ -287,12 +298,14 @@ describe("teamLayoutPlanOf", () => {
     assert(firstEdition.outcome === "ok");
     const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
+    const [consoleClause, draftClause] = addresses.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      clauses: addresses.value,
+      consoleClause,
+      draftClause,
     });
     const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
     const directConsole = createCatalogueName("direct-console");
@@ -370,16 +383,17 @@ describe("teamLayoutPlanOf", () => {
     assert(firstEdition.outcome === "ok");
     const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
+    const [consoleClause, draftClause] = addresses.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const { console, draft, teamLayout } = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      clauses: addresses.value,
+      consoleClause,
+      draftClause,
     });
     const docs = createRuleSetName("docs");
     assert(docs.outcome === "ok");
-    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");
     const draftCalls = createCatalogueName("draft-calls");
@@ -406,7 +420,7 @@ describe("teamLayoutPlanOf", () => {
         },
       ],
       toolChecks: [],
-      createItemFileTexts,
+      createItemFileTexts: () => ITEM_FILE_TEXTS,
       importsRewrittenOf: importsRewritten,
     });
 
@@ -437,12 +451,14 @@ describe("teamLayoutPlanOf", () => {
     assert(firstEdition.outcome === "ok");
     const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
+    const [consoleClause, draftClause] = addresses.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      clauses: addresses.value,
+      consoleClause,
+      draftClause,
     });
     const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
     const directConsole = createCatalogueName("direct-console");
@@ -482,24 +498,24 @@ describe("teamLayoutPlanOf", () => {
     assert(firstEdition.outcome === "ok");
     const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
+    const [consoleClause, draftClause] = addresses.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      clauses: addresses.value,
+      consoleClause,
+      draftClause,
     });
-    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
-    const directConsole = createCatalogueName("direct-console");
-    assert(directConsole.outcome === "ok");
-    const consoleCalls = createCatalogueName("console-calls");
-    assert(consoleCalls.outcome === "ok");
-    const draftCalls = createCatalogueName("draft-calls");
-    assert(draftCalls.outcome === "ok");
-    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
-    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
-    const layout = createNamedLayout({ ...fixtures, consoleCheck, draftCheck });
-    const sharingLayout = createSharingLayout({ layout, edition: firstEdition.value });
+    const catalogues = everyOk({ entries: SHARING_CATALOGUE_NAMES, resolve: createCatalogueName });
+    assert(catalogues.outcome === "ok");
+    const [directConsole, consoleCalls, draftCalls] = catalogues.value;
+    const sharingLayout = createSharingLayout({
+      ...fixtures,
+      consoleCheck: { symptom: directConsole, check: consoleCalls },
+      draftCheck: { symptom: directConsole, check: draftCalls },
+      edition: firstEdition.value,
+    });
     const importsRewrittenOf = vi
       .fn<ImportsRewrittenOf>()
       .mockReturnValue({ outcome: "ok", value: "rewritten\n" });
@@ -507,7 +523,7 @@ describe("teamLayoutPlanOf", () => {
     const plan = teamLayoutPlanOf({
       layouts: [sharingLayout],
       toolChecks: [],
-      createItemFileTexts,
+      createItemFileTexts: () => ITEM_FILE_TEXTS,
       importsRewrittenOf,
     });
 
@@ -548,29 +564,29 @@ describe("teamLayoutPlanOf", () => {
     assert(firstEdition.outcome === "ok");
     const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
+    const [consoleClause, draftClause] = addresses.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      clauses: addresses.value,
+      consoleClause,
+      draftClause,
     });
-    const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
-    const directConsole = createCatalogueName("direct-console");
-    assert(directConsole.outcome === "ok");
-    const consoleCalls = createCatalogueName("console-calls");
-    assert(consoleCalls.outcome === "ok");
-    const draftCalls = createCatalogueName("draft-calls");
-    assert(draftCalls.outcome === "ok");
-    const consoleCheck = { symptom: directConsole.value, check: consoleCalls.value };
-    const draftCheck = { symptom: directConsole.value, check: draftCalls.value };
-    const layout = createNamedLayout({ ...fixtures, consoleCheck, draftCheck });
-    const sharingLayout = createSharingLayout({ layout, edition: firstEdition.value });
+    const catalogues = everyOk({ entries: SHARING_CATALOGUE_NAMES, resolve: createCatalogueName });
+    assert(catalogues.outcome === "ok");
+    const [directConsole, consoleCalls, draftCalls] = catalogues.value;
+    const sharingLayout = createSharingLayout({
+      ...fixtures,
+      consoleCheck: { symptom: directConsole, check: consoleCalls },
+      draftCheck: { symptom: directConsole, check: draftCalls },
+      edition: firstEdition.value,
+    });
 
     const plan = teamLayoutPlanOf({
       layouts: [sharingLayout],
       toolChecks: [],
-      createItemFileTexts,
+      createItemFileTexts: () => ITEM_FILE_TEXTS,
       importsRewrittenOf: vi
         .fn<ImportsRewrittenOf>()
         .mockReturnValue({ outcome: "failed", error: { reason: "target-not-moved", line: 2 } }),
@@ -595,12 +611,14 @@ describe("teamLayoutPlanOf", () => {
     assert(firstEdition.outcome === "ok");
     const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
+    const [consoleClause, draftClause] = addresses.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      clauses: addresses.value,
+      consoleClause,
+      draftClause,
     });
     const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
     const directConsole = createCatalogueName("direct-console");
@@ -641,12 +659,14 @@ describe("teamLayoutPlanOf", () => {
     assert(firstEdition.outcome === "ok");
     const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
+    const [consoleClause, draftClause] = addresses.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const fixtures = createLayoutFixtures({
       edition: firstEdition.value,
       acme: acme.value,
-      clauses: addresses.value,
+      consoleClause,
+      draftClause,
     });
     const directConsole = createCatalogueName("direct-console");
     assert(directConsole.outcome === "ok");

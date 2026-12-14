@@ -2631,7 +2631,7 @@ const REASONED_CLAUSE_WIDE = {
   reason: "the whole clause is held",
 } as const;
 
-const parsedWithOptionalWhyChains = (request: {
+const parseWithOptionalWhyChains = (request: {
   readonly entries: readonly PlacedEntry[];
   readonly selection: Selection;
   readonly baseline: ExceptionBaseline;
@@ -2647,7 +2647,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
-    const reading = parsedWithOptionalWhyChains({
+    const reading = parseWithOptionalWhyChains({
       selection: createSelection({ classSyntax, noTmpFiles }),
       entries: [
         { place: at0, entry: REASONED_LOCATION },
@@ -2674,7 +2674,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
-    const reading = parsedWithOptionalWhyChains({
+    const reading = parseWithOptionalWhyChains({
       selection: createSelection({ classSyntax, noTmpFiles }),
       entries: [
         { place: at0, entry: REASONED_LOCATION },
@@ -2695,7 +2695,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
-    const reading = parsedWithOptionalWhyChains({
+    const reading = parseWithOptionalWhyChains({
       selection: createSelection({ classSyntax, noTmpFiles }),
       entries: [
         { place: at0, entry: { ...REASONED_LOCATION, reason: "" } },
@@ -2733,7 +2733,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
       const at0 = createPlace({ file: recordsFile.value, index: 0 });
       const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
-      const reading = parsedWithOptionalWhyChains({
+      const reading = parseWithOptionalWhyChains({
         selection: createSelection({ classSyntax, noTmpFiles }),
         entries: [
           { place: at0, entry: { ...entry, whyChain: SHORT_CHAIN } },
@@ -2791,7 +2791,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
-    const reading = parsedWithOptionalWhyChains({
+    const reading = parseWithOptionalWhyChains({
       selection: createSelection({ classSyntax, noTmpFiles }),
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
       baseline: NOTHING_AT_BASE,
@@ -2816,7 +2816,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
-    const reading = parsedWithOptionalWhyChains({
+    const reading = parseWithOptionalWhyChains({
       selection: createSelection({ classSyntax, noTmpFiles }),
       entries: [
         {
@@ -2849,7 +2849,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
-    const reading = parsedWithOptionalWhyChains({
+    const reading = parseWithOptionalWhyChains({
       selection: createSelection({ classSyntax, noTmpFiles }),
       entries: [{ place: at0, entry: { ...REASONED_CLAUSE_WIDE, whyChain: "because" } }],
       baseline: UNMEASURED_EXCEPTION_BASELINE,

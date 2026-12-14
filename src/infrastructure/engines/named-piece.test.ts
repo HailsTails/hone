@@ -210,7 +210,7 @@ describe("readNamedPiece", () => {
       latest: "3",
     },
   ])(
-    "takes shared fields from the implementation and keeps the check's own settings and editions $latest",
+    "takes shared fields and scope from the implementation and keeps the check's own settings and editions $latest",
     ({ declaration, declared, latest }) => {
       const ambientRandomness = createCatalogueName("ambient-randomness");
       assert(ambientRandomness.outcome === "ok");
@@ -235,7 +235,7 @@ describe("readNamedPiece", () => {
         .mockReturnValueOnce({
           outcome: "ok",
           value:
-            '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"settings":{"module":"random-call.ts"},"editions":["1","2"]}',
+            '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"scope":"tests","settings":{"module":"random-call.ts"},"editions":["1","2"]}',
         });
       const piece = readNamedPiece({
         ...SUBJECT,
@@ -250,6 +250,7 @@ describe("readNamedPiece", () => {
         value: {
           pieceRoot: implementationRoot,
           anchor: { kind: "keyword", keyword: "new" },
+          scope: "tests",
           settings: { module: "random-call.ts", operation: "ambient" },
           editions: { declared, default: "1", latest },
           declarations: { limit: { default: 3 } },
@@ -357,6 +358,40 @@ describe("readNamedPiece", () => {
     });
   });
 
+  it.each([
+    {
+      name: "a scope Hone does not declare",
+      declaration: '{"version":2,"anchor":{"kind":"file"},"scope":"fixtures","settings":{}}',
+    },
+    {
+      name: "a pointing declaration's own scope",
+      declaration:
+        '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"},"scope":"tests"}',
+    },
+  ])("refuses $name", ({ declaration }) => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
+    const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: declaration });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toMatchObject({
+      outcome: "failed",
+      error: { kind: "file-malformed", path: PIECE_PATH },
+    });
+  });
+
   it("names the check and path when the declaration is malformed", () => {
     const ambientRandomness = createCatalogueName("ambient-randomness");
     assert(ambientRandomness.outcome === "ok");
@@ -386,7 +421,7 @@ describe("readNamedPiece", () => {
 });
 
 describe("mapNamedPieceToCheckPiece", () => {
-  it("hands settings load the conventions the check reads", () => {
+  it("hands settings load the conventions the check reads and its scope", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const ambientRandomness = createCatalogueName("ambient-randomness");
@@ -408,6 +443,7 @@ describe("mapNamedPieceToCheckPiece", () => {
       editions,
       forms: {},
       conventions: ["layers"],
+      scope: "production",
       declarationPath: PIECE_PATH,
       implementation: names,
       exampleOwner: names,
@@ -425,6 +461,7 @@ describe("mapNamedPieceToCheckPiece", () => {
       editions,
       forms: {},
       conventions: ["layers"],
+      scope: "production",
     });
   });
 });

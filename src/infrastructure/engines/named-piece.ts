@@ -10,7 +10,10 @@ import {
 } from "../../domain/language-layer/check-address-text.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { Result } from "../../domain/result.ts";
-import type { AuthoredPieceDeclaration } from "../../domain/rule-set/authored-rule-set-types.ts";
+import type {
+  AuthoredPieceDeclaration,
+  CheckScope,
+} from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { PieceSettings } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
@@ -30,6 +33,8 @@ const catalogueNameSchema = z.string().refine(isCatalogueName);
 
 export const namedPieceModuleScopeSchema = z.enum(["piece", "shared", "runner"]).default("piece");
 
+export const checkScopeSchema = z.enum(["tests", "unit-tests", "production"]);
+
 export const namedPieceImplementationSchema = z.strictObject({
   symptom: catalogueNameSchema,
   check: catalogueNameSchema,
@@ -39,6 +44,7 @@ export type NamedPiece = PieceClause & {
   readonly settings: PieceSettings;
   readonly forms: Readonly<Record<string, CheckNames>>;
   readonly conventions: readonly ConventionKey[];
+  readonly scope?: CheckScope | undefined;
   readonly declarationPath: string;
   readonly implementation: CheckNames;
   readonly exampleOwner: CheckNames;
@@ -56,6 +62,7 @@ const implementationSchema = z.strictObject({
   anchor: anchorKindSchema,
   moduleScope: namedPieceModuleScopeSchema,
   conventions: z.array(z.enum(CONVENTION_KEYS)).default([]),
+  scope: checkScopeSchema.optional(),
   settings: z.record(z.string(), z.json()),
   forms: z.record(z.string(), namedPieceImplementationSchema).default({}),
   editions: legacyPieceEntry.editions,
@@ -255,6 +262,7 @@ export const readNamedPiece = (
       editions: piece.editions ?? owner.editions,
       forms: owner.forms,
       conventions: owner.conventions,
+      scope: owner.scope,
       declarationPath,
       implementation,
       exampleOwner,
@@ -272,6 +280,7 @@ export const mapNamedPieceToCheckPiece = (piece: NamedPiece): CheckPiece => ({
   declarations: piece.declarations,
   editions: piece.editions,
   conventions: piece.conventions,
+  scope: piece.scope,
   forms: Object.fromEntries(
     Object.entries(piece.forms).map(([form, name]) => [form, checkAddressOfNames(name)]),
   ),

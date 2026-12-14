@@ -271,6 +271,24 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     });
   });
 
+  it("pins Oxlint and the typescript-eslint floor for an Oxlint floor consumer", () => {
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest: packageFiles["../../package.json"],
+      toolchain: "oxlint-floor",
+    });
+
+    expect(toolchainPins).toEqual({
+      outcome: "ok",
+      value: {
+        typescript: "4.8.4",
+        eslint: "9.39.5",
+        oxlint: "1.95.0",
+        "@typescript-eslint/parser": "8.58.0",
+        "@typescript-eslint/eslint-plugin": "8.58.0",
+      },
+    });
+  });
+
   it("pins every peer and the jiti config loader at the development versions for a TypeScript config consumer", () => {
     const pins = toolchainPinsOf({
       developmentManifest: packageFiles["../../package.json"],
@@ -1158,6 +1176,51 @@ const EXPECTED_PROOF_CASES: readonly ProofCase[] = [
     typeStripping: "disabled",
     setup: WORKSPACE_PACKAGE_CONFIG_SETUP,
     actions: WORKSPACE_ACTIONS,
+  },
+  {
+    consumer: "oxlint-floor",
+    fixture: "eslint",
+    toolchain: "oxlint-floor",
+    typeStripping: "disabled",
+    setup: {
+      replace: ["disciplines.json", "disciplines.eslint.mjs", "eslint.config.mjs", "src/kept.ts"],
+      files: [
+        {
+          name: "hone.config.json",
+          text: '{"version":2,"ruleSets":{},"forfeiture":"elsewhere","reportOutput":"counts","checks":{"authored-class-or-this#static-members-only":"oxlint","name-off-its-casing#naming-convention":"oxlint"}}\n',
+        },
+        { name: ".oxlintrc.json", text: '{"extends":["./hone.oxlint.json"]}\n' },
+        {
+          name: "src/kept.ts",
+          text: 'export class Paths { static root = "/"; }\nexport function load_profile(): void {}\n',
+        },
+      ],
+    },
+    actions: [
+      {
+        kind: "project",
+        expectation: {
+          exitCode: 0,
+          output: [{ kind: "exact", text: "hone.oxlint.json written" }],
+        },
+      },
+      { kind: "commit", message: "project" },
+      {
+        kind: "check",
+        expectation: {
+          exitCode: 1,
+          output: [
+            { kind: "exact", text: "findings (2)" },
+            { kind: "exact", text: "available (2) informational" },
+            { kind: "exact", text: "assessment (1) informational" },
+            { kind: "exact", text: "symptoms (2) guidance" },
+            { kind: "exact", text: "findings for authored-class-or-this#static-members-only: 1" },
+            { kind: "exact", text: "findings for name-off-its-casing#naming-convention: 1" },
+            { kind: "exact", text: "verdict: fail (partial assessment)" },
+          ],
+        },
+      },
+    ],
   },
 ];
 
