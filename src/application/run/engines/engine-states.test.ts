@@ -6,7 +6,7 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import type { NamedEngineProjection, NamedEngineRun } from "../../ports/engine/engine-run.ts";
+import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import {
   engineMeasurementOf,
   engineProblemsOf,

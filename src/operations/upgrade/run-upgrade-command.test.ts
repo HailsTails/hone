@@ -30,7 +30,6 @@ import type { NamedSettingsReading } from "../../application/run/settings/read-s
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import type {
   Check,
-  RecordKind,
   Symptom,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
