@@ -1,19 +1,14 @@
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import type { ScopeOverriding } from "./projection/observe.ts";
 
-export type OxlintOverriding = {
-  readonly config: RepoPath;
-  readonly files: readonly string[];
-  readonly rules: readonly string[];
-};
-
-const mapOverridingToText = (overriding: OxlintOverriding | undefined): string =>
+const mapOverridingToText = (overriding: ScopeOverriding | undefined): string =>
   overriding === undefined
     ? ""
-    : `${overriding.config} sets ${overriding.rules.join(", ")} for ${overriding.files.join(", ")} after the projection; `;
+    : `an override ${overriding.config} loads sets ${overriding.override.rules.join(", ")} for ${overriding.override.files.join(", ")} after the projection; `;
 
 export const createIncludeProjectionInstructions = (request: {
   readonly file: RepoPath;
-  readonly overriding: OxlintOverriding | undefined;
+  readonly overriding: ScopeOverriding | undefined;
 }): string => {
   const separator = request.file.lastIndexOf("/");
   const location =

@@ -95,14 +95,13 @@ export const readEffectiveChecks = (request: {
   }),
 });
 
+export type OxlintOverride = {
+  readonly files: readonly string[];
+  readonly rules: readonly string[];
+};
+
 type ProjectionState =
-  | {
-      readonly state: "not-included";
-      readonly overriding?: {
-        readonly files: readonly string[];
-        readonly rules: readonly string[];
-      };
-    }
+  | { readonly state: "not-included"; readonly overriding: OxlintOverride | undefined }
   | { readonly state: "with-off-switches" }
   | { readonly state: "included" };
 
@@ -114,19 +113,18 @@ type SelectedOverride = {
 const findOverridingAfterProjection = (request: {
   readonly configured: readonly SelectedOverride[];
   readonly required: readonly SelectedOverride[];
-}): ProjectionState => {
+}): OxlintOverride | undefined => {
   const required = request.required.map((override) => JSON.stringify(override));
   const configured = request.configured.map((override) => JSON.stringify(override));
   const start = configured.lastIndexOf(required[0] ?? "");
-  const overriding = request.configured
+  if (start === -1) return undefined;
+  const offset = configured
     .slice(start)
-    .find((override, offset) => JSON.stringify(override) !== required[offset]);
-  return start === -1 || overriding === undefined
-    ? { state: "not-included" }
-    : {
-        state: "not-included",
-        overriding: { files: overriding.files, rules: Object.keys(overriding.rules) },
-      };
+    .findIndex((override, index) => override !== required[index]);
+  const overriding = offset === -1 ? undefined : request.configured[start + offset];
+  return overriding === undefined
+    ? undefined
+    : { files: overriding.files, rules: Object.keys(overriding.rules) };
 };
 
 const readProjectionState = (request: {
@@ -143,15 +141,18 @@ const readProjectionState = (request: {
   const required = readEffectiveChecks({ config: projected, ids, namespaces: request.namespaces });
   const configured = readEffectiveChecks({ config: active, ids, namespaces: request.namespaces });
   if (JSON.stringify(configured.plugins) !== JSON.stringify(required.plugins))
-    return { state: "not-included" };
+    return { state: "not-included", overriding: undefined };
   const preservesOverrides =
     JSON.stringify(configured.overrides.slice(-required.overrides.length)) ===
     JSON.stringify(required.overrides);
   if (!preservesOverrides)
-    return findOverridingAfterProjection({
-      configured: configured.overrides,
-      required: required.overrides,
-    });
+    return {
+      state: "not-included",
+      overriding: findOverridingAfterProjection({
+        configured: configured.overrides,
+        required: required.overrides,
+      }),
+    };
   return { state: required.overrides.length > 1 ? "with-off-switches" : "included" };
 };
 

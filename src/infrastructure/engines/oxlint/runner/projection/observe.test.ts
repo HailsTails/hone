@@ -131,8 +131,7 @@ describe("observeProjection", () => {
         nativeExceptions: [],
         overriding: {
           config: "packages/app/.oxlintrc.json",
-          files: ["src/wide.ts"],
-          rules: ["max-params"],
+          override: { files: ["src/wide.ts"], rules: ["max-params"] },
         },
       },
     });
