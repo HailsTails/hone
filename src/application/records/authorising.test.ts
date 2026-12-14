@@ -530,6 +530,7 @@ describe("the authorised location a person's arguments write", () => {
     });
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
+
     authorisingOf({
       request: {
         ...REQUEST,

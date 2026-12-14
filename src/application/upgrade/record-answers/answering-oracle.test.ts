@@ -189,7 +189,7 @@ const createSettingsFixtures = (request: {
   return { ...settings, carveOut, loopFinding, suppressingRun };
 };
 
-const oracleOver = (request: {
+const createOracleWithPass = (request: {
   readonly pass: Result<EngineFindings, EnginePassFailure>;
   readonly catalogues: readonly RuleSetCatalogue[];
 }) => {
@@ -209,7 +209,7 @@ describe("createAnsweringOracle", () => {
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
 
-    const { oracle } = oracleOver({
+    const { oracle } = createOracleWithPass({
       catalogues: fixtures.catalogues,
       pass: { outcome: "ok", value: { findings: [fixtures.loopFinding], runs: [QUIET_RUN] } },
     });
@@ -234,7 +234,7 @@ describe("createAnsweringOracle", () => {
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
 
-    const { oracle } = oracleOver({
+    const { oracle } = createOracleWithPass({
       catalogues: fixtures.catalogues,
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
@@ -253,7 +253,7 @@ describe("createAnsweringOracle", () => {
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
 
-    const { oracle } = oracleOver({
+    const { oracle } = createOracleWithPass({
       catalogues: fixtures.catalogues,
       pass: { outcome: "ok", value: { findings: [], runs: [fixtures.suppressingRun] } },
     });
@@ -285,7 +285,7 @@ describe("createAnsweringOracle", () => {
       file: repoPathOf("src/b.ts"),
       reason: "kept",
     };
-    const { oracle, enginePass } = oracleOver({
+    const { oracle, enginePass } = createOracleWithPass({
       catalogues: fixtures.catalogues,
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
@@ -303,7 +303,7 @@ describe("createAnsweringOracle", () => {
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
 
-    const { oracle } = oracleOver({
+    const { oracle } = createOracleWithPass({
       catalogues: fixtures.catalogues,
       pass: {
         outcome: "failed",

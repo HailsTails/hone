@@ -1,12 +1,13 @@
 import type { ProjectionKind } from "../../../../../application/ports/settings/settings-file-format.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { isRepoPath, NOT_A_REPO_PATH } from "../../../../../domain/repository/repo-path.ts";
+import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { createRepoPathsRefusalDetail } from "../../../../../domain/repository/repo-paths-refusal.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
-import { isEveryValue, listFailingValues } from "../../../../../domain/settings/every-value.ts";
+import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
 import {
   PROJECTION_FILE_NAME,
   VERSION_ONE_PROJECTION_FILE_NAME,
@@ -62,7 +63,7 @@ const TS_CHECKS_IMPORT = "hone.eslint.checks.js";
 export const createEslintProjectionFiles = (): Result<EslintProjectionFiles, RunnerFailure> => {
   if (!isEveryValue(PROJECTION_FILES, isRepoPath)) {
     return createToolFailure({
-      detail: `${listFailingValues({ texts: PROJECTION_FILES, check: isRepoPath }).join(", ")}: ${NOT_A_REPO_PATH}`,
+      detail: createRepoPathsRefusalDetail({ texts: PROJECTION_FILES }),
     });
   }
   return {
