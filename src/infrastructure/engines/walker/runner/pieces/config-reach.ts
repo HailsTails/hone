@@ -42,6 +42,20 @@ const addUnresolvedReference = (request: {
   ]),
 });
 
+type ReferenceTarget =
+  | { readonly kind: "checked"; readonly file: RepoPath }
+  | { readonly kind: "unchecked" }
+  | { readonly kind: "ambiguous"; readonly files: readonly RepoPath[] };
+
+const findReferenceTarget = (request: Graph & { readonly file: RepoPath }): ReferenceTarget => {
+  if (request.checked.has(request.file)) return { kind: "checked", file: request.file };
+  const folded = request.file.toLowerCase();
+  const files = [...request.checked].filter((file) => file.toLowerCase() === folded);
+  const [only, ...others] = files;
+  if (only === undefined) return { kind: "unchecked" };
+  return others.length === 0 ? { kind: "checked", file: only } : { kind: "ambiguous", files };
+};
+
 const followReference = (request: Step & { readonly reference: ConfigReference }): Walk => {
   const { walk, config, chain, reference } = request;
   if (reference.kind === "missing")
@@ -50,8 +64,16 @@ const followReference = (request: Step & { readonly reference: ConfigReference }
       config,
       detail: `reference ${reference.path} is missing`,
     });
-  if (reference.kind === "outside" || !request.checked.has(reference.file)) return walk;
-  const target = reference.file;
+  if (reference.kind === "outside") return walk;
+  const found = findReferenceTarget({ ...request, file: reference.file });
+  if (found.kind === "unchecked") return walk;
+  if (found.kind === "ambiguous")
+    return addUnresolvedReference({
+      walk,
+      config,
+      detail: `reference ${reference.file} matches ${found.files.join(", ")} by case`,
+    });
+  const target = found.file;
   if (chain.includes(target))
     return addUnresolvedReference({
       walk,

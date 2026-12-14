@@ -1,8 +1,10 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
+import type { EntryKindPort } from "../../../../../application/ports/file-system/entry-kind-port.ts";
+import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
+import { portsDisk, textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
@@ -553,33 +555,85 @@ describe("typeScriptCompilerOptionsOf telling whether TypeScript would compile a
   );
 });
 
+const REFERENCING_TEXT =
+  '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./packages/a" }] }';
+
 describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json references", () => {
-  it("names each reference as TypeScript resolves it, a folder reaching its tsconfig.json", async () => {
-    const tsconfigPath = createRepoPath("tsconfig.json");
-    assert(tsconfigPath.outcome === "ok");
-    const loaded = await loadParsePort({ peers: CURRENT_PEERS });
-    assert(loaded.outcome === "ok");
-    const { syntaxApi } = loaded.value;
-    const resolution = typeScriptCompilerOptionsOf({
-      syntaxApi,
-      disk: textsDisk({
-        root: "/repository",
+  it.each([
+    { line: "6", peers: CURRENT_PEERS },
+    { line: "4.8.4", peers: FLOOR_PEERS },
+  ])(
+    "names each reference as TypeScript $line resolves it, a folder reaching its tsconfig.json",
+    async ({ peers }) => {
+      const tsconfigPath = createRepoPath("tsconfig.json");
+      assert(tsconfigPath.outcome === "ok");
+      const loaded = await loadParsePort({ peers });
+      assert(loaded.outcome === "ok");
+      const { syntaxApi } = loaded.value;
+      const resolution = typeScriptCompilerOptionsOf({
+        syntaxApi,
+        disk: textsDisk({
+          root: "/repository",
+          texts: {
+            "tsconfig.json": REFERENCING_TEXT,
+            "tsconfig.app.json": "{}",
+            "packages/a/tsconfig.json": "{}",
+          },
+        }),
+      });
+
+      const references = resolution.readReferences({ file: tsconfigPath.value });
+
+      expect(references).toEqual([
+        { kind: "repository", file: "tsconfig.app.json" },
+        { kind: "repository", file: "packages/a/tsconfig.json" },
+      ]);
+    },
+  );
+
+  it.each([
+    { line: "6", peers: CURRENT_PEERS },
+    { line: "4.8.4", peers: FLOOR_PEERS },
+  ])(
+    "names each reference as a repository file under a backslash root with TypeScript $line",
+    async ({ peers }) => {
+      const tsconfigPath = createRepoPath("tsconfig.json");
+      assert(tsconfigPath.outcome === "ok");
+      const loaded = await loadParsePort({ peers });
+      assert(loaded.outcome === "ok");
+      const { syntaxApi } = loaded.value;
+      const backing = textsDisk({
+        root: "H:/repository",
         texts: {
-          "tsconfig.json":
-            '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./packages/a" }] }',
+          "tsconfig.json": REFERENCING_TEXT,
           "tsconfig.app.json": "{}",
           "packages/a/tsconfig.json": "{}",
         },
-      }),
-    });
+      });
+      const entryKind: EntryKindPort = { kindOf: backing.readKind };
+      const fileText: FileTextPort = {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValue({ outcome: "ok", value: REFERENCING_TEXT }),
+        exists: vi.fn(),
+        write: vi.fn(),
+      };
+      const resolution = typeScriptCompilerOptionsOf({
+        syntaxApi,
+        disk: portsDisk({ root: "H:\\repository", entryKind, fileText }),
+      });
 
-    const references = resolution.readReferences({ file: tsconfigPath.value });
+      const references = resolution.readReferences({ file: tsconfigPath.value });
 
-    expect(references).toEqual([
-      { kind: "repository", file: "tsconfig.app.json" },
-      { kind: "repository", file: "packages/a/tsconfig.json" },
-    ]);
-  });
+      expect(references).toEqual([
+        { kind: "repository", file: "tsconfig.app.json" },
+        { kind: "repository", file: "packages/a/tsconfig.json" },
+      ]);
+      expect(fileText.read).toHaveBeenCalledExactlyOnceWith({
+        path: "H:/repository/tsconfig.json",
+      });
+    },
+  );
 
   it("tells a reference to a config that does not exist", async () => {
     const tsconfigPath = createRepoPath("tsconfig.json");
