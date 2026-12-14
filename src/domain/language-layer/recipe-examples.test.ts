@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { ruleSetNameOf } from "../rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import { findExampleFaults } from "./recipe-examples.ts";
 import { createRuleContent } from "./rule-content.ts";
 import type {
@@ -159,6 +159,9 @@ describe("findExampleFaults", () => {
   });
 
   it("faults an example when only another rule set owns the check name", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+
     const found = findExampleFaults({
       recipe: STUB,
       examples: [RECORDED_LET],
@@ -172,7 +175,7 @@ describe("findExampleFaults", () => {
               checks: [
                 {
                   ...TEST_BODY,
-                  symptom: { ...TEST_BODY.symptom, ruleSet: { name: ruleSetNameOf("acme") } },
+                  symptom: { ...TEST_BODY.symptom, ruleSet: { name: acme.value } },
                 },
               ],
               recipes: [],

@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
@@ -247,10 +247,12 @@ describe("shownFailureOf", () => {
   it("leaves a runner failure's repository path as it is", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const unreadable = createRepoPath("src/a.ts");
+    assert(unreadable.outcome === "ok");
     const failure = {
       kind: "runner-failed",
       mechanism: "walker",
-      failure: { kind: "file-unreadable", file: repoPathOf("src/a.ts"), detail: "EACCES" },
+      failure: { kind: "file-unreadable", file: unreadable.value, detail: "EACCES" },
     } as const;
 
     const shownFailure = shownFailureOf({

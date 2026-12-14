@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { resolveCheckOptions } from "./check-options.ts";
 import { TOOL_RULE_SET } from "./clause-address.ts";
 import { createEdition } from "./create-edition.ts";
-import { ruleSetNameOf } from "./rule-set-name-of.ts";
+import { createRuleSetName } from "./create-rule-set-name.ts";
 
 describe("resolveCheckOptions", () => {
   it("selects skipped-test coverage by edition", () => {
@@ -34,7 +34,9 @@ describe("resolveCheckOptions", () => {
   });
 
   it("leaves a team rule set's own parameter-count check to that rule set", () => {
-    const ruleSet = { name: ruleSetNameOf("team") };
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const ruleSet = { name: team.value };
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
 

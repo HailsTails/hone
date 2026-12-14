@@ -13,9 +13,9 @@ import type { ToolPorts } from "../../src/composition/tool-ports.ts";
 import type { Subcommand } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import { shownPathOfRepository } from "../../src/infrastructure/command-line/installation/shown-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { createDefaultExceptionRepository } from "../../src/infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
-import { eslintRunnerModuleOver } from "../../src/infrastructure/engines/eslint/runner/eslint-runner-module.ts";
+import { createEslintRunnerModule } from "../../src/infrastructure/engines/eslint/runner/eslint-runner-module.ts";
+import { createEslintProjectionFiles } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import {
   defaultEslintToolchainPeers,
@@ -201,7 +201,7 @@ const runRepoSubcommand = async (request: {
     fileText,
     modules: createDefaultModuleLoaderPort({}),
     git: createDefaultGitPort(),
-    exceptionRepositoryOf: createDefaultExceptionRepository(),
+    exceptionRepositoryOf: request.ports.exceptionRepositoryOf,
     exceptionEntryParser,
     selectionRepositoryOf: request.ports.selectionRepositoryOf,
     shownPathOfRepository,
@@ -236,7 +236,7 @@ const ESLINT_LINES = [
     line: "eslint-10",
     sliced: ESLINT_10_SLICED,
     declared: ESLINT_10_DECLARED,
-    runnerModule: eslintRunnerModuleOver({
+    runnerModule: createEslintRunnerModule({
       toolchain: loadEslintToolchain({ peers: DEVELOPMENT_PEERS }),
       reusedRuleSources: createReusedRuleSourcesPort(DEVELOPMENT_PEERS),
       platform: {
@@ -246,13 +246,14 @@ const ESLINT_LINES = [
         path,
         moduleExtension: ".ts",
       },
+      projectionFiles: createEslintProjectionFiles(),
     }),
   },
   {
     line: "eslint-9",
     sliced: ESLINT_9_SLICED,
     declared: ESLINT_9_DECLARED,
-    runnerModule: eslintRunnerModuleOver({
+    runnerModule: createEslintRunnerModule({
       toolchain: loadEslintToolchain({
         peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
       }),
@@ -267,6 +268,7 @@ const ESLINT_LINES = [
         path,
         moduleExtension: ".ts",
       },
+      projectionFiles: createEslintProjectionFiles(),
     }),
   },
 ];

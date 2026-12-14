@@ -1,15 +1,13 @@
 import { checkAddressOf } from "../../language-layer/check-address.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import type { TouchedSet } from "../../repository/touched-set.ts";
 import { ownedNameText } from "../../rule-set/rule-set-identity.ts";
-import { type CheckTotal, mapTotalToStanding } from "../answering/check-totals.ts";
+import type {
+  Debt,
+  PlacedRecord,
+  RefusedRecord,
+  WrittenCount,
+} from "../hone-records/hone-record.ts";
 import {
-  type DebtForfeiture,
-  mapTouchedSetToDebtForfeiture,
-} from "../answering/debt-forfeiture.ts";
-import type { Debt, PlacedRecord, WrittenCount } from "../hone-records/hone-record.ts";
-import {
-  type DebtOrigin,
   type DebtSite,
   inSiteOrder,
   type OwnedSitePlace,
@@ -23,7 +21,6 @@ export type DebtEffect =
   | (WrittenCount & { readonly effect: "recorded" })
   | { readonly effect: "already-recorded"; readonly heldIn: RepoPath }
   | { readonly effect: "left"; readonly under: RepoPath }
-  | { readonly effect: "touched"; readonly of: DebtOrigin }
   | ({ readonly effect: "nested-configuration" } & UnprojectedDebtSite)
   | { readonly effect: "unrecordable"; readonly because: UnrecordableBecause };
 
@@ -37,10 +34,8 @@ export type DebtEffectsRequest = {
   readonly sites: readonly DebtSite[];
   readonly unrecordable: readonly UnrecordableSite[];
   readonly records: readonly PlacedRecord[];
+  readonly refused: readonly RefusedRecord[];
   readonly leave: readonly RepoPath[];
-  readonly touched: TouchedSet;
-  readonly changed: ReadonlySet<RepoPath>;
-  readonly totals: readonly CheckTotal[];
 };
 
 type HeldDebt = { readonly place: PlacedRecord["place"]; readonly debt: Debt };
@@ -56,8 +51,15 @@ export const debtAddressOf = (request: { readonly debt: Debt }): string =>
         : request.debt.symptom.name,
   });
 
-const heldDebtsIn = (request: { readonly records: readonly PlacedRecord[] }): readonly HeldDebt[] =>
-  request.records.flatMap((placed) =>
+const mapRecordsToHeldDebts = (
+  request: Pick<DebtEffectsRequest, "records" | "refused">,
+): readonly HeldDebt[] =>
+  [
+    ...request.records,
+    ...request.refused.flatMap(({ place, written }) =>
+      written === undefined ? [] : [{ place, record: written }],
+    ),
+  ].flatMap((placed) =>
     placed.record.kind === "debt" ? [{ place: placed.place, debt: placed.record }] : [],
   );
 
@@ -84,25 +86,10 @@ const leavingPath = (request: {
 }): RepoPath | undefined =>
   request.leave.find((path) => request.file === path || request.file.startsWith(`${path}/`));
 
-const mapSiteToForfeiture = (request: {
-  readonly site: DebtSite;
-  readonly rest: Pick<DebtEffectsRequest, "touched" | "changed" | "totals">;
-}): DebtForfeiture => {
-  const { site, rest } = request;
-  if (rest.touched.measured !== "pinned-ancestor") {
-    return mapTouchedSetToDebtForfeiture({ touched: rest.touched, file: site.file });
-  }
-  if (!rest.changed.has(site.file)) return "keeps";
-  const total = rest.totals.find(({ check }) => check === site.address);
-  return total !== undefined && mapTotalToStanding(total).standing === "within"
-    ? "keeps"
-    : "forfeits";
-};
-
 const createEffect = (request: {
   readonly site: DebtSite;
   readonly held: HeldByFile;
-  readonly rest: Omit<DebtEffectsRequest, "sites" | "unrecordable" | "records">;
+  readonly rest: Omit<DebtEffectsRequest, "sites" | "unrecordable" | "records" | "refused">;
 }): DecidedDebtEffect => {
   const { site, held, rest } = request;
   const heldHere = held.get(site.file)?.get(siteAddressText({ site }));
@@ -116,18 +103,14 @@ const createEffect = (request: {
   if (site.unprojected !== undefined) {
     return { effect: "nested-configuration", ...site.unprojected };
   }
-  if (mapSiteToForfeiture({ site, rest }) === "forfeits") {
-    return { effect: "touched", of: site.origin };
-  }
   return {
     effect: "recorded",
     findings: site.findings,
-    ...(site.held === undefined ? {} : { held: site.held }),
   };
 };
 
 export const debtOutcomesOf = (request: DebtEffectsRequest): readonly DebtOutcome[] => {
-  const held = heldByFileOf({ held: heldDebtsIn(request) });
+  const held = heldByFileOf({ held: mapRecordsToHeldDebts(request) });
   const decided = request.sites.map((site): DebtOutcome => ({
     ruleSet: site.ruleSet,
     address: site.address,

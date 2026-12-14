@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Check, Engine } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../../../domain/records/answering/answered-files.ts";
@@ -8,10 +8,10 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
-import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { ProjectedFile } from "../../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";
@@ -166,6 +166,8 @@ const createEngineStub = () => {
 
 const DETECTED: NamedSettingsReading["eslintConfigLookup"] = { lookup: "detected" };
 
+const READ_CHANGED_FILES = () => CHANGED_FILES_WITHOUT_BASE;
+
 const createEnginesRequest = (request: {
   readonly installRoot: AbsolutePath;
   readonly repoRoot: AbsolutePath;
@@ -183,6 +185,7 @@ const createEnginesRequest = (request: {
   path: UNUSED_PATH,
   engine: request.engine,
   modules: MODULES,
+  readChangedFiles: READ_CHANGED_FILES,
 });
 
 const ESLINT_RUN_REQUEST = {
@@ -196,6 +199,7 @@ const ESLINT_RUN_REQUEST = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  readChangedFiles: READ_CHANGED_FILES,
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
 
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {

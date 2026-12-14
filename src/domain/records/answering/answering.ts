@@ -26,6 +26,12 @@ import {
 } from "../measurement/records-unmeasured.ts";
 import { type CheckTotal, createCheckTotals } from "./check-totals.ts";
 import {
+  type CountedChecks,
+  filterCountedTotals,
+  mapDebtToHolding,
+  filterCountedIssues,
+} from "./counted-checks.ts";
+import {
   compareDebt,
   type DebtComparison,
   type DebtComparisonEvidence,
@@ -122,7 +128,6 @@ type FindingAnswers = {
   readonly unrecorded: readonly AttributedCheckException[];
   readonly debtCounts: readonly DebtCount[];
   readonly debtFindingCounts: FindingCounts;
-  readonly heldExceptionCounts: FindingCounts;
 };
 
 type TouchedFileAnswering = FindingAnswers & {
@@ -455,17 +460,14 @@ const mapHeldToDebtExceptions = (request: {
 }): readonly HeldException["exception"][] =>
   mapAnsweredToObservedDebt({ answered: request.held }).map(({ exception }) => exception);
 
-export const filterInlineDisables = (
-  exceptions: readonly AttributedCheckException[],
-): readonly HeldException["exception"][] =>
-  exceptions.flatMap((exception) => (exception.kind === "inline-disable" ? [exception] : []));
-
 const mapAnsweringToDebtExceptions = (request: {
   readonly held: readonly HeldException[];
   readonly unrecorded: readonly AttributedCheckException[];
 }): readonly HeldException["exception"][] => [
   ...mapHeldToDebtExceptions(request),
-  ...filterInlineDisables(request.unrecorded),
+  ...request.unrecorded.flatMap((exception) =>
+    exception.kind === "inline-disable" ? [exception] : [],
+  ),
 ];
 
 export const filterFindingsForDebtComparison = (
@@ -563,13 +565,7 @@ const createRecordStanding = (
   },
 ): Pick<
   FindingAnswers,
-  | "paid"
-  | "stale"
-  | "lacking"
-  | "unjudged"
-  | "debtCounts"
-  | "debtFindingCounts"
-  | "heldExceptionCounts"
+  "paid" | "stale" | "lacking" | "unjudged" | "debtCounts" | "debtFindingCounts"
 > => {
   const { content, inForce } = request;
   const { credited } = request.credit;
@@ -586,13 +582,11 @@ const createRecordStanding = (
   const debtFindingCounts = createFindingCounts({
     findings: [...mapAnsweringToDebtFindings(request), ...mapAnsweringToDebtExceptions(request)],
   });
-  const heldExceptionCounts = createFindingCounts({ findings: mapHeldToDebtExceptions(request) });
   const debtCounts = createDebtCounts({
     credited: inForce.filter((placed) => credited.has(placed)),
     checks: content.checks,
     measurements,
     counts: debtFindingCounts,
-    held: heldExceptionCounts,
   });
   return {
     paid,
@@ -601,7 +595,6 @@ const createRecordStanding = (
     unjudged: [...createStandingUnjudged({ inForce }), ...staleness.unjudged],
     debtCounts,
     debtFindingCounts,
-    heldExceptionCounts,
   };
 };
 
@@ -646,8 +639,10 @@ export const answerFindings = (request: AnsweringRequest): TouchedFileAnswering 
   unmeasured: unmeasuredDebtForfeiture(request),
 });
 
-export const answerCountedFindings = (request: ComparisonRequest): CountedAnswering => {
-  const judged = judgeFindings({ ...request, forfeited: [] });
+const countFindings = (
+  request: ComparisonRequest & { readonly forfeited: readonly PlacedRecord[] },
+): CountedAnswering => {
+  const judged = judgeFindings(request);
   const comparison = request.readComparison();
   const { base } = comparison;
   const baselined = createBaselinedPairs(comparison);
@@ -672,16 +667,39 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
     judged: "counted-debt",
     unmeasured: [],
     checkTotals,
-    baselined,
+    baselined: baselined.map(({ check, file }) => ({ check, file })),
     debtComparison: compareDebt({
       ...comparison,
       records: request.records,
       touched: request.touched,
       findings: request.findings,
       answered: judged.debtFindingCounts,
-      held: judged.heldExceptionCounts,
       totals: checkTotals,
       baselined,
     }),
   };
 };
+
+export const answerCountedFindings = (request: ComparisonRequest): CountedAnswering =>
+  countFindings({ ...request, forfeited: [] });
+
+export const answerFindingsCountedFor =
+  (counting: { readonly counted: CountedChecks }) =>
+  (request: ComparisonRequest): CountedAnswering => {
+    const { counted } = counting;
+    const answering = countFindings({
+      ...request,
+      forfeited: mapTouchedSetToForfeitedRecords(request).filter(
+        ({ record }) =>
+          record.kind === "debt" && mapDebtToHolding({ counted, debt: record }) === "pays-on-touch",
+      ),
+    });
+    return {
+      ...answering,
+      checkTotals: filterCountedTotals({ counted, totals: answering.checkTotals }),
+      debtComparison: {
+        ...answering.debtComparison,
+        issues: filterCountedIssues({ counted, issues: answering.debtComparison.issues }),
+      },
+    };
+  };

@@ -1,11 +1,12 @@
 import type { Engine, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import type { ChangedFiles } from "../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type {
   BoundCheckHit,
-  CheckMeasurement,
+  BoundCheckMeasurement,
   BoundCheckException,
 } from "../../../domain/runner/check-observations.ts";
 import type {
@@ -39,6 +40,7 @@ export type NamedEngineRunRequest = {
   readonly testFiles: TestFiles;
   readonly layers: readonly Layer[];
   readonly generated: readonly GeneratedFiles[];
+  readonly readChangedFiles: () => ChangedFiles;
   readonly bindings: readonly CheckBinding[];
   readonly checks?: readonly EngineCheck[];
 };
@@ -65,7 +67,7 @@ type EngineCoverage =
   | {
       readonly kind: "scoped";
       readonly candidateFiles: readonly RepoPath[];
-      readonly inapplicable: readonly CheckMeasurement[];
+      readonly inapplicable: readonly BoundCheckMeasurement[];
     }
   | { readonly kind: "scope-unavailable" };
 
@@ -80,5 +82,5 @@ export type NamedEngineRun = NamedEngineProjection & {
   readonly unprojectedFolders: readonly UnprojectedFolderReport[];
   readonly hits: readonly BoundCheckHit[];
   readonly nativeExceptions: readonly BoundCheckException[];
-  readonly measured: readonly CheckMeasurement[];
+  readonly measured: readonly BoundCheckMeasurement[];
 };

@@ -11,9 +11,8 @@ import type {
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { clauseIdOf } from "../../rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { InheritedDebtProvenance } from "../discipline-exceptions/exception-record.ts";
 import { createMappedRecords } from "./records-mapping.ts";
@@ -57,52 +56,32 @@ const CONTENT = createRuleContent({
   ],
 });
 
-const LOOPS_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const TEST_BODY_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const LOOP_KEYWORD_LOOPS: Check = {
+const LOOP_KEYWORD_LOOPS = {
   name: "loops",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/loops.md",
-  clause: LOOPS_CLAUSE,
   engines: [WALKER, ESLINT],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const CATALOGUE_LOOP_KEYWORD_TEST_BODY: Check = {
+const CATALOGUE_LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const CATALOGUE_REBINDING_TEST_BODY: Check = {
+const CATALOGUE_REBINDING_TEST_BODY = {
   name: "test-body",
   symptom: REBINDING,
   page: "rebinding/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-};
-
-const CLAUSE_CHECKS: ClauseChecks = new Map([
-  ["CD-15#loops", [LOOP_KEYWORD_LOOPS]],
-  ["CD-27#test-body-logic", [CATALOGUE_LOOP_KEYWORD_TEST_BODY, CATALOGUE_REBINDING_TEST_BODY]],
-]);
+} satisfies Omit<Check, "clause">;
 
 const AUDIT = "walker" as const;
 
@@ -112,18 +91,16 @@ const RECORDS_FOLDER = "hone-records";
 
 const SRC_B = "src/b.ts";
 
-const REBINDING_CHECK: Check = {
+const REBINDING_CHECK = {
   ...LOOP_KEYWORD_LOOPS,
   name: "test-body",
   symptom: { ...LOOP_KEYWORD_LOOPS.symptom, name: "rebinding" },
-  clause: TEST_BODY_CLAUSE,
-};
+} satisfies Omit<Check, "clause">;
 
-const LOOP_KEYWORD_TEST_BODY: Check = {
+const LOOP_KEYWORD_TEST_BODY = {
   ...LOOP_KEYWORD_LOOPS,
   name: "test-body",
-  clause: TEST_BODY_CLAUSE,
-};
+} satisfies Omit<Check, "clause">;
 
 const WHY = {
   why: "a loop was written",
@@ -143,12 +120,125 @@ const PROVENANCE: InheritedDebtProvenance = {
   decision: "keep until rewritten",
 };
 
+const LOOP_KEYWORD_DEBT_IN_A = [
+  {
+    file: "hone-records/debt/loop-keyword.json",
+    version: 2,
+    records: [{ answers: "loop-keyword#loops", file: "src/a.ts" }],
+  },
+];
+
+const DEBT_DOCUMENTS_BY_FILE = [
+  {
+    file: "hone-records/debt/loop-keyword.json",
+    version: 2,
+    records: [
+      { answers: "loop-keyword#loops", file: "src/b.ts" },
+      { answers: "loop-keyword#loops", file: "src/a.ts" },
+    ],
+  },
+  {
+    file: "hone-records/debt/rebinding.json",
+    version: 2,
+    records: [{ answers: "rebinding#test-body", file: "src/b.ts" }],
+  },
+];
+
+const KEPT_FOR_INTEROP = "kept for the legacy interop";
+
+const KEPT_FOR_INTEROP_ENTRY = {
+  kind: "file-carve-out",
+  clause: "CD-15#loops",
+  file: "src/a.ts",
+  reason: KEPT_FOR_INTEROP,
+} as const;
+
+const WHY_CHAIN_ENTRY = {
+  kind: "file-carve-out",
+  clause: "CD-15#loops",
+  file: "src/a.ts",
+  reason: "legacy loop",
+  whyChain: WHY_CHAIN,
+} as const;
+
+const PROVENANCE_ENTRY = {
+  kind: "file-carve-out",
+  clause: "CD-15#loops",
+  file: "src/a.ts",
+  provenance: PROVENANCE,
+} as const;
+
+const PORTED_LOOPS_ENTRY = {
+  kind: "authorised-location",
+  clause: "CD-15#loops",
+  file: "src/a.ts",
+  reason: "ported",
+} as const;
+
+const TESTS_NEED_IT_ENTRY = {
+  kind: "authorised-location",
+  clause: "CD-27#test-body-logic",
+  file: "src/a.ts",
+  reason: "the tests need it",
+} as const;
+
 const WHOLE_CLAUSE = { reach: "whole-clause" } as const;
 
-const FINDINGS_ON_LOOPS = { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] } as const;
+const createFixtures = (clauses: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+}) => {
+  const loopKeywordLoops = { ...LOOP_KEYWORD_LOOPS, clause: clauses.loops } satisfies Check;
+  const catalogueLoopKeywordTestBody = {
+    ...CATALOGUE_LOOP_KEYWORD_TEST_BODY,
+    clause: clauses.testBody,
+  } satisfies Check;
+  const catalogueRebindingTestBody = {
+    ...CATALOGUE_REBINDING_TEST_BODY,
+    clause: clauses.testBody,
+  } satisfies Check;
+  const clauseChecks: ClauseChecks = new Map([
+    ["CD-15#loops", [loopKeywordLoops]],
+    ["CD-27#test-body-logic", [catalogueLoopKeywordTestBody, catalogueRebindingTestBody]],
+  ]);
+  const rebindingCheck = { ...REBINDING_CHECK, clause: clauses.testBody } satisfies Check;
+  const loopKeywordTestBody = {
+    ...LOOP_KEYWORD_TEST_BODY,
+    clause: clauses.testBody,
+  } satisfies Check;
+  const findingsOnLoops = { credit: "findings", checks: [loopKeywordLoops] } as const;
+  const clauseWideOnLoops = {
+    kind: "clause-wide-carve-out",
+    record: {
+      kind: "clause-wide-carve-out",
+      clause: clauses.loops,
+      mechanism: AUDIT,
+      reason: "generated code",
+      whyChain: WHY_CHAIN,
+    },
+  } as const;
+
+  return {
+    loopKeywordLoops,
+    catalogueLoopKeywordTestBody,
+    catalogueRebindingTestBody,
+    clauseChecks,
+    rebindingCheck,
+    loopKeywordTestBody,
+    findingsOnLoops,
+    clauseWideOnLoops,
+  };
+};
 
 describe("createMappedRecords carrying a file carve-out as stated debt", () => {
   it("writes a debt at the check the carve-out answered in the file, its reason as the note", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -158,14 +248,14 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA.value,
             reason: "legacy loop",
@@ -176,7 +266,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
             file: "src/a.ts",
             reason: "legacy loop",
           },
-          answer: FINDINGS_ON_LOOPS,
+          answer: findingsOnLoops,
         },
       ],
     });
@@ -196,28 +286,38 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
   });
 
   it("writes a team check's debt in its rule set's records folder", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { loopKeywordLoops, clauseChecks } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
 
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+
     const teamLoops: Check = {
-      ...LOOP_KEYWORD_LOOPS,
-      symptom: { ...LOOP_KEYWORD, ruleSet: { name: ruleSetNameOf("acme") } },
+      ...loopKeywordLoops,
+      symptom: { ...LOOP_KEYWORD, ruleSet: { name: acme.value } },
     };
 
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA.value,
             reason: "legacy loop",
@@ -240,6 +340,13 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
   });
 
   it("writes no note for a carve-out that gave no reason", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -249,19 +356,19 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA.value,
           },
           entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts" },
-          answer: FINDINGS_ON_LOOPS,
+          answer: findingsOnLoops,
         },
       ],
     });
@@ -281,6 +388,13 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
   });
 
   it("writes the debt record for the check of a suppression a file carve-out held up, and lists it as a debt", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { loopKeywordLoops, clauseChecks } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -290,25 +404,20 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA.value,
-            reason: "kept for the legacy interop",
+            reason: KEPT_FOR_INTEROP,
           },
-          entry: {
-            kind: "file-carve-out",
-            clause: "CD-15#loops",
-            file: "src/a.ts",
-            reason: "kept for the legacy interop",
-          },
-          answer: { credit: "suppression-only", checks: [LOOP_KEYWORD_LOOPS] },
+          entry: KEPT_FOR_INTEROP_ENTRY,
+          answer: { credit: "suppression-only", checks: [loopKeywordLoops] },
         },
       ],
     });
@@ -320,22 +429,16 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
           {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
-            records: [
-              {
-                answers: "loop-keyword#loops",
-                file: "src/a.ts",
-                note: "kept for the legacy interop",
-              },
-            ],
+            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: KEPT_FOR_INTEROP }],
           },
         ],
         lines: [
           {
             recordKind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             file: "src/a.ts",
             newKind: "debt",
-            check: LOOP_KEYWORD_LOOPS,
+            check: loopKeywordLoops,
             holding: "stated",
           },
         ],
@@ -344,6 +447,13 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
   });
 
   it("writes one debt for a check that answered the carve-out twice", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { loopKeywordLoops, clauseChecks } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -353,14 +463,14 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA.value,
             reason: "legacy loop",
@@ -371,7 +481,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
             file: "src/a.ts",
             reason: "legacy loop",
           },
-          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_LOOPS] },
+          answer: { credit: "findings", checks: [loopKeywordLoops, loopKeywordLoops] },
         },
       ],
     });
@@ -391,6 +501,13 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
   });
 
   it("writes a debt for each distinct check the carve-out answered, in the file of that check's symptom", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { loopKeywordLoops, clauseChecks, rebindingCheck } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -400,14 +517,14 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: TEST_BODY_CLAUSE,
+            clause: testBody,
             mechanism: AUDIT,
             file: srcA.value,
             reason: "legacy",
@@ -418,7 +535,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
             file: "src/a.ts",
             reason: "legacy",
           },
-          answer: { credit: "findings", checks: [REBINDING_CHECK, LOOP_KEYWORD_LOOPS] },
+          answer: { credit: "findings", checks: [rebindingCheck, loopKeywordLoops] },
         },
       ],
     });
@@ -445,6 +562,13 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
 
 describe("createMappedRecords carrying what version 2 has no field for", () => {
   it("carries a file carve-out with a why chain word for word", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -454,27 +578,21 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA.value,
             reason: "legacy loop",
             whyChain: WHY_CHAIN,
           },
-          entry: {
-            kind: "file-carve-out",
-            clause: "CD-15#loops",
-            file: "src/a.ts",
-            reason: "legacy loop",
-            whyChain: WHY_CHAIN,
-          },
-          answer: FINDINGS_ON_LOOPS,
+          entry: WHY_CHAIN_ENTRY,
+          answer: findingsOnLoops,
         },
       ],
     });
@@ -490,13 +608,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
               {
                 answers: "loop-keyword#loops",
                 file: "src/a.ts",
-                carried: {
-                  kind: "file-carve-out",
-                  clause: "CD-15#loops",
-                  file: "src/a.ts",
-                  reason: "legacy loop",
-                  whyChain: WHY_CHAIN,
-                },
+                carried: WHY_CHAIN_ENTRY,
               },
             ],
           },
@@ -506,6 +618,13 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
   });
 
   it("carries an inherited-debt carve-out, its provenance kept in the entry", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -515,25 +634,20 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA.value,
             provenance: PROVENANCE,
           },
-          entry: {
-            kind: "file-carve-out",
-            clause: "CD-15#loops",
-            file: "src/a.ts",
-            provenance: PROVENANCE,
-          },
-          answer: FINDINGS_ON_LOOPS,
+          entry: PROVENANCE_ENTRY,
+          answer: findingsOnLoops,
         },
       ],
     });
@@ -549,12 +663,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
               {
                 answers: "loop-keyword#loops",
                 file: "src/a.ts",
-                carried: {
-                  kind: "file-carve-out",
-                  clause: "CD-15#loops",
-                  file: "src/a.ts",
-                  provenance: PROVENANCE,
-                },
+                carried: PROVENANCE_ENTRY,
               },
             ],
           },
@@ -564,6 +673,13 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
   });
 
   it("carries an authorised location nothing answered at each check of its clause, word for word", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -580,12 +696,12 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: TEST_BODY_CLAUSE, file: srcA.value },
+          record: { clause: testBody, file: srcA.value },
           entry,
           answer: WHOLE_CLAUSE,
         },
@@ -612,6 +728,13 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
   });
 
   it("carries an authorised location only at the check its findings named", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, rebindingCheck } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -628,14 +751,14 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: TEST_BODY_CLAUSE, file: srcA.value },
+          record: { clause: testBody, file: srcA.value },
           entry,
-          answer: { reach: "answered-checks", checks: [REBINDING_CHECK] },
+          answer: { reach: "answered-checks", checks: [rebindingCheck] },
         },
       ],
     });
@@ -655,6 +778,13 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
   });
 
   it("carries an authorised location once at a check its findings named twice", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, rebindingCheck } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -671,14 +801,14 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: TEST_BODY_CLAUSE, file: srcA.value },
+          record: { clause: testBody, file: srcA.value },
           entry,
-          answer: { reach: "answered-checks", checks: [REBINDING_CHECK, REBINDING_CHECK] },
+          answer: { reach: "answered-checks", checks: [rebindingCheck, rebindingCheck] },
         },
       ],
     });
@@ -698,6 +828,16 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
   });
 
   it("carries an authorised location at each of the two checks its findings named, in the file of each check's symptom", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, rebindingCheck, loopKeywordTestBody } = createFixtures({
+      loops,
+      testBody,
+    });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -714,14 +854,14 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: TEST_BODY_CLAUSE, file: srcA.value },
+          record: { clause: testBody, file: srcA.value },
           entry,
-          answer: { reach: "answered-checks", checks: [REBINDING_CHECK, LOOP_KEYWORD_TEST_BODY] },
+          answer: { reach: "answered-checks", checks: [rebindingCheck, loopKeywordTestBody] },
         },
       ],
     });
@@ -746,6 +886,13 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
   });
 
   it("carries an authorised location that has an existing-authorisation provenance, whole", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -764,12 +911,12 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: LOOPS_CLAUSE, file: srcA.value },
+          record: { clause: loops, file: srcA.value },
           entry,
           answer: WHOLE_CLAUSE,
         },
@@ -790,17 +937,6 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     });
   });
 });
-
-const CLAUSE_WIDE_ON_LOOPS = {
-  kind: "clause-wide-carve-out",
-  record: {
-    kind: "clause-wide-carve-out",
-    clause: LOOPS_CLAUSE,
-    mechanism: AUDIT,
-    reason: "generated code",
-    whyChain: WHY_CHAIN,
-  },
-} as const;
 
 describe("createMappedRecords carrying an authorised location on outside imports", () => {
   const OUTSIDE_IMPORT_PAST_A_BOUNDARY: Symptom = {
@@ -829,21 +965,14 @@ describe("createMappedRecords carrying an authorised location on outside imports
       },
     ],
   });
-  const IMPORTS_CLAUSE: ClauseAddress = {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-19"),
-    clause: clauseIdOf("import-or-require"),
-  };
-  const IMPORT_CHECK: Check = {
+  const IMPORT_CHECK = {
     name: "import-or-require",
     symptom: OUTSIDE_IMPORT_PAST_A_BOUNDARY,
     page: "outside-import-past-a-boundary/import-or-require.md",
-    clause: IMPORTS_CLAUSE,
     engines: [ESLINT],
     forms: [],
     findingSpecifics: ["outside-party"],
-  };
-  const IMPORT_CLAUSE_CHECKS: ClauseChecks = new Map([["CD-19#import-or-require", [IMPORT_CHECK]]]);
+  } satisfies Omit<Check, "clause">;
   const IDS_ENTRY = {
     kind: "authorised-location",
     clause: "CD-19#import-or-require",
@@ -851,27 +980,36 @@ describe("createMappedRecords carrying an authorised location on outside imports
     reason: "the ids adapter",
   } as const;
   const IDS_FILE = "src/adapters/ids.ts";
-  const IDS_INPUT = {
-    kind: "authorised-location",
-    record: { clause: IMPORTS_CLAUSE },
-    entry: IDS_ENTRY,
-    answer: WHOLE_CLAUSE,
-  } as const;
   const IDS_RECORD = {
     answers: "outside-import-past-a-boundary#import-or-require",
     file: "src/adapters/ids.ts",
     carried: IDS_ENTRY,
   };
-  const IDS_LINE = {
-    recordKind: "authorised-location",
-    clause: IMPORTS_CLAUSE,
-    file: "src/adapters/ids.ts",
-    newKind: "authorised-location",
-    check: IMPORT_CHECK,
-    holding: "carried",
+  const createImportFixtures = (importsClause: ClauseAddress) => {
+    const importCheck = { ...IMPORT_CHECK, clause: importsClause } satisfies Check;
+    const importClauseChecks: ClauseChecks = new Map([["CD-19#import-or-require", [importCheck]]]);
+    const idsInput = {
+      kind: "authorised-location",
+      record: { clause: importsClause },
+      entry: IDS_ENTRY,
+      answer: WHOLE_CLAUSE,
+    } as const;
+    const idsLine = {
+      recordKind: "authorised-location",
+      clause: importsClause,
+      file: "src/adapters/ids.ts",
+      newKind: "authorised-location",
+      check: importCheck,
+      holding: "carried",
+    };
+
+    return { importClauseChecks, idsInput, idsLine };
   };
 
   it("carries one record for each confined package, in the order configured, then one for node modules", () => {
+    const importsClause = createClauseAddress("CD-19#import-or-require");
+    assert(importsClause.outcome === "ok");
+    const { importClauseChecks, idsInput, idsLine } = createImportFixtures(importsClause.value);
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -881,9 +1019,9 @@ describe("createMappedRecords carrying an authorised location on outside imports
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: ["uuid", "zod"],
-      clauseChecks: IMPORT_CLAUSE_CHECKS,
+      clauseChecks: importClauseChecks,
       content: IMPORT_CONTENT,
-      inputs: [{ ...IDS_INPUT, record: { ...IDS_INPUT.record, file: idsFile.value } }],
+      inputs: [{ ...idsInput, record: { ...idsInput.record, file: idsFile.value } }],
     });
 
     expect(mapped).toEqual({
@@ -901,15 +1039,18 @@ describe("createMappedRecords carrying an authorised location on outside imports
           },
         ],
         lines: [
-          { ...IDS_LINE, outsideParty: "uuid" },
-          { ...IDS_LINE, outsideParty: "zod" },
-          { ...IDS_LINE, outsideParty: "node:" },
+          { ...idsLine, outsideParty: "uuid" },
+          { ...idsLine, outsideParty: "zod" },
+          { ...idsLine, outsideParty: "node:" },
         ],
       },
     });
   });
 
   it("carries one record for node modules alone when no package is confined", () => {
+    const importsClause = createClauseAddress("CD-19#import-or-require");
+    assert(importsClause.outcome === "ok");
+    const { importClauseChecks, idsInput, idsLine } = createImportFixtures(importsClause.value);
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -919,9 +1060,9 @@ describe("createMappedRecords carrying an authorised location on outside imports
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: IMPORT_CLAUSE_CHECKS,
+      clauseChecks: importClauseChecks,
       content: IMPORT_CONTENT,
-      inputs: [{ ...IDS_INPUT, record: { ...IDS_INPUT.record, file: idsFile.value } }],
+      inputs: [{ ...idsInput, record: { ...idsInput.record, file: idsFile.value } }],
     });
 
     expect(mapped).toEqual({
@@ -934,35 +1075,35 @@ describe("createMappedRecords carrying an authorised location on outside imports
             records: [{ ...IDS_RECORD, outsideParty: "node:" }],
           },
         ],
-        lines: [{ ...IDS_LINE, outsideParty: "node:" }],
+        lines: [{ ...idsLine, outsideParty: "node:" }],
       },
     });
   });
 
   it("names no outside party on an authorised location whose symptom binds none, whatever is confined", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { loopKeywordLoops, clauseChecks } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
 
-    const entry = {
-      kind: "authorised-location",
-      clause: "CD-15#loops",
-      file: "src/a.ts",
-      reason: "ported",
-    } as const;
-
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: ["uuid"],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: LOOPS_CLAUSE, file: srcA.value },
-          entry,
+          record: { clause: loops, file: srcA.value },
+          entry: PORTED_LOOPS_ENTRY,
           answer: WHOLE_CLAUSE,
         },
       ],
@@ -975,16 +1116,18 @@ describe("createMappedRecords carrying an authorised location on outside imports
           {
             file: "hone-records/authorised-locations/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: entry }],
+            records: [
+              { answers: "loop-keyword#loops", file: "src/a.ts", carried: PORTED_LOOPS_ENTRY },
+            ],
           },
         ],
         lines: [
           {
             recordKind: "authorised-location",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             file: srcA.value,
             newKind: "authorised-location",
-            check: LOOP_KEYWORD_LOOPS,
+            check: loopKeywordLoops,
             holding: "carried",
           },
         ],
@@ -993,22 +1136,23 @@ describe("createMappedRecords carrying an authorised location on outside imports
   });
 
   it("refuses an authorised location on CD-14, whose clause has no check, whatever is confined", () => {
+    const addresses = everyOk({
+      entries: ["CD-19#import-or-require", "CD-14#value-objects"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [importsClause, noCheckClause] = addresses.value;
+    const { importClauseChecks } = createImportFixtures(importsClause);
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
 
-    const noCheckClause: ClauseAddress = {
-      ruleSet: TOOL_RULE_SET,
-      discipline: disciplineIdOf("CD-14"),
-      clause: clauseIdOf("value-objects"),
-    };
-
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: ["uuid"],
-      clauseChecks: IMPORT_CLAUSE_CHECKS,
+      clauseChecks: importClauseChecks,
       content: IMPORT_CONTENT,
       inputs: [
         {
@@ -1034,15 +1178,22 @@ describe("createMappedRecords carrying an authorised location on outside imports
 
 describe("createMappedRecords leaving a clause-wide carve-out to the debt recorded by file", () => {
   it("writes no record for a clause-wide carve-out, and names its owner and its reason", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, clauseWideOnLoops } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
-      inputs: [CLAUSE_WIDE_ON_LOOPS],
+      inputs: [clauseWideOnLoops],
     });
 
     expect(mapped).toEqual({
@@ -1052,7 +1203,7 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
         lines: [
           {
             recordKind: "clause-wide-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             newKind: "debt-by-file",
             reason: "generated code",
             owner: WHY_CHAIN.owner,
@@ -1063,29 +1214,32 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
   });
 
   it("writes the file carve-out on the same clause beside it", () => {
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { loopKeywordLoops, clauseChecks, clauseWideOnLoops } = createFixtures({
+      loops,
+      testBody,
+    });
+    const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, srcA] = paths.value;
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
-        CLAUSE_WIDE_ON_LOOPS,
+        clauseWideOnLoops,
         {
           kind: "file-carve-out",
-          record: {
-            kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
-            mechanism: AUDIT,
-            file: srcA.value,
-          },
+          record: { kind: "file-carve-out", clause: loops, mechanism: AUDIT, file: srcA },
           entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts" },
-          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
+          answer: { credit: "findings", checks: [loopKeywordLoops] },
         },
       ],
     });
@@ -1093,27 +1247,21 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
     expect(mapped).toEqual({
       outcome: "ok",
       value: {
-        documents: [
-          {
-            file: "hone-records/debt/loop-keyword.json",
-            version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts" }],
-          },
-        ],
+        documents: LOOP_KEYWORD_DEBT_IN_A,
         lines: [
           {
             recordKind: "clause-wide-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             newKind: "debt-by-file",
             reason: "generated code",
             owner: WHY_CHAIN.owner,
           },
           {
             recordKind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
-            file: srcA.value,
+            clause: loops,
+            file: srcA,
             newKind: "debt",
-            check: LOOP_KEYWORD_LOOPS,
+            check: loopKeywordLoops,
             holding: "stated",
           },
         ],
@@ -1124,6 +1272,13 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
 
 describe("createMappedRecords carrying nothing for a carve-out that answers nothing", () => {
   it("writes no record for a stale file carve-out and names it as not carried", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -1133,14 +1288,14 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA.value,
             reason: "legacy loop",
@@ -1163,7 +1318,7 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
         lines: [
           {
             recordKind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             file: srcA.value,
             newKind: "not-carried",
           },
@@ -1173,6 +1328,13 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
   });
 
   it("writes no record for a file carve-out credited only by a suppression no record can hold, and names it as not carried", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -1182,14 +1344,14 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA.value,
             reason: "legacy loop",
@@ -1212,7 +1374,7 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
         lines: [
           {
             recordKind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             file: srcA.value,
             newKind: "not-carried",
           },
@@ -1224,6 +1386,8 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
 
 describe("createMappedRecords refusing what carries over to nothing", () => {
   it("refuses an authorised location whose clause has no check", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -1238,7 +1402,7 @@ describe("createMappedRecords refusing what carries over to nothing", () => {
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: LOOPS_CLAUSE, file: srcA.value },
+          record: { clause: loops.value, file: srcA.value },
           entry: {
             kind: "authorised-location",
             clause: "CD-15#loops",
@@ -1259,6 +1423,13 @@ describe("createMappedRecords refusing what carries over to nothing", () => {
 
 describe("createMappedRecords refusing a symptom name that cannot name a records file", () => {
   it("refuses an authorised location at a check whose symptom name is not a records name, naming it", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { loopKeywordLoops } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -1266,8 +1437,8 @@ describe("createMappedRecords refusing a symptom name that cannot name a records
     assert(srcA.outcome === "ok");
 
     const check: Check = {
-      ...LOOP_KEYWORD_LOOPS,
-      symptom: { ...LOOP_KEYWORD_LOOPS.symptom, name: "Bad Name" },
+      ...loopKeywordLoops,
+      symptom: { ...loopKeywordLoops.symptom, name: "Bad Name" },
     };
     const content = createRuleContent({
       catalogues: [
@@ -1292,7 +1463,7 @@ describe("createMappedRecords refusing a symptom name that cannot name a records
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: LOOPS_CLAUSE, file: srcA.value },
+          record: { clause: loops, file: srcA.value },
           entry: {
             kind: "authorised-location",
             clause: "CD-15#loops",
@@ -1313,14 +1484,21 @@ describe("createMappedRecords refusing a symptom name that cannot name a records
 
 describe("createMappedRecords refusing a check whose symptom no catalogue holds", () => {
   it("refuses an authorised location at a check whose symptom the content does not hold, naming the symptom", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { loopKeywordLoops } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
 
-    const loops: Check = {
-      ...LOOP_KEYWORD_LOOPS,
+    const loopsCheck: Check = {
+      ...loopKeywordLoops,
       symptom: { ruleSet: "hone", name: "loop-keyword" },
     };
     const content = createRuleContent({
@@ -1335,12 +1513,12 @@ describe("createMappedRecords refusing a check whose symptom no catalogue holds"
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: new Map([["CD-15#loops", [loops]]]),
+      clauseChecks: new Map([["CD-15#loops", [loopsCheck]]]),
       content,
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: LOOPS_CLAUSE, file: srcA.value },
+          record: { clause: loops, file: srcA.value },
           entry: {
             kind: "authorised-location",
             clause: "CD-15#loops",
@@ -1361,6 +1539,13 @@ describe("createMappedRecords refusing a check whose symptom no catalogue holds"
 
 describe("createMappedRecords ordering", () => {
   it("sorts the documents by file and keeps the records of a file in the order they came", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, rebindingCheck, findingsOnLoops } = createFixtures({ loops, testBody });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, SRC_B, SRC_A] as const,
       resolve: createRepoPath,
@@ -1369,43 +1554,28 @@ describe("createMappedRecords ordering", () => {
     const [recordsFolder, srcB, srcA] = paths.value;
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder,
+      recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
-          record: {
-            kind: "file-carve-out",
-            clause: TEST_BODY_CLAUSE,
-            mechanism: AUDIT,
-            file: srcB,
-          },
+          record: { kind: "file-carve-out", clause: testBody, mechanism: AUDIT, file: srcB },
           entry: { kind: "file-carve-out", clause: "CD-27#test-body-logic", file: "src/b.ts" },
-          answer: { credit: "findings", checks: [REBINDING_CHECK] },
+          answer: { credit: "findings", checks: [rebindingCheck] },
         },
         {
           kind: "file-carve-out",
-          record: {
-            kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
-            mechanism: AUDIT,
-            file: srcB,
-          },
+          record: { kind: "file-carve-out", clause: loops, mechanism: AUDIT, file: srcB },
           entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/b.ts" },
-          answer: FINDINGS_ON_LOOPS,
+          answer: findingsOnLoops,
         },
         {
           kind: "file-carve-out",
-          record: {
-            kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
-            mechanism: AUDIT,
-            file: srcA,
-          },
+          record: { kind: "file-carve-out", clause: loops, mechanism: AUDIT, file: srcA },
           entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts" },
-          answer: FINDINGS_ON_LOOPS,
+          answer: findingsOnLoops,
         },
       ],
     });
@@ -1413,21 +1583,7 @@ describe("createMappedRecords ordering", () => {
     expect(mapped).toMatchObject({
       outcome: "ok",
       value: {
-        documents: [
-          {
-            file: "hone-records/debt/loop-keyword.json",
-            version: 2,
-            records: [
-              { answers: "loop-keyword#loops", file: "src/b.ts" },
-              { answers: "loop-keyword#loops", file: "src/a.ts" },
-            ],
-          },
-          {
-            file: "hone-records/debt/rebinding.json",
-            version: 2,
-            records: [{ answers: "rebinding#test-body", file: "src/b.ts" }],
-          },
-        ],
+        documents: DEBT_DOCUMENTS_BY_FILE,
       },
     });
   });
@@ -1435,6 +1591,13 @@ describe("createMappedRecords ordering", () => {
 
 describe("createMappedRecords lines", () => {
   it("names a stated debt by the kind and clause it came from, the file it covers and the symptom it now answers", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { loopKeywordLoops, clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -1444,14 +1607,14 @@ describe("createMappedRecords lines", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA.value,
             reason: "legacy loop",
@@ -1462,7 +1625,7 @@ describe("createMappedRecords lines", () => {
             file: "src/a.ts",
             reason: "legacy loop",
           },
-          answer: FINDINGS_ON_LOOPS,
+          answer: findingsOnLoops,
         },
       ],
     });
@@ -1473,10 +1636,10 @@ describe("createMappedRecords lines", () => {
         lines: [
           {
             recordKind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             file: srcA.value,
             newKind: "debt",
-            check: LOOP_KEYWORD_LOOPS,
+            check: loopKeywordLoops,
             holding: "stated",
           },
         ],
@@ -1485,29 +1648,30 @@ describe("createMappedRecords lines", () => {
   });
 
   it("gives an authorised location one carried line at each check of its clause", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { catalogueLoopKeywordTestBody, catalogueRebindingTestBody, clauseChecks } =
+      createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
 
-    const entry = {
-      kind: "authorised-location",
-      clause: "CD-27#test-body-logic",
-      file: "src/a.ts",
-      reason: "the tests need it",
-    } as const;
-
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: TEST_BODY_CLAUSE, file: srcA.value },
-          entry,
+          record: { clause: testBody, file: srcA.value },
+          entry: TESTS_NEED_IT_ENTRY,
           answer: WHOLE_CLAUSE,
         },
       ],
@@ -1519,18 +1683,18 @@ describe("createMappedRecords lines", () => {
         lines: [
           {
             recordKind: "authorised-location",
-            clause: TEST_BODY_CLAUSE,
+            clause: testBody,
             file: srcA.value,
             newKind: "authorised-location",
-            check: CATALOGUE_LOOP_KEYWORD_TEST_BODY,
+            check: catalogueLoopKeywordTestBody,
             holding: "carried",
           },
           {
             recordKind: "authorised-location",
-            clause: TEST_BODY_CLAUSE,
+            clause: testBody,
             file: srcA.value,
             newKind: "authorised-location",
-            check: CATALOGUE_REBINDING_TEST_BODY,
+            check: catalogueRebindingTestBody,
             holding: "carried",
           },
         ],
@@ -1543,6 +1707,13 @@ describe("createMappedRecords under the records folder it is handed", () => {
   const HANDED_FOLDER = "config/records";
 
   it("writes a carve-out's debt in the handed folder", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [HANDED_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -1550,20 +1721,20 @@ describe("createMappedRecords under the records folder it is handed", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "file-carve-out",
           record: {
             kind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops,
             mechanism: AUDIT,
             file: srcA,
             reason: "legacy loop",
           },
           entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts" },
-          answer: FINDINGS_ON_LOOPS,
+          answer: findingsOnLoops,
         },
       ],
     });
@@ -1575,6 +1746,13 @@ describe("createMappedRecords under the records folder it is handed", () => {
   });
 
   it("writes an authorised location in the handed folder", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, rebindingCheck } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [HANDED_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -1582,14 +1760,14 @@ describe("createMappedRecords under the records folder it is handed", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks: CLAUSE_CHECKS,
+      clauseChecks,
       content: CONTENT,
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: TEST_BODY_CLAUSE, file: srcA },
+          record: { clause: testBody, file: srcA },
           entry: { kind: "authorised-location", clause: "CD-27#test-body-logic", file: "src/a.ts" },
-          answer: { reach: "answered-checks", checks: [REBINDING_CHECK] },
+          answer: { reach: "answered-checks", checks: [rebindingCheck] },
         },
       ],
     });

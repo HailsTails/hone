@@ -11,14 +11,12 @@ import { placesReachedBy } from "./record-reach.ts";
 export type CheckCount = {
   readonly check: CheckAddressText;
   readonly answered: number;
-  readonly inlineExceptions: number;
 };
 
 export type DebtCount = {
   readonly place: RecordPlace;
   readonly debt: Debt;
   readonly answered: number;
-  readonly inlineExceptions: number;
   readonly checks: readonly CheckCount[];
 };
 
@@ -36,7 +34,6 @@ type CountedChecks = {
   readonly checks: readonly HeldCheck<"recipes">[];
   readonly measurements: MeasurementIndex;
   readonly counts: FindingCounts;
-  readonly held: FindingCounts;
 };
 
 const createDebtCount = (
@@ -50,15 +47,13 @@ const createDebtCount = (
   if (reached.length === 0 || !measured) return [];
   const places = reached.map(({ check, file }) => ({ check: checkAddressTextOf({ check }), file }));
   const answered = mapPlacesToFindingCount({ counts: request.counts, places });
-  const inlineExceptions = mapPlacesToFindingCount({ counts: request.held, places });
   const checks = [...Map.groupBy(places, ({ check }) => check)].map(
     ([check, reachedByCheck]): CheckCount => ({
       check,
       answered: mapPlacesToFindingCount({ counts: request.counts, places: reachedByCheck }),
-      inlineExceptions: mapPlacesToFindingCount({ counts: request.held, places: reachedByCheck }),
     }),
   );
-  return [{ ...credited, answered, inlineExceptions, checks }];
+  return [{ ...credited, answered, checks }];
 };
 
 export const createDebtCounts = (
@@ -73,8 +68,8 @@ export const mapDebtCountsToOverCounted = (request: {
 }): readonly OverCountedDebt[] =>
   request.counts.flatMap((count) => {
     const recorded = count.debt.findings;
-    const { place, debt, answered, inlineExceptions } = count;
+    const { place, debt, answered } = count;
     return recorded !== undefined && answered < recorded
-      ? [{ place, debt, answered, inlineExceptions, reason: "over-counted", recorded }]
+      ? [{ place, debt, answered, reason: "over-counted", recorded }]
       : [];
   });

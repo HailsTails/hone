@@ -2,15 +2,11 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { ruleSetNameOf } from "../../rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
-import {
-  createNamedRecordsFile,
-  mapRecordsFileToStanding,
-  createNamedRecordsFileUnderRoot,
-} from "./records-layout.ts";
+import { createNamedRecordsFile, mapRecordsFileToStanding } from "./records-layout.ts";
 
-const ACME = { name: ruleSetNameOf("acme") };
+const ACME_TEXT = { name: "acme" };
 
 const RECORDS_FOLDER = "hone-records";
 
@@ -47,13 +43,13 @@ describe("mapRecordsFileToStanding", () => {
     },
     {
       file: "hone-records/acme/debt/console-output.json",
-      standing: { standing: "named", ruleSet: ACME, kind: "debt", name: "console-output" },
+      standing: { standing: "named", ruleSet: ACME_TEXT, kind: "debt", name: "console-output" },
     },
     {
       file: "hone-records/acme/authorised-locations/console-output.json",
       standing: {
         standing: "named",
-        ruleSet: ACME,
+        ruleSet: ACME_TEXT,
         kind: "authorised-locations",
         name: "console-output",
       },
@@ -137,7 +133,7 @@ describe("mapRecordsFileToStanding", () => {
 
     expect(recordsFileStanding).toEqual({
       standing: "named",
-      ruleSet: ACME,
+      ruleSet: ACME_TEXT,
       kind: "debt",
       name: "console-output",
     });
@@ -172,12 +168,14 @@ describe("mapRecordsFileToStanding", () => {
 
 describe("createNamedRecordsFile", () => {
   it("names a team's kind folder's file under the records folder it is handed", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const recordsFolder = createRepoPath(HANDED_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
     const namedRecordsFile = createNamedRecordsFile({
       recordsFolder: recordsFolder.value,
-      ruleSet: ACME,
+      ruleSet: { name: acme.value },
       kind: "debt",
       name: "console-output",
     });
@@ -191,7 +189,11 @@ describe("createNamedRecordsFile", () => {
 
 describe("the records file a record belongs in", () => {
   it("names a kind folder's file after the symptom or recipe it holds", () => {
-    const namedRecordsFile = createNamedRecordsFileUnderRoot({
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
+    const namedRecordsFile = createNamedRecordsFile({
+      recordsFolder: recordsFolder.value,
       ruleSet: TOOL_RULE_SET,
       kind: "authorised-locations",
       name: "claimed-type",
@@ -204,8 +206,14 @@ describe("the records file a record belongs in", () => {
   });
 
   it("names a team's kind folder's file inside its rule set's folder", () => {
-    const namedRecordsFile = createNamedRecordsFileUnderRoot({
-      ruleSet: ACME,
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
+    const namedRecordsFile = createNamedRecordsFile({
+      recordsFolder: recordsFolder.value,
+      ruleSet: { name: acme.value },
       kind: "debt",
       name: "console-output",
     });
@@ -219,7 +227,11 @@ describe("the records file a record belongs in", () => {
   it.each([{ name: "/x" }, { name: "../claimed-type" }, { name: "claimed-type\n" }, { name: "" }])(
     "names no file for a name written $name, without throwing",
     ({ name }) => {
-      const namedRecordsFile = createNamedRecordsFileUnderRoot({
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+
+      const namedRecordsFile = createNamedRecordsFile({
+        recordsFolder: recordsFolder.value,
         ruleSet: TOOL_RULE_SET,
         kind: "debt",
         name,
@@ -233,8 +245,14 @@ describe("the records file a record belongs in", () => {
   );
 
   it("carries a team's folder in the failure for a name it cannot hold", () => {
-    const namedRecordsFile = createNamedRecordsFileUnderRoot({
-      ruleSet: ACME,
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
+    const namedRecordsFile = createNamedRecordsFile({
+      recordsFolder: recordsFolder.value,
+      ruleSet: { name: acme.value },
       kind: "debt",
       name: "../x",
     });

@@ -51,26 +51,10 @@ export type Debt = {
   readonly file: RepoPath;
   readonly note?: string;
   readonly findings?: number;
-  readonly held?: number;
   readonly holding: Stated | Carried<never>;
 };
 
-export type InlineExceptionCounting = "inline-exceptions-counted" | "inline-exceptions-uncounted";
-
-export const mapDebtToInlineExceptionCounting = (
-  debt: Pick<Debt, "held">,
-): InlineExceptionCounting =>
-  debt.held === undefined ? "inline-exceptions-uncounted" : "inline-exceptions-counted";
-
-export type WrittenCount = Required<Pick<Debt, "findings">> & Pick<Debt, "held">;
-
-export const createWrittenCount = (request: {
-  readonly findings: number;
-  readonly inlineExceptions: number;
-}): WrittenCount =>
-  request.inlineExceptions === 0
-    ? { findings: request.findings }
-    : { findings: request.findings, held: request.inlineExceptions };
+export type WrittenCount = Required<Pick<Debt, "findings">>;
 
 export type StatedDebt = Debt & { readonly holding: Stated };
 
@@ -162,6 +146,7 @@ export type RecordRefusal =
 export type RefusedRecord = {
   readonly place: RecordPlace;
   readonly refusals: readonly RecordRefusal[];
+  readonly written?: HoneRecord;
 };
 
 export type RecordsDocument = { readonly file: RepoPath; readonly document: unknown };

@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { RunProjectionProblem, RunUnmeasured } from "../../domain/report/run-report.ts";
+import type {
+  EngineNotRun,
+  RunProjectionProblem,
+  RunUnmeasured,
+} from "../../domain/report/run-report.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import {
   createAssessmentLine,
@@ -27,48 +32,48 @@ const GIT_FAILED: BaseRevisionAvailability = {
   gitMessage: "fatal: bad revision",
 };
 
-const SLICE = repoPathOf("packages/web/hone.eslint.mjs");
+const PROJECTION_FILE = "hone.eslint.mjs";
 
-const LEGACY = repoPathOf("packages/legacy");
+const SLICE_FILE = "packages/web/hone.eslint.mjs";
+
+const LEGACY_FOLDER = "packages/legacy";
 
 const NOT_INCLUDED_TEXT =
   "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes";
 
-const SLICES_NOTE = "; the eslint lines under projection-problems name the package slices involved";
-
-const NESTED_NOTE = `; packages/legacy hold their own hone.config.json, and nested Hone configurations are not supported yet (https://github.com/HailsTails/hone/issues/72): to govern such a folder from this repository, remove its hone.config.json and keep its records here, then run ${PROJECT_COMMAND}, which writes its slice`;
-
-const NOT_INCLUDED: RunUnmeasured = {
+const NOT_INCLUDED = {
   kind: "engine-not-run",
   engine: ESLINT_ENGINE,
   projection: "not-included",
-  file: repoPathOf("hone.eslint.mjs"),
-  nestedConfigurations: [],
   recovery: { kind: "include-projection" },
-};
+} satisfies Omit<
+  Extract<EngineNotRun, { readonly projection: "not-included" }>,
+  "file" | "nestedConfigurations"
+>;
 
-const NESTED_NOT_INCLUDED: RunUnmeasured = {
-  kind: "engine-not-run",
-  engine: ESLINT_ENGINE,
-  projection: "not-included",
-  file: repoPathOf("hone.eslint.mjs"),
-  nestedConfigurations: [LEGACY],
-  recovery: { kind: "include-projection" },
-};
-
-const ESLINT_SLICE_PROBLEM: RunProjectionProblem = {
+const ESLINT_SLICE_PROBLEM = {
   scope: "slice",
   engine: ESLINT_ENGINE,
   state: "missing",
-  file: SLICE,
-};
+} satisfies Omit<
+  Extract<
+    RunProjectionProblem,
+    { readonly scope: "slice"; readonly state: "missing" | "out-of-date" }
+  >,
+  "file"
+>;
 
-const WALKER_SLICE_PROBLEM: RunProjectionProblem = {
+const WALKER_SLICE_PROBLEM = {
   scope: "slice",
   engine: WALKER,
   state: "missing",
-  file: SLICE,
-};
+} satisfies Omit<
+  Extract<
+    RunProjectionProblem,
+    { readonly scope: "slice"; readonly state: "missing" | "out-of-date" }
+  >,
+  "file"
+>;
 
 describe("unmeasuredLine", () => {
   it.each<{ readonly name: string; readonly unmeasured: RunUnmeasured; readonly line: string }>([
@@ -92,41 +97,85 @@ describe("unmeasuredLine", () => {
       unmeasured: { kind: "import-unmeasured", base: GIT_FAILED },
       line: 'import-unmeasured base-git-failed "origin/main": git could not read hone-records at that revision and said "fatal: bad revision"; Hone needs hone-records as it was at that revision',
     },
-    {
-      name: "an engine whose projection is not written",
+  ])("prints $name", ({ unmeasured, line }) => {
+    const printed = unmeasuredLine({ projectCommand: PROJECT_COMMAND, unmeasured, problems: [] });
+
+    expect(printed).toBe(line);
+  });
+
+  it("names the file of an engine whose projection is not written, and the project command", () => {
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+
+    const printed = unmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
       unmeasured: {
         kind: "engine-not-run",
         engine: ESLINT_ENGINE,
         projection: "missing",
-        file: repoPathOf("hone.eslint.mjs"),
+        file: projectionFile.value,
       },
-      line: `engine-not-run eslint missing: hone.eslint.mjs is not written; run ${PROJECT_COMMAND} and commit every file it writes`,
-    },
-    {
-      name: "an engine whose projection is not in effect",
-      unmeasured: NOT_INCLUDED,
-      line: NOT_INCLUDED_TEXT,
-    },
-    {
-      name: "an engine whose projection is not in effect under nested configurations",
-      unmeasured: NESTED_NOT_INCLUDED,
-      line: `${NOT_INCLUDED_TEXT}${NESTED_NOTE}`,
-    },
-    {
-      name: "an engine's stated reason its projection is not in effect",
+      problems: [],
+    });
+
+    expect(printed).toBe(
+      `engine-not-run eslint missing: hone.eslint.mjs is not written; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+    );
+  });
+
+  it("tells how to put the projection in effect when an engine's projection is not in effect", () => {
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+
+    const printed = unmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      unmeasured: { ...NOT_INCLUDED, file: projectionFile.value, nestedConfigurations: [] },
+      problems: [],
+    });
+
+    expect(printed).toBe(NOT_INCLUDED_TEXT);
+  });
+
+  it("names the nested configurations under which an engine's projection is not in effect", () => {
+    const paths = everyOk({
+      entries: [PROJECTION_FILE, LEGACY_FOLDER] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projectionFile, legacyFolder] = paths.value;
+
+    const printed = unmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
+      unmeasured: { ...NOT_INCLUDED, file: projectionFile, nestedConfigurations: [legacyFolder] },
+      problems: [],
+    });
+
+    expect(printed).toBe(
+      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; packages/legacy hold their own hone.config.json, and nested Hone configurations are not supported yet (https://github.com/HailsTails/hone/issues/72): to govern such a folder from this repository, remove its hone.config.json and keep its records here, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop, which writes its slice",
+    );
+  });
+
+  it("prints an engine's stated reason its projection is not in effect", () => {
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+
+    const printed = unmeasuredLine({
+      projectCommand: PROJECT_COMMAND,
       unmeasured: {
         ...NOT_INCLUDED,
+        file: projectionFile.value,
+        nestedConfigurations: [],
         recovery: {
           kind: "engine-instructions",
           detail: "the engine requires its projected rules last",
         },
       },
-      line: "engine-not-run eslint not-included: the engine requires its projected rules last",
-    },
-  ])("prints $name", ({ unmeasured, line }) => {
-    const printed = unmeasuredLine({ projectCommand: PROJECT_COMMAND, unmeasured, problems: [] });
+      problems: [],
+    });
 
-    expect(printed).toBe(line);
+    expect(printed).toBe(
+      "engine-not-run eslint not-included: the engine requires its projected rules last",
+    );
   });
 
   it("asks a shallow clone for more history when the base shares no history with HEAD", () => {
@@ -145,10 +194,17 @@ describe("unmeasuredLine", () => {
   });
 
   it("points at the engine's slice problems when projection-problems names any", () => {
+    const paths = everyOk({
+      entries: [PROJECTION_FILE, LEGACY_FOLDER, SLICE_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projectionFile, legacyFolder, sliceFile] = paths.value;
+
     const line = unmeasuredLine({
       projectCommand: PROJECT_COMMAND,
-      unmeasured: NESTED_NOT_INCLUDED,
-      problems: [ESLINT_SLICE_PROBLEM],
+      unmeasured: { ...NOT_INCLUDED, file: projectionFile, nestedConfigurations: [legacyFolder] },
+      problems: [{ ...ESLINT_SLICE_PROBLEM, file: sliceFile }],
     });
 
     expect(line).toBe(
@@ -157,19 +213,29 @@ describe("unmeasuredLine", () => {
   });
 
   it("does not point at another engine's slice problems", () => {
+    const paths = everyOk({
+      entries: [PROJECTION_FILE, SLICE_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projectionFile, sliceFile] = paths.value;
+
     const line = unmeasuredLine({
       projectCommand: PROJECT_COMMAND,
-      unmeasured: NOT_INCLUDED,
-      problems: [WALKER_SLICE_PROBLEM],
+      unmeasured: { ...NOT_INCLUDED, file: projectionFile, nestedConfigurations: [] },
+      problems: [{ ...WALKER_SLICE_PROBLEM, file: sliceFile }],
     });
 
     expect(line).toBe(NOT_INCLUDED_TEXT);
   });
 
   it("names the typed projection to spread when the repository projects the ts kind", () => {
+    const typedFile = createRepoPath("hone.eslint.ts");
+    assert(typedFile.outcome === "ok");
+
     const line = unmeasuredLine({
       projectCommand: PROJECT_COMMAND,
-      unmeasured: { ...NOT_INCLUDED, file: repoPathOf("hone.eslint.ts") },
+      unmeasured: { ...NOT_INCLUDED, file: typedFile.value, nestedConfigurations: [] },
       problems: [],
     });
 
@@ -180,103 +246,100 @@ describe("unmeasuredLine", () => {
 });
 
 describe("projectionProblemLine", () => {
-  it.each<{ readonly name: string; readonly problem: RunProjectionProblem; readonly line: string }>(
-    [
-      {
-        name: "an out-of-date projection",
-        problem: {
-          scope: "projection",
-          engine: ESLINT_ENGINE,
-          state: "out-of-date",
-          file: repoPathOf("hone.eslint.mjs"),
+  it.each([
+    {
+      name: "an out-of-date projection",
+      problem: { scope: "projection", engine: ESLINT_ENGINE, state: "out-of-date" },
+      file: "hone.eslint.mjs",
+      line: `eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+    },
+    {
+      name: "an out-of-date slice",
+      problem: { scope: "slice", engine: ESLINT_ENGINE, state: "out-of-date" },
+      file: SLICE_FILE,
+      line: `eslint out-of-date packages/web/hone.eslint.mjs: that slice differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+    },
+    {
+      name: "an obsolete projection file",
+      problem: { scope: "file", engine: ESLINT_ENGINE, state: "left-over" },
+      file: "hone.eslint.ts",
+      line: `eslint left-over hone.eslint.ts: hone project no longer writes this file for the selected projection kind; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop to remove it`,
+    },
+    {
+      name: "a missing slice",
+      problem: ESLINT_SLICE_PROBLEM,
+      file: SLICE_FILE,
+      line: `eslint missing packages/web/hone.eslint.mjs: that slice is not written; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+    },
+    {
+      name: "a missing declaration of a slice's type",
+      problem: { scope: "slice", engine: ESLINT_ENGINE, state: "missing" },
+      file: "packages/web/hone.eslint.d.mts",
+      line: `eslint missing packages/web/hone.eslint.d.mts: that slice is not written; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes`,
+    },
+    {
+      name: "a slice with no configuration to load it",
+      problem: {
+        scope: "slice",
+        engine: ESLINT_ENGINE,
+        state: "unconfigured",
+        recovery: { kind: "generate-configuration" },
+      },
+      file: SLICE_FILE,
+      line: "eslint unconfigured packages/web/hone.eslint.mjs: packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
+    },
+    {
+      name: "a slice with a supplied reason its projection is not in effect",
+      problem: {
+        scope: "slice",
+        engine: { name: "oxlint" },
+        state: "not-included",
+        recovery: {
+          kind: "engine-instructions",
+          detail:
+            "extend ./hone.oxlint.json after any configuration that changes the selected rules",
         },
-        line: `eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run ${PROJECT_COMMAND} and commit every file it writes`,
       },
-      {
-        name: "an out-of-date slice",
-        problem: { scope: "slice", engine: ESLINT_ENGINE, state: "out-of-date", file: SLICE },
-        line: `eslint out-of-date packages/web/hone.eslint.mjs: that slice differs from what hone project writes now; run ${PROJECT_COMMAND} and commit every file it writes`,
-      },
-      {
-        name: "an obsolete projection file",
-        problem: {
-          scope: "file",
-          engine: ESLINT_ENGINE,
-          state: "left-over",
-          file: repoPathOf("hone.eslint.ts"),
+      file: "packages/web/hone.oxlint.json",
+      line: "oxlint not-included packages/web/hone.oxlint.json: extend ./hone.oxlint.json after any configuration that changes the selected rules",
+    },
+    {
+      name: "a slice with a supplied reason its configuration is missing",
+      problem: {
+        scope: "slice",
+        engine: { name: "oxlint" },
+        state: "unconfigured",
+        recovery: {
+          kind: "engine-instructions",
+          detail: "the repository root has no tracked config",
         },
-        line: `eslint left-over hone.eslint.ts: hone project no longer writes this file for the selected projection kind; run ${PROJECT_COMMAND} to remove it`,
       },
-      {
-        name: "a missing slice",
-        problem: ESLINT_SLICE_PROBLEM,
-        line: `eslint missing packages/web/hone.eslint.mjs: that slice is not written; run ${PROJECT_COMMAND} and commit every file it writes`,
-      },
-      {
-        name: "a missing declaration of a slice's type",
-        problem: {
-          scope: "slice",
-          engine: ESLINT_ENGINE,
-          state: "missing",
-          file: repoPathOf("packages/web/hone.eslint.d.mts"),
-        },
-        line: `eslint missing packages/web/hone.eslint.d.mts: that slice is not written; run ${PROJECT_COMMAND} and commit every file it writes`,
-      },
-      {
-        name: "a slice with no configuration to load it",
-        problem: {
-          scope: "slice",
-          engine: ESLINT_ENGINE,
-          state: "unconfigured",
-          file: SLICE,
-          recovery: { kind: "generate-configuration" },
-        },
-        line: "eslint unconfigured packages/web/hone.eslint.mjs: packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
-      },
-      {
-        name: "a slice with a supplied reason its projection is not in effect",
-        problem: {
-          scope: "slice",
-          engine: { name: "oxlint" },
-          state: "not-included",
-          file: repoPathOf("packages/web/hone.oxlint.json"),
-          recovery: {
-            kind: "engine-instructions",
-            detail:
-              "extend ./hone.oxlint.json after any configuration that changes the selected rules",
-          },
-        },
-        line: "oxlint not-included packages/web/hone.oxlint.json: extend ./hone.oxlint.json after any configuration that changes the selected rules",
-      },
-      {
-        name: "a slice with a supplied reason its configuration is missing",
-        problem: {
-          scope: "slice",
-          engine: { name: "oxlint" },
-          state: "unconfigured",
-          file: repoPathOf("hone.oxlint.json"),
-          recovery: {
-            kind: "engine-instructions",
-            detail: "the repository root has no tracked config",
-          },
-        },
-        line: `oxlint unconfigured hone.oxlint.json: the repository root has no tracked config; regenerate the projection with ${PROJECT_COMMAND}`,
-      },
-    ],
-  )("prints $name", ({ problem, line }) => {
-    const printed = projectionProblemLine({ projectCommand: PROJECT_COMMAND, problem });
+      file: "hone.oxlint.json",
+      line: `oxlint unconfigured hone.oxlint.json: the repository root has no tracked config; regenerate the projection with node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop`,
+    },
+  ] as const)("prints $name", ({ problem, file, line }) => {
+    const problemFile = createRepoPath(file);
+    assert(problemFile.outcome === "ok");
+
+    const printed = projectionProblemLine({
+      projectCommand: PROJECT_COMMAND,
+      problem: { ...problem, file: problemFile.value },
+    });
 
     expect(printed).toBe(line);
   });
 
   it("names the typed projection when the repository projects the ts kind and it is out of date", () => {
+    const typedFile = createRepoPath("hone.eslint.ts");
+    assert(typedFile.outcome === "ok");
+
     const line = projectionProblemLine({
       projectCommand: PROJECT_COMMAND,
       problem: {
         scope: "projection",
         engine: ESLINT_ENGINE,
         state: "out-of-date",
-        file: repoPathOf("hone.eslint.ts"),
+        file: typedFile.value,
       },
     });
 
@@ -288,12 +351,15 @@ describe("projectionProblemLine", () => {
 
 describe("projectionMissingLine", () => {
   it("names the engine whose projection is not written and the project command", () => {
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+
     const line = projectionMissingLine({
       unmeasured: {
         kind: "engine-not-run",
         engine: ESLINT_ENGINE,
         projection: "missing",
-        file: repoPathOf("hone.eslint.mjs"),
+        file: projectionFile.value,
       },
       projectCommand: "node /tool/hone.js project --repo /repo",
     });
@@ -304,12 +370,15 @@ describe("projectionMissingLine", () => {
   });
 
   it("names the typed projection when the repository projects the ts kind", () => {
+    const typedFile = createRepoPath("hone.eslint.ts");
+    assert(typedFile.outcome === "ok");
+
     const line = projectionMissingLine({
       unmeasured: {
         kind: "engine-not-run",
         engine: ESLINT_ENGINE,
         projection: "missing",
-        file: repoPathOf("hone.eslint.ts"),
+        file: typedFile.value,
       },
       projectCommand: "node /tool/hone.js project --repo /repo",
     });
@@ -322,8 +391,15 @@ describe("projectionMissingLine", () => {
 
 describe("createAssessmentLine", () => {
   it("names nested folders where the parent projection does not apply", () => {
+    const legacyFolder = createRepoPath(LEGACY_FOLDER);
+    assert(legacyFolder.outcome === "ok");
+
     const line = createAssessmentLine({
-      partial: { concern: "nested-projection", engine: ESLINT_ENGINE, folders: [LEGACY] },
+      partial: {
+        concern: "nested-projection",
+        engine: ESLINT_ENGINE,
+        folders: [legacyFolder.value],
+      },
     });
 
     expect(line).toBe(

@@ -6,7 +6,8 @@ import { installFormOf } from "../../../node/modules/install-layout.ts";
 import { createDefaultModuleLoaderPort } from "../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { mapRootResolutionToToolchainLoad } from "../../protocol/toolchain/toolchain-load.ts";
-import { eslintRunnerModuleOver } from "./eslint-runner-module.ts";
+import { createEslintRunnerModule } from "./eslint-runner-module.ts";
+import { createEslintProjectionFiles } from "./projection/projection-kinds.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "./toolchain/eslint-toolchain.ts";
 import { createDeferredReusedRuleSourcesPort } from "./toolchain/reused-rule-sources.ts";
 
@@ -29,11 +30,12 @@ const peers = mapRootResolutionToToolchainLoad({
 });
 
 export const { namedChecksRunner, namedConfigurationRun, versionOneProjectionOver } =
-  eslintRunnerModuleOver({
+  createEslintRunnerModule({
     toolchain: peers.then((loaded) =>
       loaded.outcome === "failed" ? loaded : loadEslintToolchain({ peers: loaded.value }),
     ),
     reusedRuleSources: createDeferredReusedRuleSourcesPort({ peers }),
+    projectionFiles: createEslintProjectionFiles(),
     platform: {
       fileText: createDefaultFileTextPort({}),
       fileRemoval: createDefaultFileRemovalPort({}),

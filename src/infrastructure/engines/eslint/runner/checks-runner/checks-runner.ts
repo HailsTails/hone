@@ -100,6 +100,7 @@ import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
   createChecksModuleText,
   createChecksProjectionText,
+  mapChecksProjectionOutputsToTypedFiles,
   type ProjectedCheck,
   type ProjectedPlugin,
 } from "../projection/checks-projection.ts";
@@ -111,7 +112,8 @@ import {
 } from "../projection/projected-checks.ts";
 import {
   type ChecksProjectionOutputs,
-  createChecksProjectionOutputs,
+  type EslintProjectionFiles,
+  mapKindToChecksProjectionOutputs,
 } from "../projection/projection-kinds.ts";
 import { type ProjectionStates, projectionStateAt } from "../projection/projection-states.ts";
 import {
@@ -457,6 +459,7 @@ type SliceRequest = {
   readonly run: NamedEslintRunRequest;
   readonly projected: readonly ProjectedCheck[];
   readonly ports: ChecksRunnerPorts;
+  readonly projectionFiles: EslintProjectionFiles;
   readonly slices: ChecksSlices;
 };
 
@@ -575,6 +578,7 @@ const createExpectedChecks = (
       file: request.outputs.checks,
       text: createChecksModuleText({
         kind: request.run.projectionKind,
+        typedFiles: mapChecksProjectionOutputsToTypedFiles({ outputs: request.outputs }),
         pluginImport: pluginImport.specifier,
         namespacePluginImport: namespacePluginImport.specifier,
         plugins: plugins.value,
@@ -626,7 +630,10 @@ const buildExpectedDeclarations = (request: {
 };
 
 const createExpectedFiles = (request: SliceRequest): Result<ExpectedFiles, RunnerFailure> => {
-  const outputs = createChecksProjectionOutputs({ kind: request.run.projectionKind });
+  const outputs = mapKindToChecksProjectionOutputs({
+    kind: request.run.projectionKind,
+    files: request.projectionFiles,
+  });
   const checks = createExpectedChecks({ ...request, outputs });
   return checks.outcome === "failed"
     ? checks
@@ -704,6 +711,7 @@ const readCurrentProjectionStatus = (
   const removals = findLeftOverProjectionFiles({
     ...request.platform,
     ...request.run,
+    projectionFiles: request.projectionFiles,
     slices: request.slices,
   }).map((file): ChecksProjectionProblem => ({
     file,
@@ -719,7 +727,7 @@ const readCurrentProjectionStatus = (
   };
 };
 
-const unconfiguredSlicesOf = (request: {
+const listUnconfiguredSlices = (request: {
   readonly run: NamedEngineRunRequest;
   readonly platform: EslintPlatformPorts;
   readonly slices: ChecksSlices;
@@ -1032,7 +1040,7 @@ const readProjectionStatus = (
         outcome: "ok",
         value: {
           ...written.value,
-          slices: [...written.value.slices, ...unconfiguredSlicesOf(request)],
+          slices: [...written.value.slices, ...listUnconfiguredSlices(request)],
         },
       };
 };
@@ -1108,6 +1116,7 @@ const createProjectedFiles = (request: {
   readonly run: NamedEslintRunRequest;
   readonly ports: ChecksRunnerPorts;
   readonly platform: EslintPlatformPorts;
+  readonly projectionFiles: EslintProjectionFiles;
 }): Outcome<readonly ProjectionEntry[]> => {
   const projected = projectedNamedChecksOf({
     checks: request.run.checks ?? [],
@@ -1126,42 +1135,53 @@ const createProjectedFiles = (request: {
   const slices = slicesOver({
     run: request.run,
     lookup: lookupOf(request),
-    configuration: createChecksProjectionOutputs({ kind: request.run.projectionKind })
-      .configuration,
+    configuration: mapKindToChecksProjectionOutputs({
+      kind: request.run.projectionKind,
+      files: request.projectionFiles,
+    }).configuration,
   });
   const expected = createExpectedFiles({ ...request, projected: projected.value, slices });
   if (expected.outcome === "failed") return expected;
   const { root, checks, packages, declarations } = expected.value;
-  const removals = findLeftOverProjectionFiles({ ...request.platform, ...request.run, slices }).map(
-    (file): ProjectionEntry => ({ kind: "remove", file }),
-  );
+  const removals = findLeftOverProjectionFiles({
+    ...request.platform,
+    ...request.run,
+    projectionFiles: request.projectionFiles,
+    slices,
+  }).map((file): ProjectionEntry => ({ kind: "remove", file }));
   return { outcome: "ok", value: [root, checks, ...packages, ...declarations, ...removals] };
 };
-
-export type ProjectedRun = (
-  request: Pick<ProjectedRunRequest, "run" | "names" | "projectionStatusOf">,
-) => Promise<MeasuredRun>;
 
 type ChecksRunnerRequest = {
   readonly ports: ChecksRunnerPorts;
   readonly platform: EslintPlatformPorts;
+  readonly projectionFiles: EslintProjectionFiles;
 };
 
-export const createProjectedRun =
-  (request: ChecksRunnerRequest): ProjectedRun =>
-  (projected) =>
-    projectedRun({ ...request, ...projected });
+export const runNamedConfiguration = (
+  request: ChecksRunnerRequest & Pick<ProjectedRunRequest, "run" | "names">,
+): Promise<MeasuredRun> =>
+  projectedRun({
+    ...request,
+    projectionStatusOf: () => ({
+      outcome: "ok",
+      value: { projection: "current", projectionFile: request.names.configuration, slices: [] },
+    }),
+  });
 
 const NO_RULE_IDS: ReadonlyMap<CheckAddressText, string> = new Map();
 
-export const checksRunnerOver = (request: ChecksRunnerRequest): EslintChecksRunner => ({
+export const createRequestChecksRunner = (request: ChecksRunnerRequest): EslintChecksRunner => ({
   run: async (run) => {
     const measured = await projectedRun({
       ...request,
       run,
       names: {
         settingsFile: SETTINGS_FILE_NAME,
-        configuration: createChecksProjectionOutputs({ kind: run.projectionKind }).configuration,
+        configuration: mapKindToChecksProjectionOutputs({
+          kind: run.projectionKind,
+          files: request.projectionFiles,
+        }).configuration,
         ruleIds: NO_RULE_IDS,
         packageFiles: [],
       },
@@ -1190,8 +1210,11 @@ export const createChecksRunnerPorts = (platform: EslintPlatformPorts): ChecksRu
   eslint: platform.eslint,
 });
 
-export const createChecksRunner = (platform: EslintPlatformPorts): EslintChecksRunner =>
-  checksRunnerOver({ platform, ports: createChecksRunnerPorts(platform) });
+export const createChecksRunner = (request: {
+  readonly platform: EslintPlatformPorts;
+  readonly projectionFiles: EslintProjectionFiles;
+}): EslintChecksRunner =>
+  createRequestChecksRunner({ ...request, ports: createChecksRunnerPorts(request.platform) });
 
 export const bindEslintChecksModule = (request: {
   readonly runner: Promise<Result<EslintChecksRunner, RunnerFailure>>;

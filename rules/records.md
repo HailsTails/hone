@@ -42,7 +42,7 @@ Hone has four record kinds.
 
 ### Who may create each one without a person
 
-Only the tool, and only debt, for findings the base revision already held ("record-debt", today). Every other kind is written by a person or an agent, and does the reasoning itself.
+Only the tool, and only debt ("record-debt", today); the check's forfeiture decides whether that debt holds. Every other kind is written by a person or an agent, and does the reasoning itself.
 
 ### Merged into the kinds, or not a kind
 
@@ -120,7 +120,7 @@ Each file under `hone-records/` is a document with `"version": 2` and a `records
 | Kind | File under `hone-records/` | Fields |
 |---|---|---|
 | Authorised location | `authorised-locations/<symptom>.json` | `answers` (`<symptom>#<check>`), `file`, `case`, `owes` and `whyChain`. Include `outsideParty` when the correct use binds one. |
-| Debt | `debt/<symptom>.json` | `answers` (`<symptom>` or `<symptom>#<check>`), `file` and optional `note`, `findings` and `held` fields; `held` counts the inline exceptions `findings` includes. `findings`, if present, is a whole number, and `held`, if present, a positive integer. |
+| Debt | `debt/<symptom>.json` | `answers` (`<symptom>` or `<symptom>#<check>`), `file` and optional `note` and `findings` fields. `findings`, if present, is a whole number. |
 | Deviation | `deviations/<recipe>.json` | `recipe`, `file`, `recipeReason`, `reasonFails`, `evidence` and `ruleHolds`. |
 | Dependency record | `dependency-records.json` | `dependency`, `nativeWay`, `whyNotEnough` and an optional `peerRisk`. |
 

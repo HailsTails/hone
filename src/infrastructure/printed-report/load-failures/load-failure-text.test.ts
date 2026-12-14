@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import { loadFailureDetail, loadFailureText } from "./load-failure-text.ts";
 
@@ -36,8 +36,11 @@ describe("loadFailureText", () => {
   });
 
   it("prints an untracked ESLint config root with what the entry must be", () => {
+    const root = createRepoPath("packages/Web");
+    assert(root.outcome === "ok");
+
     const failureText = loadFailureText({
-      failure: { kind: "config-root-untracked", root: repoPathOf("packages/Web") },
+      failure: { kind: "config-root-untracked", root: root.value },
     });
 
     expect(failureText).toBe(
@@ -119,15 +122,14 @@ describe("loadFailureText", () => {
   });
 
   it("prints runner-failed with its mechanism and the runner failure's kind and fields", () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+
     const failureText = loadFailureText({
       failure: {
         kind: "runner-failed",
         mechanism: WALKER,
-        failure: {
-          kind: "file-unparseable",
-          file: repoPathOf("src/a.ts"),
-          detail: "unexpected token",
-        },
+        failure: { kind: "file-unparseable", file: file.value, detail: "unexpected token" },
       },
     });
 

@@ -11,7 +11,6 @@ import type {
   Check,
   Engine,
   Principle,
-  RecordKind,
   Recipe,
   Rule,
   Symptom,
@@ -26,7 +25,6 @@ import type {
   PlacedRecord,
   RecordPlace,
   RecordsDocument,
-  RecordsDocumentRefusal,
   RefusedRecord,
   StatedDebt,
   SymptomReach,
@@ -35,6 +33,7 @@ import type { RecordsEdit } from "../../domain/records/hone-records/records-edit
 import type { WhyChain } from "../../domain/records/why-chain.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
@@ -45,7 +44,7 @@ import type { RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import type { RecordsStore } from "../ports/records/records-store.ts";
-import { authoriseOf, pruneDebt, type RecordDebtRequest, recordDebt } from "./record-commands.ts";
+import { authorise, pruneDebt, type RecordDebtRequest, recordDebt } from "./record-commands.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -314,8 +313,6 @@ const UNCATALOGUED_FINDING: CheckFinding = {
   check: "unknown-symptom#nowhere",
 };
 
-const NEW_FILE_FINDING: CheckFinding = { ...CLOCK_FINDING, file: NEW_FILE };
-
 const TOUCHED_FINDING: CheckFinding = {
   ruleSet: TOOL_RULE_SET,
   check: "claimed-type#cast-expressions",
@@ -360,10 +357,9 @@ const HELD_CLOCK_DEBT: PlacedRecord = {
   },
 };
 
-const CLOCK_ANSWERED_ONCE: Pick<DebtCount, "answered" | "inlineExceptions" | "checks"> = {
+const CLOCK_ANSWERED_ONCE: Pick<DebtCount, "answered" | "checks"> = {
   answered: 1,
-  inlineExceptions: 0,
-  checks: [{ check: "date-used-directly#clock-sources", answered: 1, inlineExceptions: 0 }],
+  checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
 };
 
 const NO_EFFECTS: RecordedDebtEffects = {
@@ -384,8 +380,7 @@ const WHOLE_CLOCK_COUNT: DebtCount = {
     holding: { held: "stated" },
   },
   answered: 1,
-  inlineExceptions: 0,
-  checks: [{ check: "date-used-directly#clock-sources", answered: 1, inlineExceptions: 0 }],
+  checks: [{ check: "date-used-directly#clock-sources", answered: 1 }],
 };
 
 const WHOLE_CLOCK_REPLACED = {
@@ -403,14 +398,6 @@ const CLOCK_SOURCES_ADDITION = {
     note: "inherited",
   },
 };
-
-const NOT_A_RECORDS_DOCUMENT: readonly RecordsDocumentRefusal[] = [
-  {
-    kind: "document-refused",
-    file: DEBT_FILE,
-    issues: [{ path: ["version"], message: "Invalid input: expected 2" }],
-  },
-];
 
 const sourceOf = (request: {
   readonly documents: readonly RecordsDocument[];
@@ -516,10 +503,7 @@ const UNMEASURED: TouchedSet = {
   base: { state: "git-failed", revision: "origin/main", gitMessage: "bad revision" },
 };
 
-const OVER_COUNTED = { reason: "over-counted", inlineExceptions: 0 } satisfies Pick<
-  OverCountedDebt,
-  "reason" | "inlineExceptions"
->;
+const OVER_COUNTED = { reason: "over-counted" } satisfies Pick<OverCountedDebt, "reason">;
 
 describe("hone record-debt over a run's unanswered findings", () => {
   const walkerRun: NamedGovernedRun = {
@@ -535,12 +519,13 @@ describe("hone record-debt over a run's unanswered findings", () => {
       answered: [],
       unrecorded: [],
       stale: [],
+      refused: [],
       debtCounts: [],
       debtFindingCounts: createFindingCounts({ findings: [CLOCK_FINDING] }),
     },
     runs: [walkerRun, { ...walkerRun, mechanism: ESLINT }],
+    records: [],
     touched: NOTHING_CHANGED,
-    changed: new Set(),
     totals: [],
     baselined: [],
     moved: [],
@@ -553,9 +538,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
@@ -589,9 +573,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
@@ -625,6 +608,36 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect(apply).toHaveBeenCalledWith({ edit: { write: [DEBT_DOCUMENT], remove: [] } });
   });
 
+  it("writes the debt record under the records folder the ports carry", () => {
+    const recordsFolder = createRepoPath("config/records");
+    assert(recordsFolder.outcome === "ok");
+    const { store } = storeOf();
+    const recordsEditor = createAddingEditor({ added: [DEBT_DOCUMENT] });
+
+    recordDebt({
+      ports: {
+        recordsFolder: recordsFolder.value,
+        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+        recordsEditor,
+        source: sourceOf({ documents: [] }),
+        store,
+      },
+      run: request,
+    });
+    const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
+
+    expect(added).toEqual([
+      [
+        {
+          documents: [],
+          additions: [
+            { file: "config/records/debt/date-used-directly.json", entry: CLOCK_DEBT_ENTRY },
+          ],
+        },
+      ],
+    ]);
+  });
+
   it("repoints each record the run found held at a moved path, writing the repointed document, with no finding to record", () => {
     const { apply, store } = storeOf();
     const moved = repoPathOf("src/charges/charge-order.ts");
@@ -641,15 +654,15 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: readerHolding({ records: [HELD_CLOCK_DEBT] }),
         recordsEditor,
         source: sourceOf({ documents: [DEBT_DOCUMENT] }),
         store,
       },
       run: {
         ...request,
+        records: [HELD_CLOCK_DEBT],
         report: { ...request.report, findings: [] },
         moved: [{ place: HELD_CLOCK_DEBT.place, file: moved }],
       },
@@ -691,10 +704,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       findings: 3,
       holding: { held: "stated" },
     };
-    const recountedDocument: RecordsDocument = {
-      file: DEBT_FILE,
-      document: { version: 2, records: [CLOCK_DEBT_ENTRY] },
-    };
+    const recountedDocument: RecordsDocument = { ...DEBT_DOCUMENT };
     const recordsEditor = {
       ...createAddingEditor({ added: [] }),
       mapRecountsToDocuments: vi
@@ -704,17 +714,18 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: readerHolding({ records: [{ place, record: debt }] }),
         recordsEditor,
         source: sourceOf({ documents: [DEBT_DOCUMENT] }),
         store,
       },
       run: {
         ...request,
+        records: [{ place, record: debt }],
         report: {
           findings: [],
+          refused: [],
           answered: [],
           unrecorded: [],
           debtFindingCounts: createFindingCounts({ findings: [CLOCK_FINDING] }),
@@ -745,7 +756,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
   });
 
-  it("writes what the run answers for a pair the comparison baselined on a touched file, saying the inline exceptions it holds", () => {
+  it("writes what the run answers for a pair the comparison baselined on a touched file", () => {
     const { apply, store } = storeOf();
     const place: RecordPlace = { file: DEBT_FILE, index: 0 };
     const debt: StatedDebt = {
@@ -765,15 +776,15 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: readerHolding({ records: [{ place, record: debt }] }),
         recordsEditor,
         source: sourceOf({ documents: [DEBT_DOCUMENT] }),
         store,
       },
       run: {
         ...request,
+        records: [{ place, record: debt }],
         report: {
           ...request.report,
           findings: [],
@@ -782,8 +793,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
               place,
               debt,
               answered: 4,
-              inlineExceptions: 2,
-              checks: [{ check: CLOCK_FINDING.check, answered: 4, inlineExceptions: 0 }],
+              checks: [{ check: CLOCK_FINDING.check, answered: 4 }],
             },
           ],
         },
@@ -799,9 +809,9 @@ describe("hone record-debt over a run's unanswered findings", () => {
     }).toEqual({
       recorded: {
         outcome: "ok",
-        value: { ...NO_EFFECTS, recounted: [{ place, debt, findings: 4, held: 2 }] },
+        value: { ...NO_EFFECTS, recounted: [{ place, debt, findings: 4 }] },
       },
-      recounts: [[{ documents: [DEBT_DOCUMENT], recounts: [{ place, findings: 4, held: 2 }] }]],
+      recounts: [[{ documents: [DEBT_DOCUMENT], recounts: [{ place, findings: 4 }] }]],
       stored: 1,
     });
   });
@@ -813,9 +823,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
@@ -880,9 +889,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
@@ -916,7 +924,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
   });
 
-  it("writes the run's count, which counts the inline disable the record will hold beside the finding, and says it holds it", () => {
+  it("writes the run's count, which counts the inline disable the record will hold beside the finding", () => {
     const { store } = storeOf();
     const recordsEditor = createAddingEditor({ added: [DEBT_DOCUMENT] });
     const added = vi.mocked(recordsEditor.documentsWithAdded);
@@ -934,9 +942,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
@@ -964,7 +971,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
               file: ORDER_FILE,
               effect: "recorded",
               findings: 2,
-              held: 1,
             },
           ],
         },
@@ -973,7 +979,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         [
           {
             documents: [],
-            additions: [{ file: DEBT_FILE, entry: { ...CLOCK_DEBT_ENTRY, findings: 2, held: 1 } }],
+            additions: [{ file: DEBT_FILE, entry: { ...CLOCK_DEBT_ENTRY, findings: 2 } }],
           },
         ],
       ],
@@ -986,15 +992,10 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: {
-          ...REPORT_CATALOGUE,
-          symptoms: [unnameable, CLAIMED_TYPE],
-          checks: [{ ...CLOCK_CHECK, symptom: unnameable }, CAST_CHECK],
-        },
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({
           catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: unnameable }, CAST_CHECK] }],
         }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store: storeOf().store,
@@ -1027,15 +1028,10 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: {
-          ...REPORT_CATALOGUE,
-          symptoms: [teamSymptom, CLAIMED_TYPE],
-          checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }, CAST_CHECK],
-        },
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({
           catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }, CAST_CHECK] }],
         }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store: storeOf().store,
@@ -1083,9 +1079,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [] }),
         store,
@@ -1125,26 +1120,51 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it("reads the held records from the source's documents, against the catalogue and no base", () => {
-    const { store } = storeOf();
-    const recordsReader = readerHolding({ records: [HELD_CLOCK_DEBT] });
+  it("writes nothing beside carried debt the run refused as changed since its base, leaving the refusal for the person to settle", () => {
+    const { apply, store } = storeOf();
 
-    recordDebt({
+    const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader,
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [DEBT_DOCUMENT] }),
         store,
       },
-      run: request,
+      run: {
+        ...request,
+        report: {
+          ...request.report,
+          refused: [
+            {
+              place: HELD_CLOCK_DEBT.place,
+              refusals: [{ kind: "carried-changed-since-base" }],
+              written: HELD_CLOCK_DEBT.record,
+            },
+          ],
+        },
+      },
     });
 
-    expect(recordsReader.recordsReadingOf).toHaveBeenCalledWith({
-      documents: [DEBT_DOCUMENT],
-      catalogue: REPORT_CATALOGUE,
-      base: { measured: "no", base: { state: "not-given" } },
+    expect({ recorded, applied: apply.mock.calls }).toEqual({
+      recorded: {
+        outcome: "ok",
+        value: {
+          outcomes: [
+            {
+              ruleSet: TOOL_RULE_SET,
+              address: "date-used-directly#clock-sources",
+              file: ORDER_FILE,
+              effect: "already-recorded",
+              heldIn: DEBT_FILE,
+            },
+          ],
+          recounted: [],
+          unraised: [],
+          increased: [],
+        },
+      },
+      applied: [],
     });
   });
 
@@ -1153,14 +1173,13 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: readerHolding({ records: [HELD_CLOCK_DEBT] }),
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [DEBT_DOCUMENT] }),
         store,
       },
-      run: request,
+      run: { ...request, records: [HELD_CLOCK_DEBT] },
     });
 
     expect(recorded).toEqual({
@@ -1183,123 +1202,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it("declines debt on a file the change created or changed when this run assesses forfeiture, as the check forfeits the same debt", () => {
-    const { apply, store } = storeOf();
-
-    const recorded = recordDebt({
-      ports: {
-        catalogue: REPORT_CATALOGUE,
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
-        recordsEditor: createAddingEditor({ added: [] }),
-        source: sourceOf({ documents: [] }),
-        store,
-      },
-      run: {
-        ...request,
-        report: {
-          ...request.report,
-          findings: [NEW_FILE_FINDING, TOUCHED_FINDING],
-          debtFindingCounts: createFindingCounts({ findings: [NEW_FILE_FINDING, TOUCHED_FINDING] }),
-        },
-        touched: NEW_AND_WEBHOOK_CHANGED,
-      },
-    });
-
-    expect(recorded).toEqual({
-      outcome: "ok",
-      value: {
-        outcomes: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "claimed-type#cast-expressions",
-            file: TOUCHED_FILE,
-            effect: "touched",
-            of: "finding",
-          },
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "date-used-directly#clock-sources",
-            file: NEW_FILE,
-            effect: "touched",
-            of: "finding",
-          },
-        ],
-        recounted: [],
-        unraised: [],
-        increased: [],
-      },
-    });
-    expect(apply).not.toHaveBeenCalled();
-  });
-
-  it("writes a changed file's debt under no-new-findings only while its check's total across the changed files stays at landing", () => {
-    const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
-    assert(landingRevisionCommit.outcome === "ok");
-    const { apply, store } = storeOf();
-    const recordsEditor = createAddingEditor({ added: [WEBHOOK_DEBT_DOCUMENT] });
-    const run: RecordDebtRequest = {
-      ...request,
-      report: {
-        ...request.report,
-        findings: [NEW_FILE_FINDING, TOUCHED_FINDING],
-        debtFindingCounts: createFindingCounts({ findings: [NEW_FILE_FINDING, TOUCHED_FINDING] }),
-      },
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([TOUCHED_FILE, NEW_FILE]),
-        landingRevision: landingRevisionCommit.value,
-      },
-      changed: new Set([TOUCHED_FILE, NEW_FILE]),
-      totals: [
-        { check: TOUCHED_FINDING.check, landing: 1, observed: 1, files: [TOUCHED_FILE] },
-        { check: NEW_FILE_FINDING.check, landing: 0, observed: 1, files: [NEW_FILE] },
-      ],
-    };
-
-    const recorded = recordDebt({
-      ports: {
-        catalogue: REPORT_CATALOGUE,
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
-        recordsEditor,
-        source: sourceOf({ documents: [] }),
-        store,
-      },
-      run,
-    });
-
-    expect(recorded).toEqual({
-      outcome: "ok",
-      value: {
-        ...NO_EFFECTS,
-        outcomes: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "claimed-type#cast-expressions",
-            file: TOUCHED_FILE,
-            effect: "recorded",
-            findings: 1,
-          },
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "date-used-directly#clock-sources",
-            file: NEW_FILE,
-            effect: "touched",
-            of: "finding",
-          },
-        ],
-        increased: [{ check: NEW_FILE_FINDING.check, files: [NEW_FILE], ceiling: 0, observed: 1 }],
-      },
-    });
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith(
-      expect.objectContaining({
-        additions: [{ file: WEBHOOK_DEBT_FILE, entry: WEBHOOK_DEBT_ENTRY }],
-      }),
-    );
-    expect(apply).toHaveBeenCalledWith({ edit: { write: [WEBHOOK_DEBT_DOCUMENT], remove: [] } });
-  });
-
   it("names each check whose total across the changed files grew past landing under no-new-findings, writing nothing, when debt answers every finding", () => {
     const landingRevisionCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landingRevisionCommit.outcome === "ok");
@@ -1312,7 +1214,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
         paths: new Set([ORDER_FILE]),
         landingRevision: landingRevisionCommit.value,
       },
-      changed: new Set([ORDER_FILE]),
       totals: [
         { check: "date-used-directly#clock-sources", landing: 4, observed: 5, files: [ORDER_FILE] },
         { check: "claimed-type#cast-expressions", landing: 2, observed: 2, files: [ORDER_FILE] },
@@ -1321,9 +1222,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [] }),
         store,
@@ -1352,55 +1252,61 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
   });
 
-  it("writes debt on a file the change changed when another run assesses forfeiture, as the check answers the finding by it", () => {
-    const { apply, store } = storeOf();
-    const recordsEditor = createAddingEditor({ added: [WEBHOOK_DEBT_DOCUMENT] });
+  it.each<{ readonly assessed: string; readonly touched: TouchedSet }>([
+    { assessed: "this run assesses forfeiture", touched: NEW_AND_WEBHOOK_CHANGED },
+    { assessed: "another run assesses forfeiture", touched: LEFT_TO_ANOTHER_RUN },
+    { assessed: "no base was given", touched: { measured: "no", base: { state: "not-given" } } },
+  ])(
+    "writes debt on a file the change changed when $assessed, leaving forfeiture to the check",
+    ({ touched }) => {
+      const { apply, store } = storeOf();
+      const recordsEditor = createAddingEditor({ added: [WEBHOOK_DEBT_DOCUMENT] });
 
-    const recorded = recordDebt({
-      ports: {
-        catalogue: REPORT_CATALOGUE,
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
-        recordsEditor,
-        source: sourceOf({ documents: [] }),
-        store,
-      },
-      run: {
-        ...request,
-        report: {
-          ...request.report,
-          findings: [TOUCHED_FINDING],
-          debtFindingCounts: createFindingCounts({ findings: [TOUCHED_FINDING] }),
+      const recorded = recordDebt({
+        ports: {
+          recordsFolder: RECORDS_FOLDER,
+          engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
+          recordsEditor,
+          source: sourceOf({ documents: [] }),
+          store,
         },
-        touched: LEFT_TO_ANOTHER_RUN,
-      },
-    });
-
-    expect(recorded).toEqual({
-      outcome: "ok",
-      value: {
-        outcomes: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            address: "claimed-type#cast-expressions",
-            file: TOUCHED_FILE,
-            effect: "recorded",
-            findings: 1,
+        run: {
+          ...request,
+          report: {
+            ...request.report,
+            findings: [TOUCHED_FINDING],
+            debtFindingCounts: createFindingCounts({ findings: [TOUCHED_FINDING] }),
           },
-        ],
-        recounted: [],
-        unraised: [],
-        increased: [],
-      },
-    });
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith(
-      expect.objectContaining({
-        documents: [],
-        additions: [{ file: WEBHOOK_DEBT_FILE, entry: WEBHOOK_DEBT_ENTRY }],
-      }),
-    );
-    expect(apply).toHaveBeenCalledWith({ edit: { write: [WEBHOOK_DEBT_DOCUMENT], remove: [] } });
-  });
+          touched,
+        },
+      });
+
+      expect(recorded).toEqual({
+        outcome: "ok",
+        value: {
+          outcomes: [
+            {
+              ruleSet: TOOL_RULE_SET,
+              address: "claimed-type#cast-expressions",
+              file: TOUCHED_FILE,
+              effect: "recorded",
+              findings: 1,
+            },
+          ],
+          recounted: [],
+          unraised: [],
+          increased: [],
+        },
+      });
+      expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith(
+        expect.objectContaining({
+          documents: [],
+          additions: [{ file: WEBHOOK_DEBT_FILE, entry: WEBHOOK_DEBT_ENTRY }],
+        }),
+      );
+      expect(apply).toHaveBeenCalledWith({ edit: { write: [WEBHOOK_DEBT_DOCUMENT], remove: [] } });
+    },
+  );
 
   it("gives a line to a finding it cannot record debt for, and records the others", () => {
     const { apply, store } = storeOf();
@@ -1408,9 +1314,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
@@ -1465,9 +1370,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
@@ -1508,9 +1412,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAddingEditor({ added: [] }),
         source,
         store,
@@ -1552,9 +1455,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [DEBT_DOCUMENT] }),
         store,
@@ -1563,6 +1465,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         ...request,
         report: {
           findings: [],
+          refused: [],
           answered: [],
           unrecorded: [],
           stale: [
@@ -1600,9 +1503,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor,
         source: sourceOf({ documents: [DEBT_DOCUMENT] }),
         store,
@@ -1632,9 +1534,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [] }),
         store,
@@ -1654,9 +1555,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [] }),
         store,
@@ -1676,53 +1576,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
   });
 
-  it("fails asking for a base when the run was given none", () => {
-    const { apply, store } = storeOf();
-
-    const recorded = recordDebt({
-      ports: {
-        catalogue: REPORT_CATALOGUE,
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
-        recordsEditor: createAddingEditor({ added: [] }),
-        source: sourceOf({ documents: [] }),
-        store,
-      },
-      run: { ...request, touched: { measured: "no", base: { state: "not-given" } } },
-    });
-
-    expect({ recorded, stored: apply.mock.calls }).toEqual({
-      recorded: { outcome: "failed", error: { kind: "base-required" } },
-      stored: [],
-    });
-  });
-
-  it("fails, without writing, when hone-records holds a file it cannot read as records", () => {
-    const { apply, store } = storeOf();
-
-    const recorded = recordDebt({
-      ports: {
-        catalogue: REPORT_CATALOGUE,
-        engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: {
-          recordsReadingOf: vi
-            .fn<RecordsReader["recordsReadingOf"]>()
-            .mockReturnValue({ outcome: "failed", error: NOT_A_RECORDS_DOCUMENT }),
-        },
-        recordsEditor: createAddingEditor({ added: [] }),
-        source: sourceOf({ documents: [{ file: DEBT_FILE, document: { records: [] } }] }),
-        store,
-      },
-      run: request,
-    });
-
-    expect(recorded).toEqual({
-      outcome: "failed",
-      error: { kind: "records-documents", refusals: NOT_A_RECORDS_DOCUMENT },
-    });
-    expect(apply).not.toHaveBeenCalled();
-  });
-
   it("passes on the failure of the store that could not write", () => {
     const { apply, store } = storeOf();
     apply.mockReturnValue({
@@ -1736,9 +1589,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt({
       ports: {
-        catalogue: REPORT_CATALOGUE,
+        recordsFolder: RECORDS_FOLDER,
         engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
-        recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAddingEditor({ added: [DEBT_DOCUMENT] }),
         source: sourceOf({ documents: [] }),
         store,
@@ -1963,7 +1815,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     expect(apply).toHaveBeenCalledWith({ edit: { write: [recountedDocument], remove: [] } });
   });
 
-  it("raises a count of 0 by the inline exception its debt holds on an untouched file, writing held, and gives back the one it leaves on a touched file", () => {
+  it("raises a count of 0 on an untouched file to what the run answers, and gives back the one it leaves on a touched file", () => {
     const { apply, store } = storeOf();
     const debt: StatedDebt = {
       kind: "debt",
@@ -1984,9 +1836,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       recounted: [raisedDocument],
     });
     const recount = vi.mocked(recordsEditor.mapRecountsToDocuments);
-    const checks = [
-      { check: "date-used-directly#clock-sources", answered: 1, inlineExceptions: 1 },
-    ] as const;
+    const checks = [{ check: "date-used-directly#clock-sources", answered: 1 }] as const;
 
     const pruned = pruneDebt({
       ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
@@ -1995,8 +1845,8 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         forfeited: [],
         stale: [],
         debtCounts: [
-          { ...untouched, answered: 1, inlineExceptions: 1, checks },
-          { ...touched, answered: 1, inlineExceptions: 1, checks },
+          { ...untouched, answered: 1, checks },
+          { ...touched, answered: 1, checks },
         ],
       },
       touched: NEW_AND_WEBHOOK_CHANGED,
@@ -2009,10 +1859,8 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         value: {
           debts: {
             removed: [],
-            recounted: [{ ...untouched, findings: 1, held: 1, raisedFrom: 0 }],
-            unraised: [
-              { ...touched, answered: 1, inlineExceptions: 1, recorded: 0, because: "touched" },
-            ],
+            recounted: [{ ...untouched, findings: 1, raisedFrom: 0 }],
+            unraised: [{ ...touched, answered: 1, recorded: 0 }],
           },
           records: [],
         },
@@ -2021,7 +1869,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         [
           {
             documents: [DEBT_DOCUMENT],
-            recounts: [{ place: untouched.place, findings: 1, held: 1 }],
+            recounts: [{ place: untouched.place, findings: 1 }],
           },
         ],
       ],
@@ -2029,7 +1877,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     });
   });
 
-  it("raises the count of a pair the comparison baselined on a touched file to what the run answers, saying the inline exceptions it holds", () => {
+  it("raises the count of a pair the comparison baselined on a touched file to what the run answers", () => {
     const { apply, store } = storeOf();
     const place: RecordPlace = { file: DEBT_FILE, index: 0 };
     const debt: StatedDebt = {
@@ -2057,8 +1905,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
             place,
             debt,
             answered: 4,
-            inlineExceptions: 2,
-            checks: [{ check: CLOCK_FINDING.check, answered: 4, inlineExceptions: 0 }],
+            checks: [{ check: CLOCK_FINDING.check, answered: 4 }],
           },
         ],
       },
@@ -2074,11 +1921,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       pruned: {
         outcome: "ok",
         value: {
-          debts: { removed: [], recounted: [{ place, debt, findings: 4, held: 2 }], unraised: [] },
+          debts: { removed: [], recounted: [{ place, debt, findings: 4 }], unraised: [] },
           records: [],
         },
       },
-      recounts: [[{ documents: [DEBT_DOCUMENT], recounts: [{ place, findings: 4, held: 2 }] }]],
+      recounts: [[{ documents: [DEBT_DOCUMENT], recounts: [{ place, findings: 4 }] }]],
       stored: [[{ edit: { write: [DEBT_DOCUMENT], remove: [] } }]],
     });
   });
@@ -2118,43 +1965,6 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       removed: [[{ documents: [DEBT_DOCUMENT], places: [WHOLE_CLOCK_COUNT.place] }]],
       stored: [[{ edit: { write: [DEBT_DOCUMENT], remove: [] } }]],
     });
-  });
-
-  it("adds the counted debt replacing whole-symptom debt with held where its check's count includes inline exceptions", () => {
-    const { store } = storeOf();
-    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-    assert(landing.outcome === "ok");
-    const recordsEditor = createRemovingEditor({
-      edit: { write: [DEBT_DOCUMENT], remove: [] },
-      recounted: [],
-    });
-    const count: DebtCount = {
-      ...WHOLE_CLOCK_COUNT,
-      inlineExceptions: 1,
-      checks: [{ check: "date-used-directly#clock-sources", answered: 1, inlineExceptions: 1 }],
-    };
-
-    pruneDebt({
-      ports: { recordsEditor, source: sourceOf({ documents: [DEBT_DOCUMENT] }), store },
-      report: { paid: [], forfeited: [], stale: [], debtCounts: [count] },
-      touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: landing.value },
-      baselined: [],
-    });
-    const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
-
-    expect(added).toEqual([
-      [
-        {
-          documents: [DEBT_DOCUMENT],
-          additions: [
-            {
-              ...CLOCK_SOURCES_ADDITION,
-              entry: { ...CLOCK_SOURCES_ADDITION.entry, held: 1 },
-            },
-          ],
-        },
-      ],
-    ]);
   });
 
   it("recounts before removing, handing the removal the recounted documents, and applies the edit once", () => {
@@ -2301,8 +2111,10 @@ const AUTHORISED_DOCUMENT: RecordsDocument = {
 describe("hone authorise over the person's arguments", () => {
   it("writes the one record when the reading accepts it", () => {
     const { apply, store } = storeOf();
-    const authorised = authoriseOf({
+
+    const authorised = authorise({
       ports: {
+        recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAddingEditor({ added: [AUTHORISED_DOCUMENT] }),
@@ -2325,8 +2137,10 @@ describe("hone authorise over the person's arguments", () => {
 
   it("writes nothing when the reading refuses the chain", () => {
     const { apply, store } = storeOf();
-    const authorised = authoriseOf({
+
+    const authorised = authorise({
       ports: {
+        recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
         recordsReader: readerRefusing({
           refused: [
@@ -2358,8 +2172,10 @@ describe("hone authorise over the person's arguments", () => {
 
   it("writes nothing for a record already held", () => {
     const { apply, store } = storeOf();
-    const authorised = authoriseOf({
+
+    const authorised = authorise({
       ports: {
+        recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
         recordsReader: readerRefusing({
           refused: [
@@ -2414,8 +2230,9 @@ describe("hone authorise over the person's arguments", () => {
         }),
     };
 
-    const authorised = authoriseOf({
+    const authorised = authorise({
       ports: {
+        recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
         recordsReader,
         recordsEditor: createAddingEditor({ added: [AUTHORISED_DOCUMENT] }),
@@ -2443,8 +2260,9 @@ describe("hone authorise over the person's arguments", () => {
   it("with the intent to repoint, writes nothing when no location with that identity is held", () => {
     const { apply, store } = storeOf();
 
-    const authorised = authoriseOf({
+    const authorised = authorise({
       ports: {
+        recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAddingEditor({ added: [AUTHORISED_DOCUMENT] }),
@@ -2465,8 +2283,10 @@ describe("hone authorise over the person's arguments", () => {
   it("fails, without reading, when the records folder cannot be read", () => {
     const { apply, store } = storeOf();
     const recordsReader = readerHolding({ records: [] });
-    const authorised = authoriseOf({
+
+    const authorised = authorise({
       ports: {
+        recordsFolder: RECORDS_FOLDER,
         catalogue: REPORT_CATALOGUE,
         recordsReader,
         recordsEditor: createAddingEditor({ added: [AUTHORISED_DOCUMENT] }),
@@ -2496,4 +2316,32 @@ describe("hone authorise over the person's arguments", () => {
     expect(recordsReader.recordsReadingOf).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
   });
+
+  it.each(["add", "repoint"] as const)(
+    "with the intent to %s, judges the location in the records folder the ports carry",
+    (intent) => {
+      const recordsFolder = createRepoPath("config/records");
+      assert(recordsFolder.outcome === "ok");
+      const { store } = storeOf();
+      const recordsEditor = createAddingEditor({ added: [] });
+
+      authorise({
+        ports: {
+          recordsFolder: recordsFolder.value,
+          catalogue: REPORT_CATALOGUE,
+          recordsReader: READER_HOLDING_NOTHING,
+          recordsEditor,
+          source: sourceOf({ documents: [] }),
+          store,
+        },
+        intent,
+        request: AUTHORISE,
+      });
+      const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
+
+      expect(added).toMatchObject([
+        [{ additions: [{ file: "config/records/authorised-locations/claimed-type.json" }] }],
+      ]);
+    },
+  );
 });

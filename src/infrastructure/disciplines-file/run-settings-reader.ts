@@ -1,7 +1,7 @@
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { absoluteWithin } from "../../domain/repository/absolute-within.ts";
+import { createAbsolutePath } from "../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { UnpinnedForfeitureAssessment } from "../../domain/settings/assessment.ts";
@@ -17,7 +17,7 @@ export const readRunSettings = (request: {
 }): Result<RunSettings<ReportOutput, UnpinnedForfeitureAssessment>, LoadFailure> => {
   const file = readSelectionFile({
     fileText: request.fileText,
-    path: absoluteWithin({ root: request.repoRoot, file: request.selectionFile }),
+    path: createAbsolutePath({ root: request.repoRoot, file: request.selectionFile }),
   });
   return file.outcome === "failed"
     ? file

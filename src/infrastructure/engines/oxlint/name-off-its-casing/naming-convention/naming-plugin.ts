@@ -1,11 +1,12 @@
 import type { RuleTester } from "oxlint/plugins-dev";
 
-import { readTypescriptEslintRule } from "../../runner/typescript-eslint-rule.ts";
+import { reusedTypescriptEslintRules } from "../../runner/toolchain/reused-typescript-eslint-rules.ts";
 
-const rule = await readTypescriptEslintRule({ name: "naming-convention" });
+const rule = reusedTypescriptEslintRules.rules["naming-convention"];
 
 type OxlintRule = Parameters<RuleTester["run"]>[1];
 type NamingContext = Parameters<NonNullable<OxlintRule["create"]>>[0];
+type RuleContext = Parameters<typeof rule.create>[0];
 
 export default {
   meta: { name: "hone-oxlint-naming", version: "0.0.0-local" },
@@ -19,9 +20,9 @@ export default {
         };
         const sourceCode = { parserServices };
         Object.setPrototypeOf(sourceCode, context.sourceCode);
-        const ruleContext = { sourceCode };
+        const ruleContext: object = { sourceCode };
         Object.setPrototypeOf(ruleContext, context);
-        return rule.create(ruleContext);
+        return rule.create(ruleContext as RuleContext);
       },
     },
   },

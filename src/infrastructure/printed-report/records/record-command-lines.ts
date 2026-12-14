@@ -5,18 +5,10 @@ import type {
 } from "../../../application/ports/authorising.ts";
 import type { UnansweringRecord } from "../../../domain/records/answering/answering.ts";
 import type { IncreasedTotal } from "../../../domain/records/answering/check-totals.ts";
-import {
-  type DebtEffect,
-  type DebtOutcome,
-  debtAddressOf,
-} from "../../../domain/records/debt/debt-effects.ts";
+import { type DebtOutcome, debtAddressOf } from "../../../domain/records/debt/debt-effects.ts";
 import { siteAddressText } from "../../../domain/records/debt/debt-sites.ts";
 import type { PrunableDebt, PrunedReason } from "../../../domain/records/debt/prunable-debt.ts";
-import type {
-  RecountedDebt,
-  UnraisedBecause,
-  UnraisedDebt,
-} from "../../../domain/records/debt/recounted-debt.ts";
+import type { RecountedDebt, UnraisedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { UnrecordableBecause } from "../../../domain/records/debt/unrecordable-site.ts";
 import type { RecordRepointing } from "../../../domain/records/hone-records/records-edit.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -34,15 +26,6 @@ import {
 import { scriptOptionAdviceOf } from "./script-option-advice.ts";
 
 const NO_DETAIL = "";
-
-type RecordableOrigin = Extract<DebtEffect, { readonly effect: "touched" }>["of"];
-
-const TOUCHED_DETAIL: Readonly<Record<RecordableOrigin, string>> = {
-  finding:
-    "this change created or changed the file, so this run would forfeit debt on it; fix the finding there",
-  "native-exception":
-    "this change created or changed the file, so this run would forfeit debt on it; fix what the comment hides, then remove the comment",
-};
 
 const UNRECORDABLE_DETAIL: Readonly<
   Record<Exclude<UnrecordableBecause["kind"], "command-line-option">, string>
@@ -83,8 +66,6 @@ const detailOf = (request: { readonly outcome: DebtOutcome }): string => {
       return `${recordsFileText({ file: outcome.heldIn })} already holds debt on this symptom and file; the check says why it does not answer`;
     case "left":
       return `under --leave ${outcome.under}; record it as an authorised location with a why chain, or fix it`;
-    case "touched":
-      return TOUCHED_DETAIL[outcome.of];
     case "nested-configuration":
       return `the file loads the ${outcome.mechanism} configuration in ${outcome.folder}, and ${outcome.selectionFolder} holds its own ${SETTINGS_FILE_NAME}. The parent projection cannot apply debt there (${NESTED_CONFIGURATION_ISSUE}). Fix the finding or govern the folder from this repository`;
     case "unrecordable":
@@ -104,8 +85,10 @@ export const debtOutcomeLine = (request: { readonly outcome: DebtOutcome }): str
 export const movedRecordLine = (request: { readonly moved: RecordRepointing }): string =>
   `${recordPlaceText(request.moved)} repointed to ${request.moved.file}`;
 
-export const projectNextLine = (request: { readonly projectCommand: string }): string =>
-  `run ${request.projectCommand} to put the recorded debt into effect`;
+export const createProjectionUnwrittenLine = (request: {
+  readonly projectCommand: string;
+}): string =>
+  `the records above are written, but writing the projection failed: run ${request.projectCommand} once the failure below is fixed`;
 
 const PRUNED_REASON_TEXT: Readonly<Record<PrunedReason, string>> = {
   paid: "paid",
@@ -127,25 +110,16 @@ export const mapRecountedToLine = (request: { readonly recounted: RecountedDebt 
   const { recounted } = request;
   const address = debtAddressOf({ debt: recounted.debt });
   if ("raisedFrom" in recounted) {
-    return `${address} raised ${recounted.debt.file}: from ${recounted.raisedFrom} to ${counted({ count: recounted.findings, noun: "finding" })}, counting each inline exception it holds`;
+    return `${address} raised ${recounted.debt.file}: from ${recounted.raisedFrom} to ${counted({ count: recounted.findings, noun: "finding" })} on a file this change does not touch`;
   }
   return "findings" in recounted
     ? `${address} counted ${recounted.debt.file}: ${counted({ count: recounted.findings, noun: "finding" })}`
     : `${address} replaced in ${recounted.debt.file} by ${recounted.checks.map(({ check, findings }) => `${check} ${counted({ count: findings, noun: "finding" })}`).join(", ")}`;
 };
 
-const UNRAISED_DETAIL: Readonly<Record<UnraisedBecause, string>> = {
-  touched:
-    "this change touches the file; raise the count with prune-debt in a change that touches nothing else",
-  "beyond-inline-exceptions":
-    "the inline exceptions it holds do not explain the difference, so the count is not raised; fix the findings that grew",
-  "inline-exceptions-counted":
-    "its held count says the count already includes the inline exceptions it holds, so the count is not raised; fix the findings that grew",
-};
-
 export const mapUnraisedToLine = (request: { readonly unraised: UnraisedDebt }): string => {
   const { unraised } = request;
-  return `${debtAddressOf({ debt: unraised.debt })} left ${unraised.debt.file}: counts ${unraised.recorded}, this run answers ${unraised.answered} with it, ${counted({ count: unraised.inlineExceptions, noun: "inline exception" })} included; ${UNRAISED_DETAIL[unraised.because]}`;
+  return `${debtAddressOf({ debt: unraised.debt })} left ${unraised.debt.file}: counts ${unraised.recorded}, this run answers ${unraised.answered} with it; this change touches the file, so its findings are held to the landing count`;
 };
 
 const authorisingLines = (request: {

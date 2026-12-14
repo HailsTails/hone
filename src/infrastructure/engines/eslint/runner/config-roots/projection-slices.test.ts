@@ -16,7 +16,7 @@ import {
   packageFoldersOf,
   nestedConfigurationFoldersOf,
   sliceRecordsOf,
-  slicePathOf,
+  mapRootToSlicePath,
   unprojectedFoldersOf,
 } from "./projection-slices.ts";
 
@@ -155,20 +155,33 @@ describe("configRootsOf", () => {
   });
 });
 
-describe("slicePathOf", () => {
-  it("keeps the repository root's projection at disciplines.eslint.mjs", () => {
-    const slicePath = slicePathOf({ root: REPOSITORY });
+describe("mapRootToSlicePath", () => {
+  it("keeps the repository root's projection at the projection file it is handed", () => {
+    const projectionFile = createRepoPath("team.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
 
-    expect(slicePath).toBe("disciplines.eslint.mjs");
+    const slicePath = mapRootToSlicePath({
+      root: REPOSITORY,
+      projectionFile: projectionFile.value,
+    });
+
+    expect(slicePath).toBe("team.eslint.mjs");
   });
 
-  it("writes a package's slice beside its eslint.config", () => {
-    const packagesA = createRepoPath("packages/a");
-    assert(packagesA.outcome === "ok");
+  it("writes a package's slice beside its eslint.config, named by the projection file it is handed", () => {
+    const paths = everyOk({
+      entries: ["packages/a", "team.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [packagesA, projectionFile] = paths.value;
 
-    const slicePath = slicePathOf({ root: { placement: "package", directory: packagesA.value } });
+    const slicePath = mapRootToSlicePath({
+      root: { placement: "package", directory: packagesA },
+      projectionFile,
+    });
 
-    expect(slicePath).toBe("packages/a/disciplines.eslint.mjs");
+    expect(slicePath).toBe("packages/a/team.eslint.mjs");
   });
 });
 

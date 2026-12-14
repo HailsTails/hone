@@ -62,7 +62,7 @@ const sharedOptionsSchema = z.object({
   repo: onceSchema,
   targetBaseRevision: onceSchema,
   baselineRevision: onceSchema,
-  sampleSettings: z.tuple([repoPathSchema]).transform(([given]) => given),
+  sampleSettings: onceSchema.pipe(repoPathSchema),
   unexpected: z.array(z.string()).max(0),
 });
 

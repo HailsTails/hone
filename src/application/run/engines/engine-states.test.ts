@@ -4,7 +4,7 @@ import type { Engine } from "../../../domain/language-layer/symptom-catalogue.ts
 import type { RunMeasurement } from "../../../domain/records/measurement/measured-at.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
-import type { NamedEngineProjection, NamedEngineRun } from "../../ports/engine/engine-run.ts";
+import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import {
   engineMeasurementOf,
   engineProblemsOf,
@@ -266,7 +266,7 @@ describe("engineUnmeasuredOf, an engine that measured nothing", () => {
       runs: [
         {
           ...ESLINT_RUN,
-          measured: [{ check: CAST, file: repoPathOf("src/a.ts") }],
+          measured: [{ check: CAST, file: repoPathOf("src/a.ts"), ruleSet: "hone" }],
         },
         WALKER_RUN,
       ],

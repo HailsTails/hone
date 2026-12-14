@@ -1,5 +1,4 @@
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import {
@@ -42,8 +41,6 @@ type FileRecordGroup = {
   readonly clauses: readonly ClauseAddress[];
   readonly files: readonly RepoPath[];
 };
-
-export const PROJECTION_PATH: RepoPath = repoPathOf("disciplines.eslint.mjs");
 
 const SOURCE_FILES = "**/*.{ts,tsx,mts,cts}";
 

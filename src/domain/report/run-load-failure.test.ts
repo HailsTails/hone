@@ -35,12 +35,6 @@ describe("createRunLoadFailure, a base the change refuses", () => {
       failure: { kind: "item-facts-in-page", path: "/repo/rules/typescript/symptoms/a.md" },
     });
   });
-
-  it("tags a run given no base as the change's", () => {
-    const tagged = createRunLoadFailure({ source: { kind: "base-required" } });
-
-    expect(tagged).toEqual({ context: "change", failure: { kind: "base-required" } });
-  });
 });
 
 describe("createRunLoadFailure, a failure no context owns yet", () => {
@@ -198,6 +192,22 @@ describe("createRunLoadFailure, a check choice the settings refuse", () => {
           kind: "check-settings-differ",
           address: "branch-in-a-test#loops",
           other: "branch-in-a-test#conditionals",
+        },
+      },
+    },
+    {
+      name: "a forfeiture override on a check that does not run",
+      source: {
+        kind: "forfeiture-override-refused",
+        address: "long-function#function-length",
+        listing: "unlisted",
+      },
+      failure: {
+        context: "settings",
+        failure: {
+          kind: "forfeiture-override-refused",
+          address: "long-function#function-length",
+          listing: "unlisted",
         },
       },
     },

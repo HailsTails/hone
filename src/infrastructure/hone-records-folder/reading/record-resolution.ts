@@ -28,7 +28,6 @@ import type {
   Owing,
   StatedOutsideParty,
   RecordRefusal,
-  RecordsAtBase,
   SymptomReach,
   RecordReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
@@ -51,7 +50,11 @@ import {
   deviationWireSchema,
   statedAuthorisedLocationWireSchema,
 } from "../records-wire.ts";
-import { createCarriedDebtStanding, createCarriedStanding } from "./carried-standing.ts";
+import {
+  type CarriedBase,
+  createCarriedDebtStanding,
+  createCarriedStanding,
+} from "./carried-standing.ts";
 import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
 
 type Resolution<Value> = Result<Value, readonly RecordRefusal[]>;
@@ -68,7 +71,7 @@ export type RecordLookups = Pick<
 > & { readonly recordsFolder: RepoPath };
 
 export type Resolving = RecordLookups & {
-  readonly base: RecordsAtBase;
+  readonly base: CarriedBase;
   readonly file: RepoPath;
   readonly entry: ReadonlyJsonValue;
 };
@@ -308,7 +311,7 @@ const resolveDebt = (
   if (form.outcome === "failed") {
     return form;
   }
-  const { answers: recorded, file, note, carried, findings, held } = form.value;
+  const { answers: recorded, file, note, carried, findings } = form.value;
   const symptom = createDebtSymptom({ ...request, recorded });
   const holding = debtHoldingOf({ ...request, carried });
   if (symptom.outcome === "failed" || holding.outcome === "failed") {
@@ -320,7 +323,6 @@ const resolveDebt = (
     file,
     ...(note === undefined ? {} : { note }),
     ...(findings === undefined ? {} : { findings }),
-    ...(held === undefined ? {} : { held }),
     holding: holding.value,
   });
 };

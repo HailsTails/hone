@@ -11,13 +11,14 @@ import type { DebtComparisonEvidence } from "../../domain/records/answering/debt
 import type { LandingEscape } from "../../domain/records/answering/landing-escapes.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
-import type { RunMeasurements } from "../../domain/records/measurement/measured-at.ts";
 import {
   createCarriedJudgement,
   unmeasuredCarriedRecords,
 } from "../../domain/records/measurement/records-unmeasured.ts";
 import type {
   AssessmentLeftElsewhere,
+  CheckForfeiture,
+  OverrideStanding,
   RunAssessment,
   RunReport,
   StaleEntry,
@@ -30,6 +31,7 @@ import {
   type TouchedSet,
 } from "../../domain/repository/touched-set.ts";
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
+import type { CheckBinding } from "../../domain/runner/check-binding.ts";
 import type { GeneratedFiles } from "../../domain/settings/conventions.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -122,7 +124,10 @@ const createRunAssessments = (
   ...createNestedProjectionAssessments(request.runs),
 ];
 
-type ReportStatus = Pick<RunReport, "not-adopted" | "not-run" | "editions" | "projection-problems">;
+type ReportStatus = Pick<
+  RunReport,
+  "not-adopted" | "not-run" | "editions" | "forfeitures" | "projection-problems"
+>;
 
 const createRunReport = (
   request: ReportInputs & {
@@ -171,6 +176,26 @@ const createRunReport = (
   };
 };
 
+const mapTouchedSetToOverrideStanding = (request: {
+  readonly touched: TouchedSet;
+}): OverrideStanding => {
+  const judgement = mapTouchedSetToBaseJudgement(request);
+  return judgement === "in-this-run" ? { standing: "applied" } : { standing: judgement };
+};
+
+const createCheckForfeitures = (request: {
+  readonly selected: NamedSettingsReading["selection"]["selected"];
+  readonly touched: TouchedSet;
+}): readonly CheckForfeiture[] => {
+  const standing = mapTouchedSetToOverrideStanding(request);
+  return request.selected.flatMap(({ check, forfeiture, replaced }): readonly CheckForfeiture[] => {
+    if (replaced !== undefined) {
+      return [{ check, forfeiture: replaced.forfeiture, standing: "replaced", by: replaced.by }];
+    }
+    return forfeiture === undefined ? [] : [{ check, forfeiture, ...standing }];
+  });
+};
+
 export type RunReportRequest = ReportInputs & {
   readonly selection: NamedSettingsReading["selection"];
   readonly answer: FindingAssessment;
@@ -178,9 +203,11 @@ export type RunReportRequest = ReportInputs & {
   readonly landing: readonly LandingEscape[];
 };
 
+type ComparedCheck = SelectedEngineCheck & Pick<CheckBinding, "ruleSet">;
+
 const createComparisonCoverage = (request: {
   readonly runs: readonly NamedEngineRun[];
-  readonly selected: readonly SelectedEngineCheck[];
+  readonly selected: readonly ComparedCheck[];
 }): DebtComparisonEvidence["coverage"] => {
   const outputs = new Set(request.runs.flatMap(({ comparedOutputs }) => comparedOutputs));
   const scoped = request.runs.flatMap(({ mechanism, coverage }) =>
@@ -199,8 +226,8 @@ const createComparisonCoverage = (request: {
     ? { kind: "scope-unavailable", engines: [...unavailable] }
     : {
         kind: "scoped",
-        pairs: request.selected.flatMap(({ address: check, engine }) =>
-          (candidates.get(engine) ?? []).map((file) => ({ check, file })),
+        pairs: request.selected.flatMap(({ address: check, engine, ruleSet }) =>
+          (candidates.get(engine) ?? []).map((file) => ({ check, file, ruleSet })),
         ),
         inapplicable: scoped.flatMap(({ inapplicable }) => inapplicable),
       };
@@ -210,28 +237,26 @@ const createComparisonEvidence = (
   request: RunReportRequest & {
     readonly status: ReportStatus;
     readonly unmeasured: RunReport["unmeasured"];
-    readonly selected: readonly SelectedEngineCheck[];
-    readonly measurements: RunMeasurements;
+    readonly selected: readonly ComparedCheck[];
   },
-): DebtComparisonEvidence => ({
-  base: request.records.base,
-  ruleSets: request.selection.selected.map(({ binding }) => binding.ruleSet),
-  coverage: createComparisonCoverage(request),
-  measured: request.measurements.runs.flatMap(({ measured, selected }) => {
-    const chosen = new Set(selected);
-    return measured.filter(({ check }) => chosen.has(check));
-  }),
-  exceptions: request.runs.flatMap(({ nativeExceptions }) => nativeExceptions),
-  landing: request.landing,
-  changed: request.changed,
-  renamed: request.renamed,
-  projection:
-    request.status["projection-problems"].length === 0 && request.unmeasured.length === 0
-      ? "current"
-      : "unmeasured",
-});
+): DebtComparisonEvidence => {
+  return {
+    base: request.records.base,
+    checks: request.selected.map(({ address }) => address),
+    coverage: createComparisonCoverage({ runs: request.runs, selected: request.selected }),
+    measured: request.runs.flatMap(({ measured }) => measured),
+    exceptions: request.runs.flatMap(({ nativeExceptions }) => nativeExceptions),
+    landing: request.landing,
+    changed: request.changed,
+    renamed: request.renamed,
+    projection:
+      request.status["projection-problems"].length === 0 && request.unmeasured.length === 0
+        ? "current"
+        : "unmeasured",
+  };
+};
 
-export const namedRunReportOf = (request: RunReportRequest): RunReport => {
+export const createNamedRunReport = (request: RunReportRequest): RunReport => {
   const { records, runs, selection } = request;
   const selected = selection.selected.map(({ binding }) => binding);
   const status = {
@@ -245,6 +270,7 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
         edition: binding.edition,
         latest: editions.latest,
       })),
+    forfeitures: createCheckForfeitures({ selected: selection.selected, touched: request.touched }),
     "projection-problems": engineProblemsOf({ runs }),
   };
   const findings = runs.flatMap(({ hits, mechanism }) =>
@@ -270,7 +296,6 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
         status,
         unmeasured,
         selected,
-        measurements,
       }),
   });
   return createRunReport({

@@ -1,13 +1,11 @@
 import type { CheckFinding, NamedGovernedRun } from "../../domain/finding/governance.ts";
 import type { CheckEngines } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
-import { filterInlineDisables } from "../../domain/records/answering/answering.ts";
 import {
   type CheckTotal,
   mapTotalsToIncreased,
 } from "../../domain/records/answering/check-totals.ts";
 import { mapAnsweredToObservedDebt } from "../../domain/records/answering/debt-standing.ts";
-import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import { type DebtOutcome, debtOutcomesOf } from "../../domain/records/debt/debt-effects.ts";
 import { createDebtSites, inSiteOrder } from "../../domain/records/debt/debt-sites.ts";
 import { createNativeDebtSites } from "../../domain/records/debt/native-debt-sites.ts";
@@ -22,10 +20,9 @@ import {
 } from "../../domain/records/debt/recounted-debt.ts";
 import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
 import type {
+  PlacedRecord,
   RecordPlace,
-  RecordsAtBase,
   RecordsDocument,
-  RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
 import type {
   RecordAddition,
@@ -33,13 +30,10 @@ import type {
   RecordRepointing,
   RecordsEdit,
 } from "../../domain/records/hone-records/records-edit.ts";
-import { createNamedRecordsFileUnderRoot } from "../../domain/records/hone-records/records-layout.ts";
+import { createNamedRecordsFile } from "../../domain/records/hone-records/records-layout.ts";
 import { symptomNameOf } from "../../domain/records/record-address.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
-import type {
-  BaseRequired,
-  RevisionWithoutMergeBase,
-} from "../../domain/repository/base-refusal.ts";
+import type { RevisionWithoutMergeBase } from "../../domain/repository/base-refusal.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
@@ -47,26 +41,23 @@ import type { Result } from "../../domain/result.ts";
 import type { CheckMeasurement } from "../../domain/runner/check-observations.ts";
 import type { AuthoriseIntent, AuthoriseOutcome, AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
-import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import type { RecordsStore, RecordsUnwritable } from "../ports/records/records-store.ts";
-import { type AuthorisingPorts, authorisingOf } from "./authorising.ts";
+import { type AuthorisingPorts, createAuthorising } from "./authorising.ts";
 import { createEvidenceRepointing, type EvidenceRepointingPorts } from "./evidence-repointing.ts";
 import { createRecordsEdit, type RecordsEditStep } from "./records-edit-steps.ts";
 
 export type RecordCommandFailure =
   | HoneRecordsFailure
   | RecordsUnwritable
-  | BaseRequired
   | RevisionWithoutMergeBase
   | { readonly kind: "git-failed"; readonly detail: string };
 
 export type RecordDebtPorts = {
-  readonly catalogue: SymptomCatalogue;
+  readonly recordsFolder: RepoPath;
   readonly engines: CheckEngines;
   readonly source: Pick<RecordsSource, "read">;
   readonly store: RecordsStore;
-  readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly recordsEditor: Pick<
     RecordsEditor,
     | "documentsWithAdded"
@@ -79,14 +70,20 @@ export type RecordDebtPorts = {
 export type RecordDebtRequest = {
   readonly report: Pick<
     RunReport,
-    "findings" | "answered" | "unrecorded" | "stale" | "debtCounts" | "debtFindingCounts"
+    | "findings"
+    | "answered"
+    | "unrecorded"
+    | "stale"
+    | "refused"
+    | "debtCounts"
+    | "debtFindingCounts"
   >;
   readonly runs: readonly NamedGovernedRun[];
   readonly touched: TouchedSet;
-  readonly changed: ReadonlySet<RepoPath>;
   readonly totals: readonly CheckTotal[];
   readonly baselined: readonly CheckMeasurement[];
   readonly moved: readonly RecordRepointing[];
+  readonly records: readonly PlacedRecord[];
   readonly leave: readonly RepoPath[];
 };
 
@@ -115,8 +112,6 @@ type Commanded<Value> = Result<Value, RecordCommandFailure>;
 
 const NO_OUTCOMES: Commanded<readonly DebtOutcome[]> = { outcome: "ok", value: [] };
 
-const UNMEASURED_BASE: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
-
 const documentsOf = (request: {
   readonly source: Pick<RecordsSource, "read">;
 }): Commanded<readonly RecordsDocument[]> => {
@@ -126,43 +121,30 @@ const documentsOf = (request: {
     : read;
 };
 
-const mapUnmeasuredBaseToFailure = (request: {
+const mapUnresolvedBaseToCommanded = (request: {
   readonly base: BaseRevisionAvailability;
-}): RecordCommandFailure => {
+}): Commanded<undefined> => {
   const { base } = request;
   switch (base.state) {
     case "not-given":
-      return { kind: "base-required" };
+      return { outcome: "ok", value: undefined };
     case "git-failed":
-      return { kind: "git-failed", detail: base.gitMessage };
+      return { outcome: "failed", error: { kind: "git-failed", detail: base.gitMessage } };
     case "without-merge-base":
-      return { kind: "revision-without-merge-base", revision: base.revision };
+      return {
+        outcome: "failed",
+        error: { kind: "revision-without-merge-base", revision: base.revision },
+      };
   }
-};
-
-const mapUnmeasuredBaseToCommanded = (request: {
-  readonly base: BaseRevisionAvailability;
-}): Commanded<never> => ({ outcome: "failed", error: mapUnmeasuredBaseToFailure(request) });
-
-const heldDebtOf = (request: {
-  readonly ports: RecordDebtPorts;
-  readonly documents: readonly RecordsDocument[];
-}): Commanded<RecordsReading> => {
-  const reading = request.ports.recordsReader.recordsReadingOf({
-    documents: request.documents,
-    catalogue: request.ports.catalogue,
-    base: UNMEASURED_BASE,
-  });
-  return reading.outcome === "failed"
-    ? { outcome: "failed", error: { kind: "records-documents", refusals: reading.error } }
-    : reading;
 };
 
 const createAddition = (request: {
   readonly outcome: Extract<DebtOutcome, { readonly effect: "recorded" }>;
+  readonly recordsFolder: RepoPath;
 }): Commanded<readonly RecordAddition[]> => {
   const { ruleSet } = request.outcome;
-  const file = createNamedRecordsFileUnderRoot({
+  const file = createNamedRecordsFile({
+    recordsFolder: request.recordsFolder,
     ruleSet,
     kind: "debt",
     name: symptomNameOf({ address: request.outcome.address }),
@@ -181,18 +163,19 @@ const createAddition = (request: {
               answers: request.outcome.address,
               file: request.outcome.file,
               findings: request.outcome.findings,
-              ...(request.outcome.held === undefined ? {} : { held: request.outcome.held }),
             },
           },
         ],
       };
 };
 
-const additionsOf = (request: {
+const createAdditions = (request: {
   readonly outcomes: readonly DebtOutcome[];
+  readonly recordsFolder: RepoPath;
 }): Commanded<readonly RecordAddition[]> => {
+  const { recordsFolder } = request;
   const additions = request.outcomes.flatMap((outcome) =>
-    outcome.effect === "recorded" ? [createAddition({ outcome })] : [],
+    outcome.effect === "recorded" ? [createAddition({ outcome, recordsFolder })] : [],
   );
   const failed = additions.find((addition) => addition.outcome === "failed");
   return (
@@ -207,15 +190,7 @@ const mapRecountedToRecounts = (request: {
   readonly recounted: readonly RecountedDebt[];
 }): readonly RecordRecount[] =>
   request.recounted.flatMap((recounted) =>
-    "findings" in recounted
-      ? [
-          {
-            place: recounted.place,
-            findings: recounted.findings,
-            ...(recounted.held === undefined ? {} : { held: recounted.held }),
-          },
-        ]
-      : [],
+    "findings" in recounted ? [{ place: recounted.place, findings: recounted.findings }] : [],
   );
 
 const mapRecountedToCheckRecords = (request: {
@@ -226,13 +201,12 @@ const mapRecountedToCheckRecords = (request: {
   );
   return {
     additions: replaced.flatMap(({ place, debt, checks }) =>
-      checks.map(({ check, findings, held }) => ({
+      checks.map(({ check, findings }) => ({
         file: place.file,
         entry: {
           answers: check,
           file: debt.file,
           findings,
-          ...(held === undefined ? {} : { held }),
           ...(debt.note === undefined ? {} : { note: debt.note }),
         },
       })),
@@ -345,28 +319,24 @@ const mapRunToOutcomes = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly debtFindings: readonly CheckFinding[];
 }): Commanded<readonly DebtOutcome[]> => {
-  const held = heldDebtOf(request);
-  if (held.outcome === "failed") {
-    return held;
-  }
   const { touched } = request.run;
   if (touched.measured === "no") {
-    return mapUnmeasuredBaseToCommanded({ base: touched.base });
+    const resolved = mapUnresolvedBaseToCommanded({ base: touched.base });
+    if (resolved.outcome === "failed") {
+      return resolved;
+    }
   }
   const { engines } = request.ports;
   const { report, runs } = request.run;
-  const siteCounts = {
-    counts: report.debtFindingCounts,
-    inlineExceptions: createFindingCounts({ findings: filterInlineDisables(report.unrecorded) }),
-  };
+  const counts = report.debtFindingCounts;
   const natives = createNativeDebtSites({
-    ...siteCounts,
+    counts,
     engines,
     unrecorded: report.unrecorded,
     runs,
   });
   const findings = createDebtSites({
-    ...siteCounts,
+    counts,
     engines,
     findings: request.debtFindings,
     runs,
@@ -376,11 +346,9 @@ const mapRunToOutcomes = (request: {
     value: debtOutcomesOf({
       sites: inSiteOrder({ sites: [...natives.recordable, ...findings.recordable] }),
       unrecordable: [...findings.unrecordable, ...natives.unrecordable],
-      records: held.value.records,
+      records: request.run.records,
+      refused: request.run.report.refused,
       leave: request.run.leave,
-      touched,
-      changed: request.run.changed,
-      totals: request.run.totals,
     }),
   };
 };
@@ -408,7 +376,10 @@ export const recordDebt = (request: {
   if (outcomes.outcome === "failed") {
     return outcomes;
   }
-  const additions = additionsOf({ outcomes: outcomes.value });
+  const additions = createAdditions({
+    outcomes: outcomes.value,
+    recordsFolder: ports.recordsFolder,
+  });
   if (additions.outcome === "failed") {
     return additions;
   }
@@ -469,7 +440,8 @@ const addLocation = (
   command: Documented & { readonly request: AuthoriseRequest },
 ): Commanded<AuthoriseOutcome> => {
   const { ports } = command;
-  const authorising = authorisingOf({
+  const authorising = createAuthorising({
+    recordsFolder: ports.recordsFolder,
     recordsReader: ports.recordsReader,
     recordsEditor: ports.recordsEditor,
     request: command.request,
@@ -492,6 +464,7 @@ const repointLocation = (
 ): Commanded<AuthoriseOutcome> => {
   const { ports } = command;
   const repointing = createEvidenceRepointing({
+    recordsFolder: ports.recordsFolder,
     recordsReader: ports.recordsReader,
     recordsEditor: ports.recordsEditor,
     request: command.request,
@@ -509,7 +482,7 @@ const repointLocation = (
   return stored.outcome === "failed" ? stored : { outcome: "ok", value: outcome };
 };
 
-export const authoriseOf = (command: {
+export const authorise = (command: {
   readonly ports: AuthorisePorts;
   readonly intent: AuthoriseIntent;
   readonly request: AuthoriseRequest;

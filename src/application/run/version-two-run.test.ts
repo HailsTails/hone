@@ -6,19 +6,20 @@ import type {
   Engine,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { CountedChecks } from "../../domain/records/answering/counted-checks.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
@@ -28,7 +29,9 @@ import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import type { LintCheckBinding } from "../../domain/runner/check-binding.ts";
 import type { BoundCheckHit } from "../../domain/runner/check-observations.ts";
+import type { AssessmentRequest, OverrideForfeiture } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
@@ -36,6 +39,7 @@ import {
   measureEngines,
   settledCatalogueOf,
   createVersionTwoInputs,
+  mapInputsToForfeiture,
   type VersionTwoPlan,
   type VersionTwoStages,
   runVersionTwo,
@@ -381,11 +385,32 @@ const createSettings = (edition: Edition): NamedSettingsReading => ({
   },
 });
 
+const LOOP_COUNTED: CountedChecks = {
+  checks: new Set(["loop-keyword#loop-statement"]),
+  symptoms: new Set(["loop-keyword"]),
+};
+
 const RECORDS: RecordsReading = {
   records: [],
   refused: [],
   notes: [],
   base: { measured: "yes", placements: [] },
+};
+
+const CLAIMED_TYPE_DEBT: RecordsReading = {
+  ...RECORDS,
+  records: [
+    {
+      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: { reaches: "whole-symptom" },
+        file: FILE_A,
+        holding: { held: "stated" },
+      },
+    },
+  ],
 };
 
 const HIT: BoundCheckHit = {
@@ -459,6 +484,7 @@ const GIVEN_BASE: RequestedBase = {
 const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
   renamed: vi.fn<BaseReads["renamed"]>(),
+  changedFiles: vi.fn<BaseReads["changedFiles"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
   comparability: vi.fn<BaseReads["comparability"]>(),
   landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
@@ -701,6 +727,51 @@ describe("runVersionTwo", () => {
     });
   });
 
+  it.each<{
+    readonly planned: string;
+    readonly assessment: VersionTwoPlan["assessment"];
+    readonly forfeited: RecordsReading["records"];
+  }>([
+    {
+      planned: "counts some checks and not the debt's, forfeits",
+      assessment: { forfeiture: "no-new-findings", counted: LOOP_COUNTED },
+      forfeited: CLAIMED_TYPE_DEBT.records,
+    },
+    {
+      planned: "counts every check, holds to its count",
+      assessment: { forfeiture: "no-new-findings" },
+      forfeited: [],
+    },
+  ])(
+    "when the run under no-new-findings $planned a touched file's debt",
+    async ({ assessment, forfeited }) => {
+      const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+      assert(baseCommit.outcome === "ok");
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const stages = createStubStages({
+        edition: firstEdition.value,
+        records: vi
+          .fn<VersionTwoStages["records"]>()
+          .mockReturnValue({ outcome: "ok", value: CLAIMED_TYPE_DEBT }),
+        touched: vi
+          .fn<VersionTwoStages["touched"]>()
+          .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+        baseCommit: baseCommit.value,
+      });
+      const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+      assert(inputs.outcome === "ok", "inputs are available");
+
+      const run = await runVersionTwo({
+        stages,
+        inputs: inputs.value,
+        plan: { assessment, reportOutput: "actionable", measuring: "when-debt-held" },
+      });
+
+      expect(run).toMatchObject({ outcome: "ok", value: { report: { forfeited } } });
+    },
+  );
+
   it("lists debt on a declared generated file stale as file-generated for a check that reads generated", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
@@ -756,12 +827,11 @@ describe("runVersionTwo", () => {
     });
   });
 
-  it("judges the records at the paths git moved them to, refusing each where it is held, counts both paths as changed, and measures with the files as they are", async () => {
+  it("judges the records at the paths git moved them to, refusing each where it is held, and counts both paths as changed", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettings(firstEdition.value);
     const debtAtBase = {
       place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
       record: {
@@ -810,12 +880,103 @@ describe("runVersionTwo", () => {
         { place: debtAtBase.place, refusals: [{ kind: "held-at-moved-path", movedTo: FILE_A }] },
       ],
     });
+  });
+
+  it("measures the records moved by git with the files as they are", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const settings = createSettings(firstEdition.value);
+    const debtAtBase = {
+      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: { reaches: "whole-symptom" },
+        file: repoPathOf("src/basket.ts"),
+        holding: { held: "stated" },
+      },
+    } as const;
+    const onDisk: RecordsReading = {
+      ...RECORDS,
+      records: [debtAtBase],
+      base: { measured: "yes", placements: [debtAtBase] },
+    };
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      records: vi
+        .fn<VersionTwoStages["records"]>()
+        .mockReturnValue({ outcome: "ok", value: onDisk }),
+      renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
+        measured: "yes",
+        renamed: new Map([[FILE_A, { basePath: repoPathOf("src/basket.ts"), content: "edited" }]]),
+      }),
+      touched: vi
+        .fn<VersionTwoStages["touched"]>()
+        .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+      baseCommit: baseCommit.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
     expect(stages.engines).toHaveBeenCalledExactlyOnceWith({
       settings,
       records: onDisk,
       tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
       checks: STAGE_CHECKS,
+      readChangedFiles: BASE_READS.changedFiles,
     });
+  });
+
+  it("hands on the records it read at the paths git moved them to, so a command after it reads them no more", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records/debt/claimed-type.json", "src/basket.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [debtFile, basketFile] = paths.value;
+    const debtAtBase = {
+      place: { file: debtFile, index: 0 },
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: { reaches: "whole-symptom" },
+        file: basketFile,
+        holding: { held: "stated" },
+      },
+    } as const;
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...RECORDS,
+          records: [debtAtBase],
+          base: { measured: "yes", placements: [debtAtBase] },
+        },
+      }),
+      renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
+        measured: "yes",
+        renamed: new Map([[FILE_A, { basePath: basketFile, content: "edited" }]]),
+      }),
+      baseCommit: baseCommit.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    assert(run.outcome === "ok", "the run completes");
+    expect(run.value.records).toEqual([
+      { place: debtAtBase.place, record: { ...debtAtBase.record, file: FILE_A } },
+    ]);
   });
 
   it("asks the settings and the records with the catalogue, and the engines with everything read", async () => {
@@ -862,6 +1023,7 @@ describe("runVersionTwo", () => {
             records: RECORDS,
             tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
             checks: STAGE_CHECKS,
+            readChangedFiles: BASE_READS.changedFiles,
           },
         ],
       ],
@@ -1302,6 +1464,23 @@ describe("measureEngines", () => {
     expect(vi.mocked(stages.touched).mock.calls).toEqual([]);
   });
 
+  it("hands the engines the base's read of the changed files, unread", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({ baseCommit: baseCommit.value, edition: firstEdition.value });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    await measureEngines({ stages, inputs: inputs.value });
+
+    expect(stages.engines).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ readChangedFiles: BASE_READS.changedFiles }),
+    );
+    expect(BASE_READS.changedFiles).not.toHaveBeenCalled();
+  });
+
   it("fails with the engines' failure", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
@@ -1330,6 +1509,53 @@ describe("measureEngines", () => {
 
     expect(measured).toEqual({ outcome: "failed", error: failure });
   });
+});
+
+describe("mapInputsToForfeiture", () => {
+  it.each<{
+    readonly kept: string;
+    readonly requested: AssessmentRequest["forfeiture"];
+    readonly forfeiture: OverrideForfeiture | undefined;
+  }>([
+    { kept: "drops", requested: "elsewhere", forfeiture: undefined },
+    { kept: "keeps", requested: undefined, forfeiture: "no-new-findings" },
+  ])(
+    "$kept each check's forfeiture override when the run names the forfeiture $requested",
+    ({ requested, forfeiture }) => {
+      const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+      assert(baseCommit.outcome === "ok");
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const settings = createSettings(firstEdition.value);
+      const [selected] = settings.selection.selected;
+      assert(selected !== undefined, "the cast check is selected");
+      const stages = createStubStages({
+        baseCommit: baseCommit.value,
+        edition: firstEdition.value,
+        settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+          outcome: "ok",
+          value: {
+            ...settings,
+            selection: {
+              ...settings.selection,
+              selected: [{ ...selected, forfeiture: "no-new-findings" }],
+            },
+          },
+        }),
+      });
+      const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+      assert(inputs.outcome === "ok", "inputs are available");
+
+      const under = mapInputsToForfeiture({
+        inputs: inputs.value,
+        requested: { forfeiture: requested },
+      });
+
+      const [check] = under.settings.selection.selected;
+      assert(check !== undefined, "the cast check stays selected");
+      expect(check.forfeiture).toBe(forfeiture);
+    },
+  );
 });
 
 describe("settledCatalogueOf", () => {
@@ -1496,7 +1722,9 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
   } as const;
   const landing = vi
     .fn<BaseReads["landing"]>()
-    .mockResolvedValue([{ check: HIT.check, file: FILE_A, landing: "file-wide" }]);
+    .mockResolvedValue([
+      { check: HIT.check, file: FILE_A, ruleSet: HIT.ruleSet, landing: "file-wide" },
+    ]);
   const stages = createStubStages({
     baseCommit: base.value,
     edition: firstEdition.value,
@@ -1522,7 +1750,7 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
     asked: [
       [
         {
-          pairs: [{ check: HIT.check, file: FILE_A, landingFile: FILE_A }],
+          pairs: [{ check: HIT.check, file: FILE_A, landingFile: FILE_A, ruleSet: HIT.ruleSet }],
           bindings: [{ ...CAST_BINDING, edition: firstEdition.value }],
           checks: STAGE_CHECKS,
         },
