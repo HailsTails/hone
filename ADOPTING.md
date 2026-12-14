@@ -381,6 +381,20 @@ The report prints only the sections that have entries, each with its count. A fi
 
 To print less, set `"reportOutput"` in `hone.config.json`, or pass `--report-output` for one run. The verdict and exit code are the same whichever output you choose.
 
+### 6a. Your tools' own off-switches
+
+A setting in your lint or test tools that turns a check off names no Hone check. Hone reports each one as a native exception kind, never as a waiver:
+
+| Tool setting | Hone reports | What holds it |
+|---|---|---|
+| ESLint `ignores`, Oxlint `ignorePatterns` | `ignore` per selected check and file, under `unrecorded`; Oxlint shows no findings for the file | Remove it, or `exclude` generated or vendored code |
+| ESLint rule turned off in a `files` block | `config-override` per file | Remove or narrow it; a finding there is debt |
+| `eslint-disable` or `oxlint-disable` comment | `inline-disable` | Debt or an authorised location on that check and file |
+| ESLint suppressions file | `suppression-entry` | Remove it |
+| Lint-script option such as `--rule` or `-c` | `command-line-option` | Cannot be recorded |
+| Oxlint `overrides` that change a selected rule after the projection | That config's scope is `not-included`, and the line names the override's config, rules and files | Extend the projection after that override (step 4b) |
+| vitest `include`, `exclude` or `coverage.exclude`, and coverage thresholds | Not read: none of them says which check it waives | `testFiles` names your test files (step 4) |
+
 ## 7. Record what a check cannot be made to accept
 
 Before recording anything, take the chain in [the spirit of the rules](rules/SPIRIT.md#when-the-check-is-red): measure the sites for each failing check, ask what each group points at using the `symptoms` section of the report, the "May indicate" and "Breach usually sits" lines of each [symptom page](rules/typescript/symptoms/) and the check's section in `disciplines.assessment.md` (step 5a), then decide. Fix the cause where you can; a record is not the first move. Where a finding is correct in a place, or owed and cannot be fixed yet, answer it with a record in `<repo>/hone-records`, one file for each kind and symptom or recipe:
