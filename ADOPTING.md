@@ -160,7 +160,7 @@ Create `<repo>/hone.config.json`. List every check you adopt with the engine tha
   - Adopted, engine not run: the rule binds, but its check is not a true measure of the rule's intent here, or cannot work here for a technical reason. The check is set aside; the intent is still owed, through review. Set the check to `"not-run"`. For example, `"name-off-its-casing#naming-convention": "not-run", "name-off-its-casing#filename-case": "not-run"`.
   - Debt: the rule binds and its check is sound, but the codebase has debt it cannot address right now. Keep the check's engine, so it still runs, and record the debt file by file as debt records, which `hone record-debt` writes for you (step 7a).
 - `exclude` lists folders or exact files that no engine checks, as repository paths with forward slashes; an entry containing `*` is refused, because globs are not supported. A folder entry excludes everything under it. It is the only way to narrow what Hone checks: there is no include list, and every tracked file outside `exclude` is checked, including any folder added later. Use it for generated or third-party code, and, to check only part of a repository, list every other folder. The ESLint engine lints every tracked TypeScript file outside `exclude`, including any the repository's own ESLint config ignores: an ignore in that config does not narrow what Hone checks, and each selected check lists such a file under `unrecorded` until the ignore is removed or the file is listed in `exclude`.
-- A folder of tests or test support, such as `testing` or `fixtures`, is declared by naming it in `testFiles.folders` ([README.md](README.md#honeconfigjson)), not by `exclude`. Its files are then tests: [`unit-without-a-running-test#companion-test-file`](rules/typescript/symptoms/unit-without-a-running-test/companion-test-file.md) asks them for no companion test, and anything they export is flagged by [`export-from-a-test#test-file-export`](rules/typescript/symptoms/export-from-a-test/test-file-export.md).
+- A folder of tests or test support, such as `testing` or `fixtures`, is declared by naming it in `testFiles.folders` ([README.md](README.md#honeconfigjson)), not by `exclude`. Its files are then tests: [`unit-without-a-running-test#companion-test-file`](rules/typescript/symptoms/unit-without-a-running-test/companion-test-file.md) asks them for no companion test, and anything they export is flagged by [`export-from-a-test#test-file-export`](rules/typescript/symptoms/export-from-a-test/test-file-export.md), and edition 2 of [`drawer-path#drawer-names`](rules/typescript/symptoms/drawer-path/drawer-names.md) still flags a folder named `testing` or `fixtures`.
 - `checkSettings` gives a check the settings its check page lists, keyed by check address. See [README.md](README.md#honeconfigjson).
 - `checkEditions` stays out, or `"pinned"`, unless you want stricter checks as soon as they ship. When Hone tightens a check, the stricter check arrives as a new edition, listed on the check's page, and becomes the default only in a major release. `"latest"` runs the newest edition of every listed check, so a minor upgrade can add findings. To take one check's newer edition only, give it `"edition"` in its `checkSettings` entry.
 - `ruleSets` stays `{}` unless you write disciplines of your own; see [docs/extending.md](docs/extending.md).
@@ -382,6 +382,21 @@ A finished section reads like this, for the check `claimed-type#unlisted-cast-si
 The report prints only the sections that have entries, each with its count. A finding names the check, the engine, the place and the snippet, what the check may indicate and, where it has one, the fix. Each other line says what to do about it. The `symptoms` section explains each symptom the findings name. Every output mode gives the count of unanswered findings for each check immediately before the verdict.
 
 To print less, set `"reportOutput"` in `hone.config.json`, or pass `--report-output` for one run. The verdict and exit code are the same whichever output you choose.
+
+### 6a. Your tools' own off-switches
+
+A setting in your lint or test tools that turns a check off names no Hone check, so none of them is a waiver. Hone reports most as a native exception kind, reports an Oxlint override after the projection as a projection state, and does not read test-runner config:
+
+| Tool setting | Hone reports | What holds it |
+|---|---|---|
+| ESLint `ignores`, Oxlint `ignorePatterns` | `ignore` per selected check and file, under `unrecorded`; Oxlint shows no findings for the file | Remove it, or `exclude` generated or vendored code |
+| ESLint rule turned off in a `files` block | `config-override` per file | Remove or narrow it; a finding there is debt |
+| `eslint-disable` or `oxlint-disable` comment | `inline-disable` | Debt or an authorised location on that check and file |
+| ESLint suppressions file, Oxlint `oxlint-suppressions.json` | `suppression-entry` | Remove it |
+| Inline rule configuration comment such as `/* eslint max-params: "off" */` | `inline-rule-config`, under `unrecorded` | Remove the comment |
+| Lint-script option such as `--rule` or `-c` | `command-line-option` | Cannot be recorded |
+| Oxlint `overrides` that change a selected rule after the projection | That config's scope is `not-included`, and the line names the override's rules and files and the config that loads it | Extend the projection after that override (step 4b) |
+| vitest `include`, `exclude` or `coverage.exclude`, and coverage thresholds | Not read: none of them says which check it waives | `testFiles` names your test files (step 4) |
 
 ## 7. Record what a check cannot be made to accept
 
