@@ -441,7 +441,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
     const [webSource, disciplinesProjection, webProjection] = projected.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const checksRunner = createQueryRequest({
+    const checksRunnerRequest = createQueryRequest({
       projectionFiles: projectionFiles.value,
       currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
       governance: lintingNothing(),
@@ -450,7 +450,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
     });
 
     const measured = await runNamedConfiguration({
-      ...checksRunner,
+      ...checksRunnerRequest,
       run: {
         ...createClassCheckRequest({ kept }),
         bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
@@ -484,7 +484,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
     const [disciplinesProjection, webProjection] = projected.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const checksRunner = createQueryRequest({
+    const checksRunnerRequest = createQueryRequest({
       projectionFiles: projectionFiles.value,
       currents: createRootProjections({ paths, current: PROJECTION_NOT_WRITTEN }),
       governance: lintingNothing(),
@@ -493,7 +493,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
     });
 
     const measured = await runNamedConfiguration({
-      ...checksRunner,
+      ...checksRunnerRequest,
       run: {
         ...createClassCheckRequest({ kept }),
         bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
