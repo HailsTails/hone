@@ -48,16 +48,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/clause-id-of.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/discipline-id-of.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/engine-id.test.ts",
       "findings": 1
     },
@@ -65,11 +55,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/identifiers.test.ts",
       "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/rule-set-name-of.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",

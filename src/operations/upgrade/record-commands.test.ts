@@ -22,9 +22,8 @@ import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
+import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
@@ -119,41 +118,43 @@ const DEBT_FILE = "hone-records/debt/loop-keyword.json";
 
 const PROJECT_COMMAND = "hone project --repo /repo";
 
-const LOOPS_CHECK: Check = {
+const LOOPS_CHECK = {
   name: "loops",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   page: "loop-keyword/loops.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-15"),
-    clause: clauseIdOf("loops"),
-  },
   engines: [{ name: "walker" }],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const createOverriddenSettings = (edition: Edition): NamedSettingsReading => ({
+const createOverriddenSettings = (request: {
+  readonly edition: Edition;
+  readonly check: Check;
+}): NamedSettingsReading => ({
   ...SETTINGS,
-  available: [LOOPS_CHECK],
+  available: [request.check],
   selection: {
     ...SETTINGS.selection,
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops" },
-        check: LOOPS_CHECK,
+        check: request.check,
         exceptions: "allowed",
         binding: {
           address: "loop-keyword#loops",
           ruleSet: TOOL_RULE_SET,
           engine: "walker",
-          edition,
+          edition: request.edition,
           anchor: { kind: "file" },
           pieceRoot: "/install/pieces",
           settings: {},
           checkSettings: {},
         },
-        editions: { declared: [edition], default: edition, latest: edition },
+        editions: {
+          declared: [request.edition],
+          default: request.edition,
+          latest: request.edition,
+        },
         forfeiture: "no-new-findings",
       },
     ],
@@ -532,13 +533,19 @@ describe("createRecordCommands", () => {
     const [recordsFolder, settingsFile] = paths.value;
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const engines = vi.fn<VersionTwoStages["engines"]>();
     const stages: VersionTwoStages = {
       ...createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN }),
       engines,
-      settings: vi
-        .fn<VersionTwoStages["settings"]>()
-        .mockReturnValue({ outcome: "ok", value: createOverriddenSettings(edition.value) }),
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: createOverriddenSettings({
+          edition: edition.value,
+          check: { ...LOOPS_CHECK, clause: loops.value },
+        }),
+      }),
     };
     const commands = createRecordCommands({
       reach: () => ({
