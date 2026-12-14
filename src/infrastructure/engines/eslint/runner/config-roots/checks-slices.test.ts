@@ -9,7 +9,7 @@ import {
   answeredWithin,
   declarationPathOf,
   mapSliceToRootSpecifier,
-  mapSliceToTypedFiles,
+  mapSliceToTypedFile,
   slicesOf,
 } from "./checks-slices.ts";
 
@@ -323,40 +323,41 @@ describe("mapSliceToRootSpecifier", () => {
   });
 });
 
-describe("mapSliceToTypedFiles", () => {
-  it("gives a package slice's declaration as its typed file for the mjs kind", () => {
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
+describe("mapSliceToTypedFile", () => {
+  it("places the configuration's typed file in a package slice's folder", () => {
     const paths = everyOk({
-      entries: ["packages/web", "packages/web/hone.eslint.mjs"] as const,
+      entries: [
+        "packages/web",
+        "packages/web/hone.eslint.mjs",
+        "hone.eslint.d.mts",
+        "hone.eslint.checks.d.mts",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [directory, file] = paths.value;
+    const [directory, file, configuration, checks] = paths.value;
 
-    const typedFiles = mapSliceToTypedFiles({
+    const typedFile = mapSliceToTypedFile({
       slice: { directory, file },
-      outputs: projectionFiles.value.checks.mjs,
+      typedFiles: { configuration, checks },
     });
 
-    expect(typedFiles).toEqual(["packages/web/hone.eslint.d.mts"]);
+    expect(typedFile).toBe("packages/web/hone.eslint.d.mts");
   });
 
-  it("gives a package slice's own file as its typed file for the ts kind", () => {
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
+  it("gives the configuration's typed file itself for the root slice", () => {
     const paths = everyOk({
-      entries: ["packages/web", "packages/web/hone.eslint.ts"] as const,
+      entries: ["hone.eslint.ts", "hone.eslint.checks.ts"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [directory, file] = paths.value;
+    const [configuration, checks] = paths.value;
 
-    const typedFiles = mapSliceToTypedFiles({
-      slice: { directory, file },
-      outputs: projectionFiles.value.checks.ts,
+    const typedFile = mapSliceToTypedFile({
+      slice: { directory: undefined, file: configuration },
+      typedFiles: { configuration, checks },
     });
 
-    expect(typedFiles).toEqual(["packages/web/hone.eslint.ts"]);
+    expect(typedFile).toBe("hone.eslint.ts");
   });
 });

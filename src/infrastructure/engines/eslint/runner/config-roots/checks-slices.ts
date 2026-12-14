@@ -2,7 +2,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import type { ChecksProjectionOutputs } from "../projection/projection-kinds.ts";
+import type { ChecksTypedFiles } from "../projection/checks-projection.ts";
 import { outsideNestedRepositories, packageConfigFilesOf } from "./checks-config-roots.ts";
 import { directoryOf } from "./checks-paths.ts";
 
@@ -34,13 +34,11 @@ export const declarationPathOf = (request: {
   readonly declaration: RepoPath;
 }): RepoPath => joinSlicePath({ directory: request.slice.directory, name: request.declaration });
 
-export const mapSliceToTypedFiles = (request: {
+export const mapSliceToTypedFile = (request: {
   readonly slice: ChecksSlice;
-  readonly outputs: ChecksProjectionOutputs;
-}): readonly RepoPath[] =>
-  request.outputs.kind === "mjs"
-    ? [declarationPathOf({ slice: request.slice, declaration: request.outputs.declaration })]
-    : [request.slice.file];
+  readonly typedFiles: ChecksTypedFiles;
+}): RepoPath =>
+  joinSlicePath({ directory: request.slice.directory, name: request.typedFiles.configuration });
 
 export const mapSliceToRootSpecifier = (request: {
   readonly slice: ChecksSlice;

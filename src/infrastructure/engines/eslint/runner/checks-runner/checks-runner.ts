@@ -50,7 +50,7 @@ import {
   type ChecksSlices,
   declarationPathOf,
   mapSliceToRootSpecifier,
-  mapSliceToTypedFiles,
+  mapSliceToTypedFile,
   slicesOf,
 } from "../config-roots/checks-slices.ts";
 import {
@@ -572,6 +572,7 @@ const createExpectedChecks = (
   if (namespacePluginImport.placement !== "importable") {
     return toolFailed({ detail: `the namespace plugin cannot be imported from ${repoRoot}` });
   }
+  const typedFiles = mapChecksProjectionOutputsToTypedFiles({ outputs: request.outputs });
   return {
     outcome: "ok",
     value: {
@@ -580,10 +581,9 @@ const createExpectedChecks = (
       text: createChecksModuleText({
         kind: request.run.projectionKind,
         typedFiles: [
-          ...mapChecksProjectionOutputsToTypedFiles({ outputs: request.outputs }),
-          ...request.slices.packages.flatMap((slice) =>
-            mapSliceToTypedFiles({ slice, outputs: request.outputs }),
-          ),
+          typedFiles.configuration,
+          typedFiles.checks,
+          ...request.slices.packages.map((slice) => mapSliceToTypedFile({ slice, typedFiles })),
         ],
         pluginImport: pluginImport.specifier,
         namespacePluginImport: namespacePluginImport.specifier,
