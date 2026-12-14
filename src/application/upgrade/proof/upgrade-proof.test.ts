@@ -15,7 +15,7 @@ import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { createAbsoluteRoot, isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -23,6 +23,7 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { isEveryValue } from "../../../domain/settings/every-value.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
@@ -349,67 +350,23 @@ const VERSION_ONE_SETTINGS = "/repo/disciplines.json";
 
 const CREATED_SLICE = "/repo/packages/a/disciplines.eslint.mjs";
 
-const WRITTEN_PATHS = [
-  REPO,
-  SETTINGS_PATH,
-  DEBT_PATH,
-  PROJECTION_PATH,
-  CONFIG_PATH,
-  RECORDS_FOLDER,
-  DEBT_FOLDER,
-] as const;
+const WRITTEN_PATHS = {
+  repo: REPO,
+  settingsPath: SETTINGS_PATH,
+  debtPath: DEBT_PATH,
+  projectionPath: PROJECTION_PATH,
+  configPath: CONFIG_PATH,
+  recordsFolder: RECORDS_FOLDER,
+  debtFolder: DEBT_FOLDER,
+} as const;
 
-const REMOVAL_PATHS = [
+const REMOVAL_PATHS = {
   ...WRITTEN_PATHS,
-  CARVE_OUT_FILE,
-  VERSION_ONE_RECORDS_FOLDER,
-  VERSION_ONE_PROJECTION,
-  VERSION_ONE_SETTINGS,
-] as const;
-
-const createWrittenPaths = ([
-  repo,
-  settingsPath,
-  debtPath,
-  projectionPath,
-  configPath,
-  recordsFolder,
-  debtFolder,
-]: readonly AbsolutePath[]) => ({
-  repo,
-  settingsPath,
-  debtPath,
-  projectionPath,
-  configPath,
-  recordsFolder,
-  debtFolder,
-});
-
-const createRemovalPaths = ([
-  repo,
-  settingsPath,
-  debtPath,
-  projectionPath,
-  configPath,
-  recordsFolder,
-  debtFolder,
-  carveOutFile,
-  versionOneRecordsFolder,
-  versionOneProjection,
-  versionOneSettings,
-]: readonly AbsolutePath[]) => ({
-  repo,
-  settingsPath,
-  debtPath,
-  projectionPath,
-  configPath,
-  recordsFolder,
-  debtFolder,
-  carveOutFile,
-  versionOneRecordsFolder,
-  versionOneProjection,
-  versionOneSettings,
-});
+  carveOutFile: CARVE_OUT_FILE,
+  versionOneRecordsFolder: VERSION_ONE_RECORDS_FOLDER,
+  versionOneProjection: VERSION_ONE_PROJECTION,
+  versionOneSettings: VERSION_ONE_SETTINGS,
+} as const;
 
 const REWRITTEN_CONFIG =
   'import disciplines from "./hone.eslint.mjs";\nexport default [...disciplines];\n';
@@ -794,7 +751,11 @@ const OBSOLETE_PROJECTION_FILES: Awaited<ReturnType<ProjectionFilesOf>> = {
   },
 };
 
-const REFUSAL_PATHS = [REPO, VERSION_ONE_PROJECTION, CREATED_SLICE] as const;
+const REFUSAL_PATHS = {
+  repoRoot: REPO,
+  versionOneProjection: VERSION_ONE_PROJECTION,
+  createdSlice: CREATED_SLICE,
+} as const;
 
 const REFUSED_BEFORE_WRITING = {
   versionTwoRuns: [],
@@ -895,9 +856,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
 
     const proof = upgradeProof({
       ...createVersionOneRepository({ ...fixtures.versionOneContent, repoRoot: paths.repo }),
@@ -926,9 +886,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const settingsFile = createRepoPath("config/hone.config.json");
     assert(settingsFile.outcome === "ok");
     const join = joiningRecordsFolderFiles();
@@ -963,11 +922,11 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+
     const join = joiningRecordsFolderFiles();
 
     await upgradeProof({
@@ -1062,9 +1021,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const eslintTs = createAbsoluteRoot("/repo/hone.eslint.ts");
     assert(eslintTs.outcome === "ok");
     const allWritten = createAllWritten(paths);
@@ -1118,9 +1076,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const kindOf = kindsOfEveryPlannedFileNew();
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ);
 
@@ -1161,15 +1118,14 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
-    const team = everyOk({
-      entries: ["/repo/acme/rules/ACME-1/discipline.json", "/repo/acme/rules/ACME-1"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(team.outcome === "ok");
-    const [teamRuleFile, teamFolder] = team.value;
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
+    const team = {
+      teamRuleFile: "/repo/acme/rules/ACME-1/discipline.json",
+      teamFolder: "/repo/acme/rules/ACME-1",
+    } as const;
+    assert(isEveryValue(team, isAbsolutePath));
+    const { teamRuleFile, teamFolder } = team;
     const apply = vi
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce(NOTHING_PATCHED)
@@ -1226,9 +1182,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present");
     const declarationRoot = createAbsoluteRoot("/repo/disciplines.eslint.d.mts");
     assert(declarationRoot.outcome === "ok");
@@ -1307,9 +1262,9 @@ describe("upgradeProof", () => {
       assert(addresses.outcome === "ok");
       const [loops, testBody, layering] = addresses.value;
       const { versionOneContent } = createSettingsFixtures({ loops, testBody, layering });
-      const built = everyOk({ entries: REFUSAL_PATHS, resolve: createAbsoluteRoot });
-      assert(built.outcome === "ok");
-      const [repoRoot, versionOneProjection, createdSlice] = built.value;
+      const paths = REFUSAL_PATHS;
+      assert(isEveryValue(paths, isAbsolutePath));
+      const { repoRoot, versionOneProjection, createdSlice } = paths;
 
       const refused = await proveRefusingBeforeWriting({
         repository: { ...versionOneContent, repoRoot },
@@ -1332,9 +1287,9 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REFUSAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [repoRoot, versionOneProjection, createdSlice] = built.value;
+    const paths = REFUSAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
+    const { repoRoot, versionOneProjection, createdSlice } = paths;
 
     const refused = await proveRefusingBeforeWriting({
       repository: { ...versionOneContent, repoRoot },
@@ -1364,9 +1319,9 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REFUSAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [repoRoot, versionOneProjection, createdSlice] = built.value;
+    const paths = REFUSAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
+    const { repoRoot, versionOneProjection, createdSlice } = paths;
 
     const refused = await proveRefusingBeforeWriting({
       repository: { ...versionOneContent, repoRoot },
@@ -1396,9 +1351,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const finding = { ...FOUND_LOOP, clause: loops, file: SRC_A };
 
     const continued = await proveContinuing({
@@ -1422,9 +1376,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const override = {
       kind: "config-override",
       clause: loops,
@@ -1453,9 +1406,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
 
     const continued = await proveContinuing({
       repository: { ...fixtures.versionOneContent, repoRoot: paths.repo },
@@ -1478,9 +1430,9 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: [REPO, SETTINGS_PATH] as const, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [repo, settingsPath] = built.value;
+    const roots = { repo: REPO, settingsPath: SETTINGS_PATH } as const;
+    assert(isEveryValue(roots, isAbsolutePath));
+    const { repo, settingsPath } = roots;
     const kindOf = kindsOfExistingFirstFile();
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
@@ -1523,9 +1475,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createWrittenPaths(built.value);
+    const paths = WRITTEN_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const apply = vi
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce(NOTHING_PATCHED)
@@ -1572,9 +1523,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const repository = createVersionOneRepository({
       ...fixtures.versionOneContent,
       repoRoot: paths.repo,
@@ -1635,9 +1585,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createWrittenPaths(built.value);
+    const paths = WRITTEN_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const apply = vi
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce(NOTHING_PATCHED)
@@ -1687,9 +1636,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createWrittenPaths(built.value);
+    const paths = WRITTEN_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const repository = createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo });
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
     const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
@@ -1749,9 +1697,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
 
     const proof = upgradeProof({
@@ -1866,9 +1813,8 @@ describe("upgradeProof", () => {
       assert(addresses.outcome === "ok");
       const [loops, testBody, layering] = addresses.value;
       const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-      const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-      assert(built.outcome === "ok");
-      const paths = createRemovalPaths(built.value);
+      const paths = REMOVAL_PATHS;
+      assert(isEveryValue(paths, isAbsolutePath));
       const undo = vi.fn<ProofEffects["undo"]>();
 
       const proof = upgradeProof({
@@ -1919,9 +1865,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const singleRoot = createAbsoluteRoot("/repo/discipline-exceptions.json");
     assert(singleRoot.outcome === "ok");
     const single = singleRoot.value;
@@ -2028,9 +1973,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createWrittenPaths(built.value);
+    const paths = WRITTEN_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const undo = vi
       .fn<ProofEffects["undo"]>()
       .mockReturnValueOnce([{ written: "file-created", path: paths.debtPath, detail: "EBUSY" }])
@@ -2281,9 +2225,9 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: [REPO, SETTINGS_PATH] as const, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [repo, settingsPath] = built.value;
+    const roots = { repo: REPO, settingsPath: SETTINGS_PATH } as const;
+    assert(isEveryValue(roots, isAbsolutePath));
+    const { repo, settingsPath } = roots;
 
     const proof = upgradeProof({
       ...createVersionOneRepository({ ...versionOneContent, repoRoot: repo }),
@@ -2321,9 +2265,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: WRITTEN_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createWrittenPaths(built.value);
+    const paths = WRITTEN_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
 
     const proof = upgradeProof({
       ...createVersionOneRepository({ ...versionOneContent, repoRoot: paths.repo }),
@@ -2367,9 +2310,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
 
     const proof = upgradeProof({
       ...createVersionOneRepository({ ...fixtures.versionOneContent, repoRoot: paths.repo }),
@@ -2412,9 +2354,8 @@ describe("upgradeProof", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { versionOneContent, answered } = createSettingsFixtures({ loops, testBody, layering });
-    const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const paths = createRemovalPaths(built.value);
+    const paths = REMOVAL_PATHS;
+    assert(isEveryValue(paths, isAbsolutePath));
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("absent")
