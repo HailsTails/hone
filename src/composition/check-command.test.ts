@@ -39,7 +39,8 @@ import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { RunReport } from "../domain/report/run-report.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
-import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
@@ -368,8 +369,6 @@ const createReportCatalogue = (addresses: {
   namedBans: [{ outsideDependency: "lodash" }],
 });
 
-const FILE_A = repoPathOf("src/a.ts");
-
 const SETTINGS: NamedSettingsReading = {
   available: [],
   selection: {
@@ -411,33 +410,25 @@ const CLEAN_RUN: NamedEngineRun = {
 
 const CAST_CHECK_ADDRESS = "claimed-type#cast-expressions";
 
-const CAST_MEASUREMENT: BoundCheckMeasurement = {
+const createCastMeasurement = (request: { readonly file: RepoPath }): BoundCheckMeasurement => ({
   check: CAST_CHECK_ADDRESS,
-  file: FILE_A,
+  file: request.file,
   ruleSet: TOOL_RULE_SET,
-};
+});
 
-const FAILING_RUN: NamedEngineRun = {
+const createFailingRun = (request: { readonly file: RepoPath }): NamedEngineRun => ({
   ...CLEAN_RUN,
   hits: [
     {
-      ...CAST_MEASUREMENT,
+      ...createCastMeasurement({ file: request.file }),
       ruleSet: TOOL_RULE_SET,
       anchor: { line: 4, column: 9 },
       snippet: "body as Event",
     },
   ],
-  coverage: { kind: "scoped", candidateFiles: [FILE_A], inapplicable: [] },
-  measured: [CAST_MEASUREMENT],
-};
-
-const SLICES_RUN: NamedEngineRun = {
-  ...CLEAN_RUN,
-  slices: [
-    { file: repoPathOf("packages/a/hone.eslint.mjs"), state: "missing" },
-    { file: repoPathOf("packages/b/hone.eslint.mjs"), state: "out-of-date" },
-  ],
-};
+  coverage: { kind: "scoped", candidateFiles: [request.file], inapplicable: [] },
+  measured: [createCastMeasurement({ file: request.file })],
+});
 
 const createStubStages = ({
   reportCatalogue,
@@ -463,7 +454,7 @@ const createStubStages = ({
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {
-      tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
     },
@@ -567,15 +558,18 @@ const runCheckCommand = async (request: {
   };
 };
 
-const DEBT_ON_FILE_A: RecordsReading = {
+const createDebtOnFile = (request: {
+  readonly file: RepoPath;
+  readonly recordFile: RepoPath;
+}): RecordsReading => ({
   records: [
     {
-      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      place: { file: request.recordFile, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
-        file: FILE_A,
+        file: request.file,
         holding: { held: "stated" },
       },
     },
@@ -583,9 +577,10 @@ const DEBT_ON_FILE_A: RecordsReading = {
   refused: [],
   notes: [],
   base: { measured: "yes", placements: [] },
-};
+});
 
 const createFailingStages = (request: {
+  readonly file: RepoPath;
   readonly edition: Edition;
   readonly reportCatalogue: SymptomCatalogue;
   readonly castExpressions: ClauseAddress;
@@ -626,7 +621,7 @@ const createFailingStages = (request: {
     }),
     engines: vi
       .fn<VersionTwoStages["engines"]>()
-      .mockResolvedValue({ outcome: "ok", value: [FAILING_RUN] }),
+      .mockResolvedValue({ outcome: "ok", value: [createFailingRun({ file: request.file })] }),
   });
 
 const SETTINGS_ABSENT: RunLoadFailure = {
@@ -743,6 +738,12 @@ describe("versionTwoCheckCommandOf", () => {
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
+    const paths = everyOk({
+      entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, recordFile] = paths.value;
     const mergeBaseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(mergeBaseCommit.outcome === "ok");
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
@@ -773,8 +774,8 @@ describe("versionTwoCheckCommandOf", () => {
         stagesOver: () =>
           createStubStages({
             reportCatalogue,
-            records: () => ({ outcome: "ok", value: DEBT_ON_FILE_A }),
-            touched: () => ({ measured: "yes", paths: new Set([FILE_A]) }),
+            records: () => ({ outcome: "ok", value: createDebtOnFile({ file, recordFile }) }),
+            touched: () => ({ measured: "yes", paths: new Set([file]) }),
           }),
       },
     });
@@ -807,6 +808,12 @@ verdict: fail
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(givenCommit.outcome === "ok");
+    const paths = everyOk({
+      entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, recordFile] = paths.value;
     const process = processWith({
       arguments: [
         "--repo",
@@ -842,8 +849,8 @@ verdict: fail
         stagesOver: () =>
           createStubStages({
             reportCatalogue,
-            records: () => ({ outcome: "ok", value: DEBT_ON_FILE_A }),
-            touched: () => ({ measured: "yes", paths: new Set([FILE_A]) }),
+            records: () => ({ outcome: "ok", value: createDebtOnFile({ file, recordFile }) }),
+            touched: () => ({ measured: "yes", paths: new Set([file]) }),
           }),
       },
     });
@@ -993,7 +1000,10 @@ verdict: fail
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
     const failingStages = createFailingStages({
+      file: file.value,
       edition: firstEdition.value,
       reportCatalogue,
       castExpressions,
@@ -1017,11 +1027,24 @@ verdict: fail
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const slices = everyOk({
+      entries: ["packages/a/hone.eslint.mjs", "packages/b/hone.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(slices.outcome === "ok");
+    const [missing, outOfDate] = slices.value;
+    const slicesRun = {
+      ...CLEAN_RUN,
+      slices: [
+        { file: missing, state: "missing" },
+        { file: outOfDate, state: "out-of-date" },
+      ],
+    } satisfies NamedEngineRun;
     const stages = createStubStages({
       reportCatalogue,
       engines: vi
         .fn<VersionTwoStages["engines"]>()
-        .mockResolvedValue({ outcome: "ok", value: [SLICES_RUN] }),
+        .mockResolvedValue({ outcome: "ok", value: [slicesRun] }),
     });
 
     const ran = await runCheckCommand({

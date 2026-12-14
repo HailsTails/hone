@@ -29,7 +29,8 @@ import type {
 } from "../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
-import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
@@ -328,11 +329,11 @@ const createReportCatalogue = (addresses: {
   namedBans: [{ outsideDependency: "lodash" }],
 });
 
-const FILE: ProjectedFile = {
+const createFile = (request: { readonly file: RepoPath }): ProjectedFile => ({
   kind: "write",
-  file: repoPathOf("hone.eslint.mjs"),
+  file: request.file,
   text: "export default [];\n",
-};
+});
 
 const SETTINGS: NamedSettingsReading = {
   available: [],
@@ -490,6 +491,8 @@ describe("versionTwoProjectCommandOf", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const file = createRepoPath("hone.eslint.mjs");
+    assert(file.outcome === "ok");
     const fileText = fileTextAbsent();
 
     const ran = await runCommand({
@@ -498,7 +501,7 @@ describe("versionTwoProjectCommandOf", () => {
       fileText,
       stagesOver: createProjectingStagesOver({
         catalogue,
-        projected: { outcome: "ok", value: [FILE] },
+        projected: { outcome: "ok", value: [createFile({ file: file.value })] },
       }),
     });
 
@@ -513,6 +516,8 @@ describe("versionTwoProjectCommandOf", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const file = createRepoPath("hone.eslint.ts");
+    assert(file.outcome === "ok");
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -526,7 +531,7 @@ describe("versionTwoProjectCommandOf", () => {
         catalogue,
         projected: {
           outcome: "ok",
-          value: [{ kind: "remove", file: repoPathOf("hone.eslint.ts") }],
+          value: [{ kind: "remove", file: file.value }],
         },
       }),
     });
@@ -542,6 +547,8 @@ describe("versionTwoProjectCommandOf", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const file = createRepoPath("hone.eslint.mjs");
+    assert(file.outcome === "ok");
     const fileText = fileTextHolding({ current: "export default [];\n" });
 
     const ran = await runCommand({
@@ -550,7 +557,7 @@ describe("versionTwoProjectCommandOf", () => {
       fileText,
       stagesOver: createProjectingStagesOver({
         catalogue,
-        projected: { outcome: "ok", value: [FILE] },
+        projected: { outcome: "ok", value: [createFile({ file: file.value })] },
       }),
     });
 
@@ -565,6 +572,8 @@ describe("versionTwoProjectCommandOf", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const file = createRepoPath("hone.eslint.mjs");
+    assert(file.outcome === "ok");
     const fileText: FileTextPort = {
       ...fileTextAbsent(),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({
@@ -579,7 +588,7 @@ describe("versionTwoProjectCommandOf", () => {
       fileText,
       stagesOver: createProjectingStagesOver({
         catalogue,
-        projected: { outcome: "ok", value: [FILE] },
+        projected: { outcome: "ok", value: [createFile({ file: file.value })] },
       }),
     });
 

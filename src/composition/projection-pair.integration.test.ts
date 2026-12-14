@@ -6,7 +6,7 @@ import type { ModuleLoaderPort } from "../application/ports/host/module-loader-p
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { ExceptionRecord } from "../domain/records/discipline-exceptions/exception-record.ts";
-import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
@@ -137,11 +137,7 @@ const ESLINT_LINES = [
 
 const ESLINT = "eslint" as const;
 
-const LEGACY = repoPathOf("src/legacy.ts");
-
-const WIDE = repoPathOf("src/wide.ts");
-
-const SKIPPING = repoPathOf("src/skipping.test.ts");
+const PAIR_FILES = ["src/legacy.ts", "src/wide.ts", "src/skipping.test.ts"] as const;
 
 const VERSION_ONE_CLAUSES = [
   "CD-2#non-null-assertions",
@@ -150,45 +146,43 @@ const VERSION_ONE_CLAUSES = [
   "CD-27#skipped-tests",
 ] as const;
 
-const createVersionOneRecords = (addresses: {
-  readonly nonNullAssertions: ClauseAddress;
-  readonly parameterReassignment: ClauseAddress;
-  readonly parameterCount: ClauseAddress;
-  readonly skippedTests: ClauseAddress;
-}): readonly ExceptionRecord[] => [
-  {
-    kind: "file-carve-out",
-    clause: addresses.nonNullAssertions,
-    mechanism: ESLINT,
-    file: LEGACY,
-  },
-  {
-    kind: "authorised-location",
-    clause: addresses.parameterReassignment,
-    mechanism: ESLINT,
-    file: LEGACY,
-    reason: "a reducer rebinds its accumulator",
-  },
-  {
-    kind: "file-carve-out",
-    clause: addresses.parameterCount,
-    mechanism: ESLINT,
-    file: WIDE,
-  },
-  {
-    kind: "file-carve-out",
-    clause: addresses.skippedTests,
-    mechanism: ESLINT,
-    file: SKIPPING,
-  },
-];
+const createVersionOneRecords = (request: {
+  readonly addresses: readonly ClauseAddress[];
+  readonly files: readonly RepoPath[];
+}): readonly ExceptionRecord[] => {
+  const [nonNullAssertions, parameterReassignment, parameterCount, skippedTests] =
+    request.addresses;
+  const [legacy, wide, skipping] = request.files;
+  return [
+    { kind: "file-carve-out", clause: nonNullAssertions, mechanism: ESLINT, file: legacy },
+    {
+      kind: "authorised-location",
+      clause: parameterReassignment,
+      mechanism: ESLINT,
+      file: legacy,
+      reason: "a reducer rebinds its accumulator",
+    },
+    { kind: "file-carve-out", clause: parameterCount, mechanism: ESLINT, file: wide },
+    { kind: "file-carve-out", clause: skippedTests, mechanism: ESLINT, file: skipping },
+  ];
+};
 
-const VERSION_TWO_ANSWERED: readonly AnsweredFile[] = [
-  { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: LEGACY },
-  { ruleSet: TOOL_RULE_SET, symptom: "rebinding", file: LEGACY },
-  { ruleSet: TOOL_RULE_SET, symptom: "positional-parameters", file: WIDE },
-  { ruleSet: TOOL_RULE_SET, symptom: "test-switched-off", check: "skipped-tests", file: SKIPPING },
-];
+const createVersionTwoAnswered = (request: {
+  readonly files: readonly RepoPath[];
+}): readonly AnsweredFile[] => {
+  const [legacy, wide, skipping] = request.files;
+  return [
+    { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: legacy },
+    { ruleSet: TOOL_RULE_SET, symptom: "rebinding", file: legacy },
+    { ruleSet: TOOL_RULE_SET, symptom: "positional-parameters", file: wide },
+    {
+      ruleSet: TOOL_RULE_SET,
+      symptom: "test-switched-off",
+      check: "skipped-tests",
+      file: skipping,
+    },
+  ];
+};
 
 const NON_NULL_ASSERTIONS_ON = [
   2,
@@ -540,14 +534,9 @@ describe.each(ESLINT_LINES)(
       async (expected) => {
         const addresses = everyOk({ entries: VERSION_ONE_CLAUSES, resolve: createClauseAddress });
         assert(addresses.outcome === "ok");
-        const [nonNullAssertions, parameterReassignment, parameterCount, skippedTests] =
-          addresses.value;
-        const records = createVersionOneRecords({
-          nonNullAssertions,
-          parameterReassignment,
-          parameterCount,
-          skippedTests,
-        });
+        const files = everyOk({ entries: PAIR_FILES, resolve: createRepoPath });
+        assert(files.outcome === "ok");
+        const records = createVersionOneRecords({ addresses: addresses.value, files: files.value });
         const scratch = absolutePathSchema.parse(`${versionOne}/${expected.scratch}`);
         expect([
           directoryTree.remove({ path: scratch }),
@@ -602,6 +591,8 @@ describe.each(ESLINT_LINES)(
           directoryTree.remove({ path: scratch }),
           directory.create({ path: scratch }),
         ]).toEqual([DONE, DONE]);
+        const files = everyOk({ entries: PAIR_FILES, resolve: createRepoPath });
+        assert(files.outcome === "ok");
         const stages = createVersionTwoStages({
           ports: VERSION_TWO_PORTS,
           locations: VERSION_TWO_LOCATIONS,
@@ -635,7 +626,7 @@ describe.each(ESLINT_LINES)(
           kind: "mjs",
           checksImport: "./hone.eslint.checks.mjs",
           checks: checks.value,
-          answered: VERSION_TWO_ANSWERED,
+          answered: createVersionTwoAnswered({ files: files.value }),
         });
         expect([
           fileText.write({ path: `${scratch}/hone.eslint.checks.mjs`, text: checksText }),

@@ -12,8 +12,10 @@ import type { ModuleLoad } from "../application/ports/host/module-loader-port.ts
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import { createBaseStage } from "../application/run/base-stages.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
-import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { EngineId } from "../domain/rule-set/identifier-types.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createChecksRunner } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
@@ -98,7 +100,16 @@ const WALKER_ONLY = `{
   }
 }`;
 
-const TRACKED = [repoPathOf("hone.config.json"), repoPathOf("src/greeting.ts")];
+const FIXTURE_PATHS = [
+  "hone.config.json",
+  "src/greeting.ts",
+  "hone-records",
+  "disciplines.json",
+  "discipline-exceptions.json",
+  "discipline-exceptions",
+] as const;
+
+type FixturePaths = readonly RepoPath[];
 
 const disk = createDefaultFileTextPort({});
 
@@ -125,15 +136,15 @@ const createFixtureSettings =
     }).settingsFile,
   });
 
-const git: GitPort = {
+const createGit = (request: { readonly tracked: readonly RepoPath[] }): GitPort => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
     outcome: "ok",
-    value: TRACKED,
+    value: request.tracked,
   }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),
-};
+});
 
 const eslintNotInstalled: PackageLocationPort = {
   installRoot: INSTALL_ROOT,
@@ -226,31 +237,47 @@ const createFixtureRunnerLoader = (eslint: ModuleLoad): RunnerModuleOf => {
   return async ({ mechanism }) => replies[mechanism];
 };
 
-const fixturePorts = createToolPorts({
-  path,
-  fileText: disk,
-  modules: createDefaultModuleLoaderPort({}),
-  git,
-  gitTree: {
-    pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] }),
-  },
-  gitCommit: {
-    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-  },
-  directory: createDefaultDirectoryPort({}),
-  fileCreation: { createNew: vi.fn<FileCreationPort["createNew"]>() },
-  fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
-  directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
-  entryKind: ABSENT_ENTRY_KIND,
-  measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
-  recordsFolder: repoPathOf("hone-records"),
-  versionOneSettingsFile: repoPathOf("disciplines.json"),
-  exceptionsFile: repoPathOf("discipline-exceptions.json"),
-  exceptionsFolder: repoPathOf("discipline-exceptions"),
-});
+const createFixturePorts = (request: { readonly paths: FixturePaths }) => {
+  const [
+    configFile,
+    sourceFile,
+    recordsFolder,
+    versionOneSettingsFile,
+    exceptionsFile,
+    exceptionsFolder,
+  ] = request.paths;
+  return createToolPorts({
+    path,
+    fileText: disk,
+    modules: createDefaultModuleLoaderPort({}),
+    git: createGit({ tracked: [configFile, sourceFile] }),
+    gitTree: {
+      pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] }),
+    },
+    gitCommit: {
+      readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+      readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+    },
+    directory: createDefaultDirectoryPort({}),
+    fileCreation: { createNew: vi.fn<FileCreationPort["createNew"]>() },
+    fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+    directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
+    entryKind: ABSENT_ENTRY_KIND,
+    measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
+    recordsFolder,
+    versionOneSettingsFile,
+    exceptionsFile,
+    exceptionsFolder,
+  });
+};
 
-const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: string }) => {
+const runCheck = (request: {
+  readonly eslint: ModuleLoad;
+  readonly settings: string;
+  readonly paths: FixturePaths;
+}) => {
+  const fixturePorts = createFixturePorts({ paths: request.paths });
+  const [configFile, sourceFile] = request.paths;
   const stages = createVersionTwoStages({
     ports: {
       ...fixturePorts,
@@ -270,7 +297,7 @@ const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: str
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: {
-          tree: { tracked: TRACKED, unchecked: [], declaredConfigRoots: [] },
+          tree: { tracked: [configFile, sourceFile], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
         },
@@ -291,12 +318,15 @@ const WHOLE_WALKER_ONLY_REPORT = {
 
 describe("adopting named checks with an ESLint check adopted but not run, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer resolvable, listing the check as not run", async () => {
+    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
       settings: NOT_RUNNING_NAMING_CONVENTION,
+      paths: paths.value,
     });
 
     expect(checked).toEqual({
@@ -312,9 +342,12 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   });
 
   it("never loads the ESLint mechanism's module", async () => {
+    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_RUNNING_NAMING_CONVENTION,
+      paths: paths.value,
     });
 
     expect(checked).toEqual({
@@ -331,9 +364,12 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
 
 describe("adopting named checks with an ESLint check not adopted, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer, listing the check as not adopted", async () => {
+    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_ADOPTING_NAMING_CONVENTION,
+      paths: paths.value,
     });
 
     expect(checked).toEqual({
@@ -351,12 +387,15 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
 
 describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
+    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
       settings: RUNNING_NAMING_CONVENTION,
+      paths: paths.value,
     });
 
     expect(checked).toMatchObject({
@@ -376,9 +415,12 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   });
 
   it("lists an omitted sibling check as available without loading ESLint", async () => {
+    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: WALKER_ONLY,
+      paths: paths.value,
     });
 
     expect(checked).toMatchObject({
