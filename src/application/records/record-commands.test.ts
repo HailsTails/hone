@@ -564,6 +564,92 @@ describe("hone record-debt over a run's unanswered findings", () => {
     leave: [],
   });
 
+  const createRepointingDebt = (input: {
+    readonly clockCheck: Check;
+    readonly reportCatalogue: SymptomCatalogue;
+    readonly orderFile: RepoPath;
+    readonly debtFile: RepoPath;
+    readonly recordsFolder: RepoPath;
+    readonly moved: RepoPath;
+  }) => {
+    const { clockCheck, orderFile, debtFile, moved } = input;
+    const clockDebtEntry = createClockEntry({ orderFile });
+    const debtDocument = createDebtDocument({ debtFile, entry: clockDebtEntry });
+    const heldClockDebt = createHeldClockDebt({ clockCheck, debtFile, orderFile });
+    const request = createRequest({ clockFinding: createClockFinding({ orderFile }) });
+    const { apply, store } = storeOf();
+    const repointedDoc = createDebtDocument({
+      debtFile,
+      entry: { ...clockDebtEntry, file: moved },
+    });
+    const recordsEditor = {
+      ...createAddingEditor({ added: [] }),
+      documentsWithRepointed: vi
+        .fn<RecordsEditor["documentsWithRepointed"]>()
+        .mockReturnValue({ outcome: "ok", value: [repointedDoc] }),
+    };
+    const debtRequest = {
+      ports: {
+        recordsFolder: input.recordsFolder,
+        engines: createCheckEngines({ catalogues: [input.reportCatalogue] }),
+        recordsEditor,
+        source: sourceOf({ documents: [debtDocument] }),
+        store,
+      },
+      run: {
+        ...request,
+        records: [heldClockDebt],
+        report: { ...request.report, findings: [] },
+        moved: [{ place: heldClockDebt.place, file: moved }],
+      },
+    };
+    return { debtRequest, recordsEditor, apply, debtDocument, repointedDoc, heldClockDebt };
+  };
+
+  const createInlineDisableDebt = (input: {
+    readonly reportCatalogue: SymptomCatalogue;
+    readonly orderFile: RepoPath;
+    readonly debtFile: RepoPath;
+    readonly recordsFolder: RepoPath;
+  }) => {
+    const { orderFile } = input;
+    const clockFinding = createClockFinding({ orderFile });
+    const clockDebtEntry = createClockEntry({ orderFile });
+    const debtDocument = createDebtDocument({ debtFile: input.debtFile, entry: clockDebtEntry });
+    const request = createRequest({ clockFinding });
+    const recordsEditor = createAddingEditor({ added: [debtDocument] });
+    const disable: AttributedCheckException = {
+      ruleSet: TOOL_RULE_SET,
+      kind: "inline-disable",
+      mechanism: AUDIT,
+      check: "date-used-directly#clock-sources",
+      file: orderFile,
+      line: 20,
+      text: "// hone-disable-next-line date-used-directly#clock-sources",
+      reach: "one-check",
+      extent: "lines",
+    };
+    const debtRequest = {
+      ports: {
+        recordsFolder: input.recordsFolder,
+        engines: createCheckEngines({ catalogues: [input.reportCatalogue] }),
+        recordsEditor,
+        source: sourceOf({ documents: [] }),
+        store: storeOf().store,
+      },
+      run: {
+        ...request,
+        report: {
+          ...request.report,
+          unrecorded: [disable],
+          debtFindingCounts: createFindingCounts({ findings: [clockFinding, disable] }),
+        },
+        runs: [{ ...walkerRun, coverableKinds: ["inline-disable"] }],
+      } satisfies RecordDebtRequest,
+    };
+    return { debtRequest, recordsEditor, clockDebtEntry };
+  };
+
   it("reports a missing engine run without asking the records editor to write debt", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -712,38 +798,16 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder, moved] = paths.value;
-    const clockFinding = createClockFinding({ orderFile });
-    const clockDebtEntry = createClockEntry({ orderFile });
-    const debtDocument = createDebtDocument({ debtFile, entry: clockDebtEntry });
-    const heldClockDebt = createHeldClockDebt({ clockCheck, debtFile, orderFile });
-    const request = createRequest({ clockFinding });
-    const { store } = storeOf();
-    const repointedDoc = createDebtDocument({
+    const { debtRequest, recordsEditor, debtDocument, heldClockDebt } = createRepointingDebt({
+      clockCheck,
+      reportCatalogue,
+      orderFile,
       debtFile,
-      entry: { ...clockDebtEntry, file: moved },
+      recordsFolder,
+      moved,
     });
-    const recordsEditor = {
-      ...createAddingEditor({ added: [] }),
-      documentsWithRepointed: vi
-        .fn<RecordsEditor["documentsWithRepointed"]>()
-        .mockReturnValue({ outcome: "ok", value: [repointedDoc] }),
-    };
 
-    const recorded = recordDebt({
-      ports: {
-        recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
-        recordsEditor,
-        source: sourceOf({ documents: [debtDocument] }),
-        store,
-      },
-      run: {
-        ...request,
-        records: [heldClockDebt],
-        report: { ...request.report, findings: [] },
-        moved: [{ place: heldClockDebt.place, file: moved }],
-      },
-    });
+    const recorded = recordDebt(debtRequest);
 
     expect({
       recorded,
@@ -775,38 +839,16 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder, moved] = paths.value;
-    const clockFinding = createClockFinding({ orderFile });
-    const clockDebtEntry = createClockEntry({ orderFile });
-    const debtDocument = createDebtDocument({ debtFile, entry: clockDebtEntry });
-    const heldClockDebt = createHeldClockDebt({ clockCheck, debtFile, orderFile });
-    const request = createRequest({ clockFinding });
-    const { apply, store } = storeOf();
-    const repointedDoc = createDebtDocument({
+    const { debtRequest, recordsEditor, apply, repointedDoc } = createRepointingDebt({
+      clockCheck,
+      reportCatalogue,
+      orderFile,
       debtFile,
-      entry: { ...clockDebtEntry, file: moved },
+      recordsFolder,
+      moved,
     });
-    const recordsEditor = {
-      ...createAddingEditor({ added: [] }),
-      documentsWithRepointed: vi
-        .fn<RecordsEditor["documentsWithRepointed"]>()
-        .mockReturnValue({ outcome: "ok", value: [repointedDoc] }),
-    };
 
-    recordDebt({
-      ports: {
-        recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
-        recordsEditor,
-        source: sourceOf({ documents: [debtDocument] }),
-        store,
-      },
-      run: {
-        ...request,
-        records: [heldClockDebt],
-        report: { ...request.report, findings: [] },
-        moved: [{ place: heldClockDebt.place, file: moved }],
-      },
-    });
+    recordDebt(debtRequest);
 
     const recounts = vi.mocked(recordsEditor.mapRecountsToDocuments).mock.calls;
     const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
@@ -1074,42 +1116,14 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
-    const clockFinding = createClockFinding({ orderFile });
-    const clockDebtEntry = createClockEntry({ orderFile });
-    const debtDocument = createDebtDocument({ debtFile, entry: clockDebtEntry });
-    const request = createRequest({ clockFinding });
-    const { store } = storeOf();
-    const recordsEditor = createAddingEditor({ added: [debtDocument] });
-    const disable: AttributedCheckException = {
-      ruleSet: TOOL_RULE_SET,
-      kind: "inline-disable",
-      mechanism: AUDIT,
-      check: "date-used-directly#clock-sources",
-      file: orderFile,
-      line: 20,
-      text: "// hone-disable-next-line date-used-directly#clock-sources",
-      reach: "one-check",
-      extent: "lines",
-    };
-
-    const recorded = recordDebt({
-      ports: {
-        recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
-        recordsEditor,
-        source: sourceOf({ documents: [] }),
-        store,
-      },
-      run: {
-        ...request,
-        report: {
-          ...request.report,
-          unrecorded: [disable],
-          debtFindingCounts: createFindingCounts({ findings: [clockFinding, disable] }),
-        },
-        runs: [{ ...walkerRun, coverableKinds: ["inline-disable"] }],
-      },
+    const { debtRequest } = createInlineDisableDebt({
+      reportCatalogue,
+      orderFile,
+      debtFile,
+      recordsFolder,
     });
+
+    const recorded = recordDebt(debtRequest);
 
     expect(recorded).toEqual({
       outcome: "ok",
@@ -1136,43 +1150,15 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
-    const clockFinding = createClockFinding({ orderFile });
-    const clockDebtEntry = createClockEntry({ orderFile });
-    const debtDocument = createDebtDocument({ debtFile, entry: clockDebtEntry });
-    const request = createRequest({ clockFinding });
-    const { store } = storeOf();
-    const recordsEditor = createAddingEditor({ added: [debtDocument] });
-    const added = vi.mocked(recordsEditor.documentsWithAdded);
-    const disable: AttributedCheckException = {
-      ruleSet: TOOL_RULE_SET,
-      kind: "inline-disable",
-      mechanism: AUDIT,
-      check: "date-used-directly#clock-sources",
-      file: orderFile,
-      line: 20,
-      text: "// hone-disable-next-line date-used-directly#clock-sources",
-      reach: "one-check",
-      extent: "lines",
-    };
-
-    recordDebt({
-      ports: {
-        recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
-        recordsEditor,
-        source: sourceOf({ documents: [] }),
-        store,
-      },
-      run: {
-        ...request,
-        report: {
-          ...request.report,
-          unrecorded: [disable],
-          debtFindingCounts: createFindingCounts({ findings: [clockFinding, disable] }),
-        },
-        runs: [{ ...walkerRun, coverableKinds: ["inline-disable"] }],
-      },
+    const { debtRequest, recordsEditor, clockDebtEntry } = createInlineDisableDebt({
+      reportCatalogue,
+      orderFile,
+      debtFile,
+      recordsFolder,
     });
+    const added = vi.mocked(recordsEditor.documentsWithAdded);
+
+    recordDebt(debtRequest);
 
     expect(added.mock.calls).toEqual([
       [

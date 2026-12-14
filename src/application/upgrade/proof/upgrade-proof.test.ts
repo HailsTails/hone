@@ -1041,6 +1041,94 @@ const createSingleFileUpgrade = (request: {
   return { proofRequest, apply };
 };
 
+const createPrunedDebtUpgrade = (request: {
+  readonly clauses: {
+    readonly loops: ClauseAddress;
+    readonly testBody: ClauseAddress;
+    readonly layering: ClauseAddress;
+  };
+  readonly versionOne: {
+    readonly carveOutFile: RepoPath;
+    readonly record: RepoPath;
+    readonly folder: RepoPath;
+    readonly settings: RepoPath;
+    readonly projection: RepoPath;
+  };
+  readonly versionTwo: {
+    readonly settingsFile: RepoPath;
+    readonly recordsFolder: RepoPath;
+    readonly versionTwoProjection: RepoPath;
+    readonly teamConfig: RepoPath;
+  };
+  readonly paths: {
+    readonly repo: AbsolutePath;
+    readonly settingsPath: AbsolutePath;
+    readonly debtPath: AbsolutePath;
+    readonly projectionPath: AbsolutePath;
+    readonly configPath: AbsolutePath;
+    readonly recordsFolder: AbsolutePath;
+    readonly debtFolder: AbsolutePath;
+    readonly carveOutFile: AbsolutePath;
+    readonly versionOneRecordsFolder: AbsolutePath;
+    readonly versionOneProjection: AbsolutePath;
+    readonly versionOneSettings: AbsolutePath;
+  };
+  readonly debtFile: RepoPath;
+  readonly goneFile: RepoPath;
+}) => {
+  const { loops, testBody, layering } = request.clauses;
+  const { carveOutFile, record, folder, settings, projection } = request.versionOne;
+  const { settingsFile, recordsFolder, versionTwoProjection, teamConfig } = request.versionTwo;
+  const { paths } = request;
+  const carveOut = createCarveOut({ loops, file: carveOutFile });
+  const files = { record, folder, settings, settingsFile, recordsFolder };
+  const prunedDebt = createPrunedDebt({
+    loops,
+    debtFile: request.debtFile,
+    goneFile: request.goneFile,
+  });
+  const repository = createVersionOneRepository({
+    repoRoot: paths.repo,
+    carveOut,
+    testBody,
+    layering,
+    files,
+  });
+  const prunedDebts = { removed: [prunedDebt], recounted: [], unraised: [] };
+  const pruneDebt = vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
+    outcome: "ok",
+    value: { changes: NOTHING_CHANGED, done: { debts: prunedDebts, records: [], excludes: [] } },
+  });
+  const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
+  const proofRequest: UpgradeProofRequest = {
+    ...repository,
+    queries: {
+      fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
+      entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
+      path: recordsFolderPath(),
+    },
+    effects: {
+      apply: vi
+        .fn<ProofEffects["apply"]>()
+        .mockReturnValueOnce(NOTHING_PATCHED)
+        .mockReturnValueOnce(createAllWritten(paths))
+        .mockReturnValueOnce(createVersionOneRemoved(paths)),
+      undo: vi.fn<ProofEffects["undo"]>(),
+    },
+    oracle: {
+      answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(createAnswered({ carveOut })),
+    },
+    runs: {
+      versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
+      versionTwo,
+    },
+    recordCommands: { ...repository.recordCommands, pruneDebt },
+    projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
+    versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+  };
+  return { proofRequest, prunedDebt, versionTwo };
+};
+
 const createTeamRuleSetUpgrade = (request: {
   readonly clauses: {
     readonly loops: ClauseAddress;
@@ -1988,43 +2076,26 @@ describe("upgradeProof", () => {
     const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
-    const answered = createAnswered({ carveOut });
-    const carriedOver = createCarriedOver({ loops });
-    const debt = createRepoPath("hone-records/debt/loop-keyword.json");
-    assert(debt.outcome === "ok");
-    const gone = createRepoPath("src/gone.ts");
-    assert(gone.outcome === "ok");
-    const prunedDebt = createPrunedDebt({ loops, debtFile: debt.value, goneFile: gone.value });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
-    const request = { repoRoot: paths.repo, carveOut, testBody, layering, files };
-    const repository = createVersionOneRepository(request);
-    const prunedDebts = { removed: [prunedDebt], recounted: [], unraised: [] };
-    const pruneDebt = vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
-      outcome: "ok",
-      value: { changes: NOTHING_CHANGED, done: { debts: prunedDebts, records: [], excludes: [] } },
+    const prunedFiles = everyOk({
+      entries: ["hone-records/debt/loop-keyword.json", "src/gone.ts"] as const,
+      resolve: createRepoPath,
     });
-    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
-    apply.mockReturnValueOnce(createAllWritten(paths));
-    apply.mockReturnValueOnce(createVersionOneRemoved(paths));
+    assert(prunedFiles.outcome === "ok");
+    const [debtFile, goneFile] = prunedFiles.value;
+    const carriedOver = createCarriedOver({ loops });
+    const { proofRequest, prunedDebt } = createPrunedDebtUpgrade({
+      clauses: { loops, testBody, layering },
+      versionOne: { carveOutFile, record, folder, settings, projection },
+      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      paths,
+      debtFile,
+      goneFile,
+    });
 
-    const proven = await upgradeProof({
-      ...repository,
-      queries: {
-        fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
-        entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
-        path: recordsFolderPath(),
-      },
-      effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
-      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
-      runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
-      recordCommands: { ...repository.recordCommands, pruneDebt },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
-    });
+    const proven = await upgradeProof(proofRequest);
 
     expect(proven).toEqual({
       outcome: "ok",
@@ -2045,50 +2116,25 @@ describe("upgradeProof", () => {
     const twoFiles = everyOk({ entries: VERSION_TWO_FILES, resolve: createRepoPath });
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
-    const files = { record, folder, settings, settingsFile, recordsFolder };
-    const carveOut = createCarveOut({ loops, file: carveOutFile });
-    const answered = createAnswered({ carveOut });
-    const debt = createRepoPath("hone-records/debt/loop-keyword.json");
-    assert(debt.outcome === "ok");
-    const gone = createRepoPath("src/gone.ts");
-    assert(gone.outcome === "ok");
-    const prunedDebt = createPrunedDebt({ loops, debtFile: debt.value, goneFile: gone.value });
     const built = everyOk({ entries: REMOVAL_PATHS, resolve: createAbsoluteRoot });
     assert(built.outcome === "ok");
     const paths = createRemovalPaths(built.value);
-    const request = { repoRoot: paths.repo, carveOut, testBody, layering, files };
-    const repository = createVersionOneRepository(request);
-    const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
-    const prunedDebts = { removed: [prunedDebt], recounted: [], unraised: [] };
-    const pruneDebt = vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
-      outcome: "ok",
-      value: { changes: NOTHING_CHANGED, done: { debts: prunedDebts, records: [], excludes: [] } },
+    const prunedFiles = everyOk({
+      entries: ["hone-records/debt/loop-keyword.json", "src/gone.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(prunedFiles.outcome === "ok");
+    const [debtFile, goneFile] = prunedFiles.value;
+    const { proofRequest, versionTwo } = createPrunedDebtUpgrade({
+      clauses: { loops, testBody, layering },
+      versionOne: { carveOutFile, record, folder, settings, projection },
+      versionTwo: { settingsFile, recordsFolder, versionTwoProjection, teamConfig },
+      paths,
+      debtFile,
+      goneFile,
     });
 
-    await upgradeProof({
-      ...repository,
-      queries: {
-        fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
-        entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
-        path: recordsFolderPath(),
-      },
-      effects: {
-        apply: vi
-          .fn<ProofEffects["apply"]>()
-          .mockReturnValueOnce(NOTHING_PATCHED)
-          .mockReturnValueOnce(createAllWritten(paths))
-          .mockReturnValueOnce(createVersionOneRemoved(paths)),
-        undo: vi.fn<ProofEffects["undo"]>(),
-      },
-      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
-      runs: {
-        versionOne: vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(VERSION_ONE_PASSING),
-        versionTwo,
-      },
-      recordCommands: { ...repository.recordCommands, pruneDebt },
-      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
-      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
-    });
+    await upgradeProof(proofRequest);
 
     expect(versionTwo.mock.calls).toEqual([[{ written: WRITTEN_FILES }]]);
   });
