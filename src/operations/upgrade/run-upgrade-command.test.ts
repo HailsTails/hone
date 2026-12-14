@@ -315,7 +315,7 @@ const createLoopRun = (loopFile: RepoPath): NamedEngineRun => ({
   coverage: { kind: "scoped", candidateFiles: [loopFile], inapplicable: [] },
   comparedOutputs: [],
   slices: [],
-  measured: [{ check: LOOP_ADDRESS, file: loopFile }],
+  measured: [{ check: LOOP_ADDRESS, file: loopFile, ruleSet: TOOL_RULE_SET }],
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
