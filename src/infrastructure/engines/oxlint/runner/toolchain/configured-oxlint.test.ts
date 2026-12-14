@@ -124,9 +124,13 @@ describe("readEffectiveChecks", () => {
           { name: "hone", specifier: "@hailstails/hone/check.js" },
         ],
         overrides: [
-          { files: applicableFiles, rules: { [rule]: "error", "no-undef": "warn" } },
-          { files: applicableFiles, rules: { "no-unused-vars": "warn" } },
-          { files: exceptionFiles, rules: { [rule]: "off" } },
+          {
+            files: applicableFiles,
+            excludeFiles: [],
+            rules: { [rule]: "error", "no-undef": "warn" },
+          },
+          { files: applicableFiles, excludeFiles: [], rules: { "no-unused-vars": "warn" } },
+          { files: exceptionFiles, excludeFiles: [], rules: { [rule]: "off" } },
         ],
       },
     });
@@ -134,8 +138,34 @@ describe("readEffectiveChecks", () => {
     expect(effective).toEqual({
       plugins: [{ name: "hone", specifier: "@hailstails/hone/check.js" }],
       overrides: [
-        { files: applicableFiles, rules: { [rule]: "error" } },
-        { files: exceptionFiles, rules: { [rule]: "off" } },
+        { files: applicableFiles, excludeFiles: [], rules: { [rule]: "error" } },
+        { files: exceptionFiles, excludeFiles: [], rules: { [rule]: "off" } },
+      ],
+    });
+  });
+
+  it("keeps a selected override's excluded files, so a changed exclusion no longer matches the projection", () => {
+    const rule = "typescript/no-explicit-any";
+
+    const effective = readEffectiveChecks({
+      ids: new Set([rule]),
+      namespaces: new Set(["hone"]),
+      config: {
+        jsPlugins: [],
+        overrides: [
+          {
+            files: ["**/*.test.{ts,tsx}"],
+            excludeFiles: ["**/dist/**"],
+            rules: { [rule]: "error" },
+          },
+        ],
+      },
+    });
+
+    expect(effective).toEqual({
+      plugins: [],
+      overrides: [
+        { files: ["**/*.test.{ts,tsx}"], excludeFiles: ["**/dist/**"], rules: { [rule]: "error" } },
       ],
     });
   });

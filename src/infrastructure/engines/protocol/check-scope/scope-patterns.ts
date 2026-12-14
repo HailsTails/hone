@@ -1,4 +1,3 @@
-import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "./escaped-glob-path.ts";
@@ -30,7 +29,7 @@ const NOTHING: ScopePatterns = { reach: "nothing" };
 const escapedName = (name: string): string => escapedGlobPath({ path: name });
 
 const mapSliceToFolders = (request: {
-  readonly sliceDirectory: RepoPath | undefined;
+  readonly sliceDirectory: string | undefined;
   readonly testFiles: TestFiles;
 }): SliceFolders => {
   const folders = request.sliceDirectory?.split("/") ?? [];
@@ -40,7 +39,7 @@ const mapSliceToFolders = (request: {
 };
 
 const authoredIgnores = (request: {
-  readonly sliceDirectory: RepoPath | undefined;
+  readonly sliceDirectory: string | undefined;
 }): readonly string[] => [
   ...DECLARATION_FILES,
   ...GENERATED_FOLDER_NAMES.map((folder) => `**/${escapedName(folder)}/**`),
@@ -108,7 +107,7 @@ const createScopedPatterns = (request: {
 export const createScopePatterns = (request: {
   readonly scope: CheckScope;
   readonly testFiles: TestFiles;
-  readonly sliceDirectory: RepoPath | undefined;
+  readonly sliceDirectory: string | undefined;
 }): ScopePatterns => {
   const sliceFolders = mapSliceToFolders(request);
   return sliceFolders === "generated"

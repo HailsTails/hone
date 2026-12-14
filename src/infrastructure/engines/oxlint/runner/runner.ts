@@ -137,6 +137,7 @@ const createRun =
             resolveCli,
             disableConfiguration,
             repoRoot: request.repoRoot,
+            testFiles: request.testFiles,
           }),
         }),
       ),

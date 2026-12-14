@@ -9,6 +9,8 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import type { runConfiguredOxlint } from "../toolchain/configured-oxlint.ts";
 import { observeProjection } from "./observe.ts";
@@ -28,6 +30,11 @@ const PARAMETER_COUNT_CHECK = {
   settings: { rule: "eslint/max-params" },
   checkSettings: {},
 } satisfies Omit<Parameters<typeof bindCheck>[0], "edition">;
+
+const SCOPED_SITES = [
+  { rule: "eslint/max-params", index: 0, line: 1, column: 1 },
+  { rule: "eslint/max-params", index: 1, line: 1, column: 1 },
+];
 
 const PROJECTION_READ: FileReadResult = { outcome: "ok", value: "{}\n" };
 
@@ -57,6 +64,7 @@ describe("observeProjection", () => {
         generated: { kind: "write", file: file.value, text: "{}\n" },
       },
       repoRoot: repoRoot.value,
+      testFiles: DEFAULT_TEST_FILES,
       rules: [],
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -107,6 +115,7 @@ describe("observeProjection", () => {
         generated: { kind: "write", file: projection.value, text: "{}\n" },
       },
       repoRoot: packageRepoRoot.value,
+      testFiles: DEFAULT_TEST_FILES,
       rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
       fileText: {
         read: ({ path }) => contents[path],
@@ -153,6 +162,7 @@ describe("observeProjection", () => {
         generated: { kind: "write", file: projection.value, text: "{}\n" },
       },
       repoRoot: packageRepoRoot.value,
+      testFiles: DEFAULT_TEST_FILES,
       rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
       fileText: {
         read: ({ path }) => contents[path],
@@ -206,6 +216,7 @@ describe("observeProjection", () => {
         generated: { kind: "write", file: projection.value, text: "{}\n" },
       },
       repoRoot: repoRoot.value,
+      testFiles: DEFAULT_TEST_FILES,
       rules: [],
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{}\n" }),
@@ -223,6 +234,118 @@ describe("observeProjection", () => {
       error: {
         kind: "tool-failed",
         detail: "Oxlint reported a disable in an unrequested file: src/other.ts",
+      },
+    });
+  });
+
+  it("hits and measures a test-scoped check only at test files", () => {
+    const repoRoot = createAbsoluteRoot("C:/repo");
+    assert(repoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone.oxlint.json", ".oxlintrc.json", "src/value.ts", "src/value.test.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, config, production, test] = paths.value;
+    const binding = bindCheck({
+      ...PARAMETER_COUNT_CHECK,
+      edition: firstEdition.value,
+      scope: "tests",
+    });
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        state: "included",
+        linted: ["src/value.ts", "src/value.test.ts"],
+        sites: SCOPED_SITES,
+        disables: [],
+      },
+    });
+
+    const observation = observeProjection({
+      scope: {
+        folder: "",
+        file: projection,
+        config,
+        files: [production, test],
+        generated: { kind: "write", file: projection, text: "{}\n" },
+      },
+      repoRoot: repoRoot.value,
+      testFiles: DEFAULT_TEST_FILES,
+      rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
+      fileText: { read: () => PROJECTION_READ, exists: () => "absent" },
+      resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
+      disableConfiguration: "/install/disable-inspection.json",
+      configured,
+    });
+
+    expect(observation).toEqual({
+      outcome: "ok",
+      value: {
+        state: "current",
+        file: projection,
+        hits: [
+          { check: PARAMETER_COUNT, file: test, anchor: { line: 1, column: 1 }, snippet: "{}" },
+        ],
+        measured: [{ file: test, check: PARAMETER_COUNT }],
+        nativeExceptions: [],
+      },
+    });
+  });
+
+  it("lists an unlinted file as ignored by a test-scoped check only at test files", () => {
+    const repoRoot = createAbsoluteRoot("C:/repo");
+    assert(repoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        "hone.oxlint.json",
+        ".oxlintrc.json",
+        "src/skipped.ts",
+        "src/skipped.test.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, config, production, test] = paths.value;
+    const binding = bindCheck({
+      ...PARAMETER_COUNT_CHECK,
+      edition: firstEdition.value,
+      scope: "tests",
+    });
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: { state: "included", linted: [], sites: [], disables: [] },
+    });
+
+    const observation = observeProjection({
+      scope: {
+        folder: "",
+        file: projection,
+        config,
+        files: [production, test],
+        generated: { kind: "write", file: projection, text: "{}\n" },
+      },
+      repoRoot: repoRoot.value,
+      testFiles: DEFAULT_TEST_FILES,
+      rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
+      fileText: { read: () => PROJECTION_READ, exists: () => "absent" },
+      resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
+      disableConfiguration: "/install/disable-inspection.json",
+      configured,
+    });
+
+    expect(observation).toEqual({
+      outcome: "ok",
+      value: {
+        state: "current",
+        file: projection,
+        hits: [],
+        measured: [],
+        nativeExceptions: [{ kind: "ignore", file: test, check: PARAMETER_COUNT }],
       },
     });
   });

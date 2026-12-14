@@ -48,6 +48,7 @@ export const createProjectionPlan = (
         scope,
         rules: rules.value,
         answers: request.answered,
+        testFiles: request.testFiles,
       });
       return { ...scope, config: scope.config, generated: file };
     });

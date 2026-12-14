@@ -11,6 +11,7 @@ import type {
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import { mapToShortRuleId } from "../selected-rule.ts";
 import type {
   ConfiguredOxlintResult,
@@ -38,7 +39,7 @@ export type ScopeObservation = {
   readonly nativeExceptions: readonly CheckNativeException[];
 };
 
-type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot"> & {
+type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot" | "testFiles"> & {
   readonly scope: PlannedProjection;
   readonly rules: readonly ProjectionRule[];
   readonly fileText: Pick<FileTextPort, "read" | "exists">;
@@ -85,6 +86,49 @@ const readSource = (
       };
 };
 
+const mapFileToReachedRules = (request: {
+  readonly rules: readonly ProjectionRule[];
+  readonly file: RepoPath;
+  readonly testFiles: ScopeRequest["testFiles"];
+}): readonly ProjectionRule[] =>
+  request.rules.filter(
+    ({ binding }) =>
+      mapFileToCheckReach({
+        file: request.file,
+        testFiles: request.testFiles,
+        scope: binding.scope,
+      }) === "reached",
+  );
+
+type SourceObservations = {
+  readonly measured: readonly CheckMeasurement[];
+  readonly exceptions: readonly CheckNativeException[];
+};
+
+const createSourceObservations = (request: {
+  readonly sources: readonly ScopeSource[];
+  readonly linted: ReadonlySet<string>;
+  readonly suppressions: SuppressionCounts;
+  readonly location: RepoPath;
+  readonly reachedRules: (file: RepoPath) => readonly ProjectionRule[];
+}): SourceObservations => {
+  const measured: CheckMeasurement[] = [];
+  const exceptions: CheckNativeException[] = [];
+  request.sources.forEach(({ file, fileName }) => {
+    const included = request.linted.has(fileName);
+    const counts = request.suppressions[fileName];
+    request.reachedRules(file).forEach(({ binding, rule }) => {
+      const check = binding.address;
+      const suppressionKey = mapToShortRuleId(rule.id);
+      if (!included) exceptions.push({ kind: "ignore", file, check });
+      else if ((counts?.[suppressionKey]?.count ?? 0) > 0) {
+        exceptions.push({ kind: "suppression-entry", file, check, location: request.location });
+      } else measured.push({ file, check });
+    });
+  });
+  return { measured, exceptions };
+};
+
 const mapScopeObservations = (
   request: ScopeRequest & {
     readonly sources: readonly ScopeSource[];
@@ -95,10 +139,8 @@ const mapScopeObservations = (
 ): Result<ScopeObservation, RunnerFailure> => {
   const { scope, rules, sources, observed } = request;
   const linted = new Set(observed.linted);
-  const checks = rules.map(({ binding, rule }) => ({
-    check: binding.address,
-    suppressionKey: mapToShortRuleId(rule.id),
-  }));
+  const reachedRules = (file: RepoPath): readonly ProjectionRule[] =>
+    mapFileToReachedRules({ rules, file, testFiles: request.testFiles });
   const byRule = Map.groupBy(rules, ({ rule }) => rule.id);
   const byFileName = new Map(sources.map((source) => [source.fileName, source.file]));
   const disables: { file: RepoPath; line: number; text: string }[] = [];
@@ -117,17 +159,12 @@ const mapScopeObservations = (
       },
     };
   }
-  const measured: CheckMeasurement[] = [];
-  const exceptions: CheckNativeException[] = [];
-  sources.forEach(({ file, fileName }) => {
-    const included = linted.has(fileName);
-    const counts = request.suppressions[fileName];
-    checks.forEach(({ check, suppressionKey }) => {
-      if (!included) exceptions.push({ kind: "ignore", file, check });
-      else if ((counts?.[suppressionKey]?.count ?? 0) > 0) {
-        exceptions.push({ kind: "suppression-entry", file, check, location: request.location });
-      } else measured.push({ file, check });
-    });
+  const { measured, exceptions } = createSourceObservations({
+    sources,
+    linted,
+    suppressions: request.suppressions,
+    location: request.location,
+    reachedRules,
   });
   return {
     outcome: "ok",
@@ -137,17 +174,20 @@ const mapScopeObservations = (
       hits: observed.sites.flatMap(({ rule, index, line, column }) => {
         const { file, source } = sources[index];
         const snippet = source.split(/\r\n|[\n\r\u2028\u2029]/u)[line - 1]?.trim() ?? "";
-        return (byRule.get(rule) ?? []).map(({ binding }) => ({
-          check: binding.address,
-          file,
-          anchor: { line, column },
-          snippet,
-        }));
+        const reached = new Set(reachedRules(file));
+        return (byRule.get(rule) ?? [])
+          .filter((entry) => reached.has(entry))
+          .map(({ binding }) => ({
+            check: binding.address,
+            file,
+            anchor: { line, column },
+            snippet,
+          }));
       }),
       measured,
       nativeExceptions: [
         ...disables.flatMap(({ file, line, text }) =>
-          mapDisabledChecks({ file, line, text, rules }),
+          mapDisabledChecks({ file, line, text, rules: reachedRules(file) }),
         ),
         ...exceptions,
       ],
