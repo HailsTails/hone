@@ -11,7 +11,6 @@ describe("baseRefusalSchema", () => {
     { kind: "default-branch-without-merge-base", remote: "upstream" },
     { kind: "default-branch-git-failed", remote: "upstream", gitMessage: "fatal: bad object" },
     { kind: "base-revision-outside-history", revision: "origin/main" },
-    { kind: "base-required" },
     { kind: "revision-without-merge-base", revision: "origin/main" },
   ])("reads back a base refused as $kind", (refusal) => {
     const parsed = baseRefusalSchema.safeParse(refusal);

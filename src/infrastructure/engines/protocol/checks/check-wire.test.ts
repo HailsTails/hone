@@ -65,6 +65,22 @@ describe("named runner messages", () => {
     expect(parsed.success).toBe(false);
   });
 
+  it("holds the scope a binding's check declares", () => {
+    const binding = { ...TEAM_BINDING, ruleSet: "hone", scope: "unit-tests" };
+
+    const parsed = checkBindingSchema.safeParse(binding);
+
+    expect(parsed).toMatchObject({ success: true, data: { scope: "unit-tests" } });
+  });
+
+  it("refuses a binding whose scope Hone does not declare", () => {
+    const binding = { ...TEAM_BINDING, ruleSet: "hone", scope: "fixtures" };
+
+    const parsed = checkBindingSchema.safeParse(binding);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("holds a finding by check and file", () => {
     const finding = {
       check: "rebinding#test-body",

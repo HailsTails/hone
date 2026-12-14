@@ -163,6 +163,7 @@ export const mappedSettings = (
         checks: listings.flatMap((listing) => listing.listed),
         checkSettings: givenSettingsOf({ selection, listings }),
         forfeiture: selection.assessment.forfeiture,
+        forfeitureOverrides: [],
         reportOutput: reportOutputOfVersionOne({ output: selection.reportOutput }),
         checkEditions: selection.checkEditions,
         eslintConfigLookup: eslintConfigLookupOf({ declared: selection.eslintConfigLookup }),

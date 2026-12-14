@@ -11,7 +11,7 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
-import { check } from "./empty-catch.ts";
+import { check, mapArgumentToCallbackBody } from "./empty-catch.ts";
 
 const TEST_FILE = repoPathSchema.parse("src/orders.test.ts");
 const BINDING: CheckBinding = {
@@ -150,5 +150,42 @@ describe("empty catch", () => {
     assert(observed.outcome === "ok");
 
     expect(observed.value.hits).toEqual([]);
+  });
+});
+
+describe("mapArgumentToCallbackBody", () => {
+  it.each([
+    { handler: "() => {}", callbackBody: "empty" },
+    { handler: "function () {}", callbackBody: "empty" },
+    { handler: "() => { log(); }", callbackBody: "written" },
+    { handler: "() => failure", callbackBody: "written" },
+    { handler: "toFailure", callbackBody: "written" },
+  ])("reads $handler as a $callbackBody callback", ({ handler, callbackBody }) => {
+    assert(loadedParse.outcome === "ok");
+    const { syntaxApi } = loadedParse.value;
+    const tree = syntaxApi.createSourceFile(
+      "orders.ts",
+      `load().catch(${handler});`,
+      syntaxApi.ScriptTarget.Latest,
+      true,
+    );
+    const [statement] = tree.statements;
+    assert(statement !== undefined);
+    assert(syntaxApi.isExpressionStatement(statement));
+    assert(syntaxApi.isCallExpression(statement.expression));
+    const [argument] = statement.expression.arguments;
+
+    const read = mapArgumentToCallbackBody({ syntaxApi, argument });
+
+    expect(read).toBe(callbackBody);
+  });
+
+  it("reads a missing handler as a written callback", () => {
+    assert(loadedParse.outcome === "ok");
+    const { syntaxApi } = loadedParse.value;
+
+    const read = mapArgumentToCallbackBody({ syntaxApi, argument: undefined });
+
+    expect(read).toBe("written");
   });
 });

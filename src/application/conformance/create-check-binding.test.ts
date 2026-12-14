@@ -1,19 +1,21 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import { createCheckBinding } from "./create-check-binding.ts";
 
 describe("createCheckBinding", () => {
-  it("binds a team check with default settings and its default edition", () => {
+  it("binds a team check with default settings, its scope and its default edition", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const request = {
       edition: firstEdition.value,
       check: "scratch-file#scratch-files",
-      ruleSet: { name: ruleSetNameOf("acme") },
+      ruleSet: { name: acme.value },
       engine: "walker",
       piece: {
         anchor: { kind: "file" },
@@ -22,6 +24,7 @@ describe("createCheckBinding", () => {
         settings: { threshold: 3 },
         forms: { flagged: "scratch-file#scratch-files" },
         conventions: ["layers"],
+        scope: "tests",
         declarations: {
           threshold: { default: 5 },
           label: { default: "draft" },
@@ -38,13 +41,14 @@ describe("createCheckBinding", () => {
 
     expect(binding).toEqual({
       address: "scratch-file#scratch-files",
-      ruleSet: { name: ruleSetNameOf("acme") },
+      ruleSet: { name: "acme" },
       engine: "walker",
       anchor: { kind: "file" },
       pieceRoot: "/repo/tools/acme/piece",
       settings: { threshold: 3 },
       forms: { flagged: "scratch-file#scratch-files" },
       conventions: ["layers"],
+      scope: "tests",
       checkSettings: { threshold: 5, label: "draft" },
       edition: "1",
     });

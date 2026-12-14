@@ -8,16 +8,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/record-inputs.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/version-one-proof-report.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/writing/config-import-rewrite.test.ts",
       "findings": 13
     },
@@ -89,11 +79,6 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/tool-identity.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/assessment.test.ts",
       "findings": 1
     },
     {
@@ -370,11 +355,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",

@@ -23,7 +23,9 @@ import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
+import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { createRecordCommands, type FoundTreeReach } from "./record-commands.ts";
@@ -113,6 +115,47 @@ const UNUSED_RECORDS_EDITOR: RecordsEditor = {
 };
 
 const PROJECT_COMMAND = "hone project --repo /repo";
+
+const LOOPS_CHECK: Check = {
+  name: "loops",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+  page: "loop-keyword/loops.md",
+  clause: {
+    ruleSet: TOOL_RULE_SET,
+    discipline: disciplineIdOf("CD-15"),
+    clause: clauseIdOf("loops"),
+  },
+  engines: [{ name: "walker" }],
+  forms: [],
+  findingSpecifics: [],
+};
+
+const createOverriddenSettings = (edition: Edition): NamedSettingsReading => ({
+  ...SETTINGS,
+  available: [LOOPS_CHECK],
+  selection: {
+    ...SETTINGS.selection,
+    selected: [
+      {
+        address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops" },
+        check: LOOPS_CHECK,
+        exceptions: "allowed",
+        binding: {
+          address: "loop-keyword#loops",
+          ruleSet: TOOL_RULE_SET,
+          engine: "walker",
+          edition,
+          anchor: { kind: "file" },
+          pieceRoot: "/install/pieces",
+          settings: {},
+          checkSettings: {},
+        },
+        editions: { declared: [edition], default: edition, latest: edition },
+        forfeiture: "no-new-findings",
+      },
+    ],
+  },
+});
 
 const createHoldingStages = (request: {
   readonly records: readonly PlacedRecord[];
@@ -445,6 +488,57 @@ describe("createRecordCommands", () => {
     const removed = await commands.removeCarried({ written: [] });
 
     expect({ removed, engines: vi.mocked(stages.engines).mock.calls }).toEqual({
+      removed: {
+        outcome: "failed",
+        error: {
+          kind: "run-failed",
+          failure: { context: "shared", failure: { kind: "landing-revision-required" } },
+        },
+      },
+      engines: [],
+    });
+  });
+
+  it("refuses to remove carried records when one selected check holds debt to its count by its own override, though the settings forfeit this run", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const engines = vi.fn<VersionTwoStages["engines"]>();
+    const stages: VersionTwoStages = {
+      ...createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN }),
+      engines,
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: createOverriddenSettings(edition.value) }),
+    };
+    const commands = createRecordCommands({
+      reach: () => ({
+        stages,
+        recordsSourceFor: () => ({
+          read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+        }),
+      }),
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+      recordsReader: { recordsReadingOf: vi.fn() },
+      recordsEditor: {
+        documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>(),
+        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>(),
+        documentsWithRepointed: vi.fn<RecordsEditor["documentsWithRepointed"]>(),
+        mapRecountsToDocuments: vi.fn<RecordsEditor["mapRecountsToDocuments"]>(),
+        documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
+        replaceRecord: vi.fn<RecordsEditor["replaceRecord"]>(),
+      },
+      ...UNEDITED_SETTINGS,
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    const removed = await commands.removeCarried({ written: [] });
+
+    expect({ removed, engines: engines.mock.calls }).toEqual({
       removed: {
         outcome: "failed",
         error: {

@@ -23,6 +23,11 @@ describe("checkChoiceRefusalSchema", () => {
       listing: "not-adopted",
     },
     {
+      kind: "forfeiture-override-refused",
+      address: "long-function#function-length",
+      listing: "unlisted",
+    },
+    {
       kind: "convention-undeclared",
       address: "inner-layer-imports-outer#layer-order",
       key: "layers",

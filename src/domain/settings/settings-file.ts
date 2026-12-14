@@ -1,7 +1,7 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { RuleSetName } from "../rule-set/identifier-types.ts";
 import type { ClauseSettingValues } from "../runner/runner-module-types.ts";
-import type { ForfeitureAssessment } from "./assessment.ts";
+import type { ForfeitureAssessment, OverrideForfeiture } from "./assessment.ts";
 import type { CheckEditions } from "./clause-settings/check-editions.ts";
 import type { ConventionsReading } from "./conventions.ts";
 import type { EslintConfigLookup } from "./eslint-config-lookup.ts";
@@ -38,6 +38,11 @@ export type GivenCheckSettings = {
   readonly values: ClauseSettingValues;
 };
 
+export type GivenForfeitureOverride = {
+  readonly address: ListedAddress;
+  readonly forfeiture: OverrideForfeiture;
+};
+
 export type EslintConfigLookupChoice =
   | { readonly lookup: "detected" }
   | { readonly lookup: "declared"; readonly value: EslintConfigLookup };
@@ -48,6 +53,7 @@ export type SettingsFile = {
   readonly checks: readonly ListedCheck[];
   readonly checkSettings: readonly GivenCheckSettings[];
   readonly forfeiture: ForfeitureAssessment;
+  readonly forfeitureOverrides: readonly GivenForfeitureOverride[];
   readonly reportOutput: VersionTwoReportOutput;
   readonly checkEditions: CheckEditions;
   readonly eslintConfigLookup: EslintConfigLookupChoice;
