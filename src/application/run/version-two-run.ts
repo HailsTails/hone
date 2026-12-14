@@ -46,7 +46,7 @@ import { readingFollowingRenames } from "../records/read-hone-records.ts";
 import { mapHeldChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import type { PlannedAssessment } from "./planned-assessment.ts";
-import { namedRunReportOf } from "./run-report-of.ts";
+import { createNamedRunReport } from "./run-report-of.ts";
 import { mapSettingsToCatalogue, type NamedSettingsReading } from "./settings/read-settings.ts";
 import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-scope.ts";
 
@@ -365,7 +365,7 @@ export const runVersionTwo = async (request: {
   const after = createRecordsAfterRenames({ stages: request.stages, scope, records, reads });
   const { moved, followed, touched, changed, renamed } = after;
   const landing = await readLandingEscapes({ plan: request.plan, measured: measured.value, after });
-  const report = namedRunReportOf({
+  const report = createNamedRunReport({
     catalogue,
     content,
     selection: settings.selection,
