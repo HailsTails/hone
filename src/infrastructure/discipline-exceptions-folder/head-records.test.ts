@@ -84,7 +84,7 @@ const CARVE_OUT_ENTRY = {
 const createPlace = (request: { readonly file: RepoPath; readonly index: number }) =>
   ({ layout: "single-file", file: request.file, index: request.index }) as const;
 
-const headRecords = (request: {
+const readHeadRecords = (request: {
   readonly loops: ClauseAddress;
   readonly entries: readonly PlacedEntry[];
 }): Result<readonly HeadRecord[], HeadRecordsRefusal> =>
@@ -103,7 +103,7 @@ describe("headRecordsOf", () => {
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
-    const records = headRecords({
+    const records = readHeadRecords({
       loops: loops.value,
       entries: [{ place: at0, entry: AUTHORISED_ENTRY }],
     });
@@ -138,7 +138,7 @@ describe("headRecordsOf", () => {
     assert(recordsFile.outcome === "ok");
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
-    const records = headRecords({
+    const records = readHeadRecords({
       loops: loops.value,
       entries: [{ place: at1, entry: CARVE_OUT_ENTRY }],
     });
@@ -174,7 +174,7 @@ describe("headRecordsOf", () => {
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
 
-    const records = headRecords({
+    const records = readHeadRecords({
       loops: loops.value,
       entries: [
         { place: at1, entry: CARVE_OUT_ENTRY },
@@ -233,7 +233,7 @@ describe("headRecordsOf", () => {
       decision: "keep until rewritten",
     } as const;
 
-    const records = headRecords({
+    const records = readHeadRecords({
       loops: loops.value,
       entries: [
         {
@@ -281,7 +281,7 @@ describe("headRecordsOf", () => {
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
-    const records = headRecords({
+    const records = readHeadRecords({
       loops: loops.value,
       entries: [
         {
@@ -322,7 +322,7 @@ describe("headRecordsOf", () => {
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
     const at2 = createPlace({ file: recordsFile.value, index: 2 });
 
-    const records = headRecords({
+    const records = readHeadRecords({
       loops: loops.value,
       entries: [
         { place: at0, entry: AUTHORISED_ENTRY },
@@ -360,7 +360,7 @@ describe("headRecordsOf", () => {
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
-    const records = headRecords({
+    const records = readHeadRecords({
       loops: loops.value,
       entries: [{ place: at0, entry: { ...AUTHORISED_ENTRY, clause: "CD-16#unselected" } }],
     });
@@ -393,7 +393,7 @@ describe("headRecordsOf", () => {
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
-    const records = headRecords({
+    const records = readHeadRecords({
       loops: loops.value,
       entries: [
         {

@@ -125,6 +125,7 @@ describe("configuredClause", () => {
       ...createClassClause({ classSyntax: classSyntax.value }),
       edition: firstEdition.value,
     };
+
     const clause = configuredClause({
       clause: { ...classClause, settings: { rule: 1 } },
       path: POSIX_PATH,
@@ -307,6 +308,7 @@ describe("pluginOf", () => {
       outcome: "ok",
       value: { ...configured, plugin: PLUGIN },
     };
+
     const plugin = pluginOf({ parsed: { outcome: "ok", value: PLUGIN }, configured });
 
     expect(plugin).toEqual(loaded);
