@@ -20,11 +20,6 @@
       "answers": "type-declared-in-a-test#test-type-declaration",
       "file": "src/infrastructure/engines/walker/runner/walker-conformance.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "type-declared-in-a-test#test-type-declaration",
-      "file": "src/infrastructure/hone-config-file/listed-address.test.ts",
-      "findings": 1
     }
   ]
 }

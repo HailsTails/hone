@@ -16,10 +16,10 @@ import type {
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { owedBy, createRecord } from "./record-resolution.ts";
@@ -167,37 +167,27 @@ const DOUBLE_WITH_A_BODY: Symptom = {
   correctUses: [],
 };
 
-const CAST_CHECK: Check = {
+const createCastCheck = (request: { readonly castExpressions: ClauseAddress }): Check => ({
   name: "cast-expressions",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   page: "claimed-type/cast-expressions.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-2"),
-    clause: clauseIdOf("cast-expressions"),
-  },
+  clause: request.castExpressions,
   engines: [],
   forms: [],
   findingSpecifics: [],
-};
+});
 
-const TEST_BODY_CHECK: Check = {
+const createTestBodyCheck = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
   page: "branch-in-a-test/test-body.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-27"),
-    clause: clauseIdOf("test-body-logic"),
-  },
+  clause: request.testBodyLogic,
   engines: [],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-};
+});
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
-
-const ACME = { name: ruleSetNameOf("acme") };
 
 const WHY_CHAIN = {
   whys: [
@@ -340,11 +330,15 @@ describe("createRecord, a deviation under the records folder it is handed", () =
 });
 
 describe("createRecord, a team's records in its rule set's folder", () => {
-  const TEAM_TEXT_PAST_ITS_READER: Symptom = { ...TEXT_PAST_ITS_READER, ruleSet: ACME };
-
   const TEAM_DEBT_FILE = "hone-records/acme/debt/text-past-its-reader.json";
 
   it("reads a team's debt as owed on the team's symptom, not Hone's of the same name", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const teamTextPastItsReader: Symptom = {
+      ...TEXT_PAST_ITS_READER,
+      ruleSet: { name: acme.value },
+    };
     const paths = everyOk({
       entries: [RECORDS_FOLDER, TEAM_DEBT_FILE] as const,
       resolve: createRepoPath,
@@ -353,7 +347,7 @@ describe("createRecord, a team's records in its rule set's folder", () => {
     const [recordsFolder, teamDebtFile] = paths.value;
 
     const record = createRecord({
-      symptoms: [TEXT_PAST_ITS_READER, TEAM_TEXT_PAST_ITS_READER],
+      symptoms: [TEXT_PAST_ITS_READER, teamTextPastItsReader],
       checks: [],
       recipes: [],
       cases: [],
@@ -361,7 +355,7 @@ describe("createRecord, a team's records in its rule set's folder", () => {
       namedBans: [],
       base: UNMEASURED,
       file: teamDebtFile,
-      filedUnder: { kind: "debt", ruleSet: ACME },
+      filedUnder: { kind: "debt", ruleSet: { name: acme.value } },
       entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
     });
 
@@ -369,7 +363,7 @@ describe("createRecord, a team's records in its rule set's folder", () => {
       outcome: "ok",
       value: {
         kind: "debt",
-        symptom: { ruleSet: ACME, name: "text-past-its-reader" },
+        symptom: { ruleSet: { name: acme.value }, name: "text-past-its-reader" },
         reach: WHOLE_SYMPTOM,
         file: "src/orders/charge-order.test.ts",
         holding: { held: "stated" },
@@ -378,6 +372,8 @@ describe("createRecord, a team's records in its rule set's folder", () => {
   });
 
   it("refuses a team's debt on a symptom only Hone has, naming it unknown", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const paths = everyOk({
       entries: [RECORDS_FOLDER, TEAM_DEBT_FILE] as const,
       resolve: createRepoPath,
@@ -394,7 +390,7 @@ describe("createRecord, a team's records in its rule set's folder", () => {
       namedBans: [],
       base: UNMEASURED,
       file: teamDebtFile,
-      filedUnder: { kind: "debt", ruleSet: ACME },
+      filedUnder: { kind: "debt", ruleSet: { name: acme.value } },
       entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
     });
 
@@ -619,6 +615,9 @@ describe("createRecord, debt", () => {
 
 describe("createRecord, authorised locations", () => {
   it("reads the plan's authorised location, resolving its case and the rule that case owes", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -628,7 +627,7 @@ describe("createRecord, authorised locations", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
       recordsFolder,
@@ -667,6 +666,9 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("refuses a stated authorised location on a symptom the catalogue gives no authorised-location correct use", () => {
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const testBodyCheck = createTestBodyCheck({ testBodyLogic: testBodyLogic.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, "hone-records/authorised-locations/branch-in-a-test.json"] as const,
       resolve: createRepoPath,
@@ -676,7 +678,7 @@ describe("createRecord, authorised locations", () => {
 
     const record = createRecord({
       symptoms: [BRANCH_IN_A_TEST],
-      checks: [TEST_BODY_CHECK],
+      checks: [testBodyCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -699,6 +701,9 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("reads a carried authorised location on a symptom the catalogue gives no authorised-location correct use as bound to its check and file", () => {
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const testBodyCheck = createTestBodyCheck({ testBodyLogic: testBodyLogic.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, "hone-records/authorised-locations/branch-in-a-test.json"] as const,
       resolve: createRepoPath,
@@ -708,7 +713,7 @@ describe("createRecord, authorised locations", () => {
 
     const resolved = createRecord({
       symptoms: [BRANCH_IN_A_TEST],
-      checks: [TEST_BODY_CHECK],
+      checks: [testBodyCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -804,6 +809,8 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("reads the target type an authorised location names on a symptom that binds it, at a check that reports it", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -820,7 +827,10 @@ describe("createRecord, authorised locations", () => {
         },
       ],
     };
-    const castCheck: Check = { ...CAST_CHECK, findingSpecifics: ["target-type"] };
+    const castCheck: Check = {
+      ...createCastCheck({ castExpressions: castExpressions.value }),
+      findingSpecifics: ["target-type"],
+    };
 
     const resolved = createRecord({
       symptoms: [claimedType],
@@ -863,6 +873,9 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("refuses a target type an authorised location names at a check whose findings do not report it", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -882,7 +895,7 @@ describe("createRecord, authorised locations", () => {
 
     const resolved = createRecord({
       symptoms: [claimedType],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
       recordsFolder,
@@ -902,6 +915,9 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("accepts an authorised location naming a case the catalogue does not hold, noting the case for the report", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -911,7 +927,7 @@ describe("createRecord, authorised locations", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
       recordsFolder,
@@ -949,6 +965,9 @@ describe("createRecord, authorised locations", () => {
   });
 
   it("accepts an authorised location whose owes is not a rule or principle its case owes, noting the owes for the report", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -958,7 +977,7 @@ describe("createRecord, authorised locations", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
       recordsFolder,
@@ -1011,6 +1030,9 @@ describe("createRecord, authorised locations", () => {
   ])(
     "accepts an authorised location whose case or owes is spelt $written, noting it however it is spelt",
     ({ written, note }) => {
+      const castExpressions = createClauseAddress("CD-2#cast-expressions");
+      assert(castExpressions.outcome === "ok");
+      const castCheck = createCastCheck({ castExpressions: castExpressions.value });
       const paths = everyOk({
         entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
         resolve: createRepoPath,
@@ -1020,7 +1042,7 @@ describe("createRecord, authorised locations", () => {
 
       const record = createRecord({
         symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
+        checks: [castCheck],
         recipes: [],
         cases: [GIVES_A_VALUE_ITS_TYPE],
         recordsFolder,
@@ -1151,6 +1173,9 @@ describe("createRecord, a record naming one check of its symptom", () => {
   const DEBT_ON_CLAIMED_TYPE_FILE = "hone-records/debt/claimed-type.json";
 
   it("reads a counted debt on <symptom>#<check> in its symptom's file", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, DEBT_ON_CLAIMED_TYPE_FILE] as const,
       resolve: createRepoPath,
@@ -1160,7 +1185,7 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -1195,6 +1220,9 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("reads a counted debt on <symptom>#<check> carrying a held key an earlier Hone wrote, leaving held off the record", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, DEBT_ON_CLAIMED_TYPE_FILE] as const,
       resolve: createRepoPath,
@@ -1204,7 +1232,7 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -1240,6 +1268,9 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("reads an authorised location on <symptom>#<check> as reaching that check, filed in its symptom's file", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1249,7 +1280,7 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
       recordsFolder,
@@ -1288,6 +1319,9 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("reads a carried authorised location on <symptom>#<check> as reaching that check", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1297,7 +1331,7 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -1340,6 +1374,12 @@ describe("createRecord, a record naming one check of its symptom", () => {
     },
     { name: "another symptom's check", answers: "claimed-type#test-body", check: "test-body" },
   ])("refuses debt naming $name for its symptom", ({ answers, check }) => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
+    const testBodyCheck = createTestBodyCheck({ testBodyLogic: testBodyLogic.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, DEBT_ON_CLAIMED_TYPE_FILE] as const,
       resolve: createRepoPath,
@@ -1349,7 +1389,7 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK, TEST_BODY_CHECK],
+      checks: [castCheck, testBodyCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -1367,6 +1407,9 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("accepts an authorised location naming a check its symptom does not have, reaching that unknown check and no other", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1376,7 +1419,7 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
       recordsFolder,
@@ -1409,6 +1452,9 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("accepts a carried authorised location naming another symptom's check, reaching that unknown check and no other", () => {
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const testBodyCheck = createTestBodyCheck({ testBodyLogic: testBodyLogic.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1418,7 +1464,7 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [TEST_BODY_CHECK],
+      checks: [testBodyCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -1475,6 +1521,9 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 
   it("refuses debt naming a check of a symptom the catalogue does not hold by its symptom alone", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, "hone-records/debt/unheard-of.json"] as const,
       resolve: createRepoPath,
@@ -1484,7 +1533,7 @@ describe("createRecord, a record naming one check of its symptom", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -1564,6 +1613,9 @@ describe("owedBy", () => {
 
 describe("createRecord, carried records", () => {
   it("lists a carried authorised location with what it lacks, unjudged when the base revision is not measured", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1573,7 +1625,7 @@ describe("createRecord, carried records", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -1609,6 +1661,9 @@ describe("createRecord, carried records", () => {
   });
 
   it("holds a carried record established when the base revision holds it word for word", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1618,7 +1673,7 @@ describe("createRecord, carried records", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -1663,6 +1718,9 @@ describe("createRecord, carried records", () => {
   });
 
   it("refuses a carried record whose words changed since the base revision", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1672,7 +1730,7 @@ describe("createRecord, carried records", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -1699,6 +1757,9 @@ describe("createRecord, carried records", () => {
   });
 
   it("leaves a carried authorised location unjudged when the entry it carries is one the base could not map", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1708,7 +1769,7 @@ describe("createRecord, carried records", () => {
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [],
       recordsFolder,
@@ -2286,13 +2347,15 @@ describe("createRecord, deviations", () => {
   });
 
   it("reads a team's deviation as from the team's recipe, not Hone's of the same name", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const paths = everyOk({
       entries: [RECORDS_FOLDER, "hone-records/acme/deviations/stub-with-vi-fn.json"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, stubWithViFnFile] = paths.value;
-    const teamRecipe: Recipe = { ...STUB_WITH_VIFN, ruleSet: ACME };
+    const teamRecipe: Recipe = { ...STUB_WITH_VIFN, ruleSet: { name: acme.value } };
 
     const record = createRecord({
       symptoms: [],
@@ -2303,7 +2366,7 @@ describe("createRecord, deviations", () => {
       namedBans: [],
       base: UNMEASURED,
       file: stubWithViFnFile,
-      filedUnder: { kind: "deviations", ruleSet: ACME },
+      filedUnder: { kind: "deviations", ruleSet: { name: acme.value } },
       entry: DEVIATION,
     });
 
@@ -2314,6 +2377,8 @@ describe("createRecord, deviations", () => {
   });
 
   it("refuses a team's deviation from a recipe only Hone has", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const paths = everyOk({
       entries: [RECORDS_FOLDER, "hone-records/acme/deviations/stub-with-vi-fn.json"] as const,
       resolve: createRepoPath,
@@ -2330,7 +2395,7 @@ describe("createRecord, deviations", () => {
       namedBans: [],
       base: UNMEASURED,
       file: stubWithViFnFile,
-      filedUnder: { kind: "deviations", ruleSet: ACME },
+      filedUnder: { kind: "deviations", ruleSet: { name: acme.value } },
       entry: DEVIATION,
     });
 
@@ -2709,6 +2774,9 @@ describe("createRecord, a named ban refuses no debt and no authorised location",
   });
 
   it("accepts an authorised location at a site that uses a named ban", () => {
+    const castExpressions = createClauseAddress("CD-2#cast-expressions");
+    assert(castExpressions.outcome === "ok");
+    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -2718,7 +2786,7 @@ describe("createRecord, a named ban refuses no debt and no authorised location",
 
     const record = createRecord({
       symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
+      checks: [castCheck],
       recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
       recordsFolder,

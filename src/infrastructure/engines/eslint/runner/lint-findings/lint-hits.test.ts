@@ -1,9 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
+import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
 import {
   hitsCutFrom,
   type LintedClause,
@@ -15,39 +14,41 @@ import {
 
 const FILE = "src/a.ts";
 
-const classSyntax = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("class-syntax"),
-};
-
-const abstractSyntax = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("abstract-syntax"),
-};
-
 const FORTY_BUNDLED = "var a=1;var b=2;var c=3;var d=4;var e=5;";
 
 const LIMIT_LONG_LINE = `${FORTY_BUNDLED}${FORTY_BUNDLED}${FORTY_BUNDLED}${FORTY_BUNDLED}${FORTY_BUNDLED}`;
 
-const CLASS_SYNTAX: LintedClause = {
+const createClassSyntax = (request: {
+  readonly classSyntaxAddress: ClauseAddress;
+}): LintedClause => ({
   ruleId: "hone/no-class-authoring",
-  clause: { address: classSyntax },
-};
+  clause: { address: request.classSyntaxAddress },
+});
 
-const ABSTRACT_SYNTAX: LintedClause = {
+const createAbstractSyntax = (request: {
+  readonly abstractSyntaxAddress: ClauseAddress;
+}): LintedClause => ({
   ruleId: "hone/no-abstract-authoring",
-  clause: { address: abstractSyntax },
-};
+  clause: { address: request.abstractSyntaxAddress },
+});
 
-const SAME_RULE_ON_ABSTRACT_SYNTAX: LintedClause = {
+const createSameRuleOnAbstractSyntax = (request: {
+  readonly abstractSyntaxAddress: ClauseAddress;
+}): LintedClause => ({
   ruleId: "hone/no-class-authoring",
-  clause: { address: abstractSyntax },
-};
+  clause: { address: request.abstractSyntaxAddress },
+});
 
 describe("mapMessagesToReading", () => {
   it("reads a selected rule's message as a rule hit at its line and column", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const abstractSyntaxAddress = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntaxAddress.outcome === "ok");
+    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
+    const abstractSyntax = createAbstractSyntax({
+      abstractSyntaxAddress: abstractSyntaxAddress.value,
+    });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
@@ -61,23 +62,29 @@ describe("mapMessagesToReading", () => {
           message: "classes are not authored",
         },
       ],
-      selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
+      selected: [classSyntax, abstractSyntax],
     });
 
     expect(messageReading).toEqual({
       outcome: "ok",
-      value: { ruleHits: [{ clause: classSyntax, line: 3, column: 5 }], nativeExceptions: [] },
+      value: {
+        ruleHits: [{ clause: classSyntaxAddress.value, line: 3, column: 5 }],
+        nativeExceptions: [],
+      },
     });
   });
 
   it("reads nothing from a rule no clause selects", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
     const messageReading = mapMessagesToReading({
       file: filePath.value,
       messages: [{ ruleId: "no-unused-vars", line: 1, column: 1, message: "unused" }],
-      selected: [CLASS_SYNTAX],
+      selected: [classSyntax],
     });
 
     expect(messageReading).toEqual({
@@ -87,6 +94,14 @@ describe("mapMessagesToReading", () => {
   });
 
   it("reads a rule that two clauses select as a hit for the first of them", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const abstractSyntaxAddress = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntaxAddress.outcome === "ok");
+    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
+    const sameRuleOnAbstractSyntax = createSameRuleOnAbstractSyntax({
+      abstractSyntaxAddress: abstractSyntaxAddress.value,
+    });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
@@ -100,16 +115,27 @@ describe("mapMessagesToReading", () => {
           message: "classes are not authored",
         },
       ],
-      selected: [CLASS_SYNTAX, SAME_RULE_ON_ABSTRACT_SYNTAX],
+      selected: [classSyntax, sameRuleOnAbstractSyntax],
     });
 
     expect(messageReading).toEqual({
       outcome: "ok",
-      value: { ruleHits: [{ clause: classSyntax, line: 2, column: 1 }], nativeExceptions: [] },
+      value: {
+        ruleHits: [{ clause: classSyntaxAddress.value, line: 2, column: 1 }],
+        nativeExceptions: [],
+      },
     });
   });
 
   it("reads an inline disable naming a rule as a native exception on that rule's clause", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const abstractSyntaxAddress = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntaxAddress.outcome === "ok");
+    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
+    const abstractSyntax = createAbstractSyntax({
+      abstractSyntaxAddress: abstractSyntaxAddress.value,
+    });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
@@ -124,7 +150,7 @@ describe("mapMessagesToReading", () => {
           message: "// eslint-disable-next-line hone/no-class-authoring",
         },
       ],
-      selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
+      selected: [classSyntax, abstractSyntax],
     });
 
     expect(messageReading).toEqual({
@@ -134,7 +160,7 @@ describe("mapMessagesToReading", () => {
         nativeExceptions: [
           {
             kind: "inline-disable",
-            clause: classSyntax,
+            clause: classSyntaxAddress.value,
             file: filePath.value,
             line: 4,
             text: "// eslint-disable-next-line hone/no-class-authoring",
@@ -146,6 +172,14 @@ describe("mapMessagesToReading", () => {
   });
 
   it("reads an inline disable naming no rule as a native exception on every selected clause", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const abstractSyntaxAddress = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntaxAddress.outcome === "ok");
+    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
+    const abstractSyntax = createAbstractSyntax({
+      abstractSyntaxAddress: abstractSyntaxAddress.value,
+    });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
@@ -160,7 +194,7 @@ describe("mapMessagesToReading", () => {
           message: "/* eslint-disable */",
         },
       ],
-      selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
+      selected: [classSyntax, abstractSyntax],
     });
 
     expect(messageReading).toEqual({
@@ -170,7 +204,7 @@ describe("mapMessagesToReading", () => {
         nativeExceptions: [
           {
             kind: "inline-disable",
-            clause: classSyntax,
+            clause: classSyntaxAddress.value,
             file: filePath.value,
             line: 1,
             text: "/* eslint-disable */",
@@ -178,7 +212,7 @@ describe("mapMessagesToReading", () => {
           },
           {
             kind: "inline-disable",
-            clause: abstractSyntax,
+            clause: abstractSyntaxAddress.value,
             file: filePath.value,
             line: 1,
             text: "/* eslint-disable */",
@@ -190,6 +224,14 @@ describe("mapMessagesToReading", () => {
   });
 
   it("reads an inline rule configuration as a native exception on the configured rule's clause", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const abstractSyntaxAddress = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntaxAddress.outcome === "ok");
+    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
+    const abstractSyntax = createAbstractSyntax({
+      abstractSyntaxAddress: abstractSyntaxAddress.value,
+    });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
@@ -204,7 +246,7 @@ describe("mapMessagesToReading", () => {
           message: '/* eslint hone/no-class-authoring: "off" */',
         },
       ],
-      selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
+      selected: [classSyntax, abstractSyntax],
     });
 
     expect(messageReading).toEqual({
@@ -214,7 +256,7 @@ describe("mapMessagesToReading", () => {
         nativeExceptions: [
           {
             kind: "inline-rule-config",
-            clause: classSyntax,
+            clause: classSyntaxAddress.value,
             file: filePath.value,
             line: 1,
             text: '/* eslint hone/no-class-authoring: "off" */',
@@ -225,6 +267,9 @@ describe("mapMessagesToReading", () => {
   });
 
   it("fails as tool-failed on an inline-config message it cannot read, naming the file", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
@@ -239,7 +284,7 @@ describe("mapMessagesToReading", () => {
           message: "inline configuration comments could not be read",
         },
       ],
-      selected: [CLASS_SYNTAX],
+      selected: [classSyntax],
     });
 
     expect(messageReading).toEqual({
@@ -252,6 +297,14 @@ describe("mapMessagesToReading", () => {
   });
 
   it("gathers rule hits and native exceptions across a file's messages in message order", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const abstractSyntaxAddress = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntaxAddress.outcome === "ok");
+    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
+    const abstractSyntax = createAbstractSyntax({
+      abstractSyntaxAddress: abstractSyntaxAddress.value,
+    });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
@@ -268,20 +321,20 @@ describe("mapMessagesToReading", () => {
         },
         { ruleId: "hone/no-class-authoring", line: 5, column: 3, message: "class" },
       ],
-      selected: [CLASS_SYNTAX, ABSTRACT_SYNTAX],
+      selected: [classSyntax, abstractSyntax],
     });
 
     expect(messageReading).toEqual({
       outcome: "ok",
       value: {
         ruleHits: [
-          { clause: abstractSyntax, line: 1, column: 1 },
-          { clause: classSyntax, line: 5, column: 3 },
+          { clause: abstractSyntaxAddress.value, line: 1, column: 1 },
+          { clause: classSyntaxAddress.value, line: 5, column: 3 },
         ],
         nativeExceptions: [
           {
             kind: "inline-disable",
-            clause: classSyntax,
+            clause: classSyntaxAddress.value,
             file: filePath.value,
             line: 2,
             text: "// eslint-disable-next-line hone/no-class-authoring",
@@ -312,27 +365,31 @@ describe("lineSnippet", () => {
 
 describe("hitsCutFrom", () => {
   it("anchors each rule hit at its line and zero-based column, with the snippet cut from its line", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const abstractSyntaxAddress = createClauseAddress("CD-14#abstract-syntax");
+    assert(abstractSyntaxAddress.outcome === "ok");
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
     const hits = hitsCutFrom({
       file: filePath.value,
       ruleHits: [
-        { clause: classSyntax, line: 1, column: 1 },
-        { clause: abstractSyntax, line: 2, column: 3 },
+        { clause: classSyntaxAddress.value, line: 1, column: 1 },
+        { clause: abstractSyntaxAddress.value, line: 2, column: 3 },
       ],
       lines: ["class Widget {}", "  abstract class Shape {}"],
     });
 
     expect(hits).toEqual([
       {
-        clause: classSyntax,
+        clause: classSyntaxAddress.value,
         file: filePath.value,
         anchor: { line: 1, column: 0 },
         snippet: "class Widget {}",
       },
       {
-        clause: abstractSyntax,
+        clause: abstractSyntaxAddress.value,
         file: filePath.value,
         anchor: { line: 2, column: 2 },
         snippet: "abstract class Shape {}",
@@ -341,33 +398,43 @@ describe("hitsCutFrom", () => {
   });
 
   it("cuts the empty snippet for a hit on a line past the end of the source", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
     const hits = hitsCutFrom({
       file: filePath.value,
-      ruleHits: [{ clause: classSyntax, line: 3, column: 1 }],
+      ruleHits: [{ clause: classSyntaxAddress.value, line: 3, column: 1 }],
       lines: ["first;"],
     });
 
     expect(hits).toEqual([
-      { clause: classSyntax, file: filePath.value, anchor: { line: 3, column: 0 }, snippet: "" },
+      {
+        clause: classSyntaxAddress.value,
+        file: filePath.value,
+        anchor: { line: 3, column: 0 },
+        snippet: "",
+      },
     ]);
   });
 });
 
 describe("namedMessageReadingOf", () => {
   it("keeps each selected rule’s named identity and leaves an unrelated rule out", () => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
     const namedMessageReading = namedMessageReadingOf({
       file: filePath.value,
       messages: [
-        { ruleId: CLASS_SYNTAX.ruleId, line: 2, column: 5, message: "class found" },
+        { ruleId: classSyntax.ruleId, line: 2, column: 5, message: "class found" },
         { ruleId: "no-console", line: 3, column: 1, message: "console found" },
       ],
-      selected: [{ ruleId: CLASS_SYNTAX.ruleId, check: "authored-class-or-this#class-keyword" }],
+      selected: [{ ruleId: classSyntax.ruleId, check: "authored-class-or-this#class-keyword" }],
     });
 
     expect(namedMessageReading).toEqual({
@@ -448,13 +515,16 @@ describe("namedMessageReadingOf, how far an inline disable reaches", () => {
       extent: "to-end-of-file",
     },
   ])("reads $form as reaching $extent", ({ messages, text, reach, extent }) => {
+    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntaxAddress.outcome === "ok");
+    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
     const namedMessageReading = namedMessageReadingOf({
       file: filePath.value,
       messages,
-      selected: [{ ruleId: CLASS_SYNTAX.ruleId, check: "authored-class-or-this#class-keyword" }],
+      selected: [{ ruleId: classSyntax.ruleId, check: "authored-class-or-this#class-keyword" }],
     });
 
     expect(namedMessageReading).toEqual({

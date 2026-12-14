@@ -3,11 +3,12 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
+import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
+import { createClauseId } from "../../../../../domain/rule-set/create-clause-id.ts";
+import { createDisciplineId } from "../../../../../domain/rule-set/create-discipline-id.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
@@ -32,21 +33,20 @@ const PIECE_ROOT = "/install/mechanisms/eslint/CD-14";
 
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
-const CLASS_CLAUSE = {
-  address: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-14"),
-    clause: clauseIdOf("class-syntax"),
-  },
-  anchor: { kind: "keyword", keyword: "class" },
-  pieceRoot: PIECE_ROOT,
-  clauseSettings: {},
-  settings: {
-    pluginNamespace: "hone",
-    pluginModule: "cd14/cd14.eslint-plugin.ts",
-    rule: "no-class-authoring",
-  },
-} satisfies Omit<RunnerClause, "edition">;
+const CLASS_ANCHOR = { kind: "keyword", keyword: "class" } as const;
+
+const createClassClause = (request: { readonly classSyntax: ClauseAddress }) =>
+  ({
+    address: request.classSyntax,
+    anchor: CLASS_ANCHOR,
+    pieceRoot: PIECE_ROOT,
+    clauseSettings: {},
+    settings: {
+      pluginNamespace: "hone",
+      pluginModule: "cd14/cd14.eslint-plugin.ts",
+      rule: "no-class-authoring",
+    },
+  }) satisfies Omit<RunnerClause, "edition">;
 
 const PLUGIN = {
   rules: { "no-class-authoring": { meta: { type: "problem" as const }, create: () => ({}) } },
@@ -76,6 +76,16 @@ const REUSED_EXTRANEOUS_CLASS = {
   rule: "no-extraneous-class",
 } as const;
 
+const ACME_CLASS_SETTINGS = {
+  pluginNamespace: "acme",
+  pluginModule: "cd14/cd14.eslint-plugin.ts",
+  rule: "no-class-authoring",
+  options: [{ allowed: true }],
+  optionsByEdition: { "2": [{ allowed: false }] },
+};
+
+const REUSED_RULE: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+
 const CLASS_VERDICTS: Result<readonly CaseVerdict[], RunnerFailure> = {
   outcome: "ok",
   value: [{ caseName: "class", flaggedLines: [1] }],
@@ -87,9 +97,15 @@ const eslintLinting = (
 
 describe("configuredClause", () => {
   it("reads a clause's piece settings into its rule id and the plugin module's path inside the piece root", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const configured: ConfiguredClause = { ...CONFIGURED, clause: classClause };
     const clause = configuredClause({ clause: classClause, path: POSIX_PATH });
 
@@ -100,9 +116,15 @@ describe("configuredClause", () => {
   });
 
   it("is piece-invalid, naming the piece root, for settings outside the schema", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const clause = configuredClause({
       clause: { ...classClause, settings: { rule: 1 } },
       path: POSIX_PATH,
@@ -115,9 +137,15 @@ describe("configuredClause", () => {
   });
 
   it("is piece-invalid for the namespace reserved for the tool's own rules", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const reserved = {
       pluginNamespace: "hone-core",
       pluginModule: "cd14/cd14.eslint-plugin.ts",
@@ -139,15 +167,27 @@ describe("configuredClause", () => {
   });
 
   it("is piece-invalid for a namespace the clause's rule set does not own", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const acme2 = createDisciplineId("ACME-2");
+    assert(acme2.outcome === "ok");
+    const scratchFiles = createClauseId("scratch-files");
+    assert(scratchFiles.outcome === "ok");
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const acmeClause: RunnerClause = {
       ...classClause,
       address: {
-        ruleSet: { name: ruleSetNameOf("acme") },
-        discipline: disciplineIdOf("ACME-2"),
-        clause: clauseIdOf("scratch-files"),
+        ruleSet: { name: acmeRuleSet.value },
+        discipline: acme2.value,
+        clause: scratchFiles.value,
       },
     };
     const foreign = {
@@ -172,15 +212,27 @@ describe("configuredClause", () => {
   });
 
   it("refuses a namespace another rule set owns before the reserved namespace", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const acme2 = createDisciplineId("ACME-2");
+    assert(acme2.outcome === "ok");
+    const scratchFiles = createClauseId("scratch-files");
+    assert(scratchFiles.outcome === "ok");
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const acmeClause: RunnerClause = {
       ...classClause,
       address: {
-        ruleSet: { name: ruleSetNameOf("acme") },
-        discipline: disciplineIdOf("ACME-2"),
-        clause: clauseIdOf("scratch-files"),
+        ruleSet: { name: acmeRuleSet.value },
+        discipline: acme2.value,
+        clause: scratchFiles.value,
       },
     };
     const reserved = {
@@ -241,27 +293,39 @@ describe("parsedPluginOf", () => {
 
 describe("pluginOf", () => {
   it("joins the configured clause with its plugin when the plugin has the clause's rule", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const configured: ConfiguredClause = { ...CONFIGURED, clause: classClause };
     const loaded: Outcome<LoadedClause<ConfiguredClause>> = {
       outcome: "ok",
       value: { ...configured, plugin: PLUGIN },
     };
-    const plugin = pluginOf({ parsed: { outcome: "ok", value: PLUGIN }, configured: configured });
+    const plugin = pluginOf({ parsed: { outcome: "ok", value: PLUGIN }, configured });
 
     expect(plugin).toEqual(loaded);
   });
 
   it("is piece-invalid when the plugin has no rule of the clause's name", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const configured: ConfiguredClause = { ...CONFIGURED, clause: classClause };
     const plugin = pluginOf({
       parsed: { outcome: "ok", value: { rules: {} } },
-      configured: configured,
+      configured,
     });
 
     expect(plugin).toEqual({
@@ -275,13 +339,19 @@ describe("pluginOf", () => {
   });
 
   it("is piece-invalid with the load's detail when the plugin did not parse", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const configured: ConfiguredClause = { ...CONFIGURED, clause: classClause };
     const plugin = pluginOf({
       parsed: { outcome: "failed", error: { detail: "Cannot find module" } },
-      configured: configured,
+      configured,
     });
 
     expect(plugin).toEqual({
@@ -293,14 +363,12 @@ describe("pluginOf", () => {
 
 describe("conformedCases", () => {
   it("uses the edition two options when linting a legacy clause's examples", async () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const classFile = createRepoPath("cases/class.ts");
     assert(classFile.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
-    const configured: ConfiguredClause = { ...CONFIGURED, clause: classClause };
     const lintSourceCases = vi
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
@@ -312,14 +380,18 @@ describe("conformedCases", () => {
       optionsByEdition: { "2": ["second"] },
     };
     const second = secondEdition.value;
-    const clause = { ...CLASS_CLAUSE, edition: second, settings };
+    const clause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: second,
+      settings,
+    };
     const loadedPlugin = vi.fn<LoadConfiguredPlugin>().mockResolvedValue({
       outcome: "ok",
       value: {
-        ...configured,
+        ...CONFIGURED,
         clause,
         settings: {
-          ...configured.settings,
+          ...CONFIGURED.settings,
           options: ["first"],
           optionsByEdition: new Map([[second, ["second"]]]),
         },
@@ -351,11 +423,16 @@ describe("conformedCases", () => {
   });
 
   it("lints the cases in the piece root with the plugin the caller loaded, and returns their verdicts", async () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const classFile = createRepoPath("cases/class.ts");
     assert(classFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const configured: ConfiguredClause = { ...CONFIGURED, clause: classClause };
     const loaded: Outcome<LoadedClause<ConfiguredClause>> = {
       outcome: "ok",
@@ -376,7 +453,7 @@ describe("conformedCases", () => {
 
     await expect(verdicts).resolves.toEqual(CLASS_VERDICTS);
     expect({ loads: loadedPlugin.mock.calls, lints: lintSourceCases.mock.calls }).toEqual({
-      loads: [[{ configured: configured }]],
+      loads: [[{ configured }]],
       lints: [
         [
           {
@@ -393,11 +470,16 @@ describe("conformedCases", () => {
   });
 
   it("gives the caller's plugin failure without linting", async () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const classFile = createRepoPath("cases/class.ts");
     assert(classFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const failure: Outcome<LoadedClause<ConfiguredClause>> = {
       outcome: "failed",
       error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "Cannot find module" },
@@ -417,11 +499,16 @@ describe("conformedCases", () => {
   });
 
   it("is piece-invalid, loading nothing, for settings outside the schema", async () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const classFile = createRepoPath("cases/class.ts");
     assert(classFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const loadedPlugin = vi.fn<LoadConfiguredPlugin>();
 
     const verdicts = conformedCases({
@@ -440,11 +527,16 @@ describe("conformedCases", () => {
   });
 
   it("is piece-invalid when the piece root is not an absolute path", async () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
     const classFile = createRepoPath("cases/class.ts");
     assert(classFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = { ...CLASS_CLAUSE, edition: firstEdition.value };
+    const classClause: RunnerClause = {
+      ...createClassClause({ classSyntax: classSyntax.value }),
+      edition: firstEdition.value,
+    };
     const configured: ConfiguredClause = { ...CONFIGURED, clause: classClause };
     const loaded: Outcome<LoadedClause<ConfiguredClause>> = {
       outcome: "ok",
@@ -468,6 +560,8 @@ describe("conformedCases", () => {
 
 describe("conformedNamedCases", () => {
   it("loads the named piece’s plugin and passes its rule, edition options and cases to the linter", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
     const classFile = createRepoPath("cases/class.ts");
     assert(classFile.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -483,20 +577,14 @@ describe("conformedNamedCases", () => {
     const verdicts = conformedNamedCases({
       binding: {
         address: "authored-class-or-this#class-keyword",
-        ruleSet: { name: ruleSetNameOf("acme") },
+        ruleSet: { name: acmeRuleSet.value },
         engine: "eslint",
         checkOptions: { kind: "piece" },
-        anchor: CLASS_CLAUSE.anchor,
+        anchor: CLASS_ANCHOR,
         pieceRoot: PIECE_ROOT,
         checkSettings: {},
         edition: secondEdition.value,
-        settings: {
-          pluginNamespace: "acme",
-          pluginModule: "cd14/cd14.eslint-plugin.ts",
-          rule: "no-class-authoring",
-          options: [{ allowed: true }],
-          optionsByEdition: { "2": [{ allowed: false }] },
-        },
+        settings: ACME_CLASS_SETTINGS,
       },
       cases: [{ ...CLASS_CASE, fileName: classFile.value }],
       path: POSIX_PATH,
@@ -505,7 +593,6 @@ describe("conformedNamedCases", () => {
         lintSourceCases,
         reusedRuleSources: {
           readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
-
           read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
             outcome: "ok",
             value: { read: vi.fn<ReusedRulePort["read"]>() },
@@ -531,14 +618,15 @@ describe("conformedNamedCases", () => {
   });
 
   it("passes the rule a piece reuses from the loaded toolchain to the linter, loading no module", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
     const classFile = createRepoPath("cases/class.ts");
     assert(classFile.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
     const read = vi
       .fn<ReusedRulePort["read"]>()
-      .mockReturnValue({ outcome: "ok", value: reusedRule });
+      .mockReturnValue({ outcome: "ok", value: REUSED_RULE });
     const readSources = vi
       .fn<ReusedRuleSourcesPort["read"]>()
       .mockResolvedValue({ outcome: "ok", value: { read } });
@@ -550,10 +638,10 @@ describe("conformedNamedCases", () => {
     const verdicts = await conformedNamedCases({
       binding: {
         address: "authored-class-or-this#static-members-only",
-        ruleSet: { name: ruleSetNameOf("acme") },
+        ruleSet: { name: acmeRuleSet.value },
         engine: "eslint",
         checkOptions: { kind: "piece" },
-        anchor: CLASS_CLAUSE.anchor,
+        anchor: CLASS_ANCHOR,
         pieceRoot: PIECE_ROOT,
         checkSettings: {},
         edition: secondEdition.value,
@@ -578,7 +666,7 @@ describe("conformedNamedCases", () => {
       [
         {
           cwd: PIECE_ROOT,
-          plugin: { rules: { "no-extraneous-class": reusedRule } },
+          plugin: { rules: { "no-extraneous-class": REUSED_RULE } },
           pluginNamespace: "acme",
           rule: "no-extraneous-class",
           options: [],
@@ -589,6 +677,8 @@ describe("conformedNamedCases", () => {
   });
 
   it("lints no case and fails when the package a piece reuses is unavailable", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
     const classFile = createRepoPath("cases/class.ts");
     assert(classFile.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -612,10 +702,10 @@ describe("conformedNamedCases", () => {
     const verdicts = await conformedNamedCases({
       binding: {
         address: "authored-class-or-this#static-members-only",
-        ruleSet: { name: ruleSetNameOf("acme") },
+        ruleSet: { name: acmeRuleSet.value },
         engine: "eslint",
         checkOptions: { kind: "piece" },
-        anchor: CLASS_CLAUSE.anchor,
+        anchor: CLASS_ANCHOR,
         pieceRoot: PIECE_ROOT,
         checkSettings: {},
         edition: secondEdition.value,
