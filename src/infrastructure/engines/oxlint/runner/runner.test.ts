@@ -620,7 +620,7 @@ describe("createOxlintRunner", () => {
     });
     assert(paths.outcome === "ok");
     const [file, config] = paths.value;
-    const root = createAbsoluteRoot("/repo");
+    const root = createAbsoluteRoot("C:/repo");
     assert(root.outcome === "ok");
     const runner = createOxlintRunner({
       lint: vi.fn<RunOxlint>(),
@@ -668,7 +668,7 @@ describe("createOxlintRunner", () => {
         recovery: {
           kind: "engine-instructions",
           detail:
-            "an override .oxlintrc.json loads sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration for the files under check, after any configuration that changes the selected rules",
+            "an override loaded by .oxlintrc.json sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration for the files under check, after any configuration that changes the selected rules",
         },
       },
     });
@@ -687,7 +687,7 @@ describe("createOxlintRunner", () => {
     });
     assert(paths.outcome === "ok");
     const [file, packageConfig, rootConfig] = paths.value;
-    const root = createAbsoluteRoot("/repo");
+    const root = createAbsoluteRoot("C:/repo");
     assert(root.outcome === "ok");
     const runner = createOxlintRunner({
       lint: vi.fn<RunOxlint>(),
@@ -729,7 +729,7 @@ describe("createOxlintRunner", () => {
             recovery: {
               kind: "engine-instructions",
               detail:
-                "an override packages/app/.oxlintrc.json loads sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration in packages/app, after any configuration that changes the selected rules",
+                "an override loaded by packages/app/.oxlintrc.json sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration in packages/app, after any configuration that changes the selected rules",
             },
           },
         ],

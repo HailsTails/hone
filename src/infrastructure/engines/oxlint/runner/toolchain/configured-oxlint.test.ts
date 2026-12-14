@@ -88,6 +88,17 @@ describe("runConfiguredOxlint", () => {
       },
     },
     {
+      name: "the override after the projection, past a different override before it",
+      projected: '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
+      active:
+        '{"overrides":[{"files":["src/early.ts"],"rules":{"eslint/max-params":"warn"}},{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}},{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
+      plugin: [],
+      expected: {
+        state: "not-included",
+        overriding: { files: ["src/wide.ts"], rules: ["eslint/max-params"] },
+      },
+    },
+    {
       name: "no override when the configuration does not extend the projection at all",
       projected: '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
       active: '{"overrides":[{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
