@@ -69,10 +69,12 @@ describe("observeProjection", () => {
     const config = createRepoPath("packages/app/.oxlintrc.json");
     assert(config.outcome === "ok");
     const configured = vi.fn<typeof runConfiguredOxlint>();
+    const directory = createRepoPath("packages/app");
+    assert(directory.outcome === "ok");
 
     const observation = observeProjection({
       scope: {
-        folder: "packages/app",
+        directory: directory.value,
         file: file.value,
         config: config.value,
         files: [],
@@ -117,10 +119,12 @@ describe("observeProjection", () => {
       [PATH.join({ segments: [packageRepoRoot.value, projection] })]: PROJECTION_READ,
       [PATH.join({ segments: [packageRepoRoot.value, file] })]: SOURCE_READ,
     };
+    const directory = createRepoPath("packages/app");
+    assert(directory.outcome === "ok");
 
     const observation = observeProjection({
       scope: {
-        folder: "packages/app",
+        directory: directory.value,
         file: projection,
         config,
         files: [file],
@@ -183,10 +187,12 @@ describe("observeProjection", () => {
       [PATH.join({ segments: [packageRepoRoot.value, file.value] })]: SOURCE_READ,
       [PATH.join({ segments: [packageRepoRoot.value, location.value] })]: SUPPRESSIONS_READ,
     };
+    const directory = createRepoPath("packages/app");
+    assert(directory.outcome === "ok");
 
     const observation = observeProjection({
       scope: {
-        folder: "packages/app",
+        directory: directory.value,
         file: projection.value,
         config: config.value,
         files: [file.value],
@@ -230,10 +236,12 @@ describe("observeProjection", () => {
       [PATH.join({ segments: [packageRepoRoot.value, file.value] })]: SOURCE_READ,
       [PATH.join({ segments: [packageRepoRoot.value, location.value] })]: SUPPRESSIONS_READ,
     };
+    const directory = createRepoPath("packages/app");
+    assert(directory.outcome === "ok");
 
     const observation = observeProjection({
       scope: {
-        folder: "packages/app",
+        directory: directory.value,
         file: projection.value,
         config: config.value,
         files: [file.value],
@@ -287,7 +295,7 @@ describe("observeProjection", () => {
 
     const observation = observeProjection({
       scope: {
-        folder: "",
+        directory: undefined,
         file: projection.value,
         config: config.value,
         files: [file.value],
@@ -344,7 +352,7 @@ describe("observeProjection", () => {
 
     const observation = observeProjection({
       scope: {
-        folder: "",
+        directory: undefined,
         file: projection,
         config,
         files: [production, test],
@@ -401,7 +409,7 @@ describe("observeProjection", () => {
 
     const observation = observeProjection({
       scope: {
-        folder: "",
+        directory: undefined,
         file: projection,
         config,
         files: [production, test],
@@ -456,7 +464,7 @@ describe("observeProjection", () => {
 
     const observation = observeProjection({
       scope: {
-        folder: "",
+        directory: undefined,
         file: projection,
         config,
         files: [production, test],

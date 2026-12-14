@@ -52,7 +52,7 @@ const createReport = (request: {
   readonly observations: readonly ScopeObservation[];
   readonly scriptExceptions: readonly CheckNativeException[];
 }): NamedChecksRunReport => {
-  const rootFile = createScopeFilePath("", OXLINT_PROJECTION);
+  const rootFile = createScopeFilePath(undefined, OXLINT_PROJECTION);
   const root = request.observations.find(({ file }) => file === rootFile);
   return {
     ...createRootProjection(root),

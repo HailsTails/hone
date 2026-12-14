@@ -20,6 +20,11 @@ type OverridingRow = {
   readonly expected: ConfiguredOxlintResult;
 };
 
+const SCOPED_EFFECTIVE =
+  '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"off"}},{"files":["**/__tests__/**/*.ts"],"excludeFiles":["**/*.d.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+
+const MEASURED_CLEAN = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
+
 describe("runConfiguredOxlint", () => {
   it("splits a Windows batch when quoting takes it over the target", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
@@ -148,6 +153,42 @@ describe("runConfiguredOxlint", () => {
 
     expect(observed).toEqual({ outcome: "ok", value: expected });
     expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("measures a scoped projection raw, every selected rule on and nothing ignored, because its base override switches the scoped rule off", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(SCOPED_EFFECTIVE)
+      .mockReturnValueOnce(SCOPED_EFFECTIVE)
+      .mockReturnValueOnce("src/__tests__/a.ts\n")
+      .mockReturnValueOnce(MEASURED_CLEAN);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "src/__tests__/a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { state: "included", linted: ["src/__tests__/a.ts"], sites: [], disables: [] },
+    });
+    expect(run).toHaveBeenNthCalledWith(
+      4,
+      expect.objectContaining({
+        arguments: expect.arrayContaining([
+          "--no-ignore",
+          expect.stringMatching(/\.oxlintrc\.json$/u),
+        ]),
+      }),
+    );
   });
 
   it("reports the diagnostic from a file the selected engine cannot read", () => {

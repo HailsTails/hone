@@ -1,5 +1,6 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 
 export const OXLINT_PROJECTION = "hone.oxlint.json";
 
@@ -10,14 +11,14 @@ const CONFIG_FILENAMES = [
   "oxlint.config.mts",
 ];
 
-export const createScopeFilePath = (folder: string, name: string): RepoPath => {
-  const file = folder === "" ? name : `${folder}/${name}`;
+export const createScopeFilePath = (directory: RepoPath | undefined, name: string): RepoPath => {
+  const file = directory === undefined ? name : `${directory}/${name}`;
   if (!isRepoPath(file)) throw new Error(`Invalid Oxlint scope file path ${file}`);
   return file;
 };
 
 export type ProjectionScope = {
-  readonly folder: string;
+  readonly directory: RepoPath | undefined;
   readonly config: RepoPath | undefined;
   readonly file: RepoPath;
   readonly files: readonly RepoPath[];
@@ -48,10 +49,11 @@ export const createProjectionScopes = (request: {
     const [config, duplicate] = configsByFolder.get(folder) ?? [];
     if (duplicate !== undefined)
       throw new Error(`More than one Oxlint config governs ${folder || "."}`);
+    const directory = folder === "" ? undefined : repoPathSchema.parse(folder);
     return {
-      folder,
+      directory,
       config,
-      file: createScopeFilePath(folder, OXLINT_PROJECTION),
+      file: createScopeFilePath(directory, OXLINT_PROJECTION),
       files: filesByFolder.get(folder) ?? [],
     };
   });

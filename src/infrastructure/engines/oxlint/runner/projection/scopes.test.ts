@@ -24,15 +24,15 @@ describe("createProjectionScopes", () => {
     });
 
     expect(scopes).toEqual([
-      { folder: "", config: root.value, file: "hone.oxlint.json", files: [main.value] },
+      { directory: undefined, config: root.value, file: "hone.oxlint.json", files: [main.value] },
       {
-        folder: "packages",
+        directory: "packages",
         config: parent.value,
         file: "packages/hone.oxlint.json",
         files: [shared.value],
       },
       {
-        folder: "packages/app",
+        directory: "packages/app",
         config: nested.value,
         file: "packages/app/hone.oxlint.json",
         files: [app.value],

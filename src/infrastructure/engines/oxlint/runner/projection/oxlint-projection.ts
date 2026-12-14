@@ -1,6 +1,6 @@
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { checkNamesOf } from "../../../../../domain/language-layer/check-address-text.ts";
-import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type {
@@ -91,7 +91,7 @@ const createEnabledRule = (request: { readonly rule: SelectedOxlintRule }): Conf
 const createScopedOverrides = (request: {
   readonly rules: readonly ProjectionRule[];
   readonly testFiles: TestFiles;
-  readonly folder: string;
+  readonly sliceDirectory: RepoPath | undefined;
 }): readonly OxlintOverride[] =>
   [...Map.groupBy(request.rules, ({ binding }) => binding.scope)]
     .flatMap(([scope, rules]) => {
@@ -99,7 +99,7 @@ const createScopedOverrides = (request: {
       const patterns = createScopePatterns({
         scope,
         testFiles: request.testFiles,
-        sliceDirectory: isRepoPath(request.folder) ? request.folder : undefined,
+        sliceDirectory: request.sliceDirectory,
       });
       if (patterns.reach === "nothing") return [];
       return [
@@ -128,7 +128,7 @@ export const createOxlintProjection = (request: {
   readonly testFiles: TestFiles;
 }): { readonly file: ProjectedFile; readonly config: OxlintProjectionConfig } => {
   const { scope } = request;
-  const root = request.path.join({ segments: [request.root, scope.folder] });
+  const root = request.path.join({ segments: [request.root, scope.directory ?? ""] });
   const sortedRules = request.rules.toSorted((left, right) =>
     left.rule.id.localeCompare(right.rule.id, "en"),
   );
@@ -161,11 +161,11 @@ export const createOxlintProjection = (request: {
       ...createScopedOverrides({
         rules: sortedRules,
         testFiles: request.testFiles,
-        folder: scope.folder,
+        sliceDirectory: scope.directory,
       }),
       ...[...answers.keys()].toSorted().flatMap((file) =>
         createOverride({
-          file: scope.folder === "" ? file : file.slice(scope.folder.length + 1),
+          file: scope.directory === undefined ? file : file.slice(scope.directory.length + 1),
           answers: answers.get(file) ?? [],
           rules: request.rules,
         }),

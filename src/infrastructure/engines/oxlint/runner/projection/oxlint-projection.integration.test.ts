@@ -149,7 +149,7 @@ describe("the Oxlint projection's scoped overrides, under real Oxlint", () => {
       path,
       root: scratch,
       installRoot: INSTALL_ROOT,
-      scope: { folder: "", config: config.value, file: projectionFile.value, files: [] },
+      scope: { directory: undefined, config: config.value, file: projectionFile.value, files: [] },
       rules: [
         createScopedRule({ ...TESTS_RULE, edition: edition.value }),
         createScopedRule({ ...UNIT_TESTS_RULE, edition: edition.value }),

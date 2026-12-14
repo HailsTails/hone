@@ -89,9 +89,9 @@ const readSource = (
         value: {
           file: request.file,
           fileName:
-            request.scope.folder === ""
+            request.scope.directory === undefined
               ? request.file
-              : request.file.slice(request.scope.folder.length + 1),
+              : request.file.slice(request.scope.directory.length + 1),
           source: read.value,
         },
       };
@@ -218,7 +218,7 @@ const observeIncluded = (
   if (read.outcome === "failed") return read;
   const toolchain = request.resolveCli();
   if (toolchain.outcome === "failed") return toolchain;
-  const folder = path.join({ segments: [request.repoRoot, scope.folder] });
+  const folder = path.join({ segments: [request.repoRoot, scope.directory ?? ""] });
   if (!isAbsolutePath(folder)) {
     return {
       outcome: "failed",
@@ -251,7 +251,7 @@ const observeIncluded = (
       },
     };
   }
-  const location = createScopeFilePath(scope.folder, OXLINT_SUPPRESSIONS);
+  const location = createScopeFilePath(scope.directory, OXLINT_SUPPRESSIONS);
   const suppressions = readSuppressions({ ...request, location, linted: observed.value.linted });
   if (suppressions.outcome === "failed") return suppressions;
   return mapScopeObservations({

@@ -133,13 +133,15 @@ describe("createOxlintProjection", () => {
     assert(projectionFile.outcome === "ok");
     const rootFile = createRepoPath("root.ts");
     assert(rootFile.outcome === "ok");
+    const directory = createRepoPath("packages/app");
+    assert(directory.outcome === "ok");
 
     const projection = createOxlintProjection({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
       scope: {
-        folder: "packages/app",
+        directory: directory.value,
         config: config.value,
         file: projectionFile.value,
         files: [answered.value],
@@ -190,12 +192,14 @@ describe("createOxlintProjection", () => {
     });
     assert(paths.outcome === "ok");
     const [config, projectionFile] = paths.value;
+    const directory = createRepoPath("packages/app");
+    assert(directory.outcome === "ok");
 
     const projection = createOxlintProjection({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
-      scope: { folder: "packages/app", config, file: projectionFile, files: [] },
+      scope: { directory: directory.value, config, file: projectionFile, files: [] },
       rules: [
         {
           rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
@@ -240,7 +244,7 @@ describe("createOxlintProjection", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
-      scope: { folder: "", config, file: projectionFile, files: [] },
+      scope: { directory: undefined, config, file: projectionFile, files: [] },
       rules: [
         {
           rule: { kind: "native", id: "typescript/no-explicit-any", options: [] },
@@ -275,12 +279,14 @@ describe("createOxlintProjection", () => {
     });
     assert(paths.outcome === "ok");
     const [config, projectionFile] = paths.value;
+    const directory = createRepoPath("src/__tests__");
+    assert(directory.outcome === "ok");
 
     const projection = createOxlintProjection({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       root: "/repo",
       installRoot: "/install",
-      scope: { folder: "src/__tests__", config, file: projectionFile, files: [] },
+      scope: { directory: directory.value, config, file: projectionFile, files: [] },
       rules: [
         {
           rule: { kind: "native", id: "eslint/no-param-reassign", options: [] },
