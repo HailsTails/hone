@@ -229,4 +229,28 @@ describe("createConfigReach", () => {
       ]),
     });
   });
+
+  it("follows a reference spelt exactly as one of two checked files that differ only by case", () => {
+    const paths = everyOk({
+      entries: ["TSConfig.App.json", "tsconfig.app.json", "tsconfig.json"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [upper, lower, tsconfigPath] = paths.value;
+    const readReferences = vi
+      .fn<ReadConfigReferences>()
+      .mockReturnValueOnce([{ kind: "repository", file: upper }])
+      .mockReturnValueOnce([]);
+
+    const reach = createConfigReach({
+      roots: [tsconfigPath],
+      checked: [tsconfigPath, upper, lower],
+      readReferences,
+    });
+
+    expect(reach).toEqual({
+      rootsReaching: new Map([["TSConfig.App.json", "tsconfig.json"]]),
+      unresolvedReferences: new Map(),
+    });
+  });
 });

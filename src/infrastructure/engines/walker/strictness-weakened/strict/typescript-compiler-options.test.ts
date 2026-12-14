@@ -615,8 +615,8 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
         read: vi
           .fn<FileTextPort["read"]>()
           .mockReturnValue({ outcome: "ok", value: REFERENCING_TEXT }),
-        exists: vi.fn(),
-        write: vi.fn(),
+        exists: vi.fn<FileTextPort["exists"]>(),
+        write: vi.fn<FileTextPort["write"]>(),
       };
       const resolution = typeScriptCompilerOptionsOf({
         syntaxApi,
