@@ -40,6 +40,46 @@
         "readback": "ESLint defines the rule API and Oxlint and typescript-eslint each declare it separately; therefore Oxlint's Context does not type as typescript-eslint's RuleContext though the run works; therefore the plugin, which reuses typescript-eslint's naming rule on Oxlint, cannot hand the context over without a claim; therefore naming-plugin.ts casts the context to RuleContext once, at the hand-over.",
         "owner": "HailsTails"
       }
+    },
+    {
+      "answers": "claimed-type#unlisted-cast-site",
+      "file": "src/domain/repository/create-absolute-path.ts",
+      "targetType": "AbsolutePath",
+      "case": "makes-a-new-value-from-what-it-has",
+      "owes": "one-place-decides",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does createAbsolutePath assert that its joined text is an AbsolutePath?",
+            "because": "The joined text has no declared type that carries the brand, and no runtime check of the joined text can refuse it.",
+            "evidence": "src/domain/repository/create-absolute-path.ts createAbsolutePath"
+          },
+          {
+            "why": "Why can no runtime check of the joined text refuse it?",
+            "because": "The joined text starts with a root already checked to be an AbsolutePath, so isAbsolutePath holds for every joined text.",
+            "evidence": "src/domain/repository/absolute-path.ts isAbsolutePath and POSIX_ROOT_DRIVE_ROOT_OR_SHARE_ROOT; the review of draft PR 886 recorded on #878"
+          },
+          {
+            "why": "Why does the joined text start with a root already checked to be an AbsolutePath?",
+            "because": "Every caller builds the root with createAbsoluteRoot, which checks its text at run time, and the file with createRepoPath, which checks its text too.",
+            "evidence": "src/domain/repository/absolute-path.ts createAbsoluteRoot and src/domain/repository/repo-path.ts createRepoPath, from #887 and #891"
+          },
+          {
+            "why": "Why does every caller build the root and the file as checked texts instead of handing a root and file value to the Node adapter?",
+            "because": "Helen's accepted decision measured that value form first, and it would change every port the value reaches, FileTextPort alone at 73 production calls, so the decision fell back to B.",
+            "evidence": "the 5 Dec probe comment on #878, measured on 522b56b, and #878 Findings"
+          },
+          {
+            "why": "Why does the decision falling back to B keep a cast?",
+            "because": "Option B keeps the join's cast under one authorised location once #887 and #891 make its inputs runtime-checked, and Helen accepted it on 5 Dec.",
+            "evidence": "vault decision pack 2026-12-05-hone-joining-constructors-cast in decided/, and #887 and #891 closed"
+          }
+        ],
+        "rootCause": "Helen accepted one authorised location on the join's cast, because the join's inputs are runtime-checked, its own check could never fail, and the value form was measured too large.",
+        "rootEvidence": "Read 14 Dec 2026 on main ac796601: the template-literal assertion in createAbsolutePath is the file's only cast, its callers build the root with createAbsoluteRoot and the file with createRepoPath, and #887 and #891 are closed.",
+        "readback": "Helen accepted a location on the join's cast because the value form was too large; therefore callers hand the join runtime-checked roots and files; therefore the joined text starts with a checked root and no check of it can refuse; therefore createAbsolutePath asserts that its joined text is an AbsolutePath.",
+        "owner": "HailsTails"
+      }
     }
   ]
 }

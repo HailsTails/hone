@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { absoluteWithin } from "../../../domain/repository/absolute-within.ts";
+import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
@@ -284,8 +284,8 @@ describe("removalEffectsOf", () => {
     });
     assert(windowsPaths.outcome === "ok");
     const [folderPath, filePath] = windowsPaths.value;
-    const windowsFolder = absoluteWithin({ root: windowsRoot.value, file: folderPath });
-    const windowsFile = absoluteWithin({ root: windowsRoot.value, file: filePath });
+    const windowsFolder = createAbsolutePath({ root: windowsRoot.value, file: folderPath });
+    const windowsFile = createAbsolutePath({ root: windowsRoot.value, file: filePath });
     const path = {
       join: vi.fn<PathPort["join"]>().mockReturnValueOnce(windowsFolder),
       relative: vi
