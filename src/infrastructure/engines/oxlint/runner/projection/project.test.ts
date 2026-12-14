@@ -60,6 +60,36 @@ describe("createProjectionPlan", () => {
     });
   });
 
+  it("fails as the tool, writing nothing, when two Oxlint configs govern one folder", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const first = createRepoPath("packages/app/.oxlintrc.json");
+    assert(first.outcome === "ok");
+    const second = createRepoPath("packages/app/oxlint.config.ts");
+    assert(second.outcome === "ok");
+
+    const planned = createProjectionPlan({
+      repoRoot: repoRoot.value,
+      installRoot: absolutePathSchema.parse("/install"),
+      trackedPaths: [first.value, second.value],
+      uncheckedPaths: [],
+      files: [],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: DEFAULT_TEST_FILES,
+      layers: [],
+      generated: [],
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      bindings: [],
+    });
+
+    expect(planned).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "More than one Oxlint config governs packages/app" },
+    });
+  });
+
   it("writes a scoped check's override from the run's test folders", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
