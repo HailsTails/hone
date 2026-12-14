@@ -6,10 +6,10 @@ import type {
 } from "../../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
-import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { createRepoPath, isRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { TeamRuleSet } from "../../../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
@@ -17,7 +17,7 @@ import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-se
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
@@ -133,18 +133,15 @@ describe("createRequestChecksRunner", () => {
   it("continues when a nested repository holds files and no checks are selected", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const built = everyOk({
-      entries: ["vendor/lib/src/a.ts", "vendor/lib/hone.config.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [nestedSource, nestedSettings] = built.value;
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
+    assert(isEveryValue(roots, isAbsolutePath));
+    const { repoRoot, installRoot } = roots;
+    const built = {
+      nestedSource: "vendor/lib/src/a.ts",
+      nestedSettings: "vendor/lib/hone.config.json",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { nestedSource, nestedSettings } = built;
 
     const runner = createRequestChecksRunner({
       ...RUNNER_REQUEST,
@@ -168,12 +165,9 @@ describe("createRequestChecksRunner", () => {
   it("reports a current projection and no findings when no check runs on ESLint", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
+    assert(isEveryValue(roots, isAbsolutePath));
+    const { repoRoot, installRoot } = roots;
     const built = createRepoPath("src/a.ts");
     assert(built.outcome === "ok");
     const sourceA = built.value;
@@ -432,12 +426,12 @@ describe("createProjectedRun, run against a projection whose status the caller h
     const kept = root.value;
     const paths = { checksDeclaration, checksProjection };
     const { versionOne: disciplinesProjection } = projectionFiles.value;
-    const projected = everyOk({
-      entries: ["packages/web/src/a.ts", "packages/web/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(projected.outcome === "ok");
-    const [webSource, webProjection] = projected.value;
+    const projected = {
+      webSource: "packages/web/src/a.ts",
+      webProjection: "packages/web/disciplines.eslint.mjs",
+    } as const;
+    assert(isEveryValue(projected, isRepoPath));
+    const { webSource, webProjection } = projected;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const projectedRun = createProjectedRun(
@@ -794,12 +788,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "eslint-suppressions.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, suppressions] = built.value;
+    const built = { kept: "kept.ts", suppressions: "eslint-suppressions.json" } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, suppressions } = built;
     const paths = { checksProjection, checksDeclaration, kept, suppressions };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -917,20 +908,17 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
   it("names the nested Hone folder when its nearest lint config leaves the projection out of effect", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const built = everyOk({
-      entries: [
-        "kept.ts",
-        "vendor/lib",
-        "vendor/lib/src/a.ts",
-        "vendor/lib/hone.config.json",
-        "vendor/lib/eslint.config.mjs",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
+    const built = {
+      kept: "kept.ts",
+      nestedFolder: "vendor/lib",
+      nestedSource: "vendor/lib/src/a.ts",
+      nestedSettings: "vendor/lib/hone.config.json",
+      nestedEslint: "vendor/lib/eslint.config.mjs",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const [kept, nestedFolder, nestedSource, nestedSettings, nestedEslint] = built.value;
+    const { kept, nestedFolder, nestedSource, nestedSettings, nestedEslint } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1009,20 +997,18 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
   it("names nested reach and keeps the parent config-override when both configurations omit a rule", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const built = everyOk({
-      entries: [
-        "kept.ts",
-        "vendor/lib",
-        "vendor/lib/src/a.ts",
-        "vendor/lib/hone.config.json",
-        "vendor/lib/eslint.config.mjs",
-        "overridden.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
+    const built = {
+      kept: "kept.ts",
+      folder: "vendor/lib",
+      source: "vendor/lib/src/a.ts",
+      settings: "vendor/lib/hone.config.json",
+      eslintConfig: "vendor/lib/eslint.config.mjs",
+      overridden: "overridden.ts",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
     const { configuration: projection, declaration } = projectionFiles.value.checks.mjs;
-    const [kept, folder, source, settings, eslintConfig, overridden] = built.value;
+    const { kept, folder, source, settings, eslintConfig } = built;
+    const { overridden } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -1070,20 +1056,17 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
   it("lints the kept, nested and overridden files when both configurations omit a rule", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const built = everyOk({
-      entries: [
-        "kept.ts",
-        "vendor/lib/src/a.ts",
-        "vendor/lib/hone.config.json",
-        "vendor/lib/eslint.config.mjs",
-        "overridden.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
+    const built = {
+      kept: "kept.ts",
+      nestedSource: "vendor/lib/src/a.ts",
+      nestedSettings: "vendor/lib/hone.config.json",
+      nestedEslint: "vendor/lib/eslint.config.mjs",
+      overridden: "overridden.ts",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const [kept, nestedSource, nestedSettings, nestedEslint, overridden] = built.value;
+    const { kept, nestedSource, nestedSettings, nestedEslint, overridden } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
@@ -1126,17 +1109,14 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: [
-        "kept.ts",
-        "vendor/lib/src/a.ts",
-        "vendor/lib/hone.config.json",
-        "vendor/lib/eslint.config.mjs",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, nestedSource, nestedSettings, nestedEslint] = built.value;
+    const built = {
+      kept: "kept.ts",
+      nestedSource: "vendor/lib/src/a.ts",
+      nestedSettings: "vendor/lib/hone.config.json",
+      nestedEslint: "vendor/lib/eslint.config.mjs",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, nestedSource, nestedSettings, nestedEslint } = built;
     const paths = {
       checksProjection,
       checksDeclaration,
@@ -1257,12 +1237,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1299,12 +1280,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1341,12 +1323,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1393,12 +1376,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1436,12 +1420,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1479,12 +1464,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1522,12 +1508,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1577,12 +1564,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1633,22 +1621,19 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
   it("queries and lints every file it is given, whatever its name", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const built = everyOk({
-      entries: [
-        "kept.ts",
-        "packages/web/eslint.config.mjs",
-        "hone.walker.mts",
-        "src/hone.eslint.d.mts",
-        "packages/old/hone.eslint.d.mts",
-        "packages/web",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      walkerProjection: "hone.walker.mts",
+      strayDeclaration: "src/hone.eslint.d.mts",
+      oldDeclaration: "packages/old/hone.eslint.d.mts",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const [kept, webConfig, walkerProjection, strayDeclaration, oldDeclaration, webFolder] =
-      built.value;
+    const { kept, webConfig, walkerProjection, strayDeclaration, oldDeclaration } = built;
+    const { webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const firstEdition = createEdition("1");
@@ -1686,12 +1671,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1782,12 +1768,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1834,12 +1821,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1886,12 +1874,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webFolder] = built.value;
+    const built = { kept: "kept.ts", webFolder: "packages/web" } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -1941,14 +1926,11 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
   it("names a declared folder's file unconfigured, and still lints, when the file is written but the folder holds no eslint.config.* on disk", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
+    const built = { kept: "kept.ts", webFolder: "packages/web" } as const;
+    assert(isEveryValue(built, isRepoPath));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const [kept, webFolder] = built.value;
+    const { kept, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -2003,12 +1985,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webFolder] = built.value;
+    const built = { kept: "kept.ts", webFolder: "packages/web" } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -2057,12 +2036,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -2099,12 +2079,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const firstEdition = createEdition("1");
@@ -2155,12 +2136,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "vendor/lib", "vendor/lib/hone.config.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, nestedFolder, nestedSettings] = built.value;
+    const built = {
+      kept: "kept.ts",
+      nestedFolder: "vendor/lib",
+      nestedSettings: "vendor/lib/hone.config.json",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, nestedFolder, nestedSettings } = built;
     const paths = { checksProjection, checksDeclaration, kept, nestedFolder, nestedSettings };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2193,12 +2175,13 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "vendor/lib/hone.config.json", "vendor/lib/eslint.config.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, nestedSettings, nestedEslint] = built.value;
+    const built = {
+      kept: "kept.ts",
+      nestedSettings: "vendor/lib/hone.config.json",
+      nestedEslint: "vendor/lib/eslint.config.mjs",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, nestedSettings, nestedEslint } = built;
     const paths = { checksProjection, checksDeclaration, kept, nestedSettings, nestedEslint };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2292,12 +2275,9 @@ const fileTextWithPresence = (paths: ReadonlyMap<string, "present" | "absent">):
 
 describe("createRequestChecksRunner, removing alternate projection files", () => {
   it("returns removal entries only for existing alternate files in the selected config roots", async () => {
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig] = built.value;
+    const built = { kept: "kept.ts", webConfig: "packages/web/eslint.config.mjs" } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig } = built;
     const paths = { kept, webConfig };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2418,12 +2398,13 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const packageDeclaration = joinSlicePath({ directory: webFolder, name: checksDeclaration });
     const paths = {
@@ -2501,12 +2482,13 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection } = projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const paths = { checksProjection, kept, packageSlice, webConfig };
     const firstEdition = createEdition("1");
@@ -2536,18 +2518,15 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection } = projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: [
-        "kept.ts",
-        "packages/web/src/a.ts",
-        "packages/web/eslint.config.mjs",
-        "src/a.ts",
-        "packages/web",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webSource, webConfig, sourceA, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webSource: "packages/web/src/a.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      sourceA: "src/a.ts",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webSource, webConfig, sourceA, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2600,12 +2579,9 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection } = projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig] = built.value;
+    const built = { kept: "kept.ts", webConfig: "packages/web/eslint.config.mjs" } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig } = built;
     const paths = { checksProjection, kept, webConfig };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -2684,12 +2660,9 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
   it("gives no files when no check runs on ESLint", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
+    assert(isEveryValue(roots, isAbsolutePath));
+    const { repoRoot, installRoot } = roots;
     const built = createRepoPath("src/a.ts");
     assert(built.outcome === "ok");
     const sourceA = built.value;
@@ -2714,12 +2687,9 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection } = projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webFolder] = built.value;
+    const built = { kept: "kept.ts", webFolder: "packages/web" } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const paths = { checksProjection, kept, packageSlice, webFolder };
     const firstEdition = createEdition("1");
@@ -2750,12 +2720,13 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection } = projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: ["kept.ts", "packages/web/eslint.config.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, webConfig, webFolder] = built.value;
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      webFolder: "packages/web",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, webFolder } = built;
     const packageSlice = joinSlicePath({ directory: webFolder, name: checksProjection });
     const paths = { checksProjection, kept, packageSlice, webConfig, webFolder };
     const firstEdition = createEdition("1");
@@ -2786,18 +2757,15 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection } = projectionFiles.value.checks.mjs;
-    const built = everyOk({
-      entries: [
-        "kept.ts",
-        "vendor/lib",
-        "vendor/lib/src/a.ts",
-        "vendor/lib/hone.config.json",
-        "vendor/lib/eslint.config.mjs",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [kept, nestedFolder, nestedSource, nestedSettings, nestedEslint] = built.value;
+    const built = {
+      kept: "kept.ts",
+      nestedFolder: "vendor/lib",
+      nestedSource: "vendor/lib/src/a.ts",
+      nestedSettings: "vendor/lib/hone.config.json",
+      nestedEslint: "vendor/lib/eslint.config.mjs",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, nestedFolder, nestedSource, nestedSettings, nestedEslint } = built;
     const paths = {
       checksProjection,
       kept,
@@ -3279,20 +3247,17 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
     assert(projectionFiles.outcome === "ok");
     const kept = createRepoPath("kept.ts");
     assert(kept.outcome === "ok");
-    const built = everyOk({
-      entries: [
-        "team.eslint.mjs",
-        "team.eslint.d.mts",
-        "team.checks.mjs",
-        "team.checks.d.mts",
-        "team.eslint.ts",
-        "team.checks.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [configuration, declaration, checks, checksDeclaration, tsConfiguration, tsChecks] =
-      built.value;
+    const built = {
+      configuration: "team.eslint.mjs",
+      declaration: "team.eslint.d.mts",
+      checks: "team.checks.mjs",
+      checksDeclaration: "team.checks.d.mts",
+      tsConfiguration: "team.eslint.ts",
+      tsChecks: "team.checks.ts",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { configuration, declaration, checks, checksDeclaration, tsConfiguration } = built;
+    const { tsChecks } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const { runnerOver } = createProjectingRunner({
@@ -3336,20 +3301,17 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
     assert(projectionFiles.outcome === "ok");
     const kept = createRepoPath("kept.ts");
     assert(kept.outcome === "ok");
-    const built = everyOk({
-      entries: [
-        "team.eslint.mjs",
-        "team.eslint.d.mts",
-        "team.checks.mjs",
-        "team.checks.d.mts",
-        "team.eslint.ts",
-        "team.checks.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [configuration, declaration, checks, checksDeclaration, tsConfiguration, tsChecks] =
-      built.value;
+    const built = {
+      configuration: "team.eslint.mjs",
+      declaration: "team.eslint.d.mts",
+      checks: "team.checks.mjs",
+      checksDeclaration: "team.checks.d.mts",
+      tsConfiguration: "team.eslint.ts",
+      tsChecks: "team.checks.ts",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { configuration, declaration, checks, checksDeclaration, tsConfiguration } = built;
+    const { tsChecks } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const { runnerOver } = createProjectingRunner({
@@ -3393,20 +3355,17 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
     assert(projectionFiles.outcome === "ok");
     const kept = createRepoPath("kept.ts");
     assert(kept.outcome === "ok");
-    const built = everyOk({
-      entries: [
-        "team.eslint.mjs",
-        "team.eslint.d.mts",
-        "team.checks.mjs",
-        "team.checks.d.mts",
-        "team.eslint.ts",
-        "team.checks.ts",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(built.outcome === "ok");
-    const [configuration, declaration, checks, checksDeclaration, tsConfiguration, tsChecks] =
-      built.value;
+    const built = {
+      configuration: "team.eslint.mjs",
+      declaration: "team.eslint.d.mts",
+      checks: "team.checks.mjs",
+      checksDeclaration: "team.checks.d.mts",
+      tsConfiguration: "team.eslint.ts",
+      tsChecks: "team.checks.ts",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { configuration, declaration, checks, checksDeclaration, tsConfiguration } = built;
+    const { tsChecks } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3420,7 +3379,7 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
         tsChecks,
         versionOne: projectionFiles.value.versionOne,
       }),
-      currents: new Map([
+      currents: new Map<RepoPath, CurrentProjection>([
         [configuration, { presence: "present", text: "" }],
         [declaration, DECLARATION_PRESENT],
       ]),
