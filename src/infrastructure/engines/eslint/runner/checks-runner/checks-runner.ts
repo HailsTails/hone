@@ -50,6 +50,7 @@ import {
   type ChecksSlices,
   declarationPathOf,
   mapSliceToRootSpecifier,
+  mapSliceToTypedFiles,
   slicesOf,
 } from "../config-roots/checks-slices.ts";
 import {
@@ -546,7 +547,7 @@ const createProjectedPlugins = (
 };
 
 const createExpectedChecks = (
-  request: Omit<SliceRequest, "slices"> & { readonly outputs: ChecksProjectionOutputs },
+  request: SliceRequest & { readonly outputs: ChecksProjectionOutputs },
 ): Result<ProjectedFile, RunnerFailure> => {
   const { installRoot, repoRoot } = request.run;
   const install = request.ports.coreInstall({ installRoot });
@@ -578,7 +579,12 @@ const createExpectedChecks = (
       file: request.outputs.checks,
       text: createChecksModuleText({
         kind: request.run.projectionKind,
-        typedFiles: mapChecksProjectionOutputsToTypedFiles({ outputs: request.outputs }),
+        typedFiles: [
+          ...mapChecksProjectionOutputsToTypedFiles({ outputs: request.outputs }),
+          ...request.slices.packages.flatMap((slice) =>
+            mapSliceToTypedFiles({ slice, outputs: request.outputs }),
+          ),
+        ],
         pluginImport: pluginImport.specifier,
         namespacePluginImport: namespacePluginImport.specifier,
         plugins: plugins.value,
