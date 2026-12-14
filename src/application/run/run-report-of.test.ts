@@ -34,9 +34,10 @@ import type {
   RunReport,
 } from "../../domain/report/run-report.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
+import type { ClauseAddress, TeamRuleSet } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
@@ -283,49 +284,52 @@ const CAST_CHECK = {
   findingSpecifics: [],
 } satisfies Omit<Check, "clause">;
 
-const FILE_A = repoPathOf("src/a.ts");
-
-const FILE_B = repoPathOf("src/b.ts");
-
-const DEBT_FILE = repoPathOf("hone-records/debt/claimed-type.json");
-
-const CAST_HIT: BoundCheckHit = {
+const CAST_HIT = {
   ruleSet: "hone",
-  file: FILE_A,
   anchor: { line: 4, column: 9 },
   snippet: "body as Event",
   check: "claimed-type#cast-expressions",
-};
+} satisfies Omit<BoundCheckHit, "file">;
 
-const CAST_FINDING = { ...CAST_HIT, mechanism: ESLINT, ruleSet: TOOL_RULE_SET };
+const createCastHit = (request: { readonly file: RepoPath }): BoundCheckHit => ({
+  ...CAST_HIT,
+  file: request.file,
+});
 
-const PROJECTION_FILE = repoPathOf("hone.eslint.mjs");
+const createCastFinding = (request: { readonly file: RepoPath }) => ({
+  ...createCastHit(request),
+  mechanism: ESLINT,
+  ruleSet: TOOL_RULE_SET,
+});
 
-const PROJECTIONS = {
-  none: { projection: "none" },
-  current: { projection: "current-with-file", projectionFile: PROJECTION_FILE },
-  "out-of-date": { projection: "out-of-date", projectionFile: PROJECTION_FILE },
-  missing: { projection: "missing", projectionFile: PROJECTION_FILE },
-  "not-included": {
-    projection: "not-included",
-    projectionFile: PROJECTION_FILE,
-    recovery: { kind: "include-projection" },
-  },
-} satisfies Record<
-  "none" | "current" | "out-of-date" | "missing" | "not-included",
-  NamedEngineProjection
->;
+const createProjections = (request: { readonly projectionFile: RepoPath }) =>
+  ({
+    none: { projection: "none" },
+    current: { projection: "current-with-file", projectionFile: request.projectionFile },
+    "out-of-date": { projection: "out-of-date", projectionFile: request.projectionFile },
+    missing: { projection: "missing", projectionFile: request.projectionFile },
+    "not-included": {
+      projection: "not-included",
+      projectionFile: request.projectionFile,
+      recovery: { kind: "include-projection" },
+    },
+  }) satisfies Record<
+    "none" | "current" | "out-of-date" | "missing" | "not-included",
+    NamedEngineProjection
+  >;
 
-const eslintRunOf = (request: {
+const createEngineRun = (request: {
   readonly hits: readonly BoundCheckHit[];
-  readonly projection: keyof typeof PROJECTIONS;
+  readonly projection: "none" | "current" | "out-of-date" | "missing" | "not-included";
+  readonly fileA: RepoPath;
+  readonly projectionFile: RepoPath;
 }): NamedEngineRun => ({
   mechanism: ESLINT,
-  ...request,
+  hits: request.hits,
   nativeExceptions: [],
   coverableKinds: ["config-override", "inline-disable"],
-  ...PROJECTIONS[request.projection],
-  coverage: { kind: "scoped", candidateFiles: [FILE_A], inapplicable: [] },
+  ...createProjections({ projectionFile: request.projectionFile })[request.projection],
+  coverage: { kind: "scoped", candidateFiles: [request.fileA], inapplicable: [] },
   comparedOutputs: [],
   slices: [],
   measured: request.hits,
@@ -334,11 +338,37 @@ const eslintRunOf = (request: {
   misnamedRuleIds: [],
 });
 
-const debtAt = (request: {
+const createTeamCastSelected = (request: {
+  readonly castSelection: RunReportRequest["selection"]["selected"][number];
+  readonly castCheck: Check;
+  readonly castExpressions: ClauseAddress;
+  readonly acme: TeamRuleSet;
+}) => {
+  const teamCastCheck: Check = {
+    ...request.castCheck,
+    symptom: { ruleSet: request.acme, name: "claimed-type" },
+    clause: { ...request.castExpressions, ruleSet: request.acme },
+  };
+  const teamSelected: RunReportRequest["selection"]["selected"][number] = {
+    ...request.castSelection,
+    address: { ruleSet: request.acme, check: "claimed-type#cast-expressions" },
+    check: teamCastCheck,
+    binding: {
+      ...request.castSelection.binding,
+      ruleSet: request.acme,
+      engine: ESLINT,
+      checkOptions: { kind: "piece" },
+    },
+  };
+  return { teamCastCheck, teamSelected };
+};
+
+const createDebtRecord = (request: {
   readonly file: Debt["file"];
+  readonly recordFile: RepoPath;
   readonly index: number;
 }): PlacedRecord => ({
-  place: { file: DEBT_FILE, index: request.index },
+  place: { file: request.recordFile, index: request.index },
   record: {
     kind: "debt",
     symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
@@ -385,13 +415,12 @@ const createSelectsCast = (request: {
   eslintConfigRoots: [],
 });
 
-const LOCATION_FILE = repoPathOf("hone-records/authorised-locations/claimed-type.json");
-
-const carriedLocationAt = (request: {
+const createCarriedLocation = (request: {
   readonly file: Debt["file"];
+  readonly recordFile: RepoPath;
   readonly index: number;
 }): PlacedRecord => ({
-  place: { file: LOCATION_FILE, index: request.index },
+  place: { file: request.recordFile, index: request.index },
   record: {
     kind: "authorised-location",
     symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
@@ -421,6 +450,8 @@ const REPORT_ADDRESSES = [
   "CD-27#test-body-logic",
   "CD-2#cast-expressions",
 ] as const;
+
+const RUN_PATHS = ["src/a.ts", "src/b.ts", "hone.eslint.mjs"] as const;
 
 const createReportCatalogue = (request: {
   readonly clockSources: ClauseAddress;
@@ -497,7 +528,7 @@ const createReportFixtures = (request: {
     renamed: new Map(),
     runs: [],
     landing: [],
-    tracked: [FILE_A, FILE_B],
+    tracked: [],
     nestedRepositories: [],
     unmatchedExcludes: [],
     content: createCheckEngines({
@@ -550,15 +581,26 @@ describe("createNamedRunReport, findings and records", () => {
   it.each(["not-included", "current", "out-of-date"] as const)(
     "names the nested folder once when the %s projection measured nothing",
     (projection) => {
+      const repoPaths = everyOk({
+        entries: ["src/a.ts", "src/b.ts", "hone.eslint.mjs", "packages/web"] as const,
+        resolve: createRepoPath,
+      });
+      assert(repoPaths.outcome === "ok");
+      const [fileA, fileB, projectionFile, nested] = repoPaths.value;
       const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
       assert(addresses.outcome === "ok");
       const [clockSources, testBodyLogic, castExpressions] = addresses.value;
       const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
-      const nested = repoPathOf("packages/web");
 
       const report = createNamedRunReport({
         ...runRequest,
-        runs: [{ ...eslintRunOf({ hits: [], projection }), nestedConfigurations: [nested] }],
+        tracked: [fileA, fileB],
+        runs: [
+          {
+            ...createEngineRun({ hits: [], projection, fileA, projectionFile }),
+            nestedConfigurations: [nested],
+          },
+        ],
       });
 
       expect(report).toMatchObject({
@@ -567,7 +609,7 @@ describe("createNamedRunReport, findings and records", () => {
             kind: "engine-not-run",
             engine: { name: ESLINT },
             projection: "not-included",
-            file: repoPathOf("hone.eslint.mjs"),
+            file: projectionFile,
             nestedConfigurations: [nested],
             recovery: { kind: "include-projection" },
           },
@@ -578,6 +620,14 @@ describe("createNamedRunReport, findings and records", () => {
   );
 
   it("keeps a nested projection gap as a partial assessment beside parent findings", () => {
+    const repoPaths = everyOk({
+      entries: ["src/a.ts", "src/b.ts", "hone.eslint.mjs", "packages/web"] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, nested] = repoPaths.value;
+    const castHit = createCastHit({ file: fileA });
+    const castFinding = createCastFinding({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -585,15 +635,15 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const nested = repoPathOf("packages/web");
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
       runs: [
         {
-          ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
-          measured: [{ check: CAST_HIT.check, file: FILE_A, ruleSet: TOOL_RULE_SET }],
+          ...createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile }),
+          measured: [{ check: CAST_HIT.check, file: fileA, ruleSet: TOOL_RULE_SET }],
           nestedConfigurations: [nested],
         },
       ],
@@ -601,14 +651,19 @@ describe("createNamedRunReport, findings and records", () => {
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      findings: [CAST_FINDING],
-      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      findings: [castFinding],
+      debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
       symptoms: [CLAIMED_TYPE],
       assessment: [{ concern: "nested-projection", engine: { name: ESLINT }, folders: [nested] }],
     });
   });
 
   it("reports a finding no record answers, naming its mechanism, with the note of its symptom", () => {
+    const repoPaths = everyOk({ entries: RUN_PATHS, resolve: createRepoPath });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile] = repoPaths.value;
+    const castHit = createCastHit({ file: fileA });
+    const castFinding = createCastFinding({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -619,19 +674,24 @@ describe("createNamedRunReport, findings and records", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
-      runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
+      runs: [createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile })],
     });
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      findings: [CAST_FINDING],
-      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      findings: [castFinding],
+      debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
       symptoms: [CLAIMED_TYPE],
     });
   });
 
   it("lists a symptom once when findings of its check fall in several files", () => {
+    const repoPaths = everyOk({ entries: RUN_PATHS, resolve: createRepoPath });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile] = repoPaths.value;
+    const castHit = createCastHit({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -639,157 +699,149 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const secondHit: BoundCheckHit = { ...CAST_HIT, file: FILE_B };
+    const secondHit: BoundCheckHit = { ...castHit, file: fileB };
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
-      runs: [eslintRunOf({ hits: [CAST_HIT, secondHit], projection: "current" })],
+      runs: [
+        createEngineRun({
+          hits: [castHit, secondHit],
+          projection: "current",
+          fileA,
+          projectionFile,
+        }),
+      ],
     });
 
     expect(report).toMatchObject({ symptoms: [CLAIMED_TYPE] });
   });
 
   it("lists Hone's symptom and a team's same-named symptom apart when both checks find", () => {
+    const repoPaths = everyOk({ entries: RUN_PATHS, resolve: createRepoPath });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile] = repoPaths.value;
+    const castHit = createCastHit({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { runRequest, reportCatalogue, castCheck } = createReportFixtures({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-    });
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
     const castSelection = createCastSelection({ edition: firstEdition.value, castExpressions });
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
     const teamClaimedType: Symptom = { ...CLAIMED_TYPE, ruleSet: acme };
-    const teamCastCheck: Check = {
-      ...castCheck,
-      symptom: { ruleSet: acme, name: "claimed-type" },
-      clause: { ...castExpressions, ruleSet: acme },
-    };
+    const { teamCastCheck, teamSelected } = createTeamCastSelected({
+      castSelection,
+      castCheck: fixtures.castCheck,
+      castExpressions,
+      acme,
+    });
     const selection: RunReportRequest["selection"] = {
-      ...selectsCast,
-      selected: [
-        castSelection,
-        {
-          ...castSelection,
-          address: { ruleSet: acme, check: "claimed-type#cast-expressions" },
-          check: teamCastCheck,
-          binding: {
-            ...castSelection.binding,
-            ruleSet: acme,
-            engine: ESLINT,
-            checkOptions: { kind: "piece" },
-          },
-        },
-      ],
+      ...fixtures.runRequest.selection,
+      selected: [castSelection, teamSelected],
     };
-    const teamHit: BoundCheckHit = { ...CAST_HIT, ruleSet: acme, file: FILE_B };
+    const teamHit: BoundCheckHit = { ...castHit, ruleSet: acme, file: fileB };
 
     const report = createNamedRunReport({
-      ...runRequest,
+      ...fixtures.runRequest,
+      tracked: [fileA, fileB],
       selection,
       catalogue: {
-        ...reportCatalogue,
+        ...fixtures.reportCatalogue,
         symptoms: [CLAIMED_TYPE, teamClaimedType],
-        checks: [castCheck, teamCastCheck],
+        checks: [fixtures.castCheck, teamCastCheck],
       },
       content: createCheckEngines({
         catalogues: [
           {
             checks: [
-              { ...castCheck, heldSymptom: CLAIMED_TYPE },
+              { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
               { ...teamCastCheck, heldSymptom: teamClaimedType },
             ],
           },
         ],
       }),
-      runs: [eslintRunOf({ hits: [CAST_HIT, teamHit], projection: "current" })],
+      runs: [
+        createEngineRun({ hits: [castHit, teamHit], projection: "current", fileA, projectionFile }),
+      ],
     });
 
     expect(report).toMatchObject({ symptoms: [CLAIMED_TYPE, teamClaimedType] });
   });
 
   it("keeps the selected team owner when Hone declares the same local check", () => {
+    const repoPaths = everyOk({ entries: RUN_PATHS, resolve: createRepoPath });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile] = repoPaths.value;
+    const castFinding = createCastFinding({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { runRequest, reportCatalogue, castCheck } = createReportFixtures({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-    });
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
     const castSelection = createCastSelection({ edition: firstEdition.value, castExpressions });
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
     const teamClaimedType: Symptom = { ...CLAIMED_TYPE, ruleSet: acme };
-    const teamCastCheck: Check = {
-      ...castCheck,
-      symptom: { ruleSet: acme, name: "claimed-type" },
-      clause: { ...castExpressions, ruleSet: acme },
-    };
+    const { teamCastCheck, teamSelected } = createTeamCastSelected({
+      castSelection,
+      castCheck: fixtures.castCheck,
+      castExpressions,
+      acme,
+    });
+    const teamHit: BoundCheckHit = { ...createCastHit({ file: fileA }), ruleSet: acme };
     const selection: RunReportRequest["selection"] = {
-      ...selectsCast,
-      selected: [
-        {
-          ...castSelection,
-          address: { ruleSet: acme, check: "claimed-type#cast-expressions" },
-          check: teamCastCheck,
-          binding: {
-            ...castSelection.binding,
-            ruleSet: acme,
-            engine: ESLINT,
-            checkOptions: { kind: "piece" },
-          },
-        },
-      ],
+      ...fixtures.runRequest.selection,
+      selected: [teamSelected],
     };
 
     const report = createNamedRunReport({
-      ...runRequest,
+      ...fixtures.runRequest,
+      tracked: [fileA, fileB],
       selection,
       catalogue: {
-        ...reportCatalogue,
+        ...fixtures.reportCatalogue,
         symptoms: [CLAIMED_TYPE, teamClaimedType],
-        checks: [castCheck, teamCastCheck],
+        checks: [fixtures.castCheck, teamCastCheck],
       },
       content: createCheckEngines({
         catalogues: [
           {
             checks: [
-              { ...castCheck, heldSymptom: CLAIMED_TYPE },
+              { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
               { ...teamCastCheck, heldSymptom: teamClaimedType },
             ],
           },
         ],
       }),
-      runs: [eslintRunOf({ hits: [{ ...CAST_HIT, ruleSet: acme }], projection: "current" })],
+      runs: [createEngineRun({ hits: [teamHit], projection: "current", fileA, projectionFile })],
     });
 
     expect(report).toMatchObject({
-      findings: [{ ...CAST_FINDING, ruleSet: acme }],
+      findings: [{ ...castFinding, ruleSet: acme }],
       symptoms: [teamClaimedType],
     });
   });
 
   it("counts measured findings for both owners of the same local check", () => {
+    const repoPaths = everyOk({ entries: RUN_PATHS, resolve: createRepoPath });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile] = repoPaths.value;
+    const castHit = createCastHit({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-    assert(landing.outcome === "ok");
+    const pin = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(pin.outcome === "ok");
     const cast = createCastSelection({ edition: edition.value, castExpressions });
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
@@ -807,71 +859,64 @@ describe("createNamedRunReport, findings and records", () => {
       address: { ruleSet: acme, check: CAST_HIT.check },
       binding: { ...cast.binding, ruleSet: acme, engine: "walker" },
     };
-    const teamHit = { ...CAST_HIT, ruleSet: acme };
+    const teamHit = { ...castHit, ruleSet: acme };
 
     const report = createNamedRunReport({
       ...fixtures.runRequest,
+      tracked: [fileA, fileB],
       answer: answerCountedFindings,
       catalogue: { ...fixtures.reportCatalogue, checks: [fixtures.castCheck, teamCheck] },
       content: createCheckEngines({
         catalogues: [{ checks: [{ ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE }, teamCheck] }],
       }),
       selection: { ...fixtures.runRequest.selection, selected: [cast, selected] },
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([FILE_A]),
-        landingRevision: landing.value,
-      },
-      changed: new Set([FILE_A]),
+      touched: { measured: "pinned-ancestor", paths: new Set([fileA]), landingRevision: pin.value },
+      changed: new Set([fileA]),
       runs: [
-        eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
-        { ...eslintRunOf({ hits: [teamHit], projection: "none" }), mechanism: "walker" },
+        createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile }),
+        {
+          ...createEngineRun({ hits: [teamHit], projection: "none", fileA, projectionFile }),
+          mechanism: "walker",
+        },
       ],
     });
 
-    expect(report).toMatchObject({
-      debtComparison: {
-        issues: [
-          {
-            kind: "increased",
-            check: "acme/claimed-type#cast-expressions",
-            ceiling: 0,
-            observed: 1,
-          },
-          { kind: "increased", check: "claimed-type#cast-expressions", ceiling: 0, observed: 1 },
-        ],
-      },
+    assert(report.judged === "counted-debt");
+    expect(report.debtComparison).toMatchObject({
+      issues: [
+        { kind: "increased", check: "acme/claimed-type#cast-expressions", ceiling: 0, observed: 1 },
+        { kind: "increased", check: "claimed-type#cast-expressions", ceiling: 0, observed: 1 },
+      ],
     });
   });
 
   it("reports a Walker finding with the named check’s catalogue symptom", () => {
+    const repoPaths = everyOk({ entries: RUN_PATHS, resolve: createRepoPath });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { runRequest, clockCheck } = createReportFixtures({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-    });
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
     const clockHit: BoundCheckHit = {
       ruleSet: "hone",
       check: "date-used-directly#clock-sources",
-      file: FILE_A,
+      file: fileA,
       anchor: { line: 2, column: 0 },
       snippet: "startedAt",
     };
 
     const report = createNamedRunReport({
-      ...runRequest,
+      ...fixtures.runRequest,
+      tracked: [fileA, fileB],
       selection: {
-        ...selectsCast,
+        ...fixtures.runRequest.selection,
         selected: [
           {
             address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
-            check: clockCheck,
+            check: fixtures.clockCheck,
             exceptions: "allowed",
             binding: {
               address: "date-used-directly#clock-sources",
@@ -881,17 +926,18 @@ describe("createNamedRunReport, findings and records", () => {
               pieceRoot: "/install/pieces",
               settings: {},
               checkSettings: {},
-              edition: firstEdition.value,
+              edition: edition.value,
             },
-            editions: {
-              declared: [firstEdition.value],
-              default: firstEdition.value,
-              latest: firstEdition.value,
-            },
+            editions: { declared: [edition.value], default: edition.value, latest: edition.value },
           },
         ],
       },
-      runs: [{ ...eslintRunOf({ hits: [clockHit], projection: "current" }), mechanism: AUDIT }],
+      runs: [
+        {
+          ...createEngineRun({ hits: [clockHit], projection: "current", fileA, projectionFile }),
+          mechanism: AUDIT,
+        },
+      ],
     });
 
     expect(report).toEqual({
@@ -903,6 +949,19 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("reports a finding a record answers as answered, the record as not stale, and the findings the debt answers as its count", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
+    const castHit = createCastHit({ file: fileA });
+    const castFinding = createCastFinding({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -910,18 +969,19 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_A, index: 0 });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
-      runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
+      runs: [createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile })],
     });
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      answered: [{ finding: CAST_FINDING, by: [debt] }],
+      answered: [{ finding: castFinding, by: [debt] }],
       debtCounts: [
         {
           place: debt.place,
@@ -930,21 +990,32 @@ describe("createNamedRunReport, findings and records", () => {
           checks: [{ check: "claimed-type#cast-expressions", answered: 1 }],
         },
       ],
-      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
     });
   });
 
   it("reports an inline disable a record holds as held by that record, and the record as not stale but unjudged for its base", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, locationFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
-    const location = carriedLocationAt({ file: FILE_A, index: 0 });
+    const location = createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile });
     const disable: BoundCheckException = {
       ruleSet: "hone",
       kind: "inline-disable",
       check: "claimed-type#cast-expressions",
-      file: FILE_A,
+      file: fileA,
       line: 3,
       text: "// eslint-disable-next-line",
       reach: "one-check",
@@ -953,10 +1024,11 @@ describe("createNamedRunReport, findings and records", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       records: { ...NO_RECORDS, records: [location] },
       runs: [
         {
-          ...eslintRunOf({ hits: [], projection: "current" }),
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
           nativeExceptions: [disable],
         },
       ],
@@ -978,6 +1050,25 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("reports each exclude entry that matches no tracked file as stale, after the stale records", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
+    const extraRepoPaths = everyOk({
+      entries: ["dist", "coverage"] as const,
+      resolve: createRepoPath,
+    });
+    assert(extraRepoPaths.outcome === "ok");
+    const [distFolder, coverageFolder] = extraRepoPaths.value;
+    const castHit = createCastHit({ file: fileA });
+    const castFinding = createCastFinding({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -985,19 +1076,20 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_B, index: 0 });
+    const debt = createDebtRecord({ file: fileB, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
-      unmatchedExcludes: [repoPathOf("dist"), repoPathOf("coverage")],
+      unmatchedExcludes: [distFolder, coverageFolder],
       runs: [
         {
-          ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
+          ...createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile }),
           measured: [
-            { check: CAST_HIT.check, file: FILE_A, ruleSet: TOOL_RULE_SET },
-            { check: CAST_HIT.check, file: FILE_B, ruleSet: TOOL_RULE_SET },
+            { check: CAST_HIT.check, file: fileA, ruleSet: TOOL_RULE_SET },
+            { check: CAST_HIT.check, file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1005,18 +1097,32 @@ describe("createNamedRunReport, findings and records", () => {
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      findings: [CAST_FINDING],
-      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      findings: [castFinding],
+      debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
       stale: [
         { kind: "record", record: { placed: debt, reason: "credited-nothing" } },
-        { kind: "exclude", exclude: repoPathOf("dist") },
-        { kind: "exclude", exclude: repoPathOf("coverage") },
+        { kind: "exclude", exclude: distFolder },
+        { kind: "exclude", exclude: coverageFolder },
       ],
       symptoms: [CLAIMED_TYPE],
     });
   });
 
   it("reports each authorised location whose binding lacks a specific its findings report as stale, after the exclude entries", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/authorised-locations/claimed-type.json",
+        "dist",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, locationFile, distFolder] = repoPaths.value;
+    const castHit = createCastHit({ file: fileA });
+    const castFinding = createCastFinding({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1024,11 +1130,11 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const location = carriedLocationAt({ file: FILE_A, index: 0 });
+    const location = createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile });
     const answer: FindingAssessment = () => ({
       judged: "touched-debt",
       unmeasured: [],
-      findings: [CAST_FINDING],
+      findings: [castFinding],
       answered: [],
       held: [],
       stale: [],
@@ -1043,21 +1149,35 @@ describe("createNamedRunReport, findings and records", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       answer,
       selection: selectsCast,
-      unmatchedExcludes: [repoPathOf("dist")],
-      runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
+      unmatchedExcludes: [distFolder],
+      runs: [createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile })],
     });
 
     expect(report).toMatchObject({
       stale: [
-        { kind: "exclude", exclude: repoPathOf("dist") },
+        { kind: "exclude", exclude: distFolder },
         { kind: "lacking-binding", lacking: { placed: location, lacking: ["target-type"] } },
       ],
     });
   });
 
   it("reports a record that answers nothing as stale", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
+    const castHit = createCastHit({ file: fileA });
+    const castFinding = createCastFinding({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1065,18 +1185,19 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_B, index: 0 });
+    const debt = createDebtRecord({ file: fileB, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
-          ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }),
+          ...createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile }),
           measured: [
-            { check: CAST_HIT.check, file: FILE_A, ruleSet: TOOL_RULE_SET },
-            { check: CAST_HIT.check, file: FILE_B, ruleSet: TOOL_RULE_SET },
+            { check: CAST_HIT.check, file: fileA, ruleSet: TOOL_RULE_SET },
+            { check: CAST_HIT.check, file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1084,14 +1205,25 @@ describe("createNamedRunReport, findings and records", () => {
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      findings: [CAST_FINDING],
-      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      findings: [castFinding],
+      debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
       stale: [{ kind: "record", record: { placed: debt, reason: "credited-nothing" } }],
       symptoms: [CLAIMED_TYPE],
     });
   });
 
   it("calls a record unjudged for its file, not stale, when the engine measuring its check was not in effect, since nothing was measured", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1099,18 +1231,14 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_A, index: 0 });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
-      runs: [
-        eslintRunOf({
-          hits: [],
-          projection: "not-included",
-        }),
-      ],
+      runs: [createEngineRun({ hits: [], projection: "not-included", fileA, projectionFile })],
     });
 
     expect(report).toEqual({
@@ -1121,7 +1249,7 @@ describe("createNamedRunReport, findings and records", () => {
           kind: "engine-not-run",
           engine: ESLINT_ENGINE,
           projection: "not-included",
-          file: repoPathOf("hone.eslint.mjs"),
+          file: projectionFile,
           nestedConfigurations: [],
           recovery: { kind: "include-projection" },
         },
@@ -1130,6 +1258,18 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record unjudged for its file, not stale, when a package slice is missing and the engine measured no file under a current root projection, and says the engine measured nothing", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+        "packages/a/hone.eslint.mjs",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile, packageProjection] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1137,17 +1277,23 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_A, index: 0 });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
     const missingSlice: ChecksSliceProblem = {
-      file: repoPathOf("packages/a/hone.eslint.mjs"),
+      file: packageProjection,
       state: "missing",
     };
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
-      runs: [{ ...eslintRunOf({ hits: [], projection: "current" }), slices: [missingSlice] }],
+      runs: [
+        {
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
+          slices: [missingSlice],
+        },
+      ],
     });
 
     expect(report).toEqual({
@@ -1163,6 +1309,17 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record unjudged for its file, not stale, when the projection is out of date and the engine linted nothing, and says the engine measured nothing beside the out-of-date problem", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1170,13 +1327,14 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_A, index: 0 });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
-      runs: [eslintRunOf({ hits: [], projection: "out-of-date" })],
+      runs: [createEngineRun({ hits: [], projection: "out-of-date", fileA, projectionFile })],
     });
 
     expect(report).toEqual({
@@ -1190,13 +1348,24 @@ describe("createNamedRunReport, findings and records", () => {
           scope: "projection",
           engine: ESLINT_ENGINE,
           state: "out-of-date",
-          file: repoPathOf("hone.eslint.mjs"),
+          file: projectionFile,
         },
       ],
     });
   });
 
   it("calls a record stale once the engine measured its check at its file and nothing credited it", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1204,17 +1373,18 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_B, index: 0 });
+    const debt = createDebtRecord({ file: fileB, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
-          ...eslintRunOf({ hits: [], projection: "current" }),
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: FILE_B, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1227,6 +1397,17 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record stale when its file is no longer in the tree, since no run can measure a file that is gone", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1234,18 +1415,18 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_A, index: 0 });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
       selection: selectsCast,
-      tracked: [FILE_B],
+      tracked: [fileB],
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
-          ...eslintRunOf({ hits: [], projection: "current" }),
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: FILE_B, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1258,6 +1439,17 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record stale when the settings exclude its file, which is still in the repository but out of what is checked", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1265,19 +1457,19 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_A, index: 0 });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
       selection: selectsCast,
-      excluded: [FILE_A],
-      tracked: [FILE_B],
+      excluded: [fileA],
+      tracked: [fileB],
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
-          ...eslintRunOf({ hits: [], projection: "current" }),
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: FILE_B, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1285,12 +1477,23 @@ describe("createNamedRunReport, findings and records", () => {
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      excluded: [FILE_A],
+      excluded: [fileA],
       stale: [{ kind: "record", record: { placed: debt, reason: "file-excluded" } }],
     });
   });
 
   it("calls a record stale when generated holds its file and its check reads generated", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1298,7 +1501,7 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const cast = createCastSelection({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_A, index: 0 });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
@@ -1306,14 +1509,14 @@ describe("createNamedRunReport, findings and records", () => {
         ...createSelectsCast({ edition: firstEdition.value, castExpressions }),
         selected: [{ ...cast, binding: { ...cast.binding, conventions: ["generated"] } }],
       },
-      generated: [{ files: [FILE_A], outsideParty: "openapi" }],
-      tracked: [FILE_A, FILE_B],
+      generated: [{ files: [fileA], outsideParty: "openapi" }],
+      tracked: [fileA, fileB],
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
-          ...eslintRunOf({ hits: [], projection: "current" }),
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: FILE_B, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1326,6 +1529,23 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("names a folder with its own hone.config.json and calls a record on a file there stale, for that folder's own check to judge", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
+    const extraRepoPaths = everyOk({
+      entries: ["packages/web", "packages/web/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(extraRepoPaths.outcome === "ok");
+    const [nested, nestedFile] = extraRepoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1333,20 +1553,19 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: repoPathOf("packages/web/a.ts"), index: 0 });
-    const nested = repoPathOf("packages/web");
+    const debt = createDebtRecord({ file: nestedFile, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
       selection: selectsCast,
       nestedRepositories: [nested],
-      tracked: [FILE_B],
+      tracked: [fileB],
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
-          ...eslintRunOf({ hits: [], projection: "current" }),
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: FILE_B, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1360,6 +1579,17 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record unjudged for its file, not stale, when the engine measured other files but not its file", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1367,17 +1597,18 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_B, index: 0 });
+    const debt = createDebtRecord({ file: fileB, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
-          ...eslintRunOf({ hits: [], projection: "current" }),
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: FILE_A, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileA, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1390,6 +1621,19 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("reports debt on a file the change touched as forfeited, and the finding it held as unanswered", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile] = repoPaths.value;
+    const castHit = createCastHit({ file: fileA });
+    const castFinding = createCastFinding({ file: fileA });
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1397,47 +1641,55 @@ describe("createNamedRunReport, findings and records", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-    const debt = debtAt({ file: FILE_A, index: 0 });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: selectsCast,
-      touched: { measured: "yes", paths: new Set([FILE_A]) },
+      touched: { measured: "yes", paths: new Set([fileA]) },
       records: { ...NO_RECORDS, records: [debt] },
-      runs: [eslintRunOf({ hits: [CAST_HIT], projection: "current" })],
+      runs: [createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile })],
     });
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      findings: [CAST_FINDING],
-      debtFindingCounts: createFindingCounts({ findings: [CAST_FINDING] }),
+      findings: [castFinding],
+      debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
       forfeited: [debt],
       symptoms: [CLAIMED_TYPE],
     });
   });
 
   it("carries what the records reading found: refused records, notes and the records carried from version 1", () => {
+    const repoPaths = everyOk({
+      entries: ["src/a.ts", "src/b.ts", "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, debtFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
     const carried: PlacedRecord = {
-      place: { file: DEBT_FILE, index: 3 },
+      place: { file: debtFile, index: 3 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: WHOLE_SYMPTOM,
-        file: FILE_B,
+        file: fileB,
         holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
       },
     };
     const refused: RefusedRecord = {
-      place: { file: DEBT_FILE, index: 1 },
+      place: { file: debtFile, index: 1 },
       refusals: [{ kind: "carried-changed-since-base" }],
     };
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       records: {
         records: [carried],
         refused: [refused],
@@ -1450,7 +1702,7 @@ describe("createNamedRunReport, findings and records", () => {
       refused: [refused],
       carried: [
         {
-          place: { file: DEBT_FILE, index: 3 },
+          place: { file: debtFile, index: 3 },
           lacks: [],
           standing: { judgement: "established" },
         },
@@ -1461,6 +1713,18 @@ describe("createNamedRunReport, findings and records", () => {
 
 describe("createNamedRunReport, what the run could not measure", () => {
   it("lists unmeasured forfeiture before unmeasured carryover and a missing engine projection", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, debtFile, locationFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1468,16 +1732,17 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       touched: { measured: "no", base: { state: "not-given" } },
       records: {
         ...NO_RECORDS,
         base: { measured: "no", base: { state: "not-given" } },
         records: [
-          debtAt({ file: FILE_B, index: 0 }),
-          carriedLocationAt({ file: FILE_A, index: 1 }),
+          createDebtRecord({ file: fileB, index: 0, recordFile: debtFile }),
+          createCarriedLocation({ file: fileA, index: 1, recordFile: locationFile }),
         ],
       },
-      runs: [eslintRunOf({ hits: [], projection: "missing" })],
+      runs: [createEngineRun({ hits: [], projection: "missing", fileA, projectionFile })],
     });
 
     expect(report).toMatchObject({
@@ -1488,13 +1753,16 @@ describe("createNamedRunReport, what the run could not measure", () => {
           kind: "engine-not-run",
           engine: ESLINT_ENGINE,
           projection: "missing",
-          file: repoPathOf("hone.eslint.mjs"),
+          file: projectionFile,
         },
       ],
     });
   });
 
   it("lists a projection that differs from what project writes now as a projection problem", () => {
+    const repoPaths = everyOk({ entries: RUN_PATHS, resolve: createRepoPath });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1502,7 +1770,8 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
-      runs: [eslintRunOf({ hits: [], projection: "out-of-date" })],
+      tracked: [fileA, fileB],
+      runs: [createEngineRun({ hits: [], projection: "out-of-date", fileA, projectionFile })],
     });
 
     expect(report).toMatchObject({
@@ -1511,13 +1780,19 @@ describe("createNamedRunReport, what the run could not measure", () => {
           scope: "projection",
           engine: ESLINT_ENGINE,
           state: "out-of-date",
-          file: repoPathOf("hone.eslint.mjs"),
+          file: projectionFile,
         },
       ],
     });
   });
 
   it("counts the debt records not checked for forfeiture when forfeiture is left elsewhere", () => {
+    const repoPaths = everyOk({
+      entries: ["src/a.ts", "src/b.ts", "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, debtFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1525,10 +1800,14 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       touched: { measured: "elsewhere" },
       records: {
         ...NO_RECORDS,
-        records: [debtAt({ file: FILE_A, index: 0 }), debtAt({ file: FILE_B, index: 1 })],
+        records: [
+          createDebtRecord({ file: fileA, index: 0, recordFile: debtFile }),
+          createDebtRecord({ file: fileB, index: 1, recordFile: debtFile }),
+        ],
       },
     });
 
@@ -1538,6 +1817,12 @@ describe("createNamedRunReport, what the run could not measure", () => {
   });
 
   it("counts the debt records left to a later change, listing nothing unmeasured, when the base holds no settings file", () => {
+    const repoPaths = everyOk({
+      entries: ["src/a.ts", "src/b.ts", "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, debtFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1545,10 +1830,14 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       touched: { measured: "later-change" },
       records: {
         ...NO_RECORDS,
-        records: [debtAt({ file: FILE_A, index: 0 }), debtAt({ file: FILE_B, index: 1 })],
+        records: [
+          createDebtRecord({ file: fileA, index: 0, recordFile: debtFile }),
+          createDebtRecord({ file: fileB, index: 1, recordFile: debtFile }),
+        ],
       },
     });
 
@@ -1560,6 +1849,16 @@ describe("createNamedRunReport, what the run could not measure", () => {
   });
 
   it("counts the carried records left to another run when forfeiture is left elsewhere and no base was measured, listing each both unjudged for its base and stale", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, locationFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1567,11 +1866,12 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       touched: { measured: "elsewhere" },
       records: {
         ...NO_RECORDS,
         base: { measured: "no", base: { state: "not-given" } },
-        records: [carriedLocationAt({ file: FILE_A, index: 0 })],
+        records: [createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile })],
       },
     });
 
@@ -1581,13 +1881,16 @@ describe("createNamedRunReport, what the run could not measure", () => {
         {
           kind: "record",
           record: {
-            placed: carriedLocationAt({ file: FILE_A, index: 0 }),
+            placed: createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile }),
             reason: "credited-nothing",
           },
         },
       ],
       unjudged: [
-        { placed: carriedLocationAt({ file: FILE_A, index: 0 }), cause: "base-not-measured" },
+        {
+          placed: createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile }),
+          cause: "base-not-measured",
+        },
       ],
       assessment: [
         { concern: "forfeiture", assessedBy: "elsewhere", debts: 0 },
@@ -1595,7 +1898,7 @@ describe("createNamedRunReport, what the run could not measure", () => {
       ],
       carried: [
         {
-          place: { file: LOCATION_FILE, index: 0 },
+          place: { file: locationFile, index: 0 },
           lacks: [],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -1604,6 +1907,16 @@ describe("createNamedRunReport, what the run could not measure", () => {
   });
 
   it("lists import-unmeasured and leaves nothing to another run when forfeiture is left elsewhere but the base was given and cannot be read", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, locationFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1616,11 +1929,12 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       touched: { measured: "elsewhere" },
       records: {
         ...NO_RECORDS,
         base: { measured: "no", base: gitFailed },
-        records: [carriedLocationAt({ file: FILE_A, index: 0 })],
+        records: [createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile })],
       },
     });
 
@@ -1631,6 +1945,16 @@ describe("createNamedRunReport, what the run could not measure", () => {
   });
 
   it("counts no carried records left to another run when forfeiture is left elsewhere but the base was measured", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "src/b.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, locationFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1638,8 +1962,12 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       touched: { measured: "elsewhere" },
-      records: { ...NO_RECORDS, records: [carriedLocationAt({ file: FILE_A, index: 0 })] },
+      records: {
+        ...NO_RECORDS,
+        records: [createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile })],
+      },
     });
 
     expect(report).toMatchObject({
@@ -1650,25 +1978,28 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
 describe("createNamedRunReport, the selection and the settings", () => {
   it("lists the named choices, available checks, editions, excluded paths, and settings notes", () => {
+    const repoPaths = everyOk({
+      entries: ["src/a.ts", "src/b.ts", "dist"] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, distFolder] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { runRequest, castCheck, clockCheck, testBodyCheck } = createReportFixtures({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-    });
+    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+    const { runRequest, castCheck, clockCheck, testBodyCheck } = fixtures;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
     const available: Check = { ...castCheck, name: "syntax" };
 
     const report = createNamedRunReport({
       ...runRequest,
+      tracked: [fileA, fileB],
       selection: {
-        ...selectsCast,
+        ...createSelectsCast({ edition: firstEdition.value, castExpressions }),
         selected: [
           {
             ...createCastSelection({ edition: firstEdition.value, castExpressions }),
@@ -1694,7 +2025,7 @@ describe("createNamedRunReport, the selection and the settings", () => {
           },
         ],
       },
-      excluded: [repoPathOf("dist")],
+      excluded: [distFolder],
       notes: [{ kind: "declared-not-read", key: "layers" }],
       available: [available],
     });
@@ -1711,6 +2042,9 @@ describe("createNamedRunReport, the selection and the settings", () => {
   });
 
   it("reports each misnamed rule id the runs found", () => {
+    const repoPaths = everyOk({ entries: RUN_PATHS, resolve: createRepoPath });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1718,7 +2052,7 @@ describe("createNamedRunReport, the selection and the settings", () => {
     const misnamed: MisnamedRuleId = {
       kind: "version-1-id",
       ruleId: "hone/no-class-authoring",
-      file: FILE_A,
+      file: fileA,
       line: 2,
       text: "// eslint-disable-next-line hone/no-class-authoring",
       replacedBy: ["hone/authored-class-or-this#class-keyword"],
@@ -1726,7 +2060,13 @@ describe("createNamedRunReport, the selection and the settings", () => {
 
     const report = createNamedRunReport({
       ...runRequest,
-      runs: [{ ...eslintRunOf({ hits: [], projection: "current" }), misnamedRuleIds: [misnamed] }],
+      tracked: [fileA, fileB],
+      runs: [
+        {
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
+          misnamedRuleIds: [misnamed],
+        },
+      ],
     });
 
     expect(report).toMatchObject({ misnamed: [misnamed] });
@@ -1734,6 +2074,12 @@ describe("createNamedRunReport, the selection and the settings", () => {
 });
 
 it("reports unavailable landing records in the no-new-findings assessment", () => {
+  const repoPaths = everyOk({
+    entries: ["src/a.ts", "src/b.ts"] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, fileB] = repoPaths.value;
   const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
   assert(addresses.outcome === "ok");
   const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1743,6 +2089,7 @@ it("reports unavailable landing records in the no-new-findings assessment", () =
 
   const request: RunReportRequest = {
     ...runRequest,
+    tracked: [fileA, fileB],
     answer: answerCountedFindings,
     touched: {
       measured: "pinned-ancestor",
@@ -1759,40 +2106,74 @@ it("reports unavailable landing records in the no-new-findings assessment", () =
   });
 });
 
-const CARRIED_IN_A = carriedLocationAt({ file: FILE_A, index: 0 });
-
-const CAST_LOCATION_IN_A: PlacedRecord = {
-  ...CARRIED_IN_A,
-  record: {
-    ...CARRIED_IN_A.record,
-    kind: "authorised-location",
-    symptom: CAST_CHECK.symptom,
-    reach: { reaches: "one-check", check: CAST_CHECK },
-    file: FILE_A,
-    holding: {
-      held: "carried",
-      entry: { reason: "A cast at the handoff" },
-      lacks: [],
-      standing: { judgement: "established" },
-      binding: {},
+const createCastLocationInA = (request: {
+  readonly fileA: RepoPath;
+  readonly locationFile: RepoPath;
+}): PlacedRecord => {
+  const carried = createCarriedLocation({
+    file: request.fileA,
+    recordFile: request.locationFile,
+    index: 0,
+  });
+  return {
+    ...carried,
+    record: {
+      ...carried.record,
+      kind: "authorised-location",
+      symptom: CAST_CHECK.symptom,
+      reach: { reaches: "one-check", check: CAST_CHECK },
+      file: request.fileA,
+      holding: {
+        held: "carried",
+        entry: { reason: "A cast at the handoff" },
+        lacks: [],
+        standing: { judgement: "established" },
+        binding: {},
+      },
     },
-  },
+  };
 };
 
 const createCountedCastInA = (request: {
   readonly edition: Edition;
   readonly runRequest: RunReportRequest;
   readonly castExpressions: ClauseAddress;
-}): Omit<RunReportRequest, "touched"> => ({
-  ...request.runRequest,
-  answer: answerCountedFindings,
-  changed: new Set([FILE_A]),
-  tracked: [FILE_A],
-  selection: createSelectsCast(request),
-  runs: [{ ...eslintRunOf({ hits: [CAST_HIT], projection: "current" }), measured: [CAST_HIT] }],
-});
+  readonly fileA: RepoPath;
+  readonly projectionFile: RepoPath;
+}): Omit<RunReportRequest, "touched"> => {
+  const castHit = createCastHit({ file: request.fileA });
+  return {
+    ...request.runRequest,
+    answer: answerCountedFindings,
+    changed: new Set([request.fileA]),
+    tracked: [request.fileA],
+    selection: createSelectsCast(request),
+    runs: [
+      {
+        ...createEngineRun({
+          hits: [castHit],
+          projection: "current",
+          fileA: request.fileA,
+          projectionFile: request.projectionFile,
+        }),
+        measured: [castHit],
+      },
+    ],
+  };
+};
 
 it("totals a changed file's finding held only by the proposal against a landing total of zero", () => {
+  const repoPaths = everyOk({
+    entries: [
+      "src/a.ts",
+      "hone.eslint.mjs",
+      "hone-records/authorised-locations/claimed-type.json",
+    ] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, projectionFile, locationFile] = repoPaths.value;
+  const castLocationInA = createCastLocationInA({ fileA, locationFile });
   const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
   assert(addresses.outcome === "ok");
   const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1805,16 +2186,18 @@ it("totals a changed file's finding held only by the proposal against a landing 
     edition: firstEdition.value,
     runRequest,
     castExpressions,
+    fileA,
+    projectionFile,
   });
 
   const request: RunReportRequest = {
     ...countedCastInA,
     touched: {
       measured: "pinned-ancestor",
-      paths: new Set([FILE_A]),
+      paths: new Set([fileA]),
       landingRevision: landingCommit.value,
     },
-    records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
+    records: { ...NO_RECORDS, records: [castLocationInA] },
   };
 
   const report = createNamedRunReport(request);
@@ -1822,16 +2205,27 @@ it("totals a changed file's finding held only by the proposal against a landing 
   expect(report).toMatchObject({
     findings: [],
     judged: "counted-debt",
-    checkTotals: [{ check: CAST_HIT.check, landing: 0, observed: 1, files: [FILE_A] }],
+    checkTotals: [{ check: CAST_HIT.check, landing: 0, observed: 1, files: [fileA] }],
     debtComparison: {
       issues: [
-        { kind: "increased", check: CAST_HIT.check, files: [FILE_A], ceiling: 0, observed: 1 },
+        { kind: "increased", check: CAST_HIT.check, files: [fileA], ceiling: 0, observed: 1 },
       ],
     },
   });
 });
 
 it("leaves out of the totals a finding answered by a landing location", () => {
+  const repoPaths = everyOk({
+    entries: [
+      "src/a.ts",
+      "hone.eslint.mjs",
+      "hone-records/authorised-locations/claimed-type.json",
+    ] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, projectionFile, locationFile] = repoPaths.value;
+  const castLocationInA = createCastLocationInA({ fileA, locationFile });
   const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
   assert(addresses.outcome === "ok");
   const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1844,19 +2238,21 @@ it("leaves out of the totals a finding answered by a landing location", () => {
     edition: firstEdition.value,
     runRequest,
     castExpressions,
+    fileA,
+    projectionFile,
   });
 
   const request: RunReportRequest = {
     ...countedCastInA,
     touched: {
       measured: "pinned-ancestor",
-      paths: new Set([FILE_A]),
+      paths: new Set([fileA]),
       landingRevision: landingCommit.value,
     },
     records: {
       ...NO_RECORDS,
-      records: [CAST_LOCATION_IN_A],
-      base: { measured: "yes", placements: [CAST_LOCATION_IN_A] },
+      records: [castLocationInA],
+      base: { measured: "yes", placements: [castLocationInA] },
     },
   };
 
@@ -1880,6 +2276,12 @@ it.each<{ readonly touched: TouchedSet; readonly standing: OverrideStanding }>([
 ])(
   "lists each check whose forfeiture overrides the repository's as $standing.standing when the touched set is measured $touched.measured",
   ({ touched, standing }) => {
+    const repoPaths = everyOk({
+      entries: ["src/a.ts", "src/b.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB] = repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1892,6 +2294,7 @@ it.each<{ readonly touched: TouchedSet; readonly standing: OverrideStanding }>([
     assert(firstEdition.outcome === "ok");
     const request: RunReportRequest = {
       ...runRequest,
+      tracked: [fileA, fileB],
       touched,
       selection: {
         ...createSelectsCast({ edition: firstEdition.value, castExpressions }),
@@ -1916,6 +2319,12 @@ it.each<{ readonly touched: TouchedSet; readonly standing: OverrideStanding }>([
 );
 
 it("lists each check whose override the run's own forfeiture replaced, with the forfeiture that replaced it", () => {
+  const repoPaths = everyOk({
+    entries: ["src/a.ts", "src/b.ts"] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, fileB] = repoPaths.value;
   const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
   assert(addresses.outcome === "ok");
   const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1928,6 +2337,7 @@ it("lists each check whose override the run's own forfeiture replaced, with the 
   assert(firstEdition.outcome === "ok");
   const request: RunReportRequest = {
     ...runRequest,
+    tracked: [fileA, fileB],
     touched: { measured: "elsewhere" },
     selection: {
       ...createSelectsCast({ edition: firstEdition.value, castExpressions }),
@@ -1959,54 +2369,14 @@ const COUNTED_CAST: CountedChecks = {
   symptoms: new Set(["claimed-type"]),
 };
 
-const DEBT_IN_A = debtAt({ file: FILE_A, index: 0 });
-
-it.each([
-  {
-    holding: "pays on touch",
-    counted: PAYING_CAST,
-    forfeited: [DEBT_IN_A],
-    findings: [CAST_FINDING],
-  },
-  { holding: "is held to its count", counted: COUNTED_CAST, forfeited: [], findings: [] },
-])(
-  "forfeits a touched file's debt only when its check $holding",
-  ({ counted, forfeited, findings }) => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
-    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
-    assert(landingCommit.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const countedCastInA = createCountedCastInA({
-      edition: firstEdition.value,
-      runRequest,
-      castExpressions,
-    });
-    const request: RunReportRequest = {
-      ...countedCastInA,
-      answer: answerFindingsCountedFor({ counted }),
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([FILE_A]),
-        landingRevision: landingCommit.value,
-      },
-      records: {
-        ...NO_RECORDS,
-        records: [DEBT_IN_A],
-        base: { measured: "yes", placements: [DEBT_IN_A] },
-      },
-    };
-
-    const report = createNamedRunReport(request);
-
-    expect(report).toMatchObject({ judged: "counted-debt", forfeited, findings });
-  },
-);
-
-it("leaves a check that pays on touch out of the count comparison", () => {
+it("forfeits a touched file's debt when its check pays on touch", () => {
+  const repoPaths = everyOk({
+    entries: ["src/a.ts", "hone.eslint.mjs", "hone-records/debt/claimed-type.json"] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, projectionFile, debtFile] = repoPaths.value;
+  const castFinding = createCastFinding({ file: fileA });
   const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
   assert(addresses.outcome === "ok");
   const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -2019,16 +2389,113 @@ it("leaves a check that pays on touch out of the count comparison", () => {
     edition: firstEdition.value,
     runRequest,
     castExpressions,
+    fileA,
+    projectionFile,
+  });
+  const debtInA = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
+  const request: RunReportRequest = {
+    ...countedCastInA,
+    answer: answerFindingsCountedFor({ counted: PAYING_CAST }),
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([fileA]),
+      landingRevision: landingCommit.value,
+    },
+    records: {
+      ...NO_RECORDS,
+      records: [debtInA],
+      base: { measured: "yes", placements: [debtInA] },
+    },
+  };
+
+  const report = createNamedRunReport(request);
+
+  expect(report).toMatchObject({
+    judged: "counted-debt",
+    forfeited: [debtInA],
+    findings: [castFinding],
+  });
+});
+
+it("holds a touched file's debt to its count when its check is held to its count", () => {
+  const repoPaths = everyOk({
+    entries: ["src/a.ts", "hone.eslint.mjs", "hone-records/debt/claimed-type.json"] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, projectionFile, debtFile] = repoPaths.value;
+  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+  assert(addresses.outcome === "ok");
+  const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+  const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const countedCastInA = createCountedCastInA({
+    edition: firstEdition.value,
+    runRequest,
+    castExpressions,
+    fileA,
+    projectionFile,
+  });
+  const debtInA = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
+  const request: RunReportRequest = {
+    ...countedCastInA,
+    answer: answerFindingsCountedFor({ counted: COUNTED_CAST }),
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set([fileA]),
+      landingRevision: landingCommit.value,
+    },
+    records: {
+      ...NO_RECORDS,
+      records: [debtInA],
+      base: { measured: "yes", placements: [debtInA] },
+    },
+  };
+
+  const report = createNamedRunReport(request);
+
+  expect(report).toMatchObject({ judged: "counted-debt", forfeited: [], findings: [] });
+});
+
+it("leaves a check that pays on touch out of the count comparison", () => {
+  const repoPaths = everyOk({
+    entries: [
+      "src/a.ts",
+      "hone.eslint.mjs",
+      "hone-records/authorised-locations/claimed-type.json",
+    ] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, projectionFile, locationFile] = repoPaths.value;
+  const castLocationInA = createCastLocationInA({ fileA, locationFile });
+  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+  assert(addresses.outcome === "ok");
+  const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+  const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const countedCastInA = createCountedCastInA({
+    edition: firstEdition.value,
+    runRequest,
+    castExpressions,
+    fileA,
+    projectionFile,
   });
   const request: RunReportRequest = {
     ...countedCastInA,
     answer: answerFindingsCountedFor({ counted: PAYING_CAST }),
     touched: {
       measured: "pinned-ancestor",
-      paths: new Set([FILE_A]),
+      paths: new Set([fileA]),
       landingRevision: landingCommit.value,
     },
-    records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
+    records: { ...NO_RECORDS, records: [castLocationInA] },
   };
 
   const report = createNamedRunReport(request);
@@ -2037,6 +2504,19 @@ it("leaves a check that pays on touch out of the count comparison", () => {
 });
 
 it("refuses unmeasured files in the engine's verified scope and stale projection", () => {
+  const repoPaths = everyOk({
+    entries: [
+      "src/a.ts",
+      "src/b.ts",
+      "hone.eslint.mjs",
+      "tsconfig.json",
+      "hone.eslint.d.mts",
+    ] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, fileB, projectionFile, config, output] = repoPaths.value;
+  const castHit = createCastHit({ file: fileA });
   const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
   assert(addresses.outcome === "ok");
   const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -2046,16 +2526,14 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
   const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
-  const config = repoPathOf("tsconfig.json");
-  const output = repoPathOf("hone.eslint.d.mts");
   const run: NamedEngineRun = {
-    ...eslintRunOf({ hits: [], projection: "current" }),
+    ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
     coverage: {
       kind: "scoped",
-      candidateFiles: [FILE_A, FILE_B, config, output],
-      inapplicable: [{ check: CAST_HIT.check, file: FILE_B, ruleSet: TOOL_RULE_SET }],
+      candidateFiles: [fileA, fileB, config, output],
+      inapplicable: [{ check: CAST_HIT.check, file: fileB, ruleSet: TOOL_RULE_SET }],
     },
-    measured: [CAST_HIT],
+    measured: [castHit],
     comparedOutputs: [output],
   };
   const request: RunReportRequest = {
@@ -2066,8 +2544,8 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
       paths: new Set(),
       landingRevision: landingCommit.value,
     },
-    changed: new Set([FILE_A, FILE_B, config, output]),
-    tracked: [FILE_A, FILE_B, config, output],
+    changed: new Set([fileA, fileB, config, output]),
+    tracked: [fileA, fileB, config, output],
     selection: selectsCast,
   };
 
@@ -2075,7 +2553,7 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
 
   const stale = createNamedRunReport({
     ...request,
-    runs: [{ ...run, projection: "out-of-date", projectionFile: repoPathOf("hone.eslint.mjs") }],
+    runs: [{ ...run, projection: "out-of-date", projectionFile }],
   });
 
   expect(unknown).toMatchObject({
@@ -2085,6 +2563,13 @@ it("refuses unmeasured files in the engine's verified scope and stale projection
 });
 
 it("refuses a counted report when a child run did not report candidate scope", () => {
+  const repoPaths = everyOk({
+    entries: ["src/a.ts", "hone.eslint.mjs"] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, projectionFile] = repoPaths.value;
+  const castHit = createCastHit({ file: fileA });
   const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
   assert(addresses.outcome === "ok");
   const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -2103,13 +2588,13 @@ it("refuses a counted report when a child run did not report candidate scope", (
       paths: new Set(),
       landingRevision: landingCommit.value,
     },
-    tracked: [FILE_A],
+    tracked: [fileA],
     selection: selectsCast,
     runs: [
       {
-        ...eslintRunOf({ hits: [], projection: "current" }),
+        ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
         coverage: { kind: "scope-unavailable" },
-        measured: [CAST_HIT],
+        measured: [castHit],
       },
     ],
   });
@@ -2121,6 +2606,17 @@ it("refuses a counted report when a child run did not report candidate scope", (
 });
 
 it("hands the landing's file-wide directives to the comparison, which baselines the pair and leaves it out of the totals", () => {
+  const repoPaths = everyOk({
+    entries: [
+      "src/a.ts",
+      "hone.eslint.mjs",
+      "hone-records/authorised-locations/claimed-type.json",
+    ] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, projectionFile, locationFile] = repoPaths.value;
+  const castLocationInA = createCastLocationInA({ fileA, locationFile });
   const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
   assert(addresses.outcome === "ok");
   const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -2133,17 +2629,19 @@ it("hands the landing's file-wide directives to the comparison, which baselines 
     edition: firstEdition.value,
     runRequest,
     castExpressions,
+    fileA,
+    projectionFile,
   });
   const request: RunReportRequest = {
     ...countedCastInA,
     touched: {
       measured: "pinned-ancestor",
-      paths: new Set([FILE_A]),
+      paths: new Set([fileA]),
       landingRevision: landingCommit.value,
     },
-    records: { ...NO_RECORDS, records: [CAST_LOCATION_IN_A] },
+    records: { ...NO_RECORDS, records: [castLocationInA] },
     landing: [
-      { check: CAST_HIT.check, file: FILE_A, ruleSet: CAST_HIT.ruleSet, landing: "file-wide" },
+      { check: CAST_HIT.check, file: fileA, ruleSet: CAST_HIT.ruleSet, landing: "file-wide" },
     ],
   };
 
@@ -2156,7 +2654,7 @@ it("hands the landing's file-wide directives to the comparison, which baselines 
     debtComparison: report.debtComparison,
   }).toEqual({
     checkTotals: [],
-    baselined: [{ check: CAST_HIT.check, file: FILE_A }],
+    baselined: [{ check: CAST_HIT.check, file: fileA }],
     debtComparison: { revision: landingCommit.value, issues: [] },
   });
 });

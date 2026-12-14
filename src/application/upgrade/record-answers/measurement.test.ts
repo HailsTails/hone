@@ -9,11 +9,12 @@ import type {
 } from "../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ExceptionEntryParser } from "../../ports/records/exception-entries.ts";
 import type { FoundTreeExceptions } from "../../ports/records/exception-repository.ts";
 import type { FoundTreeTextPort } from "../../ports/upgrade/found-tree-text.ts";
@@ -84,16 +85,21 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
 
 const AUDIT = "walker" as const;
 
-const LEGACY_FILE = repoPathOf("src/legacy.ts");
+const LEGACY_FILE = "src/legacy.ts";
 
-const LEGACY_SOURCE_FILE = repoPathOf(".constitution-authorised-locations/cd-14.json");
+const FACTORY_FILE = "src/factory.ts";
 
-const createCarveOutFixtures = (request: { readonly classSyntax: ClauseAddress }) => {
+const LEGACY_SOURCE_FILE = ".constitution-authorised-locations/cd-14.json";
+
+const createCarveOutFixtures = (request: {
+  readonly classSyntax: ClauseAddress;
+  readonly legacyFile: RepoPath;
+}) => {
   const fileCarveOut: ExceptionRecord = {
     kind: "file-carve-out",
     clause: request.classSyntax,
     mechanism: AUDIT,
-    file: LEGACY_FILE,
+    file: request.legacyFile,
     reason: "legacy class awaiting paydown",
     whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
   };
@@ -102,29 +108,32 @@ const createCarveOutFixtures = (request: { readonly classSyntax: ClauseAddress }
     kind: "file-carve-out",
     clause: request.classSyntax,
     mechanism: AUDIT,
-    file: LEGACY_FILE,
+    file: request.legacyFile,
     reason: "legacy class awaiting paydown",
   };
 
-  const clauseWideCarveOut: ExceptionRecord = {
-    kind: "clause-wide-carve-out",
-    clause: request.classSyntax,
-    mechanism: AUDIT,
-    reason: "class syntax carved out during migration",
-    whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-  };
-
-  return { fileCarveOut, reasonOnlyCarveOut, clauseWideCarveOut };
+  return { fileCarveOut, reasonOnlyCarveOut };
 };
 
-const createRecordFixtures = (request: { readonly classSyntax: ClauseAddress }) => {
-  const carveOuts = createCarveOutFixtures(request);
+const createClauseWideCarveOut = (request: {
+  readonly classSyntax: ClauseAddress;
+}): ExceptionRecord => ({
+  kind: "clause-wide-carve-out",
+  clause: request.classSyntax,
+  mechanism: AUDIT,
+  reason: "class syntax carved out during migration",
+  whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+});
 
+const createLocationFixtures = (request: {
+  readonly classSyntax: ClauseAddress;
+  readonly factoryFile: RepoPath;
+}) => {
   const authorisedLocation: ExceptionRecord = {
     kind: "authorised-location",
     clause: request.classSyntax,
     mechanism: AUDIT,
-    file: repoPathOf("src/factory.ts"),
+    file: request.factoryFile,
     reason: "the wrapping factory for the library",
     whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
   };
@@ -133,7 +142,7 @@ const createRecordFixtures = (request: { readonly classSyntax: ClauseAddress }) 
     kind: "authorised-location",
     clause: request.classSyntax,
     mechanism: AUDIT,
-    file: repoPathOf("src/factory.ts"),
+    file: request.factoryFile,
     reason: "the wrapping factory for the library",
   };
 
@@ -141,7 +150,7 @@ const createRecordFixtures = (request: { readonly classSyntax: ClauseAddress }) 
     kind: "authorised-location",
     clause: request.classSyntax,
     mechanism: AUDIT,
-    file: repoPathOf("src/factory.ts"),
+    file: request.factoryFile,
     reason: "the wrapping factory for the library",
     provenance: {
       kind: "existing-authorisation",
@@ -153,18 +162,12 @@ const createRecordFixtures = (request: { readonly classSyntax: ClauseAddress }) 
     kind: "authorised-location",
     clause: request.classSyntax,
     mechanism: AUDIT,
-    file: repoPathOf("src/factory.ts"),
+    file: request.factoryFile,
     reason: "the wrapping factory for the library",
     whyChain: LEGACY_WHY_CHAIN,
   };
 
-  return {
-    ...carveOuts,
-    authorisedLocation,
-    reasonOnlyLocation,
-    importedLocation,
-    legacyChainLocation,
-  };
+  return { authorisedLocation, reasonOnlyLocation, importedLocation, legacyChainLocation };
 };
 
 const CARVE_OUT_ENTRY: StructuralExceptionEntry = {
@@ -245,12 +248,17 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured when no base revision is given and a file carve-out exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+    const legacyFile = createRepoPath(LEGACY_FILE);
+    assert(legacyFile.outcome === "ok");
+    const carveOuts = createCarveOutFixtures({
+      classSyntax: classSyntax.value,
+      legacyFile: legacyFile.value,
+    });
 
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_NOT_GIVEN,
       exceptionBaseline: MEASURED_BASELINE,
-      records: [fileCarveOut],
+      records: [carveOuts.fileCarveOut],
     });
 
     expect(unmeasured).toEqual([{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }]);
@@ -259,12 +267,17 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured with git's message when git cannot measure the change set and a file carve-out exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+    const legacyFile = createRepoPath(LEGACY_FILE);
+    assert(legacyFile.outcome === "ok");
+    const carveOuts = createCarveOutFixtures({
+      classSyntax: classSyntax.value,
+      legacyFile: legacyFile.value,
+    });
 
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_GIT_FAILED,
       exceptionBaseline: MEASURED_BASELINE,
-      records: [fileCarveOut],
+      records: [carveOuts.fileCarveOut],
     });
 
     expect(unmeasured).toEqual([
@@ -278,12 +291,17 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture-unmeasured for a reason-only file carve-out", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { reasonOnlyCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+    const legacyFile = createRepoPath(LEGACY_FILE);
+    assert(legacyFile.outcome === "ok");
+    const carveOuts = createCarveOutFixtures({
+      classSyntax: classSyntax.value,
+      legacyFile: legacyFile.value,
+    });
 
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_NOT_GIVEN,
       exceptionBaseline: MEASURED_BASELINE,
-      records: [reasonOnlyCarveOut],
+      records: [carveOuts.reasonOnlyCarveOut],
     });
 
     expect(unmeasured).toEqual([{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }]);
@@ -292,16 +310,18 @@ describe("unmeasuredOf", () => {
   it("lists nothing when the change set is unmeasured and no file carve-out exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const fixtures = createRecordFixtures({ classSyntax: classSyntax.value });
+    const factoryFile = createRepoPath(FACTORY_FILE);
+    assert(factoryFile.outcome === "ok");
+    const locations = createLocationFixtures({
+      classSyntax: classSyntax.value,
+      factoryFile: factoryFile.value,
+    });
+    const clauseWideCarveOut = createClauseWideCarveOut({ classSyntax: classSyntax.value });
 
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_NOT_GIVEN,
       exceptionBaseline: MEASURED_BASELINE,
-      records: [
-        fixtures.authorisedLocation,
-        fixtures.reasonOnlyLocation,
-        fixtures.clauseWideCarveOut,
-      ],
+      records: [locations.authorisedLocation, locations.reasonOnlyLocation, clauseWideCarveOut],
     });
 
     expect(unmeasured).toEqual([]);
@@ -310,12 +330,17 @@ describe("unmeasuredOf", () => {
   it("lists nothing when the change set is measured and a file carve-out exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+    const legacyFile = createRepoPath(LEGACY_FILE);
+    assert(legacyFile.outcome === "ok");
+    const carveOuts = createCarveOutFixtures({
+      classSyntax: classSyntax.value,
+      legacyFile: legacyFile.value,
+    });
 
     const unmeasured = unmeasuredOf({
       touched: MEASURED_NOTHING_TOUCHED,
       exceptionBaseline: MEASURED_BASELINE,
-      records: [fileCarveOut],
+      records: [carveOuts.fileCarveOut],
     });
 
     expect(unmeasured).toEqual([]);
@@ -324,12 +349,17 @@ describe("unmeasuredOf", () => {
   it("lists no forfeiture-unmeasured when forfeiture is assessed elsewhere", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+    const legacyFile = createRepoPath(LEGACY_FILE);
+    assert(legacyFile.outcome === "ok");
+    const carveOuts = createCarveOutFixtures({
+      classSyntax: classSyntax.value,
+      legacyFile: legacyFile.value,
+    });
 
     const unmeasured = unmeasuredOf({
       touched: { measured: "elsewhere" },
       exceptionBaseline: MEASURED_BASELINE,
-      records: [fileCarveOut],
+      records: [carveOuts.fileCarveOut],
     });
 
     expect(unmeasured).toEqual([]);
@@ -338,12 +368,17 @@ describe("unmeasuredOf", () => {
   it("lists import-unmeasured when the exception baseline is unmeasured and an imported record exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { importedLocation } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const factoryFile = createRepoPath(FACTORY_FILE);
+    assert(factoryFile.outcome === "ok");
+    const locations = createLocationFixtures({
+      classSyntax: classSyntax.value,
+      factoryFile: factoryFile.value,
+    });
 
     const unmeasured = unmeasuredOf({
       touched: MEASURED_NOTHING_TOUCHED,
       exceptionBaseline: UNMEASURED_GIT_FAILED,
-      records: [importedLocation],
+      records: [locations.importedLocation],
     });
 
     expect(unmeasured).toEqual([
@@ -357,12 +392,17 @@ describe("unmeasuredOf", () => {
   it("lists legacy-chain-unmeasured when the exception baseline is unmeasured and a record holds a legacy chain", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { legacyChainLocation } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const factoryFile = createRepoPath(FACTORY_FILE);
+    assert(factoryFile.outcome === "ok");
+    const locations = createLocationFixtures({
+      classSyntax: classSyntax.value,
+      factoryFile: factoryFile.value,
+    });
 
     const unmeasured = unmeasuredOf({
       touched: MEASURED_NOTHING_TOUCHED,
       exceptionBaseline: UNMEASURED_NOT_GIVEN,
-      records: [legacyChainLocation],
+      records: [locations.legacyChainLocation],
     });
 
     expect(unmeasured).toEqual([{ kind: "legacy-chain-unmeasured", base: { state: "not-given" } }]);
@@ -371,12 +411,17 @@ describe("unmeasuredOf", () => {
   it("lists no import or legacy-chain kind when the exception baseline is measured", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const fixtures = createRecordFixtures({ classSyntax: classSyntax.value });
+    const factoryFile = createRepoPath(FACTORY_FILE);
+    assert(factoryFile.outcome === "ok");
+    const locations = createLocationFixtures({
+      classSyntax: classSyntax.value,
+      factoryFile: factoryFile.value,
+    });
 
     const unmeasured = unmeasuredOf({
       touched: MEASURED_NOTHING_TOUCHED,
       exceptionBaseline: MEASURED_BASELINE,
-      records: [fixtures.importedLocation, fixtures.legacyChainLocation],
+      records: [locations.importedLocation, locations.legacyChainLocation],
     });
 
     expect(unmeasured).toEqual([]);
@@ -385,12 +430,25 @@ describe("unmeasuredOf", () => {
   it("lists forfeiture, import and legacy-chain unmeasured together, in that order", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const fixtures = createRecordFixtures({ classSyntax: classSyntax.value });
+    const paths = everyOk({
+      entries: [LEGACY_FILE, FACTORY_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [legacyFile, factoryFile] = paths.value;
+    const carveOuts = createCarveOutFixtures({
+      classSyntax: classSyntax.value,
+      legacyFile: legacyFile,
+    });
+    const locations = createLocationFixtures({
+      classSyntax: classSyntax.value,
+      factoryFile: factoryFile,
+    });
 
     const unmeasured = unmeasuredOf({
       touched: UNMEASURED_NOT_GIVEN,
       exceptionBaseline: UNMEASURED_NOT_GIVEN,
-      records: [fixtures.legacyChainLocation, fixtures.importedLocation, fixtures.fileCarveOut],
+      records: [locations.legacyChainLocation, locations.importedLocation, carveOuts.fileCarveOut],
     });
 
     expect(unmeasured).toEqual([
@@ -403,12 +461,25 @@ describe("unmeasuredOf", () => {
   it("lists import and legacy-chain unmeasured when forfeiture is assessed elsewhere", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const fixtures = createRecordFixtures({ classSyntax: classSyntax.value });
+    const paths = everyOk({
+      entries: [LEGACY_FILE, FACTORY_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [legacyFile, factoryFile] = paths.value;
+    const carveOuts = createCarveOutFixtures({
+      classSyntax: classSyntax.value,
+      legacyFile: legacyFile,
+    });
+    const locations = createLocationFixtures({
+      classSyntax: classSyntax.value,
+      factoryFile: factoryFile,
+    });
 
     const unmeasured = unmeasuredOf({
       touched: { measured: "elsewhere" },
       exceptionBaseline: UNMEASURED_GIT_FAILED,
-      records: [fixtures.importedLocation, fixtures.legacyChainLocation, fixtures.fileCarveOut],
+      records: [locations.importedLocation, locations.legacyChainLocation, carveOuts.fileCarveOut],
     });
 
     expect(unmeasured).toEqual([
@@ -442,15 +513,29 @@ describe("partialAssessmentsOf", () => {
   it("reports the file carve-outs it did not check for decay when forfeiture is assessed elsewhere", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const fixtures = createRecordFixtures({ classSyntax: classSyntax.value });
+    const paths = everyOk({
+      entries: [LEGACY_FILE, FACTORY_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [legacyFile, factoryFile] = paths.value;
+    const carveOuts = createCarveOutFixtures({
+      classSyntax: classSyntax.value,
+      legacyFile: legacyFile,
+    });
+    const locations = createLocationFixtures({
+      classSyntax: classSyntax.value,
+      factoryFile: factoryFile,
+    });
+    const clauseWideCarveOut = createClauseWideCarveOut({ classSyntax: classSyntax.value });
 
     const assessments = partialAssessmentsOf({
       assessment: { forfeiture: "elsewhere" },
       records: [
-        fixtures.fileCarveOut,
-        fixtures.authorisedLocation,
-        fixtures.reasonOnlyCarveOut,
-        fixtures.clauseWideCarveOut,
+        carveOuts.fileCarveOut,
+        locations.authorisedLocation,
+        carveOuts.reasonOnlyCarveOut,
+        clauseWideCarveOut,
       ],
     });
 
@@ -462,11 +547,24 @@ describe("partialAssessmentsOf", () => {
   it("reports forfeiture elsewhere with no file carve-outs when none exists", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { authorisedLocation } = createRecordFixtures({ classSyntax: classSyntax.value });
+    const paths = everyOk({
+      entries: [LEGACY_FILE, FACTORY_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [legacyFile, factoryFile] = paths.value;
+    const carveOuts = createCarveOutFixtures({
+      classSyntax: classSyntax.value,
+      legacyFile: legacyFile,
+    });
+    const locations = createLocationFixtures({
+      classSyntax: classSyntax.value,
+      factoryFile: factoryFile,
+    });
 
     const assessments = partialAssessmentsOf({
       assessment: { forfeiture: "elsewhere" },
-      records: [authorisedLocation],
+      records: [locations.authorisedLocation],
     });
 
     expect(assessments).toEqual([
@@ -477,11 +575,16 @@ describe("partialAssessmentsOf", () => {
   it("reports no assessment when forfeiture is assessed in this run", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
-    const { fileCarveOut } = createCarveOutFixtures({ classSyntax: classSyntax.value });
+    const legacyFile = createRepoPath(LEGACY_FILE);
+    assert(legacyFile.outcome === "ok");
+    const carveOuts = createCarveOutFixtures({
+      classSyntax: classSyntax.value,
+      legacyFile: legacyFile.value,
+    });
 
     const assessments = partialAssessmentsOf({
       assessment: { forfeiture: "this-run" },
-      records: [fileCarveOut],
+      records: [carveOuts.fileCarveOut],
     });
 
     expect(assessments).toEqual([]);
@@ -516,9 +619,11 @@ describe("createBaselineNeed", () => {
   });
 
   it("needs the records at the base and only the imported entries' sources", () => {
+    const sourceFile = createRepoPath(LEGACY_SOURCE_FILE);
+    assert(sourceFile.outcome === "ok");
     const exceptionEntryParser = entriesReaderFinding({
       imported: "present",
-      sources: [LEGACY_SOURCE_FILE],
+      sources: [sourceFile.value],
     });
 
     const need = createBaselineNeed({
@@ -530,7 +635,7 @@ describe("createBaselineNeed", () => {
       need,
       sourcesAskedOf: vi.mocked(exceptionEntryParser.importSourcesOf).mock.calls,
     }).toEqual({
-      need: { kind: "read-at-base", sources: [LEGACY_SOURCE_FILE] },
+      need: { kind: "read-at-base", sources: [sourceFile.value] },
       sourcesAskedOf: [[{ entries: [IMPORTED_LOCATION_ENTRY, CARVE_OUT_ENTRY] }]],
     });
   });
@@ -549,6 +654,8 @@ describe("readBaselineAtBase", () => {
   it("reads the entries and each source in the tree the upgrade found, keeping the sources present there", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const sourceFile = createRepoPath(LEGACY_SOURCE_FILE);
+    assert(sourceFile.outcome === "ok");
     const foundTree = createAnsweringFoundTree({
       outcome: "ok",
       value: { presence: "present-in-tree", text: "[]" },
@@ -557,7 +664,7 @@ describe("readBaselineAtBase", () => {
 
     const baseline = readBaselineAtBase({
       reach: { repoRoot: repoRoot.value, foundTree, exceptions },
-      sources: [LEGACY_SOURCE_FILE],
+      sources: [sourceFile.value],
     });
 
     expect({
@@ -568,17 +675,19 @@ describe("readBaselineAtBase", () => {
       baseline: {
         measured: "yes",
         entriesAtBase: [CARVE_OUT_ENTRY],
-        sourceTextsAtBase: new Map([[LEGACY_SOURCE_FILE, "[]"]]),
+        sourceTextsAtBase: new Map([[sourceFile.value, "[]"]]),
         basePathOfRenamed: new Map(),
       },
       readAt: [[]],
-      readText: [[{ repoRoot: repoRoot.value, file: LEGACY_SOURCE_FILE }]],
+      readText: [[{ repoRoot: repoRoot.value, file: sourceFile.value }]],
     });
   });
 
   it("leaves out a source the tree does not hold", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const sourceFile = createRepoPath(LEGACY_SOURCE_FILE);
+    assert(sourceFile.outcome === "ok");
 
     const baseline = readBaselineAtBase({
       reach: {
@@ -589,7 +698,7 @@ describe("readBaselineAtBase", () => {
         }),
         exceptions: createAnsweringExceptions({ outcome: "ok", value: [] }),
       },
-      sources: [LEGACY_SOURCE_FILE],
+      sources: [sourceFile.value],
     });
 
     expect(baseline).toEqual({
@@ -628,6 +737,8 @@ describe("readBaselineAtBase", () => {
   it("is unmeasured with the failure's message, naming the found tree, when the entries cannot be read", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const sourceFile = createRepoPath(LEGACY_SOURCE_FILE);
+    assert(sourceFile.outcome === "ok");
 
     const baseline = readBaselineAtBase({
       reach: {
@@ -638,7 +749,7 @@ describe("readBaselineAtBase", () => {
         }),
         exceptions: createAnsweringExceptions({ outcome: "failed", error: GIT_FAILURE }),
       },
-      sources: [LEGACY_SOURCE_FILE],
+      sources: [sourceFile.value],
     });
 
     expect(baseline).toEqual({
@@ -654,6 +765,8 @@ describe("readBaselineAtBase", () => {
   it("is unmeasured with the failure's message, naming the found tree, when a source cannot be read", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const sourceFile = createRepoPath(LEGACY_SOURCE_FILE);
+    assert(sourceFile.outcome === "ok");
 
     const baseline = readBaselineAtBase({
       reach: {
@@ -661,7 +774,7 @@ describe("readBaselineAtBase", () => {
         foundTree: createAnsweringFoundTree({ outcome: "failed", error: SOURCE_FAILURE }),
         exceptions: createAnsweringExceptions({ outcome: "ok", value: [] }),
       },
-      sources: [LEGACY_SOURCE_FILE],
+      sources: [sourceFile.value],
     });
 
     expect(baseline).toEqual({
@@ -677,6 +790,8 @@ describe("readBaselineAtBase", () => {
   it("reports the entries' failure, not a source's, when both cannot be read", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const sourceFile = createRepoPath(LEGACY_SOURCE_FILE);
+    assert(sourceFile.outcome === "ok");
 
     const baseline = readBaselineAtBase({
       reach: {
@@ -684,7 +799,7 @@ describe("readBaselineAtBase", () => {
         foundTree: createAnsweringFoundTree({ outcome: "failed", error: SOURCE_FAILURE }),
         exceptions: createAnsweringExceptions({ outcome: "failed", error: GIT_FAILURE }),
       },
-      sources: [LEGACY_SOURCE_FILE],
+      sources: [sourceFile.value],
     });
 
     expect(baseline).toEqual({
@@ -702,6 +817,8 @@ describe("createExceptionBaseline", () => {
   it("is the baseline read in the tree the upgrade found when one is needed", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
+    const sourceFile = createRepoPath(LEGACY_SOURCE_FILE);
+    assert(sourceFile.outcome === "ok");
 
     const baseline = createExceptionBaseline({
       reach: {
@@ -714,7 +831,7 @@ describe("createExceptionBaseline", () => {
       },
       exceptionEntryParser: entriesReaderFinding({
         imported: "present",
-        sources: [LEGACY_SOURCE_FILE],
+        sources: [sourceFile.value],
       }),
       entries: [IMPORTED_LOCATION_ENTRY],
     });
@@ -722,7 +839,7 @@ describe("createExceptionBaseline", () => {
     expect(baseline).toEqual({
       measured: "yes",
       entriesAtBase: [],
-      sourceTextsAtBase: new Map([[LEGACY_SOURCE_FILE, "[]"]]),
+      sourceTextsAtBase: new Map([[sourceFile.value, "[]"]]),
       basePathOfRenamed: new Map(),
     });
   });
