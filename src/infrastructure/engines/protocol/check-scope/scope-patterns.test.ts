@@ -16,7 +16,16 @@ const ROOT_IGNORES = [
   "vendor/**",
 ];
 
-const NESTED_IGNORES = ROOT_IGNORES.filter((pattern) => pattern !== "vendor/**");
+const NESTED_IGNORES = [
+  "**/*.d.ts",
+  "**/*.d.mts",
+  "**/*.d.cts",
+  "**/node_modules/**",
+  "**/dist/**",
+  "**/build/**",
+  "**/coverage/**",
+  "**/.git/**",
+];
 
 describe("createScopePatterns", () => {
   it("reaches tests by each test suffix, as .ts or .tsx only, past declaration files, generated folders and a root vendor", () => {

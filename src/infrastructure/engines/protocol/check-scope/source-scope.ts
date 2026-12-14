@@ -1,6 +1,15 @@
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
-import { GENERATED_FOLDER_NAMES, GENERATED_ROOT_FOLDER_NAMES } from "./generated-folders.ts";
+
+export const GENERATED_FOLDER_NAMES: readonly string[] = [
+  "node_modules",
+  "dist",
+  "build",
+  "coverage",
+  ".git",
+];
+
+export const GENERATED_ROOT_FOLDER_NAMES: readonly string[] = ["vendor"];
 
 export const mapFoldersToFolderScope = (request: {
   readonly folders: readonly string[];

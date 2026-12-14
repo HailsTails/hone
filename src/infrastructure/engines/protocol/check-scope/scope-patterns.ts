@@ -2,8 +2,12 @@ import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts"
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "./escaped-glob-path.ts";
-import { GENERATED_FOLDER_NAMES, GENERATED_ROOT_FOLDER_NAMES } from "./generated-folders.ts";
-import { mapFoldersToFolderScope, mapFoldersToTestFolderRole } from "./source-scope.ts";
+import {
+  GENERATED_FOLDER_NAMES,
+  GENERATED_ROOT_FOLDER_NAMES,
+  mapFoldersToFolderScope,
+  mapFoldersToTestFolderRole,
+} from "./source-scope.ts";
 
 export type ScopePatterns =
   | { readonly reach: "nothing" }
