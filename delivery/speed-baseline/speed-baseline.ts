@@ -13,6 +13,7 @@ import { createDefaultProcessPort } from "../../src/infrastructure/node/process/
 import { BUN_POLICY, createBunTargetInstallPort } from "./bun-adapter.ts";
 import { createClockPort } from "./clock-adapter.ts";
 import { createCommandLineArgumentsPort } from "./command-line-adapter.ts";
+import { countOxlintLaunches } from "./count-oxlint-launches.ts";
 import { createDirectoryRemovalPort } from "./directory-removal-adapter.ts";
 import {
   createBaselineCheckoutPort,
@@ -24,6 +25,8 @@ import { createLockfilesPort } from "./lockfiles-adapter.ts";
 import {
   createHoneCheckPort,
   createHoneCommandPort,
+  createLaunchCountExecutionPort,
+  createOxlintLaunchPort,
   createSampleExecutionPort,
 } from "./node-adapter.ts";
 import {
@@ -104,9 +107,18 @@ const sideTreePorts = {
 
 const sampleStages: SampleStages = {
   writeSample: (request) => writeSample({ ...request, ports }),
-  runTimedChecks: (request) => runTimedChecks({ ...request, ports }),
   removeSample: (request) => removeTargetCopy({ ...request, ports }),
 };
+
+const oxlintLaunches = createOxlintLaunchPort({
+  createExecution: (request) =>
+    createLaunchCountExecutionPort({
+      ...request,
+      launchReportUrl: new URL("./oxlint-launch-report.ts", import.meta.url).href,
+    }),
+  directories,
+  path,
+});
 
 const cleanUp: CleanUpPhase = (request) => removeSpeedSides({ ...request, ports });
 
@@ -144,10 +156,16 @@ writeSpeedBaselineReport({
             runSpeedSample({
               ...sample,
               stages: sampleStages,
+              check: (checked) => runTimedChecks({ ...checked, ports }),
               repo: request.repo,
               tree: sample.tree,
               baseRevision: request.baseRevision,
             }),
+        }),
+      count: (request) =>
+        countOxlintLaunches({
+          ...request,
+          stages: { ...sampleStages, countLaunches: oxlintLaunches.count },
         }),
       cleanUp,
     },

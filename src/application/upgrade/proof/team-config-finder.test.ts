@@ -1,14 +1,15 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import { teamConfigsOf, type TeamConfigsRequest } from "./team-config-finder.ts";
 
-const PROJECTION = repoPathOf("disciplines.eslint.mjs");
+const PROJECTION = "disciplines.eslint.mjs";
 
-const SLICE = repoPathOf("packages/a/disciplines.eslint.mjs");
+const SLICE = "packages/a/disciplines.eslint.mjs";
 
 const IMPORTING =
   'import disciplines from "./disciplines.eslint.mjs";\nexport default [...disciplines];\n';
@@ -16,12 +17,11 @@ const IMPORTING =
 const UNRELATED = "export default [];\n";
 
 const createTeamConfigsRequest = (
-  overrides: Pick<TeamConfigsRequest, "repoRoot"> & Partial<TeamConfigsRequest>,
+  overrides: Pick<TeamConfigsRequest, "repoRoot" | "projections"> & Partial<TeamConfigsRequest>,
 ): TeamConfigsRequest => ({
   fileText: { read: vi.fn<FileTextPort["read"]>() },
   path: { join: vi.fn<PathPort["join"]>() },
   trackedPaths: [],
-  projections: [PROJECTION],
   ...overrides,
 });
 
@@ -37,14 +37,16 @@ describe("teamConfigsOf", () => {
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: IMPORTING })
       .mockReturnValueOnce({ outcome: "ok", value: UNRELATED });
+    const paths = everyOk({
+      entries: [PROJECTION, "eslint.config.mjs", "src/a.ts", "README.md"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, eslintConfig, source, readme] = paths.value;
     const request = createTeamConfigsRequest({
       repoRoot: repoRoot.value,
-      trackedPaths: [
-        repoPathOf("eslint.config.mjs"),
-        repoPathOf("src/a.ts"),
-        repoPathOf("disciplines.eslint.mjs"),
-        repoPathOf("README.md"),
-      ],
+      projections: [projection],
+      trackedPaths: [eslintConfig, source, projection, readme],
       fileText: { read },
       path: {
         join: vi
@@ -78,15 +80,16 @@ describe("teamConfigsOf", () => {
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: IMPORTING })
       .mockReturnValueOnce({ outcome: "ok", value: IMPORTING });
+    const paths = everyOk({
+      entries: [PROJECTION, SLICE, "eslint.config.mjs", "packages/a/eslint.config.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, slice, rootConfig, sliceConfig] = paths.value;
     const request = createTeamConfigsRequest({
       repoRoot: repoRoot.value,
-      trackedPaths: [
-        repoPathOf("eslint.config.mjs"),
-        repoPathOf("packages/a/eslint.config.mjs"),
-        repoPathOf("disciplines.eslint.mjs"),
-        SLICE,
-      ],
-      projections: [PROJECTION, SLICE],
+      trackedPaths: [rootConfig, sliceConfig, projection, slice],
+      projections: [projection, slice],
       fileText: { read },
       path: {
         join: vi
@@ -121,9 +124,16 @@ describe("teamConfigsOf", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const nested = 'import disciplines from "../disciplines.eslint.mjs";\n';
+    const paths = everyOk({
+      entries: [PROJECTION, "config/eslint.config.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, nestedConfig] = paths.value;
     const request = createTeamConfigsRequest({
       repoRoot: repoRoot.value,
-      trackedPaths: [repoPathOf("config/eslint.config.mjs")],
+      projections: [projection],
+      trackedPaths: [nestedConfig],
       fileText: fileTextHolding({ text: nested }),
       path: {
         join: vi.fn<PathPort["join"]>().mockReturnValueOnce("/repo/config/eslint.config.mjs"),
@@ -146,9 +156,16 @@ describe("teamConfigsOf", () => {
   it("refuses naming the projection when no tracked script imports it and an ESLint config sits beside it", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: [PROJECTION, "eslint.config.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, eslintConfig] = paths.value;
     const request = createTeamConfigsRequest({
       repoRoot: repoRoot.value,
-      trackedPaths: [repoPathOf("eslint.config.mjs")],
+      projections: [projection],
+      trackedPaths: [eslintConfig],
       fileText: fileTextHolding({ text: UNRELATED }),
       path: { join: vi.fn<PathPort["join"]>().mockReturnValueOnce("/repo/eslint.config.mjs") },
     });
@@ -164,10 +181,16 @@ describe("teamConfigsOf", () => {
   it("refuses naming the slice whose package config does not import it", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: [PROJECTION, SLICE, "eslint.config.mjs", "packages/a/eslint.config.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, slice, rootConfig, sliceConfig] = paths.value;
     const request = createTeamConfigsRequest({
       repoRoot: repoRoot.value,
-      trackedPaths: [repoPathOf("eslint.config.mjs"), repoPathOf("packages/a/eslint.config.mjs")],
-      projections: [PROJECTION, SLICE],
+      trackedPaths: [rootConfig, sliceConfig],
+      projections: [projection, slice],
       fileText: {
         read: vi
           .fn<FileTextPort["read"]>()
@@ -196,9 +219,16 @@ describe("teamConfigsOf", () => {
   it("gives every script that imports it, in the order git lists them", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: [PROJECTION, "eslint.config.mjs", "lint.config.js"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, eslintConfig, lintConfig] = paths.value;
     const request = createTeamConfigsRequest({
       repoRoot: repoRoot.value,
-      trackedPaths: [repoPathOf("eslint.config.mjs"), repoPathOf("lint.config.js")],
+      projections: [projection],
+      trackedPaths: [eslintConfig, lintConfig],
       fileText: fileTextHolding({ text: IMPORTING }),
       path: {
         join: vi
@@ -227,9 +257,16 @@ describe("teamConfigsOf", () => {
   it("refuses when a candidate script cannot be read", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: [PROJECTION, "eslint.config.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, eslintConfig] = paths.value;
     const request = createTeamConfigsRequest({
       repoRoot: repoRoot.value,
-      trackedPaths: [repoPathOf("eslint.config.mjs")],
+      projections: [projection],
+      trackedPaths: [eslintConfig],
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "failed",
@@ -250,13 +287,16 @@ describe("teamConfigsOf", () => {
   it("gives a projection no team config when nothing imports it and no ESLint config sits in its folder", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: [PROJECTION, SLICE, "packages/a/eslint.config.mjs", "my-eslint.config.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, slice, sliceConfig, ownConfig] = paths.value;
     const request = createTeamConfigsRequest({
       repoRoot: repoRoot.value,
-      trackedPaths: [
-        repoPathOf("packages/a/eslint.config.mjs"),
-        repoPathOf("my-eslint.config.mjs"),
-      ],
-      projections: [PROJECTION, SLICE],
+      trackedPaths: [sliceConfig, ownConfig],
+      projections: [projection, slice],
       fileText: {
         read: vi
           .fn<FileTextPort["read"]>()
@@ -282,9 +322,16 @@ describe("teamConfigsOf", () => {
   it("reads no script under node_modules", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: [PROJECTION, "node_modules/x/index.js"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, vendored] = paths.value;
     const request = createTeamConfigsRequest({
       repoRoot: repoRoot.value,
-      trackedPaths: [repoPathOf("node_modules/x/index.js")],
+      projections: [projection],
+      trackedPaths: [vendored],
     });
 
     const teamConfigs = teamConfigsOf(request);
@@ -299,10 +346,12 @@ describe("teamConfigsOf", () => {
   it("finds no team config, and reads nothing, when version 1 wrote no projection", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const eslintConfig = createRepoPath("eslint.config.mjs");
+    assert(eslintConfig.outcome === "ok");
     const request = createTeamConfigsRequest({
       repoRoot: repoRoot.value,
       projections: [],
-      trackedPaths: [repoPathOf("eslint.config.mjs")],
+      trackedPaths: [eslintConfig.value],
     });
 
     const teamConfigs = teamConfigsOf(request);
