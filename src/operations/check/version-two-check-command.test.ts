@@ -4,7 +4,7 @@ import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import type { TouchedScope } from "../../application/run/touched-set/touched-scope.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
-import { mapCheckToAddress, type Check } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { CheckForfeiture, OverrideStanding } from "../../domain/report/run-report.ts";
 import type { RequestedBase } from "../../domain/repository/base-request.ts";
@@ -401,7 +401,14 @@ it.each<{
   assert(castExpressions.outcome === "ok");
   const check: Check = { ...CAST_CHECK, clause: castExpressions.value };
   const forfeitures: readonly CheckForfeiture[] = [
-    { check: mapCheckToAddress({ check }), forfeiture: "this-run", ...standing },
+    {
+      check: {
+        name: "cast-expressions",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      },
+      forfeiture: "this-run",
+      ...standing,
+    },
   ];
   const touched = vi
     .fn<VersionTwoStages["touched"]>()
