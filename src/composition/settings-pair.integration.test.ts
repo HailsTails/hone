@@ -5,6 +5,7 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
+import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
@@ -27,9 +28,33 @@ const fileText = createDefaultFileTextPort({});
 
 const INSTALL_ROOT = path.join({ segments: [import.meta.dirname, "..", ".."] });
 
-const BEFORE_ROOT = path.join({ segments: [import.meta.dirname, "settings-pair", "before"] });
+const directory = createDefaultDirectoryPort({});
 
-const AFTER_ROOT = path.join({ segments: [import.meta.dirname, "settings-pair", "after"] });
+const BEFORE_ROOT = path.join({
+  segments: [INSTALL_ROOT, "artefacts", "settings-pair-version-one"],
+});
+
+const VERSION_ONE_SELECTION_TEXT =
+  '{\n  "version": 1,\n  "ruleSets": { "team": "tools/disciplines" },\n  "clauses": {\n    "CD-17#clock-sources": "audit",\n    "CD-2#cast-expressions": "audit",\n    "CD-2#non-null-assertions": "eslint",\n    "CD-5#comments-directives": "audit",\n    "CD-19#import-boundaries": "audit",\n    "CD-27#test-body-logic": "audit",\n    "CD-15#loops": "not-adopted"\n  },\n  "clauseSettings": {\n    "CD-5#comments-directives": { "trackerPatterns": ["^\\\\(spec-\\\\d+\\\\)$"] },\n    "CD-19#import-boundaries": { "confinedPackages": ["uuid"] },\n    "CD-27#test-body-logic": { "edition": "2" }\n  },\n  "assessment": { "forfeiture": "elsewhere" },\n  "fileExceptionWhyChains": "optional",\n  "exclude": ["vendor"]\n}\n';
+
+const AFTER_ROOT = path.join({
+  segments: [INSTALL_ROOT, "artefacts", "settings-pair-version-two"],
+});
+
+const VERSION_TWO_SETTINGS_TEXT =
+  '{\n  "version": 2,\n  "exclude": ["vendor"],\n  "ruleSets": { "team": "tools/hone-rules" },\n  "checks": {\n    "date-used-directly#clock-sources": "walker",\n    "claimed-type#unlisted-cast-site": "walker",\n    "claimed-type#non-null-assertions": "eslint",\n    "untracked-escape#directive-pointers": "walker",\n    "outside-import-past-a-boundary#import-or-require": "walker",\n    "branch-in-a-test#test-body": "walker",\n    "computed-value-in-a-test#test-body": "walker",\n    "rebinding#test-body": "walker",\n    "text-past-its-reader#test-body": "walker",\n    "throw-or-catch-in-a-test#try-block": "walker",\n    "double-with-a-body#logic-in-a-passed-function": "walker",\n    "loop-keyword#loop-statement": "not-adopted"\n  },\n  "checkSettings": {\n    "untracked-escape#directive-pointers": { "trackerPatterns": ["^\\\\(spec-\\\\d+\\\\)$"] },\n    "outside-import-past-a-boundary#import-or-require": { "confinedOutsideDependencies": ["uuid"] },\n    "branch-in-a-test#test-body": { "edition": "2" },\n    "computed-value-in-a-test#test-body": { "edition": "2" },\n    "rebinding#test-body": { "edition": "2" },\n    "text-past-its-reader#test-body": { "edition": "2" },\n    "throw-or-catch-in-a-test#try-block": { "edition": "2" },\n    "double-with-a-body#logic-in-a-passed-function": { "edition": "2" }\n  },\n  "forfeiture": "elsewhere"\n}\n';
+
+const writeSettingsFile = (request: {
+  readonly root: AbsolutePath;
+  readonly name: string;
+  readonly text: string;
+}) => {
+  directory.create({ path: request.root });
+  return fileText.write({
+    path: path.join({ segments: [request.root, request.name] }),
+    text: request.text,
+  });
+};
 
 const WALKER_ROOT = path.join({
   segments: [import.meta.dirname, "..", "infrastructure", "engines", "walker"],
@@ -493,6 +518,12 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const written = writeSettingsFile({
+      root: beforeRoot.value,
+      name: "disciplines.json",
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
     const reading = createDiskSelectionRepository({
@@ -512,6 +543,12 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const written = writeSettingsFile({
+      root: beforeRoot.value,
+      name: "disciplines.json",
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
     const reading = createDiskSelectionRepository({
@@ -535,6 +572,12 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       assert(installRoot.outcome === "ok", "the install root resolves");
       const afterRoot = path.resolve({ path: AFTER_ROOT });
       assert(afterRoot.outcome === "ok", "the version 2 root resolves");
+      const writtenAfter = writeSettingsFile({
+        root: afterRoot.value,
+        name: "hone.config.json",
+        text: VERSION_TWO_SETTINGS_TEXT,
+      });
+      assert(writtenAfter.outcome === "ok");
       const catalogue = readBoundCatalogue({
         ruleSet: TOOL_RULE_SET,
         inheritedRecordKinds: [],
@@ -590,6 +633,12 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const afterRoot = path.resolve({ path: AFTER_ROOT });
     assert(afterRoot.outcome === "ok", "the version 2 root resolves");
+    const writtenAfter = writeSettingsFile({
+      root: afterRoot.value,
+      name: "hone.config.json",
+      text: VERSION_TWO_SETTINGS_TEXT,
+    });
+    assert(writtenAfter.outcome === "ok");
     const catalogue = readBoundCatalogue({
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
@@ -644,6 +693,12 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const afterRoot = path.resolve({ path: AFTER_ROOT });
     assert(afterRoot.outcome === "ok", "the version 2 root resolves");
+    const writtenAfter = writeSettingsFile({
+      root: afterRoot.value,
+      name: "hone.config.json",
+      text: VERSION_TWO_SETTINGS_TEXT,
+    });
+    assert(writtenAfter.outcome === "ok");
     const catalogue = readBoundCatalogue({
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
@@ -696,6 +751,12 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
   it("version 1 gives its run settings", () => {
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const written = writeSettingsFile({
+      root: beforeRoot.value,
+      name: "disciplines.json",
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
 
@@ -716,6 +777,12 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const afterRoot = path.resolve({ path: AFTER_ROOT });
     assert(afterRoot.outcome === "ok", "the version 2 root resolves");
+    const writtenAfter = writeSettingsFile({
+      root: afterRoot.value,
+      name: "hone.config.json",
+      text: VERSION_TWO_SETTINGS_TEXT,
+    });
+    assert(writtenAfter.outcome === "ok");
     const catalogue = readBoundCatalogue({
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
@@ -767,6 +834,12 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       assert(installRoot.outcome === "ok", "the install root resolves");
       const afterRoot = path.resolve({ path: AFTER_ROOT });
       assert(afterRoot.outcome === "ok", "the version 2 root resolves");
+      const writtenAfter = writeSettingsFile({
+        root: afterRoot.value,
+        name: "hone.config.json",
+        text: VERSION_TWO_SETTINGS_TEXT,
+      });
+      assert(writtenAfter.outcome === "ok");
       const catalogue = readBoundCatalogue({
         ruleSet: TOOL_RULE_SET,
         inheritedRecordKinds: [],
@@ -821,6 +894,12 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const written = writeSettingsFile({
+      root: beforeRoot.value,
+      name: "disciplines.json",
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
     const reading = createDiskSelectionRepository({
