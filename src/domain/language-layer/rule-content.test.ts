@@ -140,6 +140,29 @@ describe("symptom", () => {
 });
 
 describe("createRuleContent", () => {
+  it("answers a check with the engines its catalogue gives it", () => {
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, checks: [HONE_LOOPS] } }],
+    });
+
+    const held = content.check({
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    });
+
+    expect(held).toStrictEqual({
+      outcome: "ok",
+      value: {
+        name: "loops",
+        symptom: HONE_LOOP_KEYWORD,
+        page: "hone/loops.md",
+        forms: [],
+        findingSpecifics: [],
+        engines: [{ name: "walker" }],
+      },
+    });
+  });
+
   it("answers a check by its rule-set-qualified address and names one only another owner holds unheld", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
@@ -663,33 +686,6 @@ describe("examplesOfForm", () => {
 });
 
 describe("createCheckEngines", () => {
-  it("answers a team's check by its rule-set-qualified address, apart from Hone's of the same name", () => {
-    const acmeName = createRuleSetName("acme");
-    assert(acmeName.outcome === "ok");
-    const { acme, acmeLoops } = createAcmeFixtures(acmeName.value);
-    const engines = createCheckEngines({
-      catalogues: [{ checks: [HONE_LOOPS] }, { checks: [acmeLoops] }],
-    });
-
-    const team = engines.checkWithEngines({ ruleSet: acme, check: "loop-keyword#loops" });
-
-    expect(team).toEqual({ outcome: "ok", value: acmeLoops });
-  });
-
-  it("names an address no owner holds unheld", () => {
-    const acmeName = createRuleSetName("acme");
-    assert(acmeName.outcome === "ok");
-    const acme = { name: acmeName.value };
-    const engines = createCheckEngines({ catalogues: [{ checks: [HONE_LOOPS] }] });
-
-    const unheld = engines.checkWithEngines({ ruleSet: acme, check: "loop-keyword#loops" });
-
-    expect(unheld).toEqual({
-      outcome: "failed",
-      error: { kind: "check-unheld", address: { ruleSet: acme, check: "loop-keyword#loops" } },
-    });
-  });
-
   it("answers a team's check on an engine it is bound to, apart from Hone's of the same name", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
@@ -724,7 +720,7 @@ describe("createCheckEngines", () => {
     expect(unheld).toEqual({
       outcome: "failed",
       error: {
-        kind: "check-unheld",
+        kind: "observed-check-unheld",
         observed: { ruleSet: acme, check: "loop-keyword#missing", mechanism: "walker" },
       },
     });
@@ -769,7 +765,7 @@ describe("createCheckEngines", () => {
     expect(unheld).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "check-unheld",
+        kind: "observed-check-unheld",
         observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#missing", mechanism: "walker" },
       },
     });

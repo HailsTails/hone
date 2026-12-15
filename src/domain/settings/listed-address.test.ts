@@ -6,6 +6,7 @@ import {
   type ListedAddress,
   listedAddressOf,
   listedAddressText,
+  mapListedAddressToCheckAddress,
   sameListedAddress,
 } from "./listed-address.ts";
 
@@ -89,5 +90,34 @@ describe("sameListedAddress", () => {
     });
 
     expect(sameness).toBe("same");
+  });
+});
+
+describe("mapListedAddressToCheckAddress", () => {
+  it("names Hone's check by its symptom and its own name", () => {
+    const address: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops" };
+
+    const check = mapListedAddressToCheckAddress({ address });
+
+    expect(check).toStrictEqual({
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    });
+  });
+
+  it("names a team's check under the team's rule set", () => {
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const address: ListedAddress = {
+      ruleSet: { name: team.value },
+      check: "no-tmp-file#tmp-paths",
+    };
+
+    const check = mapListedAddressToCheckAddress({ address });
+
+    expect(check).toStrictEqual({
+      name: "tmp-paths",
+      symptom: { ruleSet: { name: "team" }, name: "no-tmp-file" },
+    });
   });
 });

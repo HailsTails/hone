@@ -1766,7 +1766,6 @@ describe("measureEngines", () => {
             { ...testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
             { ...castCheck, heldSymptom: CLAIMED_TYPE },
           ],
-          checkWithEngines: expect.any(Function),
           checkOnEngine: expect.any(Function),
         },
         runs: [RUN],

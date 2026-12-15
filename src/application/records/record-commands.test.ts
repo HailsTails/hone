@@ -545,7 +545,9 @@ describe("hone record-debt over a run's unanswered findings", () => {
     nestedConfigurations: [],
     unprojectedFolders: [],
   };
-  const createRequest = (input: { readonly clockFinding: CheckFinding }): RecordDebtRequest => ({
+  const createRequest = (input: {
+    readonly clockFinding: CheckFinding;
+  }): Omit<RecordDebtRequest, "engines"> => ({
     report: {
       findings: [input.clockFinding],
       answered: [],
@@ -591,12 +593,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const debtRequest = {
       ports: {
         recordsFolder: input.recordsFolder,
-        engines: createCheckEngines({ catalogues: [input.reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [debtDocument] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [input.reportCatalogue] }),
         ...request,
         records: [heldClockDebt],
         report: { ...request.report, findings: [] },
@@ -632,12 +634,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const debtRequest = {
       ports: {
         recordsFolder: input.recordsFolder,
-        engines: createCheckEngines({ catalogues: [input.reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store: storeOf().store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [input.reportCatalogue] }),
         ...request,
         report: {
           ...request.report,
@@ -666,12 +668,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
       },
-      run: { ...request, runs: [] },
+      run: { engines: createCheckEngines({ catalogues: [reportCatalogue] }), ...request, runs: [] },
     });
 
     expect(recorded).toEqual({
@@ -712,12 +713,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
       },
-      run: request,
+      run: { ...request, engines: createCheckEngines({ catalogues: [reportCatalogue] }) },
     });
 
     expect(recorded).toEqual({
@@ -766,12 +766,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
     recordDebt({
       ports: {
         recordsFolder: recordsFolder.value,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
       },
-      run: request,
+      run: { ...request, engines: createCheckEngines({ catalogues: [reportCatalogue] }) },
     });
     const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
 
@@ -887,12 +886,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [debtDocument] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         records: [{ place, record: debt }],
         report: {
@@ -949,12 +948,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [debtDocument] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         records: [{ place, record: debt }],
         report: {
@@ -1002,12 +1001,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         report: {
           ...request.report,
@@ -1080,12 +1079,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor: createAddingEditor({ added: [debtDocument] }),
         source: sourceOf({ documents: [] }),
         store: storeOf().store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         report: { ...request.report, findings: [], answered },
       },
@@ -1186,14 +1185,14 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({
-          catalogues: [{ checks: [{ ...clockCheck, symptom: unnameable }, castCheck] }],
-        }),
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store: storeOf().store,
       },
       run: {
+        engines: createCheckEngines({
+          catalogues: [{ checks: [{ ...clockCheck, symptom: unnameable }, castCheck] }],
+        }),
         ...request,
         report: {
           ...request.report,
@@ -1234,14 +1233,14 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({
-          catalogues: [{ checks: [{ ...clockCheck, symptom: teamSymptom }, castCheck] }],
-        }),
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store: storeOf().store,
       },
       run: {
+        engines: createCheckEngines({
+          catalogues: [{ checks: [{ ...clockCheck, symptom: teamSymptom }, castCheck] }],
+        }),
         ...request,
         report: {
           ...request.report,
@@ -1296,12 +1295,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         runs: [
           {
@@ -1354,12 +1353,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [debtDocument] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         report: {
           ...request.report,
@@ -1414,12 +1413,15 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [debtDocument] }),
         store,
       },
-      run: { ...request, records: [heldClockDebt] },
+      run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
+        ...request,
+        records: [heldClockDebt],
+      },
     });
 
     expect(recorded).toEqual({
@@ -1457,6 +1459,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const { apply, store } = storeOf();
     const run: RecordDebtRequest = {
       ...request,
+      engines: createCheckEngines({ catalogues: [reportCatalogue] }),
       report: { ...request.report, findings: [] },
       touched: {
         measured: "pinned-ancestor",
@@ -1472,7 +1475,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [] }),
         store,
@@ -1537,12 +1539,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
       const recorded = recordDebt({
         ports: {
           recordsFolder,
-          engines: createCheckEngines({ catalogues: [reportCatalogue] }),
           recordsEditor,
           source: sourceOf({ documents: [] }),
           store,
         },
         run: {
+          engines: createCheckEngines({ catalogues: [reportCatalogue] }),
           ...request,
           report: {
             ...request.report,
@@ -1599,12 +1601,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         report: {
           ...request.report,
@@ -1660,12 +1662,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         report: {
           ...request.report,
@@ -1711,12 +1713,15 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor: createAddingEditor({ added: [] }),
         source,
         store,
       },
-      run: { ...request, report: { ...request.report, findings: [] } },
+      run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
+        ...request,
+        report: { ...request.report, findings: [] },
+      },
     });
 
     expect(recorded).toEqual({
@@ -1755,12 +1760,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [debtDocument] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         report: {
           ...request.report,
@@ -1811,12 +1816,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor,
         source: sourceOf({ documents: [debtDocument] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         report: { ...request.report, findings: [], debtCounts: [wholeClockCount] },
         touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: landing.value },
@@ -1851,12 +1856,15 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [] }),
         store,
       },
-      run: { ...request, touched: UNMEASURED },
+      run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
+        ...request,
+        touched: UNMEASURED,
+      },
     });
 
     expect(recorded).toEqual({
@@ -1881,12 +1889,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor: createAddingEditor({ added: [] }),
         source: sourceOf({ documents: [] }),
         store,
       },
       run: {
+        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         ...request,
         touched: { measured: "no", base: { state: "without-merge-base", revision: "origin/main" } },
       },
@@ -1926,12 +1934,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recorded = recordDebt({
       ports: {
         recordsFolder,
-        engines: createCheckEngines({ catalogues: [reportCatalogue] }),
         recordsEditor: createAddingEditor({ added: [debtDocument] }),
         source: sourceOf({ documents: [] }),
         store,
       },
-      run: request,
+      run: { ...request, engines: createCheckEngines({ catalogues: [reportCatalogue] }) },
     });
 
     expect(recorded).toEqual({

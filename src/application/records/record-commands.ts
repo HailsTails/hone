@@ -55,7 +55,6 @@ export type RecordCommandFailure =
 
 export type RecordDebtPorts = {
   readonly recordsFolder: RepoPath;
-  readonly engines: CheckEngines;
   readonly source: Pick<RecordsSource, "read">;
   readonly store: RecordsStore;
   readonly recordsEditor: Pick<
@@ -79,6 +78,7 @@ export type RecordDebtRequest = {
     | "debtFindingCounts"
   >;
   readonly runs: readonly NamedGovernedRun[];
+  readonly engines: CheckEngines;
   readonly touched: TouchedSet;
   readonly totals: readonly CheckTotal[];
   readonly baselined: readonly CheckMeasurement[];
@@ -326,8 +326,7 @@ const mapRunToOutcomes = (request: {
       return resolved;
     }
   }
-  const { engines } = request.ports;
-  const { report, runs } = request.run;
+  const { report, runs, engines } = request.run;
   const counts = report.debtFindingCounts;
   const natives = createNativeDebtSites({
     counts,
