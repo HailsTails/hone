@@ -432,7 +432,7 @@ const withMentions = (request: {
 
 const IMPORTS_KEPT: ImportsRewrittenOf = ({ text }) => ({ outcome: "ok", value: text });
 
-const teamLayoutPlanFor = async (
+const createTeamLayoutPlan = async (
   request: UpgradeInput & { readonly prepared: Prepared },
 ): Promise<Result<TeamLayoutPlan, UpgradeStop>> => {
   const layouts = request.versionOneTeamLayoutsOf({
@@ -483,7 +483,7 @@ export const runUpgrade = async (
   if (prepared.outcome === "failed") {
     return prepared;
   }
-  const plan = await teamLayoutPlanFor({ ...request, prepared: prepared.value });
+  const plan = await createTeamLayoutPlan({ ...request, prepared: prepared.value });
   if (plan.outcome === "failed") {
     return plan;
   }

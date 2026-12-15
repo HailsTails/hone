@@ -135,7 +135,7 @@ const refusedWith = (request: { readonly refusal: UpgradeRefusal }): InputOutcom
   refusals: [request.refusal],
 });
 
-const withoutRepeats = <Each extends CheckAddress>(request: {
+const listUniqueChecks = <Each extends CheckAddress>(request: {
   readonly checks: readonly Each[];
 }): readonly Each[] =>
   request.checks.filter(
@@ -152,7 +152,7 @@ const mapRecordToParty = (request: {
     ? { outsideParty: request.record.outsideParty }
     : {};
 
-const lineOf = (request: {
+const createPlacedRecordLine = (request: {
   readonly origin: RecordOrigin;
   readonly kind: MappedFolderKind;
   readonly check: CheckAddress;
@@ -181,7 +181,7 @@ const createPlacedRecord = (request: {
   return file.outcome === "ok"
     ? {
         outcome: "ok",
-        value: { file: file.value, record: request.record, line: lineOf(request) },
+        value: { file: file.value, record: request.record, line: createPlacedRecordLine(request) },
       }
     : {
         outcome: "failed",
@@ -220,7 +220,7 @@ const holdingOf = (request: {
     ? "carried"
     : "stated";
 
-const debtRecordOf = (request: {
+const createDebtRecord = (request: {
   readonly record: RecordOf<"file-carve-out">;
   readonly check: CheckAddress;
   readonly entry: CarriedEntry;
@@ -231,7 +231,7 @@ const debtRecordOf = (request: {
     : { answers, file: request.record.file, ...noteOf({ reason: request.record.reason }) };
 };
 
-const checksCarriedBy = (request: { readonly answer: CarveOutAnswer }): readonly CheckAddress[] =>
+const listCarriedChecks = (request: { readonly answer: CarveOutAnswer }): readonly CheckAddress[] =>
   request.answer.credit === "nothing" ? [] : request.answer.checks;
 
 const mapCarveOutToOutcome = (request: {
@@ -239,7 +239,7 @@ const mapCarveOutToOutcome = (request: {
   readonly input: Extract<RecordInput, { readonly kind: "file-carve-out" }>;
 }): InputOutcome => {
   const { record, answer, entry } = request.input;
-  const carried = checksCarriedBy({ answer });
+  const carried = listCarriedChecks({ answer });
   if (carried.length === 0) {
     return {
       placed: [],
@@ -255,13 +255,13 @@ const mapCarveOutToOutcome = (request: {
     };
   }
   return outcomeOfPlacements({
-    placements: withoutRepeats({ checks: carried }).map((check) =>
+    placements: listUniqueChecks({ checks: carried }).map((check) =>
       createPlacedRecord({
         recordsFolder: request.recordsFolder,
         origin: originOf({ recordKind: "file-carve-out", record }),
         kind: "debt",
         check,
-        record: debtRecordOf({ record, check, entry }),
+        record: createDebtRecord({ record, check, entry }),
       }),
     ),
   });
@@ -273,7 +273,7 @@ const listAnsweredChecks = (request: {
 }): readonly AuthorisedClauseCheck[] => {
   const { answer, clauseChecks } = request;
   return answer.reach === "answered-checks"
-    ? withoutRepeats({ checks: answer.checks }).flatMap((answered) =>
+    ? listUniqueChecks({ checks: answer.checks }).flatMap((answered) =>
         clauseChecks.filter(
           (check) => checkAddressOf({ check }) === checkAddressOf({ check: answered }),
         ),

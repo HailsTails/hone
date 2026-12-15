@@ -781,6 +781,44 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     });
   });
 
+  it("carries an authorised location at no check its findings named outside its clause", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, loopKeywordLoops } = createFixtures({ loops, testBody });
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+
+    const entry = {
+      kind: "authorised-location",
+      clause: "CD-27#test-body-logic",
+      file: "src/a.ts",
+      reason: "the tests need it",
+    } as const;
+
+    const mapped = createMappedRecords({
+      recordsFolder: recordsFolder.value,
+      confinedOutsideDependencies: [],
+      clauseChecks,
+      inputs: [
+        {
+          kind: "authorised-location",
+          record: { clause: testBody, file: srcA.value },
+          entry,
+          answer: { reach: "answered-checks", checks: [loopKeywordLoops] },
+        },
+      ],
+    });
+
+    expect(mapped).toStrictEqual({ outcome: "ok", value: { documents: [], lines: [] } });
+  });
+
   it("carries an authorised location once at a check its findings named twice", () => {
     const addresses = everyOk({
       entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
@@ -1543,6 +1581,7 @@ describe("createMappedRecords refusing a symptom name that cannot name a records
       ...loopKeywordLoops,
       symptom: { ...loopKeywordLoops.symptom, name: "Bad Name" },
     };
+
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
