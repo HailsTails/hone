@@ -71,10 +71,11 @@ describe("createJsoncParsePort", () => {
 describe("createDefaultJsoncParsePort", () => {
   it("refuses a trailing comma unless told to allow one, as a lock file written with them needs", () => {
     const source = '{ "packages": { "zod": ["zod@4.4.3"], }, }';
-    expect({
-      refused: createDefaultJsoncParsePort({ trailingCommas: "refused" }).parse({ source }),
-      allowed: createDefaultJsoncParsePort({ trailingCommas: "allowed" }).parse({ source }),
-    }).toEqual({
+
+    const refused = createDefaultJsoncParsePort({ trailingCommas: "refused" }).parse({ source });
+    const allowed = createDefaultJsoncParsePort({ trailingCommas: "allowed" }).parse({ source });
+
+    expect({ refused, allowed }).toEqual({
       refused: {
         outcome: "failed",
         error: { detail: expect.stringContaining("JSONC parse error") },
@@ -86,11 +87,11 @@ describe("createDefaultJsoncParsePort", () => {
 
 describe("createDefaultJsoncTreePort", () => {
   it("keeps the offsets of property names and values in a parsed document", () => {
-    expect(
-      createDefaultJsoncTreePort({ trailingCommas: "refused" }).parse({
-        source: '{"tool": "1.2"}',
-      }),
-    ).toMatchObject({
+    const parsed = createDefaultJsoncTreePort({ trailingCommas: "refused" }).parse({
+      source: '{"tool": "1.2"}',
+    });
+
+    expect(parsed).toMatchObject({
       outcome: "ok",
       value: {
         type: "object",
@@ -109,10 +110,11 @@ describe("createDefaultJsoncTreePort", () => {
 
   it("refuses a recovered tree unless its trailing comma is allowed", () => {
     const source = '{"tool": "1.2",}';
-    expect({
-      refused: createDefaultJsoncTreePort({ trailingCommas: "refused" }).parse({ source }),
-      allowed: createDefaultJsoncTreePort({ trailingCommas: "allowed" }).parse({ source }),
-    }).toMatchObject({
+
+    const refused = createDefaultJsoncTreePort({ trailingCommas: "refused" }).parse({ source });
+    const allowed = createDefaultJsoncTreePort({ trailingCommas: "allowed" }).parse({ source });
+
+    expect({ refused, allowed }).toMatchObject({
       refused: {
         outcome: "failed",
         error: { detail: expect.stringContaining("JSONC parse error") },

@@ -500,7 +500,7 @@ export default [...checks,
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
-    expect([
+    const madeFiles = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: repo }),
       fileText.write({ path: `${repo}/eslint.config.mjs`, text: config }),
@@ -515,7 +515,7 @@ export default [...checks,
         text: eslint.boundary.declarationText,
       }),
       fileText.write({ path: `${repo}/kept.ts`, text: source }),
-    ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN]);
+    ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const runner = createChecksRunner({
@@ -533,7 +533,10 @@ export default [...checks,
       declaredConfigLookup: undefined,
     });
 
-    expect(outcome).toEqual({ outcome: "ok", value: report });
+    expect([madeFiles, outcome]).toEqual([
+      [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
+      { outcome: "ok", value: report },
+    ]);
   });
 
   it("loads a TypeScript eslint.config.ts that imports a ts kind projection as ./hone.eslint.js, which imports its checks file as ./hone.eslint.checks.js, through jiti and configures the projected rule", async () => {
@@ -753,7 +756,7 @@ export default [...checks,
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const declarationText = eslint.boundary.declarationText;
-    expect([
+    const madeFiles = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/sub` }),
       fileText.write({ path: `${repo}/eslint.config.mjs`, text: subfolder.rootConfig }),
@@ -765,19 +768,7 @@ export default [...checks,
       fileText.write({ path: `${repo}/sub/hone.eslint.mjs`, text: subfolder.subProjection }),
       fileText.write({ path: `${repo}/sub/hone.eslint.d.mts`, text: declarationText }),
       fileText.write({ path: `${repo}/sub/kept.ts`, text: ONE_CLASS }),
-    ]).toEqual([
-      DONE,
-      DONE,
-      WRITTEN,
-      WRITTEN,
-      WRITTEN,
-      WRITTEN,
-      WRITTEN,
-      WRITTEN,
-      WRITTEN,
-      WRITTEN,
-      WRITTEN,
-    ]);
+    ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const runner = createChecksRunner({
@@ -795,7 +786,10 @@ export default [...checks,
       declaredConfigLookup: subfolder.lookup,
     });
 
-    expect(outcome).toEqual({ outcome: "ok", value: subfolder.report });
+    expect([madeFiles, outcome]).toEqual([
+      [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
+      { outcome: "ok", value: subfolder.report },
+    ]);
   });
 
   it("projects one checks file at the root that three config roots import, and a slice in each package with only its own records", async () => {

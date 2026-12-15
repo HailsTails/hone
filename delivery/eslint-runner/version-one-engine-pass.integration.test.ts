@@ -302,7 +302,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
         },
       },
     });
-    expect([
+    const madeFiles = [
       scratch.removeTree({ path: repoRoot }),
       scratch.makeDirectory({ path: `${repoRoot}/src` }),
       fileText.write({ path: `${repoRoot}/disciplines.json`, text: SELECTION_FILE }),
@@ -310,22 +310,25 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       fileText.write({ path: `${repoRoot}/eslint.config.mjs`, text: TEAM_CONFIG }),
       fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
       await before.prepareProjections([fixtures.carveOut]),
-    ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED]);
+    ];
     const findings = await before.enginePass.findingsFor({ records: [fixtures.carveOut] });
 
-    expect(findings).toEqual({
-      outcome: "ok",
-      value: {
-        findings: [fixtures.classFinding],
-        runs: [
-          {
-            mechanism: "eslint",
-            coverableKinds: ["config-override", "inline-disable"],
-            nativeExceptions: [],
-          },
-        ],
+    expect([madeFiles, findings]).toEqual([
+      [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED],
+      {
+        outcome: "ok",
+        value: {
+          findings: [fixtures.classFinding],
+          runs: [
+            {
+              mechanism: "eslint",
+              coverableKinds: ["config-override", "inline-disable"],
+              nativeExceptions: [],
+            },
+          ],
+        },
       },
-    });
+    ]);
   });
 
   it("lets the oracle credit the carve-out with the findings it holds", async () => {
@@ -361,7 +364,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
         },
       },
     });
-    expect([
+    const madeFiles = [
       scratch.removeTree({ path: repoRoot }),
       scratch.makeDirectory({ path: `${repoRoot}/src` }),
       fileText.write({ path: `${repoRoot}/disciplines.json`, text: SELECTION_FILE }),
@@ -369,23 +372,26 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       fileText.write({ path: `${repoRoot}/eslint.config.mjs`, text: TEAM_CONFIG }),
       fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
       await before.prepareProjections([fixtures.carveOut]),
-    ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED]);
+    ];
     const oracle = createAnsweringOracle({
       enginePass: before.enginePass,
       catalogues: fixtures.catalogues,
     });
     const answer = await oracle.answer({ records: [fixtures.carveOut] });
 
-    expect(answer).toEqual({
-      outcome: "ok",
-      value: [
-        {
-          kind: "file-carve-out",
-          record: fixtures.carveOut,
-          answer: { credit: "findings", checks: [fixtures.classKeywordCheck] },
-        },
-      ],
-    });
+    expect([madeFiles, answer]).toEqual([
+      [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED],
+      {
+        outcome: "ok",
+        value: [
+          {
+            kind: "file-carve-out",
+            record: fixtures.carveOut,
+            answer: { credit: "findings", checks: [fixtures.classKeywordCheck] },
+          },
+        ],
+      },
+    ]);
   });
 });
 
@@ -423,7 +429,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
         },
       },
     });
-    expect([
+    const madeFiles = [
       scratch.removeTree({ path: repoRoot }),
       scratch.makeDirectory({ path: `${repoRoot}/src` }),
       fileText.write({ path: `${repoRoot}/disciplines.json`, text: SELECTION_FILE }),
@@ -431,16 +437,19 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
       fileText.write({ path: `${repoRoot}/eslint.config.mjs`, text: UNPROJECTING_CONFIG }),
       fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
       await before.prepareProjections([carveOut]),
-    ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED]);
+    ];
     const findings = await before.enginePass.findingsFor({ records: [carveOut] });
 
-    expect(findings).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "projection-not-current",
-        file: "disciplines.eslint.mjs",
-        state: "not-included",
+    expect([madeFiles, findings]).toEqual([
+      [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, PROJECTED],
+      {
+        outcome: "failed",
+        error: {
+          kind: "projection-not-current",
+          file: "disciplines.eslint.mjs",
+          state: "not-included",
+        },
       },
-    });
+    ]);
   });
 });

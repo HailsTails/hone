@@ -192,7 +192,7 @@ describe.each(LINES)(
         edition: firstEdition.value,
       };
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-recorded`);
-      expect([
+      const madeFiles = [
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/route`) }),
         fileText.write({ path: `${repo}/eslint.config.mjs`, text: PROJECTED_CONFIG }),
@@ -200,8 +200,7 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/route/[id].ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/route/i.ts`, text: KEPT_CLASS }),
-      ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-
+      ];
       const projectionFiles = createEslintProjectionFiles();
       assert(projectionFiles.outcome === "ok");
       const embeddedRunner = createEmbeddedRunner({
@@ -219,20 +218,23 @@ describe.each(LINES)(
         records: [createRouteLocation({ classSyntax: classSyntax.value })],
       });
 
-      expect(run).toEqual({
-        outcome: "ok",
-        value: {
-          hits: KEPT_CLASS_HITS,
-          measured: [
-            { clause: CLASS_SYNTAX, file: "route/[id].ts" },
-            { clause: CLASS_SYNTAX, file: "route/i.ts" },
-          ],
-          nativeExceptions: [],
-          projection: "current",
-          slices: [],
-          unprojectedFolders: [],
+      expect([madeFiles, run]).toEqual([
+        [DONE, DONE, DONE, DONE, DONE, DONE, DONE],
+        {
+          outcome: "ok",
+          value: {
+            hits: KEPT_CLASS_HITS,
+            measured: [
+              { clause: CLASS_SYNTAX, file: "route/[id].ts" },
+              { clause: CLASS_SYNTAX, file: "route/i.ts" },
+            ],
+            nativeExceptions: [],
+            projection: "current",
+            slices: [],
+            unprojectedFolders: [],
+          },
         },
-      });
+      ]);
     });
 
     it("reports the same off-switch as a config-override once no record holds the file", async () => {
@@ -246,7 +248,7 @@ describe.each(LINES)(
         edition: firstEdition.value,
       };
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-unrecorded`);
-      expect([
+      const madeFiles = [
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/route`) }),
         fileText.write({ path: `${repo}/eslint.config.mjs`, text: PROJECTED_CONFIG }),
@@ -254,8 +256,7 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/route/[id].ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/route/i.ts`, text: KEPT_CLASS }),
-      ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-
+      ];
       const projectionFiles = createEslintProjectionFiles();
       assert(projectionFiles.outcome === "ok");
       const embeddedRunner = createEmbeddedRunner({
@@ -273,22 +274,25 @@ describe.each(LINES)(
         records: [],
       });
 
-      expect(run).toEqual({
-        outcome: "ok",
-        value: {
-          hits: KEPT_CLASS_HITS,
-          measured: [
-            { clause: CLASS_SYNTAX, file: "route/[id].ts" },
-            { clause: CLASS_SYNTAX, file: "route/i.ts" },
-          ],
-          nativeExceptions: [
-            { kind: "config-override", clause: CLASS_SYNTAX, file: "route/[id].ts" },
-          ],
-          projection: "out-of-date",
-          slices: [],
-          unprojectedFolders: [],
+      expect([madeFiles, run]).toEqual([
+        [DONE, DONE, DONE, DONE, DONE, DONE, DONE],
+        {
+          outcome: "ok",
+          value: {
+            hits: KEPT_CLASS_HITS,
+            measured: [
+              { clause: CLASS_SYNTAX, file: "route/[id].ts" },
+              { clause: CLASS_SYNTAX, file: "route/i.ts" },
+            ],
+            nativeExceptions: [
+              { kind: "config-override", clause: CLASS_SYNTAX, file: "route/[id].ts" },
+            ],
+            projection: "out-of-date",
+            slices: [],
+            unprojectedFolders: [],
+          },
         },
-      });
+      ]);
     });
   },
 );

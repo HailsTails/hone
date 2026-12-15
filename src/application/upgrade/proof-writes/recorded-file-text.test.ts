@@ -133,8 +133,9 @@ describe("createRecordedFileText", () => {
     });
 
     const answered = recorded.fileText.write({ path, text: "regenerated" });
+    const recordedWrites = recorded.writes();
 
     expect(answered).toEqual({ outcome: "failed", error: { kind: "unwritable", path, detail } });
-    expect([recorded.writes(), write.mock.calls]).toEqual([[], []]);
+    expect([recordedWrites, write.mock.calls]).toEqual([[], []]);
   });
 });

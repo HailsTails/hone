@@ -550,10 +550,10 @@ describe.each(ESLINT_LINES)(
           skippedTests,
         });
         const scratch = absolutePathSchema.parse(`${versionOne}/${expected.scratch}`);
-        expect([
+        const madeFiles = [
           directoryTree.remove({ path: scratch }),
           directory.create({ path: scratch }),
-        ]).toEqual([DONE, DONE]);
+        ];
         const selectionFile = createRepoPath("disciplines.json");
         assert(selectionFile.outcome === "ok");
         const selection = createDiskSelectionRepository({
@@ -591,7 +591,7 @@ describe.each(ESLINT_LINES)(
           await eslint.calculateConfigForFile(expected.file),
         );
         assert.isDefined(config);
-        expect(config.rules).toEqual(expected.versionOneRules);
+        expect([madeFiles, config.rules]).toEqual([[DONE, DONE], expected.versionOneRules]);
       },
     );
 
@@ -599,10 +599,6 @@ describe.each(ESLINT_LINES)(
       "version 2 enables the same rules and options on $file",
       async (expected) => {
         const scratch = absolutePathSchema.parse(`${versionTwo}/${expected.scratch}`);
-        expect([
-          directoryTree.remove({ path: scratch }),
-          directory.create({ path: scratch }),
-        ]).toEqual([DONE, DONE]);
         const stages = createVersionTwoStages({
           ports: VERSION_TWO_PORTS,
           locations: VERSION_TWO_LOCATIONS,
@@ -641,17 +637,19 @@ describe.each(ESLINT_LINES)(
           checks: checks.value,
           answered: VERSION_TWO_ANSWERED,
         });
-        expect([
+        const made = [
+          directoryTree.remove({ path: scratch }),
+          directory.create({ path: scratch }),
           fileText.write({ path: `${scratch}/hone.eslint.checks.mjs`, text: checksText }),
           fileText.write({ path: `${scratch}/hone.eslint.mjs`, text }),
-        ]).toEqual([DONE, DONE]);
+        ];
         const { ESLint } = await modules.eslint();
         const eslint = new ESLint({ cwd: scratch, overrideConfigFile: "hone.eslint.mjs" });
         const config = resolvedConfigSchema.parse(
           await eslint.calculateConfigForFile(expected.file),
         );
         assert.isDefined(config);
-        expect(config.rules).toEqual(expected.versionTwoRules);
+        expect([made, config.rules]).toEqual([[DONE, DONE, DONE, DONE], expected.versionTwoRules]);
       },
     );
   },

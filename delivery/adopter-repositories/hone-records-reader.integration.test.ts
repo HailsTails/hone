@@ -170,7 +170,7 @@ describe("Hone's records over a real hone-records folder with a real git base", 
   it("holds the carried record the base revision holds and refuses the one reworded since", () => {
     const repo = BASE_JUDGED;
     const recordsFile = `${repo}/${AUTHORISED_IMPORTS}`;
-    expect([
+    const madeFiles = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/hone-records/authorised-locations` }),
       commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
@@ -178,7 +178,9 @@ describe("Hone's records over a real hone-records folder with a real git base", 
       commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
       commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo }),
       fileText.write({ path: recordsFile, text: WORKING_AUTHORISED_IMPORTS_TEXT }),
-    ]).toEqual([DONE, DONE, SUCCEEDED, WRITTEN, SUCCEEDED, SUCCEEDED, WRITTEN]);
+    ];
+
+    expect(madeFiles).toEqual([DONE, DONE, SUCCEEDED, WRITTEN, SUCCEEDED, SUCCEEDED, WRITTEN]);
     const holding = readBoundCatalogue({
       ruleSet: "hone",
       inheritedRecordKinds: [],
