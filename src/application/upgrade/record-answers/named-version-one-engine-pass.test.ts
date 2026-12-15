@@ -16,6 +16,7 @@ import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
+import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../domain/settings/test-files.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
@@ -236,6 +237,7 @@ const EMPTY_TREE_RUN = {
   testFiles: DEFAULT_TEST_FILES,
   layers: [],
   generated: [],
+  fixtures: DEFAULT_CONVENTIONS.fixtures,
   readChangedFiles: expect.any(Function),
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot" | "checks">;
 

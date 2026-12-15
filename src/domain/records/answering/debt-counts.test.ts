@@ -68,6 +68,7 @@ describe("createDebtCounts", () => {
         nestedRepositories: [],
         generated: [],
         excluded: [],
+        fixtures: [],
       },
     });
     const counts = createFindingCounts({
@@ -124,6 +125,7 @@ describe("createDebtCounts", () => {
         nestedRepositories: [],
         generated: [],
         excluded: [],
+        fixtures: [],
       },
     });
 
@@ -166,6 +168,7 @@ describe("createDebtCounts", () => {
         nestedRepositories: [],
         generated: [],
         excluded: [],
+        fixtures: [],
       },
     });
 
@@ -221,6 +224,7 @@ describe("createDebtCounts", () => {
         nestedRepositories: [],
         generated: [],
         excluded: [],
+        fixtures: [],
       },
     });
 

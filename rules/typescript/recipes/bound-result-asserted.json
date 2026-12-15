@@ -18,6 +18,24 @@
           "form": "a-call-passed-to-expect"
         }
       ]
+    },
+    {
+      "anchor": "a-promise-passed-to-expect",
+      "answers": [
+        {
+          "check": "call-inside-an-assertion#test-body",
+          "form": "a-call-passed-to-expect"
+        }
+      ]
+    },
+    {
+      "anchor": "a-mocked-double-passed-to-expect",
+      "answers": [
+        {
+          "check": "call-inside-an-assertion#test-body",
+          "form": "a-call-passed-to-expect"
+        }
+      ]
     }
   ]
 }

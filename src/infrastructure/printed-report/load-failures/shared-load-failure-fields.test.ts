@@ -59,14 +59,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       ],
     },
     {
-      name: "landing-revision-required",
-      failure: { kind: "landing-revision-required" },
-      fields: [
-        "landing-revision-required",
-        "no-new-findings holds debt to its count at the landing commit; give --target the branch this change lands on, such as origin/main, in place of any --base-revision",
-      ],
-    },
-    {
       name: "arguments-invalid",
       failure: { kind: "arguments-invalid", detail: "--repo needs a value" },
       fields: ["arguments-invalid", "--repo needs a value"],

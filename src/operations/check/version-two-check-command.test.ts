@@ -23,6 +23,7 @@ const EMPTY_TREE: CheckedTreeReading = {
   tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
   nestedRepositories: [],
   unmatchedExcludes: [],
+  fixtureFiles: [],
 };
 
 const SETTINGS_ABSENT: RunLoadFailure = {
@@ -212,7 +213,7 @@ it.each<{
 
     expect(run).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      error: { context: "settings", failure: { kind: "landing-revision-required" } },
     });
     expect(touched).not.toHaveBeenCalled();
   },

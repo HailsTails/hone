@@ -66,6 +66,7 @@ const EXPECTED_VERSION_TWO = {
         folders: [],
         integrationSuffixes: ["integration"],
       },
+      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
     },
     declared: [],
   },

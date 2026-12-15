@@ -657,7 +657,7 @@ describe("refreshableProjectionOf", () => {
 });
 
 describe("createRunMeasurements", () => {
-  it("carries the folders with their own hone.config.json beside the tracked, excluded and generated paths", () => {
+  it("carries the folders with their own hone.config.json and the fixture folders beside the tracked, excluded and generated paths", () => {
     const paths = everyOk({
       entries: ["src/a.ts", "dist", "packages/web"] as const,
       resolve: createRepoPath,
@@ -668,17 +668,26 @@ describe("createRunMeasurements", () => {
     const excluded = [distFolder];
     const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
     const nestedRepositories = [webFolder];
+    const fixtures = ["__fixtures__"];
 
     const measurements = createRunMeasurements({
       runs: [],
       selected: [],
       tracked,
       excluded,
+      fixtures,
       generated,
       nestedRepositories,
     });
 
-    expect(measurements).toEqual({ runs: [], tracked, excluded, generated, nestedRepositories });
+    expect(measurements).toEqual({
+      runs: [],
+      tracked,
+      excluded,
+      fixtures,
+      generated,
+      nestedRepositories,
+    });
   });
 
   it("names the run's selected checks that read generated", () => {
@@ -693,6 +702,7 @@ describe("createRunMeasurements", () => {
       ],
       tracked: [],
       excluded: [],
+      fixtures: [],
       generated: [],
       nestedRepositories: [],
     });

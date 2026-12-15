@@ -25,6 +25,7 @@ import type {
   RunReport,
   StaleEntry,
 } from "../../domain/report/run-report.ts";
+import { mapFixtureFilesToFolders } from "../../domain/repository/fixture-files.ts";
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -49,6 +50,8 @@ type ReportInputs = {
   readonly catalogue: SymptomCatalogue;
   readonly content: CheckEngines<HeldCheck>;
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly string[];
+  readonly fixtureFiles: readonly RepoPath[];
   readonly generated: readonly GeneratedFiles[];
   readonly notes: readonly SettingsNote[];
   readonly records: RecordsReading;
@@ -144,6 +147,7 @@ const createRunReport = (
   return {
     ...request.status,
     excluded: request.excluded,
+    fixtures: mapFixtureFilesToFolders({ files: request.fixtureFiles, fixtures: request.fixtures }),
     "nested-repositories": request.nestedRepositories,
     findings: answering.findings,
     answered: answering.answered,
@@ -211,6 +215,22 @@ export type RunReportRequest = ReportInputs & {
   readonly runs: readonly NamedEngineRun[];
   readonly landing: readonly LandingEscape[];
 };
+
+export type ReportSettings = Pick<
+  RunReportRequest,
+  "selection" | "excluded" | "fixtures" | "generated" | "notes" | "available"
+>;
+
+export const mapSettingsToReportSettings = (request: {
+  readonly settings: NamedSettingsReading;
+}): ReportSettings => ({
+  selection: request.settings.selection,
+  excluded: request.settings.selection.excluded,
+  fixtures: request.settings.conventions.fixtures,
+  generated: request.settings.conventions.generated,
+  notes: request.settings.notes,
+  available: request.settings.available,
+});
 
 type ComparedCheck = SelectedEngineCheck & Pick<CheckBinding, "ruleSet">;
 

@@ -236,6 +236,7 @@ const createOutOfDateProjectionInput = (request: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
         unmatchedExcludes: [],
+        fixtureFiles: [],
       },
     }),
     engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -425,6 +426,7 @@ const createRenameAnsweringInput = (request: {
           tree: { tracked: [movedBasket], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
+          fixtureFiles: [],
         },
       }),
       records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
@@ -991,6 +993,7 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
             tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [dist],
+            fixtureFiles: [],
           },
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -1043,7 +1046,7 @@ describe("runVersionTwoPruneDebt, no-new-findings without a landing commit", () 
 
     expect(pruned).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      error: { context: "settings", failure: { kind: "landing-revision-required" } },
     });
     expect(input.stages.engines).not.toHaveBeenCalled();
   });
@@ -1080,7 +1083,7 @@ describe("runVersionTwoRecordDebt, no-new-findings in the config file", () => {
 
     expect(recorded).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      error: { context: "settings", failure: { kind: "landing-revision-required" } },
     });
     expect(input.stages.engines).not.toHaveBeenCalled();
   });

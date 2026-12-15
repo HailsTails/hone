@@ -46,7 +46,7 @@ import { readingFollowingRenames } from "../records/read-hone-records.ts";
 import { mapHeldChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import type { PlannedAssessment } from "./planned-assessment.ts";
-import { createNamedRunReport } from "./run-report-of.ts";
+import { createNamedRunReport, mapSettingsToReportSettings } from "./run-report-of.ts";
 import { mapSettingsToCatalogue, type NamedSettingsReading } from "./settings/read-settings.ts";
 import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-scope.ts";
 
@@ -244,6 +244,7 @@ type MeasuredEngines = Inputs & {
   readonly tree: CheckedTree;
   readonly unmatchedExcludes: readonly RepoPath[];
   readonly nestedRepositories: readonly RepoPath[];
+  readonly fixtureFiles: readonly RepoPath[];
   readonly runs: readonly NamedEngineRun[];
 };
 
@@ -271,6 +272,7 @@ export const measureEngines = async (request: {
           tree: tree.value.tree,
           unmatchedExcludes: tree.value.unmatchedExcludes,
           nestedRepositories: tree.value.nestedRepositories,
+          fixtureFiles: tree.value.fixtureFiles,
           catalogue,
           content,
           request: baseRequest,
@@ -360,6 +362,7 @@ export const runVersionTwo = async (request: {
     tree,
     unmatchedExcludes,
     nestedRepositories,
+    fixtureFiles,
     runs,
   } = measured.value;
   const { scope, answer } = selectForfeiture(request.plan);
@@ -367,12 +370,10 @@ export const runVersionTwo = async (request: {
   const { moved, followed, touched, changed, renamed } = after;
   const landing = await readLandingEscapes({ plan: request.plan, measured: measured.value, after });
   const report = createNamedRunReport({
+    ...mapSettingsToReportSettings({ settings }),
     catalogue,
     content,
-    selection: settings.selection,
-    excluded: settings.selection.excluded,
-    generated: settings.conventions.generated,
-    notes: settings.notes,
+    fixtureFiles,
     records: followed,
     touched,
     changed,
@@ -381,7 +382,6 @@ export const runVersionTwo = async (request: {
     tracked: tree.tracked,
     unmatchedExcludes,
     nestedRepositories,
-    available: settings.available,
     answer,
     landing,
   });

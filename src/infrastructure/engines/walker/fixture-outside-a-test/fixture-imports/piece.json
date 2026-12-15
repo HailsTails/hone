@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "scope": "production",
+  "conventions": ["fixtures"],
+  "settings": {
+    "module": "fixture-imports.ts"
+  }
+}

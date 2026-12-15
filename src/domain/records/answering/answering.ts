@@ -85,6 +85,7 @@ export type StaleReason =
   | "credited-nothing"
   | "file-gone"
   | "file-excluded"
+  | "file-fixture"
   | "file-generated"
   | "file-in-nested-repository";
 
@@ -360,6 +361,9 @@ const createStaleJudgement = (request: {
   }
   if (measurements.includes("excluded")) {
     return { judgement: "stale", reason: "file-excluded" };
+  }
+  if (measurements.includes("fixture")) {
+    return { judgement: "stale", reason: "file-fixture" };
   }
   if (measurements.includes("generated")) {
     return { judgement: "stale", reason: "file-generated" };

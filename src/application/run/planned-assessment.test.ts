@@ -84,7 +84,7 @@ describe("createPlannedAssessment", () => {
 
       expect(planned).toEqual({
         outcome: "failed",
-        error: { context: "shared", failure: { kind: "landing-revision-required" } },
+        error: { context: "settings", failure: { kind: "landing-revision-required" } },
       });
     },
   );
@@ -98,7 +98,7 @@ describe("createPlannedAssessment", () => {
 
     expect(planned).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      error: { context: "settings", failure: { kind: "landing-revision-required" } },
     });
   });
 
@@ -157,7 +157,7 @@ describe("createPlannedAssessment", () => {
 
     expect(planned).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      error: { context: "settings", failure: { kind: "landing-revision-required" } },
     });
   });
 

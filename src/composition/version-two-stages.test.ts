@@ -804,6 +804,35 @@ describe("createVersionTwoStages", () => {
     });
   });
 
+  it("holds a file in a declared fixture folder unchecked, out of the files the engines are given", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const orderFixture = repoPathOf("src/testdata/order.ts");
+    const listing = createGitListing({
+      tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
+        outcome: "ok",
+        value: [orderFixture],
+      }),
+    });
+    const settings: NamedSettingsReading = {
+      ...SETTINGS,
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
+    };
+
+    const tree = createStages({ git: listing, repoRoot, installRoot }).tree({ settings });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [], unchecked: [orderFixture], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        nestedRepositories: [],
+        fixtureFiles: [],
+      },
+    });
+  });
+
   it("reads the landing of a debt pair through git at the commit the base measures changes from", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");

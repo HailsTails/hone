@@ -1,0 +1,1 @@
+# Fixture outside a test

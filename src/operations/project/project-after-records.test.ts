@@ -92,6 +92,7 @@ const createProjectingStages = (request: { readonly removed: RepoPath }): Versio
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
   projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({

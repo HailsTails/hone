@@ -197,6 +197,7 @@ const createHoldingStages = (request: {
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
   engines: vi
@@ -515,7 +516,7 @@ describe("createRecordCommands", () => {
         outcome: "failed",
         error: {
           kind: "run-failed",
-          failure: { context: "shared", failure: { kind: "landing-revision-required" } },
+          failure: { context: "settings", failure: { kind: "landing-revision-required" } },
         },
       },
       engines: [],
@@ -577,7 +578,7 @@ describe("createRecordCommands", () => {
         outcome: "failed",
         error: {
           kind: "run-failed",
-          failure: { context: "shared", failure: { kind: "landing-revision-required" } },
+          failure: { context: "settings", failure: { kind: "landing-revision-required" } },
         },
       },
       engines: [],
@@ -718,6 +719,7 @@ describe("createRecordCommands", () => {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
         unmatchedExcludes: [excluded],
+        fixtureFiles: [],
       },
     });
     const settingsText: SettingsText = {
@@ -845,6 +847,7 @@ describe("createRecordCommands", () => {
           tree: { tracked: [loopFile], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
+          fixtureFiles: [],
         },
       }),
     };

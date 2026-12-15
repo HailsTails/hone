@@ -3,17 +3,27 @@ import { describe, expect, it } from "vitest";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
 
-describe("runLoadFailureSchema, a failure no context owns yet", () => {
-  it("reads a load failure back with its kind", () => {
-    const failure = { context: "shared", failure: { kind: "config-absent", repo: "/repo" } };
+describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commit", () => {
+  it("reads it back from the settings context", () => {
+    const failure = { context: "settings", failure: { kind: "landing-revision-required" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("reads back a refused no-new-findings run that lacks a landing commit", () => {
+  it("refuses it from the shared context", () => {
     const failure = { context: "shared", failure: { kind: "landing-revision-required" } };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("runLoadFailureSchema, a failure no context owns yet", () => {
+  it("reads a load failure back with its kind", () => {
+    const failure = { context: "shared", failure: { kind: "config-absent", repo: "/repo" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
