@@ -30,6 +30,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
+        mechanism: "walker",
         modules,
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -55,7 +56,7 @@ describe("createImportSpecifierSitesLoader", () => {
     expect(readSites).toHaveBeenCalledExactlyOnceWith({ file: scratch.value, text: SCRATCH_TEXT });
   });
 
-  it("gives sites that do not have the site shape as invalid walker output when they are read", async () => {
+  it("gives sites that do not have the site shape as invalid output of the located runner when they are read", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const scratch = createRepoPath("acme/scratch.ts");
@@ -72,6 +73,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
+        mechanism: "oxlint",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -87,7 +89,7 @@ describe("createImportSpecifierSitesLoader", () => {
       outcome: "failed",
       error: {
         kind: "runner-failed",
-        mechanism: "walker",
+        mechanism: "oxlint",
         failure: {
           kind: "runner-invalid-output",
           detail:
@@ -110,6 +112,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
+        mechanism: "walker",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -135,6 +138,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
+        mechanism: "walker",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -161,6 +165,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
+        mechanism: "walker",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -195,6 +200,7 @@ describe("createImportSpecifierSitesLoader", () => {
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
+        mechanism: "walker",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,
@@ -214,13 +220,17 @@ describe("createImportSpecifierSitesLoader", () => {
     });
   });
 
-  it("gives a rejected load as the walker's load failure", async () => {
+  it("gives a reader load that rejects as the walker's load failure", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
-    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockRejectedValue(new Error("gone"));
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "ok",
+      value: { loadImportSpecifierSites: vi.fn().mockRejectedValue(new Error("gone")) },
+    });
     const loadSites = createImportSpecifierSitesLoader({
       runnerModuleOf,
       location: {
+        mechanism: "walker",
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         path: POSIX_PATH,
         installRoot: installRoot.value,

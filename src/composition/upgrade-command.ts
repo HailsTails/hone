@@ -147,6 +147,7 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
     loadNamedConfigurationRun: createNamedConfigurationRunLoader({
       runnerModuleOf: runnerModuleAt,
       location: {
+        mechanism: "eslint",
         installRoot: located.installRoot,
         moduleExtension: moduleExtensionOf({ moduleUrl: command.moduleUrl }),
         modules: ports.modules,
@@ -185,6 +186,21 @@ export const createVersionOneReads = (
     }),
 });
 
+const createUpgradeImportsRewriter = (request: Placed) =>
+  createImportsRewriterOf({
+    loadSites: createImportSpecifierSitesLoader({
+      runnerModuleOf: runnerModuleAt,
+      location: {
+        mechanism: "walker",
+        modules: request.ports.modules,
+        path: request.ports.path,
+        installRoot: request.located.installRoot,
+        moduleExtension: moduleExtensionOf({ moduleUrl: request.command.moduleUrl }),
+      },
+    }),
+    path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+  });
+
 export const createUpgradeInput = (
   request: Placed &
     UpgradeFiles & {
@@ -193,7 +209,6 @@ export const createUpgradeInput = (
 ): UpgradeInput => {
   const { ports, command, located, settingsFile } = request;
   const { fileText, path } = ports;
-  const moduleExtension = moduleExtensionOf({ moduleUrl: command.moduleUrl });
   return {
     command: { ...ports, moduleUrl: command.moduleUrl },
     ports,
@@ -225,18 +240,7 @@ export const createUpgradeInput = (
         path,
       }),
     createItemFileTexts,
-    importsRewriterOf: createImportsRewriterOf({
-      loadSites: createImportSpecifierSitesLoader({
-        runnerModuleOf: runnerModuleAt,
-        location: {
-          modules: ports.modules,
-          path,
-          installRoot: located.installRoot,
-          moduleExtension,
-        },
-      }),
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-    }),
+    importsRewriterOf: createUpgradeImportsRewriter(request),
     ...createVersionOneReads(ports),
     proofRunsOf,
     proofOf: upgradeProof,

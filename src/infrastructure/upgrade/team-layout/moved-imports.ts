@@ -158,7 +158,7 @@ const rewrittenText = (request: {
     request.text,
   );
 
-export const createImportsRewrittenOf =
+export const createMovedImportsRewrite =
   (options: {
     readonly path: PathPort;
     readonly readSites: ReadImportSpecifierSites;

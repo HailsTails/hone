@@ -9,17 +9,15 @@ import type {
   LoadImportSpecifierSites,
   ReadImportSpecifierSites,
 } from "../../../../application/ports/syntax/import-specifier-sites.ts";
-import type { LoadFailure } from "../../../../domain/report/load-failure.ts";
-import type { Result } from "../../../../domain/result.ts";
+import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
+import { runnerInvalidOutput } from "../../../../domain/runner/runner-failure.ts";
 import {
-  rejectedCall,
-  type RunnerFailure,
-  runnerInvalidOutput,
-} from "../../../../domain/runner/runner-failure.ts";
+  createRunnerFailed,
+  loadRunnerModule,
+  runRunnerCall,
+} from "../runner-module/runner-outcome.ts";
 import { runnerResultSchema } from "../runner-module/runner-result-schema.ts";
 import type { DeepReadonly, Equal } from "../runner-module/type-equality.ts";
-
-const MECHANISM = "walker";
 
 const lineSchema = z.number().int().positive();
 
@@ -53,46 +51,33 @@ const sitesModuleSchema = z.object({
   loadImportSpecifierSites: z.function({ input: [], output: z.unknown() }),
 });
 
-const runnerInvalid = (detail: string): Result<never, LoadFailure> => ({
-  outcome: "failed",
-  error: { kind: "runner-invalid", mechanism: MECHANISM, detail },
-});
-
-const runnerFailed = (failure: RunnerFailure): Result<never, LoadFailure> => ({
-  outcome: "failed",
-  error: { kind: "runner-failed", mechanism: MECHANISM, failure },
-});
-
 const createCheckedSitesReader =
-  (read: (request: unknown) => unknown): ReadImportSpecifierSites =>
-  (request) => {
-    const sites = sitesSchema.safeParse(read(request));
-    return sites.success
-      ? { outcome: "ok", value: sites.data }
-      : runnerFailed(runnerInvalidOutput({ detail: z.prettifyError(sites.error) }).error);
+  (request: {
+    readonly mechanism: EngineId;
+    readonly read: (request: unknown) => unknown;
+  }): ReadImportSpecifierSites =>
+  (sitesRequest) => {
+    const sites = sitesSchema.safeParse(request.read(sitesRequest));
+    if (sites.success) return { outcome: "ok", value: sites.data };
+    const failure = runnerInvalidOutput({ detail: z.prettifyError(sites.error) }).error;
+    return createRunnerFailed({ mechanism: request.mechanism, failure });
   };
-
-const loadWalkerSites = async (ports: {
-  readonly runnerModuleOf: RunnerModuleOf;
-  readonly location: Omit<RunnerLocation, "mechanism">;
-}): Promise<Result<ReadImportSpecifierSites, LoadFailure>> => {
-  const loaded = await ports.runnerModuleOf({ ...ports.location, mechanism: MECHANISM });
-  if (loaded.outcome === "failed") return runnerInvalid(loaded.error.detail);
-  const module = sitesModuleSchema.safeParse(loaded.value);
-  if (!module.success) return runnerInvalid(z.prettifyError(module.error));
-  const readSites = readSitesSchema.safeParse(await module.data.loadImportSpecifierSites());
-  if (!readSites.success) {
-    return runnerFailed(runnerInvalidOutput({ detail: z.prettifyError(readSites.error) }).error);
-  }
-  return readSites.data.outcome === "failed"
-    ? runnerFailed(readSites.data.error)
-    : { outcome: "ok", value: createCheckedSitesReader(readSites.data.value) };
-};
 
 export const createImportSpecifierSitesLoader =
   (ports: {
     readonly runnerModuleOf: RunnerModuleOf;
-    readonly location: Omit<RunnerLocation, "mechanism">;
+    readonly location: RunnerLocation;
   }): LoadImportSpecifierSites =>
-  () =>
-    loadWalkerSites(ports).catch((thrown: unknown) => runnerFailed(rejectedCall({ thrown }).error));
+  async () => {
+    const { mechanism } = ports.location;
+    const module = await loadRunnerModule({ ...ports, schema: sitesModuleSchema });
+    if (module.outcome === "failed") return module;
+    const read = await runRunnerCall({
+      mechanism,
+      call: module.value.loadImportSpecifierSites,
+      schema: readSitesSchema,
+    });
+    return read.outcome === "failed"
+      ? read
+      : { outcome: "ok", value: createCheckedSitesReader({ mechanism, read: read.value }) };
+  };
