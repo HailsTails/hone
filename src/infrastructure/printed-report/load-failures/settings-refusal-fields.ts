@@ -1,8 +1,7 @@
-import type {
-  CheckChoiceRefusal,
-  CheckSettingsListing,
-} from "../../../domain/settings/check-choices.ts";
+import type { CheckSettingsListing } from "../../../domain/settings/check-choices.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
+import type { SettingsRefusal } from "../../../domain/settings/settings-refusal.ts";
+import { BASE_REVISION_OPTION, TARGET_OPTION } from "../../command-line/arguments/command-line.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
 const ONE_RULE_TODAY = "these checks are one rule today, so they";
@@ -14,7 +13,7 @@ const settingsListingRepair = (request: { readonly listing: CheckSettingsListing
     ? "list it under checks or remove its settings"
     : "run it or remove its settings";
 
-const CHECK_CHOICE_REFUSAL_FIELDS: FailureFieldsTable<CheckChoiceRefusal, object> = {
+const SETTINGS_REFUSAL_FIELDS: FailureFieldsTable<SettingsRefusal, object> = {
   "unknown-check": ({ failure }) => [failure.kind, failure.address],
   "review-only-listed": ({ failure }) => [
     failure.kind,
@@ -67,9 +66,12 @@ const CHECK_CHOICE_REFUSAL_FIELDS: FailureFieldsTable<CheckChoiceRefusal, object
     `${failure.key}:`,
     `the check reads ${failure.key}, which ${SETTINGS_FILE_NAME} does not declare; declare ${failure.key}, or list the check as not-adopted`,
   ],
+  "landing-revision-required": ({ failure }) => [
+    failure.kind,
+    `no-new-findings holds debt to its count at the landing commit; give ${TARGET_OPTION.name} the branch this change lands on, such as origin/main, in place of any ${BASE_REVISION_OPTION.name}`,
+  ],
 };
 
-export const mapCheckChoiceRefusalToFields = (request: {
-  readonly failure: CheckChoiceRefusal;
-}): readonly string[] =>
-  mapFailureToFields({ table: CHECK_CHOICE_REFUSAL_FIELDS, wording: request });
+export const mapSettingsRefusalToFields = (request: {
+  readonly failure: SettingsRefusal;
+}): readonly string[] => mapFailureToFields({ table: SETTINGS_REFUSAL_FIELDS, wording: request });
