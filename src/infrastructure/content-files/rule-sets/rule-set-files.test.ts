@@ -1,5 +1,6 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
@@ -19,9 +20,13 @@ const AUDIT = "walker";
 
 const ESLINT = "eslint" as const;
 
-const TEAM_ROOT = PATH.join({
-  segments: [import.meta.dirname, "team-rule-set", "repo/team-rules"],
-});
+const TEAM_ROOT = "/repository/team-rules";
+
+const TM_1_DISCIPLINE_TEXT =
+  '{\n  "version": 1,\n  "id": "TM-1",\n  "clauses": [\n    {\n      "kind": "mechanical",\n      "id": "no-tmp-files",\n      "summary": "a mechanical clause",\n      "mechanisms": ["audit"],\n      "anchor": { "kind": "keyword", "keyword": "class" },\n      "cases": {\n        "flag": [{ "name": "flagged", "fileName": "src/a.ts", "source": "class A {}\\n", "expectedLines": [1] }],\n        "allow": [{ "name": "allowed", "fileName": "src/b.ts", "source": "const b = 1;\\n", "expectedLines": [] }]\n      }\n    }\n  ]\n}\n';
+
+const TM_1_PIECE_TEXT =
+  '{\n  "version": 1,\n  "discipline": "TM-1",\n  "mechanism": "audit",\n  "clauses": [{ "clause": "no-tmp-files", "settings": { "module": "no-tmp-files.ts" } }]\n}\n';
 
 const INSTALL_ROOT = PATH.join({ segments: [import.meta.dirname, "team-rule-set", "install"] });
 
@@ -47,15 +52,23 @@ const mechanicalDiscipline = (request: {
 const TM_1 = mechanicalDiscipline({ id: "TM-1", clause: "no-tmp-files", mechanism: AUDIT });
 
 describe("createRuleSetFiles discipline", () => {
-  it("reads a discipline file present on disk", () => {
+  it("reads a discipline file present in the rule set", () => {
     const installRoot = PATH.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok");
     const teamRoot = PATH.resolve({ path: TEAM_ROOT });
     assert(teamRoot.outcome === "ok");
     const tm1 = createDisciplineId("TM-1");
     assert(tm1.outcome === "ok");
+    const fileText: FileTextPort = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValue({ outcome: "ok", value: TM_1_DISCIPLINE_TEXT }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const ruleSetFiles = createRuleSetFiles({ fileText, path: PATH });
 
-    const read = RULE_SET_FILES.discipline({
+    const read = ruleSetFiles.discipline({
       ruleSetRoot: teamRoot.value,
       installRoot: installRoot.value,
       discipline: tm1.value,
@@ -70,15 +83,21 @@ describe("createRuleSetFiles discipline", () => {
     });
   });
 
-  it("holds nothing for a discipline file absent from disk", () => {
+  it("holds nothing for a discipline file absent from the rule set", () => {
     const installRoot = PATH.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok");
     const teamRoot = PATH.resolve({ path: TEAM_ROOT });
     assert(teamRoot.outcome === "ok");
     const cd99 = createDisciplineId("CD-99");
     assert(cd99.outcome === "ok");
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>(),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const ruleSetFiles = createRuleSetFiles({ fileText, path: PATH });
 
-    const read = RULE_SET_FILES.discipline({
+    const read = ruleSetFiles.discipline({
       ruleSetRoot: teamRoot.value,
       installRoot: installRoot.value,
       discipline: cd99.value,
@@ -92,13 +111,21 @@ describe("createRuleSetFiles discipline", () => {
 });
 
 describe("createRuleSetFiles piece", () => {
-  it("reads a piece file present on disk", () => {
+  it("reads a piece file present in the rule set", () => {
     const installRoot = PATH.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok");
     const teamRoot = PATH.resolve({ path: TEAM_ROOT });
     assert(teamRoot.outcome === "ok");
+    const fileText: FileTextPort = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValue({ outcome: "ok", value: TM_1_PIECE_TEXT }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const ruleSetFiles = createRuleSetFiles({ fileText, path: PATH });
 
-    const read = RULE_SET_FILES.piece({
+    const read = ruleSetFiles.piece({
       ruleSetRoot: teamRoot.value,
       installRoot: installRoot.value,
       discipline: TM_1,
@@ -114,13 +141,19 @@ describe("createRuleSetFiles piece", () => {
     });
   });
 
-  it("holds nothing for a piece file absent from disk", () => {
+  it("holds nothing for a piece file absent from the rule set", () => {
     const installRoot = PATH.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok");
     const teamRoot = PATH.resolve({ path: TEAM_ROOT });
     assert(teamRoot.outcome === "ok");
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>(),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const ruleSetFiles = createRuleSetFiles({ fileText, path: PATH });
 
-    const read = RULE_SET_FILES.piece({
+    const read = ruleSetFiles.piece({
       ruleSetRoot: teamRoot.value,
       installRoot: installRoot.value,
       discipline: TM_1,

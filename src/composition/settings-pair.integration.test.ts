@@ -27,7 +27,14 @@ const fileText = createDefaultFileTextPort({});
 
 const INSTALL_ROOT = path.join({ segments: [import.meta.dirname, "..", ".."] });
 
-const BEFORE_ROOT = path.join({ segments: [import.meta.dirname, "settings-pair", "before"] });
+const directory = createDefaultDirectoryPort({});
+
+const BEFORE_ROOT = path.join({
+  segments: [INSTALL_ROOT, "artefacts", "settings-pair-version-one"],
+});
+
+const VERSION_ONE_SELECTION_TEXT =
+  '{\n  "version": 1,\n  "ruleSets": { "team": "tools/disciplines" },\n  "clauses": {\n    "CD-17#clock-sources": "audit",\n    "CD-2#cast-expressions": "audit",\n    "CD-2#non-null-assertions": "eslint",\n    "CD-5#comments-directives": "audit",\n    "CD-19#import-boundaries": "audit",\n    "CD-27#test-body-logic": "audit",\n    "CD-15#loops": "not-adopted"\n  },\n  "clauseSettings": {\n    "CD-5#comments-directives": { "trackerPatterns": ["^\\\\(spec-\\\\d+\\\\)$"] },\n    "CD-19#import-boundaries": { "confinedPackages": ["uuid"] },\n    "CD-27#test-body-logic": { "edition": "2" }\n  },\n  "assessment": { "forfeiture": "elsewhere" },\n  "fileExceptionWhyChains": "optional",\n  "exclude": ["vendor"]\n}\n';
 
 const AFTER_ROOT = path.join({ segments: [import.meta.dirname, "settings-pair", "after"] });
 
@@ -492,6 +499,13 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const created = directory.create({ path: beforeRoot.value });
+    assert(created.outcome === "ok");
+    const written = fileText.write({
+      path: path.join({ segments: [beforeRoot.value, "disciplines.json"] }),
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
     const reading = createDiskSelectionRepository({
@@ -511,6 +525,13 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const created = directory.create({ path: beforeRoot.value });
+    assert(created.outcome === "ok");
+    const written = fileText.write({
+      path: path.join({ segments: [beforeRoot.value, "disciplines.json"] }),
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
     const reading = createDiskSelectionRepository({
@@ -695,6 +716,13 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
   it("version 1 gives its run settings", () => {
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const created = directory.create({ path: beforeRoot.value });
+    assert(created.outcome === "ok");
+    const written = fileText.write({
+      path: path.join({ segments: [beforeRoot.value, "disciplines.json"] }),
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
 
@@ -820,6 +848,13 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const created = directory.create({ path: beforeRoot.value });
+    assert(created.outcome === "ok");
+    const written = fileText.write({
+      path: path.join({ segments: [beforeRoot.value, "disciplines.json"] }),
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
     const reading = createDiskSelectionRepository({

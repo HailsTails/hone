@@ -74,7 +74,8 @@ const PAIR_ROOT = path.join({
   ],
 });
 
-const BEFORE_ROOT = absolutePathSchema.parse(path.join({ segments: [PAIR_ROOT, "before"] }));
+const SELECTION_TEXT =
+  '{\n  "version": 1,\n  "ruleSets": {},\n  "clauses": {\n    "CD-2#non-null-assertions": "eslint",\n    "CD-6#naming-convention": "eslint",\n    "CD-14#class-syntax": "eslint",\n    "CD-14#static-only-class": "eslint",\n    "CD-27#focused-tests": "eslint",\n    "CD-27#skipped-tests": "eslint",\n    "CD-40#parameter-count": "eslint",\n    "CD-44#parameter-reassignment": "eslint"\n  }\n}';
 
 const AFTER_ROOT = absolutePathSchema.parse(path.join({ segments: [PAIR_ROOT, "after"] }));
 
@@ -151,38 +152,39 @@ const VERSION_ONE_CLAUSES = [
   "CD-27#skipped-tests",
 ] as const;
 
-const createVersionOneRecords = (addresses: {
-  readonly nonNullAssertions: ClauseAddress;
-  readonly parameterReassignment: ClauseAddress;
-  readonly parameterCount: ClauseAddress;
-  readonly skippedTests: ClauseAddress;
-}): readonly ExceptionRecord[] => [
-  {
-    kind: "file-carve-out",
-    clause: addresses.nonNullAssertions,
-    mechanism: ESLINT,
-    file: LEGACY,
-  },
-  {
-    kind: "authorised-location",
-    clause: addresses.parameterReassignment,
-    mechanism: ESLINT,
-    file: LEGACY,
-    reason: "a reducer rebinds its accumulator",
-  },
-  {
-    kind: "file-carve-out",
-    clause: addresses.parameterCount,
-    mechanism: ESLINT,
-    file: WIDE,
-  },
-  {
-    kind: "file-carve-out",
-    clause: addresses.skippedTests,
-    mechanism: ESLINT,
-    file: SKIPPING,
-  },
-];
+const createVersionOneRecords = (request: {
+  readonly addresses: readonly ClauseAddress[];
+}): readonly ExceptionRecord[] => {
+  const [nonNullAssertions, parameterReassignment, parameterCount, skippedTests] =
+    request.addresses;
+  return [
+    {
+      kind: "file-carve-out",
+      clause: nonNullAssertions,
+      mechanism: ESLINT,
+      file: LEGACY,
+    },
+    {
+      kind: "authorised-location",
+      clause: parameterReassignment,
+      mechanism: ESLINT,
+      file: LEGACY,
+      reason: "a reducer rebinds its accumulator",
+    },
+    {
+      kind: "file-carve-out",
+      clause: parameterCount,
+      mechanism: ESLINT,
+      file: WIDE,
+    },
+    {
+      kind: "file-carve-out",
+      clause: skippedTests,
+      mechanism: ESLINT,
+      file: SKIPPING,
+    },
+  ];
+};
 
 const VERSION_TWO_ANSWERED: readonly AnsweredFile[] = [
   { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: LEGACY },
@@ -541,23 +543,17 @@ describe.each(ESLINT_LINES)(
       async (expected) => {
         const addresses = everyOk({ entries: VERSION_ONE_CLAUSES, resolve: createClauseAddress });
         assert(addresses.outcome === "ok");
-        const [nonNullAssertions, parameterReassignment, parameterCount, skippedTests] =
-          addresses.value;
-        const records = createVersionOneRecords({
-          nonNullAssertions,
-          parameterReassignment,
-          parameterCount,
-          skippedTests,
-        });
+        const records = createVersionOneRecords({ addresses: addresses.value });
         const scratch = absolutePathSchema.parse(`${versionOne}/${expected.scratch}`);
         expect([
           directoryTree.remove({ path: scratch }),
           directory.create({ path: scratch }),
-        ]).toEqual([DONE, DONE]);
+          fileText.write({ path: `${scratch}/disciplines.json`, text: SELECTION_TEXT }),
+        ]).toEqual([DONE, DONE, DONE]);
         const selectionFile = createRepoPath("disciplines.json");
         assert(selectionFile.outcome === "ok");
         const selection = createDiskSelectionRepository({
-          repoRoot: BEFORE_ROOT,
+          repoRoot: scratch,
           installRoot: INSTALL_ROOT,
           moduleExtension: ".ts",
           fileText,
