@@ -10,7 +10,6 @@ import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts"
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import type { Result } from "../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { CommandRequest } from "../../ports/command-request.ts";
@@ -29,6 +28,7 @@ import { readCheckedTree } from "../../run/checked-tree-of.ts";
 import { mapCataloguesToEngineChecks } from "../../run/engines/engine-checks.ts";
 import { projectNamedEngines } from "../../run/engines/named-engines-run.ts";
 import {
+  listRuleSetCatalogues,
   mapSettingsToCatalogue,
   type NamedSettingsReading,
   readNamedSettingsFile,
@@ -158,7 +158,7 @@ export const plannedProjectionOf =
       settings: planned.value,
     });
     const checks = mapCataloguesToEngineChecks({
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: effectiveCatalogue }],
+      catalogues: listRuleSetCatalogues({ catalogue: catalogue.value, settings: planned.value }),
     });
     if (checks.outcome === "failed") {
       return refusedBy({ failure: { context: "shared", failure: checks.error } });

@@ -1920,6 +1920,106 @@ describe("mapInputsToForfeiture", () => {
   );
 });
 
+describe("createVersionTwoInputs rule content", () => {
+  it("holds a team's case under the team's own rule set", () => {
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({
+      clockSources,
+      testBodyLogic,
+      castExpressions,
+    });
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const teamCase: Case = {
+      ruleSet: { name: acmeName.value },
+      name: "keeps-state",
+      title: "Keeps state",
+      standing: "accepted",
+      owes: [],
+    };
+    const teamCatalogue = { ...reportCatalogue, symptoms: [], checks: [], cases: [teamCase] };
+    const stages = createStubStages({
+      clockSources,
+      testBodyLogic,
+      castExpressions,
+      edition: firstEdition.value,
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...settings,
+          externalCatalogues: [{ ruleSet: { name: acmeName.value }, catalogue: teamCatalogue }],
+        },
+      }),
+      baseCommit: baseCommit.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const found = inputs.value.content.case({
+      ruleSet: { name: acmeName.value },
+      name: "keeps-state",
+    });
+
+    expect(found).toStrictEqual({ outcome: "ok", value: teamCase });
+  });
+
+  it("answers no team case as Hone's", () => {
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({
+      clockSources,
+      testBodyLogic,
+      castExpressions,
+    });
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const teamCase: Case = {
+      ruleSet: { name: acmeName.value },
+      name: "keeps-state",
+      title: "Keeps state",
+      standing: "accepted",
+      owes: [],
+    };
+    const teamCatalogue = { ...reportCatalogue, symptoms: [], checks: [], cases: [teamCase] };
+    const stages = createStubStages({
+      clockSources,
+      testBodyLogic,
+      castExpressions,
+      edition: firstEdition.value,
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...settings,
+          externalCatalogues: [{ ruleSet: { name: acmeName.value }, catalogue: teamCatalogue }],
+        },
+      }),
+      baseCommit: baseCommit.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const found = inputs.value.content.case({ ruleSet: TOOL_RULE_SET, name: "keeps-state" });
+
+    expect(found).toStrictEqual({
+      outcome: "failed",
+      error: { kind: "case-unheld", case: { ruleSet: TOOL_RULE_SET, name: "keeps-state" } },
+    });
+  });
+});
+
 describe("settledCatalogueOf", () => {
   it("holds a team's symptoms and checks beside Hone's, and reads no records", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });

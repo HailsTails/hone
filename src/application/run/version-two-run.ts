@@ -36,9 +36,9 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import { type AssessmentRequest, mapChecksToForfeiture } from "../../domain/settings/assessment.ts";
+import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -47,7 +47,11 @@ import { mapHeldChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import type { PlannedAssessment } from "./planned-assessment.ts";
 import { createNamedRunReport, mapSettingsToReportSettings } from "./run-report-of.ts";
-import { mapSettingsToCatalogue, type NamedSettingsReading } from "./settings/read-settings.ts";
+import {
+  listRuleSetCatalogues,
+  mapSettingsToCatalogue,
+  type NamedSettingsReading,
+} from "./settings/read-settings.ts";
 import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-scope.ts";
 
 export type RunContent = RuleContent & CheckEngines<HeldCheck>;
@@ -173,7 +177,10 @@ export const mapInputsToForfeiture = (request: {
 
 export const settledCatalogueOf = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;
-}): Result<Pick<Inputs, "catalogue" | "settings">, RunLoadFailure> => {
+}): Result<
+  Pick<Inputs, "catalogue" | "settings"> & { readonly catalogues: readonly RuleSetCatalogue[] },
+  RunLoadFailure
+> => {
   const catalogue = request.stages.catalogue();
   if (catalogue.outcome === "failed") {
     return catalogue;
@@ -185,6 +192,10 @@ export const settledCatalogueOf = (request: {
         outcome: "ok",
         value: {
           catalogue: mapSettingsToCatalogue({
+            catalogue: catalogue.value,
+            settings: settings.value,
+          }),
+          catalogues: listRuleSetCatalogues({
             catalogue: catalogue.value,
             settings: settings.value,
           }),
@@ -217,7 +228,7 @@ export const createVersionTwoInputs = (request: {
   if (records.outcome === "failed") {
     return records;
   }
-  const catalogues = [{ ruleSet: TOOL_RULE_SET, catalogue: settled.value.catalogue }];
+  const { catalogues, ...settledInputs } = settled.value;
   const held = createHeldChecks({ catalogues });
   if (held.outcome === "failed") {
     return { outcome: "failed", error: { context: "shared", failure: held.error } };
@@ -229,7 +240,7 @@ export const createVersionTwoInputs = (request: {
   return {
     outcome: "ok",
     value: {
-      ...settled.value,
+      ...settledInputs,
       request: effective,
       base: base.value,
       reads,
