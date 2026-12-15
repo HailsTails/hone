@@ -51,20 +51,26 @@ type DiagnosticOutput = Omit<z.output<typeof outputSchema>, "diagnostics"> & {
   readonly diagnostics: readonly Diagnostic[];
 };
 
+export const readOxlintJson = (request: {
+  readonly text: string;
+  readonly absent: string;
+}): Result<unknown, RunnerFailure> => {
+  const { text, absent } = request;
+  try {
+    return { outcome: "ok", value: JSON.parse(text) };
+  } catch {
+    return createToolFailure({ detail: text.trim().slice(0, 2000) || absent });
+  }
+};
+
 export const readOxlintDiagnostics = (request: {
   readonly text: string;
   readonly purpose: DiagnosticPurpose;
 }): Result<DiagnosticOutput, RunnerFailure> => {
   const { text, purpose } = request;
-  let document: unknown;
-  try {
-    document = JSON.parse(text);
-  } catch {
-    return createToolFailure({
-      detail: text.trim().slice(0, 2000) || "Oxlint returned no diagnostic output",
-    });
-  }
-  const parsed = outputSchema.safeParse(document);
+  const document = readOxlintJson({ text, absent: "Oxlint returned no diagnostic output" });
+  if (document.outcome === "failed") return document;
+  const parsed = outputSchema.safeParse(document.value);
   if (!parsed.success) return createToolFailure({ detail: parsed.error.message });
   const diagnostics = gatheredOutcomes({
     outcomes: parsed.data.diagnostics.map(

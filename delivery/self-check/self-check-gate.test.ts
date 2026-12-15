@@ -30,7 +30,7 @@ import { createFindingCounts } from "../../src/domain/records/answering/finding-
 import type { RunReport } from "../../src/domain/report/run-report.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { VersionTwoReportOutput } from "../../src/domain/settings/report-output.ts";
@@ -67,22 +67,20 @@ const EMPTY_RUN_REPORT: RunReport = {
   symptoms: [],
 };
 
-const NAMED_CLASS_IN_A: CheckFinding = {
+const NAMED_CLASS = {
   ruleSet: TOOL_RULE_SET,
   check: "class-declared#class-syntax",
-  file: repoPathOf("src/a.ts"),
   anchor: { line: 3, column: 0 },
   snippet: "class A {}",
   mechanism: "walker",
-};
+} satisfies Omit<CheckFinding, "file">;
 
-const IGNORED_IN_A: AttributedCheckException = {
+const IGNORED = {
   ruleSet: "hone",
   kind: "ignore",
   check: "class-declared#class-syntax",
-  file: repoPathOf("src/a.ts"),
   mechanism: "eslint",
-};
+} satisfies Omit<AttributedCheckException, "file">;
 
 const DEBT_KIND: UnboundRecordKind = {
   name: "debt",
@@ -183,14 +181,19 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
 
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
       produced: createCheckRun({
         report: {
           ...EMPTY_RUN_REPORT,
-          findings: [NAMED_CLASS_IN_A],
-          unrecorded: [IGNORED_IN_A, IGNORED_IN_A],
+          findings: [{ ...NAMED_CLASS, file: file.value }],
+          unrecorded: [
+            { ...IGNORED, file: file.value },
+            { ...IGNORED, file: file.value },
+          ],
         },
         output: "counts",
         repoRoot,
@@ -232,25 +235,31 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({
+      entries: ["src/a.ts", "hone-records/debt/loop-keyword.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [source, record] = files.value;
 
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
       produced: createCheckRun({
         report: {
           ...EMPTY_RUN_REPORT,
-          findings: [NAMED_CLASS_IN_A],
+          findings: [{ ...NAMED_CLASS, file: source }],
           misnamed: [
             {
               kind: "names-no-check",
               ruleId: "hone/no-such-check",
-              file: repoPathOf("src/a.ts"),
+              file: source,
               line: 3,
               text: "// eslint-disable-line hone/no-such-check",
             },
           ],
           refused: [
             {
-              place: { file: repoPathOf("hone-records/debt/loop-keyword.json"), index: 1 },
+              place: { file: record, index: 1 },
               refusals: [{ kind: "carried-changed-since-base" }],
             },
           ],
