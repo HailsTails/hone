@@ -138,7 +138,7 @@ describe("provenWithTeamLayout", () => {
       .fn<TeamLayoutProofRequest["proofOf"]>()
       .mockResolvedValue({ outcome: "ok", value: carried });
 
-    const proven = await provenWithTeamLayout({
+    await provenWithTeamLayout({
       queries: createQueries({ written, principlesFolder }),
       effects: { apply, undo },
       repoRoot: repo,

@@ -114,7 +114,7 @@ const JSON_CALL = secondEdition({
   form: "serialising-or-parsing-json",
 });
 const OBJECT_ASSIGN = secondEdition({
-  fix: "Building the expected object by mutation obscures its final shape. State the fields the caller should see and make any copied fields explicit.",
+  fix: "Building the expected object by mutation obscures its final shape. Write the whole expected object out, every field the unit returns included.",
   form: "merging-objects",
 });
 const OBJECT_FROM_ENTRIES = secondEdition({
