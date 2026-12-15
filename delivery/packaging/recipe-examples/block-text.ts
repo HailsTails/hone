@@ -1,7 +1,4 @@
-import { repoPathOf } from "../../../src/domain/repository/repo-path-of.ts";
 import type { ExampleBlock } from "./example-block.ts";
-
-export const BLOCK_FILE = repoPathOf("recipe-example.test.ts");
 
 const VITEST_IMPORT = 'import { assert, expect, it, vi } from "vitest";\n';
 

@@ -123,6 +123,19 @@ Hone finds these by Node's resolution upward from where the package is installed
 
 Commit `package.json`, the lockfile and the tarball if it is a file in the repository. Step 10 says how to update.
 
+### 2a. On TypeScript 7
+
+TypeScript 7's `typescript` package has no compiler API, and Hone's `walker` engine and the typescript-eslint packages its ESLint and Oxlint checks reuse load `typescript` by name and need that API. A repository whose `tsc` is TypeScript 7 keeps it and installs TypeScript 6 beside it under the name `typescript`, the layout the [TypeScript 7.0 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) gives for tools. In the root `package.json`:
+
+```json
+"devDependencies": {
+  "typescript": "npm:@typescript/typescript6@<6.x version>",
+  "@typescript/native": "npm:typescript@<7.x version>"
+}
+```
+
+npm and pnpm both install it, and `tsc` still runs TypeScript 7 (`npm exec -- tsc --version`, or `pnpm exec tsc --version`). Every tool that loads `typescript` gets TypeScript 6, and `tsc6` runs it from the command line. pnpm warns that typescript-eslint's optional `@typescript/native` peer asks for TypeScript 7.1; the checks run regardless. Without this layout, npm refuses the install against Hone's `typescript` peer range, and with pnpm every `walker` and ESLint check and every Oxlint check that reuses a typescript-eslint rule fails to load.
+
 ## 3. Read what each discipline means
 
 [rules/numbers.md](rules/numbers.md#every-numbered-discipline) lists every discipline, and [rules/README.md](rules/README.md) explains how the named pages read. Rules are referred to by name; a number is only a clause address. Each check has its own page under its symptom, `rules/typescript/symptoms/<symptom>/<check>.md`: exactly what it flags, its settings, a violation and its fix. Read the named pages first; [the spirit of the rules](rules/SPIRIT.md) explains the approach for the whole set. Each check is listed in `hone.config.json` by its address, `<symptom>#<check>`, such as `authored-class-or-this#class-keyword`; each one has its page under [its symptom](rules/typescript/symptoms/). A clause whose mechanism is `review` is a judgement clause: it has no check and is applied in review, with the review lens its rule item names (step 9).
