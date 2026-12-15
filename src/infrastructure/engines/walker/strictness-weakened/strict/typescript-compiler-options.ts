@@ -128,7 +128,7 @@ const effectiveOf = (request: {
   }),
 });
 
-const baseOf = (
+const createBaseConfig = (
   request: Paths & { readonly reader: TsconfigReader; readonly path: string },
 ): BaseConfig => ({
   file: shownPath(request),
@@ -148,14 +148,14 @@ const unresolvedDetail = (
     )
     .join("; ");
 
-const compiledFilesOf = (request: { readonly tsconfig: Tsconfig }): "some" | "none" => {
+const mapTsconfigToCompiledFiles = (request: { readonly tsconfig: Tsconfig }): "some" | "none" => {
   const { fileNames, wildcardFolders, listedIncludes } = request.tsconfig;
   if (fileNames.length > 0) return "some";
   if (wildcardFolders.length > 0) return "some";
   return listedIncludes.some((include) => !WILDCARD.test(include)) ? "some" : "none";
 };
 
-const resolvedConfigOf = (
+const mapTsconfigToResolvedConfig = (
   request: Paths & {
     readonly syntaxApi: SyntaxApi;
     readonly reader: TsconfigReader;
@@ -168,20 +168,23 @@ const resolvedConfigOf = (
   );
   if (diagnostics.length > 0)
     return { kind: "unresolved", detail: unresolvedDetail({ ...request, diagnostics }) };
-  if (compiledFilesOf({ tsconfig }) === "none") return { kind: "compiles-nothing" };
+  if (mapTsconfigToCompiledFiles({ tsconfig }) === "none") return { kind: "compiles-nothing" };
   return {
     kind: "resolved",
     effective: effectiveOf({ syntaxApi: request.syntaxApi, options: tsconfig.options }),
-    bases: tsconfig.bases.map((path) => baseOf({ ...request, path })),
+    bases: tsconfig.bases.map((path) => createBaseConfig({ ...request, path })),
   };
 };
 
-export const typeScriptCompilerOptionsOf: CompilerOptionsResolutionOf = ({ syntaxApi, disk }) => {
+export const createTypeScriptCompilerOptionsResolution: CompilerOptionsResolutionOf = ({
+  syntaxApi,
+  disk,
+}) => {
   const root = disk.root;
   return {
     resolve: ({ file }) => {
       const reader = createTsconfigReader({ syntaxApi, disk });
-      return resolvedConfigOf({ syntaxApi, reader, root, file });
+      return mapTsconfigToResolvedConfig({ syntaxApi, reader, root, file });
     },
     readReferences: ({ file }) => {
       const reader = createTsconfigReader({ syntaxApi, disk });

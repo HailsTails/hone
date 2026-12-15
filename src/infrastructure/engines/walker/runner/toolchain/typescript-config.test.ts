@@ -4,6 +4,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { textsDisk } from "../pieces/walker-disk.ts";
 import type { WalkerDisk } from "../pieces/walker-piece.ts";
 import { createTsconfigReader, resolveOwnModule } from "./typescript-config.ts";
+import type { SyntaxApi } from "./typescript-parse.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./typescript-toolchain.ts";
 
 const loaded = await loadParsePort({
@@ -13,23 +14,19 @@ const loaded = await loadParsePort({
   }),
 });
 
-const EXTENDING_TSCONFIG =
-  '{ "extends": "./tsconfig.base.json", "compilerOptions": { "noImplicitOverride": true }, "files": ["src/a.ts"], "references": [{ "path": "./packages/a" }, { "path": "./packages/gone" }] }';
-
-const ALIASED_TSCONFIG =
-  '{ "compilerOptions": { "baseUrl": ".", "paths": { "@app/*": ["src/*"] } } }';
-
 describe("createTsconfigReader", () => {
   it("reads a tsconfig's options, files, bases and references from the disk, listing no folder", () => {
     assert(loaded.outcome === "ok");
     const config = createRepoPath("tsconfig.json");
     assert(config.outcome === "ok");
+    const extending =
+      '{ "extends": "./tsconfig.base.json", "compilerOptions": { "noImplicitOverride": true }, "files": ["src/a.ts"], "references": [{ "path": "./packages/a" }, { "path": "./packages/gone" }] }';
     const reader = createTsconfigReader({
       syntaxApi: loaded.value.syntaxApi,
       disk: textsDisk({
         root: "/repository",
         texts: {
-          "tsconfig.json": EXTENDING_TSCONFIG,
+          "tsconfig.json": extending,
           "tsconfig.base.json": '{ "compilerOptions": { "strict": true } }',
           "src/a.ts": "",
           "packages/a/tsconfig.json": "{}",
@@ -94,14 +91,40 @@ describe("createTsconfigReader", () => {
     });
   });
 
+  it("lists an include's folder from the disk only for the disk listing", () => {
+    assert(loaded.outcome === "ok");
+    const config = createRepoPath("tsconfig.json");
+    assert(config.outcome === "ok");
+    const realTypeScript = loaded.value.syntaxApi;
+    const readDirectory = vi
+      .fn<SyntaxApi["sys"]["readDirectory"]>()
+      .mockReturnValue(["/repository/src/a.ts"]);
+    const reader = createTsconfigReader({
+      syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
+      disk: textsDisk({
+        root: "/repository",
+        texts: { "tsconfig.json": '{ "include": ["src"] }', "src/a.ts": "" },
+      }),
+    });
+
+    const listings = [
+      reader.readTsconfig({ config: config.value, listing: "disk" }).fileNames,
+      reader.readTsconfig({ config: config.value, listing: "none" }).fileNames,
+    ];
+
+    expect(listings).toEqual([["/repository/src/a.ts"], []]);
+    expect(readDirectory).toHaveBeenCalledOnce();
+  });
+
   it("reads a tsconfig's text once for every listing", () => {
     assert(loaded.outcome === "ok");
     const config = createRepoPath("tsconfig.json");
     assert(config.outcome === "ok");
-    const texts = textsDisk({ root: "/repository", texts: { "tsconfig.json": "{}" } });
+    const emptyTsconfig = "{}";
+    const texts = textsDisk({ root: "/repository", texts: { "tsconfig.json": emptyTsconfig } });
     const readText = vi
       .fn<WalkerDisk["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: "{}" });
+      .mockReturnValue({ outcome: "ok", value: emptyTsconfig });
     const reader = createTsconfigReader({
       syntaxApi: loaded.value.syntaxApi,
       disk: { ...texts, readText },
@@ -118,9 +141,10 @@ describe("createTsconfigReader", () => {
 
   it("reads a tsconfig's own JSON as written", () => {
     assert(loaded.outcome === "ok");
+    const aliased = '{ "compilerOptions": { "baseUrl": ".", "paths": { "@app/*": ["src/*"] } } }';
     const reader = createTsconfigReader({
       syntaxApi: loaded.value.syntaxApi,
-      disk: textsDisk({ root: "/repository", texts: { "tsconfig.json": ALIASED_TSCONFIG } }),
+      disk: textsDisk({ root: "/repository", texts: { "tsconfig.json": aliased } }),
     });
 
     const json = reader.readTsconfigJson({ path: "/repository/tsconfig.json" });
@@ -137,6 +161,11 @@ describe("resolveOwnModule", () => {
       resolved: { kind: "repository", file: "src/b.ts" },
     },
     { name: "a package under node_modules", specifier: "lib", resolved: { kind: "outside" } },
+    {
+      name: "an alias into node_modules",
+      specifier: "@vendor/index",
+      resolved: { kind: "outside" },
+    },
     { name: "a specifier nothing resolves", specifier: "@app/gone", resolved: { kind: "outside" } },
   ])("resolves $name", ({ specifier, resolved }) => {
     assert(loaded.outcome === "ok");
@@ -157,9 +186,34 @@ describe("resolveOwnModule", () => {
       disk,
       specifier,
       from: from.value,
-      options: { baseUrl: "/repository", paths: { "@app/*": ["src/*"] } },
+      options: {
+        baseUrl: "/repository",
+        paths: { "@app/*": ["src/*"], "@vendor/*": ["node_modules/lib/*"] },
+      },
     });
 
     expect(resolution).toEqual(resolved);
+  });
+  it("resolves an alias to a file outside the repository root as outside", () => {
+    assert(loaded.outcome === "ok");
+    const from = createRepoPath("src/a.ts");
+    assert(from.outcome === "ok");
+    const holding = textsDisk({
+      root: "/workspace",
+      texts: { "repository/src/a.ts": "", "shared-libraries/b.ts": "" },
+    });
+
+    const resolution = resolveOwnModule({
+      syntaxApi: loaded.value.syntaxApi,
+      disk: { ...holding, root: "/workspace/repository" },
+      specifier: "@shared/b",
+      from: from.value,
+      options: {
+        baseUrl: "/workspace/repository",
+        paths: { "@shared/*": ["../shared-libraries/*"] },
+      },
+    });
+
+    expect(resolution).toEqual({ kind: "outside" });
   });
 });

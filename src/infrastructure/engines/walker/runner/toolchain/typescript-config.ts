@@ -44,22 +44,31 @@ const OUTSIDE: ModuleResolution = { kind: "outside" };
 
 const NODE_MODULES_FOLDER = "/node_modules/";
 
+type ListingHost = {
+  readonly host: TypeScriptHost;
+  readonly listedIncludes: readonly string[];
+};
+
 const createListingHost = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly host: TypeScriptHost;
   readonly listing: TsconfigListing;
-  readonly listed: string[];
-}): TypeScriptHost => {
-  const { syntaxApi, host, listing, listed } = request;
-  if (listing === "disk") return { ...host, readDirectory: syntaxApi.sys.readDirectory };
-  if (listing === "none") return host;
+}): ListingHost => {
+  const { syntaxApi, host, listing } = request;
+  if (listing === "disk")
+    return { host: { ...host, readDirectory: syntaxApi.sys.readDirectory }, listedIncludes: [] };
+  if (listing === "none") return { host, listedIncludes: [] };
+  const listed: string[] = [];
   return {
-    ...host,
-    readDirectory: (...listingRequest: Parameters<TypeScriptHost["readDirectory"]>) => {
-      const [, , , includes] = listingRequest;
-      listed.push(...includes);
-      return [];
+    host: {
+      ...host,
+      readDirectory: (...listingRequest: Parameters<TypeScriptHost["readDirectory"]>) => {
+        const [, , , includes] = listingRequest;
+        listed.push(...includes);
+        return [];
+      },
     },
+    listedIncludes: listed,
   };
 };
 
@@ -79,12 +88,12 @@ export const createTsconfigReader = (request: {
   };
   return {
     readTsconfig: ({ config, listing }) => {
-      const listed: string[] = [];
+      const listingHost = createListingHost({ syntaxApi, host, listing });
       const path = `${disk.root}/${config}`;
       const source = readSource(config);
       const parsed = syntaxApi.parseJsonSourceFileConfigFileContent(
         source,
-        createListingHost({ syntaxApi, host, listing, listed }),
+        listingHost.host,
         path.slice(0, path.lastIndexOf("/")),
         undefined,
         path,
@@ -93,7 +102,7 @@ export const createTsconfigReader = (request: {
         options: parsed.options,
         fileNames: parsed.fileNames,
         wildcardFolders: Object.keys(parsed.wildcardDirectories ?? {}),
-        listedIncludes: listed,
+        listedIncludes: listingHost.listedIncludes,
         errors: parsed.errors,
         bases: source.extendedSourceFiles ?? [],
         references: mapProjectReferencesToConfigReferences({
@@ -124,8 +133,7 @@ export const resolveOwnModule = (request: {
     request.options,
     mapWalkerDiskToTypeScriptHost(request),
   );
-  if (resolvedModule === undefined || resolvedModule.isExternalLibraryImport === true)
-    return OUTSIDE;
+  if (resolvedModule === undefined) return OUTSIDE;
   const path = resolvedModule.resolvedFileName;
   if (!path.startsWith(`${disk.root}/`) || path.includes(NODE_MODULES_FOLDER)) return OUTSIDE;
   const file = repoPathSchema.safeParse(path.slice(disk.root.length + 1));

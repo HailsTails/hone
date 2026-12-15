@@ -19,7 +19,7 @@ import type {
   ResolvedConfig,
   StrictOption,
 } from "./compiler-options-resolution.ts";
-import { typeScriptCompilerOptionsOf } from "./typescript-compiler-options.ts";
+import { createTypeScriptCompilerOptionsResolution } from "./typescript-compiler-options.ts";
 
 const RESOLVING_EDITION: WrittenEdition = "2";
 
@@ -327,5 +327,5 @@ export const createCompilerOverridesCheck = (options: {
 
 export const check = createCompilerOverridesCheck({
   jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
-  resolutionOf: typeScriptCompilerOptionsOf,
+  resolutionOf: createTypeScriptCompilerOptionsResolution,
 });
