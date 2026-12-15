@@ -11,10 +11,3 @@ export type CheckedTreeReading = {
   readonly unmatchedExcludes: readonly RepoPath[];
   readonly nestedRepositories: readonly RepoPath[];
 };
-
-const TYPESCRIPT_FILE = /\.(?:ts|tsx|mts|cts)$/;
-
-export const typescriptFilesOf = (request: {
-  readonly tracked: readonly RepoPath[];
-}): readonly RepoPath[] =>
-  request.tracked.filter((trackedPath) => TYPESCRIPT_FILE.test(trackedPath));

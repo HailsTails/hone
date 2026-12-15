@@ -114,3 +114,26 @@ describe("implicit-any-let rule through the ESLint runner's lintSourceCases", ()
     },
   );
 });
+
+it("applies the rule only to standard TypeScript suffixes when ESLint configures both files", async () => {
+  assert(loadedToolchain.outcome === "ok");
+  const eslint = loadedToolchain.value.createEslint({
+    options: {
+      cwd: PIECE_ROOT,
+      overrideConfigFile: true,
+      overrideConfig: {
+        files: ["**/*.mts", "**/*.mtsx"],
+        languageOptions: { parser: loadedToolchain.value.typescriptParser },
+        plugins: { hone: loadedPlugin },
+        rules: { "hone/implicit-any-let": "error" },
+      },
+    },
+  });
+  const source = "let pending;\nexport { pending };\n";
+
+  const typescript = await eslint.lintText({ code: source, filePath: "bare.mts" });
+  const other = await eslint.lintText({ code: source, filePath: "bare.mtsx" });
+
+  expect(typescript).toMatchObject([{ messages: [{ ruleId: "hone/implicit-any-let", line: 1 }] }]);
+  expect(other).toMatchObject([{ messages: [] }]);
+});

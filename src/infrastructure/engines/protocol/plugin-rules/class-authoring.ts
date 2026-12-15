@@ -1,3 +1,4 @@
+import { isTypeScriptDeclarationFile } from "../../../../domain/repository/typescript-file-extensions.ts";
 import {
   type ClassSite,
   readNode,
@@ -21,7 +22,7 @@ export type ClassAncestor = {
 
 export const classDisposition = (syntax: ClassSyntax): ClassDisposition => {
   if (syntax.kind === "expression") return "report";
-  if (/\.d\.[cm]?ts$/u.test(syntax.filename)) return "allow";
+  if (isTypeScriptDeclarationFile(syntax.filename)) return "allow";
   if (syntax.declaration === "ambient") return "allow";
   if (syntax.container === "ambient") return "allow";
   return "report";

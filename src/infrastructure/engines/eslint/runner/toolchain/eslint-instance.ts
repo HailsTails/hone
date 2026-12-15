@@ -9,6 +9,7 @@ import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.t
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
+import { SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { parseInlineConfigComment } from "../native-exceptions/inline-config-parser.ts";
 import {
@@ -34,8 +35,6 @@ const INLINE_CONFIG_RULE = "inline-config";
 const WHOLE_FILE_LISTENER = "Program";
 
 export const INLINE_CONFIG_RULE_ID = `${reservedNamespace}/${INLINE_CONFIG_RULE}`;
-
-const GOVERNED_FILES: readonly string[] = ["**/*.{ts,tsx,mts,cts}"];
 
 const PLUGIN_REDEFINITION_MESSAGE = "Cannot redefine plugin";
 
@@ -326,7 +325,7 @@ export const governanceConfig = (request: {
   readonly rules: readonly GovernedRule[];
   readonly parser: TypescriptParser;
 }): GovernanceBlock => ({
-  files: GOVERNED_FILES,
+  files: [SOURCE_FILES],
   languageOptions: { parser: request.parser },
   plugins: {
     ...request.plugins,

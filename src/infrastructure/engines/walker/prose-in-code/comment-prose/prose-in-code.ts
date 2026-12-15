@@ -1,4 +1,4 @@
-import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
+import { isTypeScriptFile, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
 import {
   type TrackedCheck,
@@ -8,7 +8,6 @@ import {
 } from "../../runner/pieces/tracker-patterns.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
-const TYPESCRIPT_FILE = /\.(?:ts|tsx|mts|cts)$/;
 const TODO = /^TODO(?=\()/i;
 const URL_REFERENCE = /^\(https?:\/\/[^()\s]+\)$/i;
 const TOOL_DIRECTIVE =
@@ -63,7 +62,7 @@ export const check: WalkerPiece = {
       outcome: "ok",
       value: {
         createFileCheck: ({ file }) => {
-          if (!TYPESCRIPT_FILE.test(file) || mapFileToFolderScope({ file }) === "generated") {
+          if (!isTypeScriptFile(file) || mapFileToFolderScope({ file }) === "generated") {
             return { outcome: "ok", value: { kind: "skipped" } };
           }
           return {

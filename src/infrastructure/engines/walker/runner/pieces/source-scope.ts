@@ -1,3 +1,4 @@
+export { isTypeScriptFile } from "../../../../../domain/repository/typescript-file-extensions.ts";
 export {
   fileRoleOf,
   mapFileToCheckScopes,
