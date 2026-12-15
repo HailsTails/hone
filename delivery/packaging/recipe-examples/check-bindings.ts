@@ -43,7 +43,7 @@ const readEditionBindings = (
   if (held.outcome === "failed") {
     return { outcome: "failed", error: `${address} on ${request.engine}: ${held.error.kind}` };
   }
-  const { editions, settings, pieceRoot, anchor, declarations, forms } = held.value;
+  const { editions, settings, pieceRoot, anchor, declarations, forms, scope } = held.value;
   return {
     outcome: "ok",
     value: editions.declared.map((edition) =>
@@ -55,6 +55,7 @@ const readEditionBindings = (
         settings,
         pieceRoot,
         anchor,
+        scope,
         checkSettings: defaultClauseSettings({ declarations }),
         forms: Object.fromEntries(
           Object.entries(forms).map(([form, name]) => [form, checkAddressOfNames(name)]),

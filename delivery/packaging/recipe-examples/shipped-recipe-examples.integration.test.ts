@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../../../src/infrastructure/content-files/absolute-path.ts";
 import { readBoundCatalogue } from "../../../src/infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { namedChecksRunner as eslintRunner } from "../../../src/infrastructure/engines/eslint/runner/runner.ts";
@@ -49,6 +50,8 @@ describe("the examples on this repository's recipe pages", () => {
 
     const pieces = readListedPieces({ repoRoot, directory, fileText, path });
     assert(pieces.outcome === "ok", "the piece files list");
+    const blockFile = createRepoPath("recipe-example.test.ts");
+    assert(blockFile.outcome === "ok");
 
     const refusals = await findExampleRefusals({
       checks,
@@ -58,9 +61,11 @@ describe("the examples on this repository's recipe pages", () => {
       typeErrors: createDefaultTypeErrorsPort({ syntaxApi: parse.value.syntaxApi, repoRoot }),
       flags: createBlockFlagsPort({
         runners: { walker: walkerRunner, eslint: eslintRunner, oxlint: oxlintRunner },
+        blockFile: blockFile.value,
       }),
       flaggedForms: createDefaultFlaggedFormsPort({
         parse: parse.value,
+        blockFile: blockFile.value,
         repoRoot,
         fileText,
         path,
