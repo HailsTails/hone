@@ -6,6 +6,7 @@ import type { RuleSetName } from "../rule-set/identifier-types.ts";
 import {
   createCheckEngines,
   createHeldChecks,
+  mapChecksToHeldChecks,
   createRuleContent,
   type HeldCheck,
   mapCheckToEngineBinding,
@@ -828,6 +829,36 @@ describe("createHeldChecks", () => {
     expect(held).toEqual({
       outcome: "failed",
       error: { kind: "symptom-unheld", symptom: acmeLoopKeyword },
+    });
+  });
+});
+
+describe("mapChecksToHeldChecks", () => {
+  it("holds the checks it is handed with their symptoms from the content it is handed", () => {
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD] } },
+      ],
+    });
+
+    const held = mapChecksToHeldChecks({ content, checks: [HONE_LOOPS] });
+
+    expect(held).toEqual({
+      outcome: "ok",
+      value: [{ ...HONE_LOOPS, heldSymptom: HONE_LOOP_KEYWORD }],
+    });
+  });
+
+  it("fails naming the symptom a check names that the content does not hold", () => {
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: NO_CONTENT }],
+    });
+
+    const held = mapChecksToHeldChecks({ content, checks: [HONE_LOOPS] });
+
+    expect(held).toEqual({
+      outcome: "failed",
+      error: { kind: "symptom-unheld", symptom: HONE_LOOP_KEYWORD },
     });
   });
 });
