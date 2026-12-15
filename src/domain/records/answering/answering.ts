@@ -107,7 +107,8 @@ export type UnjudgedRecord = { readonly placed: PlacedRecord; readonly cause: Un
 
 type Catalogued = {
   readonly catalogue: SymptomCatalogue;
-  readonly content: CheckEngines<HeldCheck<"recipes">> & Pick<RuleContent, "symptom">;
+  readonly content: Pick<RuleContent, "symptom">;
+  readonly engines: CheckEngines<HeldCheck<"recipes">>;
 };
 
 export type AnsweringRequest = Catalogued & {
@@ -165,7 +166,7 @@ type Holders = {
 };
 
 const mapSitesToHolders = (
-  request: Catalogued & {
+  request: Pick<Catalogued, "catalogue" | "content"> & {
     readonly byPlace: RecordsByPlace;
     readonly sites: readonly Site<HeldCheck<"recipes">>[];
   },
@@ -334,7 +335,7 @@ const nativeHoldings = (
       exception: attributed({ exception, mechanism: run.mechanism }),
       holders: mapSitesToHolders({
         byPlace: request.byPlace,
-        sites: nativeSitesOf({ exception, run, engines: request.content }),
+        sites: nativeSitesOf({ exception, run, engines: request.engines }),
         catalogue: request.catalogue,
         content: request.content,
       }).holders,
@@ -402,7 +403,7 @@ const mapJudgementToStale = (request: PlacedJudgement): readonly UnansweringReco
 };
 
 const createStaleness = (
-  request: Pick<Catalogued, "content"> & {
+  request: Pick<Catalogued, "engines"> & {
     readonly inForce: readonly PlacedRecord[];
     readonly credited: ReadonlySet<PlacedRecord>;
     readonly paidDebt: ReadonlySet<PlacedRecord>;
@@ -428,7 +429,7 @@ const createStaleness = (
         placed,
         judged: createStaleJudgement({
           record: placed.record,
-          checks: request.content.checks,
+          checks: request.engines.checks,
           measurements: request.measurements,
         }),
       };
@@ -471,7 +472,7 @@ const findingHoldings = (
     finding,
     ...mapSitesToHolders({
       byPlace: request.byPlace,
-      sites: findingSitesOf({ finding, engines: request.content }),
+      sites: findingSitesOf({ finding, engines: request.engines }),
       catalogue: request.catalogue,
       content: request.content,
     }),
@@ -606,7 +607,7 @@ const createCredit = (
 };
 
 const createRecordStanding = (
-  request: Pick<Catalogued, "content"> & {
+  request: Pick<Catalogued, "engines"> & {
     readonly inForce: readonly PlacedRecord[];
     readonly byPlace: RecordsByPlace;
     readonly credit: Credit;
@@ -620,12 +621,12 @@ const createRecordStanding = (
   FindingAnswers,
   "paid" | "stale" | "lacking" | "unreported" | "unjudged" | "debtCounts" | "debtFindingCounts"
 > => {
-  const { content, inForce } = request;
+  const { engines, inForce } = request;
   const { credited } = request.credit;
   const paid = paidDebts({ ...request, holdings: request.credit.holdings, credited });
   const measurements = createMeasurementIndex({
     measurements: request.measurements,
-    engines: content,
+    engines,
   });
   const staleness = createStaleness({
     inForce,
@@ -633,7 +634,7 @@ const createRecordStanding = (
     paidDebt: new Set(paid.map((entry) => entry.debt)),
     lacking: request.credit.lacking,
     unreported: request.credit.unreported,
-    content,
+    engines,
     measurements,
   });
   const debtFindingCounts = createFindingCounts({
@@ -641,7 +642,7 @@ const createRecordStanding = (
   });
   const debtCounts = createDebtCounts({
     credited: inForce.filter((placed) => credited.has(placed)),
-    checks: content.checks,
+    checks: engines.checks,
     measurements,
     counts: debtFindingCounts,
   });
@@ -659,7 +660,7 @@ const createRecordStanding = (
 const judgeFindings = (
   request: AnsweringRequest & { readonly forfeited: readonly PlacedRecord[] },
 ): FindingAnswers => {
-  const { content, forfeited } = request;
+  const { engines, forfeited } = request;
   const forfeit = new Set(forfeited);
   const inForce = request.records.filter((placed) => !forfeit.has(placed));
   const byPlace = recordsByPlaceOf({ records: inForce });
@@ -673,7 +674,7 @@ const judgeFindings = (
   );
   return {
     ...createRecordStanding({
-      content,
+      engines,
       inForce,
       byPlace,
       credit,

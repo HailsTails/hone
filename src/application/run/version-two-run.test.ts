@@ -1759,16 +1759,8 @@ describe("measureEngines", () => {
         tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
         ...noPaths,
         checks: STAGE_CHECKS,
-        content: {
-          symptom: expect.any(Function),
-          check: expect.any(Function),
-          recipe: expect.any(Function),
-          case: expect.any(Function),
-          caseNamed: expect.any(Function),
-          namedBan: expect.any(Function),
-          pointsOfSymptom: expect.any(Function),
-          checksOfSymptom: expect.any(Function),
-          examplesOfForm: expect.any(Function),
+        content: inputs.value.content,
+        engines: {
           checks: [
             { ...clockCheck, heldSymptom: DATE_USED_DIRECTLY },
             { ...testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },

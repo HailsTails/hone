@@ -51,8 +51,9 @@ const locatedText = (request: {
 
 type NotedCheck = HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">;
 
-export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe" | "symptom"> &
-  CheckEngines<NotedCheck>;
+export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe" | "symptom">;
+
+export type NotedEngines = Pick<CheckEngines<NotedCheck>, "checkOnEngine">;
 
 const mapCorrectUseToText = (request: { readonly use: CorrectUse }): string => {
   const { kind, situation, at } = request.use;
@@ -122,21 +123,23 @@ export const mapFindingToLine = (request: {
   readonly finding: CheckFinding;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
+  readonly engines: NotedEngines;
 }): string => {
   const { check, site } = locateCheckSite({
     observation: request.finding,
-    engines: request.content,
+    engines: request.engines,
   });
   return `${locatedText({ site, finding: request.finding })}${mapCheckToSymptomNote({ ...request, check })}${fixNote({ ...request, check })}`;
 };
 
-export const answeredLine = (request: {
+export const mapAnsweredToLine = (request: {
   readonly answered: AnsweredFinding;
   readonly content: NotedContent;
+  readonly engines: NotedEngines;
   readonly showPage: ShownPathOf;
 }): string => {
   const { finding, by } = request.answered;
-  const { check, site } = locateCheckSite({ observation: finding, engines: request.content });
+  const { check, site } = locateCheckSite({ observation: finding, engines: request.engines });
   const owedFix = by.some((placed) => placed.record.kind === "debt")
     ? fixNote({ ...request, check, finding })
     : "";
@@ -205,7 +208,7 @@ const unrecordedDetail = (request: { readonly exception: AttributedCheckExceptio
 };
 
 export const mapExceptionToUnrecordedLine = (request: {
-  readonly engines: CheckEngines;
+  readonly engines: Pick<CheckEngines, "checkOnEngine">;
   readonly exception: AttributedCheckException;
 }): string => {
   const { site } = locateCheckSite({ engines: request.engines, observation: request.exception });
@@ -213,7 +216,7 @@ export const mapExceptionToUnrecordedLine = (request: {
 };
 
 export const mapHeldExceptionToLine = (request: {
-  readonly engines: CheckEngines;
+  readonly engines: Pick<CheckEngines, "checkOnEngine">;
   readonly held: HeldException;
 }): string => {
   const { exception, by } = request.held;

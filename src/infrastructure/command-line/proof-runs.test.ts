@@ -59,10 +59,10 @@ const CATALOGUE: SymptomCatalogue = {
   checks: [],
 };
 
-const CONTENT = {
-  ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }] }),
-  ...createCheckEngines<HeldCheck>({ catalogues: [] }),
-};
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
+const ENGINES = createCheckEngines<HeldCheck>({ catalogues: [] });
 
 const POINTERS = {
   showPage: ({ target }: { readonly target: string }) => target,
@@ -131,7 +131,7 @@ describe("proofRunsOf", () => {
     const written = { written: [file.value] };
     const versionTwo = vi.fn<ProofRunSources["versionTwo"]>().mockResolvedValue({
       outcome: "ok",
-      value: { report: AFTER, catalogue: CATALOGUE, content: CONTENT },
+      value: { report: AFTER, catalogue: CATALOGUE, content: CONTENT, engines: ENGINES },
     });
     const runs = proofRunsOf({
       versionOne: vi.fn<ProofRunSources["versionOne"]>(),
@@ -159,7 +159,7 @@ describe("proofRunsOf", () => {
     };
     const versionTwo = vi.fn<ProofRunSources["versionTwo"]>().mockResolvedValue({
       outcome: "ok",
-      value: { report: failingReport, catalogue: CATALOGUE, content: CONTENT },
+      value: { report: failingReport, catalogue: CATALOGUE, content: CONTENT, engines: ENGINES },
     });
     const runs = proofRunsOf({
       versionOne: vi.fn<ProofRunSources["versionOne"]>(),

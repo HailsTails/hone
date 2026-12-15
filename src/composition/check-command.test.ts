@@ -1268,7 +1268,7 @@ const EMPTY_RUN_REPORT: RunReport = {
 };
 
 describe("mapCheckRunToReportRequest", () => {
-  it("hands the printed report the run's report, catalogue, content and output, the check's commands and a page formatter relative to the repository", () => {
+  it("hands the printed report the run's report, catalogue, content, engines and output, the check's commands and a page formatter relative to the repository", () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1276,10 +1276,8 @@ describe("mapCheckRunToReportRequest", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const content = {
-      ...createRuleContent({ catalogues: [] }),
-      ...createCheckEngines<HeldCheck>({ catalogues: [] }),
-    };
+    const content = createRuleContent({ catalogues: [] });
+    const engines = createCheckEngines<HeldCheck>({ catalogues: [] });
 
     const { showPage, ...report } = mapCheckRunToReportRequest({
       ports: {
@@ -1303,6 +1301,7 @@ describe("mapCheckRunToReportRequest", () => {
           report: EMPTY_RUN_REPORT,
           catalogue: reportCatalogue,
           content,
+          engines,
           touched: { measured: "yes", paths: new Set() },
           output: "counts",
           runs: [],
@@ -1321,6 +1320,7 @@ describe("mapCheckRunToReportRequest", () => {
       base: { measured: "no", base: { state: "not-given" } },
       catalogue: reportCatalogue,
       content,
+      engines,
       output: "counts",
       shownPage: "../install/rules/typescript/symptoms/rebinding.md",
       projectCommand: "npm exec --no -- hone project --repo .",

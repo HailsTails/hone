@@ -15,13 +15,14 @@ import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import { mapResolvedBaseToLines } from "./base-lines.ts";
 import {
-  answeredLine,
+  mapAnsweredToLine,
   mapCheckToLine,
   editionLine,
   mapForfeitureToLine,
   mapFindingToLine,
   mapHeldExceptionToLine,
   type NotedContent,
+  type NotedEngines,
   mapCheckToNotRunLine,
   mapExceptionToUnrecordedLine,
 } from "./findings/finding-lines.ts";
@@ -51,6 +52,7 @@ export type RunReportRequest = PruneCommand & {
   readonly report: RunReport;
   readonly catalogue: SymptomCatalogue;
   readonly content: NotedContent;
+  readonly engines: NotedEngines;
   readonly showPage: ShownPathOf;
   readonly projectCommand: string;
   readonly output: VersionTwoReportOutput;
@@ -78,20 +80,22 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     request.report.findings.map((finding) =>
       mapFindingToLine({
         content: request.content,
+        engines: request.engines,
         finding,
         showPage: request.showPage,
       }),
     ),
   answered: (request) =>
     request.report.answered.map((answered) =>
-      answeredLine({
+      mapAnsweredToLine({
         content: request.content,
+        engines: request.engines,
         answered,
         showPage: request.showPage,
       }),
     ),
   held: (request) =>
-    request.report.held.map((held) => mapHeldExceptionToLine({ engines: request.content, held })),
+    request.report.held.map((held) => mapHeldExceptionToLine({ engines: request.engines, held })),
   available: (request) => request.report.available.map((check) => mapCheckToLine({ check })),
   stale: (request) =>
     request.report.stale.map((stale) => {
@@ -119,7 +123,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     ),
   unrecorded: (request) =>
     request.report.unrecorded.map((exception) =>
-      mapExceptionToUnrecordedLine({ engines: request.content, exception }),
+      mapExceptionToUnrecordedLine({ engines: request.engines, exception }),
     ),
   misnamed: (request) => request.report.misnamed.map((misnamed) => misnamedLine({ misnamed })),
   paid: (request) =>

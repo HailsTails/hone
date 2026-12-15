@@ -567,22 +567,20 @@ const createReportFixtures = (request: {
     tracked: [],
     nestedRepositories: [],
     unmatchedExcludes: [],
-    content: {
-      ...createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: catalogue.reportCatalogue }],
-      }),
-      ...createCheckEngines({
-        catalogues: [
-          {
-            checks: [
-              { ...catalogue.clockCheck, heldSymptom: DATE_USED_DIRECTLY },
-              { ...catalogue.testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
-              { ...catalogue.castCheck, heldSymptom: CLAIMED_TYPE },
-            ],
-          },
-        ],
-      }),
-    },
+    content: createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: catalogue.reportCatalogue }],
+    }),
+    engines: createCheckEngines({
+      catalogues: [
+        {
+          checks: [
+            { ...catalogue.clockCheck, heldSymptom: DATE_USED_DIRECTLY },
+            { ...catalogue.testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
+            { ...catalogue.castCheck, heldSymptom: CLAIMED_TYPE },
+          ],
+        },
+      ],
+    }),
   };
 
   return { ...catalogue, runRequest };
@@ -837,19 +835,17 @@ describe("createNamedRunReport, findings and records", () => {
       tracked: [fileA, fileB],
       selection,
       catalogue,
-      content: {
-        ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-        ...createCheckEngines({
-          catalogues: [
-            {
-              checks: [
-                { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
-                { ...teamCastCheck, heldSymptom: teamClaimedType },
-              ],
-            },
-          ],
-        }),
-      },
+      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+      engines: createCheckEngines({
+        catalogues: [
+          {
+            checks: [
+              { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
+              { ...teamCastCheck, heldSymptom: teamClaimedType },
+            ],
+          },
+        ],
+      }),
       runs: [
         createEngineRun({ hits: [castHit, teamHit], projection: "current", fileA, projectionFile }),
       ],
@@ -898,19 +894,17 @@ describe("createNamedRunReport, findings and records", () => {
       tracked: [fileA, fileB],
       selection,
       catalogue,
-      content: {
-        ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-        ...createCheckEngines({
-          catalogues: [
-            {
-              checks: [
-                { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
-                { ...teamCastCheck, heldSymptom: teamClaimedType },
-              ],
-            },
-          ],
-        }),
-      },
+      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+      engines: createCheckEngines({
+        catalogues: [
+          {
+            checks: [
+              { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
+              { ...teamCastCheck, heldSymptom: teamClaimedType },
+            ],
+          },
+        ],
+      }),
       runs: [createEngineRun({ hits: [teamHit], projection: "current", fileA, projectionFile })],
     });
 

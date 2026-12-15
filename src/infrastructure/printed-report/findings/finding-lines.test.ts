@@ -37,7 +37,7 @@ import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
-  answeredLine,
+  mapAnsweredToLine,
   mapCheckToLine,
   editionLine,
   mapForfeitureToLine,
@@ -443,7 +443,7 @@ const createContent = (request: {
   readonly clockSources: ClauseAddress;
   readonly testBodyLogic: ClauseAddress;
 }) => ({
-  ...createRuleContent({
+  content: createRuleContent({
     catalogues: [
       {
         ruleSet: TOOL_RULE_SET,
@@ -455,7 +455,7 @@ const createContent = (request: {
       },
     ],
   }),
-  ...createCheckEngines({
+  engines: createCheckEngines({
     catalogues: [
       {
         checks: createHeldReportChecks({
@@ -473,7 +473,7 @@ const createUnsitedContent = (request: {
   readonly clockSources: ClauseAddress;
   readonly testBodyLogic: ClauseAddress;
 }) => ({
-  ...createRuleContent({
+  content: createRuleContent({
     catalogues: [
       {
         ruleSet: TOOL_RULE_SET,
@@ -481,7 +481,7 @@ const createUnsitedContent = (request: {
       },
     ],
   }),
-  ...createCheckEngines({
+  engines: createCheckEngines({
     catalogues: [
       {
         checks: createHeldReportChecks({
@@ -625,12 +625,13 @@ describe("mapFindingToLine", () => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const content = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const line = mapFindingToLine({
       content,
+      engines,
       finding: { ...CLOCK_FINDING, file: orderFile.value },
       showPage: ({ target }) => target,
     });
@@ -648,23 +649,22 @@ describe("mapFindingToLine", () => {
     const reportCatalogue = createReportCatalogue({ clockSources, castExpressions, testBodyLogic });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
-    const content = {
-      ...createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
-      }),
-      ...createCheckEngines({
-        catalogues: [
-          {
-            checks: [
-              { ...clockCheck, heldSymptom: { ...DATE_USED_DIRECTLY, sourceFile: undefined } },
-            ],
-          },
-        ],
-      }),
-    };
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+    });
+    const engines = createCheckEngines({
+      catalogues: [
+        {
+          checks: [
+            { ...clockCheck, heldSymptom: { ...DATE_USED_DIRECTLY, sourceFile: undefined } },
+          ],
+        },
+      ],
+    });
 
     const line = mapFindingToLine({
       content,
+      engines,
       finding: { ...CLOCK_FINDING, file: orderFile.value },
       showPage: ({ target }) => target,
     });
@@ -678,7 +678,7 @@ describe("mapFindingToLine", () => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const content = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
     const castFinding: CheckFinding = {
@@ -690,6 +690,7 @@ describe("mapFindingToLine", () => {
 
     const line = mapFindingToLine({
       content,
+      engines,
       finding: castFinding,
       showPage: ({ target }) => target,
     });
@@ -703,12 +704,13 @@ describe("mapFindingToLine", () => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const content = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
     const testFile = createRepoPath(TEST_FILE);
     assert(testFile.outcome === "ok");
 
     const line = mapFindingToLine({
       content,
+      engines,
       finding: { ...BRANCH_FINDING, file: testFile.value },
       showPage: ({ target }) => target,
     });
@@ -746,14 +748,12 @@ describe("mapFindingToLine", () => {
       );
 
     const line = mapFindingToLine({
-      content: {
-        ...createRuleContent({
-          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: honeRemedyCatalogue }],
-        }),
-        ...createCheckEngines({
-          catalogues: [{ checks: [{ ...honeRemedyTestBody, heldSymptom: BRANCH_IN_A_TEST }] }],
-        }),
-      },
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: honeRemedyCatalogue }],
+      }),
+      engines: createCheckEngines({
+        catalogues: [{ checks: [{ ...honeRemedyTestBody, heldSymptom: BRANCH_IN_A_TEST }] }],
+      }),
       finding: { ...BRANCH_FINDING, file: testFile.value },
       showPage,
     });
@@ -801,19 +801,17 @@ describe("mapFindingToLine", () => {
     };
 
     const line = mapFindingToLine({
-      content: {
-        ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-        ...createCheckEngines({
-          catalogues: [
-            {
-              checks: [
-                { ...testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
-                { ...teamCheck, heldSymptom: teamSymptom },
-              ],
-            },
-          ],
-        }),
-      },
+      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+      engines: createCheckEngines({
+        catalogues: [
+          {
+            checks: [
+              { ...testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
+              { ...teamCheck, heldSymptom: teamSymptom },
+            ],
+          },
+        ],
+      }),
       finding: { ...BRANCH_FINDING, file: testFile.value },
       showPage: ({ target }) => target,
     });
@@ -846,14 +844,12 @@ describe("mapFindingToLine", () => {
       .mockReturnValueOnce("team-rules/rules/typescript/recipes/it-each-over-typed-rows.md");
 
     const line = mapFindingToLine({
-      content: {
-        ...createRuleContent({
-          catalogues: [{ ruleSet: { name: acme.value }, catalogue: acmeRemedyCatalogue }],
-        }),
-        ...createCheckEngines({
-          catalogues: [{ checks: [{ ...acmeRemedyCheck, heldSymptom: acmeRemedySymptom }] }],
-        }),
-      },
+      content: createRuleContent({
+        catalogues: [{ ruleSet: { name: acme.value }, catalogue: acmeRemedyCatalogue }],
+      }),
+      engines: createCheckEngines({
+        catalogues: [{ checks: [{ ...acmeRemedyCheck, heldSymptom: acmeRemedySymptom }] }],
+      }),
       finding: { ...BRANCH_FINDING, file: testFile.value, ruleSet: { name: acme.value } },
       showPage,
     });
@@ -878,26 +874,24 @@ describe("mapFindingToLine", () => {
     assert(testFile.outcome === "ok");
 
     const line = mapFindingToLine({
-      content: {
-        ...createRuleContent({
-          catalogues: [
-            {
-              ruleSet: TOOL_RULE_SET,
-              catalogue: { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] },
-            },
-          ],
-        }),
-        ...createCheckEngines({
-          catalogues: [
-            {
-              checks: [
-                { ...clockCheck, heldSymptom: DATE_USED_DIRECTLY },
-                { ...castCheck, heldSymptom: CLAIMED_TYPE },
-              ],
-            },
-          ],
-        }),
-      },
+      content: createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] },
+          },
+        ],
+      }),
+      engines: createCheckEngines({
+        catalogues: [
+          {
+            checks: [
+              { ...clockCheck, heldSymptom: DATE_USED_DIRECTLY },
+              { ...castCheck, heldSymptom: CLAIMED_TYPE },
+            ],
+          },
+        ],
+      }),
       finding: { ...BRANCH_FINDING, file: testFile.value },
       showPage: ({ target }) => target,
     });
@@ -971,10 +965,10 @@ describe("mapFindingToLine", () => {
       };
 
       const printed = mapFindingToLine({
-        content: {
-          ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-          ...createCheckEngines({ catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }] }),
-        },
+        content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+        engines: createCheckEngines({
+          catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }],
+        }),
         finding: { ...TEAM_FINDING, file: orderFile.value, ruleSet: { name: acme.value } },
         showPage: ({ target }) => target,
       });
@@ -987,12 +981,12 @@ describe("mapFindingToLine", () => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const unsitedContent = createUnsitedContent({ castExpressions, clockSources, testBodyLogic });
+    const unsited = createUnsitedContent({ castExpressions, clockSources, testBodyLogic });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const line = mapFindingToLine({
-      content: unsitedContent,
+      ...unsited,
       finding: { ...TEAM_FINDING, file: orderFile.value },
       showPage: ({ target }) => target,
     });
@@ -1003,13 +997,13 @@ describe("mapFindingToLine", () => {
   });
 });
 
-describe("answeredLine", () => {
+describe("mapAnsweredToLine", () => {
   it("names each record that answers the finding, by its kind, after the finding's place and snippet, and names no correct use", () => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
     const clockCheck = createClockCheck({ clockSources });
-    const content = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
     const paths = everyOk({
       entries: [ORDER_FILE, WEBHOOK_FILE, DEBT_FILE, CLOCK_LOCATION_FILE] as const,
       resolve: createRepoPath,
@@ -1037,8 +1031,9 @@ describe("answeredLine", () => {
       },
     };
 
-    const line = answeredLine({
+    const line = mapAnsweredToLine({
       content,
+      engines,
       showPage: ({ target }) => target,
       answered: { finding: { ...CLOCK_FINDING, file: orderFile }, by: [debt, clockLocation] },
     });
@@ -1052,7 +1047,7 @@ describe("answeredLine", () => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const content = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
     const paths = everyOk({
       entries: [TEST_FILE, TEST_BODY_DEBT_FILE, NOTED_LOCATION_FILE] as const,
       resolve: createRepoPath,
@@ -1068,8 +1063,9 @@ describe("answeredLine", () => {
       record: { ...TEST_BODY_DEBT_RECORD, file: testFile },
     };
 
-    const line = answeredLine({
+    const line = mapAnsweredToLine({
       content,
+      engines,
       showPage: ({ target }) => target,
       answered: {
         finding: { ...BRANCH_FINDING, file: testFile },
@@ -1086,7 +1082,7 @@ describe("answeredLine", () => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const content = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
     const paths = everyOk({
       entries: [TEST_FILE, NOTED_LOCATION_FILE] as const,
       resolve: createRepoPath,
@@ -1098,8 +1094,9 @@ describe("answeredLine", () => {
       record: { ...NOTED_TEST_BODY_LOCATION_RECORD, file: testFile },
     };
 
-    const line = answeredLine({
+    const line = mapAnsweredToLine({
       content,
+      engines,
       showPage: ({ target }) => target,
       answered: { finding: { ...BRANCH_FINDING, file: testFile }, by: [notedLocation] },
     });
