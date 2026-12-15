@@ -73,7 +73,7 @@ const createSettings = (
     : settings;
 };
 
-const projectionProblemOf = (request: {
+const mapMeasurementsToProjectionProblem = (request: {
   readonly measurements: readonly NamedEngineMeasurement[];
 }): EnginePassFailure | undefined => {
   const unapplied = request.measurements.flatMap(({ unappliedSlices }) => unappliedSlices)[0];
@@ -135,7 +135,7 @@ const readVersionOneFindings = async (
   if (ran.outcome === "failed") {
     return refused(request.loadFailureDetail({ failure: ran.error }));
   }
-  const problem = projectionProblemOf({
+  const problem = mapMeasurementsToProjectionProblem({
     measurements: ran.value,
   });
   return problem === undefined
