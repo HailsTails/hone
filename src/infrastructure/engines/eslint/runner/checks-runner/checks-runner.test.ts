@@ -324,7 +324,7 @@ const createHeldProjectionFiles = (request: {
 }): ProjectionFiles => ({
   currentOf: vi.fn<ProjectionFiles["currentOf"]>().mockReturnValue({
     outcome: "ok",
-    value: new Map([...request.currents, ...createChecksFilesAsProjectWrites(request)]),
+    value: new Map([...createChecksFilesAsProjectWrites(request), ...request.currents]),
   }),
   writeAt: vi.fn<ProjectionFiles["writeAt"]>(),
   removeAt: vi.fn<ProjectionFiles["removeAt"]>(),
@@ -1157,6 +1157,15 @@ const ROOT_DECLARATION = { kind: "write", file: "hone.eslint.d.mts", text: DECLA
 
 const CHECKS_MODULE = { kind: "write", file: "hone.eslint.checks.mjs", text: CHECKS_MODULE_TEXT };
 
+const PACKAGE_CHECKS_MODULE_TEXT =
+  'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
+
+const PACKAGE_CHECKS_MODULE = {
+  kind: "write",
+  file: "hone.eslint.checks.mjs",
+  text: PACKAGE_CHECKS_MODULE_TEXT,
+};
+
 const CHECKS_DECLARATION = {
   kind: "write",
   file: "hone.eslint.checks.d.mts",
@@ -1199,8 +1208,13 @@ const createSliceProjections = (request: {
   };
   readonly root: CurrentProjection;
   readonly web: CurrentProjection;
+  readonly projectionFiles: EslintProjectionFiles;
 }): ReadonlyMap<RepoPath, CurrentProjection> =>
   new Map([
+    [
+      request.projectionFiles.checks.mjs.checks,
+      { presence: "present", text: PACKAGE_CHECKS_MODULE_TEXT },
+    ],
     [request.paths.checksProjection, request.root],
     [request.paths.packageSlice, request.web],
     [request.paths.checksDeclaration, DECLARATION_PRESENT],
@@ -1345,6 +1359,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       projectionFiles: projectionFiles.value,
       currents: createSliceProjections({
         paths,
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PROJECTION_THAT_DIFFERS,
       }),
@@ -1524,6 +1539,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const currents = new Map(
       createSliceProjections({
         paths,
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
@@ -1579,6 +1595,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const currents = new Map(
       createSliceProjections({
         paths,
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
@@ -1643,6 +1660,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       projectionFiles: projectionFiles.value,
       currents: createSliceProjections({
         paths: { checksDeclaration, checksProjection, packageDeclaration, packageSlice },
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
@@ -1691,6 +1709,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const currents = new Map(
       createSliceProjections({
         paths,
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
@@ -1789,6 +1808,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       projectionFiles: projectionFiles.value,
       currents: createSliceProjections({
         paths,
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PROJECTION_NOT_WRITTEN,
       }),
@@ -1841,6 +1861,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       projectionFiles: projectionFiles.value,
       currents: createSliceProjections({
         paths,
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PROJECTION_THAT_DIFFERS,
       }),
@@ -1897,6 +1918,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       projectionFiles: projectionFiles.value,
       currents: createSliceProjections({
         paths,
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PROJECTION_NOT_WRITTEN,
       }),
@@ -1955,6 +1977,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       projectionFiles: projectionFiles.value,
       currents: createSliceProjections({
         paths,
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
@@ -1977,7 +2000,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
           ],
         },
       },
-      linted: [[{ files: request.files }]],
+      linted: [[{ files: ["kept.ts"] }]],
     });
   });
 
@@ -2024,6 +2047,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       projectionFiles: projectionFiles.value,
       currents: createSliceProjections({
         paths,
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
@@ -2100,6 +2124,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       projectionFiles: projectionFiles.value,
       currents: createSliceProjections({
         paths: { checksDeclaration, checksProjection, packageDeclaration, packageSlice },
+        projectionFiles: projectionFiles.value,
         root: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
         web: PACKAGE_PROJECTION_PRESENT,
       }),
@@ -2362,6 +2387,57 @@ describe("createRequestChecksRunner, removing alternate projection files", () =>
 });
 
 describe("createRequestChecksRunner, giving the projection as project", () => {
+  it.each<{ readonly entry: "project" | "run" }>([{ entry: "project" }, { entry: "run" }])(
+    "fails to $entry when two checks enable the same plugin rule",
+    async ({ entry }) => {
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const kept = createRepoPath("kept.ts");
+      assert(kept.outcome === "ok");
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const teamRuleSet = createRuleSetName("team");
+      assert(teamRuleSet.outcome === "ok");
+      const teamSymptom = {
+        ruleSet: { name: teamRuleSet.value },
+        name: "rebinding",
+        title: "Rebinding",
+      };
+      const teamBinding = {
+        ruleSet: { name: teamRuleSet.value },
+        engine: "eslint",
+        checkOptions: { kind: "piece" },
+        anchor: { kind: "file" },
+        pieceRoot: "/repo/team",
+        settings: { pluginNamespace: "team", reuses: "eslint", rule: "no-param-reassign" },
+        checkSettings: {},
+        edition: firstEdition.value,
+      } as const;
+
+      const { runnerOver } = createProjectingRunner({ projectionFiles: projectionFiles.value });
+
+      const projected = await runnerOver[entry]({
+        ...createClassCheckRequest({ kept: kept.value }),
+        checks: [
+          { name: "parameter", symptom: teamSymptom, engines: [{ name: "eslint" }] },
+          { name: "argument", symptom: teamSymptom, engines: [{ name: "eslint" }] },
+        ],
+        bindings: [
+          { ...teamBinding, address: "rebinding#parameter" },
+          { ...teamBinding, address: "rebinding#argument" },
+        ],
+      });
+
+      expect(projected).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "tool-failed",
+          detail: "several checks enable the ESLint rule team/no-param-reassign",
+        },
+      });
+    },
+  );
+
   it("gives exactly the text a run compares against, for hone.eslint.mjs, and touches no repository", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
@@ -2545,7 +2621,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       outcome: "ok",
       value: [
         { kind: "write", file: paths.checksProjection, text: CURRENT_PROJECTION_TEXT },
-        CHECKS_MODULE,
+        PACKAGE_CHECKS_MODULE,
         { kind: "write", file: paths.packageSlice, text: PACKAGE_PROJECTION_TEXT },
         ROOT_DECLARATION,
         CHECKS_DECLARATION,
@@ -2597,7 +2673,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
             answered,
           }),
         },
-        CHECKS_MODULE,
+        PACKAGE_CHECKS_MODULE,
         {
           kind: "write",
           file: packageSlice,
@@ -2751,7 +2827,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       outcome: "ok",
       value: [
         { kind: "write", file: paths.checksProjection, text: CURRENT_PROJECTION_TEXT },
-        CHECKS_MODULE,
+        PACKAGE_CHECKS_MODULE,
         { kind: "write", file: paths.packageSlice, text: PACKAGE_PROJECTION_TEXT },
         ROOT_DECLARATION,
         CHECKS_DECLARATION,
@@ -2788,7 +2864,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       outcome: "ok",
       value: [
         { kind: "write", file: paths.checksProjection, text: CURRENT_PROJECTION_TEXT },
-        CHECKS_MODULE,
+        PACKAGE_CHECKS_MODULE,
         { kind: "write", file: paths.packageSlice, text: PACKAGE_PROJECTION_TEXT },
         ROOT_DECLARATION,
         CHECKS_DECLARATION,
