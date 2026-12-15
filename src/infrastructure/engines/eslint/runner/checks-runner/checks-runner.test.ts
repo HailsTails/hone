@@ -8,6 +8,7 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
+import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath, isRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { TeamRuleSet } from "../../../../../domain/rule-set/clause-address-types.ts";
@@ -18,6 +19,7 @@ import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileRemovalPort } from "../../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
@@ -231,9 +233,18 @@ const CLASS_PROJECTED = {
 const CHECKS_MODULE_TEXT =
   'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
 
+const ROOT_SLICE = {
+  typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+  testFiles: DEFAULT_TEST_FILES,
+  sliceDirectory: undefined,
+};
+
+const PACKAGE_SLICE = { ...ROOT_SLICE, sliceDirectory: repoPathOf("packages/web") };
+
 const CURRENT_PROJECTION_TEXT = createChecksProjectionText({
   kind: "mjs",
   checksImport: "./hone.eslint.checks.mjs",
+  ...ROOT_SLICE,
   checks: [CLASS_PROJECTED],
   answered: [],
 });
@@ -1170,6 +1181,7 @@ const PACKAGE_DECLARATION = {
 const PACKAGE_PROJECTION_TEXT = createChecksProjectionText({
   kind: "mjs",
   checksImport: "../../hone.eslint.checks.mjs",
+  ...PACKAGE_SLICE,
   checks: [CLASS_PROJECTED],
   answered: [],
 });
@@ -2459,6 +2471,45 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     });
   });
 
+  it("writes a scoped check's block from the run's test files, so a change to them makes the committed projection differ", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = {
+      checksProjection: "hone.eslint.mjs",
+      kept: "kept.ts",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { checksProjection, kept } = built;
+    const paths = { checksProjection, kept };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { runnerOver } = createProjectingRunner({ projectionFiles: projectionFiles.value });
+
+    const projected = await runnerOver.project({
+      ...createClassCheckRequest(paths),
+      testFiles: { suffixes: ["test"], folders: ["__tests__"], integrationSuffixes: [] },
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value, scope: "tests" }],
+    });
+
+    expect(projected).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "write",
+          file: paths.checksProjection,
+          text: 'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n',
+        },
+        {
+          kind: "write",
+          file: "hone.eslint.checks.mjs",
+          text: 'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n',
+        },
+        ROOT_DECLARATION,
+        CHECKS_DECLARATION,
+      ],
+    });
+  });
+
   it("gives the same files when it projects again over a tree that holds what it projected", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
@@ -2532,6 +2583,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
           text: createChecksProjectionText({
             kind: "mjs",
             checksImport: "./hone.eslint.checks.mjs",
+            ...ROOT_SLICE,
             checks: [CLASS_PROJECTED],
             answered,
           }),
@@ -2616,6 +2668,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
           text: createChecksProjectionText({
             kind: "mjs",
             checksImport: "./hone.eslint.checks.mjs",
+            ...ROOT_SLICE,
             checks: [CLASS_PROJECTED],
             answered,
           }),
@@ -2627,6 +2680,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
           text: createChecksProjectionText({
             kind: "mjs",
             checksImport: "../../hone.eslint.checks.mjs",
+            ...PACKAGE_SLICE,
             checks: [CLASS_PROJECTED],
             answered: rooted,
           }),
@@ -3470,6 +3524,283 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
           { file: "team.checks.ts", state: "left-over" },
         ],
       },
+    });
+  });
+});
+
+const SCOPED_TEST_FILES = {
+  suffixes: ["test"],
+  folders: ["__tests__"],
+  integrationSuffixes: [],
+} satisfies NamedEslintRunRequest["testFiles"];
+
+const SCOPED_PROJECTION_TEXT =
+  'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
+
+const SCOPED_CHECKS_MODULE_TEXT =
+  'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n';
+
+const SCOPED_PACKAGE_PROJECTION_TEXT =
+  'import checks from "../../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
+
+const SCOPED_ROOT_PROJECTION_WITH_A_PACKAGE_TEXT =
+  'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
+
+const SCOPED_CHECKS_MODULE_WITH_A_PACKAGE_TEXT =
+  'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n';
+
+const SCOPED_HIT = {
+  ruleId: "hone/authored-class-or-this#class-keyword",
+  line: 1,
+  column: 1,
+  message: "class",
+};
+
+const createScopedRepository = (request: {
+  readonly projectionFiles: EslintProjectionFiles;
+  readonly slices: readonly (readonly [RepoPath, CurrentProjection])[];
+}): Partial<ChecksRepository> => {
+  const { configuration, declaration, checks, checksDeclaration } =
+    request.projectionFiles.checks.mjs;
+  return {
+    projectionFiles: {
+      currentOf: vi.fn<ProjectionFiles["currentOf"]>().mockReturnValue({
+        outcome: "ok",
+        value: new Map([
+          [configuration, { presence: "present", text: SCOPED_PROJECTION_TEXT }],
+          [declaration, DECLARATION_PRESENT],
+          [checks, { presence: "present", text: SCOPED_CHECKS_MODULE_TEXT }],
+          [checksDeclaration, DECLARATION_PRESENT],
+          ...request.slices,
+        ]),
+      }),
+      writeAt: vi.fn<ProjectionFiles["writeAt"]>(),
+      removeAt: vi.fn<ProjectionFiles["removeAt"]>(),
+    },
+    sourceLines: vi
+      .fn<ChecksRepository["sourceLines"]>()
+      .mockReturnValue({ outcome: "ok", value: ["class Order {}"] }),
+  };
+};
+
+const createScopedRunRequest = (request: {
+  readonly files: readonly RepoPath[];
+  readonly edition: Edition;
+}) => ({
+  ...SELECTING_THE_CLASS_CHECK,
+  testFiles: SCOPED_TEST_FILES,
+  files: request.files,
+  trackedPaths: request.files,
+  bindings: [{ ...CLASS_BINDING, edition: request.edition, scope: "tests" as const }],
+});
+
+describe("createRequestChecksRunner, over a test-scoped check and the run's test files", () => {
+  it("reports a hit only at the file the run's test folders make a test", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = {
+      test: "src/__tests__/a.ts",
+      production: "src/a.ts",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { test, production } = built;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
+      outcome: "ok",
+      value: [
+        { filePath: `${SCRATCH_REPO_ROOT}/src/__tests__/a.ts`, messages: [SCOPED_HIT] },
+        { filePath: `${SCRATCH_REPO_ROOT}/src/a.ts`, messages: [SCOPED_HIT] },
+      ],
+    });
+
+    const outcome = await createQueryRunner({
+      projectionFiles: projectionFiles.value,
+      currents: new Map(),
+      fileText: createDefaultFileTextPort({}),
+      query: queryInstanceOver(CONFIGURED_ON),
+      governance: { lintFiles },
+      repository: createScopedRepository({ projectionFiles: projectionFiles.value, slices: [] }),
+    }).run(createScopedRunRequest({ files: [test, production], edition: firstEdition.value }));
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        hits: [
+          {
+            file: test,
+            check: "authored-class-or-this#class-keyword",
+            anchor: { line: 1, column: 0 },
+            snippet: "class Order {}",
+          },
+        ],
+        measured: [{ file: test, check: "authored-class-or-this#class-keyword" }],
+        projection: "current",
+        slices: [],
+      },
+    });
+  });
+
+  it("reports an ignore only at the file the run's test folders make a test", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = {
+      test: "src/__tests__/a.ts",
+      production: "src/a.ts",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { test, production } = built;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const outcome = await createQueryRunner({
+      projectionFiles: projectionFiles.value,
+      currents: new Map(),
+      fileText: createDefaultFileTextPort({}),
+      query: {
+        ignoredState: () => Promise.resolve({ outcome: "ok", value: "ignored" }),
+        ruleState: vi.fn<QueryInstance["ruleState"]>(),
+        configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
+      },
+      governance: lintingNothing(),
+      repository: createScopedRepository({ projectionFiles: projectionFiles.value, slices: [] }),
+    }).run(createScopedRunRequest({ files: [test, production], edition: firstEdition.value }));
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        nativeExceptions: [
+          { kind: "ignore", check: "authored-class-or-this#class-keyword", file: test },
+        ],
+        projection: "current",
+        slices: [],
+      },
+    });
+  });
+
+  it("holds the projection not in effect when the team's config leaves the rule out of a test file the run's test folders name", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = {
+      test: "src/__tests__/a.ts",
+      production: "src/a.ts",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { test, production } = built;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const governance = lintingNothing();
+
+    const outcome = await createQueryRunner({
+      projectionFiles: projectionFiles.value,
+      currents: new Map(),
+      fileText: createDefaultFileTextPort({}),
+      query: {
+        ignoredState: () => Promise.resolve({ outcome: "ok", value: "checked" }),
+        ruleState: vi
+          .fn<QueryInstance["ruleState"]>()
+          .mockResolvedValueOnce({ outcome: "ok", value: RULE_ABSENT })
+          .mockResolvedValueOnce({ outcome: "ok", value: CONFIGURED_ON }),
+        configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
+      },
+      governance,
+      repository: createScopedRepository({ projectionFiles: projectionFiles.value, slices: [] }),
+    }).run(createScopedRunRequest({ files: [test, production], edition: firstEdition.value }));
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
+
+    expect({ outcome, linted }).toEqual({
+      outcome: {
+        outcome: "ok",
+        value: {
+          ...NOTHING_FOUND,
+          projection: "not-included",
+          projectionFile: "hone.eslint.mjs",
+          recovery: { kind: "include-projection" },
+          slices: [],
+        },
+      },
+      linted: [],
+    });
+  });
+
+  it("names a package file unapplied when the team's config leaves the rule out of a test file the run's test folders name", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = {
+      test: "packages/web/src/__tests__/a.ts",
+      production: "packages/web/src/a.ts",
+      rootProjection: "disciplines.eslint.mjs",
+      webProjection: "packages/web/disciplines.eslint.mjs",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { test, production, rootProjection, webProjection } = built;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const checksRunnerRequest = createQueryRequest({
+      projectionFiles: projectionFiles.value,
+      currents: new Map(),
+      governance: lintingNothing(),
+      fileText: createDefaultFileTextPort({}),
+      query: queryInstanceOver(RULE_ABSENT),
+    });
+
+    const measured = await runNamedConfiguration({
+      ...checksRunnerRequest,
+      run: createScopedRunRequest({ files: [test, production], edition: firstEdition.value }),
+      names: {
+        settingsFile: "disciplines.json",
+        configuration: rootProjection,
+        packageFiles: [webProjection],
+        ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
+      },
+    });
+
+    expect(measured).toMatchObject({ outcome: "ok", value: { unappliedSlices: [webProjection] } });
+  });
+
+  it("reports a package's file current when it holds the scoped block written relative to the package", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = {
+      kept: "kept.ts",
+      webConfig: "packages/web/eslint.config.mjs",
+      packageSlice: "packages/web/hone.eslint.mjs",
+      packageDeclaration: "packages/web/hone.eslint.d.mts",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, webConfig, packageSlice, packageDeclaration } = built;
+    const { configuration, checks } = projectionFiles.value.checks.mjs;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const outcome = await createQueryRunner({
+      projectionFiles: projectionFiles.value,
+      currents: new Map(),
+      fileText: createDefaultFileTextPort({}),
+      query: queryInstanceOver(CONFIGURED_ON),
+      governance: lintingNothing(),
+      repository: createScopedRepository({
+        projectionFiles: projectionFiles.value,
+        slices: [
+          [
+            configuration,
+            { presence: "present", text: SCOPED_ROOT_PROJECTION_WITH_A_PACKAGE_TEXT },
+          ],
+          [checks, { presence: "present", text: SCOPED_CHECKS_MODULE_WITH_A_PACKAGE_TEXT }],
+          [packageSlice, { presence: "present", text: SCOPED_PACKAGE_PROJECTION_TEXT }],
+          [packageDeclaration, DECLARATION_PRESENT],
+        ],
+      }),
+    }).run({
+      ...createScopedRunRequest({ files: [kept], edition: firstEdition.value }),
+      trackedPaths: [kept, webConfig],
+    });
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: { ...NOTHING_FOUND, projection: "current", slices: [] },
     });
   });
 });

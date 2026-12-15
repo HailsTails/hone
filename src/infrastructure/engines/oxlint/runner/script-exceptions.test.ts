@@ -67,7 +67,7 @@ it.each([
     }),
     scopes: [
       {
-        folder: "",
+        directory: undefined,
         config: config.value,
         files: [checked.value],
         file: projectionFile.value,
