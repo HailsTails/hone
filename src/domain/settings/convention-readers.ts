@@ -28,7 +28,7 @@ export const mapConventionReadersToSettingsOutcome = (request: {
     value: request.declared
       .filter((key) => !read.includes(key))
       .flatMap((key): readonly SettingsNote[] =>
-        key === "testFiles" ? [] : [{ kind: "declared-not-read", key }],
+        key === "testFiles" || key === "fixtures" ? [] : [{ kind: "declared-not-read", key }],
       ),
   };
 };
