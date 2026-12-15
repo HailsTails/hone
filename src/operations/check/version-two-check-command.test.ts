@@ -213,7 +213,7 @@ it.each<{
 
     expect(run).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      error: { context: "settings", failure: { kind: "landing-revision-required" } },
     });
     expect(touched).not.toHaveBeenCalled();
   },

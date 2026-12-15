@@ -1,6 +1,6 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { ReadConfigReferences } from "../../runner/pieces/config-references.ts";
 import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
+import type { ReadConfigReferences } from "../../runner/toolchain/config-references.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 
 export type StrictOption =

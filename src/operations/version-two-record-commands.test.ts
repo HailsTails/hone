@@ -1046,7 +1046,7 @@ describe("runVersionTwoPruneDebt, no-new-findings without a landing commit", () 
 
     expect(pruned).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      error: { context: "settings", failure: { kind: "landing-revision-required" } },
     });
     expect(input.stages.engines).not.toHaveBeenCalled();
   });
@@ -1083,7 +1083,7 @@ describe("runVersionTwoRecordDebt, no-new-findings in the config file", () => {
 
     expect(recorded).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      error: { context: "settings", failure: { kind: "landing-revision-required" } },
     });
     expect(input.stages.engines).not.toHaveBeenCalled();
   });
