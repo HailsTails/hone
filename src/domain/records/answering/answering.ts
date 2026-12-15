@@ -56,6 +56,7 @@ import {
   mapSiteToUnreportedSpecifics,
   type UnreportedSpecific,
   listReachedPlaces,
+  type RecipeChecks,
   type Site,
 } from "./record-reach.ts";
 import {
@@ -342,11 +343,12 @@ const nativeHoldings = (
 
 type StaleJudgement = { readonly judgement: "stale"; readonly reason: StaleReason } | Unjudged;
 
-const createStaleJudgement = (request: {
-  readonly record: HoneRecord;
-  readonly checks: readonly HeldCheck<"recipes">[];
-  readonly measurements: MeasurementIndex;
-}): StaleJudgement => {
+const createStaleJudgement = (
+  request: RecipeChecks & {
+    readonly record: HoneRecord;
+    readonly measurements: MeasurementIndex;
+  },
+): StaleJudgement => {
   const reached = listReachedPlaces(request);
   const measurements = reached.map((place) =>
     mapPlaceToMeasurement({ measurements: request.measurements, reached: place }),
