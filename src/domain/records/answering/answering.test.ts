@@ -3982,7 +3982,6 @@ describe("answerCountedFindings, a count just written", () => {
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 2 } };
     const secondClass: CheckFinding = { ...noClassInA, anchor: { line: 12, column: 1 } };
-    const located = createLocatedClassInA({ fileA, authorisedFile });
     const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
     const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
 
