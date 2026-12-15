@@ -3,14 +3,32 @@ import type { MeasureVersionOneProjection } from "../../../application/ports/upg
 import type { Result } from "../../../domain/result.ts";
 import type { RunNamedConfiguration } from "../../engines/protocol/checks/load-named-configuration-run.ts";
 
-export const createVersionOneEslintMeasurement =
-  (options: {
-    readonly loadNamedConfigurationRun: () => Promise<
-      Result<RunNamedConfiguration, NamedEngineFailure>
-    >;
-  }): MeasureVersionOneProjection =>
-  async ({ run, projection }) => {
-    const runNamedConfiguration = await options.loadNamedConfigurationRun();
+type LoadedRun = Promise<Result<RunNamedConfiguration, NamedEngineFailure>>;
+
+const LOADED = "loaded";
+
+const loadOnce = (request: {
+  readonly held: Map<typeof LOADED, LoadedRun>;
+  readonly load: () => LoadedRun;
+}): LoadedRun => {
+  const earlier = request.held.get(LOADED);
+  if (earlier !== undefined) {
+    return earlier;
+  }
+  const loading = request.load();
+  request.held.set(LOADED, loading);
+  return loading;
+};
+
+export const createVersionOneEslintMeasurement = (options: {
+  readonly loadNamedConfigurationRun: () => LoadedRun;
+}): MeasureVersionOneProjection => {
+  const held = new Map<typeof LOADED, LoadedRun>();
+  return async ({ run, projection }) => {
+    const runNamedConfiguration = await loadOnce({
+      held,
+      load: options.loadNamedConfigurationRun,
+    });
     if (runNamedConfiguration.outcome === "failed") return runNamedConfiguration;
     return runNamedConfiguration.value({
       run: { ...run, bindings: run.bindings.filter(({ engine }) => engine === "eslint") },
@@ -22,3 +40,4 @@ export const createVersionOneEslintMeasurement =
       },
     });
   };
+};

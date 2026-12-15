@@ -2,14 +2,13 @@ import { z } from "zod";
 
 import type { NamedEngineFailure } from "../../../../application/ports/engine/engine-port.ts";
 import type {
-  NamedEngineRun,
+  NamedEngineMeasurement,
   NamedEngineRunRequest,
 } from "../../../../application/ports/engine/engine-run.ts";
 import type {
   RunnerLocation,
   RunnerModuleOf,
 } from "../../../../application/ports/engine/runner-location.ts";
-import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { mapReportToEngineRun, type ReportingEngine } from "../engine-run/engine-run.ts";
@@ -22,15 +21,10 @@ import {
 } from "./checks-runner-module-schema.ts";
 import type { ProjectedRunNames } from "./checks-runner-types.ts";
 
-export type NamedConfigurationMeasurement = {
-  readonly report: NamedEngineRun;
-  readonly unappliedSlices: readonly RepoPath[];
-};
-
 export type RunNamedConfiguration = (request: {
   readonly run: NamedEngineRunRequest;
   readonly names: ProjectedRunNames;
-}) => Promise<Result<NamedConfigurationMeasurement, NamedEngineFailure>>;
+}) => Promise<Result<NamedEngineMeasurement, NamedEngineFailure>>;
 
 const namedConfigurationModuleSchema = z.object({
   namedChecksRunner: namedChecksRunnerModuleSchema.pick({ fileScope: true, projectedKinds: true }),

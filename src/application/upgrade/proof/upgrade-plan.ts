@@ -24,7 +24,6 @@ import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.t
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type {
-  ProjectionKind,
   SettingsFileFormat,
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
@@ -32,10 +31,9 @@ import type { PlanRefusal, ProjectionFailure } from "../../ports/upgrade/plan-re
 import type { RecordAnswered } from "../../ports/upgrade/record-answer-oracle.ts";
 import type { VersionOneReading } from "../../ports/upgrade/version-one-reading.ts";
 import { reachBeyondEntriesOf } from "../mapping/written-reach.ts";
+import { createWrittenSettingsFile } from "../mapping/written-settings.ts";
 import { recordInputsOf } from "../record-answers/record-inputs.ts";
 import type { PlannedRepoFile } from "./planned-repo-file.ts";
-
-export const WRITTEN_PROJECTION_KIND: ProjectionKind = "mjs";
 
 export type PlannedProjection = {
   readonly entries: readonly ProjectionEntry[];
@@ -103,11 +101,7 @@ const mapInputsToVersionTwo = (request: {
     ? {
         outcome: "ok",
         value: {
-          settings: {
-            ...selection.value,
-            eslintProjectionKind: WRITTEN_PROJECTION_KIND,
-            target: undefined,
-          },
+          settings: createWrittenSettingsFile(selection.value),
           records: records.value,
         },
       }

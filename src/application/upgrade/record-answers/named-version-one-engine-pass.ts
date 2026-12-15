@@ -3,7 +3,7 @@ import { mappedSettings } from "../../../domain/records/upgrade/settings-mapping
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
-import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
+import type { NamedEngineMeasurement, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type {
   EngineFindings,
@@ -13,7 +13,6 @@ import type {
 import type {
   CheckedVersionOneProjection,
   MeasureVersionOneProjection,
-  ProjectionMeasurement,
 } from "../../ports/upgrade/version-one-measurement.ts";
 import { mapCataloguesToEngineChecks } from "../../run/engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "../../run/engines/named-engines-run.ts";
@@ -22,7 +21,7 @@ import {
   type NamedSettingsReading,
   readNamedSettingsFile,
 } from "../../run/settings/read-settings.ts";
-import { WRITTEN_PROJECTION_KIND } from "../proof/upgrade-plan.ts";
+import { createWrittenSettingsFile } from "../mapping/written-settings.ts";
 import {
   versionOneAnsweredFilesOf,
   versionOneNamesOf,
@@ -67,11 +66,7 @@ const createSettings = (
   const settings = readNamedSettingsFile({
     ...request,
     path: request.settingsPath,
-    file: {
-      ...mapped.value.settings,
-      eslintProjectionKind: WRITTEN_PROJECTION_KIND,
-      target: undefined,
-    },
+    file: createWrittenSettingsFile(mapped.value.settings),
   });
   return settings.outcome === "failed"
     ? refused(`could not read the version one check bindings: ${settings.error.kind}`)
@@ -79,7 +74,7 @@ const createSettings = (
 };
 
 const projectionProblemOf = (request: {
-  readonly measurements: readonly ProjectionMeasurement<NamedEngineRun>[];
+  readonly measurements: readonly NamedEngineMeasurement[];
 }): EnginePassFailure | undefined => {
   const unapplied = request.measurements.flatMap(({ unappliedSlices }) => unappliedSlices)[0];
   if (unapplied !== undefined) {
