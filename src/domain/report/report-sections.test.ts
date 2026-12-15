@@ -87,6 +87,7 @@ const EMPTY_REPORT: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
   excluded: [],
+  fixtures: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],
@@ -117,6 +118,7 @@ describe("RUN_SECTION_NAMES", () => {
   it("names every section in the order the report prints them", () => {
     expect(RUN_SECTION_NAMES).toEqual([
       "excluded",
+      "fixtures",
       "nested-repositories",
       "not-adopted",
       "not-run",
@@ -148,6 +150,7 @@ describe("runSectionRoleOf", () => {
   it.each<{ readonly section: RunSectionName; readonly role: RunSectionRole }>([
     { section: "findings", role: "failing" },
     { section: "nested-repositories", role: "informational" },
+    { section: "fixtures", role: "informational" },
     { section: "answered", role: "informational" },
     { section: "forfeitures", role: "informational" },
     { section: "held", role: "informational" },

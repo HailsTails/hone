@@ -197,6 +197,7 @@ const createHoldingStages = (request: {
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
   engines: vi
@@ -718,6 +719,7 @@ describe("createRecordCommands", () => {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
         unmatchedExcludes: [excluded],
+        fixtureFiles: [],
       },
     });
     const settingsText: SettingsText = {
@@ -845,6 +847,7 @@ describe("createRecordCommands", () => {
           tree: { tracked: [loopFile], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
+          fixtureFiles: [],
         },
       }),
     };

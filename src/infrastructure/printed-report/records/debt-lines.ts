@@ -23,6 +23,7 @@ const STALE_REASON_TEXT: Readonly<Record<StaleReason, string>> = {
   "credited-nothing": "nothing it holds is found",
   "file-gone": "its file is no longer in the repository",
   "file-excluded": "its file is excluded by the settings, so nothing there was checked",
+  "file-fixture": "its file is in a fixture folder, which holds test data no check judges",
   "file-generated":
     "its file is declared generated, so the checks it reaches leave it to its outside party",
   "file-in-nested-repository":

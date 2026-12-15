@@ -93,6 +93,7 @@ const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): Version
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
 });
