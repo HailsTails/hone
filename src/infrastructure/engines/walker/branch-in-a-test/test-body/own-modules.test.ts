@@ -5,7 +5,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerDisk, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
@@ -300,7 +300,7 @@ describe("createModuleOriginReader", () => {
       const readModuleOrigin = createModuleOriginReader({
         repository: {
           files: [tsconfigPath, basePath],
-          readPresence: vi.fn().mockReturnValue("present"),
+          readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
           disk: textsDisk({ root: "/repo", texts }),
           testFiles: DEFAULT_TEST_FILES,
           readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
@@ -319,6 +319,41 @@ describe("createModuleOriginReader", () => {
       });
     },
   );
+
+  it("reads no tsconfig for a test file whose specifiers are all relative", async () => {
+    const paths = everyOk({
+      entries: ["tsconfig.json", "src/a.test.ts"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [tsconfigPath, aTest] = paths.value;
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const tsconfigText = '{ "compilerOptions": { "baseUrl": "." } }';
+    const disk = textsDisk({ root: "/repo", texts: { "tsconfig.json": tsconfigText } });
+    const readText = vi
+      .fn<WalkerDisk["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: tsconfigText });
+    const readModuleOrigin = createModuleOriginReader({
+      repository: {
+        files: [tsconfigPath],
+        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
+        disk: { ...disk, readText },
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+
+    const origin = readModuleOrigin({ file: aTest, specifier: "./paths.ts" });
+
+    expect({ origin, read: readText.mock.calls }).toEqual({ origin: "own", read: [] });
+  });
 
   it("places an alias whose target is outside the repository as outside", async () => {
     const paths = everyOk({

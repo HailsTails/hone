@@ -99,7 +99,14 @@ export const createModuleOriginReader = (request: {
     root: disk.root,
     readParsedTsconfig,
   });
-  const aliasDeclaration = readAliasDeclaration({ files: repository.files, readTsconfigSettings });
+  const aliasDeclarations = new Map<"repository", AliasDeclaration>();
+  const readRepositoryAliasDeclaration = (): AliasDeclaration => {
+    const known = aliasDeclarations.get("repository");
+    if (known !== undefined) return known;
+    const declaration = readAliasDeclaration({ files: repository.files, readTsconfigSettings });
+    aliasDeclarations.set("repository", declaration);
+    return declaration;
+  };
   const aliasOrigins = new Map<string, ModuleOrigin>();
 
   const readAliasOrigin = ({
@@ -109,7 +116,7 @@ export const createModuleOriginReader = (request: {
     readonly file: RepoPath;
     readonly specifier: string;
   }): ModuleOrigin => {
-    if (aliasDeclaration === "none") return "outside";
+    if (readRepositoryAliasDeclaration() === "none") return "outside";
     const config = readGoverningTsconfig({ file });
     if (config === undefined) return "outside";
     const { options } = readTsconfigSettings({ config });

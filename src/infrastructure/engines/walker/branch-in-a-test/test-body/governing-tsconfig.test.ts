@@ -235,14 +235,11 @@ describe("createTsconfigReaders", () => {
     const readDirectory = vi
       .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValue(["/repo/src/a.ts"]);
-    const disk = textsDisk({
-      root: "/repo",
-      texts: { "tsconfig.json": '{ "compilerOptions": { "baseUrl": "." }, "include": ["src"] }' },
-    });
-    const readText = vi.fn<WalkerDisk["readText"]>().mockReturnValue({
-      outcome: "ok",
-      value: '{ "compilerOptions": { "baseUrl": "." }, "include": ["src"] }',
-    });
+    const tsconfigText = '{ "compilerOptions": { "baseUrl": "." }, "include": ["src"] }';
+    const disk = textsDisk({ root: "/repo", texts: { "tsconfig.json": tsconfigText } });
+    const readText = vi
+      .fn<WalkerDisk["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: tsconfigText });
     const { readTsconfigSettings } = createTsconfigReaders({
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
       disk: { ...disk, readText },
@@ -270,14 +267,11 @@ describe("createTsconfigReaders", () => {
     const readDirectory = vi
       .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValue(["/repo/src/a.ts"]);
-    const disk = textsDisk({
-      root: "/repo",
-      texts: { "tsconfig.json": '{ "compilerOptions": { "baseUrl": "." }, "include": ["src"] }' },
-    });
-    const readText = vi.fn<WalkerDisk["readText"]>().mockReturnValue({
-      outcome: "ok",
-      value: '{ "compilerOptions": { "baseUrl": "." }, "include": ["src"] }',
-    });
+    const tsconfigText = '{ "compilerOptions": { "baseUrl": "." }, "include": ["src"] }';
+    const disk = textsDisk({ root: "/repo", texts: { "tsconfig.json": tsconfigText } });
+    const readText = vi
+      .fn<WalkerDisk["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: tsconfigText });
     const { readParsedTsconfig, readTsconfigSettings } = createTsconfigReaders({
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
       disk: { ...disk, readText },
