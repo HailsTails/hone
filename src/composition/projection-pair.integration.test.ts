@@ -636,17 +636,17 @@ describe.each(ESLINT_LINES)(
           checks: checks.value,
           answered: VERSION_TWO_ANSWERED,
         });
-        expect([
+        const made = [
           fileText.write({ path: `${scratch}/hone.eslint.checks.mjs`, text: checksText }),
           fileText.write({ path: `${scratch}/hone.eslint.mjs`, text }),
-        ]).toEqual([DONE, DONE]);
+        ];
         const { ESLint } = await modules.eslint();
         const eslint = new ESLint({ cwd: scratch, overrideConfigFile: "hone.eslint.mjs" });
         const config = resolvedConfigSchema.parse(
           await eslint.calculateConfigForFile(expected.file),
         );
         assert.isDefined(config);
-        expect(config.rules).toEqual(expected.versionTwoRules);
+        expect([made, config.rules]).toEqual([[DONE, DONE], expected.versionTwoRules]);
       },
     );
   },

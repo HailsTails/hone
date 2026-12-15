@@ -1,21 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LAYERS_OBJECT_FORM, objectFormLayersSchema } from "./layers-object-form.ts";
-
-describe("objectFormLayersSchema", () => {
-  it.each([
-    { name: "the earlier object form", layers: { domain: ["src/domain"] }, objectForm: true },
-    { name: "a layer declared with no folders", layers: { domain: [] }, objectForm: true },
-    { name: "an empty object", layers: {}, objectForm: true },
-    { name: "the ordered list", layers: [], objectForm: false },
-    { name: "an object naming another layer", layers: { domian: ["src"] }, objectForm: false },
-    { name: "a layer given one folder as text", layers: { domain: "src" }, objectForm: false },
-  ])("reads $name as object form: $objectForm", ({ layers, objectForm }) => {
-    const parsed = objectFormLayersSchema.safeParse(layers);
-
-    expect(parsed.success).toBe(objectForm);
-  });
-});
+import { LAYERS_OBJECT_FORM } from "./layers-object-form.ts";
 
 describe("LAYERS_OBJECT_FORM.read", () => {
   it("reads layers in their earlier object form, keeping the rest of the document", () => {
@@ -31,6 +16,17 @@ describe("LAYERS_OBJECT_FORM.read", () => {
   });
 
   it.each([
+    { name: "a layer declared with no folders", layers: { domain: [] } },
+    { name: "an empty object", layers: {} },
+  ])("reads $name as the object form", ({ layers }) => {
+    const document = { layers };
+
+    const reading = LAYERS_OBJECT_FORM.read(document);
+
+    expect(reading).toEqual({ kind: "object-form", layers, document });
+  });
+
+  it.each([
     { name: "layers as an ordered list", document: { version: 2, layers: [] } },
     { name: "no layers", document: { version: 2 } },
     { name: "a document that is not an object", document: "text" },
@@ -38,6 +34,17 @@ describe("LAYERS_OBJECT_FORM.read", () => {
     const reading = LAYERS_OBJECT_FORM.read(document);
 
     expect(reading).toEqual({ kind: "not-object-form" });
+  });
+
+  it("refuses an object form giving one folder as text", () => {
+    const document = { version: 2, layers: { domain: "src/domain" } };
+
+    const reading = LAYERS_OBJECT_FORM.read(document);
+
+    expect(reading).toEqual({
+      kind: "malformed",
+      detail: "✖ Invalid input: expected array, received string\n  → at domain",
+    });
   });
 
   it("refuses an object form naming a layer it never held", () => {

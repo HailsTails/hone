@@ -44,6 +44,24 @@ describe("layersWireSchema refusals", () => {
       },
     },
     {
+      name: "one folder listed twice within a layer",
+      wire: [{ name: "domain", role: "domain", folders: ["src/domain", "src/domain"] }],
+      issue: {
+        message: "src/domain is listed more than once; a folder belongs to one layer, once",
+        path: [],
+      },
+    },
+    {
+      name: "one folder listed three times within a layer",
+      wire: [
+        { name: "domain", role: "domain", folders: ["src/domain", "src/domain", "src/domain"] },
+      ],
+      issue: {
+        message: "src/domain is listed more than once; a folder belongs to one layer, once",
+        path: [],
+      },
+    },
+    {
       name: "two layers of one name",
       wire: [
         { name: "core", role: "domain", folders: ["src/domain"] },
@@ -98,6 +116,19 @@ describe("layersWireSchema refusals", () => {
       issue: { message: "adapters reaches domain more than once", path: [] },
     },
     {
+      name: "a layer reaching one layer three times",
+      wire: [
+        { name: "domain", role: "domain", folders: ["src/domain"] },
+        {
+          name: "adapters",
+          role: "adapters",
+          folders: ["src/adapters"],
+          reaches: ["domain", "domain", "domain"],
+        },
+      ],
+      issue: { message: "adapters reaches domain more than once", path: [] },
+    },
+    {
       name: "no layers",
       wire: [],
       issue: { message: "layers lists at least one layer", path: [] },
@@ -129,6 +160,30 @@ describe("layersWireSchema refusals", () => {
     const parsed = layersWireSchema.safeParse(wire);
 
     expect(parsed).toMatchObject({ success: false, error: { issues: [issue] } });
+  });
+
+  it("refuses repeated folders in the order each was first listed", () => {
+    const wire = [
+      { name: "domain", role: "domain", folders: ["src/a", "src/b", "src/b", "src/a"] },
+    ];
+
+    const parsed = layersWireSchema.safeParse(wire);
+
+    expect(parsed).toMatchObject({
+      success: false,
+      error: {
+        issues: [
+          {
+            message: "src/a is listed more than once; a folder belongs to one layer, once",
+            path: [],
+          },
+          {
+            message: "src/b is listed more than once; a folder belongs to one layer, once",
+            path: [],
+          },
+        ],
+      },
+    });
   });
 });
 

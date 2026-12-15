@@ -86,6 +86,10 @@ const WRITTEN = { outcome: "ok", value: undefined };
 
 const GIT_DONE = { outcome: "exited", exitCode: 0, output: "" };
 
+const MADE_REPO = [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, GIT_DONE, GIT_DONE];
+
+const COMMITTED = [GIT_DONE, GIT_DONE];
+
 const DEBT_ON_CAST = `{
   "version": 2,
   "records": [
@@ -121,7 +125,7 @@ describe("a version 2 adopter's repository judged against a real git base, run a
     () => {
       const repo = JUDGED_AGAINST_A_BASE;
       const debtFile = `${repo}/hone-records/debt/claimed-type.json`;
-      expect([
+      const madeRepo = [
         scratch.removeTree({ path: repo }),
         scratch.makeDirectory({ path: `${repo}/src` }),
         fileText.write({ path: `${repo}/hone.config.json`, text: CONFIG }),
@@ -129,27 +133,26 @@ describe("a version 2 adopter's repository judged against a real git base, run a
         fileText.write({ path: `${repo}/src/cast.ts`, text: CAST_SOURCE }),
         commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
         commands.run({ command: "git", arguments: GIT_KEEP_LINE_ENDINGS, directory: repo }),
-      ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, GIT_DONE, GIT_DONE]);
+      ];
       const projected = commands.run({ command: "node", arguments: PROJECT, directory: repo });
-      expect([
+      const committedProjection = [
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
         commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo }),
-      ]).toEqual([GIT_DONE, GIT_DONE]);
+      ];
       const recorded = commands.run({ command: "node", arguments: RECORD_DEBT, directory: repo });
       const debtRecorded = fileText.read({ path: debtFile });
-      expect([
+      const committedDebt = [
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
         commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo }),
-      ]).toEqual([GIT_DONE, GIT_DONE]);
+      ];
       const noBase = commands.run({ command: "node", arguments: CHECK_NO_BASE, directory: repo });
       const unchanged = commands.run({ command: "node", arguments: CHECK, directory: repo });
-      expect([
+      const addedCast = [
         fileText.write({ path: `${repo}/src/added.ts`, text: SECOND_CAST_SOURCE }),
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
-      ]).toEqual([WRITTEN, GIT_DONE]);
+      ];
       const added = commands.run({ command: "node", arguments: CHECK, directory: repo });
       const rewritten = fileText.write({ path: `${repo}/src/cast.ts`, text: TOUCHED_CAST_SOURCE });
-      expect(rewritten).toEqual(WRITTEN);
       const touched = commands.run({ command: "node", arguments: CHECK, directory: repo });
       const pruned = commands.run({ command: "node", arguments: PRUNE_DEBT, directory: repo });
       assert(projected.outcome === "exited", "projected ran");
@@ -159,16 +162,18 @@ describe("a version 2 adopter's repository judged against a real git base, run a
       assert(added.outcome === "exited", "added ran");
       assert(touched.outcome === "exited", "touched ran");
       assert(pruned.outcome === "exited", "pruned ran");
+      const debtAfterPruning = fileText.exists({ path: debtFile });
+
       expect({
+        steps: [madeRepo, committedProjection, committedDebt, addedCast, rewritten],
         exits: [projected.exitCode, recorded.exitCode, noBase.exitCode, unchanged.exitCode],
         judged: [added.exitCode, touched.exitCode, pruned.exitCode],
-        debtRecorded,
-        debtAfterPruning: fileText.exists({ path: debtFile }),
+        debt: [debtRecorded, debtAfterPruning],
       }).toEqual({
+        steps: [MADE_REPO, COMMITTED, COMMITTED, [WRITTEN, GIT_DONE], WRITTEN],
         exits: [0, 0, 1, 0],
         judged: [1, 1, 0],
-        debtRecorded: { outcome: "ok", value: DEBT_ON_CAST },
-        debtAfterPruning: "absent",
+        debt: [{ outcome: "ok", value: DEBT_ON_CAST }, "absent"],
       });
     },
     EACH_STEP_IS_A_PROCESS_MILLISECONDS,
@@ -179,7 +184,7 @@ describe("a version 2 adopter's repository judged against a real git base, run a
     () => {
       const repo = MOVED_SINCE_THE_BASE;
       const debtFile = `${repo}/hone-records/debt/claimed-type.json`;
-      expect([
+      const madeRepo = [
         scratch.removeTree({ path: repo }),
         scratch.makeDirectory({ path: `${repo}/src` }),
         fileText.write({ path: `${repo}/hone.config.json`, text: CONFIG }),
@@ -187,25 +192,24 @@ describe("a version 2 adopter's repository judged against a real git base, run a
         fileText.write({ path: `${repo}/src/cast.ts`, text: CAST_SOURCE }),
         commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
         commands.run({ command: "git", arguments: GIT_KEEP_LINE_ENDINGS, directory: repo }),
-      ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, GIT_DONE, GIT_DONE]);
+      ];
       const projected = commands.run({ command: "node", arguments: PROJECT, directory: repo });
-      expect([
+      const committedProjection = [
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
         commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo }),
-      ]).toEqual([GIT_DONE, GIT_DONE]);
+      ];
       const recorded = commands.run({ command: "node", arguments: RECORD_DEBT, directory: repo });
-      expect([
+      const movedCast = [
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
         commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo }),
         commands.run({ command: "git", arguments: GIT_MOVE, directory: repo }),
-      ]).toEqual([GIT_DONE, GIT_DONE, GIT_DONE]);
+      ];
       const moved = commands.run({ command: "node", arguments: CHECK, directory: repo });
       const debtMoved = fileText.read({ path: debtFile });
       const repointed = commands.run({ command: "node", arguments: RECORD_DEBT, directory: repo });
       const debtRepointed = fileText.read({ path: debtFile });
       const kept = commands.run({ command: "node", arguments: CHECK, directory: repo });
       const rewritten = fileText.write({ path: `${repo}/src/moved.ts`, text: TOUCHED_CAST_SOURCE });
-      expect(rewritten).toEqual(WRITTEN);
       const edited = commands.run({ command: "node", arguments: CHECK, directory: repo });
       const pruned = commands.run({ command: "node", arguments: PRUNE_DEBT, directory: repo });
       assert(projected.outcome === "exited", "projected ran");
@@ -215,18 +219,22 @@ describe("a version 2 adopter's repository judged against a real git base, run a
       assert(kept.outcome === "exited", "kept ran");
       assert(edited.outcome === "exited", "edited ran");
       assert(pruned.outcome === "exited", "pruned ran");
+      const debtAfterPruning = fileText.exists({ path: debtFile });
+
       expect({
+        steps: [madeRepo, committedProjection, movedCast, rewritten],
         exits: [projected.exitCode, recorded.exitCode, moved.exitCode, repointed.exitCode],
         judged: [kept.exitCode, edited.exitCode, pruned.exitCode],
-        debtMoved,
-        debtRepointed,
-        debtAfterPruning: fileText.exists({ path: debtFile }),
+        debt: [debtMoved, debtRepointed, debtAfterPruning],
       }).toEqual({
+        steps: [MADE_REPO, COMMITTED, [GIT_DONE, GIT_DONE, GIT_DONE], WRITTEN],
         exits: [0, 0, 1, 0],
         judged: [0, 1, 0],
-        debtMoved: { outcome: "ok", value: DEBT_ON_CAST },
-        debtRepointed: { outcome: "ok", value: DEBT_ON_MOVED },
-        debtAfterPruning: "absent",
+        debt: [
+          { outcome: "ok", value: DEBT_ON_CAST },
+          { outcome: "ok", value: DEBT_ON_MOVED },
+          "absent",
+        ],
       });
     },
     EACH_STEP_IS_A_PROCESS_MILLISECONDS,

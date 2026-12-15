@@ -72,6 +72,9 @@
     "branch-in-a-test#test-body": {
       "edition": "2"
     },
+    "call-inside-an-assertion#test-body": {
+      "edition": "4"
+    },
     "claimed-type#unlisted-cast-site": {
       "edition": "2"
     },

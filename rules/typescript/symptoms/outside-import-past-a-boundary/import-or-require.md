@@ -5,7 +5,8 @@ Imports of the packages the repository confines, and any `node:` import.
 ## Flags
 
 - `.ts` and `.tsx` files, including tests and declaration files; generated folders such as `node_modules`, `dist`, `build` and `coverage` are skipped.
-- A line with `from "<specifier>"` where the specifier is a package listed in the check's `confinedOutsideDependencies` setting (see [Settings](#settings)) or a subpath of one: `hono` covers `hono` and `hono/cors`, and `@scope/name` covers `@scope/name` and `@scope/name/client`. A longer name is a different package, so `hono` does not cover `honox` or `hono-extra`. With no packages listed, which is the default, no library import is flagged. Type-only imports and matches inside strings are flagged too.
+- A line with `from "<specifier>"` where the specifier is a package listed in the check's `confinedOutsideDependencies` setting (see [Settings](#settings)) or a subpath of one: `hono` covers `hono` and `hono/cors`, and `@scope/name` covers `@scope/name` and `@scope/name/client`. A longer name is a different package, so `hono` does not cover `honox` or `hono-extra`. With no packages listed, which is the default, no library import is flagged. At edition 1, type-only imports and matches inside strings and comments are flagged too.
+- Edition 2 reads the import itself rather than the line: a listed package in an import, `export ... from`, `import(...)`, `import type` or `require(...)` is flagged where its specifier is written, a specifier on the line after `from` included. Text in a string or a comment that reads like an import is not flagged.
 - A `node:` specifier in an import, `export ... from`, `import("node:...")`, `import type`, `import x = require(...)` or `require("node:...")`. Unprefixed `fs` is not detected.
 - The source rule covers every third-party dependency; the check covers only the listed packages. The rest is left to review.
 
