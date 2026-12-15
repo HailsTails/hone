@@ -42,9 +42,9 @@ import {
   editionLine,
   mapForfeitureToLine,
   mapFindingToLine,
-  heldLine,
+  mapHeldExceptionToLine,
   mapCheckToNotRunLine,
-  unrecordedLines,
+  mapExceptionToUnrecordedLine,
 } from "./finding-lines.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -1110,7 +1110,7 @@ describe("answeredLine", () => {
   });
 });
 
-describe("heldLine", () => {
+describe("mapHeldExceptionToLine", () => {
   it("prints a held inline disable that names its rule by its check, place and text without fix advice, then names each record that holds it, by its kind", () => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -1144,7 +1144,7 @@ describe("heldLine", () => {
       },
     };
 
-    const line = heldLine({
+    const line = mapHeldExceptionToLine({
       engines: createCheckEngines({ catalogues: [reportCatalogue] }),
       held: {
         exception: {
@@ -1200,7 +1200,7 @@ describe("heldLine", () => {
       },
     };
 
-    const line = heldLine({
+    const line = mapHeldExceptionToLine({
       engines: createCheckEngines({ catalogues: [reportCatalogue] }),
       held: {
         exception: {
@@ -1302,7 +1302,7 @@ describe("the lines that name a check", () => {
   });
 });
 
-describe("unrecordedLines", () => {
+describe("mapExceptionToUnrecordedLine", () => {
   it.each([
     {
       name: "an ignore",
@@ -1364,7 +1364,7 @@ describe("unrecordedLines", () => {
       },
       line: "claimed-type#cast-expressions eslint inline-rule-config src/adapters/stripe-webhook.ts:1 /* eslint no-restricted-syntax: off */",
     },
-  ] as const)("prints $name led by the check it suppresses", ({ exception, line }) => {
+  ] as const)("prints $name led by the check it suppresses", ({ exception, line: expected }) => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
@@ -1372,12 +1372,12 @@ describe("unrecordedLines", () => {
     const webhookFile = createRepoPath(WEBHOOK_FILE);
     assert(webhookFile.outcome === "ok");
 
-    const lines = unrecordedLines({
+    const line = mapExceptionToUnrecordedLine({
       engines: createCheckEngines({ catalogues: [reportCatalogue] }),
       exception: { ...exception, file: webhookFile.value },
     });
 
-    expect(lines).toEqual([line]);
+    expect(line).toBe(expected);
   });
 
   it("prints a suppression entry by its check, the file it suppresses and the suppressions file", () => {
@@ -1392,7 +1392,7 @@ describe("unrecordedLines", () => {
     assert(paths.outcome === "ok");
     const [webhookFile, suppressionsFile] = paths.value;
 
-    const lines = unrecordedLines({
+    const line = mapExceptionToUnrecordedLine({
       engines: createCheckEngines({ catalogues: [reportCatalogue] }),
       exception: {
         ruleSet: "hone",
@@ -1404,9 +1404,9 @@ describe("unrecordedLines", () => {
       },
     });
 
-    expect(lines).toEqual([
+    expect(line).toBe(
       "claimed-type#cast-expressions eslint suppression-entry src/adapters/stripe-webhook.ts eslint-suppressions.json",
-    ]);
+    );
   });
 
   it.each([
@@ -1466,7 +1466,7 @@ describe("unrecordedLines", () => {
       },
       line: "claimed-type#cast-expressions eslint command-line-option package.json lint eslint 'x: the script uses unreadable shell syntax, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; rewrite the script without that form",
     },
-  ] as const)("prints $name led by the check it suppresses", ({ exception, line }) => {
+  ] as const)("prints $name led by the check it suppresses", ({ exception, line: expected }) => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
@@ -1474,12 +1474,12 @@ describe("unrecordedLines", () => {
     const packageFile = createRepoPath("package.json");
     assert(packageFile.outcome === "ok");
 
-    const lines = unrecordedLines({
+    const line = mapExceptionToUnrecordedLine({
       engines: createCheckEngines({ catalogues: [reportCatalogue] }),
       exception: { ...exception, location: packageFile.value },
     });
 
-    expect(lines).toEqual([line]);
+    expect(line).toBe(expected);
   });
 
   it("prints an unregistered suppression by its check address and engine", () => {
@@ -1490,7 +1490,7 @@ describe("unrecordedLines", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
-    const lines = unrecordedLines({
+    const line = mapExceptionToUnrecordedLine({
       engines: createCheckEngines({ catalogues: [reportCatalogue] }),
       exception: {
         ruleSet: "hone",
@@ -1501,9 +1501,9 @@ describe("unrecordedLines", () => {
       },
     });
 
-    expect(lines).toEqual([
+    expect(line).toBe(
       "outside-import-past-a-boundary#no-moment eslint ignore src/orders/charge-order.ts",
-    ]);
+    );
   });
 
   it("gives a suppression the line for its check when another check shares the symptom", () => {
@@ -1514,7 +1514,7 @@ describe("unrecordedLines", () => {
     const webhookFile = createRepoPath(WEBHOOK_FILE);
     assert(webhookFile.outcome === "ok");
 
-    const lines = unrecordedLines({
+    const line = mapExceptionToUnrecordedLine({
       engines: createCheckEngines({ catalogues: [{ checks: [castCheck, secondCastCheck] }] }),
       exception: {
         ruleSet: "hone",
@@ -1525,8 +1525,6 @@ describe("unrecordedLines", () => {
       },
     });
 
-    expect(lines).toEqual([
-      "claimed-type#cast-walker eslint ignore src/adapters/stripe-webhook.ts",
-    ]);
+    expect(line).toBe("claimed-type#cast-walker eslint ignore src/adapters/stripe-webhook.ts");
   });
 });

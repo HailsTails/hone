@@ -2,9 +2,7 @@ import type { ShownPathOf } from "../../../application/ports/installation/shown-
 import {
   type CheckSite,
   checkSiteText,
-  locateRenderedFinding,
-  locateNativeException,
-  locateNativeSites,
+  locateCheckSite,
 } from "../../../domain/finding/check-site.ts";
 import type { AttributedCheckException, CheckFinding } from "../../../domain/finding/governance.ts";
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
@@ -125,8 +123,8 @@ export const mapFindingToLine = (request: {
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
 }): string => {
-  const { check, site } = locateRenderedFinding({
-    finding: request.finding,
+  const { check, site } = locateCheckSite({
+    observation: request.finding,
     engines: request.content,
   });
   return `${locatedText({ site, finding: request.finding })}${mapCheckToSymptomNote({ ...request, check })}${fixNote({ ...request, check })}`;
@@ -138,7 +136,7 @@ export const answeredLine = (request: {
   readonly showPage: ShownPathOf;
 }): string => {
   const { finding, by } = request.answered;
-  const { check, site } = locateRenderedFinding({ finding, engines: request.content });
+  const { check, site } = locateCheckSite({ observation: finding, engines: request.content });
   const owedFix = by.some((placed) => placed.record.kind === "debt")
     ? fixNote({ ...request, check, finding })
     : "";
@@ -206,18 +204,19 @@ const unrecordedDetail = (request: { readonly exception: AttributedCheckExceptio
   }
 };
 
-export const unrecordedLines = (request: {
+export const mapExceptionToUnrecordedLine = (request: {
   readonly engines: CheckEngines;
   readonly exception: AttributedCheckException;
-}): readonly string[] =>
-  locateNativeSites(request).map(
-    (site) => `${checkSiteText({ site })} ${request.exception.kind} ${unrecordedDetail(request)}`,
-  );
+}): string => {
+  const { site } = locateCheckSite({ engines: request.engines, observation: request.exception });
+  return `${checkSiteText({ site })} ${request.exception.kind} ${unrecordedDetail(request)}`;
+};
 
-export const heldLine = (request: {
+export const mapHeldExceptionToLine = (request: {
   readonly engines: CheckEngines;
   readonly held: HeldException;
 }): string => {
   const { exception, by } = request.held;
-  return `${checkSiteText({ site: locateNativeException({ engines: request.engines, exception }) })} ${exception.kind} ${inlineDisableDetail({ exception })}${referencesText({ lead: "held by", records: by })}`;
+  const { site } = locateCheckSite({ engines: request.engines, observation: exception });
+  return `${checkSiteText({ site })} ${exception.kind} ${inlineDisableDetail({ exception })}${referencesText({ lead: "held by", records: by })}`;
 };

@@ -20,10 +20,10 @@ import {
   editionLine,
   mapForfeitureToLine,
   mapFindingToLine,
-  heldLine,
+  mapHeldExceptionToLine,
   type NotedContent,
   mapCheckToNotRunLine,
-  unrecordedLines,
+  mapExceptionToUnrecordedLine,
 } from "./findings/finding-lines.ts";
 import { misnamedLine } from "./misnamed-lines.ts";
 import { mapNestedRepositoryToLine } from "./nested-repository-lines.ts";
@@ -91,7 +91,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
       }),
     ),
   held: (request) =>
-    request.report.held.map((held) => heldLine({ engines: request.content, held })),
+    request.report.held.map((held) => mapHeldExceptionToLine({ engines: request.content, held })),
   available: (request) => request.report.available.map((check) => mapCheckToLine({ check })),
   stale: (request) =>
     request.report.stale.map((stale) => {
@@ -118,8 +118,8 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
       mapForfeitedToLine({ placed, pruneCommand: request.pruneCommand }),
     ),
   unrecorded: (request) =>
-    request.report.unrecorded.flatMap((exception) =>
-      unrecordedLines({ engines: request.content, exception }),
+    request.report.unrecorded.map((exception) =>
+      mapExceptionToUnrecordedLine({ engines: request.content, exception }),
     ),
   misnamed: (request) => request.report.misnamed.map((misnamed) => misnamedLine({ misnamed })),
   paid: (request) =>

@@ -95,7 +95,7 @@ export const mapPlaceToMeasurement = (request: {
       measurements.engines.checkOnEngine({
         ruleSet: check.symptom.ruleSet,
         check: named,
-        engine: run.mechanism,
+        mechanism: run.mechanism,
       }).outcome === "ok",
   );
   if (running.length === 0) {
