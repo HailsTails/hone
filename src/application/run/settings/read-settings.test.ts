@@ -13,7 +13,6 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress, TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
@@ -419,6 +418,8 @@ describe("readNamedSettings and the settings document", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const { settingsCatalogue } = createSettingsFixtures({ loops, testBody, layering });
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -439,7 +440,7 @@ describe("readNamedSettings and the settings document", () => {
                 {
                   name: "domain",
                   role: "domain",
-                  folders: [repoPathOf("src/domain")],
+                  folders: [domainFolder.value],
                   reaches: [],
                 },
               ],
@@ -907,6 +908,8 @@ describe("readNamedSettings", () => {
         settingsCatalogue,
         loopKeywordLoops: loopKeywordLoops,
       });
+      const teamRules = createRepoPath("team-rules");
+      assert(teamRules.outcome === "ok");
       const installRoot = createAbsoluteRoot(INSTALL_ROOT);
       assert(installRoot.outcome === "ok");
       const firstEdition = createEdition("1");
@@ -928,9 +931,7 @@ describe("readNamedSettings", () => {
         outcome: "ok",
         value: {
           ...SETTINGS_FILE,
-          ruleSets: [
-            { name: acme.name, location: { location: "folder", path: repoPathOf("team-rules") } },
-          ],
+          ruleSets: [{ name: acme.name, location: { location: "folder", path: teamRules.value } }],
           checks: [
             {
               address: { ruleSet: acme, check: "team-loop#loops" },

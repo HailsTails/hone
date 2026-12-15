@@ -6,15 +6,14 @@ import type { TouchedScope } from "../../application/run/touched-set/touched-sco
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
 import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
-import type { CheckForfeiture } from "../../domain/report/run-report.ts";
+import type { CheckForfeiture, OverrideStanding } from "../../domain/report/run-report.ts";
 import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
+import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
@@ -317,40 +316,42 @@ it("plans no-new-findings against the target key's branch point when no option n
   });
 });
 
-const CAST_CHECK: Check = {
+const CAST_CHECK = {
   name: "cast-expressions",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   page: "claimed-type/cast-expressions.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-2"),
-    clause: clauseIdOf("cast-expressions"),
-  },
   engines: [{ name: "eslint" }],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
-const createOverriddenSettings = (edition: Edition): NamedSettingsReading => ({
-  available: [CAST_CHECK],
+const createOverriddenSettings = (request: {
+  readonly edition: Edition;
+  readonly check: Check;
+}): NamedSettingsReading => ({
+  available: [request.check],
   selection: {
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-        check: CAST_CHECK,
+        check: request.check,
         exceptions: "allowed",
         binding: {
           address: "claimed-type#cast-expressions",
           ruleSet: TOOL_RULE_SET,
           engine: "eslint",
-          edition,
+          edition: request.edition,
           checkOptions: { kind: "none" },
           anchor: { kind: "file" },
           pieceRoot: "/install/pieces",
           settings: {},
           checkSettings: {},
         },
-        editions: { declared: [edition], default: edition, latest: edition },
+        editions: {
+          declared: [request.edition],
+          default: request.edition,
+          latest: request.edition,
+        },
         forfeiture: "this-run",
       },
     ],
@@ -371,35 +372,35 @@ it.each<{
   readonly name: string;
   readonly forfeiture: ForfeitureAssessment | undefined;
   readonly scope: TouchedScope;
-  readonly forfeitures: readonly CheckForfeiture[];
+  readonly standing: OverrideStanding;
 }>([
   {
     name: "replaces every check's override by the forfeiture the run names, listing each override as replaced",
     forfeiture: "elsewhere",
     scope: { forfeiture: "elsewhere" },
-    forfeitures: [
-      { check: CAST_CHECK, forfeiture: "this-run", standing: "replaced", by: "elsewhere" },
-    ],
+    standing: { standing: "replaced", by: "elsewhere" },
   },
   {
     name: "lists each override as replaced when the run names the forfeiture the override sets",
     forfeiture: "this-run",
     scope: { forfeiture: "this-run", measuring: "when-debt-held" },
-    forfeitures: [
-      { check: CAST_CHECK, forfeiture: "this-run", standing: "replaced", by: "this-run" },
-    ],
+    standing: { standing: "replaced", by: "this-run" },
   },
   {
     name: "keeps and applies each check's override when the run names no forfeiture",
     forfeiture: undefined,
     scope: { forfeiture: "this-run", measuring: "when-debt-held" },
-    forfeitures: [{ check: CAST_CHECK, forfeiture: "this-run", standing: "applied" }],
+    standing: { standing: "applied" },
   },
-])("$name", async ({ forfeiture, scope, forfeitures }) => {
+])("$name", async ({ forfeiture, scope, standing }) => {
   const landingCommit = createCommit("1234567890123456789012345678901234567890");
   assert(landingCommit.outcome === "ok");
   const edition = createEdition("1");
   assert(edition.outcome === "ok");
+  const castExpressions = createClauseAddress("CD-2#cast-expressions");
+  assert(castExpressions.outcome === "ok");
+  const check: Check = { ...CAST_CHECK, clause: castExpressions.value };
+  const forfeitures: readonly CheckForfeiture[] = [{ check, forfeiture: "this-run", ...standing }];
   const touched = vi
     .fn<VersionTwoStages["touched"]>()
     .mockReturnValue({ measured: "yes", paths: new Set() });
@@ -409,9 +410,10 @@ it.each<{
       configured: "no-new-findings",
       landingCommit: landingCommit.value,
     }),
-    settings: vi
-      .fn<VersionTwoStages["settings"]>()
-      .mockReturnValue({ outcome: "ok", value: createOverriddenSettings(edition.value) }),
+    settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+      outcome: "ok",
+      value: createOverriddenSettings({ edition: edition.value, check }),
+    }),
   };
 
   const run = await runVersionTwoCheck({
