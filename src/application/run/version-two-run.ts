@@ -175,7 +175,7 @@ export const mapInputsToForfeiture = (request: {
   };
 };
 
-export const settledCatalogueOf = (request: {
+export const readSettledCatalogue = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;
 }): Result<
   Pick<Inputs, "catalogue" | "settings"> & { readonly catalogues: readonly RuleSetCatalogue[] },
@@ -208,7 +208,7 @@ export const createVersionTwoInputs = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings" | "base" | "reads" | "records">;
   readonly requested: RequestedBase;
 }): Result<Inputs, RunLoadFailure> => {
-  const settled = settledCatalogueOf(request);
+  const settled = readSettledCatalogue(request);
   if (settled.outcome === "failed") {
     return settled;
   }

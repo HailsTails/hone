@@ -18,7 +18,7 @@ import {
 import { refreshableProjectionOf } from "../application/run/engines/engine-states.ts";
 import { createPlannedAssessment } from "../application/run/planned-assessment.ts";
 import {
-  settledCatalogueOf,
+  readSettledCatalogue,
   createVersionTwoInputs,
   mapInputsToForfeiture,
   type VersionTwoPlan,
@@ -234,7 +234,7 @@ export const runVersionTwoAuthorise = (
     readonly authorising: AuthoriseRequest;
   },
 ): Result<AuthoriseOutcome, RunLoadFailure> => {
-  const settled = settledCatalogueOf(request);
+  const settled = readSettledCatalogue(request);
   if (settled.outcome === "failed") {
     return settled;
   }

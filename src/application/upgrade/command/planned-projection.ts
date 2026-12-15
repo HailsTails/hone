@@ -136,7 +136,7 @@ export const planProjectionEntries = (entries: readonly ProjectionEntry[]): Plan
     .map(({ file, text }) => ({ file, text })),
 });
 
-export const plannedProjectionOf =
+export const createPlannedProjection =
   (context: Context): ProjectionFilesOf =>
   async ({ settings, documents }) => {
     const { command, repoRoot, installRoot } = context;
