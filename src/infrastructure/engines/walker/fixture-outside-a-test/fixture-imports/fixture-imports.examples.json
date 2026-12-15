@@ -1,0 +1,48 @@
+{
+  "flag": [
+    {
+      "name": "production code imports a fixture",
+      "fileName": "src/basket/order.ts",
+      "source": "import { largeOrder } from \"./fixtures/large-order.ts\";\n\nexport const defaultOrder = largeOrder;\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "production code re-exports a fixture",
+      "fileName": "src/basket/index.ts",
+      "source": "export { largeOrder } from \"../__fixtures__/large-order.ts\";\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "production code loads a fixture with import()",
+      "fileName": "src/basket/order.ts",
+      "source": "export const loadOrder = () => import(\"./test-fixtures/large-order.ts\");\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "production code requires a fixture",
+      "fileName": "src/basket/order.cts",
+      "source": "const largeOrder = require(\"./fixtures/large-order.json\");\n\nmodule.exports = { largeOrder };\n",
+      "expectedLines": [1]
+    }
+  ],
+  "allow": [
+    {
+      "name": "a test imports a fixture",
+      "fileName": "src/basket/order.test.ts",
+      "source": "import { largeOrder } from \"./fixtures/large-order.ts\";\n\nexport const order = largeOrder;\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a fixture imports another fixture",
+      "fileName": "src/basket/fixtures/large-order.ts",
+      "source": "import { smallOrder } from \"./small-order.ts\";\n\nexport const largeOrder = [smallOrder, smallOrder];\n",
+      "expectedLines": []
+    },
+    {
+      "name": "production code imports a module beside a fixture folder",
+      "fileName": "src/basket/order.ts",
+      "source": "import { createOrder } from \"./fixtures-reader.ts\";\n\nexport const order = createOrder();\n",
+      "expectedLines": []
+    }
+  ]
+}

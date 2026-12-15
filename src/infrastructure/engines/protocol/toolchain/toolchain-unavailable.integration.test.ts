@@ -220,6 +220,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      fixtures: [],
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       uncheckedPaths: [],
     });
@@ -287,6 +288,7 @@ describe("a run whose adopter's install is missing the required peer typescript"
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      fixtures: [],
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       uncheckedPaths: [],
     });
