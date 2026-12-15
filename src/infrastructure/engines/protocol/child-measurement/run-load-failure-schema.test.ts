@@ -4,15 +4,20 @@ import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
 
 describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commit", () => {
-  it.each([
-    { context: "settings", read: true },
-    { context: "shared", read: false },
-  ])("reads it back from the $context context: $read", ({ context, read }) => {
-    const failure = { context, failure: { kind: "landing-revision-required" } };
+  it("reads it back from the settings context", () => {
+    const failure = { context: "settings", failure: { kind: "landing-revision-required" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
-    expect(parsed.success).toBe(read);
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses it from the shared context", () => {
+    const failure = { context: "shared", failure: { kind: "landing-revision-required" } };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
   });
 });
 
