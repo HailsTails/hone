@@ -144,12 +144,10 @@ const createCheckRun = (request: {
   run: {
     report: request.report,
     catalogue: EMPTY_CATALOGUE,
-    content: {
-      ...createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
-      }),
-      ...createCheckEngines<HeldCheck>({ catalogues: [] }),
-    },
+    content: createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+    }),
+    engines: createCheckEngines<HeldCheck>({ catalogues: [] }),
     touched: { measured: "yes", paths: new Set() },
     output: request.output,
     runs: [],

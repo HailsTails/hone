@@ -239,10 +239,11 @@ const HELD_CHECKS: readonly HeldCheck<"recipes">[] = [
   { ...UNLISTED_CAST_SITE, heldSymptom: { recipes: [] } },
 ];
 
-const CATALOGUE_ENGINES = {
-  ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }] }),
-  ...createCheckEngines({ catalogues: [{ checks: HELD_CHECKS }] }),
-};
+const CATALOGUE_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
+
+const CATALOGUE_ENGINES = createCheckEngines({ catalogues: [{ checks: HELD_CHECKS }] });
 
 const PARTY_AND_TARGET_CAST_SITE: Check = {
   ...UNLISTED_CAST_SITE,
@@ -711,7 +712,8 @@ describe("answerFindings with no records", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -783,7 +785,8 @@ describe("answerFindings, answer", () => {
 
       const answering = answerFindings({
         catalogue: CATALOGUE,
-        content: CATALOGUE_ENGINES,
+        content: CATALOGUE_CONTENT,
+        engines: CATALOGUE_ENGINES,
         records: [placed],
         findings: [noClassInA],
         touched: NOTHING_TOUCHED,
@@ -816,7 +819,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [adapterDeviationInA],
       findings: [uuidInA],
       touched: NOTHING_TOUCHED,
@@ -842,7 +846,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [adapterDeviationInA],
       findings: [lodashSubpath],
       touched: NOTHING_TOUCHED,
@@ -869,7 +874,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [adapterDeviationInA],
       findings: [lodashImportInA],
       touched: NOTHING_TOUCHED,
@@ -919,7 +925,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [uuidLocationInIds],
       findings: [uuidSubpath],
       touched: NOTHING_TOUCHED,
@@ -966,7 +973,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [uuidLocationInIds],
       findings: [lodashInIds],
       touched: NOTHING_TOUCHED,
@@ -1017,7 +1025,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [rowLocation],
       findings: [castToRow, castToOther],
       touched: NOTHING_TOUCHED,
@@ -1065,7 +1074,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [rowLocation],
       findings: [castWithNoTarget, secondCastWithNoTarget],
       touched: NOTHING_TOUCHED,
@@ -1118,12 +1128,10 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: PARTY_AND_TARGET_CATALOGUE,
-      content: {
-        ...CATALOGUE_ENGINES,
-        ...createRuleContent({
-          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: PARTY_AND_TARGET_CATALOGUE }],
-        }),
-      },
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: PARTY_AND_TARGET_CATALOGUE }],
+      }),
+      engines: CATALOGUE_ENGINES,
       records: [rowLocation],
       findings: [castWithPartyOnly],
       touched: NOTHING_TOUCHED,
@@ -1174,7 +1182,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedUuidInIds, uuidLocationInIds],
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
@@ -1223,7 +1232,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [fileWideLocation],
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
@@ -1266,7 +1276,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [carriedLocation, uuidLocation, zodLocation],
       findings: [uuidImport, zodImport],
       touched: NOTHING_TOUCHED,
@@ -1303,7 +1314,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [carriedLocation, uuidLocation],
       findings: [uuidImport, zodImport],
       touched: NOTHING_TOUCHED,
@@ -1334,7 +1346,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [noClassInB],
       touched: NOTHING_TOUCHED,
@@ -1361,7 +1374,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [forOfInA],
       touched: NOTHING_TOUCHED,
@@ -1388,7 +1402,8 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [uncataloguedInA],
       touched: NOTHING_TOUCHED,
@@ -1417,7 +1432,8 @@ describe("answerFindings, forfeit", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [noClassInA],
       touched: createFileATouched({ fileA }),
@@ -1444,7 +1460,8 @@ describe("answerFindings, forfeit", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [noClassInA],
       touched: ELSEWHERE,
@@ -1470,7 +1487,8 @@ describe("answerFindings, forfeit", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedClassInA],
       findings: [noClassInA],
       touched: createFileATouched({ fileA }),
@@ -1506,7 +1524,8 @@ describe("answerFindings, forfeit", () => {
 
       const answering = answerFindings({
         catalogue: CATALOGUE,
-        content: CATALOGUE_ENGINES,
+        content: CATALOGUE_CONTENT,
+        engines: CATALOGUE_ENGINES,
         records: [debtOnClassInA],
         findings: [noClassInA],
         touched,
@@ -1539,7 +1558,8 @@ describe("answerFindings, a record naming one check", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassSyntaxInA],
       findings: [noClassInA, noThisInA],
       touched: NOTHING_TOUCHED,
@@ -1575,7 +1595,8 @@ describe("answerFindings, a record naming one check", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedClassSyntaxInA, debtOnClassInA],
       findings: [noClassInAByEslint],
       touched: NOTHING_TOUCHED,
@@ -1602,7 +1623,8 @@ describe("answerFindings, a record naming one check", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedThisKeywordInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1635,7 +1657,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedClassInA, debtOnClassInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -1672,7 +1695,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -1699,7 +1723,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA],
       findings: [forOfInA],
       touched: NOTHING_TOUCHED,
@@ -1730,7 +1755,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedUnknownCheckInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -1762,7 +1788,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA, establishedClassInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -1800,7 +1827,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [carriedClassInA, debtOnClassInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -1836,7 +1864,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [establishedClassInA, debtOnClassInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -1874,7 +1903,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassSyntaxInA, locatedClassInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -1912,7 +1942,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassSyntaxInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -1970,7 +2001,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnImportsInIds, uuidLocationInIds],
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
@@ -2005,7 +2037,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedThisKeywordInA, locatedClassSyntaxInA],
       findings: [noClassInA, noThisInA],
       touched: NOTHING_TOUCHED,
@@ -2048,7 +2081,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassSyntaxInA, locatedThisKeywordInA],
       findings: [noThisInA],
       touched: NOTHING_TOUCHED,
@@ -2114,7 +2148,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnImportsInIds, uuidLocationInIds],
       findings: [uuidImport, lodashImport, lodashInIds],
       touched: NOTHING_TOUCHED,
@@ -2151,7 +2186,8 @@ describe("answerFindings, paid debt", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA],
       findings: [noClassInA],
       touched: createFileATouched({ fileA }),
@@ -2181,7 +2217,8 @@ describe("answerFindings, stale", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2203,7 +2240,8 @@ describe("answerFindings, stale", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
       touched: createFileATouched({ fileA }),
@@ -2223,7 +2261,8 @@ describe("answerFindings, stale", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [createZodDependency({ dependenciesFile: dependenciesFile.value })],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2246,7 +2285,8 @@ describe("answerFindings, stale", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInB, locatedUuidInIds],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2271,7 +2311,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2306,7 +2347,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2338,7 +2380,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [createDebtOnClassInA({ fileA, debtFile })],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2371,7 +2414,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2400,7 +2444,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInB],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2427,7 +2472,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2462,7 +2508,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
       touched: createFileATouched({ fileA }),
@@ -2518,7 +2565,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [uuidLocationInIds],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2554,7 +2602,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [adapterDeviationInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2579,7 +2628,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2602,7 +2652,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2641,7 +2692,8 @@ describe("answerFindings, natives held", () => {
 
     const answering = answerFindings({
       catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2688,14 +2740,13 @@ const TWO_CHECKS_ON_NO_CLASS: SymptomCatalogue = {
   checks: [...CATALOGUE.checks, CLASS_HERITAGE],
 };
 
-const TWO_CHECKS_ON_NO_CLASS_ENGINES = {
-  ...createRuleContent({
-    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: TWO_CHECKS_ON_NO_CLASS }],
-  }),
-  ...createCheckEngines({
-    catalogues: [{ checks: [...HELD_CHECKS, { ...CLASS_HERITAGE, heldSymptom: { recipes: [] } }] }],
-  }),
-};
+const TWO_CHECKS_ON_NO_CLASS_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: TWO_CHECKS_ON_NO_CLASS }],
+});
+
+const TWO_CHECKS_ON_NO_CLASS_ENGINES = createCheckEngines({
+  catalogues: [{ checks: [...HELD_CHECKS, { ...CLASS_HERITAGE, heldSymptom: { recipes: [] } }] }],
+});
 
 const createLocatedClassHeritageInA = (paths: {
   readonly fileA: RepoPath;
@@ -2734,7 +2785,8 @@ describe("answerFindings, a finding or exception that names its check", () => {
 
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassSyntaxInA, locatedClassHeritageInA],
       findings: [heritageFindingInA],
       touched: NOTHING_TOUCHED,
@@ -2763,7 +2815,8 @@ describe("answerFindings, a finding or exception that names its check", () => {
 
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassInA],
       findings: [misnamedFindingInA],
       touched: NOTHING_TOUCHED,
@@ -2790,7 +2843,8 @@ describe("answerFindings, a finding or exception that names its check", () => {
 
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassHeritageInA],
       findings: [heritageByEslint],
       touched: NOTHING_TOUCHED,
@@ -2817,7 +2871,8 @@ describe("answerFindings, a finding or exception that names its check", () => {
 
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassHeritageInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2845,7 +2900,8 @@ describe("answerFindings, a finding or exception that names its check", () => {
 
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassSyntaxInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2872,7 +2928,8 @@ describe("answerFindings, a finding or exception that names its check", () => {
 
     const answering = answerFindings({
       catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassSyntaxInA],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -2917,20 +2974,21 @@ const MIXED_ENGINES: SymptomCatalogue = {
   checks: [...CATALOGUE.checks, CLASS_IN_TYPES_CHECK, IMPORT_IN_TYPES_CHECK],
 };
 
-const MIXED_CHECK_ENGINES = {
-  ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: MIXED_ENGINES }] }),
-  ...createCheckEngines({
-    catalogues: [
-      {
-        checks: [
-          ...HELD_CHECKS,
-          { ...CLASS_IN_TYPES_CHECK, heldSymptom: { recipes: [] } },
-          { ...IMPORT_IN_TYPES_CHECK, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
-        ],
-      },
-    ],
-  }),
-};
+const MIXED_CHECK_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: MIXED_ENGINES }],
+});
+
+const MIXED_CHECK_ENGINES = createCheckEngines({
+  catalogues: [
+    {
+      checks: [
+        ...HELD_CHECKS,
+        { ...CLASS_IN_TYPES_CHECK, heldSymptom: { recipes: [] } },
+        { ...IMPORT_IN_TYPES_CHECK, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
+      ],
+    },
+  ],
+});
 
 const createTracked = (paths: {
   readonly fileA: RepoPath;
@@ -2948,7 +3006,8 @@ const answerRecord = (request: {
 }): Answering =>
   answerFindings({
     catalogue: MIXED_ENGINES,
-    content: MIXED_CHECK_ENGINES,
+    content: MIXED_CHECK_CONTENT,
+    engines: MIXED_CHECK_ENGINES,
     records: [request.record],
     findings: [],
     touched: NOTHING_TOUCHED,
@@ -3266,7 +3325,8 @@ describe("answerFindings, what the runs measured", () => {
 
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [placed],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -3305,7 +3365,8 @@ describe("answerFindings, what the runs measured", () => {
 
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [placed],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -3364,7 +3425,8 @@ describe("answerFindings, what the runs measured", () => {
 
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [createDebtOnClassInA({ fileA: webFile, debtFile })],
       findings: [],
       touched: createFileATouched({ fileA: webFile }),
@@ -3449,7 +3511,8 @@ it("retains touched debt and totals each check across the changed files when a f
   const noClassInA = createNoClassInA({ fileA });
   const request = {
     catalogue: CATALOGUE,
-    content: CATALOGUE_ENGINES,
+    content: CATALOGUE_CONTENT,
+    engines: CATALOGUE_ENGINES,
     records: [debtOnClassInA],
     findings: [noClassInA],
     touched: createFileATouched({ fileA }),
@@ -3509,7 +3572,8 @@ it("holds a head debt count to what it answers when an outside-party location he
 
   const answering = answerCountedFindings({
     catalogue: CATALOGUE,
-    content: CATALOGUE_ENGINES,
+    content: CATALOGUE_CONTENT,
+    engines: CATALOGUE_ENGINES,
     records: [head, createLocatedUuidInIds({ idsAdapter, importLocationsFile })],
     findings: [
       { ...uuidImportInIds, specifics: { "outside-party": "uuid" } },
@@ -3586,12 +3650,14 @@ it("keeps findings reached only by a proposed broader outside-party location in 
       },
     },
   };
-  const content = CATALOGUE_ENGINES;
+  const content = CATALOGUE_CONTENT;
+  const engines = CATALOGUE_ENGINES;
   const findings = [fs, path];
 
   const compared = filterFindingsForDebtComparison({
     catalogue: CATALOGUE,
     content,
+    engines,
     findings,
     answered: [
       { finding: fs, by: [fromLanding] },
@@ -3640,11 +3706,13 @@ it.each([
   const noClassInA = createNoClassInA({ fileA });
   const { landing, answered } = over({ fileA, authorisedFile, noClassInA });
   const findings = [noClassInA];
-  const content = CATALOGUE_ENGINES;
+  const content = CATALOGUE_CONTENT;
+  const engines = CATALOGUE_ENGINES;
 
   const compared = filterFindingsForDebtComparison({
     catalogue: CATALOGUE,
     content,
+    engines,
     findings,
     landing,
     answered,
@@ -3654,7 +3722,8 @@ it.each([
 });
 
 describe("answerFindings, debt counts", () => {
-  const content = MIXED_CHECK_ENGINES;
+  const content = MIXED_CHECK_CONTENT;
+  const engines = MIXED_CHECK_ENGINES;
 
   it("lists under stale a debt record whose count is above the findings it answers, with both counts, once every check it reaches was measured at its file", () => {
     const built = everyOk({
@@ -3677,6 +3746,7 @@ describe("answerFindings, debt counts", () => {
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [counted],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -3721,6 +3791,7 @@ describe("answerFindings, debt counts", () => {
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [counted],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -3782,6 +3853,7 @@ describe("answerFindings, debt counts", () => {
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [carriedClassInA, counted],
       findings: [noClassInA, secondClass],
       touched: NOTHING_TOUCHED,
@@ -3832,6 +3904,7 @@ describe("answerFindings, debt counts", () => {
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [uncounted],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -3883,6 +3956,7 @@ describe("answerFindings, debt counts", () => {
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [counted],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -3923,6 +3997,7 @@ describe("answerFindings, debt counts", () => {
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [counted],
       findings: [],
       touched: createFileATouched({ fileA }),
@@ -3958,6 +4033,7 @@ describe("answerFindings, debt counts", () => {
     const answering = answerFindings({
       catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [counted],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
@@ -4014,7 +4090,8 @@ describe("answerCountedFindings, a count just written", () => {
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [carried, counted],
       findings: [noClassInA, secondClass],
       touched: {
@@ -4072,7 +4149,8 @@ describe("answerCountedFindings, a count just written", () => {
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [counted],
       findings: [noClassInA, secondClass],
       touched: {
@@ -4129,7 +4207,8 @@ describe("answerCountedFindings, a count just written", () => {
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [counted],
       findings: [noClassInA, { ...noClassInA, anchor: { line: 12, column: 1 } }],
       touched: {
@@ -4189,7 +4268,8 @@ describe("answerCountedFindings, a count just written", () => {
 
     const { checkTotals, baselined, debtComparison } = answerCountedFindings({
       catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [],
       findings: [noClassInA, { ...noClassInA, anchor: { line: 12, column: 1 } }],
       touched: {
@@ -4241,7 +4321,8 @@ describe("answerCountedFindings, a count just written", () => {
 
     const answering = answerCountedFindings({
       catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [counted, locatedClassInA],
       findings: [noClassInA, secondClass],
       touched: {
@@ -4308,7 +4389,8 @@ const createHeldFileAnswering = (request: {
   } as const;
   return request.answer({
     catalogue: MIXED_ENGINES,
-    content: MIXED_CHECK_ENGINES,
+    content: MIXED_CHECK_CONTENT,
+    engines: MIXED_CHECK_ENGINES,
     records: [counted],
     findings: request.findings,
     touched: {

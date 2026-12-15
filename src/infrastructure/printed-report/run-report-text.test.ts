@@ -633,7 +633,7 @@ const createContent = (request: {
   readonly clockSources: ClauseAddress;
   readonly castExpressions: ClauseAddress;
 }) => ({
-  ...createRuleContent({
+  content: createRuleContent({
     catalogues: [
       {
         ruleSet: TOOL_RULE_SET,
@@ -645,7 +645,7 @@ const createContent = (request: {
       },
     ],
   }),
-  ...createCheckEngines({
+  engines: createCheckEngines({
     catalogues: [
       {
         checks: [
@@ -681,7 +681,7 @@ const renderReport = (request: {
       testBodyLogic: request.testBodyLogic,
       castExpressions: request.castExpressions,
     }),
-    content: createContent({
+    ...createContent({
       testBodyLogic: request.testBodyLogic,
       clockSources: request.clockSources,
       castExpressions: request.castExpressions,
@@ -737,7 +737,7 @@ describe("mapRunReportToFailingLines", () => {
     const lines = mapRunReportToFailingLines({
       report,
       catalogue: createReportCatalogue({ clockSources, testBodyLogic, castExpressions }),
-      content: createContent({ testBodyLogic, clockSources, castExpressions }),
+      ...createContent({ testBodyLogic, clockSources, castExpressions }),
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
       pruneCommand: PRUNE_COMMAND,
@@ -769,7 +769,7 @@ describe("mapRunReportToFailingLines", () => {
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const notedLocationRecord = createNotedLocationRecord({ castExpressions });
-    const content = createContent({ testBodyLogic, clockSources, castExpressions });
+    const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
     const files = everyOk({
       entries: [WEBHOOK_FILE, AUTHORISED_FILE, DEBT_FILE] as const,
       resolve: createRepoPath,
@@ -790,6 +790,7 @@ describe("mapRunReportToFailingLines", () => {
       report,
       catalogue: reportCatalogue,
       content,
+      engines,
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
       pruneCommand: PRUNE_COMMAND,
@@ -827,7 +828,7 @@ describe("renderRunReportText", () => {
         testBodyLogic,
         castExpressions,
       });
-      const content = createContent({ testBodyLogic, clockSources, castExpressions });
+      const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
 
       const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
       assert(baseCommit.outcome === "ok");
@@ -836,6 +837,7 @@ describe("renderRunReportText", () => {
         output,
         catalogue: reportCatalogue,
         content,
+        engines,
         showPage: ({ target }) => target,
         projectCommand: PROJECT_COMMAND,
         pruneCommand: PRUNE_COMMAND,
@@ -1207,7 +1209,7 @@ describe("renderRunSectionsText", () => {
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
-    const content = createContent({ testBodyLogic, clockSources, castExpressions });
+    const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
     const files = everyOk({
       entries: [ORDER_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1229,6 +1231,7 @@ describe("renderRunSectionsText", () => {
       output: "full",
       catalogue: reportCatalogue,
       content,
+      engines,
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
       pruneCommand: PRUNE_COMMAND,
@@ -1244,13 +1247,14 @@ describe("renderRunSectionsText", () => {
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
-    const content = createContent({ testBodyLogic, clockSources, castExpressions });
+    const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
 
     const text = renderRunSectionsText({
       report: EMPTY_REPORT,
       output: "full",
       catalogue: reportCatalogue,
       content,
+      engines,
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
       pruneCommand: PRUNE_COMMAND,
@@ -1264,7 +1268,7 @@ describe("renderRunSectionsText", () => {
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
-    const content = createContent({ testBodyLogic, clockSources, castExpressions });
+    const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
     const held = { ruleSet: TOOL_RULE_SET, name: "date-used-directly" };
     const unheld = { ruleSet: TOOL_RULE_SET, name: "unheld-symptom" };
 
@@ -1273,6 +1277,7 @@ describe("renderRunSectionsText", () => {
       output: "full",
       catalogue: reportCatalogue,
       content,
+      engines,
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
       pruneCommand: PRUNE_COMMAND,
