@@ -255,7 +255,7 @@ export const mapSymptomToAddress = (request: { readonly symptom: Symptom }): Sym
   name: request.symptom.name,
 });
 
-export const mapCheckToAddress = (request: { readonly check: Check }): CheckAddress => ({
+export const mapCheckToAddress = (request: { readonly check: CheckAddress }): CheckAddress => ({
   name: request.check.name,
   symptom: { ruleSet: request.check.symptom.ruleSet, name: request.check.symptom.name },
 });

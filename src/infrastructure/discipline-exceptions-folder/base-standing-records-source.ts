@@ -1,7 +1,7 @@
 import type { CreateExceptionBaseReader } from "../../application/ports/records/exception-repository.ts";
 import type { RecordsSourceOf } from "../../application/ports/records/records-source-of.ts";
 import { createClauseChecks } from "../../domain/language-layer/clause-checks.ts";
-import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import { createHeldChecks } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsAtRevision } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordsFolderFailure } from "../../domain/records/records-folder-failure.ts";
@@ -66,18 +66,24 @@ export const createBaseStandingDocuments = (request: {
     return selection;
   }
   const locations = entries.value.map((each) => createLocationEntry({ base: each }));
+  const held = createHeldChecks({
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }],
+  });
+  const inputs = locations.flatMap((each) => (each.location === "input" ? [each.input] : []));
   return {
     outcome: "ok",
     value: createBaseStandingRecords({
       recordsFolder: request.recordsFolder,
       base: base.value,
       selection: selection.value,
-      inputs: locations.flatMap((each) => (each.location === "input" ? [each.input] : [])),
-      unreadable: locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),
+      inputs: held.outcome === "ok" ? inputs : [],
+      unreadable: [
+        ...locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),
+        ...(held.outcome === "ok" ? [] : inputs.map(({ entry }) => entry)),
+      ],
       carveOuts: mapEntriesToCarveOuts({ entries: entries.value.map(({ carried }) => carried) }),
-      clauseChecks: createClauseChecks({ catalogues: [request.catalogue] }),
-      content: createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }],
+      clauseChecks: createClauseChecks({
+        catalogues: [{ checks: held.outcome === "ok" ? held.value : [] }],
       }),
     }),
   };

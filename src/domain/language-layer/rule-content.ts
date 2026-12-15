@@ -4,7 +4,7 @@ import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
-import { qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
+import { checkAddressOf, qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
 import type {
   AnsweredForm,
   Case,
@@ -337,3 +337,10 @@ export const createHeldChecks = (request: {
       }),
   });
 };
+
+export const listCheckAddresses = (request: {
+  readonly catalogues: readonly Pick<RuleSetContent, "catalogue">[];
+}): readonly CheckAddressText[] =>
+  request.catalogues.flatMap(({ catalogue }) =>
+    catalogue.checks.map((check) => checkAddressOf({ check })),
+  );

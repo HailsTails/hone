@@ -506,7 +506,7 @@ const createAnswered = (request: {
       record: request.carveOut,
       answer: {
         credit: "findings",
-        checks: [{ ...LOOP_KEYWORD_LOOPS, clause: request.carveOut.clause }],
+        checks: [{ name: "loops", symptom: { ruleSet: "hone", name: "loop-keyword" } }],
       },
     },
   ],
@@ -754,7 +754,7 @@ const createCarriedOver = (addresses: { readonly loops: ClauseAddress }) => ({
       clause: addresses.loops,
       file: "src/a.ts",
       newKind: "debt",
-      check: { ...LOOP_KEYWORD_LOOPS, clause: addresses.loops },
+      check: { name: "loops", symptom: { ruleSet: "hone", name: "loop-keyword" } },
       holding: "stated",
     },
   ],
