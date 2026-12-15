@@ -17,6 +17,7 @@ import {
   answeredLine,
   checkLine,
   editionLine,
+  mapForfeitureToLine,
   mapFindingToLine,
   heldLine,
   type NotedContent,
@@ -29,6 +30,7 @@ import {
   mapIncreasedToLine,
   mapForfeitedToLine,
   mapLackingBindingToLine,
+  mapUnreportedBindingToLine,
   type PruneCommand,
   mapPaidToLine,
   mapStaleToLine,
@@ -64,6 +66,8 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   "not-adopted": (request) => request.report["not-adopted"].map((check) => checkLine({ check })),
   "not-run": (request) => request.report["not-run"].map((check) => notRunLine({ check })),
   editions: (request) => request.report.editions.map((reading) => editionLine({ reading })),
+  forfeitures: (request) =>
+    request.report.forfeitures.map((reading) => mapForfeitureToLine({ reading })),
   findings: (request) =>
     request.report.findings.map((finding) =>
       mapFindingToLine({
@@ -98,6 +102,8 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
             lacking: stale.lacking,
             pruneCommand: request.pruneCommand,
           });
+        case "unreported-binding":
+          return mapUnreportedBindingToLine({ unreported: stale.unreported });
       }
     }),
   unjudged: (request) => mapUnjudgedToLines({ unjudged: request.report.unjudged }),

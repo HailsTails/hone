@@ -15,6 +15,7 @@ import { mapToShortRuleId, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import {
   createOxlintProcessPrefix,
+  measurePosixOxlintArgument,
   measureWindowsOxlintArgument,
   measureWindowsOxlintPrefix,
   readOxlintLaunchPlatform,
@@ -23,6 +24,7 @@ import {
 import {
   mapDiagnosticsToSites,
   readOxlintDiagnostics,
+  readOxlintJson,
   type OxlintSite,
 } from "./oxlint-diagnostics.ts";
 import {
@@ -41,6 +43,10 @@ const configSchema = z.object({
     .array(
       z.object({
         files: z.array(z.string()),
+        excludeFiles: z
+          .array(z.string())
+          .nullish()
+          .transform((excluded) => excluded ?? []),
         rules: z
           .record(z.string(), z.json())
           .nullish()
@@ -56,19 +62,33 @@ type EffectiveConfig = z.output<typeof configSchema>;
 const path = createDefaultPathPort({});
 const text = createDefaultFileTextPort({});
 
+export const mapPrintedTextToConfig = (request: {
+  readonly printed: string;
+}): Result<EffectiveConfig, RunnerFailure> => {
+  const document = readOxlintJson({
+    text: request.printed,
+    absent: "Oxlint printed no configuration",
+  });
+  if (document.outcome === "failed") return document;
+  const parsed = configSchema.safeParse(document.value);
+  return parsed.success
+    ? { outcome: "ok", value: parsed.data }
+    : createToolFailure({ detail: parsed.error.message });
+};
+
 const printConfiguration = (request: {
   readonly cli: string;
   readonly folder: AbsolutePath;
   readonly config: string;
-}): EffectiveConfig =>
-  configSchema.parse(
-    JSON.parse(
-      runOxlintCommand({
-        ...request,
-        arguments: ["--config", request.config, "--print-config"],
-      }),
-    ),
-  );
+}): Result<EffectiveConfig, RunnerFailure> => {
+  const printed = runOxlintCommand({
+    ...request,
+    arguments: ["--config", request.config, "--print-config"],
+  });
+  return printed.outcome === "failed"
+    ? printed
+    : mapPrintedTextToConfig({ printed: printed.value });
+};
 
 const selectRules = (request: {
   readonly rules: Readonly<Record<string, ReadonlyJsonValue>>;
@@ -89,11 +109,43 @@ export const readEffectiveChecks = (request: {
     .filter((plugin) => typeof plugin !== "string")
     .filter(({ name }) => request.namespaces.has(name))
     .toSorted((left, right) => left.name.localeCompare(right.name, "en")),
-  overrides: request.config.overrides.flatMap(({ files, rules }) => {
+  overrides: request.config.overrides.flatMap(({ files, excludeFiles, rules }) => {
     const selected = selectRules({ rules, ids: request.ids });
-    return Object.keys(selected).length === 0 ? [] : [{ files, rules: selected }];
+    return Object.keys(selected).length === 0 ? [] : [{ files, excludeFiles, rules: selected }];
   }),
 });
+
+export type OxlintOverride = {
+  readonly files: readonly string[];
+  readonly rules: readonly string[];
+};
+
+type ProjectionState =
+  | { readonly state: "not-included"; readonly overriding: OxlintOverride | undefined }
+  | { readonly state: "with-off-switches" }
+  | { readonly state: "included" };
+
+type SelectedOverride = {
+  readonly files: readonly string[];
+  readonly rules: Readonly<Record<string, ReadonlyJsonValue>>;
+};
+
+const findOverridingAfterProjection = (request: {
+  readonly configured: readonly SelectedOverride[];
+  readonly required: readonly SelectedOverride[];
+}): OxlintOverride | undefined => {
+  const required = request.required.map((override) => JSON.stringify(override));
+  const configured = request.configured.map((override) => JSON.stringify(override));
+  const start = configured.lastIndexOf(required[0] ?? "");
+  if (start === -1) return undefined;
+  const offset = configured
+    .slice(start)
+    .findIndex((override, index) => override !== required[index]);
+  const overriding = offset === -1 ? undefined : request.configured[start + offset];
+  return overriding === undefined
+    ? undefined
+    : { files: overriding.files, rules: Object.keys(overriding.rules) };
+};
 
 const readProjectionState = (request: {
   readonly cli: string;
@@ -102,21 +154,42 @@ const readProjectionState = (request: {
   readonly projection: string;
   readonly rules: readonly string[];
   readonly namespaces: ReadonlySet<string>;
-}): "not-included" | "with-off-switches" | "included" => {
+}): Result<ProjectionState, RunnerFailure> => {
   const projected = printConfiguration({ ...request, config: request.projection });
+  if (projected.outcome === "failed") return projected;
   const active = printConfiguration(request);
+  if (active.outcome === "failed") return active;
   const ids = new Set(request.rules.flatMap((rule) => [rule, mapToShortRuleId(rule)]));
-  const required = readEffectiveChecks({ config: projected, ids, namespaces: request.namespaces });
-  const configured = readEffectiveChecks({ config: active, ids, namespaces: request.namespaces });
+  const required = readEffectiveChecks({
+    config: projected.value,
+    ids,
+    namespaces: request.namespaces,
+  });
+  const configured = readEffectiveChecks({
+    config: active.value,
+    ids,
+    namespaces: request.namespaces,
+  });
+  if (JSON.stringify(configured.plugins) !== JSON.stringify(required.plugins))
+    return { outcome: "ok", value: { state: "not-included", overriding: undefined } };
   const preservesOverrides =
     JSON.stringify(configured.overrides.slice(-required.overrides.length)) ===
     JSON.stringify(required.overrides);
-  if (
-    !preservesOverrides ||
-    JSON.stringify(configured.plugins) !== JSON.stringify(required.plugins)
-  )
-    return "not-included";
-  return required.overrides.length > 1 ? "with-off-switches" : "included";
+  if (!preservesOverrides)
+    return {
+      outcome: "ok",
+      value: {
+        state: "not-included",
+        overriding: findOverridingAfterProjection({
+          configured: configured.overrides,
+          required: required.overrides,
+        }),
+      },
+    };
+  return {
+    outcome: "ok",
+    value: { state: required.overrides.length > 1 ? "with-off-switches" : "included" },
+  };
 };
 
 type ConfiguredSource = { readonly fileName: string; readonly source: string };
@@ -187,13 +260,14 @@ const listFiles = (request: {
 }): Result<readonly string[], RunnerFailure> => {
   const { files } = request;
   const listing = runOxlintCommand({ ...request, arguments: [...request.prefix, ...files] });
-  const listed = listing
+  if (listing.outcome === "failed") return listing;
+  const listed = listing.value
     .split(/\r?\n/u)
     .filter(Boolean)
     .map((file) => file.replaceAll("\\", "/"));
   const requested = new Set(files);
   return listed.some((file) => !requested.has(file))
-    ? createToolFailure({ detail: listing.trim() })
+    ? createToolFailure({ detail: listing.value.trim() })
     : { outcome: "ok", value: listed };
 };
 
@@ -228,12 +302,11 @@ const runBatch = (
   if (listed.outcome === "failed") return listed;
   const linted = listed.value;
   if (linted.length === 0) return { outcome: "ok", value: { linted, sites: [], disables } };
+  const linting = runOxlintCommand({ ...request, arguments: [...prefixes.lint, ...linted] });
+  if (linting.outcome === "failed") return linting;
   const read = readOxlintDiagnostics({
     purpose: measurement.kind === "raw" ? "raw-measurement" : "lint",
-    text: runOxlintCommand({
-      ...request,
-      arguments: [...prefixes.lint, ...linted],
-    }),
+    text: linting.value,
   });
   if (read.outcome === "failed") return read;
   const output = read.value;
@@ -252,6 +325,8 @@ const runBatch = (
     ? sites
     : { outcome: "ok", value: { linted, disables, sites: sites.value } };
 };
+
+const POSIX_ARGUMENT_BUDGET = 256 * 1024;
 
 type BatchBudget = {
   readonly initialCost: number;
@@ -273,8 +348,8 @@ const createBatchBudget = (request: {
       }
     : {
         initialCost: 0,
-        limit: 12_000 - 1,
-        measureOperand: (fileName) => fileName.length + 4,
+        limit: POSIX_ARGUMENT_BUDGET,
+        measureOperand: (fileName) => measurePosixOxlintArgument(fileName),
       };
 
 type OxlintBatch<Source> = { readonly offset: number; readonly sources: Source[] };
@@ -383,7 +458,7 @@ export const readOxlintIgnorePattern = (request: {
 };
 
 export type ConfiguredOxlintResult =
-  | { readonly state: "not-included" }
+  | Extract<ProjectionState, { readonly state: "not-included" }>
   | ({ readonly state: "included" } & BatchObservation);
 
 export const runConfiguredOxlint = (
@@ -399,10 +474,12 @@ export const runConfiguredOxlint = (
       request.rules.flatMap((rule) => (rule.kind === "plugin" ? [rule.namespace] : [])),
     );
     const batch = { ...request, rules };
-    const state = readProjectionState({ ...batch, namespaces });
-    if (state === "not-included") return { outcome: "ok", value: { state } };
+    const projection = readProjectionState({ ...batch, namespaces });
+    if (projection.outcome === "failed") return projection;
+    if (projection.value.state === "not-included")
+      return { outcome: "ok", value: projection.value };
     const observed =
-      state === "included"
+      projection.value.state === "included"
         ? runBatches({ ...batch, measurement: { kind: "adopted" } })
         : withTemporaryDirectory({
             outside: request.repoRoot,

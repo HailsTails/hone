@@ -11,12 +11,14 @@ import type {
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { MeasuredPair } from "../../../../../domain/runner/runner-result-types.ts";
+import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type {
   MisnamedRuleId,
   SelectedNamedCheck,
   VersionOneRuleId,
 } from "../checks-runner/checks-run-types.ts";
+import { mapFileToReachedChecks } from "../checks-runner/checks-selection.ts";
 import type { LintedFile } from "../toolchain/eslint-instance.ts";
 import { namedHitsCutFrom, namedMessageReadingOf } from "./lint-hits.ts";
 import { misnamedRuleIdsIn } from "./misnamed-rule-ids.ts";
@@ -30,6 +32,7 @@ type FileRequest = {
   readonly repoRoot: AbsolutePath;
   readonly sourceLines: LinesReader;
   readonly selected: readonly SelectedNamedCheck[];
+  readonly testFiles: TestFiles;
   readonly checkRuleIds: readonly string[];
   readonly versionOneRuleIds: readonly VersionOneRuleId[];
 };
@@ -88,12 +91,16 @@ type NamedFileFindings = {
   readonly misnamedRuleIds: readonly MisnamedRuleId[];
 };
 
-export const namedLintedFindingsOf = (request: FileRequest): Outcome<NamedFileFindings> => {
+export const createNamedLintedFindings = (request: FileRequest): Outcome<NamedFileFindings> => {
   const parsed = parseableFile(request);
   if (parsed.outcome === "failed") return parsed;
   const file = parsed.value;
   const messages = request.linted.messages;
-  const selected = request.selected.map(({ address, ruleId }) => ({ ruleId, check: address }));
+  const selected = mapFileToReachedChecks({
+    selected: request.selected,
+    file,
+    testFiles: request.testFiles,
+  }).map(({ address, ruleId }) => ({ ruleId, check: address }));
   const read = gatheredOutcomes({
     outcomes: selected.map((rule) =>
       listedOutcome({ outcome: namedMessageReadingOf({ file, messages, selected: [rule] }) }),

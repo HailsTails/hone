@@ -225,6 +225,45 @@ describe("listDeadLinks", () => {
     expect(dead).toEqual(["rules/README.md links to rules/walkthrough.md"]);
   });
 
+  it.each([
+    {
+      name: "a code block closed by a longer fence",
+      text: "```\n[inside](inside.md)\n````\n\nSee [after](after.md).\n",
+    },
+    {
+      name: "a run of backticks whose last one alone could open a span",
+      text: "A run ```[after](after.md)` of ticks that closes nothing.\n",
+    },
+    {
+      name: "a backtick whose closing one sits past a blank line",
+      text: "An unclosed `tick.\n\nSee [after](after.md) and `[inside](inside.md)`.\n",
+    },
+    {
+      name: "a line that opens with a code span holding three backticks",
+      text: "```code``` then [after](after.md)\n",
+    },
+    {
+      name: "a tilde fence whose info string holds backticks",
+      text: "~~~ `js`\n[inside](inside.md)\n~~~\n\nSee [after](after.md).\n",
+    },
+  ])("reads $name as markdown reads it", ({ text }) => {
+    const pages = [{ path: "README.md", text }];
+
+    const dead = listDeadLinks({ pages, paths: ["README.md"] });
+
+    expect(dead).toEqual(["README.md links to after.md"]);
+  });
+
+  it("reads a fence that is never closed as code to the end of the page", () => {
+    const pages = [
+      { path: "README.md", text: "See [before](before.md).\n\n```\n[inside](inside.md)\n" },
+    ];
+
+    const dead = listDeadLinks({ pages, paths: ["README.md"] });
+
+    expect(dead).toEqual(["README.md links to before.md"]);
+  });
+
   it("accepts a link to a listed file whose text it was not given", () => {
     const pages = [{ path: "README.md", text: "[entry](src/hone.ts) [folder](rules/)" }];
     const paths = ["README.md", "src/hone.ts", "rules/rules/guard-first.md"];

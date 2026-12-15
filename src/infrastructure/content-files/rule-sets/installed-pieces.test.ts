@@ -2,19 +2,12 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import { checkNamesOf } from "../../../domain/language-layer/check-address-text.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { readPieceSights, readInstalledNames } from "./installed-pieces.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { readCheckForms, readInstalledNames, readPieceSights } from "./installed-pieces.ts";
 
 const INSTALL_ROOT = "/install";
-
-const CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
 
 const BRANCH_PIECE_JSON =
   "/install/src/infrastructure/engines/walker/branch-in-a-test/test-body/piece.json";
@@ -27,6 +20,11 @@ const BRANCH_PIECE_FOLDER = "/install/src/infrastructure/engines/walker/branch-i
 const REBINDING_PIECE_JSON =
   "/install/src/infrastructure/engines/walker/rebinding/test-body/piece.json";
 
+const REBINDING_EXAMPLES_JSON =
+  "/install/src/infrastructure/engines/walker/rebinding/test-body/test-body.examples.json";
+
+const REBINDING_PIECE_FOLDER = "/install/src/infrastructure/engines/walker/rebinding/test-body";
+
 const NAMES_PATH = "/install/src/infrastructure/disciplines-file/version-one-names.json";
 
 const UNREGISTERED_CHECK_PIECE =
@@ -38,11 +36,16 @@ const TWO_FORM_PIECE =
 const ASSERTION_PIECE_JSON =
   "/install/src/infrastructure/engines/walker/call-inside-an-assertion/test-body/piece.json";
 
+const TEST_BODY_ASSERTION_PIECE =
+  '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
+
 const POINTED_FORM_PIECE =
   '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"branching-with-if":{"symptom":"branch-in-a-test","check":"test-body"},"a-call-passed-to-expect":{"symptom":"call-inside-an-assertion","check":"test-body"}}}';
 
 describe("readPieceSights", () => {
   it("refuses a form that refers to an unregistered check", () => {
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const path = {
@@ -74,10 +77,10 @@ describe("readPieceSights", () => {
       fileText,
       names: {
         clauses: [],
-        claimsPieceForms: [CLAUSE],
+        claimsPieceForms: [testBodyLogic.value],
         namedClauses: [
           {
-            clause: CLAUSE,
+            clause: testBodyLogic.value,
             kind: "mechanical",
             anchor: { kind: "file" },
             checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
@@ -96,11 +99,11 @@ describe("readPieceSights", () => {
     });
   });
 
-  it("accepts a form whose check points at this piece, leaves it out of the clause's forms, and gives it to that check", () => {
+  it("accepts a form whose check points at this piece and leaves it out of the clause's forms", () => {
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const assertionPiece =
-      '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
     const path = {
       join: vi
         .fn<PathPort["join"]>()
@@ -117,21 +120,21 @@ describe("readPieceSights", () => {
       read: vi
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE })
-        .mockReturnValueOnce({ outcome: "ok", value: assertionPiece })
+        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_ASSERTION_PIECE })
         .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE }),
       write: vi.fn<FileTextPort["write"]>(),
     };
 
-    const clauses = readPieceSights({
+    const sights = readPieceSights({
       installRoot: installRoot.value,
       path,
       fileText,
       names: {
         clauses: [],
-        claimsPieceForms: [CLAUSE],
+        claimsPieceForms: [testBodyLogic.value],
         namedClauses: [
           {
-            clause: CLAUSE,
+            clause: testBodyLogic.value,
             kind: "mechanical",
             anchor: { kind: "file" },
             checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
@@ -140,27 +143,23 @@ describe("readPieceSights", () => {
       },
     });
 
-    expect(clauses).toEqual({
+    expect(sights).toEqual({
       outcome: "ok",
-      value: {
-        clauses: [
-          {
-            clause: CLAUSE,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [{ form: "branching-with-if", symptom: "branch-in-a-test" }],
-            },
+      value: [
+        {
+          clause: testBodyLogic.value,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [{ form: "branching-with-if", symptom: "branch-in-a-test" }],
           },
-        ],
-        checkForms: new Map([
-          ["branch-in-a-test#test-body", ["branching-with-if"]],
-          ["call-inside-an-assertion#test-body", ["a-call-passed-to-expect"]],
-        ]),
-      },
+        },
+      ],
     });
   });
 
   it("refuses a form whose check points at another piece", () => {
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const path = {
@@ -190,16 +189,16 @@ describe("readPieceSights", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
 
-    const clauses = readPieceSights({
+    const sights = readPieceSights({
       installRoot: installRoot.value,
       path,
       fileText,
       names: {
         clauses: [],
-        claimsPieceForms: [CLAUSE],
+        claimsPieceForms: [testBodyLogic.value],
         namedClauses: [
           {
-            clause: CLAUSE,
+            clause: testBodyLogic.value,
             kind: "mechanical",
             anchor: { kind: "file" },
             checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
@@ -208,7 +207,7 @@ describe("readPieceSights", () => {
       },
     });
 
-    expect(clauses).toEqual({
+    expect(sights).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
@@ -219,7 +218,9 @@ describe("readPieceSights", () => {
     });
   });
 
-  it("reads the legacy clause's form names from the named walker piece, and gives each check its forms", () => {
+  it("reads the legacy clause's form names from the named walker piece", () => {
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const path = {
@@ -248,10 +249,10 @@ describe("readPieceSights", () => {
       fileText,
       names: {
         clauses: [],
-        claimsPieceForms: [CLAUSE],
+        claimsPieceForms: [testBodyLogic.value],
         namedClauses: [
           {
-            clause: CLAUSE,
+            clause: testBodyLogic.value,
             kind: "mechanical",
             anchor: { kind: "file" },
             checks: [
@@ -265,25 +266,141 @@ describe("readPieceSights", () => {
 
     expect(sights).toEqual({
       outcome: "ok",
-      value: {
-        clauses: [
-          {
-            clause: CLAUSE,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [
-                { form: "a-let", symptom: "rebinding" },
-                { form: "branching-with-if", symptom: "branch-in-a-test" },
-              ],
-            },
+      value: [
+        {
+          clause: testBodyLogic.value,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [
+              { form: "a-let", symptom: "rebinding" },
+              { form: "branching-with-if", symptom: "branch-in-a-test" },
+            ],
           },
-        ],
-        checkForms: new Map([
-          ["rebinding#test-body", ["a-let"]],
-          ["branch-in-a-test#test-body", ["branching-with-if"]],
-        ]),
+        },
+      ],
+    });
+  });
+});
+
+describe("readCheckForms", () => {
+  it("gives a check the forms its own piece names it for, with no version 1 clause", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const check = checkNamesOf({ text: "rebinding#test-body" });
+    assert(check !== undefined);
+    const path = {
+      join: vi
+        .fn<PathPort["join"]>()
+        .mockReturnValueOnce(REBINDING_PIECE_JSON)
+        .mockReturnValueOnce(REBINDING_EXAMPLES_JSON)
+        .mockReturnValueOnce(REBINDING_PIECE_FOLDER),
+    };
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
+        outcome: "ok",
+        value: TWO_FORM_PIECE,
+      }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const forms = readCheckForms({
+      installRoot: installRoot.value,
+      path,
+      fileText,
+      check,
+    });
+
+    expect(forms).toEqual({ outcome: "ok", value: ["a-let"] });
+    expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: REBINDING_PIECE_JSON });
+  });
+
+  it("gives a pointed check with no version 1 clause the forms naming it in the piece it points at", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const check = checkNamesOf({ text: "call-inside-an-assertion#test-body" });
+    assert(check !== undefined);
+    const path = {
+      join: vi
+        .fn<PathPort["join"]>()
+        .mockReturnValueOnce(ASSERTION_PIECE_JSON)
+        .mockReturnValueOnce(BRANCH_PIECE_JSON)
+        .mockReturnValueOnce(BRANCH_EXAMPLES_JSON)
+        .mockReturnValueOnce(BRANCH_PIECE_FOLDER),
+    };
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_ASSERTION_PIECE })
+        .mockReturnValueOnce({ outcome: "ok", value: POINTED_FORM_PIECE }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const forms = readCheckForms({
+      installRoot: installRoot.value,
+      path,
+      fileText,
+      check,
+    });
+
+    expect(forms).toEqual({ outcome: "ok", value: ["a-call-passed-to-expect"] });
+    expect(vi.mocked(fileText.read).mock.calls).toEqual([
+      [{ path: ASSERTION_PIECE_JSON }],
+      [{ path: BRANCH_PIECE_JSON }],
+    ]);
+  });
+
+  it("fails as the check's walker piece fails to read", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const check = checkNamesOf({ text: "rebinding#test-body" });
+    assert(check !== undefined);
+    const path = {
+      join: vi.fn<PathPort["join"]>().mockReturnValueOnce(REBINDING_PIECE_JSON),
+    };
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: "{" }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const forms = readCheckForms({ installRoot: installRoot.value, path, fileText, check });
+
+    expect(forms).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: REBINDING_PIECE_JSON,
+        detail: expect.stringMatching(/^rebinding#test-body: /),
       },
     });
+    expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: REBINDING_PIECE_JSON });
+  });
+
+  it("gives a check with no walker piece no forms", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const check = checkNamesOf({ text: "rebinding#test-body" });
+    assert(check !== undefined);
+    const path = {
+      join: vi.fn<PathPort["join"]>().mockReturnValueOnce(REBINDING_PIECE_JSON),
+    };
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      read: vi.fn<FileTextPort["read"]>(),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const forms = readCheckForms({
+      installRoot: installRoot.value,
+      path,
+      fileText,
+      check,
+    });
+
+    expect(forms).toEqual({ outcome: "ok", value: [] });
+    expect(fileText.exists).toHaveBeenCalledExactlyOnceWith({ path: REBINDING_PIECE_JSON });
   });
 });
 

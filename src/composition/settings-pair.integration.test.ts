@@ -210,7 +210,7 @@ const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
 
 const TWO_EDITIONS = { declared: ["1", "2"], default: "1", latest: "2" };
 
-const TEST_BODY_EDITIONS = { declared: ["1", "2", "3"], default: "1", latest: "3" };
+const TEST_BODY_EDITIONS = { declared: ["1", "2", "3", "4"], default: "1", latest: "4" };
 
 const VERSION_TWO_SELECTED = [
   {
@@ -237,6 +237,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       conventions: ["generated"],
       checkSettings: {},
+      findingSpecificsFrom: { "target-type": "2" },
     },
     editions: TWO_EDITIONS,
   },
@@ -282,7 +283,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       checkSettings: CONFINED_SETTINGS,
     },
-    editions: ONE_EDITION,
+    editions: TWO_EDITIONS,
   },
   {
     position: 5,
@@ -292,6 +293,7 @@ const VERSION_TWO_SELECTED = [
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -305,6 +307,7 @@ const VERSION_TWO_SELECTED = [
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -318,6 +321,7 @@ const VERSION_TWO_SELECTED = [
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -331,6 +335,7 @@ const VERSION_TWO_SELECTED = [
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -344,6 +349,7 @@ const VERSION_TWO_SELECTED = [
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -357,6 +363,7 @@ const VERSION_TWO_SELECTED = [
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -430,7 +437,8 @@ const VERSION_ONE_SELECTION = {
   editions: [
     { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
     { address: CAST_EXPRESSIONS, mechanism: "walker", edition: "1", latest: "2" },
-    { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "3" },
+    { address: IMPORT_BOUNDARIES, mechanism: "walker", edition: "1", latest: "2" },
+    { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "4" },
   ],
 };
 

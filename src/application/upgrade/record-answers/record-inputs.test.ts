@@ -1,33 +1,27 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { VersionOneWhyChain } from "../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileCarveOutRecord } from "../../ports/upgrade/record-answer-oracle.ts";
 import { recordInputsOf } from "./record-inputs.ts";
 
 const AUDIT = "walker" as const;
 
-const LOOPS_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const LOOP_KEYWORD_LOOPS: Check = {
+const LOOP_KEYWORD_LOOPS = {
   name: "loops",
   symptom: { ruleSet: "hone", name: "loop-keyword" },
   page: "loop-keyword/loops.md",
-  clause: LOOPS_CLAUSE,
   engines: [{ name: "walker" }, { name: "eslint" }],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
 const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   whys: [
@@ -71,111 +65,196 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   owner: "capture 01a0b421",
 };
 
-const CARVE_OUT: FileCarveOutRecord = {
-  kind: "file-carve-out",
-  clause: LOOPS_CLAUSE,
-  mechanism: AUDIT,
-  file: repoPathOf("src/a.ts"),
-  reason: "legacy loop",
+const createLoopKeywordLoops = (request: { readonly loops: ClauseAddress }): Check => ({
+  ...LOOP_KEYWORD_LOOPS,
+  clause: request.loops,
+});
+
+const createCarveOutFixtures = (request: {
+  readonly loops: ClauseAddress;
+  readonly file: RepoPath;
+}) => {
+  const carveOut: FileCarveOutRecord = {
+    kind: "file-carve-out",
+    clause: request.loops,
+    mechanism: AUDIT,
+    file: request.file,
+    reason: "legacy loop",
+  };
+
+  const carveOutHead: HeadRecord = {
+    kind: "file-carve-out",
+    record: carveOut,
+    entry: {
+      kind: "file-carve-out",
+      clause: "CD-15#loops",
+      file: "src/a.ts",
+      reason: "legacy loop",
+    },
+  };
+
+  return { carveOut, carveOutHead };
 };
 
-const AUTHORISED: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
-  kind: "authorised-location",
-  clause: LOOPS_CLAUSE,
-  mechanism: AUDIT,
-  file: repoPathOf("src/b.ts"),
-  reason: "kept",
-};
+const createAuthorisedFixtures = (request: {
+  readonly loops: ClauseAddress;
+  readonly file: RepoPath;
+}) => {
+  const authorised: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
+    kind: "authorised-location",
+    clause: request.loops,
+    mechanism: AUDIT,
+    file: request.file,
+    reason: "kept",
+  };
 
-const CLAUSE_WIDE: Extract<ExceptionRecord, { readonly kind: "clause-wide-carve-out" }> = {
-  kind: "clause-wide-carve-out",
-  clause: LOOPS_CLAUSE,
-  mechanism: AUDIT,
-  reason: "generated",
-  whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-};
+  const authorisedHead: HeadRecord = {
+    kind: "authorised-location",
+    record: authorised,
+    entry: { kind: "authorised-location", clause: "CD-15#loops", file: "src/b.ts", reason: "kept" },
+  };
 
-const CARVE_OUT_HEAD: HeadRecord = {
-  kind: "file-carve-out",
-  record: CARVE_OUT,
-  entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts", reason: "legacy loop" },
+  return { authorised, authorisedHead };
 };
-
-const AUTHORISED_HEAD: HeadRecord = {
-  kind: "authorised-location",
-  record: AUTHORISED,
-  entry: { kind: "authorised-location", clause: "CD-15#loops", file: "src/b.ts", reason: "kept" },
-};
-
-const CLAUSE_WIDE_HEAD: HeadRecord = { kind: "clause-wide-carve-out", record: CLAUSE_WIDE };
 
 describe("recordInputsOf", () => {
   it("gives a file carve-out the answer the oracle gave for that very record", () => {
-    expect(
-      recordInputsOf({
-        heads: [CARVE_OUT_HEAD],
-        answered: [
-          {
-            kind: "file-carve-out",
-            record: CARVE_OUT,
-            answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
-          },
-        ],
-      }),
-    ).toEqual({
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const loopKeywordLoops = createLoopKeywordLoops({ loops: loops.value });
+    const { carveOut, carveOutHead } = createCarveOutFixtures({
+      loops: loops.value,
+      file: file.value,
+    });
+
+    const recordInputs = recordInputsOf({
+      heads: [carveOutHead],
+      answered: [
+        {
+          kind: "file-carve-out",
+          record: carveOut,
+          answer: { credit: "findings", checks: [loopKeywordLoops] },
+        },
+      ],
+    });
+
+    expect(recordInputs).toEqual({
       outcome: "ok",
-      value: [{ ...CARVE_OUT_HEAD, answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] } }],
+      value: [
+        {
+          ...carveOutHead,
+          answer: { credit: "findings", checks: [loopKeywordLoops] },
+        },
+      ],
     });
   });
 
   it("gives an authorised location the answer the oracle gave for that very record", () => {
-    expect(
-      recordInputsOf({
-        heads: [AUTHORISED_HEAD],
-        answered: [
-          {
-            kind: "authorised-location",
-            record: AUTHORISED,
-            answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] },
-          },
-        ],
-      }),
-    ).toEqual({
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const file = createRepoPath("src/b.ts");
+    assert(file.outcome === "ok");
+    const loopKeywordLoops = createLoopKeywordLoops({ loops: loops.value });
+    const { authorised, authorisedHead } = createAuthorisedFixtures({
+      loops: loops.value,
+      file: file.value,
+    });
+
+    const recordInputs = recordInputsOf({
+      heads: [authorisedHead],
+      answered: [
+        {
+          kind: "authorised-location",
+          record: authorised,
+          answer: { reach: "answered-checks", checks: [loopKeywordLoops] },
+        },
+      ],
+    });
+
+    expect(recordInputs).toEqual({
       outcome: "ok",
       value: [
-        { ...AUTHORISED_HEAD, answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] } },
+        {
+          ...authorisedHead,
+          answer: { reach: "answered-checks", checks: [loopKeywordLoops] },
+        },
       ],
     });
   });
 
   it("passes a clause-wide carve-out through as it was read, and keeps every record in the order it came", () => {
-    expect(
-      recordInputsOf({
-        heads: [AUTHORISED_HEAD, CARVE_OUT_HEAD, CLAUSE_WIDE_HEAD],
-        answered: [
-          { kind: "file-carve-out", record: CARVE_OUT, answer: { credit: "nothing" } },
-          { kind: "authorised-location", record: AUTHORISED, answer: { reach: "whole-clause" } },
-        ],
-      }),
-    ).toEqual({
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const files = everyOk({ entries: ["src/a.ts", "src/b.ts"] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [carveOutFile, authorisedFile] = files.value;
+    const carveOutFixtures = createCarveOutFixtures({ loops: loops.value, file: carveOutFile });
+    const authorisedFixtures = createAuthorisedFixtures({
+      loops: loops.value,
+      file: authorisedFile,
+    });
+    const { carveOut, carveOutHead } = carveOutFixtures;
+    const { authorised, authorisedHead } = authorisedFixtures;
+    const clauseWideHead: HeadRecord = {
+      kind: "clause-wide-carve-out",
+      record: {
+        kind: "clause-wide-carve-out",
+        clause: loops.value,
+        mechanism: AUDIT,
+        reason: "generated",
+        whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+      },
+    };
+
+    const recordInputs = recordInputsOf({
+      heads: [authorisedHead, carveOutHead, clauseWideHead],
+      answered: [
+        { kind: "file-carve-out", record: carveOut, answer: { credit: "nothing" } },
+        {
+          kind: "authorised-location",
+          record: authorised,
+          answer: { reach: "whole-clause" },
+        },
+      ],
+    });
+
+    expect(recordInputs).toEqual({
       outcome: "ok",
       value: [
-        { ...AUTHORISED_HEAD, answer: { reach: "whole-clause" } },
-        { ...CARVE_OUT_HEAD, answer: { credit: "nothing" } },
-        CLAUSE_WIDE_HEAD,
+        { ...authorisedHead, answer: { reach: "whole-clause" } },
+        { ...carveOutHead, answer: { credit: "nothing" } },
+        clauseWideHead,
       ],
     });
   });
 
   it("fails naming the clause and file of an authorised location the oracle gave no answer for", () => {
-    expect(recordInputsOf({ heads: [AUTHORISED_HEAD], answered: [] })).toEqual({
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const file = createRepoPath("src/b.ts");
+    assert(file.outcome === "ok");
+    const { authorisedHead } = createAuthorisedFixtures({ loops: loops.value, file: file.value });
+
+    const recordInputs = recordInputsOf({ heads: [authorisedHead], answered: [] });
+
+    expect(recordInputs).toEqual({
       outcome: "failed",
       error: { kind: "location-unanswered", clause: "CD-15#loops", file: "src/b.ts" },
     });
   });
 
   it("fails naming the clause and file of a file carve-out the oracle gave no answer for", () => {
-    expect(recordInputsOf({ heads: [CARVE_OUT_HEAD], answered: [] })).toEqual({
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const { carveOutHead } = createCarveOutFixtures({ loops: loops.value, file: file.value });
+
+    const recordInputs = recordInputsOf({ heads: [carveOutHead], answered: [] });
+
+    expect(recordInputs).toEqual({
       outcome: "failed",
       error: { kind: "carve-out-unanswered", clause: "CD-15#loops", file: "src/a.ts" },
     });

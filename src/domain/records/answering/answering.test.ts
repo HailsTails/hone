@@ -34,6 +34,7 @@ import {
   type Answering,
   answerCountedFindings,
   answerFindings,
+  answerFindingsCountedFor,
   filterFindingsForDebtComparison,
   type StaleReason,
   type StaleRecord,
@@ -171,6 +172,17 @@ const IMPORT_OR_REQUIRE: Check = {
   findingSpecifics: ["outside-party"],
 };
 
+const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
+
+const UNLISTED_CAST_SITE: Check = {
+  ...createCheck({
+    name: "unlisted-cast-site",
+    symptom: CLAIMED_TYPE,
+    page: "claimed-type/unlisted-cast-site.md",
+  }),
+  findingSpecifics: ["target-type"],
+};
+
 const FOR_OF = createCheck({
   name: "for-of",
   symptom: LOOP_KEYWORD,
@@ -191,15 +203,27 @@ const OUTSIDE_IMPORT_SYMPTOM: Symptom = {
   ],
 };
 
+const CLAIMED_TYPE_SYMPTOM: Symptom = {
+  ...CLAIMED_TYPE,
+  title: "Claimed type",
+  seen: "A value cast to a type the checker never proved.",
+  mayIndicate: [],
+  breachUsuallySits: "at the boundary that reads the value",
+  recipes: [],
+  correctUses: [
+    { situation: "the boundary parser", kind: AUTHORISED_LOCATION_KIND, binds: ["target-type"] },
+  ],
+};
+
 const CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
   cases: [],
   recipes: [ADAPTER_PER_OUTSIDE_PARTY],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  symptoms: [OUTSIDE_IMPORT_SYMPTOM],
+  symptoms: [OUTSIDE_IMPORT_SYMPTOM, CLAIMED_TYPE_SYMPTOM],
   clauses: [],
-  checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE],
+  checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE, UNLISTED_CAST_SITE],
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
@@ -208,9 +232,33 @@ const HELD_CHECKS: readonly HeldCheck<"recipes">[] = [
   { ...THIS_KEYWORD, heldSymptom: { recipes: [] } },
   { ...FOR_OF, heldSymptom: { recipes: [] } },
   { ...IMPORT_OR_REQUIRE, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
+  { ...UNLISTED_CAST_SITE, heldSymptom: { recipes: [] } },
 ];
 
 const CATALOGUE_ENGINES = createCheckEngines({ catalogues: [{ checks: HELD_CHECKS }] });
+
+const PARTY_AND_TARGET_CAST_SITE: Check = {
+  ...UNLISTED_CAST_SITE,
+  findingSpecifics: ["outside-party", "target-type"],
+};
+
+const PARTY_AND_TARGET_CATALOGUE: SymptomCatalogue = {
+  ...CATALOGUE,
+  symptoms: [
+    OUTSIDE_IMPORT_SYMPTOM,
+    {
+      ...CLAIMED_TYPE_SYMPTOM,
+      correctUses: [
+        {
+          situation: "the boundary parser",
+          kind: AUTHORISED_LOCATION_KIND,
+          binds: ["outside-party", "target-type"],
+        },
+      ],
+    },
+  ],
+  checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE, PARTY_AND_TARGET_CAST_SITE],
+};
 
 const FILE_A = "src/a.ts";
 
@@ -443,6 +491,27 @@ const createDebtOnImportsInIds = (paths: {
   },
 });
 
+const createRowLocation = (request: {
+  readonly readRow: RepoPath;
+  readonly castLocationsFile: RepoPath;
+  readonly check: Check;
+}): PlacedRecord => ({
+  place: { file: request.castLocationsFile, index: 0 },
+  record: {
+    kind: "authorised-location",
+    symptom: CLAIMED_TYPE,
+    reach: { reaches: "one-check", check: request.check },
+    file: request.readRow,
+    holding: {
+      binding: { "target-type": "RowShape" },
+      held: "carried",
+      entry: { reason: "Rows are parsed here." },
+      lacks: ["case", "owes", "whyChain"],
+      standing: { judgement: "established" },
+    },
+  },
+});
+
 const createLocatedUuidInIds = (paths: {
   readonly idsAdapter: RepoPath;
   readonly importLocationsFile: RepoPath;
@@ -607,6 +676,7 @@ const NOTHING_ANSWERED = {
   held: [],
   stale: [],
   lacking: [],
+  unreported: [],
   unjudged: [],
   forfeited: [],
   paid: [],
@@ -901,6 +971,158 @@ describe("answerFindings, answer", () => {
       }),
       findings: [lodashInIds],
       stale: [creditedNothing(uuidLocationInIds)],
+    });
+  });
+
+  it("answers by an authorised location bound to RowShape the cast to RowShape only, keeping the cast to OtherShape in its file", () => {
+    const built = everyOk({
+      entries: [
+        "src/rows/read-row.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [readRow, castLocationsFile] = built.value;
+    const castToRow: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "claimed-type#unlisted-cast-site",
+      file: readRow,
+      anchor: { line: 3, column: 10 },
+      snippet: "JSON.parse(text) as RowShape",
+      mechanism: AUDIT,
+      specifics: { "target-type": "RowShape" },
+    };
+    const castToOther: CheckFinding = {
+      ...castToRow,
+      anchor: { line: 7, column: 10 },
+      snippet: "JSON.parse(text) as OtherShape",
+      specifics: { "target-type": "OtherShape" },
+    };
+    const rowLocation = createRowLocation({
+      readRow,
+      castLocationsFile,
+      check: UNLISTED_CAST_SITE,
+    });
+
+    const answering = answerFindings({
+      catalogue: CATALOGUE,
+      content: CATALOGUE_ENGINES,
+      records: [rowLocation],
+      findings: [castToRow, castToOther],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: castToRow, by: [rowLocation] }],
+      findings: [castToOther],
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "claimed-type#unlisted-cast-site", file: readRow }],
+      }),
+    });
+  });
+
+  it("lists a location bound to RowShape once as unreported, not stale, where none of its file's casts reports a target", () => {
+    const built = everyOk({
+      entries: [
+        "src/rows/read-row.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [readRow, castLocationsFile] = built.value;
+    const castWithNoTarget: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "claimed-type#unlisted-cast-site",
+      file: readRow,
+      anchor: { line: 3, column: 10 },
+      snippet: "JSON.parse(text) as RowShape",
+      mechanism: AUDIT,
+    };
+    const secondCastWithNoTarget: CheckFinding = {
+      ...castWithNoTarget,
+      anchor: { line: 7, column: 10 },
+    };
+    const rowLocation = createRowLocation({
+      readRow,
+      castLocationsFile,
+      check: UNLISTED_CAST_SITE,
+    });
+
+    const answering = answerFindings({
+      catalogue: CATALOGUE,
+      content: CATALOGUE_ENGINES,
+      records: [rowLocation],
+      findings: [castWithNoTarget, secondCastWithNoTarget],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      findings: [castWithNoTarget, secondCastWithNoTarget],
+      unreported: [
+        {
+          placed: rowLocation,
+          unreported: [{ specific: "target-type", check: "claimed-type#unlisted-cast-site" }],
+        },
+      ],
+      debtFindingCounts: createFindingCounts({
+        findings: [
+          { check: "claimed-type#unlisted-cast-site", file: readRow },
+          { check: "claimed-type#unlisted-cast-site", file: readRow },
+        ],
+      }),
+    });
+  });
+
+  it("lists a location as lacking, not unreported, where its site reports a party it doesn't bind and no target it binds", () => {
+    const built = everyOk({
+      entries: [
+        "src/rows/read-row.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [readRow, castLocationsFile] = built.value;
+    const castWithPartyOnly: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "claimed-type#unlisted-cast-site",
+      file: readRow,
+      anchor: { line: 3, column: 10 },
+      snippet: "JSON.parse(text) as RowShape",
+      mechanism: AUDIT,
+      specifics: { "outside-party": "zod" },
+    };
+    const rowLocation = createRowLocation({
+      readRow,
+      castLocationsFile,
+      check: PARTY_AND_TARGET_CAST_SITE,
+    });
+
+    const answering = answerFindings({
+      catalogue: PARTY_AND_TARGET_CATALOGUE,
+      content: CATALOGUE_ENGINES,
+      records: [rowLocation],
+      findings: [castWithPartyOnly],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      findings: [castWithPartyOnly],
+      lacking: [{ placed: rowLocation, lacking: ["outside-party"] }],
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "claimed-type#unlisted-cast-site", file: readRow }],
+      }),
     });
   });
 
@@ -3981,7 +4203,6 @@ describe("answerCountedFindings, a count just written", () => {
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 2 } };
     const secondClass: CheckFinding = { ...noClassInA, anchor: { line: 12, column: 1 } };
-    const located = createLocatedClassInA({ fileA, authorisedFile });
     const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
     const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
 
@@ -4045,6 +4266,7 @@ const createHeldFileAnswering = (request: {
   readonly landing: Commit;
   readonly exceptions: readonly BoundCheckException[];
   readonly findings: readonly CheckFinding[];
+  readonly answer: typeof answerCountedFindings;
 }) => {
   const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: request.fileA, findings: 1 };
   const counted: PlacedRecord = { place: { file: request.debtFile, index: 0 }, record: debt };
@@ -4053,7 +4275,7 @@ const createHeldFileAnswering = (request: {
     file: request.fileA,
     ruleSet: TOOL_RULE_SET,
   } as const;
-  return answerCountedFindings({
+  return request.answer({
     catalogue: MIXED_ENGINES,
     content: MIXED_CHECK_ENGINES,
     records: [counted],
@@ -4109,6 +4331,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       landing: landingCommit.value,
       exceptions,
       findings: [],
+      answer: answerCountedFindings,
     });
 
     expect(answering.debtComparison.issues).toEqual([]);
@@ -4134,6 +4357,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       landing: landingCommit.value,
       exceptions,
       findings: [],
+      answer: answerCountedFindings,
     });
 
     expect(answering.debtComparison.issues).toEqual([INCREASED_TO_TWO]);
@@ -4159,8 +4383,75 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       landing: landingCommit.value,
       exceptions,
       findings,
+      answer: answerCountedFindings,
     });
 
     expect(answering.debtComparison.issues).toEqual([INCREASED_TO_TWO]);
+  });
+});
+
+describe("answerFindingsCountedFor, a run that counts some checks", () => {
+  it("holds the debt of a counted check to its count", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const held = createDisableInA({ fileA });
+    const answer = answerFindingsCountedFor({
+      counted: { checks: new Set([CLASS_SYNTAX_ADDRESS]), symptoms: new Set() },
+    });
+
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions: [held, { ...held, line: 9 }],
+      findings: [],
+      answer,
+    });
+
+    expect(answering).toMatchObject({
+      debtComparison: { issues: [INCREASED_TO_TWO] },
+      checkTotals: [{ check: CLASS_SYNTAX_ADDRESS }],
+      forfeited: [],
+    });
+  });
+
+  it("forfeits the debt of a check that pays on touch, and drops its totals and comparison issues", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const held = createDisableInA({ fileA });
+    const answer = answerFindingsCountedFor({
+      counted: { checks: new Set(["loop-keyword#for-of"]), symptoms: new Set(["loop-keyword"]) },
+    });
+
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions: [held, { ...held, line: 9 }],
+      findings: [],
+      answer,
+    });
+
+    expect(answering).toMatchObject({
+      debtComparison: { issues: [] },
+      checkTotals: [],
+      forfeited: [{ place: { file: debtFile, index: 0 } }],
+    });
   });
 });

@@ -8,19 +8,20 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { ClauseAddress, TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../domain/settings/test-files.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { NamedEngineRun, NamedEngineRunRequest } from "../../ports/engine/engine-run.ts";
 import type { RunnerLocation } from "../../ports/engine/runner-location.ts";
+import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
 import {
   createNamedVersionOneEnginePass,
   type NamedVersionOnePassRequest,
@@ -28,40 +29,6 @@ import {
 
 const REPO = "/repo";
 const INSTALL = "/install";
-const CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const INPUT = {
-  measureVersionOne: vi.fn<NamedVersionOnePassRequest["measureVersionOne"]>(),
-  engine: { load: vi.fn<NamedEnginePort["load"]>() },
-  selected: [{ address: CLAUSE, mechanism: "walker", exceptions: "allowed" }],
-  selection: {
-    version: 1,
-    ruleSets: [],
-    clauses: [[CLAUSE, { state: "run", mechanism: "walker" }]],
-    exclude: [],
-    eslintConfigRoots: [],
-    fileExceptionWhyChains: "optional",
-    reportOutput: "full",
-    assessment: { forfeiture: "this-run" },
-    clauseSettings: [],
-    checkEditions: "pinned",
-  },
-  catalogues: [],
-  moduleExtension: ".ts",
-  path: { join: vi.fn() },
-  modules: { load: vi.fn() },
-  tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
-  settingsPath: "hone.config.json",
-  sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
-  readPiece: vi.fn(),
-  checkProjection: vi.fn(),
-  loadFailureDetail: vi.fn(),
-} satisfies Omit<NamedVersionOnePassRequest, "repoRoot" | "installRoot">;
-
 const LOOP_KEYWORD: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "loop-keyword",
@@ -73,15 +40,14 @@ const LOOP_KEYWORD: Symptom = {
   correctUses: [],
 };
 
-const LOOP: Check = {
+const LOOP = {
   name: "loops",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   page: "loop-keyword/loops.md",
-  clause: CLAUSE,
   engines: [{ name: "walker" }],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Omit<Check, "clause">;
 
 const DEBT: UnboundRecordKind = {
   name: "debt",
@@ -97,29 +63,11 @@ const AUTHORISED: AuthorisedLocationKind = {
   todaysFormat: "authorised-location",
 };
 
-const CATALOGUE: SymptomCatalogue = {
-  principles: [],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [DEBT, AUTHORISED],
-  symptoms: [LOOP_KEYWORD],
-  clauses: [{ clause: CLAUSE, sight: { kind: "one-symptom", symptom: LOOP.symptom } }],
-  checks: [LOOP],
-  namedBans: [],
-};
-
-const CATALOGUE_HELD = {
-  outcome: "ok",
-  value: { held: "catalogue", catalogue: CATALOGUE },
-} as const;
-
 const PROJECTION = {
   settingsFile: "disciplines.json",
-  projectionFile: repoPathOf("disciplines.eslint.mjs"),
   packageFiles: [],
   rules: new Map(),
-};
+} satisfies Omit<CheckedVersionOneProjection, "projectionFile">;
 
 const WALKER_MEASURED = {
   report: {
@@ -151,14 +99,6 @@ const createWalkerPiece = (edition: Edition) =>
     editions: { declared: [edition], default: edition, latest: edition },
   }) as const;
 
-const ACME = { name: ruleSetNameOf("acme") };
-
-const TEAM_LOOP: Check = {
-  ...LOOP,
-  symptom: { ruleSet: ACME, name: "loop-keyword" },
-  clause: { ...CLAUSE, ruleSet: ACME },
-};
-
 const LOOP_BINDING = {
   address: "loop-keyword#loops",
   ruleSet: TOOL_RULE_SET,
@@ -170,37 +110,103 @@ const LOOP_BINDING = {
   checkSettings: {},
 } satisfies Omit<CheckBinding, "edition">;
 
-const WALKER_LOCATION = {
-  mechanism: "walker",
-  moduleExtension: ".ts",
-  path: INPUT.path,
-  modules: INPUT.modules,
-} satisfies Omit<RunnerLocation, "installRoot">;
-
-const ESLINT_LOOP: Check = { ...LOOP, engines: [{ name: "eslint" }] };
-
-const ESLINT_CATALOGUE: SymptomCatalogue = { ...CATALOGUE, checks: [ESLINT_LOOP] };
-
 const ESLINT_REPORT: NamedEngineRun = {
   ...WALKER_MEASURED.report,
   mechanism: "eslint",
   projection: "current",
 };
 
-const ESLINT_INPUT = {
-  ...INPUT,
-  selected: [{ address: CLAUSE, mechanism: "eslint", exceptions: "allowed" }],
-  selection: { ...INPUT.selection, clauses: [[CLAUSE, { state: "run", mechanism: "eslint" }]] },
-  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: ESLINT_CATALOGUE }],
-  sources: {
-    ...INPUT.sources,
-    ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: INSTALL }),
-    catalogue: vi.fn().mockReturnValue({
-      outcome: "ok",
-      value: { held: "catalogue", catalogue: ESLINT_CATALOGUE },
-    }),
-  },
-} satisfies Omit<NamedVersionOnePassRequest, "repoRoot" | "installRoot">;
+const createCatalogueFixtures = (request: { readonly loops: ClauseAddress }) => {
+  const loop: Check = { ...LOOP, clause: request.loops };
+
+  const catalogue: SymptomCatalogue = {
+    principles: [],
+    rules: [],
+    cases: [],
+    recipes: [],
+    recordKinds: [DEBT, AUTHORISED],
+    symptoms: [LOOP_KEYWORD],
+    clauses: [{ clause: request.loops, sight: { kind: "one-symptom", symptom: loop.symptom } }],
+    checks: [loop],
+    namedBans: [],
+  };
+
+  const catalogueHeld = {
+    outcome: "ok",
+    value: { held: "catalogue", catalogue: catalogue },
+  } as const;
+
+  const eslintLoop: Check = { ...loop, engines: [{ name: "eslint" }] };
+
+  const eslintCatalogue: SymptomCatalogue = { ...catalogue, checks: [eslintLoop] };
+
+  return { loop, catalogue, catalogueHeld, eslintCatalogue };
+};
+
+const createInputFixtures = (request: { readonly loops: ClauseAddress }) => {
+  const fixtures = createCatalogueFixtures(request);
+
+  const input = {
+    measureVersionOne: vi.fn<NamedVersionOnePassRequest["measureVersionOne"]>(),
+    engine: { load: vi.fn<NamedEnginePort["load"]>() },
+    selected: [{ address: request.loops, mechanism: "walker", exceptions: "allowed" }],
+    selection: {
+      version: 1,
+      ruleSets: [],
+      clauses: [[request.loops, { state: "run", mechanism: "walker" }]],
+      exclude: [],
+      eslintConfigRoots: [],
+      fileExceptionWhyChains: "optional",
+      reportOutput: "full",
+      assessment: { forfeiture: "this-run" },
+      clauseSettings: [],
+      checkEditions: "pinned",
+    },
+    catalogues: [],
+    moduleExtension: ".ts",
+    path: { join: vi.fn() },
+    modules: { load: vi.fn() },
+    tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+    settingsPath: "hone.config.json",
+    sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
+    readPiece: vi.fn(),
+    checkProjection: vi.fn(),
+    loadFailureDetail: vi.fn(),
+  } satisfies Omit<NamedVersionOnePassRequest, "repoRoot" | "installRoot">;
+
+  const walkerLocation = {
+    mechanism: "walker",
+    moduleExtension: ".ts",
+    path: input.path,
+    modules: input.modules,
+  } satisfies Omit<RunnerLocation, "installRoot">;
+
+  return { ...fixtures, input, walkerLocation };
+};
+
+const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
+  const fixtures = createInputFixtures(request);
+
+  const eslintInput = {
+    ...fixtures.input,
+    selected: [{ address: request.loops, mechanism: "eslint", exceptions: "allowed" }],
+    selection: {
+      ...fixtures.input.selection,
+      clauses: [[request.loops, { state: "run", mechanism: "eslint" }]],
+    },
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: fixtures.eslintCatalogue }],
+    sources: {
+      ...fixtures.input.sources,
+      ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: INSTALL }),
+      catalogue: vi.fn().mockReturnValue({
+        outcome: "ok",
+        value: { held: "catalogue", catalogue: fixtures.eslintCatalogue },
+      }),
+    },
+  } satisfies Omit<NamedVersionOnePassRequest, "repoRoot" | "installRoot">;
+
+  return { ...fixtures, eslintInput };
+};
 
 const ESLINT_LOOP_BINDING = {
   address: "loop-keyword#loops",
@@ -244,12 +250,35 @@ const ESLINT_JUDGED_RUN = {
   ],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
 
+const createTeamCatalogue = (request: {
+  readonly loop: Check;
+  readonly clause: ClauseAddress;
+  readonly catalogue: SymptomCatalogue;
+  readonly acme: TeamRuleSet;
+}): SymptomCatalogue => {
+  const teamClause = { ...request.clause, ruleSet: request.acme };
+  const teamLoop: Check = {
+    ...request.loop,
+    clause: teamClause,
+    symptom: { ruleSet: request.acme, name: "loop-keyword" },
+  };
+  return {
+    ...request.catalogue,
+    symptoms: [{ ...LOOP_KEYWORD, ruleSet: request.acme }],
+    clauses: [{ clause: teamClause, sight: { kind: "one-symptom", symptom: teamLoop.symptom } }],
+    checks: [teamLoop],
+  };
+};
+
 describe("createNamedVersionOneEnginePass", () => {
   it("refuses a legacy selection whose clause cannot be matched to a named check", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { input } = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const pass = createNamedVersionOneEnginePass({ ...INPUT, repoRoot, installRoot });
+    const pass = createNamedVersionOneEnginePass({ ...input, repoRoot, installRoot });
 
     const found = await pass.findingsFor({ records: [] });
 
@@ -260,14 +289,19 @@ describe("createNamedVersionOneEnginePass", () => {
         detail: "version one selection could not be bound to checks: clause-without-check",
       },
     });
-    expect(INPUT.checkProjection).not.toHaveBeenCalled();
-    expect(INPUT.measureVersionOne).not.toHaveBeenCalled();
+    expect(input.checkProjection).not.toHaveBeenCalled();
+    expect(input.measureVersionOne).not.toHaveBeenCalled();
   });
 
   it("runs a selected Walker check on the loaded Walker engine, leaving the version 1 measurement to ESLint", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const fixtures = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
@@ -278,23 +312,23 @@ describe("createNamedVersionOneEnginePass", () => {
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        run,
-        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
-      },
+      value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const pass = createNamedVersionOneEnginePass({
-      ...INPUT,
+      ...fixtures.input,
       repoRoot,
       installRoot,
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: fixtures.catalogue }],
       sources: {
-        ...INPUT.sources,
+        ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
-        catalogue: vi.fn().mockReturnValue(CATALOGUE_HELD),
+        catalogue: vi.fn().mockReturnValue(fixtures.catalogueHeld),
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
       measureVersionOne,
       engine: { load },
     });
@@ -308,7 +342,7 @@ describe("createNamedVersionOneEnginePass", () => {
         runs: [{ mechanism: "walker", coverableKinds: [], nativeExceptions: [] }],
       },
     });
-    expect(load).toHaveBeenCalledExactlyOnceWith({ ...WALKER_LOCATION, installRoot });
+    expect(load).toHaveBeenCalledExactlyOnceWith({ ...fixtures.walkerLocation, installRoot });
     expect(run).toHaveBeenCalledExactlyOnceWith({
       ...EMPTY_TREE_RUN,
       repoRoot,
@@ -320,9 +354,14 @@ describe("createNamedVersionOneEnginePass", () => {
   });
 
   it("runs the engines with the changed files unavailable, since an upgrade compares against no base revision", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { input, catalogue, catalogueHeld } = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
@@ -331,23 +370,23 @@ describe("createNamedVersionOneEnginePass", () => {
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        run,
-        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
-      },
+      value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const pass = createNamedVersionOneEnginePass({
-      ...INPUT,
+      ...input,
       repoRoot,
       installRoot,
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
       sources: {
-        ...INPUT.sources,
+        ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
-        catalogue: vi.fn().mockReturnValue(CATALOGUE_HELD),
+        catalogue: vi.fn().mockReturnValue(catalogueHeld),
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
       measureVersionOne: vi.fn<NamedVersionOnePassRequest["measureVersionOne"]>(),
       engine: { load },
     });
@@ -360,78 +399,73 @@ describe("createNamedVersionOneEnginePass", () => {
   });
 
   it("leaves out of the run the files the loaded engines' projection would write", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { input, catalogue, catalogueHeld } = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
-    const loopBinding: CheckBinding = { ...LOOP_BINDING, edition: firstEdition.value };
-    const declaration = repoPathOf("hone.eslint.d.mts");
-    const source = repoPathOf("src/a.ts");
+    const paths = everyOk({
+      entries: ["disciplines.eslint.mjs", "hone.eslint.d.mts", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projectionFile, declaration, source] = paths.value;
+    const written = [{ kind: "write", file: declaration, text: "" }] as const;
     const run = vi
       .fn<LoadedEngine["run"]>()
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        run,
-        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({
-          outcome: "ok",
-          value: [{ kind: "write", file: declaration, text: "" }],
-        }),
-      },
+      value: { run, project: async () => ({ outcome: "ok", value: written }) },
     });
     const pass = createNamedVersionOneEnginePass({
-      ...INPUT,
+      ...input,
       repoRoot,
       installRoot,
       tree: { unchecked: [], tracked: [source, declaration], declaredConfigRoots: [] },
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
       sources: {
-        ...INPUT.sources,
+        ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
-        catalogue: vi.fn().mockReturnValue(CATALOGUE_HELD),
+        catalogue: vi.fn().mockReturnValue(catalogueHeld),
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi
+        .fn()
+        .mockResolvedValue({ outcome: "ok", value: { ...PROJECTION, projectionFile } }),
       engine: { load },
     });
 
     await pass.findingsFor({ records: [] });
 
     expect(run).toHaveBeenCalledExactlyOnceWith({
+      ...EMPTY_TREE_RUN,
       repoRoot,
       installRoot,
       files: [source],
       trackedPaths: [source],
-      uncheckedPaths: [],
-      bindings: [loopBinding],
+      bindings: [{ ...LOOP_BINDING, edition: firstEdition.value }],
       checks: [WALKER_JUDGED_LOOP],
-      answered: [],
-      declaredConfigRoots: [],
-      testFiles: DEFAULT_TEST_FILES,
-      layers: [],
-      generated: [],
-      readChangedFiles: expect.any(Function),
     });
   });
 
   it("runs a team rule set's checks with their own rule set", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { input, loop, catalogue, catalogueHeld } = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const teamCatalogue: SymptomCatalogue = {
-      ...CATALOGUE,
-      symptoms: [{ ...LOOP_KEYWORD, ruleSet: ACME }],
-      clauses: [
-        {
-          clause: { ...CLAUSE, ruleSet: ACME },
-          sight: { kind: "one-symptom", symptom: TEAM_LOOP.symptom },
-        },
-      ],
-      checks: [TEAM_LOOP],
-    };
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const teamCatalogue = createTeamCatalogue({ loop, clause: loops.value, catalogue, acme });
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loopBinding: CheckBinding = { ...LOOP_BINDING, edition: firstEdition.value };
@@ -440,20 +474,23 @@ describe("createNamedVersionOneEnginePass", () => {
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
     const loaded: LoadedEngine = { run, project: async () => ({ outcome: "ok", value: [] }) };
     const pass = createNamedVersionOneEnginePass({
-      ...INPUT,
+      ...input,
       repoRoot,
       installRoot,
       catalogues: [
-        { ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE },
-        { ruleSet: ACME, catalogue: teamCatalogue },
+        { ruleSet: TOOL_RULE_SET, catalogue },
+        { ruleSet: acme, catalogue: teamCatalogue },
       ],
       sources: {
-        ...INPUT.sources,
+        ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
-        catalogue: () => ({ outcome: "ok", value: { held: "catalogue", catalogue: CATALOGUE } }),
+        catalogue: () => catalogueHeld,
       },
       readPiece: () => ({ outcome: "ok", value: createWalkerPiece(firstEdition.value) }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
       engine: { load: async () => ({ outcome: "ok", value: loaded }) },
     });
 
@@ -468,7 +505,7 @@ describe("createNamedVersionOneEnginePass", () => {
         WALKER_JUDGED_LOOP,
         {
           name: "loops",
-          symptom: { ruleSet: ACME, name: "loop-keyword", title: "Loop keyword" },
+          symptom: { ruleSet: { name: "acme" }, name: "loop-keyword", title: "Loop keyword" },
           engines: [{ name: "walker" }],
         },
       ],
@@ -476,9 +513,14 @@ describe("createNamedVersionOneEnginePass", () => {
   });
 
   it("measures a selected ESLint check through the version 1 measurement", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { eslintInput } = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
@@ -496,28 +538,24 @@ describe("createNamedVersionOneEnginePass", () => {
       .mockResolvedValue({ outcome: "ok", value: ESLINT_REPORT });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        run,
-        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
-      },
+      value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const pass = createNamedVersionOneEnginePass({
-      ...ESLINT_INPUT,
+      ...eslintInput,
       repoRoot,
       installRoot,
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
       measureVersionOne,
       engine: { load },
     });
 
     const found = await pass.findingsFor({ records: [] });
 
-    expect({
-      found,
-      measured: measureVersionOne.mock.calls,
-      ranLoaded: run.mock.calls,
-    }).toEqual({
+    expect({ found, measured: measureVersionOne.mock.calls, ranLoaded: run.mock.calls }).toEqual({
       found: {
         outcome: "ok",
         value: {
@@ -525,12 +563,17 @@ describe("createNamedVersionOneEnginePass", () => {
           runs: [{ mechanism: "eslint", coverableKinds: [], nativeExceptions: [] }],
         },
       },
-      measured: [[{ run: judgedRun, projection: PROJECTION }]],
+      measured: [
+        [{ run: judgedRun, projection: { ...PROJECTION, projectionFile: projectionFile.value } }],
+      ],
       ranLoaded: [],
     });
   });
 
   it("measures a selected ESLint check through the loaded engine", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { eslintInput } = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -551,13 +594,10 @@ describe("createNamedVersionOneEnginePass", () => {
       .mockResolvedValue({ outcome: "ok", value: ESLINT_REPORT });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        run,
-        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
-      },
+      value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const pass = createNamedVersionOneEnginePass({
-      ...ESLINT_INPUT,
+      ...eslintInput,
       repoRoot,
       installRoot,
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
@@ -568,11 +608,7 @@ describe("createNamedVersionOneEnginePass", () => {
 
     const found = await pass.findingsFor({ records: [] });
 
-    expect({
-      found,
-      measured: measureVersionOne.mock.calls,
-      ranLoaded: run.mock.calls,
-    }).toEqual({
+    expect({ found, measured: measureVersionOne.mock.calls, ranLoaded: run.mock.calls }).toEqual({
       found: {
         outcome: "ok",
         value: {
@@ -586,29 +622,37 @@ describe("createNamedVersionOneEnginePass", () => {
   });
 
   it("refuses when a check names a symptom no catalogue holds", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const fixtures = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
     const loadFailureDetail = vi.fn().mockReturnValue("the symptom is unheld");
     const pass = createNamedVersionOneEnginePass({
-      ...INPUT,
+      ...fixtures.input,
       repoRoot,
       installRoot,
       loadFailureDetail,
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...CATALOGUE, symptoms: [] } }],
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...fixtures.catalogue, symptoms: [] } }],
       sources: {
-        ...INPUT.sources,
+        ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
         catalogue: vi.fn().mockReturnValue({
           outcome: "ok",
-          value: { held: "catalogue", catalogue: { ...CATALOGUE, symptoms: [] } },
+          value: { held: "catalogue", catalogue: { ...fixtures.catalogue, symptoms: [] } },
         }),
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
     });
 
     const found = await pass.findingsFor({ records: [] });

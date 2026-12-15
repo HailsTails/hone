@@ -123,6 +123,19 @@ Hone finds these by Node's resolution upward from where the package is installed
 
 Commit `package.json`, the lockfile and the tarball if it is a file in the repository. Step 10 says how to update.
 
+### 2a. On TypeScript 7
+
+TypeScript 7's `typescript` package has no compiler API, and Hone's `walker` engine and the typescript-eslint packages its ESLint and Oxlint checks reuse load `typescript` by name and need that API. A repository whose `tsc` is TypeScript 7 keeps it and installs TypeScript 6 beside it under the name `typescript`, the layout the [TypeScript 7.0 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) gives for tools. In the root `package.json`:
+
+```json
+"devDependencies": {
+  "typescript": "npm:@typescript/typescript6@<6.x version>",
+  "@typescript/native": "npm:typescript@<7.x version>"
+}
+```
+
+npm and pnpm both install it, and `tsc` still runs TypeScript 7 (`npm exec -- tsc --version`, or `pnpm exec tsc --version`). Every tool that loads `typescript` gets TypeScript 6, and `tsc6` runs it from the command line. pnpm warns that typescript-eslint's optional `@typescript/native` peer asks for TypeScript 7.1; the checks run regardless. Without this layout, npm refuses the install against Hone's `typescript` peer range, and with pnpm every `walker` and ESLint check and every Oxlint check that reuses a typescript-eslint rule fails to load.
+
 ## 3. Read what each discipline means
 
 [rules/numbers.md](rules/numbers.md#every-numbered-discipline) lists every discipline, and [rules/README.md](rules/README.md) explains how the named pages read. Rules are referred to by name; a number is only a clause address. Each check has its own page under its symptom, `rules/typescript/symptoms/<symptom>/<check>.md`: exactly what it flags, its settings, a violation and its fix. Read the named pages first; [the spirit of the rules](rules/SPIRIT.md) explains the approach for the whole set. Each check is listed in `hone.config.json` by its address, `<symptom>#<check>`, such as `authored-class-or-this#class-keyword`; each one has its page under [its symptom](rules/typescript/symptoms/). A clause whose mechanism is `review` is a judgement clause: it has no check and is applied in review, with the review lens its rule item names (step 9).
@@ -160,7 +173,7 @@ Create `<repo>/hone.config.json`. List every check you adopt with the engine tha
   - Adopted, engine not run: the rule binds, but its check is not a true measure of the rule's intent here, or cannot work here for a technical reason. The check is set aside; the intent is still owed, through review. Set the check to `"not-run"`. For example, `"name-off-its-casing#naming-convention": "not-run", "name-off-its-casing#filename-case": "not-run"`.
   - Debt: the rule binds and its check is sound, but the codebase has debt it cannot address right now. Keep the check's engine, so it still runs, and record the debt file by file as debt records, which `hone record-debt` writes for you (step 7a).
 - `exclude` lists folders or exact files that no engine checks, as repository paths with forward slashes; an entry containing `*` is refused, because globs are not supported. A folder entry excludes everything under it. It is the only way to narrow what Hone checks: there is no include list, and every tracked file outside `exclude` is checked, including any folder added later. Use it for generated or third-party code, and, to check only part of a repository, list every other folder. The ESLint engine lints every tracked TypeScript file outside `exclude`, including any the repository's own ESLint config ignores: an ignore in that config does not narrow what Hone checks, and each selected check lists such a file under `unrecorded` until the ignore is removed or the file is listed in `exclude`.
-- A folder of tests or test support, such as `testing` or `fixtures`, is declared by naming it in `testFiles.folders` ([README.md](README.md#honeconfigjson)), not by `exclude`. Its files are then tests: [`unit-without-a-running-test#companion-test-file`](rules/typescript/symptoms/unit-without-a-running-test/companion-test-file.md) asks them for no companion test, and anything they export is flagged by [`export-from-a-test#test-file-export`](rules/typescript/symptoms/export-from-a-test/test-file-export.md).
+- A folder of tests or test support, such as `testing` or `fixtures`, is declared by naming it in `testFiles.folders` ([README.md](README.md#honeconfigjson)), not by `exclude`. Its files are then tests: [`unit-without-a-running-test#companion-test-file`](rules/typescript/symptoms/unit-without-a-running-test/companion-test-file.md) asks them for no companion test, and anything they export is flagged by [`export-from-a-test#test-file-export`](rules/typescript/symptoms/export-from-a-test/test-file-export.md), and edition 2 of [`drawer-path#drawer-names`](rules/typescript/symptoms/drawer-path/drawer-names.md) still flags a folder named `testing` or `fixtures`.
 - `checkSettings` gives a check the settings its check page lists, keyed by check address. See [README.md](README.md#honeconfigjson).
 - `checkEditions` stays out, or `"pinned"`, unless you want stricter checks as soon as they ship. When Hone tightens a check, the stricter check arrives as a new edition, listed on the check's page, and becomes the default only in a major release. `"latest"` runs the newest edition of every listed check, so a minor upgrade can add findings. To take one check's newer edition only, give it `"edition"` in its `checkSettings` entry.
 - `ruleSets` stays `{}` unless you write disciplines of your own; see [docs/extending.md](docs/extending.md).
@@ -236,7 +249,7 @@ The `"ts"` projection kind is for a TypeScript `eslint.config.ts`, which ESLint 
 import projection from "./hone.eslint.js";
 ```
 
-Commit the projection, every slice and the configs. Hone's check reads this configuration and fails if the projection or a slice is missing, not in effect, or out of date, so re-run `hone:project` whenever `hone.config.json` changes, `hone-records` changes by hand or through `hone authorise`, or Hone is updated. `hone record-debt` and `hone prune-debt` write it themselves after they change records. The repository's ESLint must resolve `@hailstails/hone` from the repository root. [README.md](README.md#adopting-the-eslint-mechanism) has the details.
+Commit the projection, every slice and the configs. Hone's check reads this configuration and fails if the projection or a slice is missing, not in effect, or out of date, so re-run `hone:project` whenever `hone.config.json` changes, a person edits `hone-records`, or Hone is updated. `hone record-debt`, `hone prune-debt` and `hone authorise` write it themselves after they change records. The repository's ESLint must resolve `@hailstails/hone` from the repository root. [README.md](README.md#adopting-the-eslint-mechanism) has the details.
 
 ### 4b. Set up Oxlint for `oxlint` checks
 
@@ -273,6 +286,8 @@ pnpm run --silent hone:check --pre-push "$1" --forfeiture this-run
 Use the line in a Git pre-push hook or a hook manager that passes Git's remote name as the first argument and preserves standard input. Hone prints the full merge-base SHA it uses. Fetch the default branch and run `git remote set-head <remote> --auto` if its tracking reference is missing.
 
 A run that leaves forfeiture to another run marks its verdict line as a partial assessment. Act on the exit code.
+
+With this setup no `forfeitureOverrides` entry applies: the hook's `--forfeiture this-run` replaces every override, and CI leaves forfeiture to the hook. The report says so beside each override under `forfeitures`. For overrides to apply, assess forfeiture in a run given no `--forfeiture` flag: CI with `--target`, or the no-new-findings hook line, both below.
 
 CI leaves forfeiture to the hook, and with `elsewhere` in effect it can run the check with no base revision:
 
@@ -381,6 +396,21 @@ The report prints only the sections that have entries, each with its count. A fi
 
 To print less, set `"reportOutput"` in `hone.config.json`, or pass `--report-output` for one run. The verdict and exit code are the same whichever output you choose.
 
+### 6a. Your tools' own off-switches
+
+A setting in your lint or test tools that turns a check off names no Hone check, so none of them is a waiver. Hone reports most as a native exception kind, reports an Oxlint override after the projection as a projection state, and does not read test-runner config:
+
+| Tool setting | Hone reports | What holds it |
+|---|---|---|
+| ESLint `ignores`, Oxlint `ignorePatterns` | `ignore` per selected check and file, under `unrecorded`; Oxlint shows no findings for the file | Remove it, or `exclude` generated or vendored code |
+| ESLint rule turned off in a `files` block | `config-override` per file | Remove or narrow it; a finding there is debt |
+| `eslint-disable` or `oxlint-disable` comment | `inline-disable` | Debt or an authorised location on that check and file |
+| ESLint suppressions file, Oxlint `oxlint-suppressions.json` | `suppression-entry` | Remove it |
+| Inline rule configuration comment such as `/* eslint max-params: "off" */` | `inline-rule-config`, under `unrecorded` | Remove the comment |
+| Lint-script option such as `--rule` or `-c` | `command-line-option` | Cannot be recorded |
+| Oxlint `overrides` that change a selected rule after the projection | That config's scope is `not-included`, and the line names the override's rules and files and the config that loads it | Extend the projection after that override (step 4b) |
+| vitest `include`, `exclude` or `coverage.exclude`, and coverage thresholds | Not read: none of them says which check it waives | `testFiles` names your test files (step 4) |
+
 ## 7. Record what a check cannot be made to accept
 
 Before recording anything, take the chain in [the spirit of the rules](rules/SPIRIT.md#when-the-check-is-red): measure the sites for each failing check, ask what each group points at using the `symptoms` section of the report, the "May indicate" and "Breach usually sits" lines of each [symptom page](rules/typescript/symptoms/) and the check's section in `disciplines.assessment.md` (step 5a), then decide. Fix the cause where you can; a record is not the first move. Where a finding is correct in a place, or owed and cannot be fixed yet, answer it with a record in `<repo>/hone-records`, one file for each kind and symptom or recipe:
@@ -420,24 +450,23 @@ Existing debt needs no chain and no case: a debt record names only its symptom a
 A repository with existing code usually has more findings than the change that adopts Hone can fix. `hone record-debt` writes a debt record for each symptom, check and file the check finds broken, and for each inline disable or TypeScript directive that hides one, so the first passing run does not wait on hundreds of records written by hand. Do this after the assessment (step 5a), and after fixing what you are going to fix in this change.
 
 1. **Decide the permanent exceptions first.** List each file or folder that breaks a check on purpose and always will, such as the one adapter that reads the real clock. Those are not debt. They get an authorised location with its `whyChain`, written by a person, so keep them out of the generated records with `--leave`.
-2. **Leave `hone.config.json` as it is.** Debt needs no why-chain and no case, so the command needs no setting and never sets one. The same command records debt a later change uncovers, such as a newly listed check or a newer edition: run it again against the branch's base.
-3. **Finish every source file this change edits.** Forfeiture is assessed against the branch's base, the revision your pre-push hook and CI pass to the check (step 5), such as `origin/main`, not against the commit you run from. A file the adopting change edits has changed since that base, so a record for it is forfeited there, even after you commit the edit; the command writes none for such a file when the run assesses forfeiture, and says so; under `elsewhere` it writes one, and step 5 forfeits it. In each file this change edits, fix every finding of each check, or take the edit out of this change and make it later in a change that fixes the file. A file this change adds has no record to lose: point 4 reports it `touched`.
-4. **Run it once, with the branch's base as `--target`**, one `--leave` for each path from point 1. Fetch the base first, so the revision is current:
+2. **Leave `hone.config.json` as it is.** Debt needs no why-chain and no case, so the command needs no setting and never sets one. The same command records debt a later change uncovers, such as a newly listed check or a newer edition: run it again.
+3. **Finish every source file this change edits.** Forfeiture is assessed against the branch's base, the revision your pre-push hook and CI pass to the check (step 5), such as `origin/main`, not against the commit you run from. A file the adopting change edits or adds has changed since that base, so the record the command writes for it is forfeited there, even after you commit the edit, and step 5 says so. In each file this change edits or adds, fix every finding of each check, or take the edit out of this change and make it later in a change that fixes the file.
+4. **Run it once**, with one `--leave` for each path from point 1. It needs no base:
 
    ```bash
-   git fetch origin
-   npm run --silent hone:record-debt -- --target origin/main --leave src/clock.ts --leave src/adapters
+   npm run --silent hone:record-debt -- --leave src/clock.ts --leave src/adapters
    ```
 
-   Add the script to the root `package.json` first: `"hone:record-debt": "hone record-debt --repo ."`. With pnpm the options follow the script name directly. A `target` key in `hone.config.json` stands in for `--target`.
+   Add the script to the root `package.json` first: `"hone:record-debt": "hone record-debt --repo ."`. With pnpm the options follow the script name directly.
 
-   It prints one line per finding and per native exception, saying what it recorded and, for each it did not, why and what to do instead. Files under a `--leave` path need their authorised locations from point 1 written now. Files this change created or changed need fixing.
-5. **Check against the same base.** `hone record-debt` has already written the projection for the records it wrote. If point 4 wrote authorised locations, by hand or with `hone authorise`, run `npm run --silent hone:project` first. Then run `npm run --silent hone:check -- --forfeiture this-run --target origin/main` (with pnpm, `pnpm run --silent hone:check --forfeiture this-run --target origin/main`). `--forfeiture this-run` makes this run assess forfeiture whatever `forfeiture` says, as the run that assesses it for your repository does: the pre-push hook with `"forfeiture": "elsewhere"` (step 5), or CI without it. A `forfeited` line names a file this change edits: go back to point 3 for it. A check against `HEAD` hides those lines, because nothing has changed since `HEAD`, and the hook or CI then fails where this run passed. What stays under `unrecorded` is what no record can hold; point 4's line for each says what to do.
+   It prints one line per finding and per native exception, saying what it recorded and, for each it did not, why and what to do instead. Files under a `--leave` path need their authorised locations from point 1 written now.
+5. **Check against the branch's base.** Fetch it first, with `git fetch origin`, so the revision is current. `hone record-debt` and `hone authorise` have already written the projection for the records they wrote. If point 4 wrote authorised locations by hand, run `npm run --silent hone:project` first. Then run `npm run --silent hone:check -- --forfeiture this-run --target origin/main` (with pnpm, `pnpm run --silent hone:check --forfeiture this-run --target origin/main`). `--forfeiture this-run` makes this run assess forfeiture whatever `forfeiture` says, as the run that assesses it for your repository does: the pre-push hook with `"forfeiture": "elsewhere"` (step 5), or CI without it. A `forfeited` line names a file this change edits: go back to point 3 for it. A check against `HEAD` hides those lines, because nothing has changed since `HEAD`, and the hook or CI then fails where this run passed. What stays under `unrecorded` is what no record can hold; point 4's line for each says what to do.
 6. **Review the diff.** Nothing takes effect until you commit it. Each generated record is debt holding only its symptom, check and file: inherited debt that nobody has reviewed, and the reviewer of the adopting change reads it as that. Note them in each check's Debt line in `disciplines.assessment.md`.
 
-The records are the same as any other debt record: each is forfeited once its file changes, which is how the debt is paid down. A file with no earlier revision gets no record, because it has no debt to inherit. The command is for adoption, but it does not refuse to run again: forfeiture already stops it turning new findings into debt, since a record written for a file just changed is forfeited by the next check that assesses forfeiture. That holds only where forfeiture is assessed. With `"forfeiture": "elsewhere"` (step 5), it is assessed only by the run that the repository leaves it to, such as the pre-push hook, so a push that bypasses that run lets such a record through until a later run assesses it.
+The records are the same as any other debt record: each is forfeited once its file changes, which is how the debt is paid down. The command is for adoption, but it does not refuse to run again: forfeiture already stops it turning new findings into debt, since a record written for a file just changed is forfeited by the next check that assesses forfeiture. That holds only where forfeiture is assessed. With `"forfeiture": "elsewhere"` (step 5), it is assessed only by the run that the repository leaves it to, such as the pre-push hook, so a push that bypasses that run lets such a record through until a later run assesses it.
 
-Running it again only adds records for symptoms, checks and files that have none, lowers a record's `findings` count the check reports as above what it answers, and writes a missing count on a file the change did not touch; it never removes one. Debt that is paid is listed `paid`, or `stale` when nothing it holds is found or its count is too high, and `forfeited` once its file is touched. `hone prune-debt` removes it, or lowers a count that is too high, as [README.md](README.md#pruning-paid-debt) says, along with any other record a run lists as `stale`.
+Running it again only adds records for symptoms, checks and files that have none, lowers a record's `findings` count the check reports as above what it answers, and, given a base, writes a missing count on a file the change did not touch; it never removes one. Debt that is paid is listed `paid`, or `stale` when nothing it holds is found or its count is too high, and `forfeited` once its file is touched. `hone prune-debt` removes it, or lowers a count that is too high, as [README.md](README.md#pruning-paid-debt) says, along with any other record a run lists as `stale`.
 
 ## 8. Prove one failure and correction
 

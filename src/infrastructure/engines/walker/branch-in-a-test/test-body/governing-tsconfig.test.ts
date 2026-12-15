@@ -3,17 +3,13 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
+import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
-import {
-  createGoverningTsconfigReader,
-  createParsedTsconfigReader,
-  type ParsedTsconfig,
-  type ReadParsedTsconfig,
-} from "./governing-tsconfig.ts";
+import { createGoverningTsconfigReader, createTsconfigReaders } from "./governing-tsconfig.ts";
 
 describe("createGoverningTsconfigReader", () => {
   it("picks the first referenced config whose files hold the test file when the nearest holds none", async () => {
@@ -40,7 +36,7 @@ describe("createGoverningTsconfigReader", () => {
       .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValueOnce(["/repo/src/a.test.ts"])
       .mockReturnValueOnce(["/repo/vite.config.ts"]);
-    const readParsedTsconfig = createParsedTsconfigReader({
+    const { readParsedTsconfig } = createTsconfigReaders({
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
       disk: textsDisk({
         root: "/repo",
@@ -81,7 +77,7 @@ describe("createGoverningTsconfigReader", () => {
     const readDirectory = vi
       .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValueOnce(["/repo/src/a.ts"]);
-    const readParsedTsconfig = createParsedTsconfigReader({
+    const { readParsedTsconfig } = createTsconfigReaders({
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
       disk: textsDisk({
         root: "/repo",
@@ -124,7 +120,7 @@ describe("createGoverningTsconfigReader", () => {
     const readDirectory = vi
       .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValueOnce(["/repo/packages/web/src/a.test.ts"]);
-    const readParsedTsconfig = createParsedTsconfigReader({
+    const { readParsedTsconfig } = createTsconfigReaders({
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
       disk: textsDisk({
         root: "/repo",
@@ -149,31 +145,34 @@ describe("createGoverningTsconfigReader", () => {
     });
   });
 
-  it("walks the references of a nearest tsconfig.json once for every test file it does not hold", () => {
+  it("names the referenced config for every test file the nearest does not hold, listing each config's files once", async () => {
     const paths = everyOk({
       entries: ["tsconfig.app.json", "tsconfig.json", "src/a.test.ts", "src/b.test.ts"] as const,
       resolve: (text) => createRepoPath(text),
     });
     assert(paths.outcome === "ok");
     const [tsconfigApp, tsconfigPath, aTest, bTest] = paths.value;
-    const solution: ParsedTsconfig = {
-      options: {},
-      fileNames: new Set(),
-      references: [{ kind: "repository", file: tsconfigApp }],
-    };
-    const app: ParsedTsconfig = {
-      options: {},
-      fileNames: new Set(["/repo/src/a.test.ts", "/repo/src/b.test.ts"]),
-      references: [],
-    };
-    const readParsedTsconfig = vi
-      .fn<ReadParsedTsconfig>()
-      .mockReturnValueOnce(solution)
-      .mockReturnValueOnce(solution)
-      .mockReturnValueOnce(app)
-      .mockReturnValueOnce(app)
-      .mockReturnValueOnce(solution)
-      .mockReturnValueOnce(app);
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const realTypeScript = loaded.value.syntaxApi;
+    const readDirectory = vi
+      .fn<SyntaxApi["sys"]["readDirectory"]>()
+      .mockReturnValue(["/repo/src/a.test.ts", "/repo/src/b.test.ts"]);
+    const { readParsedTsconfig } = createTsconfigReaders({
+      syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
+      disk: textsDisk({
+        root: "/repo",
+        texts: {
+          "tsconfig.json": '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }',
+          "tsconfig.app.json": '{ "include": ["src"] }',
+        },
+      }),
+    });
     const readGoverningTsconfig = createGoverningTsconfigReader({
       files: [tsconfigPath, tsconfigApp],
       root: "/repo",
@@ -185,16 +184,9 @@ describe("createGoverningTsconfigReader", () => {
       readGoverningTsconfig({ file: bTest }),
     ];
 
-    expect({ governing, read: readParsedTsconfig.mock.calls }).toEqual({
+    expect({ governing, listed: readDirectory.mock.calls.length }).toEqual({
       governing: ["tsconfig.app.json", "tsconfig.app.json"],
-      read: [
-        [{ config: "tsconfig.json" }],
-        [{ config: "tsconfig.json" }],
-        [{ config: "tsconfig.app.json" }],
-        [{ config: "tsconfig.app.json" }],
-        [{ config: "tsconfig.json" }],
-        [{ config: "tsconfig.app.json" }],
-      ],
+      listed: 1,
     });
   });
 
@@ -212,13 +204,14 @@ describe("createGoverningTsconfigReader", () => {
       }),
     });
     assert(loaded.outcome === "ok");
+    const { readParsedTsconfig } = createTsconfigReaders({
+      syntaxApi: loaded.value.syntaxApi,
+      disk: textsDisk({ root: "/repo", texts: {} }),
+    });
     const readGoverningTsconfig = createGoverningTsconfigReader({
       files: [webTsconfig],
       root: "/repo",
-      readParsedTsconfig: createParsedTsconfigReader({
-        syntaxApi: loaded.value.syntaxApi,
-        disk: textsDisk({ root: "/repo", texts: {} }),
-      }),
+      readParsedTsconfig,
     });
 
     const governing = readGoverningTsconfig({ file: aTest });
@@ -227,7 +220,77 @@ describe("createGoverningTsconfigReader", () => {
   });
 });
 
-describe("createParsedTsconfigReader", () => {
+describe("createTsconfigReaders", () => {
+  it("reads a config's settings without listing its files", async () => {
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const realTypeScript = loaded.value.syntaxApi;
+    const readDirectory = vi
+      .fn<SyntaxApi["sys"]["readDirectory"]>()
+      .mockReturnValue(["/repo/src/a.ts"]);
+    const tsconfigText = '{ "compilerOptions": { "baseUrl": "." }, "include": ["src"] }';
+    const disk = textsDisk({ root: "/repo", texts: { "tsconfig.json": tsconfigText } });
+    const readText = vi
+      .fn<WalkerDisk["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: tsconfigText });
+    const { readTsconfigSettings } = createTsconfigReaders({
+      syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
+      disk: { ...disk, readText },
+    });
+
+    const settings = readTsconfigSettings({ config: tsconfigPath.value });
+
+    expect({
+      baseUrl: settings.options.baseUrl,
+      listed: readDirectory.mock.calls.length,
+    }).toEqual({ baseUrl: "/repo", listed: 0 });
+  });
+
+  it("reads a config's text once for its settings and its files", async () => {
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const realTypeScript = loaded.value.syntaxApi;
+    const readDirectory = vi
+      .fn<SyntaxApi["sys"]["readDirectory"]>()
+      .mockReturnValue(["/repo/src/a.ts"]);
+    const tsconfigText = '{ "compilerOptions": { "baseUrl": "." }, "include": ["src"] }';
+    const disk = textsDisk({ root: "/repo", texts: { "tsconfig.json": tsconfigText } });
+    const readText = vi
+      .fn<WalkerDisk["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: tsconfigText });
+    const { readParsedTsconfig, readTsconfigSettings } = createTsconfigReaders({
+      syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
+      disk: { ...disk, readText },
+    });
+
+    const settings = readTsconfigSettings({ config: tsconfigPath.value });
+    const parsed = readParsedTsconfig({ config: tsconfigPath.value });
+
+    expect({
+      settings: settings.options.baseUrl,
+      files: parsed.fileNames,
+      read: readText.mock.calls,
+    }).toEqual({
+      settings: "/repo",
+      files: new Set(["/repo/src/a.ts"]),
+      read: [[{ path: "/repo/tsconfig.json" }]],
+    });
+  });
+
   it("reads a config's options, files and references once", async () => {
     const tsconfigPath = createRepoPath("tsconfig.json");
     assert(tsconfigPath.outcome === "ok");
@@ -242,7 +305,7 @@ describe("createParsedTsconfigReader", () => {
     const readDirectory = vi
       .fn<SyntaxApi["sys"]["readDirectory"]>()
       .mockReturnValue(["/repo/src/a.ts"]);
-    const readParsedTsconfig = createParsedTsconfigReader({
+    const { readParsedTsconfig } = createTsconfigReaders({
       syntaxApi: { ...realTypeScript, sys: { ...realTypeScript.sys, readDirectory } },
       disk: textsDisk({
         root: "/repo",

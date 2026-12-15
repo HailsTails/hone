@@ -4,8 +4,9 @@ import type { GitPort } from "../../application/ports/git-port.ts";
 import type { CheckAddressText } from "../../domain/language-layer/check-address-text.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createLandingDirectivesPort } from "./landing-directives.ts";
 import type { LandingReaders, ReadTypeLanding } from "./protocol/landing/landing-readers.ts";
 
@@ -14,6 +15,14 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
   assert(repoRoot.outcome === "ok");
   const commit = createCommit("1234567890abcdef1234567890abcdef12345678");
   assert(commit.outcome === "ok");
+  const acme = createRuleSetName("acme");
+  assert(acme.outcome === "ok");
+  const files = everyOk({
+    entries: ["src/order.ts", "src/old-order.ts"] as const,
+    resolve: createRepoPath,
+  });
+  assert(files.outcome === "ok");
+  const [order, oldOrder] = files.value;
   const check: CheckAddressText = "claimed-type#unlisted-cast-site";
   const textInBase = vi.fn<GitPort["textInBase"]>().mockReturnValue({
     outcome: "ok",
@@ -22,7 +31,7 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
   const directive = {
     kind: "inline-disable",
     check,
-    file: repoPathOf("src/order.ts"),
+    file: order,
     line: 1,
     text: "// landing text",
     reach: "one-check",
@@ -37,11 +46,11 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
     loadEslint: vi.fn(),
   };
   const port = createLandingDirectivesPort({ git: { textInBase }, readers });
-  const ruleSet = { name: ruleSetNameOf("acme") };
+  const ruleSet = { name: acme.value };
   const pair = {
     check,
     file: directive.file,
-    landingFile: repoPathOf("src/old-order.ts"),
+    landingFile: oldOrder,
     ruleSet,
   };
 
@@ -65,6 +74,12 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
   assert(repoRoot.outcome === "ok");
   const commit = createCommit("1234567890abcdef1234567890abcdef12345678");
   assert(commit.outcome === "ok");
+  const files = everyOk({
+    entries: ["src/failed.ts", "src/new.ts"] as const,
+    resolve: createRepoPath,
+  });
+  assert(files.outcome === "ok");
+  const [failed, created] = files.value;
   const check: CheckAddressText = "claimed-type#unlisted-cast-site";
   const textInBase = vi
     .fn<GitPort["textInBase"]>()
@@ -78,14 +93,14 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
   const pairs = [
     {
       check,
-      file: repoPathOf("src/failed.ts"),
-      landingFile: repoPathOf("src/failed.ts"),
+      file: failed,
+      landingFile: failed,
       ruleSet: "hone",
     },
     {
       check,
-      file: repoPathOf("src/new.ts"),
-      landingFile: repoPathOf("src/new.ts"),
+      file: created,
+      landingFile: created,
       ruleSet: "hone",
     },
   ] as const;

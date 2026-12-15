@@ -3,11 +3,13 @@ import type {
   CheckAddressText,
   CheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
+import type { SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { CatalogueHolding } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
+import type { CheckScope } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import type { ClauseEditions } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
@@ -36,6 +38,8 @@ export type PieceClause = {
 export type CheckPiece = PieceClause & {
   readonly forms: Readonly<Record<string, CheckAddressText>>;
   readonly conventions: readonly ConventionKey[];
+  readonly scope?: CheckScope | undefined;
+  readonly findingSpecificsFrom?: SpecificEditions | undefined;
 };
 
 export type CheckPieceSource = (request: {

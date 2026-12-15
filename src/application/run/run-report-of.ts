@@ -9,6 +9,7 @@ import type {
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
 import type { LandingEscape } from "../../domain/records/answering/landing-escapes.ts";
+import { mapUnreportedToEditioned } from "../../domain/records/answering/unreported-editions.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import {
@@ -17,6 +18,8 @@ import {
 } from "../../domain/records/measurement/records-unmeasured.ts";
 import type {
   AssessmentLeftElsewhere,
+  CheckForfeiture,
+  OverrideStanding,
   RunAssessment,
   RunReport,
   StaleEntry,
@@ -122,7 +125,10 @@ const createRunAssessments = (
   ...createNestedProjectionAssessments(request.runs),
 ];
 
-type ReportStatus = Pick<RunReport, "not-adopted" | "not-run" | "editions" | "projection-problems">;
+type ReportStatus = Pick<
+  RunReport,
+  "not-adopted" | "not-run" | "editions" | "forfeitures" | "projection-problems"
+>;
 
 const createRunReport = (
   request: ReportInputs & {
@@ -130,6 +136,7 @@ const createRunReport = (
     readonly status: ReportStatus;
     readonly runs: readonly NamedEngineRun[];
     readonly unmeasured: RunReport["unmeasured"];
+    readonly bindings: readonly CheckBinding[];
   },
 ): RunReport => {
   const { answering, content, records, runs } = request;
@@ -145,6 +152,10 @@ const createRunReport = (
       ...answering.stale.map((record): StaleEntry => ({ kind: "record", record })),
       ...request.unmatchedExcludes.map((exclude): StaleEntry => ({ kind: "exclude", exclude })),
       ...answering.lacking.map((lacking): StaleEntry => ({ kind: "lacking-binding", lacking })),
+      ...answering.unreported.map((unreported): StaleEntry => ({
+        kind: "unreported-binding",
+        unreported: mapUnreportedToEditioned({ unreported, bindings: request.bindings }),
+      })),
     ],
     unjudged: answering.unjudged,
     forfeited: answering.forfeited,
@@ -169,6 +180,26 @@ const createRunReport = (
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
     symptoms: mapFindingsToSymptoms({ content, findings: answering.findings }),
   };
+};
+
+const mapTouchedSetToOverrideStanding = (request: {
+  readonly touched: TouchedSet;
+}): OverrideStanding => {
+  const judgement = mapTouchedSetToBaseJudgement(request);
+  return judgement === "in-this-run" ? { standing: "applied" } : { standing: judgement };
+};
+
+const createCheckForfeitures = (request: {
+  readonly selected: NamedSettingsReading["selection"]["selected"];
+  readonly touched: TouchedSet;
+}): readonly CheckForfeiture[] => {
+  const standing = mapTouchedSetToOverrideStanding(request);
+  return request.selected.flatMap(({ check, forfeiture, replaced }): readonly CheckForfeiture[] => {
+    if (replaced !== undefined) {
+      return [{ check, forfeiture: replaced.forfeiture, standing: "replaced", by: replaced.by }];
+    }
+    return forfeiture === undefined ? [] : [{ check, forfeiture, ...standing }];
+  });
 };
 
 export type RunReportRequest = ReportInputs & {
@@ -231,7 +262,7 @@ const createComparisonEvidence = (
   };
 };
 
-export const namedRunReportOf = (request: RunReportRequest): RunReport => {
+export const createNamedRunReport = (request: RunReportRequest): RunReport => {
   const { records, runs, selection } = request;
   const selected = selection.selected.map(({ binding }) => binding);
   const status = {
@@ -245,6 +276,7 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
         edition: binding.edition,
         latest: editions.latest,
       })),
+    forfeitures: createCheckForfeitures({ selected: selection.selected, touched: request.touched }),
     "projection-problems": engineProblemsOf({ runs }),
   };
   const findings = runs.flatMap(({ hits, mechanism }) =>
@@ -277,5 +309,6 @@ export const namedRunReportOf = (request: RunReportRequest): RunReport => {
     answering,
     status,
     unmeasured,
+    bindings: selected,
   });
 };

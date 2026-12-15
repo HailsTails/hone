@@ -10,8 +10,11 @@ import type { Result } from "../../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
 import type { ProjectionMiss } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
+import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import { mappedOutcome } from "../checks-outcomes.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
+import { mapFileToReachedChecks } from "../checks-runner/checks-selection.ts";
 import { brokenConfigVerdict, type GoverningIgnores } from "../config-roots/governing-config.ts";
 import type {
   ConfigFileSearch,
@@ -263,20 +266,30 @@ const answeredHolds = (request: {
 }): Holding =>
   answeredAt({ byPlace: request.answeredByPlace, ...request.entry, file: request.file });
 
-type ProjectedRule = Pick<SelectedNamedCheck, "ruleSet" | "address" | "symptom" | "ruleId">;
+type ProjectedRule = Pick<
+  SelectedNamedCheck,
+  "ruleSet" | "address" | "symptom" | "ruleId" | "scope"
+>;
 
-type ProjectionRequest = {
+export type ProjectionRequest = {
   readonly selected: readonly ProjectedRule[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
+  readonly testFiles: TestFiles;
 };
 
 const listUnconfiguredRules = (request: ProjectionRequest): readonly ProjectionMiss[] =>
   request.selected
     .filter(
       (entry) =>
-        enabledEverywhere({ ruleIds: [entry.ruleId], checked: request.queried.checked }) ===
-        "not-in-effect",
+        enabledEverywhere({
+          ruleIds: [entry.ruleId],
+          checked: request.queried.checked.filter(
+            ({ file }) =>
+              mapFileToCheckReach({ file, testFiles: request.testFiles, scope: entry.scope }) ===
+              "reached",
+          ),
+        }) === "not-in-effect",
     )
     .map(({ ruleId }): ProjectionMiss => ({ reason: "rule-unconfigured", ruleId }));
 
@@ -292,7 +305,11 @@ const listUnappliedRecord = (request: {
 
 const listUnappliedRecords = (request: ProjectionRequest): readonly ProjectionMiss[] =>
   request.queried.checked.flatMap((checked) =>
-    request.selected
+    mapFileToReachedChecks({
+      selected: request.selected,
+      file: checked.file,
+      testFiles: request.testFiles,
+    })
       .filter(
         (entry) =>
           answeredHolds({ answeredByPlace: request.answeredByPlace, entry, file: checked.file }) ===
@@ -306,24 +323,33 @@ export const listProjectionMisses = (request: ProjectionRequest): readonly Proje
   ...listUnappliedRecords(request),
 ];
 
-export const mapProjectionToEffect = (request: ProjectionRequest): ProjectionEffect =>
+export const createProjectionEffect = (request: ProjectionRequest): ProjectionEffect =>
   listProjectionMisses(request).length === 0 ? "in-effect" : "not-in-effect";
 
-export const namedQueryExceptionsOf = (request: {
+export const createNamedQueryExceptions = (request: {
   readonly selected: readonly SelectedNamedCheck[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
+  readonly testFiles: TestFiles;
 }): readonly CheckNativeException[] => {
   return [
     ...request.queried.ignored.flatMap((file) =>
-      request.selected.map(({ address }): CheckNativeException => ({
+      mapFileToReachedChecks({
+        selected: request.selected,
+        file,
+        testFiles: request.testFiles,
+      }).map(({ address }): CheckNativeException => ({
         kind: "ignore",
         check: address,
         file,
       })),
     ),
     ...request.queried.checked.flatMap((checked) =>
-      request.selected
+      mapFileToReachedChecks({
+        selected: request.selected,
+        file: checked.file,
+        testFiles: request.testFiles,
+      })
         .filter((entry) => enforcedIn({ checked, ruleId: entry.ruleId }) === "does-not-hold")
         .filter(
           (entry) =>

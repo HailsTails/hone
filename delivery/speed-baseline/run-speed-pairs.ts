@@ -1,7 +1,7 @@
 import type { Result } from "../../src/domain/result.ts";
 import type { SampleRun } from "./run-speed-sample.ts";
 import type { Leftover, PairsRun } from "./speed-baseline-outcome.ts";
-import type { PairTimes, PairTimesList, SpeedSide } from "./speed-samples.ts";
+import type { PairTimes, PairTimesList, SampleTimes, SpeedSide } from "./speed-samples.ts";
 import { createPairOrder } from "./speed-schedule.ts";
 import type { SideInstall } from "./write-side-install.ts";
 
@@ -16,7 +16,7 @@ export type RunSampleStage = (request: {
   readonly sampleIndex: number;
   readonly install: SideInstall;
   readonly tree: string;
-}) => SampleRun;
+}) => SampleRun<SampleTimes>;
 
 type PairsRequest = {
   readonly runSample: RunSampleStage;
@@ -33,7 +33,7 @@ type PairResult = {
 
 const runSide = (
   request: PairsRequest & { readonly side: SpeedSide; readonly pairIndex: number },
-): SampleRun =>
+): SampleRun<SampleTimes> =>
   request.runSample({
     side: request.side,
     sampleIndex: request.pairIndex,
@@ -42,13 +42,13 @@ const runSide = (
   });
 
 const mapSampleRunsToPair = (request: {
-  readonly runs: Readonly<Record<SpeedSide, SampleRun>>;
+  readonly runs: Readonly<Record<SpeedSide, SampleRun<SampleTimes>>>;
 }): PairResult["pair"] => {
   const { baseline, head } = request.runs;
   if (baseline.kind === "unprepared") return { outcome: "failed", error: baseline };
   if (head.kind === "unprepared") return { outcome: "failed", error: head };
   return baseline.kind === "measured" && head.kind === "measured"
-    ? { outcome: "ok", value: { baseline: baseline.times, head: head.times } }
+    ? { outcome: "ok", value: { baseline: baseline.value, head: head.value } }
     : {
         outcome: "failed",
         error: {
@@ -56,19 +56,20 @@ const mapSampleRunsToPair = (request: {
           runs: {
             baseline:
               baseline.kind === "measured"
-                ? { outcome: "ok", value: baseline.times }
+                ? { outcome: "ok", value: baseline.value }
                 : { outcome: "failed", error: baseline.failure },
             head:
               head.kind === "measured"
-                ? { outcome: "ok", value: head.times }
+                ? { outcome: "ok", value: head.value }
                 : { outcome: "failed", error: head.failure },
           },
         },
       };
 };
 
-const mapSampleRunToSetUp = (request: { readonly run: SampleRun }): readonly number[] =>
-  request.run.kind === "measured" ? [request.run.setUpMilliseconds] : [];
+const mapSampleRunToSetUp = (request: {
+  readonly run: SampleRun<SampleTimes>;
+}): readonly number[] => (request.run.kind === "measured" ? [request.run.setUpMilliseconds] : []);
 
 const runPair = (request: PairsRequest & { readonly pairIndex: number }): PairResult => {
   const [firstSide, secondSide] = createPairOrder(request);

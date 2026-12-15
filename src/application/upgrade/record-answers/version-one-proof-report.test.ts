@@ -1,47 +1,44 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Finding } from "../../../domain/finding/governance.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
 import type { EnginePass } from "../../ports/upgrade/engine-pass.ts";
 import { versionOneProofReportOf } from "./version-one-proof-report.ts";
 
-const CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const FILE = repoPathOf("lib/legacy.ts");
-
-const SELECTION: SelectionReading = {
+const SELECTION = {
   selection: { selected: [], uncovered: [], notAdopted: [], notRun: [], editions: [] },
   bindings: [],
   clauseRoots: [],
-  excluded: [repoPathOf("generated/item.ts")],
   eslintConfigRoots: [],
   fileExceptionWhyChains: "optional",
-};
+} satisfies Omit<SelectionReading, "excluded">;
 
 describe("versionOneProofReportOf", () => {
   it("passes the original records to the proof and reports their effect on the unfiltered findings", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const paths = everyOk({
+      entries: ["lib/legacy.ts", "generated/item.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [file, excluded] = paths.value;
     const finding: Finding = {
-      clause: CLAUSE,
+      clause: loops.value,
       mechanism: "walker",
-      file: FILE,
+      file,
       anchor: { line: 4, column: 0 },
       snippet: "while (pending) {}",
     };
     const debt: ExceptionRecord = {
       kind: "file-carve-out",
-      clause: CLAUSE,
+      clause: loops.value,
       mechanism: "walker",
-      file: FILE,
+      file,
     };
     const findingsFor = vi.fn<EnginePass["findingsFor"]>().mockResolvedValue({
       outcome: "ok",
@@ -49,7 +46,7 @@ describe("versionOneProofReportOf", () => {
     });
 
     const report = await versionOneProofReportOf({
-      selection: SELECTION,
+      selection: { ...SELECTION, excluded: [excluded] },
       exceptions: { records: [debt], invalid: [] },
       touched: { measured: "yes", paths: new Set() },
       assessment: [],
@@ -65,25 +62,31 @@ describe("versionOneProofReportOf", () => {
   });
 
   it("refuses with the version one projection path and its state when measurement cannot run", async () => {
+    const paths = everyOk({
+      entries: ["packages/web/disciplines.eslint.mjs", "generated/item.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, excluded] = paths.value;
     const findingsFor = vi.fn<EnginePass["findingsFor"]>().mockResolvedValue({
       outcome: "failed",
       error: {
         kind: "projection-not-current",
-        file: repoPathOf("packages/web/disciplines.eslint.mjs"),
+        file: projection,
         state: "not-applied",
       },
     });
 
-    await expect(
-      versionOneProofReportOf({
-        selection: SELECTION,
-        exceptions: { records: [], invalid: [] },
-        touched: { measured: "elsewhere" },
-        assessment: [],
-        unmeasured: [],
-        pass: { findingsFor },
-      }),
-    ).resolves.toEqual({
+    const report = await versionOneProofReportOf({
+      selection: { ...SELECTION, excluded: [excluded] },
+      exceptions: { records: [], invalid: [] },
+      touched: { measured: "elsewhere" },
+      assessment: [],
+      unmeasured: [],
+      pass: { findingsFor },
+    });
+
+    expect(report).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",

@@ -3,27 +3,7 @@
   "records": [
     {
       "answers": "claimed-type#unlisted-cast-site",
-      "file": "src/domain/repository/absolute-within.ts",
-      "findings": 1
-    },
-    {
-      "answers": "claimed-type#unlisted-cast-site",
       "file": "src/domain/repository/repo-path-of.ts",
-      "findings": 1
-    },
-    {
-      "answers": "claimed-type#unlisted-cast-site",
-      "file": "src/domain/rule-set/clause-id-of.ts",
-      "findings": 1
-    },
-    {
-      "answers": "claimed-type#unlisted-cast-site",
-      "file": "src/domain/rule-set/discipline-id-of.ts",
-      "findings": 1
-    },
-    {
-      "answers": "claimed-type#unlisted-cast-site",
-      "file": "src/domain/rule-set/rule-set-name-of.ts",
       "findings": 1
     }
   ]

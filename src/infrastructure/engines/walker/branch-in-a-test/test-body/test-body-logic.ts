@@ -1,8 +1,8 @@
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
-import { testFileEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
+import { findSatisfiesOperand } from "../../runner/pieces/syntax-satisfies.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   CallExpression,
@@ -35,111 +35,121 @@ type BodyRequest = FormRequest & {
 
 const SECOND_EDITION: WrittenEdition = "2";
 
-const firstEdition = (remedy: Remedy): TestBodyForm => ({
+const createFirstEditionForm = (
+  remedy: Remedy,
+  describes: TestBodyForm["describes"] = "logic",
+): TestBodyForm => ({
   introducedIn: "1",
-  describes: "logic",
+  describes,
   remedy,
 });
 
-const secondEdition = (remedy: Remedy): TestBodyForm => ({
+const createSecondEditionForm = (remedy: Remedy): TestBodyForm => ({
   introducedIn: SECOND_EDITION,
   describes: "logic",
   remedy,
 });
 
-const thirdEdition = (remedy: Remedy): TestBodyForm => ({
+const createThirdEditionForm = (remedy: Remedy): TestBodyForm => ({
   introducedIn: "3",
   describes: "logic",
   remedy,
 });
 
-const BRANCHING = firstEdition({
+const BRANCHING = createFirstEditionForm({
   fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
   form: "branching-with-if",
 });
-const TRY_BLOCK = firstEdition({
+const TRY_BLOCK = createFirstEditionForm({
   fix: "Catching inside the test can let it pass when no error occurs. Assert the failure the unit returns. Where an adapter's caller relies on a throw, assert the throw.",
   form: "a-try-block",
 });
-const TERNARY = firstEdition({
+const TERNARY = createFirstEditionForm({
   fix: "The test chooses between values at runtime. State the expected value for each case so the assertion cannot adapt to the result.",
   form: "a-ternary",
 });
-const LET = firstEdition({
+const LET = createFirstEditionForm({
   fix: "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe.",
   form: "a-let",
 });
-const PICKING_METHOD = firstEdition({
+const PICKING_METHOD = createFirstEditionForm({
   fix: "Selecting an element can discard data the caller should see. Assert the whole returned collection.",
   form: "a-method-that-picks-or-tests-an-element",
 });
-const COMPUTING_METHOD = firstEdition({
+const COMPUTING_METHOD = createFirstEditionForm({
   fix: "Computing the expectation can repeat the mistake in the implementation. Write the expected value out.",
   form: "a-method-that-computes-a-value",
 });
-const MUTATING_METHOD = firstEdition({
+const MUTATING_METHOD = createFirstEditionForm({
   fix: "Mutating the expected collection obscures its final state. State the finished collection so the reader can see what should be returned.",
   form: "a-method-that-mutates",
 });
-const SHORT_CIRCUIT = secondEdition({
+const SHORT_CIRCUIT = createSecondEditionForm({
   fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
   form: "a-short-circuit",
 });
-const INDEXED_OPTIONAL_CHAIN = secondEdition({
+const INDEXED_OPTIONAL_CHAIN = createSecondEditionForm({
   fix: "Optional access hides whether the expected element exists. Assert the whole collection, or assert that the element is defined and then read it.",
   form: "an-optional-chain-after-an-index",
 });
-const MOCK_CALL_OPTIONAL_CHAIN = secondEdition({
+const MOCK_CALL_OPTIONAL_CHAIN = createSecondEditionForm({
   fix: "Optional access hides whether the dependency was called. Assert the expected call and its arguments.",
   form: "an-optional-chain-on-a-mock-call",
 });
-const MOCK_RESULT_OPTIONAL_CHAIN = secondEdition({
+const MOCK_RESULT_OPTIONAL_CHAIN = createSecondEditionForm({
   fix: "Optional access hides whether the dependency returned a value. Write out what the collaborator gives back, then check what the unit returns and the call it makes.",
   form: "an-optional-chain-on-a-mock-result",
 });
-const PROPERTY_OPTIONAL_CHAIN = secondEdition({
+const PROPERTY_OPTIONAL_CHAIN = createSecondEditionForm({
   fix: "The returned object can omit a property the caller needs. Make that property required in the unit's return type or test its absence as a separate outcome.",
   form: "an-optional-chain-on-a-property",
 });
-const OPTIONAL_CALL = secondEdition({
+const OPTIONAL_CALL = createSecondEditionForm({
   fix: "The unit's output makes the function optional, so callers cannot count on being able to call it. Make the function required in the return type or test the absent case separately.",
   form: "an-optional-call",
 });
-const SWITCH = secondEdition({
+const SWITCH = createSecondEditionForm({
   fix: "The test branches on a value and can omit assertions for unexpected cases. State the expected outcome for each case separately.",
   form: "a-switch",
 });
-const JSON_CALL = secondEdition({
+const JSON_CALL = createSecondEditionForm({
   fix: "Serializing or parsing inside the test can obscure the returned structure. Assert the object the caller needs and leave its wire format to the boundary adapter.",
   form: "serialising-or-parsing-json",
 });
-const OBJECT_ASSIGN = secondEdition({
-  fix: "Building the expected object by mutation obscures its final shape. State the fields the caller should see and make any copied fields explicit.",
+const OBJECT_ASSIGN = createSecondEditionForm({
+  fix: "Building the expected object by mutation obscures its final shape. Write the whole expected object out, every field the unit returns included.",
   form: "merging-objects",
 });
-const OBJECT_FROM_ENTRIES = secondEdition({
+const OBJECT_FROM_ENTRIES = createSecondEditionForm({
   fix: "Building the expected object from entries hides the shape the assertion promises. Write the whole object out.",
   form: "building-an-object-from-entries",
 });
-const ARRAY_FROM = secondEdition({
+const ARRAY_FROM = createSecondEditionForm({
   fix: "Generating the expected array hides the sequence being asserted. Write the array out.",
   form: "building-an-array-from-a-length",
 });
-const MATH_CALL = secondEdition({
+const MATH_CALL = createSecondEditionForm({
   fix: "Calculating the expected number can reproduce the implementation's error. State the expected number directly.",
   form: "a-math-call",
 });
-const TEMPLATE_IN_EXPECTED_VALUE = thirdEdition({
+const TEMPLATE_IN_EXPECTED_VALUE = createThirdEditionForm({
   fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
   form: "building-an-expected-value-from-a-template",
 });
-const CALL_PASSED_TO_EXPECT: TestBodyForm = {
-  introducedIn: "1",
-  describes: "an-assertion-shape",
-  remedy: {
+const TEMPLATE_IN_A_PROPERTY_VALUE: TestBodyForm = {
+  ...TEMPLATE_IN_EXPECTED_VALUE,
+  introducedIn: "4",
+};
+const CALL_PASSED_TO_EXPECT = createFirstEditionForm(
+  {
     fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
     form: "a-call-passed-to-expect",
   },
+  "an-assertion-shape",
+);
+const CALL_INSIDE_A_LITERAL_PASSED_TO_EXPECT: TestBodyForm = {
+  ...CALL_PASSED_TO_EXPECT,
+  introducedIn: "4",
 };
 const PASSED_ON_FUNCTION: Remedy = {
   fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
@@ -501,7 +511,7 @@ const declarationTarget = (request: OriginRequest): CallTarget => {
   if (specifier !== undefined && syntaxApi.isStringLiteralLike(specifier))
     return moduleTarget({ specifier: specifier.text, readModuleOrigin });
   if (!syntaxApi.isVariableDeclaration(node) || node.initializer === undefined) return "own-api";
-  return originTarget({ ...request, node: node.initializer });
+  return mapNodeToCallTarget({ ...request, node: node.initializer });
 };
 
 const nameTarget = (request: OriginRequest & { readonly node: Identifier }): CallTarget => {
@@ -528,7 +538,7 @@ const memberTarget = (request: OriginRequest & { readonly member: SyntaxNode }):
     return nameTarget({ ...request, node: member.name });
   }
   return syntaxApi.isPropertyAssignment(member)
-    ? originTarget({ ...request, node: member.initializer })
+    ? mapNodeToCallTarget({ ...request, node: member.initializer })
     : "own-api";
 };
 
@@ -569,7 +579,7 @@ const heldValueTarget = (request: OriginRequest): CallTarget | undefined => {
   return fromLibrary ? "built-in-or-library" : "own-api";
 };
 
-const originTarget = (request: OriginRequest): CallTarget => {
+const mapNodeToCallTarget = (request: OriginRequest): CallTarget => {
   const { syntaxApi, readModuleOrigin, node } = request;
   const loadedModule = loadedModuleOf({ syntaxApi, node });
   if (loadedModule !== undefined)
@@ -584,6 +594,8 @@ const originTarget = (request: OriginRequest): CallTarget => {
   ) {
     return "built-in-or-library";
   }
+  const satisfied = findSatisfiesOperand({ syntaxApi, node });
+  if (satisfied !== undefined) return mapNodeToCallTarget({ ...request, node: satisfied });
   const isChain =
     syntaxApi.isPropertyAccessExpression(node) ||
     syntaxApi.isElementAccessExpression(node) ||
@@ -591,9 +603,8 @@ const originTarget = (request: OriginRequest): CallTarget => {
     syntaxApi.isParenthesizedExpression(node) ||
     syntaxApi.isNonNullExpression(node) ||
     syntaxApi.isAwaitExpression(node) ||
-    syntaxApi.isAsExpression(node) ||
-    syntaxApi.isSatisfiesExpression(node);
-  return isChain ? originTarget({ ...request, node: node.expression }) : "own-api";
+    syntaxApi.isAsExpression(node);
+  return isChain ? mapNodeToCallTarget({ ...request, node: node.expression }) : "own-api";
 };
 
 const argumentsTarget = (request: {
@@ -622,7 +633,7 @@ const callTargetOf = (request: {
   readonly method: PropertyAccessExpression;
 }): CallTarget => {
   const { syntaxApi, declarationsOf, readModuleOrigin, call, method } = request;
-  const target = originTarget({
+  const target = mapNodeToCallTarget({
     syntaxApi,
     declarationsOf,
     readModuleOrigin,
@@ -731,6 +742,19 @@ const COMPARING_ASSERTS: ReadonlySet<string> = new Set([
   "throws",
 ]);
 
+const PROPERTY_VALUE_ASSERTS: ReadonlySet<string> = new Set([
+  "deepNestedPropertyVal",
+  "deepPropertyVal",
+  "nestedPropertyVal",
+  "notDeepNestedPropertyVal",
+  "notDeepPropertyVal",
+  "notNestedPropertyVal",
+  "notPropertyVal",
+  "propertyVal",
+]);
+
+type ExpectedPosition = "expected" | "property-value" | "elsewhere";
+
 const mapNodeToAssertionPart = (request: FormRequest): AssertionPart => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isPropertyAccessExpression(node))
@@ -749,7 +773,7 @@ const mapNodeToAssertionPart = (request: FormRequest): AssertionPart => {
   return EXPECT_CHAIN_STARTERS.includes(callee.name.text) ? "expect-chain" : "asymmetric-matcher";
 };
 
-const expectedArgumentPosition = (request: FormRequest): "expected" | "elsewhere" => {
+const mapArgumentToExpectedPosition = (request: FormRequest): ExpectedPosition => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isSourceFile(node)) return "elsewhere";
   const call = node.parent;
@@ -759,11 +783,10 @@ const expectedArgumentPosition = (request: FormRequest): "expected" | "elsewhere
   if (position < 0) return "elsewhere";
   const receiver = call.expression.expression;
   if (mapNodeToAssertionPart({ syntaxApi, node: receiver }) === "expect-chain") return "expected";
-  const comparesWithExpected =
-    syntaxApi.isIdentifier(receiver) &&
-    receiver.text === "assert" &&
-    COMPARING_ASSERTS.has(call.expression.name.text);
-  return comparesWithExpected && position === 1 ? "expected" : "elsewhere";
+  if (!syntaxApi.isIdentifier(receiver) || receiver.text !== "assert") return "elsewhere";
+  const assertName = call.expression.name.text;
+  if (COMPARING_ASSERTS.has(assertName) && position === 1) return "expected";
+  return PROPERTY_VALUE_ASSERTS.has(assertName) && position === 2 ? "property-value" : "elsewhere";
 };
 
 const mapConstToExpectedValue = (request: BodyRequest): ExpectedValue => {
@@ -784,11 +807,11 @@ const mapConstToExpectedValue = (request: BodyRequest): ExpectedValue => {
 
 const mapWrapperToExpression = (request: FormRequest): SyntaxNode | undefined => {
   const { syntaxApi, node } = request;
+  const satisfied = findSatisfiesOperand({ syntaxApi, node });
+  if (satisfied !== undefined) return satisfied;
   const wraps =
     syntaxApi.isParenthesizedExpression(node) ||
     syntaxApi.isAsExpression(node) ||
-    (node.kind === syntaxApi.SyntaxKind.SatisfiesExpression &&
-      syntaxApi.isSatisfiesExpression(node)) ||
     syntaxApi.isNonNullExpression(node) ||
     syntaxApi.isSpreadElement(node) ||
     syntaxApi.isSpreadAssignment(node);
@@ -825,32 +848,54 @@ const mapNodeToExpectedValue = (
     : "written-out";
 };
 
-const expectedValueForm = (request: BodyRequest): TestBodyForm | undefined => {
-  if (expectedArgumentPosition(request) === "elsewhere") return undefined;
-  return mapNodeToExpectedValue({ ...request, tracing: "follows-consts" }) ===
-    "built-from-a-template"
-    ? TEMPLATE_IN_EXPECTED_VALUE
-    : undefined;
+const findExpectedValueForm = (request: BodyRequest): TestBodyForm | undefined => {
+  const position = mapArgumentToExpectedPosition(request);
+  if (position === "elsewhere") return undefined;
+  if (mapNodeToExpectedValue({ ...request, tracing: "follows-consts" }) === "written-out")
+    return undefined;
+  return position === "property-value" ? TEMPLATE_IN_A_PROPERTY_VALUE : TEMPLATE_IN_EXPECTED_VALUE;
 };
 
-const mapActualToActedValue = (request: FormRequest): "a-call" | "a-value" => {
+const mapLiteralToMembers = (request: FormRequest): readonly SyntaxNode[] | undefined => {
+  const { syntaxApi, node } = request;
+  if (syntaxApi.isArrayLiteralExpression(node)) return node.elements;
+  if (!syntaxApi.isObjectLiteralExpression(node)) return undefined;
+  return node.properties.map((property) =>
+    syntaxApi.isPropertyAssignment(property) ? property.initializer : property,
+  );
+};
+
+type ActedValue = "a-call" | "a-call-inside-a-literal" | "a-value";
+
+const mapActualToActedValue = (request: FormRequest): ActedValue => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isCallExpression(node)) return "a-call";
+  const members = mapLiteralToMembers(request);
+  if (members !== undefined)
+    return members.some(
+      (member) => mapActualToActedValue({ syntaxApi, node: member }) !== "a-value",
+    )
+      ? "a-call-inside-a-literal"
+      : "a-value";
   const inner = syntaxApi.isAwaitExpression(node)
     ? node.expression
     : mapWrapperToExpression({ syntaxApi, node });
   return inner === undefined ? "a-value" : mapActualToActedValue({ syntaxApi, node: inner });
 };
 
-const assertedCallForm = (request: FormRequest): TestBodyForm | undefined => {
+const ASSERTED_CALL_FORMS: Readonly<Record<ActedValue, TestBodyForm | undefined>> = {
+  "a-call": CALL_PASSED_TO_EXPECT,
+  "a-call-inside-a-literal": CALL_INSIDE_A_LITERAL_PASSED_TO_EXPECT,
+  "a-value": undefined,
+};
+
+const findAssertedCallForm = (request: FormRequest): TestBodyForm | undefined => {
   const { syntaxApi, node } = request;
   if (!syntaxApi.isCallExpression(node)) return undefined;
   if (mapNodeToAssertionPart(request) !== "expect-chain") return undefined;
   const [actual] = node.arguments;
   if (actual === undefined) return undefined;
-  return mapActualToActedValue({ syntaxApi, node: actual }) === "a-call"
-    ? CALL_PASSED_TO_EXPECT
-    : undefined;
+  return ASSERTED_CALL_FORMS[mapActualToActedValue({ syntaxApi, node: actual })];
 };
 
 const expressionForm = (request: BodyRequest): TestBodyForm | undefined => {
@@ -865,8 +910,8 @@ const expressionForm = (request: BodyRequest): TestBodyForm | undefined => {
   return (
     callForm(request) ??
     optionalChainForm(request) ??
-    expectedValueForm(request) ??
-    assertedCallForm(request)
+    findExpectedValueForm(request) ??
+    findAssertedCallForm(request)
   );
 };
 
@@ -950,9 +995,6 @@ export const check: WalkerPiece = {
       outcome: "ok",
       value: {
         createFileCheck: ({ file }) => {
-          if (testFileEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
-            return { outcome: "ok", value: { kind: "skipped" } };
-          }
           const readModuleOrigin: ReadModuleOrigin = ({ specifier }) =>
             readModuleOriginInRepository({ file, specifier });
           return {

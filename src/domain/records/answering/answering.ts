@@ -26,6 +26,12 @@ import {
 } from "../measurement/records-unmeasured.ts";
 import { type CheckTotal, createCheckTotals } from "./check-totals.ts";
 import {
+  type CountedChecks,
+  filterCountedTotals,
+  mapDebtToHolding,
+  filterCountedIssues,
+} from "./counted-checks.ts";
+import {
   compareDebt,
   type DebtComparison,
   type DebtComparisonEvidence,
@@ -48,6 +54,8 @@ import {
   createResolvedSite,
   holdsAt,
   mapSiteToLackingSpecifics,
+  mapSiteToUnreportedSpecifics,
+  type UnreportedSpecific,
   placesReachedBy,
   type Site,
 } from "./record-reach.ts";
@@ -89,6 +97,11 @@ export type LackingBinding = {
   readonly lacking: readonly Specific[];
 };
 
+export type UnreportedBinding = {
+  readonly placed: PlacedRecord;
+  readonly unreported: readonly UnreportedSpecific[];
+};
+
 export type UnjudgedRecord = { readonly placed: PlacedRecord; readonly cause: UnjudgedCause };
 
 type Catalogued = {
@@ -116,6 +129,7 @@ type FindingAnswers = {
   readonly held: readonly HeldException[];
   readonly stale: readonly StaleRecord[];
   readonly lacking: readonly LackingBinding[];
+  readonly unreported: readonly UnreportedBinding[];
   readonly unjudged: readonly UnjudgedRecord[];
   readonly forfeited: readonly PlacedRecord[];
   readonly paid: readonly PaidDebt[];
@@ -146,9 +160,10 @@ export type ForfeitureJudgement =
 type Holders = {
   readonly holders: readonly PlacedRecord[];
   readonly lacking: readonly LackingBinding[];
+  readonly unreported: readonly UnreportedBinding[];
 };
 
-const holdersAt = (
+const mapSitesToHolders = (
   request: Pick<Catalogued, "catalogue"> & {
     readonly byPlace: RecordsByPlace;
     readonly sites: readonly Site<HeldCheck<"recipes">>[];
@@ -168,6 +183,16 @@ const holdersAt = (
         mapSiteToLackingSpecifics({ record: placed.record, site, catalogue: request.catalogue }),
       );
       return lacking.length === 0 ? [] : [{ placed, lacking }];
+    }),
+    unreported: reaching.flatMap((placed) => {
+      const unreported = sites.flatMap((site) =>
+        mapSiteToUnreportedSpecifics({
+          record: placed.record,
+          site,
+          catalogue: request.catalogue,
+        }),
+      );
+      return unreported.length === 0 ? [] : [{ placed, unreported }];
     }),
   };
 };
@@ -311,7 +336,7 @@ const nativeHoldings = (
   request.runs.flatMap((run) =>
     run.nativeExceptions.map((exception) => ({
       exception: attributed({ exception, mechanism: run.mechanism }),
-      holders: holdersAt({
+      holders: mapSitesToHolders({
         byPlace: request.byPlace,
         sites: nativeSitesOf({ exception, run, engines: request.content }),
         catalogue: request.catalogue,
@@ -351,6 +376,7 @@ const createStaleJudgement = (request: {
 type Staleness = {
   readonly stale: readonly UnansweringRecord[];
   readonly lacking: readonly LackingBinding[];
+  readonly unreported: readonly UnreportedBinding[];
   readonly unjudged: readonly UnjudgedRecord[];
 };
 
@@ -358,7 +384,8 @@ type PlacedJudgement = {
   readonly placed: PlacedRecord;
   readonly judged:
     | StaleJudgement
-    | { readonly judgement: "lacking"; readonly lacking: readonly Specific[] };
+    | { readonly judgement: "lacking"; readonly lacking: readonly Specific[] }
+    | { readonly judgement: "unreported"; readonly unreported: readonly UnreportedSpecific[] };
 };
 
 const mapJudgementToStale = (request: PlacedJudgement): readonly UnansweringRecord[] => {
@@ -367,6 +394,7 @@ const mapJudgementToStale = (request: PlacedJudgement): readonly UnansweringReco
     case "stale":
       return [{ placed, reason: judged.reason }];
     case "lacking":
+    case "unreported":
     case "unjudged":
       return [];
   }
@@ -378,6 +406,7 @@ const createStaleness = (
     readonly credited: ReadonlySet<PlacedRecord>;
     readonly paidDebt: ReadonlySet<PlacedRecord>;
     readonly lacking: ReadonlyMap<PlacedRecord, readonly Specific[]>;
+    readonly unreported: ReadonlyMap<PlacedRecord, readonly UnreportedSpecific[]>;
     readonly measurements: MeasurementIndex;
   },
 ): Staleness => {
@@ -390,21 +419,26 @@ const createStaleness = (
     )
     .map((placed): PlacedJudgement => {
       const lacking = request.lacking.get(placed);
-      return lacking === undefined
-        ? {
-            placed,
-            judged: createStaleJudgement({
-              record: placed.record,
-              checks: request.content.checks,
-              measurements: request.measurements,
-            }),
-          }
-        : { placed, judged: { judgement: "lacking", lacking } };
+      if (lacking !== undefined) return { placed, judged: { judgement: "lacking", lacking } };
+      const unreported = request.unreported.get(placed);
+      if (unreported !== undefined)
+        return { placed, judged: { judgement: "unreported", unreported } };
+      return {
+        placed,
+        judged: createStaleJudgement({
+          record: placed.record,
+          checks: request.content.checks,
+          measurements: request.measurements,
+        }),
+      };
     });
   return {
     stale: judged.flatMap(mapJudgementToStale),
     lacking: judged.flatMap(({ placed, judged: each }) =>
       each.judgement === "lacking" ? [{ placed, lacking: each.lacking }] : [],
+    ),
+    unreported: judged.flatMap(({ placed, judged: each }) =>
+      each.judgement === "unreported" ? [{ placed, unreported: each.unreported }] : [],
     ),
     unjudged: judged.flatMap(({ placed, judged: each }) =>
       each.judgement === "unjudged" ? [{ placed, cause: each.cause }] : [],
@@ -434,7 +468,7 @@ const findingHoldings = (
 ): readonly FindingHolding[] =>
   request.findings.map((finding) => ({
     finding,
-    ...holdersAt({
+    ...mapSitesToHolders({
       byPlace: request.byPlace,
       sites: findingSitesOf({ finding, engines: request.content }),
       catalogue: request.catalogue,
@@ -510,12 +544,34 @@ const mapHoldingsToLacking = (request: {
     ]),
   );
 
+const mapHoldingsToUnreported = (request: {
+  readonly holdings: readonly FindingHolding[];
+}): ReadonlyMap<PlacedRecord, readonly UnreportedSpecific[]> =>
+  new Map(
+    [
+      ...Map.groupBy(
+        request.holdings.flatMap((holding) => holding.unreported),
+        ({ placed }) => placed,
+      ),
+    ].map(([placed, entries]) => [
+      placed,
+      [
+        ...new Map(
+          entries
+            .flatMap(({ unreported }) => unreported)
+            .map((entry) => [`${entry.check} ${entry.specific}`, entry]),
+        ).values(),
+      ],
+    ]),
+  );
+
 type Credit = {
   readonly judged: readonly AnsweredFinding[];
   readonly natives: readonly NativeHolding[];
   readonly holdings: readonly (readonly PlacedRecord[])[];
   readonly credited: ReadonlySet<PlacedRecord>;
   readonly lacking: ReadonlyMap<PlacedRecord, readonly Specific[]>;
+  readonly unreported: ReadonlyMap<PlacedRecord, readonly UnreportedSpecific[]>;
 };
 
 const createCredit = (
@@ -543,6 +599,7 @@ const createCredit = (
     lacking: mapHoldingsToLacking({
       holdings: answers.flatMap(({ holding, by }) => (by.length === 0 ? [holding] : [])),
     }),
+    unreported: mapHoldingsToUnreported({ holdings: held }),
   };
 };
 
@@ -559,7 +616,7 @@ const createRecordStanding = (
   },
 ): Pick<
   FindingAnswers,
-  "paid" | "stale" | "lacking" | "unjudged" | "debtCounts" | "debtFindingCounts"
+  "paid" | "stale" | "lacking" | "unreported" | "unjudged" | "debtCounts" | "debtFindingCounts"
 > => {
   const { content, inForce } = request;
   const { credited } = request.credit;
@@ -570,6 +627,7 @@ const createRecordStanding = (
     credited,
     paidDebt: new Set(paid.map((entry) => entry.debt)),
     lacking: request.credit.lacking,
+    unreported: request.credit.unreported,
     content,
     measurements,
   });
@@ -586,6 +644,7 @@ const createRecordStanding = (
     paid,
     stale: [...staleness.stale, ...mapDebtCountsToOverCounted({ counts: debtCounts })],
     lacking: staleness.lacking,
+    unreported: staleness.unreported,
     unjudged: [...createStandingUnjudged({ inForce }), ...staleness.unjudged],
     debtCounts,
     debtFindingCounts,
@@ -633,8 +692,10 @@ export const answerFindings = (request: AnsweringRequest): TouchedFileAnswering 
   unmeasured: unmeasuredDebtForfeiture(request),
 });
 
-export const answerCountedFindings = (request: ComparisonRequest): CountedAnswering => {
-  const judged = judgeFindings({ ...request, forfeited: [] });
+const countFindings = (
+  request: ComparisonRequest & { readonly forfeited: readonly PlacedRecord[] },
+): CountedAnswering => {
+  const judged = judgeFindings(request);
   const comparison = request.readComparison();
   const { base } = comparison;
   const baselined = createBaselinedPairs(comparison);
@@ -671,3 +732,27 @@ export const answerCountedFindings = (request: ComparisonRequest): CountedAnswer
     }),
   };
 };
+
+export const answerCountedFindings = (request: ComparisonRequest): CountedAnswering =>
+  countFindings({ ...request, forfeited: [] });
+
+export const answerFindingsCountedFor =
+  (counting: { readonly counted: CountedChecks }) =>
+  (request: ComparisonRequest): CountedAnswering => {
+    const { counted } = counting;
+    const answering = countFindings({
+      ...request,
+      forfeited: mapTouchedSetToForfeitedRecords(request).filter(
+        ({ record }) =>
+          record.kind === "debt" && mapDebtToHolding({ counted, debt: record }) === "pays-on-touch",
+      ),
+    });
+    return {
+      ...answering,
+      checkTotals: filterCountedTotals({ counted, totals: answering.checkTotals }),
+      debtComparison: {
+        ...answering.debtComparison,
+        issues: filterCountedIssues({ counted, issues: answering.debtComparison.issues }),
+      },
+    };
+  };

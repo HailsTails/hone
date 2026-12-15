@@ -1,10 +1,37 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
-import { readEffectiveChecks, runConfiguredOxlint } from "./configured-oxlint.ts";
+import type { SelectedOxlintRule } from "../selected-rule.ts";
+import {
+  type ConfiguredOxlintResult,
+  mapPrintedTextToConfig,
+  readEffectiveChecks,
+  runConfiguredOxlint,
+} from "./configured-oxlint.ts";
 import * as command from "./oxlint-command.ts";
 
 afterEach(() => vi.restoreAllMocks());
+
+const INCLUDED_CONFIGURATION =
+  '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+const ONE_CLEAN_FILE = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
+const LAUNCH_FAILURE = {
+  outcome: "failed",
+  error: { kind: "tool-failed", detail: "Oxlint exited with status 2" },
+} as const;
+
+type OverridingRow = {
+  readonly name: string;
+  readonly projected: string;
+  readonly active: string;
+  readonly plugin: readonly SelectedOxlintRule[];
+  readonly expected: ConfiguredOxlintResult;
+};
+
+const SCOPED_EFFECTIVE =
+  '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"off"}},{"files":["**/__tests__/**/*.ts"],"excludeFiles":["**/*.d.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+
+const MEASURED_CLEAN = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
 
 describe("runConfiguredOxlint", () => {
   it("splits a Windows batch when quoting takes it over the target", () => {
@@ -19,12 +46,12 @@ describe("runConfiguredOxlint", () => {
       .mockReturnValueOnce(29_986);
     const run = vi
       .spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce("a b.ts")
-      .mockReturnValueOnce(clean)
-      .mockReturnValueOnce("ab.ts")
-      .mockReturnValueOnce(clean);
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: "a b.ts" })
+      .mockReturnValueOnce({ outcome: "ok", value: clean })
+      .mockReturnValueOnce({ outcome: "ok", value: "ab.ts" })
+      .mockReturnValueOnce({ outcome: "ok", value: clean });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -47,6 +74,254 @@ describe("runConfiguredOxlint", () => {
     expect(run).toHaveBeenCalledTimes(6);
   });
 
+  it("starts a new POSIX listing and lint launch once the measured file arguments pass 256 KiB", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
+    const firstBatchClean = '{"diagnostics":[],"number_of_files":2,"number_of_rules":1}';
+    const secondBatchClean = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const measure = vi.spyOn(command, "measurePosixOxlintArgument").mockReturnValue(100_000);
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: "a.ts\nb.ts\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: firstBatchClean })
+      .mockReturnValueOnce({ outcome: "ok", value: "c.ts\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: secondBatchClean });
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [
+        { fileName: "a.ts", source: "" },
+        { fileName: "b.ts", source: "" },
+        { fileName: "c.ts", source: "" },
+      ],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { state: "included", linted: ["a.ts", "b.ts", "c.ts"], sites: [], disables: [] },
+    });
+    expect(run).toHaveBeenCalledTimes(6);
+    expect(measure.mock.calls).toEqual([["a.ts"], ["b.ts"], ["c.ts"]]);
+  });
+
+  it("fails as the tool when Oxlint cannot print the adopted configuration", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi.spyOn(command, "runOxlintCommand").mockReturnValueOnce({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Failed to parse configuration" },
+    });
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Failed to parse configuration" },
+    });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    {
+      name: "printing the adopted configuration",
+      launches: [
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        LAUNCH_FAILURE,
+        { outcome: "ok", value: "a.ts\n" },
+        { outcome: "ok", value: ONE_CLEAN_FILE },
+      ],
+      calls: 2,
+    },
+    {
+      name: "listing the files",
+      launches: [
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        LAUNCH_FAILURE,
+        { outcome: "ok", value: ONE_CLEAN_FILE },
+      ],
+      calls: 3,
+    },
+    {
+      name: "linting the listed files",
+      launches: [
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        { outcome: "ok", value: INCLUDED_CONFIGURATION },
+        { outcome: "ok", value: "a.ts\n" },
+        LAUNCH_FAILURE,
+      ],
+      calls: 4,
+    },
+  ] as const)("passes on Oxlint's own failure from $name", ({ launches, calls }) => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const [first, second, third, fourth] = launches;
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(second)
+      .mockReturnValueOnce(third)
+      .mockReturnValueOnce(fourth);
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual(LAUNCH_FAILURE);
+    expect(run).toHaveBeenCalledTimes(calls);
+  });
+
+  it.each<OverridingRow>([
+    {
+      name: "the first override after the projection, with each selected rule it sets",
+      projected:
+        '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error","typescript/no-explicit-any":"error"}}]}',
+      active:
+        '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error","typescript/no-explicit-any":"error"}},{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off","no-console":"warn","typescript/no-explicit-any":"off"}}]}',
+      plugin: [],
+      expected: {
+        state: "not-included",
+        overriding: {
+          files: ["src/wide.ts"],
+          rules: ["eslint/max-params", "typescript/no-explicit-any"],
+        },
+      },
+    },
+    {
+      name: "the override after the last copy of the projection's first override",
+      projected: '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
+      active:
+        '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}},{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}},{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
+      plugin: [],
+      expected: {
+        state: "not-included",
+        overriding: { files: ["src/wide.ts"], rules: ["eslint/max-params"] },
+      },
+    },
+    {
+      name: "the override after the projection, past a different override before it",
+      projected: '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
+      active:
+        '{"overrides":[{"files":["src/early.ts"],"rules":{"eslint/max-params":"warn"}},{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}},{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
+      plugin: [],
+      expected: {
+        state: "not-included",
+        overriding: { files: ["src/wide.ts"], rules: ["eslint/max-params"] },
+      },
+    },
+    {
+      name: "no override when the configuration does not extend the projection at all",
+      projected: '{"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
+      active: '{"overrides":[{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
+      plugin: [],
+      expected: { state: "not-included", overriding: undefined },
+    },
+    {
+      name: "no override when the configuration loads a selected plugin from elsewhere",
+      projected:
+        '{"jsPlugins":[{"name":"hone","specifier":"@hailstails/hone/check.js"}],"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}}]}',
+      active:
+        '{"jsPlugins":[{"name":"hone","specifier":"./vendored-check.js"}],"overrides":[{"files":["**/*.ts"],"rules":{"eslint/max-params":"error"}},{"files":["src/wide.ts"],"rules":{"eslint/max-params":"off"}}]}',
+      plugin: [
+        {
+          kind: "plugin",
+          namespace: "hone",
+          id: "hone/check",
+          module: "check.js",
+          options: [],
+        },
+      ],
+      expected: { state: "not-included", overriding: undefined },
+    },
+  ])("names $name, and lints nothing", ({ projected, active, plugin, expected }) => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce({ outcome: "ok", value: projected })
+      .mockReturnValueOnce({ outcome: "ok", value: active });
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [
+        { kind: "native", id: "eslint/max-params", options: [] },
+        { kind: "native", id: "typescript/no-explicit-any", options: [] },
+        ...plugin,
+      ],
+      sources: [{ fileName: "src/wide.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({ outcome: "ok", value: expected });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("measures a scoped projection raw, every selected rule on and nothing ignored, because its base override switches the scoped rule off", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    const run = vi
+      .spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
+      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
+      .mockReturnValueOnce({ outcome: "ok", value: "src/__tests__/a.ts\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: MEASURED_CLEAN });
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "src/__tests__/a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { state: "included", linted: ["src/__tests__/a.ts"], sites: [], disables: [] },
+    });
+    expect(run).toHaveBeenNthCalledWith(
+      4,
+      expect.objectContaining({
+        arguments: expect.arrayContaining([
+          "--no-ignore",
+          expect.stringMatching(/\.oxlintrc\.json$/u),
+        ]),
+      }),
+    );
+  });
+
   it("reports the diagnostic from a file the selected engine cannot read", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
     const effective =
@@ -55,10 +330,10 @@ describe("runConfiguredOxlint", () => {
       '{"diagnostics":[{"message":"Failed to open file a.ts with error \\"stream did not contain valid UTF-8\\"","labels":[]}],"number_of_files":1,"number_of_rules":1}';
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     vi.spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce("a.ts\n")
-      .mockReturnValueOnce(output);
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: "a.ts\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: output });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -86,9 +361,9 @@ describe("runConfiguredOxlint", () => {
       '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     vi.spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce(effective)
-      .mockReturnValueOnce("other.ts\n");
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: "other.ts\n" });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -124,9 +399,13 @@ describe("readEffectiveChecks", () => {
           { name: "hone", specifier: "@hailstails/hone/check.js" },
         ],
         overrides: [
-          { files: applicableFiles, rules: { [rule]: "error", "no-undef": "warn" } },
-          { files: applicableFiles, rules: { "no-unused-vars": "warn" } },
-          { files: exceptionFiles, rules: { [rule]: "off" } },
+          {
+            files: applicableFiles,
+            excludeFiles: [],
+            rules: { [rule]: "error", "no-undef": "warn" },
+          },
+          { files: applicableFiles, excludeFiles: [], rules: { "no-unused-vars": "warn" } },
+          { files: exceptionFiles, excludeFiles: [], rules: { [rule]: "off" } },
         ],
       },
     });
@@ -134,9 +413,92 @@ describe("readEffectiveChecks", () => {
     expect(effective).toEqual({
       plugins: [{ name: "hone", specifier: "@hailstails/hone/check.js" }],
       overrides: [
-        { files: applicableFiles, rules: { [rule]: "error" } },
-        { files: exceptionFiles, rules: { [rule]: "off" } },
+        { files: applicableFiles, excludeFiles: [], rules: { [rule]: "error" } },
+        { files: exceptionFiles, excludeFiles: [], rules: { [rule]: "off" } },
       ],
+    });
+  });
+
+  it("keeps a selected override's excluded files, so a changed exclusion no longer matches the projection", () => {
+    const rule = "typescript/no-explicit-any";
+
+    const effective = readEffectiveChecks({
+      ids: new Set([rule]),
+      namespaces: new Set(["hone"]),
+      config: {
+        jsPlugins: [],
+        overrides: [
+          {
+            files: ["**/*.test.{ts,tsx}"],
+            excludeFiles: ["**/dist/**"],
+            rules: { [rule]: "error" },
+          },
+        ],
+      },
+    });
+
+    expect(effective).toEqual({
+      plugins: [],
+      overrides: [
+        { files: ["**/*.test.{ts,tsx}"], excludeFiles: ["**/dist/**"], rules: { [rule]: "error" } },
+      ],
+    });
+  });
+
+  it("reads an override Oxlint prints without excluded files as excluding none", () => {
+    const printed =
+      '{ "plugins": null, "overrides": [{ "files": ["**/*.ts"], "env": null, "globals": null, "plugins": null, "rules": { "max-params": "deny" } }] }';
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      outcome: "ok",
+      value: {
+        jsPlugins: [],
+        overrides: [{ files: ["**/*.ts"], excludeFiles: [], rules: { "max-params": "deny" } }],
+      },
+    });
+  });
+
+  it("reports what Oxlint printed when it prints text instead of a configuration", () => {
+    const printed =
+      "typescript-eslint does not support TS 7.0.\nFailed to parse oxlint configuration file.\n";
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          "typescript-eslint does not support TS 7.0.\nFailed to parse oxlint configuration file.",
+      },
+    });
+  });
+
+  it("fails as the tool when Oxlint prints JSON that is not a configuration", () => {
+    const printed = '{ "overrides": [{ "rules": {} }] }';
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          '[\n  {\n    "expected": "array",\n    "code": "invalid_type",\n    "path": [\n      "overrides",\n      0,\n      "files"\n    ],\n    "message": "Invalid input: expected array, received undefined"\n  }\n]',
+      },
+    });
+  });
+
+  it("says Oxlint printed no configuration when it prints nothing", () => {
+    const printed = "\n";
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Oxlint printed no configuration" },
     });
   });
 });

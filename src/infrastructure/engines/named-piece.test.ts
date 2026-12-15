@@ -210,7 +210,7 @@ describe("readNamedPiece", () => {
       latest: "3",
     },
   ])(
-    "takes shared fields from the implementation and keeps the check's own settings and editions $latest",
+    "takes shared fields, scope and specific editions from the implementation and keeps the check's own settings and editions $latest",
     ({ declaration, declared, latest }) => {
       const ambientRandomness = createCatalogueName("ambient-randomness");
       assert(ambientRandomness.outcome === "ok");
@@ -235,7 +235,7 @@ describe("readNamedPiece", () => {
         .mockReturnValueOnce({
           outcome: "ok",
           value:
-            '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"settings":{"module":"random-call.ts"},"editions":["1","2"]}',
+            '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"scope":"tests","settings":{"module":"random-call.ts"},"editions":["1","2"],"findingSpecificsFrom":{"target-type":"2"}}',
         });
       const piece = readNamedPiece({
         ...SUBJECT,
@@ -250,6 +250,8 @@ describe("readNamedPiece", () => {
         value: {
           pieceRoot: implementationRoot,
           anchor: { kind: "keyword", keyword: "new" },
+          scope: "tests",
+          findingSpecificsFrom: { "target-type": "2" },
           settings: { module: "random-call.ts", operation: "ambient" },
           editions: { declared, default: "1", latest },
           declarations: { limit: { default: 3 } },
@@ -357,6 +359,50 @@ describe("readNamedPiece", () => {
     });
   });
 
+  it.each([
+    {
+      name: "a scope Hone does not declare",
+      declaration: '{"version":2,"anchor":{"kind":"file"},"scope":"fixtures","settings":{}}',
+    },
+    {
+      name: "a pointing declaration's own scope",
+      declaration:
+        '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"},"scope":"tests"}',
+    },
+    {
+      name: "an edition for a specific Hone does not declare",
+      declaration:
+        '{"version":2,"anchor":{"kind":"file"},"settings":{},"findingSpecificsFrom":{"return-type":"2"}}',
+    },
+    {
+      name: "a specific's edition that is not a number",
+      declaration:
+        '{"version":2,"anchor":{"kind":"file"},"settings":{},"findingSpecificsFrom":{"target-type":"two"}}',
+    },
+  ])("refuses $name", ({ declaration }) => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
+    const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: declaration });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toMatchObject({
+      outcome: "failed",
+      error: { kind: "file-malformed", path: PIECE_PATH },
+    });
+  });
+
   it("names the check and path when the declaration is malformed", () => {
     const ambientRandomness = createCatalogueName("ambient-randomness");
     assert(ambientRandomness.outcome === "ok");
@@ -386,9 +432,11 @@ describe("readNamedPiece", () => {
 });
 
 describe("mapNamedPieceToCheckPiece", () => {
-  it("hands settings load the conventions the check reads", () => {
+  it("hands settings load the conventions the check reads, its scope and its specific editions", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
     const ambientRandomness = createCatalogueName("ambient-randomness");
     assert(ambientRandomness.outcome === "ok");
     const directCall = createCatalogueName("direct-call");
@@ -408,6 +456,8 @@ describe("mapNamedPieceToCheckPiece", () => {
       editions,
       forms: {},
       conventions: ["layers"],
+      scope: "production",
+      findingSpecificsFrom: { "target-type": secondEdition.value },
       declarationPath: PIECE_PATH,
       implementation: names,
       exampleOwner: names,
@@ -425,6 +475,8 @@ describe("mapNamedPieceToCheckPiece", () => {
       editions,
       forms: {},
       conventions: ["layers"],
+      scope: "production",
+      findingSpecificsFrom: { "target-type": "2" },
     });
   });
 });

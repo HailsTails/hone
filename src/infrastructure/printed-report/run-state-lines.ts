@@ -12,7 +12,7 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ProjectionMiss, UnappliedSetting } from "../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
-import { BASE_REVISION_OPTION, TARGET_OPTION } from "../command-line/arguments/command-line.ts";
+import { TARGET_OPTION } from "../command-line/arguments/command-line.ts";
 import { NESTED_CONFIGURATION_ISSUE } from "../command-line/nested-configuration-issue.ts";
 import { counted, quoted } from "./printed-text.ts";
 

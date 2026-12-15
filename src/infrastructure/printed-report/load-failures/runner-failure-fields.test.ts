@@ -112,6 +112,54 @@ describe("mapRunnerFailureToFields", () => {
     ]);
   });
 
+  it("points a repository on TypeScript 7 to the layout that runs TypeScript 6 beside it", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "typescript",
+          peer: "required",
+          supported: ">=4.8.4 <7.0.0",
+          found: "7.0.2",
+        },
+      ],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "toolchain-unavailable",
+      "typescript found 7.0.2, supported >=4.8.4 <7.0.0: TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ADOPTING.md step 2a shows",
+    ]);
+  });
+
+  it("points to the TypeScript 7 layout when the parser that refused TypeScript 7 is named beside it", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "@typescript-eslint/parser",
+          peer: "optional",
+          supported: "^8.58.0",
+          found: "unloadable: typescript-eslint does not support TS 7.0.",
+        },
+        {
+          packageName: "typescript",
+          peer: "required",
+          supported: ">=4.8.4 <7.0.0",
+          found: "7.0.2",
+        },
+      ],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "toolchain-unavailable",
+      "@typescript-eslint/parser found unloadable: typescript-eslint does not support TS 7.0., supported ^8.58.0; typescript found 7.0.2, supported >=4.8.4 <7.0.0: TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ADOPTING.md step 2a shows",
+    ]);
+  });
+
   it("gives a missing required peer as an incomplete install of the package and how to repair it", () => {
     const failure: RunnerFailure = {
       kind: "toolchain-unavailable",
@@ -136,8 +184,8 @@ describe("mapRunnerFailureToFields", () => {
   it.each([
     {
       state: "out of range",
-      found: "7.0.0",
-      line: "typescript found 7.0.0, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
+      found: "4.7.4",
+      line: "typescript found 4.7.4, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
     },
     {
       state: "unloadable",

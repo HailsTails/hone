@@ -231,10 +231,10 @@ describe("typeScriptCompilerOptionsOf applying the bases of a chain in TypeScrip
 
 describe("typeScriptCompilerOptionsOf reading strict's defaults as the installed TypeScript does", () => {
   it.each([
-    { line: "6", peers: CURRENT_PEERS, defaulted: "on" },
-    { line: "4.8.4", peers: FLOOR_PEERS, defaulted: "off" },
+    { line: "current", peers: CURRENT_PEERS, defaulted: "on" },
+    { line: "floor", peers: FLOOR_PEERS, defaulted: "off" },
   ])(
-    "resolves strict and useUnknownInCatchVariables, set nowhere, to $defaulted under TypeScript $line",
+    "resolves strict and useUnknownInCatchVariables, set nowhere, to $defaulted on the $line TypeScript line",
     async ({ peers, defaulted }) => {
       const leaf = createRepoPath(LEAF);
       assert(leaf.outcome === "ok");
@@ -343,7 +343,7 @@ describe("typeScriptCompilerOptionsOf reporting a configuration TypeScript canno
     },
   );
 
-  it("is unresolved for an array of bases under TypeScript 4.8.4, which takes one base only", async () => {
+  it("is unresolved for an array of bases on the floor TypeScript line, which takes one base only", async () => {
     const leaf = createRepoPath(LEAF);
     assert(leaf.outcome === "ok");
     const loaded = await loadParsePort({ peers: FLOOR_PEERS });
@@ -387,10 +387,10 @@ const VITE_ROOT =
 
 describe("typeScriptCompilerOptionsOf telling a tsconfig.json that compiles no files", () => {
   it.each([
-    { line: "6", peers: CURRENT_PEERS },
-    { line: "4.8.4", peers: FLOOR_PEERS },
+    { line: "current", peers: CURRENT_PEERS },
+    { line: "floor", peers: FLOOR_PEERS },
   ])(
-    "says a solution-style tsconfig.json with an empty files list and only references compiles nothing under TypeScript $line",
+    "says a solution-style tsconfig.json with an empty files list and only references compiles nothing on the $line TypeScript line",
     async ({ peers }) => {
       const leaf = createRepoPath(LEAF);
       assert(leaf.outcome === "ok");
@@ -511,27 +511,30 @@ const COMPILE_SHAPES: readonly {
 ];
 
 describe("typeScriptCompilerOptionsOf telling whether TypeScript would compile any file from a tsconfig.json", () => {
-  it.each(COMPILE_SHAPES)("is $kind for $shape under TypeScript 6", async ({ config, kind }) => {
-    const leaf = createRepoPath(LEAF);
-    assert(leaf.outcome === "ok");
-    const loaded = await loadParsePort({ peers: CURRENT_PEERS });
-    assert(loaded.outcome === "ok");
-    const { syntaxApi } = loaded.value;
+  it.each(COMPILE_SHAPES)(
+    "is $kind for $shape on the current TypeScript line",
+    async ({ config, kind }) => {
+      const leaf = createRepoPath(LEAF);
+      assert(leaf.outcome === "ok");
+      const loaded = await loadParsePort({ peers: CURRENT_PEERS });
+      assert(loaded.outcome === "ok");
+      const { syntaxApi } = loaded.value;
 
-    const resolved = createResolvedConfig({
-      file: leaf.value,
-      syntaxApi,
-      texts: {
-        [LEAF]: config,
-        "tsconfig.base.json": '{ "compilerOptions": { "strict": true } }',
-      },
-    });
+      const resolved = createResolvedConfig({
+        file: leaf.value,
+        syntaxApi,
+        texts: {
+          [LEAF]: config,
+          "tsconfig.base.json": '{ "compilerOptions": { "strict": true } }',
+        },
+      });
 
-    expect(resolved).toMatchObject({ kind });
-  });
+      expect(resolved).toMatchObject({ kind });
+    },
+  );
 
   it.each(COMPILE_SHAPES)(
-    "is $kind for $shape under TypeScript 4.8.4",
+    "is $kind for $shape on the floor TypeScript line",
     async ({ config, kind }) => {
       const leaf = createRepoPath(LEAF);
       assert(leaf.outcome === "ok");
@@ -553,33 +556,71 @@ describe("typeScriptCompilerOptionsOf telling whether TypeScript would compile a
   );
 });
 
+const REFERENCING_TEXT =
+  '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./packages/a" }] }';
+
 describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json references", () => {
-  it("names each reference as TypeScript resolves it, a folder reaching its tsconfig.json", async () => {
-    const tsconfigPath = createRepoPath("tsconfig.json");
-    assert(tsconfigPath.outcome === "ok");
-    const loaded = await loadParsePort({ peers: CURRENT_PEERS });
-    assert(loaded.outcome === "ok");
-    const { syntaxApi } = loaded.value;
-    const resolution = typeScriptCompilerOptionsOf({
-      syntaxApi,
-      disk: textsDisk({
-        root: "/repository",
+  it.each([
+    { line: "current", peers: CURRENT_PEERS },
+    { line: "floor", peers: FLOOR_PEERS },
+  ])(
+    "names each reference as the $line TypeScript line resolves it, a folder reaching its tsconfig.json",
+    async ({ peers }) => {
+      const tsconfigPath = createRepoPath("tsconfig.json");
+      assert(tsconfigPath.outcome === "ok");
+      const loaded = await loadParsePort({ peers });
+      assert(loaded.outcome === "ok");
+      const { syntaxApi } = loaded.value;
+      const resolution = typeScriptCompilerOptionsOf({
+        syntaxApi,
+        disk: textsDisk({
+          root: "/repository",
+          texts: {
+            "tsconfig.json": REFERENCING_TEXT,
+            "tsconfig.app.json": "{}",
+            "packages/a/tsconfig.json": "{}",
+          },
+        }),
+      });
+
+      const references = resolution.readReferences({ file: tsconfigPath.value });
+
+      expect(references).toEqual([
+        { kind: "repository", file: "tsconfig.app.json" },
+        { kind: "repository", file: "packages/a/tsconfig.json" },
+      ]);
+    },
+  );
+
+  it.each([
+    { line: "current", peers: CURRENT_PEERS },
+    { line: "floor", peers: FLOOR_PEERS },
+  ])(
+    "names each reference as a repository file under a Windows drive root on the $line TypeScript line",
+    async ({ peers }) => {
+      const tsconfigPath = createRepoPath("tsconfig.json");
+      assert(tsconfigPath.outcome === "ok");
+      const loaded = await loadParsePort({ peers });
+      assert(loaded.outcome === "ok");
+      const { syntaxApi } = loaded.value;
+      const disk = textsDisk({
+        root: "H:/repository",
         texts: {
-          "tsconfig.json":
-            '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./packages/a" }] }',
+          "tsconfig.json": REFERENCING_TEXT,
           "tsconfig.app.json": "{}",
           "packages/a/tsconfig.json": "{}",
         },
-      }),
-    });
+      });
+      const resolution = typeScriptCompilerOptionsOf({ syntaxApi, disk });
 
-    const references = resolution.readReferences({ file: tsconfigPath.value });
+      const references = resolution.readReferences({ file: tsconfigPath.value });
 
-    expect(references).toEqual([
-      { kind: "repository", file: "tsconfig.app.json" },
-      { kind: "repository", file: "packages/a/tsconfig.json" },
-    ]);
-  });
+      expect(references).toEqual([
+        { kind: "repository", file: "tsconfig.app.json" },
+        { kind: "repository", file: "packages/a/tsconfig.json" },
+      ]);
+    },
+  );
 
   it("tells a reference to a config that does not exist", async () => {
     const tsconfigPath = createRepoPath("tsconfig.json");
@@ -626,7 +667,7 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
     expect(references).toEqual([{ kind: "outside" }]);
   });
 
-  it("reads no references from a tsconfig.json that lists none under TypeScript 4.8.4", async () => {
+  it("reads no references from a tsconfig.json that lists none on the floor TypeScript line", async () => {
     const tsconfigPath = createRepoPath("tsconfig.json");
     assert(tsconfigPath.outcome === "ok");
     const loaded = await loadParsePort({ peers: FLOOR_PEERS });

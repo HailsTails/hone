@@ -3,8 +3,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { Anchor } from "../../../../domain/finding/anchor.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
+import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
-import { ruleSetNameOf } from "../../../../domain/rule-set/rule-set-name-of.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
 import type { CodeLine } from "./pieces/code-text.ts";
@@ -80,27 +80,6 @@ const preparedPiece = (request: {
     readHits: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   },
 });
-
-const createCodeLinesPiece = (request: {
-  readonly modulePath: string;
-  readonly binding: CheckBinding;
-  readonly hit: PieceHit;
-  readonly received: (codeLines: readonly CodeLine[]) => void;
-}): PreparedWalkerPiece =>
-  preparedPiece({
-    modulePath: request.modulePath,
-    bindings: [request.binding],
-    createFileCheck: () => ({
-      outcome: "ok",
-      value: {
-        kind: "code-lines",
-        mapCodeLinesToHits: ({ codeLines }: { readonly codeLines: readonly CodeLine[] }) => {
-          request.received(codeLines);
-          return [request.hit];
-        },
-      },
-    }),
-  });
 
 const parseFixture = (): TypeScriptParsePort => ({
   syntaxApi: SYNTAX_API,
@@ -285,6 +264,8 @@ describe("observeWalkerFile", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
     const teamPiece = preparedPiece({
       modulePath: "team.ts",
@@ -292,7 +273,7 @@ describe("observeWalkerFile", () => {
         {
           ...SECOND_CLAUSE,
           address: "team-cast#cast-site",
-          ruleSet: { name: ruleSetNameOf("acme") },
+          ruleSet: { name: acme.value },
           edition: firstEdition.value,
         },
       ],
@@ -1054,18 +1035,21 @@ describe("observeWalkerFile", () => {
       parse: vi.fn<TypeScriptParsePort["parse"]>().mockReturnValue(tree),
       children: vi.fn<TypeScriptParsePort["children"]>().mockReturnValue([]),
     };
-    const received = vi.fn<(codeLines: readonly CodeLine[]) => void>();
-    const first = createCodeLinesPiece({
+    const mapCodeLinesToHits = vi
+      .fn<(request: { readonly codeLines: readonly CodeLine[] }) => readonly PieceHit[]>()
+      .mockReturnValueOnce([FIRST_HIT])
+      .mockReturnValueOnce([SECOND_HIT]);
+    const createFileCheck = () =>
+      ({ outcome: "ok", value: { kind: "code-lines", mapCodeLinesToHits } }) as const;
+    const first = preparedPiece({
       modulePath: "first.ts",
-      binding: { ...FIRST_CLAUSE, edition: firstEdition.value },
-      hit: FIRST_HIT,
-      received,
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      createFileCheck,
     });
-    const second = createCodeLinesPiece({
+    const second = preparedPiece({
       modulePath: "second.ts",
-      binding: { ...SECOND_CLAUSE, edition: firstEdition.value },
-      hit: SECOND_HIT,
-      received,
+      bindings: [{ ...SECOND_CLAUSE, edition: firstEdition.value }],
+      createFileCheck,
     });
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -1090,15 +1074,65 @@ describe("observeWalkerFile", () => {
         inapplicable: [],
       },
     });
-    expect(received.mock.calls).toEqual([
-      [[{ source, code: 'const a = " ";' }]],
-      [[{ source, code: 'const a = " ";' }]],
+    expect(mapCodeLinesToHits.mock.calls).toEqual([
+      [{ codeLines: [{ source, code: 'const a = " ";' }] }],
+      [{ codeLines: [{ source, code: 'const a = " ";' }] }],
     ]);
-    const [firstCall, secondCall] = received.mock.calls;
-    assert.isDefined(firstCall);
-    assert.isDefined(secondCall);
-    expect(secondCall[0]).toBe(firstCall[0]);
+    const [[firstRequest], [secondRequest]] = mapCodeLinesToHits.mock.calls;
+    expect(secondRequest.codeLines).toBe(firstRequest.codeLines);
     expect(parse.children).not.toHaveBeenCalled();
+  });
+
+  it("builds no code lines when no code-lines piece applies to the parsed file", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const source = 'const a = "b";';
+    const tree = SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true);
+    const readTokenStart = vi.spyOn(tree.endOfFileToken, "getStart");
+    const parse: TypeScriptParsePort = {
+      syntaxApi: SYNTAX_API,
+      parse: vi.fn<TypeScriptParsePort["parse"]>().mockReturnValue(tree),
+      children: vi.fn<TypeScriptParsePort["children"]>().mockReturnValue([]),
+    };
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: {
+          kind: "syntax",
+          createObservers: () => ({
+            readNode: () => undefined,
+            readNodeEnd: () => undefined,
+            readComment: () => undefined,
+            readHits: () => [FIRST_HIT],
+          }),
+        },
+      }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: source });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText },
+      pieces: [first],
+      parse,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [{ ...FIRST_HIT, file: FILE }],
+        nativeExceptions: [],
+        applicable: [FIRST_CLAUSE.address],
+        inapplicable: [],
+      },
+    });
+    expect(readTokenStart).not.toHaveBeenCalled();
   });
 
   it("attributes a throwing code-lines piece as piece-invalid", () => {
@@ -1140,7 +1174,9 @@ describe("observeWalkerFile", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const mapCodeLinesToHits = vi.fn().mockReturnValue([]);
+    const mapCodeLinesToHits = vi
+      .fn<(request: { readonly codeLines: readonly CodeLine[] }) => readonly PieceHit[]>()
+      .mockReturnValue([]);
     const first = preparedPiece({
       modulePath: "first.ts",
       bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],

@@ -10,7 +10,11 @@ import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
 import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
-import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
+import {
+  type ForfeitureAssessment,
+  OVERRIDE_FORFEITURES,
+  type OverrideForfeiture,
+} from "../../domain/settings/assessment.ts";
 import type { CheckEditions } from "../../domain/settings/clause-settings/check-editions.ts";
 import type { ConventionsReading } from "../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../domain/settings/eslint-config-lookup.ts";
@@ -19,7 +23,7 @@ import type { VersionTwoReportOutput } from "../../domain/settings/report-output
 import {
   type CheckState,
   type DeclaredRuleSet,
-  eslintConfigLookupOf,
+  createEslintConfigLookupChoice,
   RENAMED_SETTINGS,
   type RuleSetLocation,
   type SettingsFileFault,
@@ -32,7 +36,11 @@ import {
 } from "../hone-records-folder/repo-path.ts";
 import { forfeitureAssessmentSchema } from "./assessment.ts";
 import { checkEditionsSchema } from "./check-editions.ts";
-import { type ConventionsWire, conventionsOf, conventionsWireOf } from "./conventions.ts";
+import {
+  type ConventionsWire,
+  mapDocumentToConventions,
+  mapConventionsReadingToWire,
+} from "./conventions.ts";
 import { ruleSetNameSchema } from "./identifiers.ts";
 import { listedAddressSchema } from "./listed-address.ts";
 import { versionTwoReportOutputSchema } from "./report-output.ts";
@@ -127,6 +135,9 @@ const settingsFileWireSchema = z.strictObject({
     .pipe(z.array(z.tuple([listedAddressSchema, z.record(z.string(), z.json())])))
     .default([]),
   forfeiture: forfeitureAssessmentSchema.default(DEFAULT_FORFEITURE),
+  forfeitureOverrides: z
+    .partialRecord(z.enum(OVERRIDE_FORFEITURES), z.array(listedAddressSchema))
+    .default({}),
   reportOutput: versionTwoReportOutputSchema.default(DEFAULT_REPORT_OUTPUT),
   checkEditions: checkEditionsSchema.default(DEFAULT_CHECK_EDITIONS),
   eslintConfigLookup: eslintConfigLookupSchema.optional(),
@@ -138,6 +149,7 @@ const settingsFileWireSchema = z.strictObject({
   generated: z.unknown().optional(),
   layers: z.unknown().optional(),
   testFiles: z.unknown().optional(),
+  fixtures: z.unknown().optional(),
   clauses: retiredKeySchema({
     refusal: 'renamed: "clauses" is "checks" in version 2, addressed <symptom>#<check>',
   }),
@@ -188,9 +200,15 @@ const mapWireToSettingsFile = (request: {
   checks: request.wire.checks.map(([address, state]) => ({ address, state })),
   checkSettings: request.wire.checkSettings.map(([address, values]) => ({ address, values })),
   forfeiture: request.wire.forfeiture,
+  forfeitureOverrides: OVERRIDE_FORFEITURES.flatMap((forfeiture) =>
+    (request.wire.forfeitureOverrides[forfeiture] ?? []).map((address) => ({
+      address,
+      forfeiture,
+    })),
+  ),
   reportOutput: request.wire.reportOutput,
   checkEditions: request.wire.checkEditions,
-  eslintConfigLookup: eslintConfigLookupOf({ declared: request.wire.eslintConfigLookup }),
+  eslintConfigLookup: createEslintConfigLookupChoice({ declared: request.wire.eslintConfigLookup }),
   eslintConfigRoots: request.wire.eslintConfigRoots,
   eslintProjectionKind: request.wire.eslintProjectionKind,
   target: request.wire.target,
@@ -207,6 +225,7 @@ export type SettingsWire = {
   readonly exclude?: readonly string[];
   readonly eslintConfigRoots?: readonly string[];
   readonly forfeiture?: ForfeitureAssessment;
+  readonly forfeitureOverrides?: Readonly<Partial<Record<OverrideForfeiture, readonly string[]>>>;
   readonly reportOutput?: VersionTwoReportOutput;
   readonly checkEditions?: CheckEditions;
   readonly eslintConfigLookup?: EslintConfigLookup;
@@ -245,6 +264,19 @@ const withheldWhenDefault = <Value>(request: {
 }): { readonly given?: Value } =>
   request.value === request.standard ? {} : { given: request.value };
 
+const mapForfeitureOverridesToWire = (request: {
+  readonly forfeitureOverrides: VersionTwoSettingsFile["forfeitureOverrides"];
+}): NonNullable<SettingsWire["forfeitureOverrides"]> =>
+  Object.fromEntries(
+    OVERRIDE_FORFEITURES.flatMap((forfeiture) => {
+      const addresses = request.forfeitureOverrides
+        .filter((given) => given.forfeiture === forfeiture)
+        .map((given) => listedAddressText({ address: given.address }))
+        .toSorted();
+      return addresses.length === 0 ? [] : [[forfeiture, addresses]];
+    }),
+  );
+
 const mapDefaultsToSettingsWire = (request: {
   readonly settings: VersionTwoSettingsFile;
 }): Omit<SettingsWire, "version" | "ruleSets" | "checks"> => {
@@ -281,6 +313,9 @@ const mapDefaultsToSettingsWire = (request: {
       ? {}
       : { eslintConfigRoots: settings.eslintConfigRoots }),
     ...(forfeiture === undefined ? {} : { forfeiture }),
+    ...(settings.forfeitureOverrides.length === 0
+      ? {}
+      : { forfeitureOverrides: mapForfeitureOverridesToWire(settings) }),
     ...(reportOutput === undefined ? {} : { reportOutput }),
     ...(checkEditions === undefined ? {} : { checkEditions }),
     ...(settings.eslintConfigLookup.lookup === "declared"
@@ -288,7 +323,7 @@ const mapDefaultsToSettingsWire = (request: {
       : {}),
     ...(eslintProjectionKind === undefined ? {} : { eslintProjectionKind }),
     ...(settings.target === undefined ? {} : { target: settings.target }),
-    ...conventionsWireOf({ reading: settings.conventions }),
+    ...mapConventionsReadingToWire({ reading: settings.conventions }),
   };
 };
 
@@ -314,7 +349,7 @@ export const settingsWireOf = (request: {
 export const settingsTextOf = (request: { readonly settings: VersionTwoSettingsFile }): string =>
   `${JSON.stringify(settingsWireOf({ settings: request.settings }), null, JSON_INDENT)}\n`;
 
-export const settingsFileOf = (request: {
+export const mapDocumentToSettingsFile = (request: {
   readonly document: unknown;
 }): Result<VersionTwoSettingsFile, SettingsFileFault> => {
   const parsed = settingsFileWireSchema.safeParse(request.document);
@@ -324,11 +359,12 @@ export const settingsFileOf = (request: {
       error: { kind: "malformed", detail: z.prettifyError(parsed.error) },
     };
   }
-  const conventions = conventionsOf({
+  const conventions = mapDocumentToConventions({
     document: {
       generated: parsed.data.generated,
       layers: parsed.data.layers,
       testFiles: parsed.data.testFiles,
+      fixtures: parsed.data.fixtures,
     },
   });
   if (conventions.outcome === "failed") return conventions;
@@ -338,7 +374,7 @@ export const settingsFileOf = (request: {
 };
 
 export const SETTINGS_FILE_FORMAT: SettingsFileFormat = {
-  fileOf: settingsFileOf,
+  fileOf: mapDocumentToSettingsFile,
   documentOf: settingsWireOf,
   textOf: settingsTextOf,
 };

@@ -5,10 +5,11 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { ruleSetNameOf } from "../../../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import type { GoverningIgnores } from "../config-roots/governing-config.ts";
@@ -19,10 +20,10 @@ import type {
   QueryInstance,
 } from "../toolchain/eslint-instance.ts";
 import {
-  mapProjectionToEffect,
+  createProjectionEffect,
   listProjectionMisses,
   queriedFiles,
-  namedQueryExceptionsOf,
+  createNamedQueryExceptions,
 } from "./checks-queried-files.ts";
 import type { CheckedFile } from "./checks-rule-effects.ts";
 
@@ -37,6 +38,10 @@ const EXPLICIT_ANY: SelectedNamedCheck = {
 const A = "src/a.ts";
 
 const B = "src/b.ts";
+
+const A_TEST = "src/a.test.ts";
+
+const B_TEST = "src/b.test.ts";
 
 const ENFORCED: RuleState = { state: "configured", severity: 2, options: [] };
 
@@ -244,14 +249,15 @@ describe("queriedFiles", () => {
   });
 });
 
-describe("namedQueryExceptionsOf", () => {
+describe("createNamedQueryExceptions", () => {
   it("reports an ignored file as an ignore and a weakened rule as a config override, each naming the check", () => {
     const paths = everyOk({ entries: [A, B] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [a, b] = paths.value;
 
-    const namedQueryExceptions = namedQueryExceptionsOf({
+    const namedQueryExceptions = createNamedQueryExceptions({
       selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
       queried: { ignored: [a], checked: [checkedWith({ file: b, state: OFF })] },
     });
@@ -266,8 +272,9 @@ describe("namedQueryExceptionsOf", () => {
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
 
-    const namedQueryExceptions = namedQueryExceptionsOf({
+    const namedQueryExceptions = createNamedQueryExceptions({
       selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
@@ -282,8 +289,9 @@ describe("namedQueryExceptionsOf", () => {
     assert(paths.outcome === "ok");
     const [a, b] = paths.value;
 
-    const namedQueryExceptions = namedQueryExceptionsOf({
+    const namedQueryExceptions = createNamedQueryExceptions({
       selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({ answered: [{ ...UNTYPED_VALUE_ANSWER, file: b }] }),
       queried: {
         ignored: [],
@@ -297,11 +305,14 @@ describe("namedQueryExceptionsOf", () => {
   });
 
   it("reports the off state of a team's rule at a file only Hone's records answer under the same symptom name", () => {
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
 
-    const namedQueryExceptions = namedQueryExceptionsOf({
-      selected: [{ ...EXPLICIT_ANY, ruleSet: { name: ruleSetNameOf("team") } }],
+    const namedQueryExceptions = createNamedQueryExceptions({
+      selected: [{ ...EXPLICIT_ANY, ruleSet: { name: team.value } }],
+      testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
@@ -317,23 +328,45 @@ describe("namedQueryExceptionsOf", () => {
     const a = createRepoPath(A);
     assert(a.outcome === "ok");
 
-    const namedQueryExceptions = namedQueryExceptionsOf({
+    const namedQueryExceptions = createNamedQueryExceptions({
       selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
       queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ENFORCED })] },
     });
 
     expect(namedQueryExceptions).toEqual([]);
   });
+  it("reports a test-scoped check's ignore and config override only at test files", () => {
+    const paths = everyOk({ entries: [A, A_TEST, B, B_TEST] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [a, aTest, b, bTest] = paths.value;
+
+    const namedQueryExceptions = createNamedQueryExceptions({
+      selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
+      testFiles: DEFAULT_TEST_FILES,
+      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      queried: {
+        ignored: [a, aTest],
+        checked: [checkedWith({ file: b, state: OFF }), checkedWith({ file: bTest, state: OFF })],
+      },
+    });
+
+    expect(namedQueryExceptions).toEqual([
+      { kind: "ignore", file: aTest, check: "untyped-value#explicit-any" },
+      { kind: "config-override", file: bTest, check: "untyped-value#explicit-any" },
+    ]);
+  });
 });
 
-describe("mapProjectionToEffect", () => {
+describe("createProjectionEffect", () => {
   it("is in effect when every selected rule is configured on a checked file and answered files are off", () => {
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
 
-    const projectionEffect = mapProjectionToEffect({
+    const projectionEffect = createProjectionEffect({
       selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
@@ -347,8 +380,9 @@ describe("mapProjectionToEffect", () => {
     const a = createRepoPath(A);
     assert(a.outcome === "ok");
 
-    const projectionEffect = mapProjectionToEffect({
+    const projectionEffect = createProjectionEffect({
       selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
       queried: { ignored: [a.value], checked: [] },
     });
@@ -360,8 +394,9 @@ describe("mapProjectionToEffect", () => {
     const a = createRepoPath(A);
     assert(a.outcome === "ok");
 
-    const projectionEffect = mapProjectionToEffect({
+    const projectionEffect = createProjectionEffect({
       selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
       queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ABSENT })] },
     });
@@ -373,8 +408,9 @@ describe("mapProjectionToEffect", () => {
     const b = createRepoPath(B);
     assert(b.outcome === "ok");
 
-    const projectionEffect = mapProjectionToEffect({
+    const projectionEffect = createProjectionEffect({
       selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
       answeredByPlace: answeredByPlaceOf({
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
@@ -382,6 +418,48 @@ describe("mapProjectionToEffect", () => {
     });
 
     expect(projectionEffect).toBe("not-in-effect");
+  });
+
+  it("is not in effect when a test-scoped rule is configured only on production files", () => {
+    const paths = everyOk({ entries: [A, A_TEST] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [a, aTest] = paths.value;
+
+    const projectionEffect = createProjectionEffect({
+      selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
+      testFiles: DEFAULT_TEST_FILES,
+      answeredByPlace: answeredByPlaceOf({ answered: [] }),
+      queried: {
+        ignored: [],
+        checked: [
+          checkedWith({ file: a, state: OFF }),
+          checkedWith({ file: aTest, state: ABSENT }),
+        ],
+      },
+    });
+
+    expect(projectionEffect).toBe("not-in-effect");
+  });
+
+  it("is in effect when a test-scoped rule is on at an answered production file it does not reach", () => {
+    const paths = everyOk({ entries: [B, B_TEST] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [b, bTest] = paths.value;
+
+    const projectionEffect = createProjectionEffect({
+      selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
+      testFiles: DEFAULT_TEST_FILES,
+      answeredByPlace: answeredByPlaceOf({ answered: [{ ...UNTYPED_VALUE_ANSWER, file: b }] }),
+      queried: {
+        ignored: [],
+        checked: [
+          checkedWith({ file: b, state: ENFORCED }),
+          checkedWith({ file: bTest, state: ENFORCED }),
+        ],
+      },
+    });
+
+    expect(projectionEffect).toBe("in-effect");
   });
 });
 
@@ -396,6 +474,7 @@ describe("listProjectionMisses", () => {
         answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
       }),
       queried: { ignored: [], checked: [checkedWith({ file: b.value, state: OFF })] },
+      testFiles: DEFAULT_TEST_FILES,
     });
 
     expect(misses).toEqual([]);
@@ -409,6 +488,7 @@ describe("listProjectionMisses", () => {
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({ answered: [] }),
       queried: { ignored: [], checked: [checkedWith({ file: a.value, state: ABSENT })] },
+      testFiles: DEFAULT_TEST_FILES,
     });
 
     expect(misses).toEqual([
@@ -434,6 +514,7 @@ describe("listProjectionMisses", () => {
           checkedWith({ file: b.value, state: ENFORCED }),
         ],
       },
+      testFiles: DEFAULT_TEST_FILES,
     });
 
     expect(misses).toEqual([
@@ -464,6 +545,7 @@ describe("listProjectionMisses", () => {
           checkedWith({ file: b.value, state: ABSENT }),
         ],
       },
+      testFiles: DEFAULT_TEST_FILES,
     });
 
     expect(misses).toEqual([

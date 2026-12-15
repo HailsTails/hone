@@ -5,10 +5,11 @@ import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
+import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
+import type { ClauseId, DisciplineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
@@ -21,7 +22,7 @@ import {
 
 const ROOT = "/install";
 const INSTALL_ROOT = "/running-install";
-const CD_14 = disciplineIdOf("CD-14");
+const CD_14 = "CD-14";
 const WALKER = "walker";
 const DISCIPLINE_PATH = "/install/rules/CD-14/discipline.json";
 const PIECE_PATH = "/install/mechanisms/audit/CD-14/piece.json";
@@ -99,34 +100,42 @@ const PIECE = {
   clauses: [{ clause: "class-syntax", settings: { module: "class-syntax.ts" } }],
 };
 
-const readDiscipline = (text: string) =>
+const readDiscipline = (request: { readonly text: string; readonly discipline: DisciplineId }) =>
   readDisciplineFile({
-    fileText: fileTextReading({ text }),
+    fileText: fileTextReading({ text: request.text }),
     path: DISCIPLINE_PATH,
-    discipline: CD_14,
+    discipline: request.discipline,
   });
 
-const LOADED_DISCIPLINE: DisciplineFile = {
+const createLoadedDiscipline = (request: {
+  readonly cd14: DisciplineId;
+  readonly classSyntax: ClauseId;
+}): DisciplineFile => ({
   version: 1,
-  id: CD_14,
+  id: request.cd14,
   clauses: [
     {
       kind: "mechanical",
-      id: clauseIdOf("class-syntax"),
+      id: request.classSyntax,
       mechanisms: [WALKER, "eslint"],
       anchor: { kind: "keyword", keyword: "class" },
       exceptions: "allowed",
       cases: { flag: [], allow: [] },
     },
   ],
-};
+});
 
-const createSecondEditionDiscipline = (edition: Edition): DisciplineFile => ({
-  ...LOADED_DISCIPLINE,
+const createSecondEditionDiscipline = (request: {
+  readonly cd14: DisciplineId;
+  readonly classSyntax: ClauseId;
+  readonly edition: Edition;
+}): DisciplineFile => ({
+  version: 1,
+  id: request.cd14,
   clauses: [
     {
       kind: "mechanical",
-      id: clauseIdOf("class-syntax"),
+      id: request.classSyntax,
       mechanisms: [WALKER],
       anchor: { kind: "keyword", keyword: "class" },
       exceptions: "allowed",
@@ -137,7 +146,7 @@ const createSecondEditionDiscipline = (edition: Edition): DisciplineFile => ({
             fileName: repoPathSchema.parse(FLAG_CASE.fileName),
             source: FLAG_CASE.source,
             expectedLines: [1],
-            edition,
+            edition: request.edition,
           },
         ],
         allow: [],
@@ -149,6 +158,8 @@ const createSecondEditionDiscipline = (edition: Edition): DisciplineFile => ({
 const FIRST_EDITION_ONLY = { declared: ["1"], default: "1", latest: "1" };
 
 const readPiece = (request: {
+  readonly cd14: DisciplineId;
+  readonly classSyntax: ClauseId;
   readonly text: string;
   readonly ruleSetRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
@@ -159,20 +170,27 @@ const readPiece = (request: {
     ruleSetRoot: request.ruleSetRoot,
     installRoot: request.installRoot,
     mechanism: WALKER,
-    discipline: LOADED_DISCIPLINE,
+    discipline: createLoadedDiscipline({ cd14: request.cd14, classSyntax: request.classSyntax }),
   });
 
 describe("readDisciplineFile", () => {
   it("reads a discipline file, leaving out each clause's summary, which nothing reads", () => {
-    const discipline = readDiscipline(DISCIPLINE_TEXT);
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({ text: DISCIPLINE_TEXT, discipline: cd14.value });
 
     expect(discipline).toEqual({ outcome: "ok", value: READ_DISCIPLINE });
   });
 
   it("reads a clause that names no exceptions policy as allowing exceptions", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toEqual({
       outcome: "ok",
@@ -181,9 +199,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("reads a clause that refuses exceptions", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"refused","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"refused","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toEqual({
       outcome: "ok",
@@ -195,9 +217,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("allows a case fileName ending .d.ts", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"types/ambient.d.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"types/ambient.d.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toEqual({
       outcome: "ok",
@@ -217,22 +243,27 @@ describe("readDisciplineFile", () => {
   });
 
   it("reads the path it is given", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
     const fileText = fileTextReading({ text: DISCIPLINE_TEXT });
 
     readDisciplineFile({
       fileText,
       path: DISCIPLINE_PATH,
-      discipline: CD_14,
+      discipline: cd14.value,
     });
 
     expect(fileText.read).toHaveBeenCalledWith({ path: "/install/rules/CD-14/discipline.json" });
   });
 
   it("is file-unreadable with the path when the file cannot be read", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
     const disciplineRead = readDisciplineFile({
       fileText: unreadableFileText(),
       path: DISCIPLINE_PATH,
-      discipline: CD_14,
+      discipline: cd14.value,
     });
 
     expect(disciplineRead).toMatchObject({
@@ -242,10 +273,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("is file-malformed with the path when the text is not JSON", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
     const disciplineRead = readDisciplineFile({
       fileText: fileTextReading({ text: "{ not json" }),
       path: DISCIPLINE_PATH,
-      discipline: CD_14,
+      discipline: cd14.value,
     });
 
     expect(disciplineRead).toMatchObject({
@@ -255,7 +289,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("is file-malformed when the shape does not match", () => {
-    const discipline = readDiscipline('{"version":1,"id":"CD-14"}');
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14"}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -264,9 +304,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("is unsupported-version with the found value for a version other than 1", () => {
-    const discipline = readDiscipline(
-      '{"version":2,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":2,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toEqual({
       outcome: "failed",
@@ -275,9 +319,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses an id that differs from its folder name as rule-set-invalid", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-15","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-15","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -286,9 +334,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses duplicate clause ids as rule-set-invalid", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}},{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -297,9 +349,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses a mechanical clause listing a mechanism other than audit or eslint", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","not-adopted"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","not-adopted"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -312,9 +368,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses a mechanical clause with no mechanism as rule-set-invalid", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":[],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":[],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -323,9 +383,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses a mechanical clause with no flag case as rule-set-invalid", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -334,9 +398,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses a mechanical clause with no allow case as rule-set-invalid", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -345,9 +413,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses an allow case with expected lines as rule-set-invalid", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[1]}]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[1]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -356,9 +428,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses a flag case with no expected lines as rule-set-invalid", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -367,9 +443,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("reads a case that names the edition it runs under", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1],"edition":"2"}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1],"edition":"2"}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toEqual({
       outcome: "ok",
@@ -386,14 +466,17 @@ describe("readDisciplineFile", () => {
   });
 
   it("reads a case that declares the layers it runs under, each reaching every earlier layer", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
     const domainFolder = createRepoPath("src/domain");
     assert(domainFolder.outcome === "ok");
     const applicationFolder = createRepoPath("src/application");
     assert(applicationFolder.outcome === "ok");
 
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1],"layers":[{"name":"domain","role":"domain","folders":["src/domain"]},{"name":"application","role":"application","folders":["src/application"]}]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
-    );
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1],"layers":[{"name":"domain","role":"domain","folders":["src/domain"]},{"name":"application","role":"application","folders":["src/application"]}]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toEqual({
       outcome: "ok",
@@ -426,9 +509,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses a case edition that is not a whole number as rule-set-invalid", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1],"edition":"latest"}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"src/a.ts","source":"class A {}\\n","expectedLines":[1],"edition":"latest"}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -437,9 +524,13 @@ describe("readDisciplineFile", () => {
   });
 
   it("refuses a case fileName that is not a RepoPath as rule-set-invalid", () => {
-    const discipline = readDiscipline(
-      '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"../a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
-    );
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-14","clauses":[{"kind":"mechanical","id":"class-syntax","summary":"no class syntax","mechanisms":["walker","eslint"],"anchor":{"kind":"keyword","keyword":"class"},"exceptions":"allowed","cases":{"flag":[{"name":"class declaration","fileName":"../a.ts","source":"class A {}\\n","expectedLines":[1]}],"allow":[{"name":"arrow function","fileName":"src/b.ts","source":"const b = () => 1;\\n","expectedLines":[]}]}}]}',
+      discipline: cd14.value,
+    });
 
     expect(discipline).toMatchObject({
       outcome: "failed",
@@ -450,10 +541,13 @@ describe("readDisciplineFile", () => {
 
 describe("readSummarisedDisciplineFile", () => {
   it("reads a discipline file with each clause's summary beside it", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
     const discipline = readSummarisedDisciplineFile({
       fileText: fileTextReading({ text: DISCIPLINE_TEXT }),
       path: DISCIPLINE_PATH,
-      discipline: CD_14,
+      discipline: cd14.value,
     });
 
     expect(discipline).toEqual({
@@ -469,10 +563,13 @@ describe("readSummarisedDisciplineFile", () => {
   });
 
   it("refuses a discipline file that is not JSON", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
     const discipline = readSummarisedDisciplineFile({
       fileText: fileTextReading({ text: "{" }),
       path: DISCIPLINE_PATH,
-      discipline: CD_14,
+      discipline: cd14.value,
     });
 
     expect(discipline).toMatchObject({ outcome: "failed", error: { path: DISCIPLINE_PATH } });
@@ -481,11 +578,21 @@ describe("readSummarisedDisciplineFile", () => {
 
 describe("readPieceFile", () => {
   it("reads <ruleSetRoot>/mechanisms/<mechanism>/<discipline>/piece.json into a piece file", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
 
-    const piece = readPiece({ text: PIECE_TEXT, ruleSetRoot, installRoot });
+    const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
+      text: PIECE_TEXT,
+      ruleSetRoot,
+      installRoot,
+    });
 
     expect(piece).toEqual({
       outcome: "ok",
@@ -504,6 +611,10 @@ describe("readPieceFile", () => {
   });
 
   it("reads declared editions with the first as the default and the last as the latest", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
@@ -514,6 +625,8 @@ describe("readPieceFile", () => {
     };
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":["1","2"]}]}',
       ruleSetRoot,
       installRoot,
@@ -551,21 +664,37 @@ describe("readPieceFile", () => {
       kind: "file-malformed",
     },
   ])("refuses $name as $kind", ({ text, kind }) => {
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
-
-    const piece = readPiece({ text, ruleSetRoot, installRoot });
-
-    expect(piece).toMatchObject({ outcome: "failed", error: { kind } });
-  });
-
-  it("refuses a clause setting named edition as reserved for the clause's editions", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
+      text,
+      ruleSetRoot,
+      installRoot,
+    });
+
+    expect(piece).toMatchObject({ outcome: "failed", error: { kind } });
+  });
+
+  it("refuses a clause setting named edition as reserved for the clause's editions", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"edition":{"default":"1"}}}]}',
       ruleSetRoot,
       installRoot,
@@ -581,18 +710,26 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a case that runs under an edition the piece does not declare", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [root, installRoot] = roots.value;
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const secondEditionDiscipline = createSecondEditionDiscipline(secondEdition.value);
+    const secondEditionDiscipline = createSecondEditionDiscipline({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
+      edition: secondEdition.value,
+    });
 
     const piece = readPieceFile({
       fileText: fileTextReading({ text: PIECE_TEXT }),
       path: pathJoiningTo({ joined: PIECE_PATH }),
       ruleSetRoot: root,
-      installRoot: installRoot,
+      installRoot,
       mechanism: WALKER,
       discipline: secondEditionDiscipline,
     });
@@ -609,11 +746,17 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a piece declaring a mechanism other than audit or eslint", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"not-adopted","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
       ruleSetRoot,
       installRoot,
@@ -626,12 +769,18 @@ describe("readPieceFile", () => {
   });
 
   it("keeps each entry's settings uninterpreted", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
     const clause = { clause: "class-syntax", settings: { anything: [1, "two"] } };
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"anything":[1,"two"]}}]}',
       ruleSetRoot,
       installRoot,
@@ -647,6 +796,10 @@ describe("readPieceFile", () => {
   });
 
   it("reads each declared clause setting beside the mechanism settings", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
@@ -661,6 +814,8 @@ describe("readPieceFile", () => {
     };
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":["camelCase","snake_case"]},"confinedPackages":{"default":[]}}}]}',
       ruleSetRoot,
       installRoot,
@@ -704,21 +859,37 @@ describe("readPieceFile", () => {
       kind: "rule-set-invalid",
     },
   ])("refuses $name as $kind", ({ text, kind }) => {
-    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [ruleSetRoot, installRoot] = roots.value;
-
-    const piece = readPiece({ text, ruleSetRoot, installRoot });
-
-    expect(piece).toMatchObject({ outcome: "failed", error: { kind } });
-  });
-
-  it("names a choice's required kind with its article", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
+      text,
+      ruleSetRoot,
+      installRoot,
+    });
+
+    expect(piece).toMatchObject({ outcome: "failed", error: { kind } });
+  });
+
+  it("names a choice's required kind with its article", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"allowed":{"default":[],"choices":[[],"none"]}}}]}',
       ruleSetRoot,
       installRoot,
@@ -733,6 +904,10 @@ describe("readPieceFile", () => {
   });
 
   it("reads the joined piece path", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [root, installRoot] = roots.value;
@@ -742,9 +917,9 @@ describe("readPieceFile", () => {
       fileText,
       path: pathJoiningTo({ joined: PIECE_PATH }),
       ruleSetRoot: root,
-      installRoot: installRoot,
+      installRoot,
       mechanism: WALKER,
-      discipline: LOADED_DISCIPLINE,
+      discipline: createLoadedDiscipline({ cd14: cd14.value, classSyntax: classSyntax.value }),
     });
 
     expect(fileText.read).toHaveBeenCalledWith({
@@ -753,6 +928,10 @@ describe("readPieceFile", () => {
   });
 
   it("is file-unreadable with the path when the piece cannot be read", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [root, installRoot] = roots.value;
@@ -761,9 +940,9 @@ describe("readPieceFile", () => {
       fileText: unreadableFileText(),
       path: pathJoiningTo({ joined: PIECE_PATH }),
       ruleSetRoot: root,
-      installRoot: installRoot,
+      installRoot,
       mechanism: WALKER,
-      discipline: LOADED_DISCIPLINE,
+      discipline: createLoadedDiscipline({ cd14: cd14.value, classSyntax: classSyntax.value }),
     });
 
     expect(pieceRead).toMatchObject({
@@ -773,11 +952,17 @@ describe("readPieceFile", () => {
   });
 
   it("is file-malformed when the shape does not match", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14"}',
       ruleSetRoot,
       installRoot,
@@ -790,11 +975,17 @@ describe("readPieceFile", () => {
   });
 
   it("is unsupported-version with the found value for a version other than 1", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":3,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
       ruleSetRoot,
       installRoot,
@@ -807,11 +998,17 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a discipline that differs from its folder name as rule-set-invalid", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-15","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
       ruleSetRoot,
       installRoot,
@@ -824,11 +1021,17 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a mechanism that differs from its folder name as rule-set-invalid", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"eslint","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
       ruleSetRoot,
       installRoot,
@@ -841,11 +1044,17 @@ describe("readPieceFile", () => {
   });
 
   it("refuses a clause id not in the discipline as rule-set-invalid", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"no-such-clause","settings":{}}]}',
       ruleSetRoot,
       installRoot,
@@ -858,11 +1067,17 @@ describe("readPieceFile", () => {
   });
 
   it("refuses duplicate clause entries as rule-set-invalid", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
 
     const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}},{"clause":"class-syntax","settings":{"module":"class-syntax.ts"}}]}',
       ruleSetRoot,
       installRoot,
