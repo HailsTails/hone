@@ -107,7 +107,7 @@ export const installedPiecesFor = (
     : { outcome: "ok", value: held.value.filter((piece) => piece !== undefined) };
 };
 
-const refusedWhenFormUnpointed = (
+const refuseUnpointedForm = (
   request: InstallFiles & {
     readonly form: string;
     readonly check: CheckNames;
@@ -182,7 +182,7 @@ export const readPieceSights = (
       const pointed = everyOk({
         entries: forms.filter(([, check]) => !names.has(checkAddressOfNames(check))),
         resolve: ([form, check]) =>
-          refusedWhenFormUnpointed({
+          refuseUnpointedForm({
             ...request,
             form,
             check,

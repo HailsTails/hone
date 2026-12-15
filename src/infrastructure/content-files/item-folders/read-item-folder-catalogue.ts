@@ -191,7 +191,7 @@ const addSourceFiles = (request: {
   };
 };
 
-const holdingOf = (request: {
+const readCatalogueHolding = (request: {
   readonly root: AbsolutePath;
   readonly ruleSet: RuleSetIdentity;
   readonly beside: BesideItemFolder;
@@ -245,7 +245,7 @@ const readItemFolderCatalogue = (
   }
   return items.value.length === 0
     ? { outcome: "ok", value: { held: "none" } }
-    : holdingOf({ ...request, items: items.value });
+    : readCatalogueHolding({ ...request, items: items.value });
 };
 
 export const createItemFolderCatalogueRepository = (

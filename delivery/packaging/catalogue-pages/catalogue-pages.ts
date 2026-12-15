@@ -132,7 +132,7 @@ const bindingsOf = (request: {
     : bindings;
 };
 
-export const cataloguePagesOf = (request: {
+export const createCataloguePages = (request: {
   readonly files: readonly SourceFile[];
   readonly engineBindings: EngineBindingsRepository;
   readonly clauses: CatalogueClausesPort;

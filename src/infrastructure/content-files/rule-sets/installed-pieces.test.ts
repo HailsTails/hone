@@ -351,6 +351,33 @@ describe("readCheckForms", () => {
     ]);
   });
 
+  it("fails as the check's walker piece fails to read", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const check = checkNamesOf({ text: "rebinding#test-body" });
+    assert(check !== undefined);
+    const path = {
+      join: vi.fn<PathPort["join"]>().mockReturnValueOnce(REBINDING_PIECE_JSON),
+    };
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: "{" }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const forms = readCheckForms({ installRoot: installRoot.value, path, fileText, check });
+
+    expect(forms).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: REBINDING_PIECE_JSON,
+        detail: expect.stringMatching(/^rebinding#test-body: /),
+      },
+    });
+    expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: REBINDING_PIECE_JSON });
+  });
+
   it("gives a check with no walker piece no forms", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");

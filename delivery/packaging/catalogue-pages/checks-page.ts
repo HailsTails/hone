@@ -49,7 +49,7 @@ const mapCheckToFormsText = (check: Check): string | undefined => {
   return forms.length === 0 ? undefined : forms.map((form) => `\`${form}\``).join(", ");
 };
 
-const marginLinesOf = (request: ChecksSource & { readonly check: Check }): string =>
+const mapCheckToMarginLines = (request: ChecksSource & { readonly check: Check }): string =>
   factLines({
     facts: {
       ...request.check,
@@ -63,7 +63,7 @@ const checkBlockOf = (request: ChecksSource & { readonly check: Check }): string
   blocksOf({
     blocks: [
       `### ${request.check.name}`,
-      marginLinesOf(request),
+      mapCheckToMarginLines(request),
       proseAt({
         path: request.path,
         prose: request.prose,

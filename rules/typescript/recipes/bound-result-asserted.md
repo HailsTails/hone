@@ -50,6 +50,7 @@ Bind the typed double first:
 declare const send: (text: string) => void;
 declare const notify: (send: (text: string) => void) => void;
 const sent = vi.mocked(send);
+
 notify(send);
 
 expect(sent).toHaveBeenCalledWith("ready");

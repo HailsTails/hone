@@ -4,7 +4,7 @@ import type { EngineBindingsRepository } from "../../../src/application/ports/en
 import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
-import { cataloguePagesOf } from "./catalogue-pages.ts";
+import { createCataloguePages } from "./catalogue-pages.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install/rules" });
 
@@ -75,9 +75,9 @@ const ITEM_FILES = [
   CHECK_FACTS,
 ];
 
-describe("cataloguePagesOf", () => {
+describe("createCataloguePages", () => {
   it("renders the six pages from the item files under rules and the version 1 names", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
@@ -101,7 +101,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("lists on the checks page the engines the bindings give each check read from the items", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       clauses: NO_CLAUSES,
       engineBindings: {
@@ -130,7 +130,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails naming the piece when the engine bindings cannot be read", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       clauses: NO_CLAUSES,
       engineBindings: {
@@ -177,7 +177,7 @@ describe("cataloguePagesOf", () => {
       text: '{ "version": 1, "clauses": [{ "clause": "CD-27#test-body-logic", "sight": "piece-forms", "checks": ["ambient-randomness#random-call"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
     };
 
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: { read, readCheckForms },
@@ -234,7 +234,7 @@ describe("cataloguePagesOf", () => {
       .fn<CatalogueClausesPort["readCheckForms"]>()
       .mockReturnValue({ outcome: "ok", value: ["a-math-call"] });
 
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: { read: () => ({ outcome: "ok", value: [] }), readCheckForms },
@@ -257,7 +257,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails naming the piece when a check's forms cannot be read", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: {
@@ -277,7 +277,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails naming the piece when the clauses cannot be read", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: {
@@ -297,7 +297,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails when the version 1 names are not among the files", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
@@ -311,7 +311,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails naming the page when an item has no facts file beside it", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
@@ -331,7 +331,7 @@ describe("cataloguePagesOf", () => {
       text: "# One place decides\n\n```json\n{}\n```\n",
     };
 
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
@@ -346,7 +346,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails naming the facts file when it has no page beside it", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
