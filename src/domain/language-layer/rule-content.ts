@@ -71,7 +71,7 @@ export type QualifiedCheckUnheld = {
   readonly address: QualifiedCheckAddress;
 };
 
-export type ObservedCheck = QualifiedCheckAddress & { readonly engine: EngineId };
+export type ObservedCheck = QualifiedCheckAddress & { readonly mechanism: EngineId };
 
 export type ObservedCheckMiss = {
   readonly kind: "check-unheld" | "engine-unbound";
@@ -308,12 +308,13 @@ export const createCheckEngines = <Held extends Check>(request: {
   return {
     checks,
     checkWithEngines,
-    checkOnEngine: (observed) => {
+    checkOnEngine: ({ ruleSet, check: address, mechanism }) => {
+      const observed = { ruleSet, check: address, mechanism };
       const check = checkWithEngines(observed);
       if (check.outcome === "failed") {
         return { outcome: "failed", error: { kind: "check-unheld", observed } };
       }
-      return mapCheckToEngineBinding({ check: check.value, engine: observed.engine }) === "bound"
+      return mapCheckToEngineBinding({ check: check.value, engine: mechanism }) === "bound"
         ? check
         : { outcome: "failed", error: { kind: "engine-unbound", observed } };
     },

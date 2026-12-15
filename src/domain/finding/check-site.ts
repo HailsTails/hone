@@ -8,8 +8,7 @@ import {
 } from "../language-layer/symptom-catalogue.ts";
 import type { Result } from "../result.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
-import { resolveObservedCheck } from "./finding-check.ts";
-import type { AttributedCheckException, CheckFinding } from "./governance.ts";
+import type { CheckFinding } from "./governance.ts";
 
 export type CheckSite =
   | { readonly sited: "check"; readonly check: CheckAddress; readonly mechanism: EngineId }
@@ -36,42 +35,16 @@ const createCheckSite = (request: {
     : { sited: "check", check: mapCheckToAddress({ check: resolved.value }), mechanism };
 };
 
-export const locateFindingSite = (request: {
-  readonly engines: SiteEngines;
-  readonly finding: CheckedAddress;
-}): CheckSite =>
-  createCheckSite({
-    resolved: resolveObservedCheck({ engines: request.engines, observation: request.finding }),
-    observation: request.finding,
-  });
-
-export const locateRenderedFinding = <Held extends Check>(request: {
-  readonly finding: CheckedAddress;
+export const locateCheckSite = <Held extends Check>(request: {
   readonly engines: SiteEngines<Held>;
+  readonly observation: CheckedAddress;
 }): {
   readonly site: CheckSite;
   readonly check: Result<Held, ObservedCheckMiss>;
 } => {
-  const check = resolveObservedCheck({ engines: request.engines, observation: request.finding });
-  return { site: createCheckSite({ resolved: check, observation: request.finding }), check };
+  const check = request.engines.checkOnEngine(request.observation);
+  return { site: createCheckSite({ resolved: check, observation: request.observation }), check };
 };
-
-export const locateNativeException = (request: {
-  readonly engines: SiteEngines;
-  readonly exception: AttributedCheckException;
-}): CheckSite =>
-  createCheckSite({
-    resolved: resolveObservedCheck({
-      engines: request.engines,
-      observation: request.exception,
-    }),
-    observation: request.exception,
-  });
-
-export const locateNativeSites = (request: {
-  readonly engines: SiteEngines;
-  readonly exception: AttributedCheckException;
-}): readonly CheckSite[] => [locateNativeException(request)];
 
 export const checkSiteText = ({ site }: { readonly site: CheckSite }): string =>
   `${site.sited === "check" ? qualifiedCheckAddressOf({ check: site.check }) : site.address} ${site.mechanism}`;
