@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
+import { loadInstalledTypescript } from "../../../protocol/toolchain/typescript-peer-requirement.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import {
   defaultEslintToolchainModules,
@@ -76,7 +77,9 @@ describe("loadEslintToolchain over the development install", () => {
 
   it("asks where eslint and the parser resolve, and never typescript, which the parser bounds, nor the plugin, which only reusing checks need", async () => {
     const locate = vi.fn<PackageLocationPort["locate"]>().mockReturnValue(REPOSITORY_LOCATION);
+
     await loadEslintToolchain({ peers: locatedBy(locate) });
+
     expect(locate.mock.calls).toEqual([
       [{ packageName: "eslint" }],
       [{ packageName: "@typescript-eslint/parser" }],
@@ -211,6 +214,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
 
   it("names eslint as shadowed when it resolves from inside the core install, and never loads it", async () => {
     const eslint = vi.fn<EslintToolchainModules["eslint"]>();
+
     const eslintToolchain = loadEslintToolchain({
       peers: {
         location: {
@@ -312,10 +316,10 @@ describe("defaultEslintToolchainModules", () => {
     expect(rules).toBe(reusedEslintRules);
   });
 
-  it("reads the version of the typescript the repository installs", async () => {
-    const loaded = await defaultEslintToolchainModules.typescript();
+  it("loads the installed typescript through the shared typescript loader", () => {
+    const loader = defaultEslintToolchainModules.typescript;
 
-    expect(loaded).toEqual({ default: { version: "6.0.3" } });
+    expect(loader).toBe(loadInstalledTypescript);
   });
 });
 

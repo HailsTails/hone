@@ -144,34 +144,40 @@ type LoadedParser =
       readonly typescript: Result<null, RunnerFailure>;
     };
 
-const parserFailures = (request: { readonly parser: LoadedParser }): readonly RunnerFailure[] =>
-  request.parser.outcome === "failed"
-    ? [request.parser.error, ...failureOf({ loaded: request.parser.typescript })]
-    : [];
+type FailedParser = Extract<LoadedParser, { readonly outcome: "failed" }>;
 
-const toolchainOf = (request: {
+const mapParserToFailures = (request: {
+  readonly parser: FailedParser;
+}): readonly [RunnerFailure, ...RunnerFailure[]] => [
+  request.parser.error,
+  ...failureOf({ loaded: request.parser.typescript }),
+];
+
+const mapLoadedToToolchain = (request: {
   readonly eslint: Result<BoundEslint, RunnerFailure>;
   readonly typescriptParser: LoadedParser;
 }): Result<EslintToolchain, RunnerFailure> => {
-  if (request.eslint.outcome === "failed") {
-    return failedWith({
-      failures: [request.eslint.error, ...parserFailures({ parser: request.typescriptParser })],
-    });
+  const { eslint, typescriptParser } = request;
+  if (eslint.outcome === "failed") {
+    const parserFailures =
+      typescriptParser.outcome === "failed"
+        ? mapParserToFailures({ parser: typescriptParser })
+        : [];
+    return failedWith({ failures: [eslint.error, ...parserFailures] });
   }
-  if (request.typescriptParser.outcome === "failed") {
-    const { error, typescript } = request.typescriptParser;
-    return failedWith({ failures: [error, ...failureOf({ loaded: typescript })] });
+  if (typescriptParser.outcome === "failed") {
+    return failedWith({ failures: mapParserToFailures({ parser: typescriptParser }) });
   }
   return {
     outcome: "ok",
     value: {
-      eslintVersion: request.eslint.value.module.ESLint.version,
-      boundary: request.eslint.value.boundary,
+      eslintVersion: eslint.value.module.ESLint.version,
+      boundary: eslint.value.boundary,
       createEslint: createEslintOn({
-        eslintClass: request.eslint.value.module.ESLint,
-        boundary: request.eslint.value.boundary,
+        eslintClass: eslint.value.module.ESLint,
+        boundary: eslint.value.boundary,
       }),
-      typescriptParser: request.typescriptParser.value,
+      typescriptParser: typescriptParser.value,
     },
   };
 };
@@ -204,6 +210,6 @@ export const loadEslintToolchain = (request: {
         })),
   );
   return Promise.all([eslint, typescriptParser]).then(([loadedEslint, loadedParser]) =>
-    toolchainOf({ eslint: loadedEslint, typescriptParser: loadedParser }),
+    mapLoadedToToolchain({ eslint: loadedEslint, typescriptParser: loadedParser }),
   );
 };

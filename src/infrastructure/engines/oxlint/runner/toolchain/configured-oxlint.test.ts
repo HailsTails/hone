@@ -476,6 +476,21 @@ describe("readEffectiveChecks", () => {
     });
   });
 
+  it("fails as the tool when Oxlint prints JSON that is not a configuration", () => {
+    const printed = '{ "overrides": [{ "rules": {} }] }';
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          '[\n  {\n    "expected": "array",\n    "code": "invalid_type",\n    "path": [\n      "overrides",\n      0,\n      "files"\n    ],\n    "message": "Invalid input: expected array, received undefined"\n  }\n]',
+      },
+    });
+  });
+
   it("says Oxlint printed no configuration when it prints nothing", () => {
     const printed = "\n";
 

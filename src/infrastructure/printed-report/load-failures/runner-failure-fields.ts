@@ -25,7 +25,7 @@ const unavailablePeerRepair = (request: { readonly peer: UnavailablePeer }): str
     ? `${request.peer.packageName} is a required peer of ${TOOL_IDENTITY.packageName}, so this install is incomplete; ${SUPPORTED_VERSION_REPAIR} and reinstall`
     : SUPPORTED_VERSION_REPAIR;
 
-const unavailablePeersRepair = (request: { readonly peers: UnavailablePeers }): string => {
+const mapPeersToRepair = (request: { readonly peers: UnavailablePeers }): string => {
   const [first, ...rest] = request.peers;
   const typescript7 = request.peers.find(
     ({ packageName, found }) =>
@@ -61,7 +61,7 @@ export const mapRunnerFailureToFields = (request: {
     case "toolchain-unavailable":
       return [
         failure.kind,
-        `${failure.peers.map((peer) => unavailablePeerText({ peer })).join("; ")}: ${unavailablePeersRepair({ peers: failure.peers })}`,
+        `${failure.peers.map((peer) => unavailablePeerText({ peer })).join("; ")}: ${mapPeersToRepair({ peers: failure.peers })}`,
       ];
     case "toolchain-shadowed":
       return [
