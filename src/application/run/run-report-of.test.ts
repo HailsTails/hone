@@ -19,6 +19,7 @@ import {
   answerFindingsCountedFor,
   answerFindings,
   type FindingAssessment,
+  type LackingBinding,
   type UnreportedBinding,
 } from "../../domain/records/answering/answering.ts";
 import type { CountedChecks } from "../../domain/records/answering/counted-checks.ts";
@@ -417,45 +418,21 @@ const createSelectsCast = (request: {
   eslintConfigRoots: [],
 });
 
-const createSelectsCastReportingTargetFrom = (request: {
-  readonly edition: Edition;
-  readonly targetFrom: Edition;
-  readonly castExpressions: ClauseAddress;
-}): RunReportRequest["selection"] => {
-  const selection = createCastSelection(request);
-  return {
-    ...createSelectsCast(request),
-    selected: [
-      {
-        ...selection,
-        binding: {
-          ...selection.binding,
-          findingSpecificsFrom: { "target-type": request.targetFrom },
-        },
-      },
-    ],
-  };
-};
-
-const UNREPORTED_CAST_TARGET = {
-  specific: "target-type",
-  check: "claimed-type#cast-expressions",
-} as const;
-
-const createUnreportedAnswer =
+const createTouchedDebtAnswer =
   (request: {
-    readonly finding: CheckFinding;
-    readonly unreported: UnreportedBinding;
+    readonly findings: readonly CheckFinding[];
+    readonly lacking: readonly LackingBinding[];
+    readonly unreported: readonly UnreportedBinding[];
   }): FindingAssessment =>
   () => ({
     judged: "touched-debt",
     unmeasured: [],
-    findings: [request.finding],
+    findings: request.findings,
     answered: [],
     held: [],
     stale: [],
-    lacking: [],
-    unreported: [request.unreported],
+    lacking: request.lacking,
+    unreported: request.unreported,
     unjudged: [],
     forfeited: [],
     paid: [],
@@ -1180,21 +1157,10 @@ describe("createNamedRunReport, findings and records", () => {
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
     const location = createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile });
-    const answer: FindingAssessment = () => ({
-      judged: "touched-debt",
-      unmeasured: [],
+    const answer = createTouchedDebtAnswer({
       findings: [castFinding],
-      answered: [],
-      held: [],
-      stale: [],
       lacking: [{ placed: location, lacking: ["target-type"] }],
       unreported: [],
-      unjudged: [],
-      forfeited: [],
-      paid: [],
-      unrecorded: [],
-      debtCounts: [],
-      debtFindingCounts: createFindingCounts({ findings: [] }),
     });
 
     const report = createNamedRunReport({
@@ -1232,16 +1198,22 @@ describe("createNamedRunReport, findings and records", () => {
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const [firstEdition, secondEdition] = editions.value;
-    const selectsCast = createSelectsCastReportingTargetFrom({
-      edition: firstEdition,
-      targetFrom: secondEdition,
-      castExpressions,
-    });
+    const castSelection = createCastSelection({ edition: firstEdition, castExpressions });
+    const castBinding = {
+      ...castSelection.binding,
+      findingSpecificsFrom: { "target-type": secondEdition },
+    };
+    const selectsCast = {
+      ...createSelectsCast({ edition: firstEdition, castExpressions }),
+      selected: [{ ...castSelection, binding: castBinding }],
+    };
     const location = createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile });
     const castHit = createCastHit({ file: fileA });
-    const answer = createUnreportedAnswer({
-      finding: createCastFinding({ file: fileA }),
-      unreported: { placed: location, unreported: [UNREPORTED_CAST_TARGET] },
+    const unreported = { specific: "target-type", check: "claimed-type#cast-expressions" } as const;
+    const answer = createTouchedDebtAnswer({
+      findings: [createCastFinding({ file: fileA })],
+      lacking: [],
+      unreported: [{ placed: location, unreported: [unreported] }],
     });
 
     const report = createNamedRunReport({
