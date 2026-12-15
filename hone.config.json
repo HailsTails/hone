@@ -23,6 +23,7 @@
     "drawer-path#drawer-names": "walker",
     "export-from-a-test#test-file-export": "walker",
     "failure-shaped-as-success#empty-catch": "walker",
+    "fixture-outside-a-test#fixture-imports": "walker",
     "floating-version#version-selector": "walker",
     "inherited-environment-in-a-subprocess#git-spawn-environment": "walker",
     "inner-layer-imports-outer#layer-directions": "walker",
@@ -130,9 +131,13 @@
       "edition": "2"
     }
   },
-  "exclude": [
-    "delivery/install-proof/consumer-proof",
-    "src/infrastructure/engines/eslint/runner/native-exceptions/route-brackets"
+  "fixtures": [
+    "fixtures",
+    "__fixtures__",
+    "test-fixtures",
+    "consumer-proof",
+    "route-brackets",
+    "cd3-extends"
   ],
   "reportOutput": "actionable",
   "layers": [
