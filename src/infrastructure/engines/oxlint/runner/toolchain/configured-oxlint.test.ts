@@ -452,8 +452,53 @@ describe("readEffectiveChecks", () => {
     const config = mapPrintedTextToConfig({ printed });
 
     expect(config).toEqual({
-      jsPlugins: [],
-      overrides: [{ files: ["**/*.ts"], excludeFiles: [], rules: { "max-params": "deny" } }],
+      outcome: "ok",
+      value: {
+        jsPlugins: [],
+        overrides: [{ files: ["**/*.ts"], excludeFiles: [], rules: { "max-params": "deny" } }],
+      },
+    });
+  });
+
+  it("reports what Oxlint printed when it prints text instead of a configuration", () => {
+    const printed =
+      "typescript-eslint does not support TS 7.0.\nFailed to parse oxlint configuration file.\n";
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          "typescript-eslint does not support TS 7.0.\nFailed to parse oxlint configuration file.",
+      },
+    });
+  });
+
+  it("fails as the tool when Oxlint prints JSON that is not a configuration", () => {
+    const printed = '{ "overrides": [{ "rules": {} }] }';
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          '[\n  {\n    "expected": "array",\n    "code": "invalid_type",\n    "path": [\n      "overrides",\n      0,\n      "files"\n    ],\n    "message": "Invalid input: expected array, received undefined"\n  }\n]',
+      },
+    });
+  });
+
+  it("says Oxlint printed no configuration when it prints nothing", () => {
+    const printed = "\n";
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Oxlint printed no configuration" },
     });
   });
 });
