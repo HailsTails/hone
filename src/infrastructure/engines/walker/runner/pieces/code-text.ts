@@ -65,7 +65,7 @@ const createBlankSpans = (context: WalkContext): readonly TextSpan[] => {
   const { tree } = context;
   const text = tree.text;
   const leaves = mapNodeToLeaves({ ...context, node: tree });
-  const tokenSpans = leaves.flatMap((token, index) => {
+  return leaves.flatMap((token, index) => {
     const start = token.getStart(tree);
     const delimiters = mapTokenToDelimiters({ ...context, token });
     return [
@@ -75,10 +75,6 @@ const createBlankSpans = (context: WalkContext): readonly TextSpan[] => {
         : [{ start: start + delimiters.open, end: token.end - delimiters.close }]),
     ];
   });
-  return [
-    ...tokenSpans,
-    ...createGapSpans({ text, start: leaves.at(-1)?.end ?? 0, end: text.length }),
-  ];
 };
 
 const mapTextToBlank = (text: string): string => text.replace(NON_SPACE, " ");
