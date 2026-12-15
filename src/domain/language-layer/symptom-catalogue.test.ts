@@ -8,6 +8,7 @@ import { everyOk } from "../settings/every-ok.ts";
 import {
   type Case,
   type Check,
+  type Pointed,
   type Principle,
   type Recipe,
   type Rule,
@@ -15,6 +16,7 @@ import {
   type SymptomCatalogue,
   mapCheckToAddress,
   mapContentToCatalogue,
+  mapOwesToPointAddress,
   mapPointsToNames,
   mapSymptomToAddress,
   mapSymptomToAuthorisation,
@@ -331,6 +333,29 @@ describe("mapPointsToNames", () => {
   });
 });
 
+describe("mapOwesToPointAddress", () => {
+  it.each([
+    {
+      owes: "straight-through-tests",
+      expected: { kind: "rule", ruleSet: TOOL_RULE_SET, name: "straight-through-tests" },
+    },
+    {
+      owes: "no-hidden-effects",
+      expected: { kind: "principle", ruleSet: TOOL_RULE_SET, name: "no-hidden-effects" },
+    },
+    { owes: "declared-not-asserted", expected: undefined },
+  ])("gives $expected for owes $owes", ({ owes, expected }) => {
+    const points: readonly Pointed[] = [
+      { kind: "principle", principle: NO_HIDDEN_EFFECTS },
+      { kind: "rule", rule: STRAIGHT_THROUGH_TESTS },
+    ];
+
+    const address = mapOwesToPointAddress({ points, owes });
+
+    expect(address).toEqual(expected);
+  });
+});
+
 describe("mapSymptomToAuthorisation", () => {
   it("gives no correct use for a symptom no authorised location answers", () => {
     const authorisation = mapSymptomToAuthorisation({
@@ -396,6 +421,25 @@ describe("mapCheckToAddress", () => {
     const check: Check = {
       name: "for-of",
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      page: "loop-keyword/for-of.md",
+      forms: [],
+      findingSpecifics: [],
+      engines: [{ name: "walker" }],
+    };
+
+    const address = mapCheckToAddress({ check });
+
+    expect(address).toEqual({
+      name: "for-of",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    });
+  });
+
+  it("keeps only the address of a check's symptom when the check carries the whole symptom", () => {
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" };
+    const check: Check = {
+      name: "for-of",
+      symptom,
       page: "loop-keyword/for-of.md",
       forms: [],
       findingSpecifics: [],

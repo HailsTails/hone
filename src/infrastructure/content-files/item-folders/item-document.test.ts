@@ -1,8 +1,14 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { catalogueFileOf, type HeldBesideItems, type PlacedItem } from "./item-document.ts";
+import {
+  catalogueFileOf,
+  type HeldBesideItems,
+  type PlacedItem,
+  type ReadCheckForms,
+  readFormsOfCheckItems,
+} from "./item-document.ts";
 
 const PRINCIPLE: PlacedItem = {
   name: "tests-are-ours",
@@ -246,6 +252,46 @@ describe("catalogueFileOf", () => {
     expect(assembled).toEqual({
       outcome: "failed",
       error: "the version 1 names give date-used-directly#clock-sources, which no item holds",
+    });
+  });
+});
+
+describe("readFormsOfCheckItems", () => {
+  it("asks for the forms of each check item only, and keeps the checks that have some", () => {
+    const pointed: PlacedItem = {
+      name: "test-body",
+      within: "call-inside-an-assertion",
+      title: "test-body",
+      item: { kind: "check", facts: {} },
+    };
+    const readCheckForms = vi
+      .fn<ReadCheckForms>()
+      .mockReturnValueOnce({ outcome: "ok", value: ["a-call-passed-to-expect"] })
+      .mockReturnValueOnce({ outcome: "ok", value: [] });
+
+    const forms = readFormsOfCheckItems({ items: [PRINCIPLE, pointed, CHECK], readCheckForms });
+
+    expect(forms).toEqual({
+      outcome: "ok",
+      value: new Map([["call-inside-an-assertion#test-body", ["a-call-passed-to-expect"]]]),
+    });
+    expect(readCheckForms.mock.calls).toEqual([
+      [{ symptom: "call-inside-an-assertion", check: "test-body" }],
+      [{ symptom: "date-used-directly", check: "clock-sources" }],
+    ]);
+  });
+
+  it("fails as the forms of a check fail to read", () => {
+    const readCheckForms = vi.fn<ReadCheckForms>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "file-malformed", path: "/install/piece.json", detail: "not JSON" },
+    });
+
+    const forms = readFormsOfCheckItems({ items: [CHECK], readCheckForms });
+
+    expect(forms).toEqual({
+      outcome: "failed",
+      error: { kind: "file-malformed", path: "/install/piece.json", detail: "not JSON" },
     });
   });
 });

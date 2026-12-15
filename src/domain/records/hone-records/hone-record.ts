@@ -1,14 +1,13 @@
 import type { Specific } from "../../language-layer/authored-item-types.ts";
 import type {
-  Case,
   CheckAddress,
-  Pointed,
-  Recipe,
+  PointAddress,
   SymptomAddress,
 } from "../../language-layer/symptom-catalogue.ts";
 import type { BaseRevisionAvailability } from "../../repository/base-revision-availability.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { RuleSetName } from "../../rule-set/identifier-types.ts";
+import type { OwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import type { WhyChain } from "../why-chain.ts";
 import type { NamedFolderKind } from "./named-folder-kind.ts";
@@ -63,10 +62,10 @@ export type AuthorisedLocationLack = "case" | "owes" | "whyChain";
 export type CatalogueNote =
   | { readonly kind: "unknown-check"; readonly symptom: SymptomAddress; readonly check: string }
   | { readonly kind: "unknown-case"; readonly case: string; readonly owes: string }
-  | { readonly kind: "owes-not-owed"; readonly case: Case; readonly owes: string };
+  | { readonly kind: "owes-not-owed"; readonly case: OwnedName; readonly owes: string };
 
 export type Owing =
-  | { readonly matches: "the-catalogue"; readonly case: Case; readonly owes: Pointed }
+  | { readonly matches: "the-catalogue"; readonly case: OwnedName; readonly owes: PointAddress }
   | { readonly matches: "not-the-catalogue"; readonly note: CatalogueNote };
 
 export type StatedOutsideParty = Exclude<OutsideParty, { readonly kind: "scheme" }>;
@@ -98,7 +97,7 @@ export type AuthorisedLocation = {
 
 export type Deviation = {
   readonly kind: "deviation";
-  readonly recipe: Recipe;
+  readonly recipe: OwnedName;
   readonly file: RepoPath;
   readonly reasonFails: string;
   readonly evidence: string;
@@ -128,8 +127,9 @@ export type RecordRefusal =
   | { readonly kind: "unknown-recipe"; readonly recipe: string }
   | {
       readonly kind: "recipe-reason-not-the-catalogues";
-      readonly recipe: Recipe;
+      readonly recipe: OwnedName;
       readonly recipeReason: string;
+      readonly catalogueReason: string;
     }
   | { readonly kind: "named-ban"; readonly dependency: string }
   | { readonly kind: "no-check-named"; readonly symptom: string }

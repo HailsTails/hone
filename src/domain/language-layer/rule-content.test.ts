@@ -8,6 +8,8 @@ import {
   createHeldChecks,
   createRuleContent,
   type HeldCheck,
+  mapCheckToEngineBinding,
+  mapSymptomToPoints,
 } from "./rule-content.ts";
 import type { Case, Check, Symptom } from "./symptom-catalogue.ts";
 
@@ -310,6 +312,102 @@ describe("createRuleContent", () => {
     ]);
   });
 
+  it("answers a case by its bare name from a later catalogue and names a name no catalogue holds unheld", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: NO_CONTENT },
+        {
+          ruleSet: acme,
+          catalogue: {
+            ...NO_CONTENT,
+            cases: [
+              {
+                ruleSet: acme,
+                name: "keeps-state",
+                title: "Acme keeps state",
+                standing: "accepted",
+                owes: [],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const found = content.caseNamed("keeps-state");
+    const unheld = content.caseNamed("hides-state");
+
+    expect([found, unheld]).toEqual([
+      {
+        outcome: "ok",
+        value: {
+          ruleSet: acme,
+          name: "keeps-state",
+          title: "Acme keeps state",
+          standing: "accepted",
+          owes: [],
+        },
+      },
+      { outcome: "failed", error: { kind: "case-name-unheld", case: "hides-state" } },
+    ]);
+  });
+
+  it("answers the earlier catalogue's case when two catalogues hold a case of the same name", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            ...NO_CONTENT,
+            cases: [
+              {
+                ruleSet: TOOL_RULE_SET,
+                name: "keeps-state",
+                title: "Hone keeps state",
+                standing: "accepted",
+                owes: [],
+              },
+            ],
+          },
+        },
+        {
+          ruleSet: acme,
+          catalogue: {
+            ...NO_CONTENT,
+            cases: [
+              {
+                ruleSet: acme,
+                name: "keeps-state",
+                title: "Acme keeps state",
+                standing: "accepted",
+                owes: [],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const found = content.caseNamed("keeps-state");
+
+    expect(found).toEqual({
+      outcome: "ok",
+      value: {
+        ruleSet: TOOL_RULE_SET,
+        name: "keeps-state",
+        title: "Hone keeps state",
+        standing: "accepted",
+        owes: [],
+      },
+    });
+  });
+
   it("answers a named ban whatever its letter case and names another rule set's ban unheld", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
@@ -404,6 +502,57 @@ describe("pointsOfSymptom", () => {
         error: { kind: "symptom-unheld", symptom: { ruleSet: acme, name: "loop-keyword" } },
       },
     ]);
+  });
+});
+
+describe("mapSymptomToPoints", () => {
+  it("gives the points of every case a symptom may indicate, in order", () => {
+    const keepsState: Case = {
+      ruleSet: TOOL_RULE_SET,
+      name: "keeps-state",
+      title: "Keeps state",
+      standing: "accepted",
+      owes: [],
+    };
+    const noHiddenEffects = {
+      ruleSet: TOOL_RULE_SET,
+      name: "no-hidden-effects",
+      title: "No hidden effects",
+    };
+    const oneJob = { ruleSet: TOOL_RULE_SET, name: "one-job", title: "One job" };
+    const symptom = {
+      mayIndicate: [
+        { case: keepsState, points: [{ kind: "principle", principle: noHiddenEffects }] },
+        {
+          case: keepsState,
+          points: [
+            { kind: "principle", principle: oneJob },
+            { kind: "principle", principle: noHiddenEffects },
+          ],
+        },
+      ],
+    } satisfies Pick<Symptom, "mayIndicate">;
+
+    const points = mapSymptomToPoints({ symptom });
+
+    expect(points).toEqual([
+      { kind: "principle", principle: noHiddenEffects },
+      { kind: "principle", principle: oneJob },
+      { kind: "principle", principle: noHiddenEffects },
+    ]);
+  });
+});
+
+describe("mapCheckToEngineBinding", () => {
+  it.each([
+    { engine: "eslint", binding: "bound" },
+    { engine: "oxlint", binding: "unbound" },
+  ] as const)("says the check is $binding on $engine", ({ engine, binding }) => {
+    const check = { engines: [{ name: "walker" }, { name: "eslint" }] } as const;
+
+    const bound = mapCheckToEngineBinding({ check, engine });
+
+    expect(bound).toBe(binding);
   });
 });
 

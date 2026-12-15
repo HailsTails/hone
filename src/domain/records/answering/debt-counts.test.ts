@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { HeldCheck } from "../../language-layer/rule-content.ts";
+import { createCheckEngines, type HeldCheck } from "../../language-layer/rule-content.ts";
 import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
@@ -32,6 +32,8 @@ const CHECKS: readonly HeldCheck<"recipes">[] = [
   { ...WHILE, heldSymptom: { recipes: [] } },
 ];
 
+const ENGINES = createCheckEngines({ catalogues: [{ checks: CHECKS }] });
+
 describe("createDebtCounts", () => {
   it("counts a credited debt by the findings at every check it reaches on its file, in total and per check, once each was measured there", () => {
     const roots = everyOk({
@@ -49,6 +51,7 @@ describe("createDebtCounts", () => {
     };
     const credited: PlacedRecord = { place: { file: ledger, index: 0 }, record: debt };
     const measurements = createMeasurementIndex({
+      engines: ENGINES,
       measurements: {
         runs: [
           {
@@ -65,6 +68,7 @@ describe("createDebtCounts", () => {
         nestedRepositories: [],
         generated: [],
         excluded: [],
+        fixtures: [],
       },
     });
     const counts = createFindingCounts({
@@ -107,6 +111,7 @@ describe("createDebtCounts", () => {
       holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
     };
     const measurements = createMeasurementIndex({
+      engines: ENGINES,
       measurements: {
         runs: [
           {
@@ -120,6 +125,7 @@ describe("createDebtCounts", () => {
         nestedRepositories: [],
         generated: [],
         excluded: [],
+        fixtures: [],
       },
     });
 
@@ -148,6 +154,7 @@ describe("createDebtCounts", () => {
       },
     };
     const measurements = createMeasurementIndex({
+      engines: ENGINES,
       measurements: {
         runs: [
           {
@@ -161,6 +168,7 @@ describe("createDebtCounts", () => {
         nestedRepositories: [],
         generated: [],
         excluded: [],
+        fixtures: [],
       },
     });
 
@@ -202,6 +210,7 @@ describe("createDebtCounts", () => {
       },
     };
     const measurements = createMeasurementIndex({
+      engines: ENGINES,
       measurements: {
         runs: [
           {
@@ -215,6 +224,7 @@ describe("createDebtCounts", () => {
         nestedRepositories: [],
         generated: [],
         excluded: [],
+        fixtures: [],
       },
     });
 

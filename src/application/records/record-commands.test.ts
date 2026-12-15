@@ -2436,8 +2436,8 @@ const createHeldLocation = (request: {
       held: "stated",
       owing: {
         matches: "the-catalogue",
-        case: GIVES_A_VALUE_ITS_TYPE,
-        owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+        case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+        owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
       },
       whyChain: { ...CAUSAL_WHY_CHAIN, rootEvidence: "an earlier grep" },
     },
@@ -2459,8 +2459,8 @@ const createGivenLocation = (request: {
       held: "stated",
       owing: {
         matches: "the-catalogue",
-        case: GIVES_A_VALUE_ITS_TYPE,
-        owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+        case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+        owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
       },
       whyChain: CAUSAL_WHY_CHAIN,
     },

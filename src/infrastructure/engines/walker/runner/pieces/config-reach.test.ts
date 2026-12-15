@@ -2,8 +2,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import type { ReadConfigReferences } from "../toolchain/config-references.ts";
 import { createConfigReach } from "./config-reach.ts";
-import type { ReadConfigReferences } from "./config-references.ts";
 
 describe("createConfigReach", () => {
   it("follows a nested solution, naming the root that reached each config", () => {

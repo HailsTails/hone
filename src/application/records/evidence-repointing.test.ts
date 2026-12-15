@@ -1,8 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
-  Case,
-  Pointed,
   SymptomAddress,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
@@ -47,25 +45,6 @@ const createDocument = (request: {
 
 const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
 
-const OWES: Pointed = {
-  kind: "rule",
-  rule: {
-    ruleSet: TOOL_RULE_SET,
-    name: "declared-not-asserted",
-    title: "Declared, not asserted",
-    principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides", title: "One place decides" },
-    standing: "accepted",
-  },
-};
-
-const GIVES_A_VALUE_ITS_TYPE: Case = {
-  ruleSet: TOOL_RULE_SET,
-  name: "gives-a-value-its-type",
-  title: "Gives a value its type",
-  standing: "accepted",
-  owes: [OWES],
-};
-
 const WHY_CHAIN: WhyChain = {
   whys: [
     { why: "Why one?", because: "Because one.", evidence: "src/one.ts:1" },
@@ -88,7 +67,11 @@ const createHeld = (file: RepoPath): AuthorisedLocation => ({
   holding: {
     binding: {},
     held: "stated",
-    owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
+    owing: {
+      matches: "the-catalogue",
+      case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+      owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
+    },
     whyChain: WHY_CHAIN,
   },
 });
@@ -98,7 +81,11 @@ const createRepointed = (held: AuthorisedLocation): AuthorisedLocation => ({
   holding: {
     binding: {},
     held: "stated",
-    owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
+    owing: {
+      matches: "the-catalogue",
+      case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+      owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
+    },
     whyChain: { ...WHY_CHAIN, rootEvidence: "`git grep root` shows src/root.ts:12" },
   },
 });
@@ -269,7 +256,11 @@ describe("hone authorise --repoint over a held location", () => {
                   holding: {
                     binding: {},
                     held: "stated",
-                    owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
+                    owing: {
+                      matches: "the-catalogue",
+                      case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+                      owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
+                    },
                     whyChain: { ...WHY_CHAIN, owner: "capture 02b0c532" },
                   },
                 },

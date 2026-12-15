@@ -442,9 +442,8 @@ const createCatalogueSourcesStub = (): PublishedPackagePorts["createCatalogueSou
         .mockReturnValue({ outcome: "ok", value: new Map() }),
     },
     clauses: {
-      read: vi
-        .fn<CatalogueClausesPort["read"]>()
-        .mockReturnValue({ outcome: "ok", value: { clauses: [], checkForms: new Map() } }),
+      read: vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+      readCheckForms: () => ({ outcome: "ok", value: [] }),
     },
   });
 
@@ -920,6 +919,7 @@ describe("writePublishedPackage", () => {
               outcome: "failed",
               error: { kind: "file-malformed", path: "/package/piece.json", detail: "not JSON" },
             }),
+            readCheckForms: () => ({ outcome: "ok", value: [] }),
           },
         }),
     });

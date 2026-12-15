@@ -38,14 +38,17 @@ const SLICE_FILE = "packages/web/hone.eslint.mjs";
 
 const LEGACY_FOLDER = "packages/legacy";
 
+const NOT_INCLUDED_DETAIL =
+  "the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration";
+
 const NOT_INCLUDED_TEXT =
-  "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes";
+  "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration";
 
 const NOT_INCLUDED = {
   kind: "engine-not-run",
   engine: ESLINT_ENGINE,
   projection: "not-included",
-  recovery: { kind: "include-projection" },
+  recovery: { kind: "engine-instructions", detail: NOT_INCLUDED_DETAIL },
 } satisfies Omit<
   Extract<EngineNotRun, { readonly projection: "not-included" }>,
   "file" | "nestedConfigurations"
@@ -151,7 +154,7 @@ describe("unmeasuredLine", () => {
     });
 
     expect(printed).toBe(
-      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; packages/legacy hold their own hone.config.json, and nested Hone configurations are not supported yet (https://github.com/HailsTails/hone/issues/72): to govern such a folder from this repository, remove its hone.config.json and keep its records here, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop, which writes its slice",
+      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration; packages/legacy hold their own hone.config.json, and nested Hone configurations are not supported yet (https://github.com/HailsTails/hone/issues/72): to govern such a folder from this repository, remove its hone.config.json and keep its records here, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop, which writes its slice",
     );
   });
 
@@ -208,7 +211,7 @@ describe("unmeasuredLine", () => {
     });
 
     expect(line).toBe(
-      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; the eslint lines under projection-problems name the package slices involved; packages/legacy hold their own hone.config.json, and nested Hone configurations are not supported yet (https://github.com/HailsTails/hone/issues/72): to govern such a folder from this repository, remove its hone.config.json and keep its records here, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop, which writes its slice",
+      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration; the eslint lines under projection-problems name the package slices involved; packages/legacy hold their own hone.config.json, and nested Hone configurations are not supported yet (https://github.com/HailsTails/hone/issues/72): to govern such a folder from this repository, remove its hone.config.json and keep its records here, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop, which writes its slice",
     );
   });
 
@@ -227,21 +230,6 @@ describe("unmeasuredLine", () => {
     });
 
     expect(line).toBe(NOT_INCLUDED_TEXT);
-  });
-
-  it("names the typed projection to spread when the repository projects the ts kind", () => {
-    const typedFile = createRepoPath("hone.eslint.ts");
-    assert(typedFile.outcome === "ok");
-
-    const line = unmeasuredLine({
-      projectCommand: PROJECT_COMMAND,
-      unmeasured: { ...NOT_INCLUDED, file: typedFile.value, nestedConfigurations: [] },
-      problems: [],
-    });
-
-    expect(line).toBe(
-      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.ts, or of a package's own hone.eslint.ts in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes",
-    );
   });
 });
 
@@ -283,7 +271,12 @@ describe("projectionProblemLine", () => {
         scope: "slice",
         engine: ESLINT_ENGINE,
         state: "unconfigured",
-        recovery: { kind: "generate-configuration" },
+        recovery: {
+          kind: "engine-instructions",
+          detail:
+            "packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
+          afterwards: "check",
+        },
       },
       file: SLICE_FILE,
       line: "eslint unconfigured packages/web/hone.eslint.mjs: packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
@@ -312,6 +305,7 @@ describe("projectionProblemLine", () => {
         recovery: {
           kind: "engine-instructions",
           detail: "the repository root has no tracked config",
+          afterwards: "project",
         },
       },
       file: "hone.oxlint.json",

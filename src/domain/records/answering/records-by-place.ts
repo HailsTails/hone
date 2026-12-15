@@ -165,7 +165,8 @@ export const placedInRecordOrder = (request: {
   });
 
 const siteKeysOf = (request: { readonly site: ResolvedSite }): readonly ReachKey[] => {
-  const { symptom, check, recipes } = request.site;
+  const { check, recipes } = request.site;
+  const { symptom } = check;
   return [
     symptomKey({ symptom }),
     checkKey({ symptom, check: check.name }),

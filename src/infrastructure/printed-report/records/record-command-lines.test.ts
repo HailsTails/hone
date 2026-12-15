@@ -433,6 +433,10 @@ describe("the lines hone prune-debt prints", () => {
       line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is excluded by the settings",
     },
     {
+      reason: "file-fixture",
+      line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is in a fixture folder",
+    },
+    {
       reason: "file-generated",
       line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is declared generated",
     },

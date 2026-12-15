@@ -14,6 +14,7 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import { DEFAULT_CONVENTIONS } from "../../../../domain/settings/conventions.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
 import type {
@@ -284,6 +285,7 @@ const runOverRepository = (request: {
       layers: request.run.layers,
       uncheckedFiles: request.run.uncheckedPaths,
       generated: request.run.generated,
+      fixtures: request.run.fixtures,
     }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
@@ -322,8 +324,12 @@ const createCaseVerdict = (request: {
     ports: request.ports,
     bindings: [request.binding],
     repository,
-    mapBindingsToConventions: () =>
-      request.sourceCase.layers === undefined ? {} : { layers: request.sourceCase.layers },
+    mapBindingsToConventions: createConventionsByReaders({
+      layers: request.sourceCase.layers ?? [],
+      uncheckedFiles: [],
+      generated: [],
+      fixtures: DEFAULT_CONVENTIONS.fixtures,
+    }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
     const report = mapObservedToReport({

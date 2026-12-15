@@ -277,6 +277,7 @@ const CHECKS_RUN = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   uncheckedPaths: [],
 } satisfies Omit<NamedEngineRunRequest, "repoRoot" | "installRoot">;

@@ -56,12 +56,14 @@ export const createRunMeasurements = (request: {
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly string[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 }): RunMeasurements => ({
   runs: request.runs.map((run) => createRunMeasurement({ run, selected: request.selected })),
   tracked: request.tracked,
   excluded: request.excluded,
+  fixtures: request.fixtures,
   generated: request.generated,
   nestedRepositories: request.nestedRepositories,
 });
@@ -81,13 +83,13 @@ const measuredNothingOf = (request: {
     : [];
 };
 
-const notRunOf = (request: {
+const listEngineNotRuns = (request: {
   readonly run: NamedEngineRun;
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
 }): readonly EngineNotRun[] => {
   const engine = { name: request.run.mechanism };
-  const { nestedConfigurations, measured } = request.run;
+  const { nestedConfigurations } = request.run;
   switch (request.run.projection) {
     case "missing":
       return [
@@ -108,30 +110,13 @@ const notRunOf = (request: {
       return [];
     case "current":
     case "current-with-file":
-    case "out-of-date": {
-      if (
-        request.run.projection !== "current" &&
-        measured.length === 0 &&
-        nestedConfigurations.length > 0
-      ) {
-        return [
-          {
-            kind: "engine-not-run",
-            engine,
-            projection: "not-included",
-            file: request.run.projectionFile,
-            nestedConfigurations,
-            recovery: { kind: "include-projection" },
-          },
-        ];
-      }
+    case "out-of-date":
       return measuredNothingOf({
         engine,
         measurement: createRunMeasurement(request),
         tracked: request.tracked,
         comparedOutputs: request.run.comparedOutputs,
       });
-    }
   }
 };
 
@@ -168,7 +153,7 @@ export const engineUnmeasuredOf = (request: {
   readonly tracked: readonly RepoPath[];
 }): readonly EngineNotRun[] =>
   request.runs.flatMap((run) =>
-    notRunOf({
+    listEngineNotRuns({
       run,
       selected: request.selected,
       tracked: request.tracked,

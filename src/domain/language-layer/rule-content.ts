@@ -27,6 +27,8 @@ export type RecipeUnheld = { readonly kind: "recipe-unheld"; readonly recipe: Ow
 
 export type CaseUnheld = { readonly kind: "case-unheld"; readonly case: OwnedName };
 
+export type CaseNameUnheld = { readonly kind: "case-name-unheld"; readonly case: string };
+
 export type NamedBanAddress = {
   readonly ruleSet: RuleSetIdentity;
   readonly outsideDependency: string;
@@ -44,6 +46,7 @@ export type RuleContent<Field extends keyof Symptom = keyof Symptom> = {
   readonly check: (address: CheckAddress) => Result<CheckContent, CheckUnheld>;
   readonly recipe: (address: OwnedName) => Result<Recipe, RecipeUnheld>;
   readonly case: (address: OwnedName) => Result<Case, CaseUnheld>;
+  readonly caseNamed: (name: string) => Result<Case, CaseNameUnheld>;
   readonly namedBan: (address: NamedBanAddress) => Result<NamedBan, NamedBanUnheld>;
   readonly pointsOfSymptom: (symptom: SymptomAddress) => Result<readonly Pointed[], SymptomUnheld>;
   readonly checksOfSymptom: (symptom: SymptomAddress) => readonly CheckContent[];
@@ -120,6 +123,10 @@ const mapCataloguesToOwnedContents = <Content>(request: {
     request.contents(catalogue).map((content) => ({ ruleSet, content })),
   );
 
+export const mapSymptomToPoints = (request: {
+  readonly symptom: Pick<Symptom, "mayIndicate">;
+}): readonly Pointed[] => request.symptom.mayIndicate.flatMap(({ points }) => points);
+
 const createPointsIndex = (request: {
   readonly catalogues: readonly RuleSetContent[];
 }): ReadonlyMap<string, readonly Pointed[]> =>
@@ -128,7 +135,7 @@ const createPointsIndex = (request: {
       .flatMap(({ catalogue }) => catalogue.symptoms)
       .map((symptom): readonly [string, readonly Pointed[]] => [
         ownedNameText(symptom),
-        symptom.mayIndicate.flatMap(({ points }) => points),
+        mapSymptomToPoints({ symptom }),
       ]),
   );
 
@@ -183,6 +190,15 @@ const createExamplesIndex = (request: {
         ),
       ],
     ),
+  );
+
+const createFirstNamedIndex = <Content extends { readonly name: string }>(request: {
+  readonly contents: readonly Content[];
+}): ReadonlyMap<string, Content> =>
+  new Map(
+    request.contents
+      .toReversed()
+      .map((content): readonly [string, Content] => [content.name, content]),
   );
 
 const createOwnedNameAccessor = <Content extends OwnedName, Miss>(request: {
@@ -243,6 +259,13 @@ export const createRuleContent = (request: {
       address: (owning: OwnedName) => ownedNameText(owning),
       miss: (owning): CaseUnheld => ({ kind: "case-unheld", case: owning }),
     }),
+    caseNamed: mapIndexToAccessor({
+      index: createFirstNamedIndex({
+        contents: catalogues.flatMap(({ catalogue }) => catalogue.cases),
+      }),
+      address: (name: string) => name,
+      miss: (name): CaseNameUnheld => ({ kind: "case-name-unheld", case: name }),
+    }),
     namedBan: mapIndexToAccessor({
       index: new Map(
         mapCataloguesToOwnedContents({ catalogues, contents: ({ namedBans }) => namedBans }).map(
@@ -257,6 +280,14 @@ export const createRuleContent = (request: {
     }),
   };
 };
+
+export type EngineBinding = "bound" | "unbound";
+
+export const mapCheckToEngineBinding = (request: {
+  readonly check: { readonly engines: readonly { readonly name: EngineId }[] };
+  readonly engine: EngineId;
+}): EngineBinding =>
+  request.check.engines.some(({ name }) => name === request.engine) ? "bound" : "unbound";
 
 export const createCheckEngines = <Held extends Check>(request: {
   readonly catalogues: readonly { readonly checks: readonly Held[] }[];
@@ -282,7 +313,7 @@ export const createCheckEngines = <Held extends Check>(request: {
       if (check.outcome === "failed") {
         return { outcome: "failed", error: { kind: "check-unheld", observed } };
       }
-      return check.value.engines.some(({ name }) => name === observed.engine)
+      return mapCheckToEngineBinding({ check: check.value, engine: observed.engine }) === "bound"
         ? check
         : { outcome: "failed", error: { kind: "engine-unbound", observed } };
     },

@@ -74,6 +74,7 @@ const PLAIN_RUN_REQUEST = {
   testFiles: DEFAULT_TEST_FILES,
   layers: [],
   generated: [],
+  fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   uncheckedPaths: [],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths" | "repoRoot">;
@@ -151,6 +152,7 @@ describe("createOxlintRunner", () => {
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
       generated: [],
+      fixtures: [],
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
@@ -169,6 +171,7 @@ describe("createOxlintRunner", () => {
             recovery: {
               kind: "engine-instructions",
               detail: expect.stringContaining("the repository root has no tracked Oxlint config"),
+              afterwards: "project",
             },
           },
         ],
@@ -252,6 +255,7 @@ describe("createOxlintRunner", () => {
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
       generated: [],
+      fixtures: [],
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
@@ -633,6 +637,7 @@ describe("createOxlintRunner", () => {
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
       generated: [],
+      fixtures: [],
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [
         { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
@@ -681,18 +686,10 @@ describe("createOxlintRunner", () => {
     });
 
     const report = await runner.run({
+      ...PLAIN_RUN_REQUEST,
       repoRoot: root.value,
-      installRoot: INSTALL_ROOT,
       files: [file],
       trackedPaths: [config, file],
-      uncheckedPaths: [],
-      answered: [],
-      declaredConfigRoots: [],
-      declaredConfigLookup: undefined,
-      testFiles: DEFAULT_TEST_FILES,
-      layers: [],
-      generated: [],
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [{ ...PARAMETER_COUNT_BINDING, edition: firstEdition.value }],
     });
 

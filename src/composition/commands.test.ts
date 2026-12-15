@@ -719,6 +719,7 @@ const createStubStages = ({
       tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
   engines: vi
@@ -1990,7 +1991,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       run: {
         ...runOf({ hits: [] }),
         projection: "not-included",
-        recovery: { kind: "include-projection" },
+        recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
         projectionFile: repoPathOf("hone.eslint.mjs"),
       },
     });
@@ -2056,6 +2057,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
             tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [],
+            fixtureFiles: [],
           },
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -2064,7 +2066,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
             {
               ...runOf({ hits: [] }),
               projection: "not-included",
-              recovery: { kind: "include-projection" },
+              recovery: {
+                kind: "engine-instructions",
+                detail: "the projected rules must come last",
+              },
               projectionFile: repoPathOf("hone.eslint.mjs"),
             },
           ],
@@ -2116,6 +2121,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
             tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [],
+            fixtureFiles: [],
           },
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -2124,7 +2130,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
             {
               ...runOf({ hits: [] }),
               projection: "not-included",
-              recovery: { kind: "include-projection" },
+              recovery: {
+                kind: "engine-instructions",
+                detail: "the projected rules must come last",
+              },
               projectionFile: repoPathOf("hone.eslint.mjs"),
             },
           ],
@@ -2186,6 +2195,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
             tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [],
+            fixtureFiles: [],
           },
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -2194,7 +2204,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
             {
               ...runOf({ hits: [] }),
               projection: "not-included",
-              recovery: { kind: "include-projection" },
+              recovery: {
+                kind: "engine-instructions",
+                detail: "the projected rules must come last",
+              },
               projectionFile: repoPathOf("hone.eslint.mjs"),
             },
           ],
@@ -2339,6 +2352,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
           tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [repoPathOf("dist")],
+          fixtureFiles: [],
         },
       }),
     });

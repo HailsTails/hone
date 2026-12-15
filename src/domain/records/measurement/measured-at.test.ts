@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createCheckEngines } from "../../language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
@@ -44,6 +45,8 @@ const CHECK: Check = {
   findingSpecifics: [],
 };
 
+const ENGINES = createCheckEngines({ catalogues: [{ checks: [CHECK] }] });
+
 const AT_FILE_A = { check: CHECK } satisfies Omit<ReachedPlace, "file">;
 
 const createRunsIndex = (request: {
@@ -57,7 +60,9 @@ const createRunsIndex = (request: {
       nestedRepositories: [],
       generated: [],
       excluded: [],
+      fixtures: [],
     },
+    engines: ENGINES,
   });
 
 const createEslintRun = (
@@ -161,10 +166,11 @@ describe("mapPlaceToMeasurement", () => {
       nestedRepositories: [],
       generated: [],
       excluded: [],
+      fixtures: [],
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
@@ -183,10 +189,11 @@ describe("mapPlaceToMeasurement", () => {
       nestedRepositories: [],
       generated: [],
       excluded: [fileA.value],
+      fixtures: [],
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
@@ -205,11 +212,56 @@ describe("mapPlaceToMeasurement", () => {
       nestedRepositories: [],
       generated: [],
       excluded: [srcFolder.value],
+      fixtures: [],
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("excluded");
+  });
+
+  it("says fixture, not gone, for a file in a fixture folder, which is out of the tracked files", () => {
+    const orderFixture = createRepoPath("src/fixtures/order.ts");
+    assert(orderFixture.outcome === "ok");
+
+    const measurements: RunMeasurements = {
+      runs: [createEslintRun({ selected: [CAST], measured: [] })],
+      tracked: [],
+      nestedRepositories: [],
+      generated: [],
+      excluded: [],
+      fixtures: ["fixtures"],
+    };
+
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
+      reached: { ...AT_FILE_A, file: orderFixture.value },
+    });
+
+    expect(measurement).toBe("fixture");
+  });
+
+  it("says excluded, not fixture, for a fixture file inside an excluded folder", () => {
+    const orderFixture = createRepoPath("src/fixtures/order.ts");
+    assert(orderFixture.outcome === "ok");
+    const srcFolder = createRepoPath("src");
+    assert(srcFolder.outcome === "ok");
+
+    const measurements: RunMeasurements = {
+      runs: [createEslintRun({ selected: [CAST], measured: [] })],
+      tracked: [],
+      nestedRepositories: [],
+      generated: [],
+      excluded: [srcFolder.value],
+      fixtures: ["fixtures"],
+    };
+
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
+      reached: { ...AT_FILE_A, file: orderFixture.value },
     });
 
     expect(measurement).toBe("excluded");
@@ -227,10 +279,11 @@ describe("mapPlaceToMeasurement", () => {
       nestedRepositories: [srcFolder.value],
       generated: [],
       excluded: [],
+      fixtures: [],
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
@@ -252,10 +305,11 @@ describe("mapPlaceToMeasurement", () => {
         nestedRepositories: [],
         generated: [{ files: ["src"], outsideParty: "openapi" }],
         excluded: [],
+        fixtures: [],
       };
 
       const measurement = mapPlaceToMeasurement({
-        measurements: createMeasurementIndex({ measurements }),
+        measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
         reached: { ...AT_FILE_A, file: fileA.value },
       });
 
@@ -279,7 +333,9 @@ describe("mapPlaceToMeasurement", () => {
           nestedRepositories: [],
           generated: [],
           excluded: [],
+          fixtures: [],
         },
+        engines: ENGINES,
       }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });

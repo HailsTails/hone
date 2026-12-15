@@ -8,7 +8,7 @@ import type { EntryDisposition } from "../../install-proof/install-proof-plan.ts
 import type { CopiedEntry, ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import { CHANGELOG_FILE } from "../../release/changelog.ts";
 import type { CatalogueClausesPort } from "../catalogue-pages/catalogue-clauses-port.ts";
-import { cataloguePagesOf } from "../catalogue-pages/catalogue-pages.ts";
+import { createCataloguePages } from "../catalogue-pages/catalogue-pages.ts";
 import { lockedDependenciesOf } from "../published-manifest/pnpm-lock.ts";
 import {
   type DependencyPins,
@@ -435,7 +435,7 @@ const contentFilesOf = (request: {
     return failedWith({ label: "resolve the package root", detail: sourceRoot.error.path });
   }
   const sources = request.context.createCatalogueSources({ root: sourceRoot.value });
-  const pages = cataloguePagesOf({
+  const pages = createCataloguePages({
     files: copied.value,
     engineBindings: sources.engineBindings,
     clauses: sources.clauses,

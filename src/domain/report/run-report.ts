@@ -1,5 +1,5 @@
 import type { AttributedCheckException, CheckFinding } from "../finding/governance.ts";
-import type { Check, Engine, Symptom } from "../language-layer/symptom-catalogue.ts";
+import type { CheckAddress, Engine, SymptomAddress } from "../language-layer/symptom-catalogue.ts";
 import type {
   AnsweredFinding,
   ForfeitureJudgement,
@@ -19,19 +19,20 @@ import type {
   RefusedRecord,
 } from "../records/hone-records/hone-record.ts";
 import type { RecordsUnmeasured } from "../records/measurement/records-unmeasured.ts";
+import type { FixtureFolder } from "../repository/fixture-files.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { BaseJudgement } from "../repository/touched-set.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
 import type {
   ChecksSliceProblem,
   MisnamedRuleId,
-  ProjectionInclusion,
+  EngineInstructions,
 } from "../runner/checks-run-report.ts";
 import type { ForfeitureAssessment, OverrideForfeiture } from "../settings/assessment.ts";
 import type { SettingsNote } from "../settings/settings-note.ts";
 
 export type CheckEdition = {
-  readonly check: Check;
+  readonly check: CheckAddress;
   readonly engine: Engine;
   readonly edition: Edition;
   readonly latest: Edition;
@@ -43,7 +44,7 @@ export type OverrideStanding =
   | { readonly standing: Exclude<BaseJudgement, "in-this-run"> };
 
 export type CheckForfeiture = {
-  readonly check: Check;
+  readonly check: CheckAddress;
   readonly forfeiture: OverrideForfeiture;
 } & OverrideStanding;
 
@@ -60,7 +61,7 @@ export type EngineNotRun =
       readonly projection: "not-included";
       readonly file: RepoPath;
       readonly nestedConfigurations: readonly RepoPath[];
-      readonly recovery: ProjectionInclusion;
+      readonly recovery: EngineInstructions;
     }
   | {
       readonly kind: "engine-not-run";
@@ -124,15 +125,16 @@ export type StaleEntry =
 
 export type RunReportSections = {
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly FixtureFolder[];
   readonly "nested-repositories": readonly RepoPath[];
-  readonly "not-adopted": readonly Check[];
-  readonly "not-run": readonly Check[];
+  readonly "not-adopted": readonly CheckAddress[];
+  readonly "not-run": readonly CheckAddress[];
   readonly editions: readonly CheckEdition[];
   readonly forfeitures: readonly CheckForfeiture[];
   readonly findings: readonly CheckFinding[];
   readonly answered: readonly AnsweredFinding[];
   readonly held: readonly HeldException[];
-  readonly available: readonly Check[];
+  readonly available: readonly CheckAddress[];
   readonly stale: readonly StaleEntry[];
   readonly unjudged: readonly UnjudgedRecord[];
   readonly forfeited: readonly PlacedRecord[];
@@ -146,7 +148,7 @@ export type RunReportSections = {
   readonly "settings-notes": readonly SettingsNote[];
   readonly "record-notes": readonly RecordNote[];
   readonly carried: readonly CarriedListing[];
-  readonly symptoms: readonly Symptom[];
+  readonly symptoms: readonly SymptomAddress[];
 };
 
 export type RunReport = RunReportSections &

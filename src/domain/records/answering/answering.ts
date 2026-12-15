@@ -4,7 +4,7 @@ import type {
   CheckFinding,
   NamedGovernedRun,
 } from "../../finding/governance.ts";
-import type { CheckEngines, HeldCheck } from "../../language-layer/rule-content.ts";
+import type { CheckEngines, HeldCheck, RuleContent } from "../../language-layer/rule-content.ts";
 import { SPECIFICS, type Specific } from "../../language-layer/specifics.ts";
 import type { Check, SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
@@ -56,7 +56,7 @@ import {
   mapSiteToLackingSpecifics,
   mapSiteToUnreportedSpecifics,
   type UnreportedSpecific,
-  placesReachedBy,
+  listReachedPlaces,
   type Site,
 } from "./record-reach.ts";
 import {
@@ -85,6 +85,7 @@ export type StaleReason =
   | "credited-nothing"
   | "file-gone"
   | "file-excluded"
+  | "file-fixture"
   | "file-generated"
   | "file-in-nested-repository";
 
@@ -106,7 +107,7 @@ export type UnjudgedRecord = { readonly placed: PlacedRecord; readonly cause: Un
 
 type Catalogued = {
   readonly catalogue: SymptomCatalogue;
-  readonly content: CheckEngines<HeldCheck<"recipes">>;
+  readonly content: CheckEngines<HeldCheck<"recipes">> & Pick<RuleContent, "symptom">;
 };
 
 export type AnsweringRequest = Catalogued & {
@@ -164,33 +165,29 @@ type Holders = {
 };
 
 const mapSitesToHolders = (
-  request: Pick<Catalogued, "catalogue"> & {
+  request: Catalogued & {
     readonly byPlace: RecordsByPlace;
     readonly sites: readonly Site<HeldCheck<"recipes">>[];
   },
 ): Holders => {
+  const { catalogue, content } = request;
   const sites = request.sites.map((site) => createResolvedSite({ site }));
   const reaching = recordsReachingSites({ byPlace: request.byPlace, sites });
   return {
     holders: reaching.filter((placed) =>
       sites.some(
-        (site) =>
-          holdsAt({ record: placed.record, site, catalogue: request.catalogue }) === "holds",
+        (site) => holdsAt({ catalogue, content, record: placed.record, site }) === "holds",
       ),
     ),
     lacking: reaching.flatMap((placed) => {
       const lacking = sites.flatMap((site) =>
-        mapSiteToLackingSpecifics({ record: placed.record, site, catalogue: request.catalogue }),
+        mapSiteToLackingSpecifics({ catalogue, content, record: placed.record, site }),
       );
       return lacking.length === 0 ? [] : [{ placed, lacking }];
     }),
     unreported: reaching.flatMap((placed) => {
       const unreported = sites.flatMap((site) =>
-        mapSiteToUnreportedSpecifics({
-          record: placed.record,
-          site,
-          catalogue: request.catalogue,
-        }),
+        mapSiteToUnreportedSpecifics({ catalogue, content, record: placed.record, site }),
       );
       return unreported.length === 0 ? [] : [{ placed, unreported }];
     }),
@@ -269,7 +266,6 @@ export const findingSitesOf = <Held extends Check>(request: {
     ? []
     : [
         {
-          symptom: resolved.value.symptom,
           check: resolved.value,
           file: finding.file,
           specifics: finding.specifics ?? {},
@@ -340,6 +336,7 @@ const nativeHoldings = (
         byPlace: request.byPlace,
         sites: nativeSitesOf({ exception, run, engines: request.content }),
         catalogue: request.catalogue,
+        content: request.content,
       }).holders,
     })),
   );
@@ -351,7 +348,7 @@ const createStaleJudgement = (request: {
   readonly checks: readonly HeldCheck<"recipes">[];
   readonly measurements: MeasurementIndex;
 }): StaleJudgement => {
-  const reached = placesReachedBy(request);
+  const reached = listReachedPlaces(request);
   const measurements = reached.map((place) =>
     mapPlaceToMeasurement({ measurements: request.measurements, reached: place }),
   );
@@ -360,6 +357,9 @@ const createStaleJudgement = (request: {
   }
   if (measurements.includes("excluded")) {
     return { judgement: "stale", reason: "file-excluded" };
+  }
+  if (measurements.includes("fixture")) {
+    return { judgement: "stale", reason: "file-fixture" };
   }
   if (measurements.includes("generated")) {
     return { judgement: "stale", reason: "file-generated" };
@@ -472,6 +472,7 @@ const findingHoldings = (
       byPlace: request.byPlace,
       sites: findingSitesOf({ finding, engines: request.content }),
       catalogue: request.catalogue,
+      content: request.content,
     }),
   }));
 
@@ -621,7 +622,10 @@ const createRecordStanding = (
   const { content, inForce } = request;
   const { credited } = request.credit;
   const paid = paidDebts({ ...request, holdings: request.credit.holdings, credited });
-  const measurements = createMeasurementIndex({ measurements: request.measurements });
+  const measurements = createMeasurementIndex({
+    measurements: request.measurements,
+    engines: content,
+  });
   const staleness = createStaleness({
     inForce,
     credited,

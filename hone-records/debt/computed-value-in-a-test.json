@@ -18,11 +18,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/check-rule-id.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-major-boundary.test.ts",
       "findings": 1
     },

@@ -78,8 +78,6 @@ const PACKAGE_IMPORTED_MECHANISMS: ReadonlySet<string> = new Set(["eslint", "oxl
 
 export const TEST_FOLDERS: ReadonlySet<string> = new Set([
   "tests",
-  "package-manifests",
-  "team-rule-set",
   "command-line-options",
   "fr3-anchors",
   "fragment-not-projection",

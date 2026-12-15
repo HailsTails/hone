@@ -538,6 +538,7 @@ const createStubStages = ({
       tree: { tracked, unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
   engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({ outcome: "ok", value: [RUN] }),
@@ -637,6 +638,7 @@ describe("runVersionTwo", () => {
           tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [nested.value],
           unmatchedExcludes: [],
+          fixtureFiles: [],
         },
       }),
     });
@@ -697,7 +699,7 @@ describe("runVersionTwo", () => {
         report: {
           excluded: ["dist"],
           findings: [{ ...hit, mechanism: ESLINT, ruleSet: TOOL_RULE_SET }],
-          symptoms: [CLAIMED_TYPE],
+          symptoms: [{ ruleSet: TOOL_RULE_SET, name: "claimed-type" }],
         },
       },
     });
@@ -962,6 +964,64 @@ describe("runVersionTwo", () => {
       outcome: "ok",
       value: {
         report: { stale: [{ kind: "record", record: { placed, reason: "file-generated" } }] },
+      },
+    });
+  });
+
+  it("lists the declared fixture folders the tree found files in, and debt on one stale as file-fixture", async () => {
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        "src/testdata/order.ts",
+        "src/testdata",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFixture, fixtureFolder, debtFile] = paths.value;
+    const debt = createClaimedTypeDebt({ debtFile, sourceFile: orderFixture });
+    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const reading: NamedSettingsReading = {
+      ...settings,
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
+    };
+    const stages = createStubStages({
+      clockSources,
+      testBodyLogic,
+      castExpressions,
+      edition: firstEdition.value,
+      baseCommit: baseCommit.value,
+      settings: () => ({ outcome: "ok", value: reading }),
+      records: () => ({ outcome: "ok", value: debt }),
+      tree: () => ({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [], unchecked: [orderFixture], declaredConfigRoots: [] },
+          nestedRepositories: [],
+          unmatchedExcludes: [],
+          fixtureFiles: [orderFixture],
+        },
+      }),
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    expect(run).toMatchObject({
+      outcome: "ok",
+      value: {
+        report: {
+          fixtures: [{ folder: fixtureFolder, files: 1 }],
+          stale: [{ kind: "record", record: { placed: debt.records[0], reason: "file-fixture" } }],
+        },
       },
     });
   });
@@ -1339,6 +1399,7 @@ describe("runVersionTwo", () => {
           tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
+          fixtureFiles: [],
         },
       }),
       engines: () => Promise.resolve({ outcome: "ok", value: [RUN] }),
@@ -1661,7 +1722,7 @@ describe("runVersionTwo", () => {
 });
 
 describe("measureEngines", () => {
-  it("hands back the engines' runs with everything it read to run them, and asks no touched set", async () => {
+  it("hands back the engines' runs with everything it read to run them", async () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1682,6 +1743,7 @@ describe("measureEngines", () => {
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
+    const noPaths = { unmatchedExcludes: [], nestedRepositories: [], fixtureFiles: [] };
 
     const measured = await measureEngines({ stages, inputs: inputs.value });
 
@@ -1695,14 +1757,14 @@ describe("measureEngines", () => {
         reads: BASE_READS,
         records: RECORDS,
         tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
-        unmatchedExcludes: [],
-        nestedRepositories: [],
+        ...noPaths,
         checks: STAGE_CHECKS,
         content: {
           symptom: expect.any(Function),
           check: expect.any(Function),
           recipe: expect.any(Function),
           case: expect.any(Function),
+          caseNamed: expect.any(Function),
           namedBan: expect.any(Function),
           pointsOfSymptom: expect.any(Function),
           checksOfSymptom: expect.any(Function),
@@ -1718,6 +1780,28 @@ describe("measureEngines", () => {
         runs: [RUN],
       },
     });
+  });
+
+  it("asks no touched set while it measures the engines", async () => {
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({
+      clockSources,
+      testBodyLogic,
+      castExpressions,
+      baseCommit: baseCommit.value,
+      edition: firstEdition.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    await measureEngines({ stages, inputs: inputs.value });
+
     expect(vi.mocked(stages.touched).mock.calls).toEqual([]);
   });
 

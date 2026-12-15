@@ -21,13 +21,14 @@ import type {
   QueryInstance,
 } from "../toolchain/eslint-instance.ts";
 import {
-  allOffIn,
   type CheckedFile,
   enabledEverywhere,
   enforcedIn,
   type Holding,
+  mapCheckedFileToSetting,
   type ProjectionEffect,
 } from "./checks-rule-effects.ts";
+import type { ProjectionMiss } from "./projection-miss.ts";
 
 type Outcome<Value> = Result<Value, RunnerFailure>;
 
@@ -270,58 +271,67 @@ type ProjectedRule = Pick<
   "ruleSet" | "address" | "symptom" | "ruleId" | "scope"
 >;
 
-type EffectRequest = {
+export type ProjectionRequest = {
   readonly selected: readonly ProjectedRule[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
   readonly testFiles: TestFiles;
 };
 
-const createAnsweredOffEffect = (request: EffectRequest): ProjectionEffect => {
-  return request.queried.checked.every(
-    (checked) =>
-      allOffIn({
-        checked,
-        ruleIds: mapFileToReachedChecks({
-          selected: request.selected,
-          file: checked.file,
-          testFiles: request.testFiles,
-        })
-          .filter(
-            (entry) =>
-              answeredHolds({
-                answeredByPlace: request.answeredByPlace,
-                entry,
-                file: checked.file,
-              }) === "holds",
-          )
-          .map((entry) => entry.ruleId),
-      }) === "in-effect",
-  )
-    ? "in-effect"
-    : "not-in-effect";
+const listUnconfiguredRules = (request: ProjectionRequest): readonly ProjectionMiss[] =>
+  request.selected
+    .filter(
+      (entry) =>
+        enabledEverywhere({
+          ruleIds: [entry.ruleId],
+          checked: request.queried.checked.filter(
+            ({ file }) =>
+              mapFileToCheckReach({ file, testFiles: request.testFiles, scope: entry.scope }) ===
+              "reached",
+          ),
+        }) === "not-in-effect",
+    )
+    .map(({ ruleId }): ProjectionMiss => ({ reason: "rule-unconfigured", ruleId }));
+
+const listUnappliedRecord = (request: {
+  readonly checked: CheckedFile;
+  readonly ruleId: string;
+}): readonly ProjectionMiss[] => {
+  const setting = mapCheckedFileToSetting(request);
+  return setting === "off"
+    ? []
+    : [{ reason: "record-unapplied", file: request.checked.file, ruleId: request.ruleId, setting }];
 };
 
-const createReachedEnabledEffect = (request: EffectRequest): ProjectionEffect =>
-  request.selected.every(
-    (entry) =>
-      enabledEverywhere({
-        ruleIds: [entry.ruleId],
-        checked: request.queried.checked.filter(
-          ({ file }) =>
-            mapFileToCheckReach({ file, testFiles: request.testFiles, scope: entry.scope }) ===
-            "reached",
-        ),
-      }) === "in-effect",
-  )
-    ? "in-effect"
-    : "not-in-effect";
+const listUnappliedRecords = (request: ProjectionRequest): readonly ProjectionMiss[] =>
+  request.queried.checked.flatMap((checked) =>
+    mapFileToReachedChecks({
+      selected: request.selected,
+      file: checked.file,
+      testFiles: request.testFiles,
+    })
+      .filter(
+        (entry) =>
+          answeredHolds({ answeredByPlace: request.answeredByPlace, entry, file: checked.file }) ===
+          "holds",
+      )
+      .flatMap(({ ruleId }) => listUnappliedRecord({ checked, ruleId })),
+  );
 
-export const createProjectionEffect = (request: EffectRequest): ProjectionEffect =>
-  createReachedEnabledEffect(request) === "in-effect" &&
-  createAnsweredOffEffect(request) === "in-effect"
-    ? "in-effect"
-    : "not-in-effect";
+export const listProjectionMisses = (request: ProjectionRequest): readonly ProjectionMiss[] => [
+  ...listUnconfiguredRules(request),
+  ...listUnappliedRecords(request),
+];
+
+export const mapProjectionToJudgedMiss = (
+  request: ProjectionRequest,
+): ProjectionMiss | undefined => {
+  const [judged] = listProjectionMisses(request);
+  return judged;
+};
+
+export const createProjectionEffect = (request: ProjectionRequest): ProjectionEffect =>
+  listProjectionMisses(request).length === 0 ? "in-effect" : "not-in-effect";
 
 export const createNamedQueryExceptions = (request: {
   readonly selected: readonly SelectedNamedCheck[];

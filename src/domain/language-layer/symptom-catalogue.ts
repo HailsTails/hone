@@ -64,6 +64,8 @@ export type Pointed =
   | { readonly kind: "rule"; readonly rule: Rule }
   | { readonly kind: "principle"; readonly principle: Principle };
 
+export type PointAddress = OwnedName & { readonly kind: Pointed["kind"] };
+
 export type Case = {
   readonly ruleSet: RuleSetIdentity;
   readonly name: string;
@@ -168,6 +170,21 @@ export type SymptomReading =
 export const mapPointToOwnedName = (request: { readonly point: Pointed }): OwnedName =>
   request.point.kind === "rule" ? request.point.rule : request.point.principle;
 
+export const mapPointToAddress = (request: { readonly point: Pointed }): PointAddress => {
+  const { ruleSet, name } = mapPointToOwnedName(request);
+  return { kind: request.point.kind, ruleSet, name };
+};
+
+export const mapOwesToPointAddress = (request: {
+  readonly points: readonly Pointed[];
+  readonly owes: string;
+}): PointAddress | undefined => {
+  const point = request.points.find(
+    (candidate) => mapPointToOwnedName({ point: candidate }).name === request.owes,
+  );
+  return point === undefined ? undefined : mapPointToAddress({ point });
+};
+
 export const mapPointToName = (request: { readonly point: Pointed }): string =>
   mapPointToOwnedName(request).name;
 
@@ -240,5 +257,5 @@ export const mapSymptomToAddress = (request: { readonly symptom: Symptom }): Sym
 
 export const mapCheckToAddress = (request: { readonly check: Check }): CheckAddress => ({
   name: request.check.name,
-  symptom: request.check.symptom,
+  symptom: { ruleSet: request.check.symptom.ruleSet, name: request.check.symptom.name },
 });

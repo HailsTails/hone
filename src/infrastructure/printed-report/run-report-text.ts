@@ -10,18 +10,19 @@ import {
 } from "../../domain/report/report-sections.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
+import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import { mapResolvedBaseToLines } from "./base-lines.ts";
 import {
   answeredLine,
-  checkLine,
+  mapCheckToLine,
   editionLine,
   mapForfeitureToLine,
   mapFindingToLine,
   heldLine,
   type NotedContent,
-  notRunLine,
+  mapCheckToNotRunLine,
   unrecordedLines,
 } from "./findings/finding-lines.ts";
 import { misnamedLine } from "./misnamed-lines.ts";
@@ -61,10 +62,15 @@ type SectionLines = (request: RunReportRequest) => readonly string[];
 
 const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   excluded: (request) => request.report.excluded,
+  fixtures: (request) =>
+    request.report.fixtures.map(
+      (fixtureFolder) => `${fixtureFolder.folder} ${fixtureFolder.files}`,
+    ),
   "nested-repositories": (request) =>
     request.report["nested-repositories"].map((folder) => mapNestedRepositoryToLine({ folder })),
-  "not-adopted": (request) => request.report["not-adopted"].map((check) => checkLine({ check })),
-  "not-run": (request) => request.report["not-run"].map((check) => notRunLine({ check })),
+  "not-adopted": (request) =>
+    request.report["not-adopted"].map((check) => mapCheckToLine({ check })),
+  "not-run": (request) => request.report["not-run"].map((check) => mapCheckToNotRunLine({ check })),
   editions: (request) => request.report.editions.map((reading) => editionLine({ reading })),
   forfeitures: (request) =>
     request.report.forfeitures.map((reading) => mapForfeitureToLine({ reading })),
@@ -86,7 +92,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     ),
   held: (request) =>
     request.report.held.map((held) => heldLine({ engines: request.content, held })),
-  available: (request) => request.report.available.map((check) => checkLine({ check })),
+  available: (request) => request.report.available.map((check) => mapCheckToLine({ check })),
   stale: (request) =>
     request.report.stale.map((stale) => {
       switch (stale.kind) {
@@ -142,26 +148,54 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     request.report["record-notes"].map((recordNote) => recordNoteLine({ recordNote })),
   carried: (request) => request.report.carried.map((listing) => carriedLine({ listing })),
   symptoms: (request) =>
-    request.report.symptoms.map((symptom) =>
-      mapSymptomToLine({ symptom, showPage: request.showPage }),
-    ),
+    request.report.symptoms.map((address) => {
+      const symptom = request.content.symptom(address);
+      return symptom.outcome === "ok"
+        ? mapSymptomToLine({ symptom: symptom.value, showPage: request.showPage })
+        : ownedNameText(address);
+    }),
 };
 
-type PrintedSection = { readonly name: RunSectionName; readonly lines: readonly string[] };
+type SectionCount = (request: { readonly report: RunReport }) => number;
 
-const headingOf = (request: { readonly section: PrintedSection }): string =>
-  `${request.section.name} (${request.section.lines.length})`;
+const SECTION_COUNTS: Partial<Readonly<Record<RunSectionName, SectionCount>>> = {
+  fixtures: (request) =>
+    request.report.fixtures.reduce((files, fixtureFolder) => files + fixtureFolder.files, 0),
+};
+
+type PrintedSection = {
+  readonly name: RunSectionName;
+  readonly lines: readonly string[];
+  readonly count: number;
+};
+
+const createPrintedSection = (request: {
+  readonly name: RunSectionName;
+  readonly run: RunReportRequest;
+}): PrintedSection => {
+  const lines = SECTION_LINES[request.name](request.run);
+  return {
+    name: request.name,
+    lines,
+    count: SECTION_COUNTS[request.name]?.({ report: request.run.report }) ?? lines.length,
+  };
+};
+
+const mapSectionToHeading = (request: { readonly section: PrintedSection }): string =>
+  `${request.section.name} (${request.section.count})`;
 
 const countLine = (request: { readonly section: PrintedSection }): string => {
   const role = runSectionRoleOf({ section: request.section.name });
-  return role === "failing" ? headingOf(request) : `${headingOf(request)} ${role}`;
+  return role === "failing"
+    ? mapSectionToHeading(request)
+    : `${mapSectionToHeading(request)} ${role}`;
 };
 
 const printedLines = (request: {
   readonly output: VersionTwoReportOutput;
   readonly section: PrintedSection;
 }): readonly string[] => {
-  const headed = [headingOf(request), ...request.section.lines];
+  const headed = [mapSectionToHeading(request), ...request.section.lines];
   switch (request.output) {
     case "full":
       return headed;
@@ -183,10 +217,7 @@ const verdictLine = (request: { readonly report: RunReport }): string =>
   `verdict: ${runVerdictOf(request)}${assessmentScopeOf(request)}`;
 
 export const renderRunSectionsText = (request: RunReportRequest): string =>
-  RUN_SECTION_NAMES.map((name) => ({
-    name,
-    lines: SECTION_LINES[name](request),
-  }))
+  RUN_SECTION_NAMES.map((name) => createPrintedSection({ name, run: request }))
     .filter((section) => section.lines.length > 0)
     .flatMap((section) => printedLines({ output: request.output, section }))
     .map((line) => `${line}\n`)
@@ -196,9 +227,9 @@ export const mapRunReportToFailingLines = (
   request: Omit<RunReportRequest, "output">,
 ): readonly string[] =>
   RUN_SECTION_NAMES.filter((name) => runSectionRoleOf({ section: name }) === "failing")
-    .map((name) => ({ name, lines: SECTION_LINES[name]({ ...request, output: "full" }) }))
+    .map((name) => createPrintedSection({ name, run: { ...request, output: "full" } }))
     .filter((section) => section.lines.length > 0)
-    .flatMap((section) => [headingOf({ section }), ...section.lines]);
+    .flatMap((section) => [mapSectionToHeading({ section }), ...section.lines]);
 
 const mapDebtIssueToLine = (
   request: PruneCommand & { readonly issue: DebtComparisonIssue },

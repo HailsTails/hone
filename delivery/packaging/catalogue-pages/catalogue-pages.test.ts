@@ -4,7 +4,7 @@ import type { EngineBindingsRepository } from "../../../src/application/ports/en
 import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
-import { cataloguePagesOf } from "./catalogue-pages.ts";
+import { createCataloguePages } from "./catalogue-pages.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install/rules" });
 
@@ -30,7 +30,8 @@ const OUTSIDE_RULES = { path: "docs/principles/elsewhere.md", text: "Not an item
 const NO_ENGINES: EngineBindingsRepository = { read: () => ({ outcome: "ok", value: new Map() }) };
 
 const NO_CLAUSES: CatalogueClausesPort = {
-  read: () => ({ outcome: "ok", value: { clauses: [], checkForms: new Map() } }),
+  read: () => ({ outcome: "ok", value: [] }),
+  readCheckForms: () => ({ outcome: "ok", value: [] }),
 };
 
 const CASE_PAGE = {
@@ -74,9 +75,9 @@ const ITEM_FILES = [
   CHECK_FACTS,
 ];
 
-describe("cataloguePagesOf", () => {
+describe("createCataloguePages", () => {
   it("renders the six pages from the item files under rules and the version 1 names", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
@@ -100,7 +101,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("lists on the checks page the engines the bindings give each check read from the items", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       clauses: NO_CLAUSES,
       engineBindings: {
@@ -129,7 +130,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails naming the piece when the engine bindings cannot be read", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       clauses: NO_CLAUSES,
       engineBindings: {
@@ -158,28 +159,28 @@ describe("cataloguePagesOf", () => {
     assert(testBody.outcome === "ok");
     const read = vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({
       outcome: "ok",
-      value: {
-        clauses: [
-          {
-            clause: testBody.value,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [{ form: "a-math-call", symptom: "ambient-randomness" }],
-            },
+      value: [
+        {
+          clause: testBody.value,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [{ form: "a-math-call", symptom: "ambient-randomness" }],
           },
-        ],
-        checkForms: new Map([["ambient-randomness#random-call", ["a-math-call"]]]),
-      },
+        },
+      ],
     });
+    const readCheckForms = vi
+      .fn<CatalogueClausesPort["readCheckForms"]>()
+      .mockReturnValue({ outcome: "ok", value: ["a-math-call"] });
     const names = {
       path: NAMES.path,
       text: '{ "version": 1, "clauses": [{ "clause": "CD-27#test-body-logic", "sight": "piece-forms", "checks": ["ambient-randomness#random-call"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
     };
 
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: { read },
+      clauses: { read, readCheckForms },
       files: [names, ...ITEM_FILES],
     });
 
@@ -222,10 +223,61 @@ describe("cataloguePagesOf", () => {
         formatsOfToday: {},
       },
     });
+    expect(readCheckForms).toHaveBeenCalledExactlyOnceWith({
+      symptom: "ambient-randomness",
+      check: "random-call",
+    });
+  });
+
+  it("lists on the checks page the forms a piece gives a check that no version 1 clause holds", () => {
+    const readCheckForms = vi
+      .fn<CatalogueClausesPort["readCheckForms"]>()
+      .mockReturnValue({ outcome: "ok", value: ["a-math-call"] });
+
+    const pages = createCataloguePages({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: { read: () => ({ outcome: "ok", value: [] }), readCheckForms },
+      files: [NAMES, ...ITEM_FILES],
+    });
+
+    expect(pages).toEqual({
+      outcome: "ok",
+      value: expect.arrayContaining([
+        {
+          path: "rules/typescript/checks.md",
+          text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Forms:** `a-math-call`\n",
+        },
+      ]),
+    });
+    expect(readCheckForms).toHaveBeenCalledExactlyOnceWith({
+      symptom: "ambient-randomness",
+      check: "random-call",
+    });
+  });
+
+  it("fails naming the piece when a check's forms cannot be read", () => {
+    const pages = createCataloguePages({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: {
+        read: () => ({ outcome: "ok", value: [] }),
+        readCheckForms: () => ({
+          outcome: "failed",
+          error: { kind: "file-malformed", path: "/package/piece.json", detail: "no anchor" },
+        }),
+      },
+      files: [NAMES, ...ITEM_FILES],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: "load failure: file-malformed /package/piece.json no anchor\n",
+    });
   });
 
   it("fails naming the piece when the clauses cannot be read", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: {
@@ -233,6 +285,7 @@ describe("cataloguePagesOf", () => {
           outcome: "failed",
           error: { kind: "file-malformed", path: "/package/piece.json", detail: "no anchor" },
         }),
+        readCheckForms: () => ({ outcome: "ok", value: [] }),
       },
       files: [NAMES, PRINCIPLE_PAGE, PRINCIPLE_FACTS],
     });
@@ -244,7 +297,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails when the version 1 names are not among the files", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
@@ -258,7 +311,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails naming the page when an item has no facts file beside it", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
@@ -278,7 +331,7 @@ describe("cataloguePagesOf", () => {
       text: "# One place decides\n\n```json\n{}\n```\n",
     };
 
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
@@ -293,7 +346,7 @@ describe("cataloguePagesOf", () => {
   });
 
   it("fails naming the facts file when it has no page beside it", () => {
-    const pages = cataloguePagesOf({
+    const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,

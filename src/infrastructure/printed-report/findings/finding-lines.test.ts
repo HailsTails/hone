@@ -38,12 +38,12 @@ import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   answeredLine,
-  checkLine,
+  mapCheckToLine,
   editionLine,
   mapForfeitureToLine,
   mapFindingToLine,
   heldLine,
-  notRunLine,
+  mapCheckToNotRunLine,
   unrecordedLines,
 } from "./finding-lines.ts";
 
@@ -1286,7 +1286,7 @@ describe("the lines that name a check", () => {
     assert(testBodyLogic.outcome === "ok");
     const testBodyCheck = createTestBodyCheck({ testBodyLogic: testBodyLogic.value });
 
-    const line = checkLine({ check: testBodyCheck });
+    const line = mapCheckToLine({ check: testBodyCheck });
 
     expect(line).toBe("branch-in-a-test#test-body");
   });
@@ -1296,7 +1296,7 @@ describe("the lines that name a check", () => {
     assert(testBodyLogic.outcome === "ok");
     const testBodyCheck = createTestBodyCheck({ testBodyLogic: testBodyLogic.value });
 
-    const line = notRunLine({ check: testBodyCheck });
+    const line = mapCheckToNotRunLine({ check: testBodyCheck });
 
     expect(line).toBe("branch-in-a-test#test-body adopted, engine not run: enforced by review");
   });

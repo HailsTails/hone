@@ -153,11 +153,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/check-rule-id.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/lint-findings/checks-comment-value.test.ts",
       "findings": 4
     },
@@ -205,11 +200,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/package-scripts/package-script-scanner.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/checks/checks-runner-module-schema.test.ts",
-      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",

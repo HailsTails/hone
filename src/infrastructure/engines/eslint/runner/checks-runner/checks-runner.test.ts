@@ -104,6 +104,7 @@ const REQUEST = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
   uncheckedPaths: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
@@ -271,6 +272,7 @@ const SELECTING_THE_CLASS_CHECK = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
   uncheckedPaths: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<NamedEslintRunRequest, "bindings" | "files" | "trackedPaths">;
@@ -515,7 +517,11 @@ describe("runNamedConfiguration, run against the projection at the configuration
     expect(measured.value.report).toEqual({
       ...NOTHING_FOUND,
       projection: "not-included",
-      recovery: { kind: "include-projection" },
+      recovery: {
+        kind: "engine-instructions",
+        detail:
+          "the eslint configuration leaves the projection out of effect: no file under check has cd14/no-class configured; spread the default export of disciplines.eslint.mjs, or of a package's own disciplines.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+      },
       projectionFile: "disciplines.eslint.mjs",
       slices: [],
     });
@@ -947,7 +953,11 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       outcome: "ok",
       value: {
         projection: "not-included",
-        recovery: { kind: "include-projection" },
+        recovery: {
+          kind: "engine-instructions",
+          detail:
+            "the eslint configuration leaves the projection out of effect: no file under check has hone/authored-class-or-this#class-keyword configured; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+        },
         projectionFile: "hone.eslint.mjs",
         nestedConfigurations: [paths.nestedFolder],
         unprojectedFolders: [{ folder: paths.nestedFolder, selectionFolder: paths.nestedFolder }],
@@ -985,7 +995,11 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
         value: {
           ...NOTHING_FOUND,
           projection: "not-included",
-          recovery: { kind: "include-projection" },
+          recovery: {
+            kind: "engine-instructions",
+            detail:
+              "the eslint configuration leaves the projection out of effect: no file under check has hone/authored-class-or-this#class-keyword configured; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+          },
           projectionFile: "hone.eslint.mjs",
           slices: [],
         },
@@ -1038,7 +1052,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     expect(outcome).toMatchObject({
       outcome: "ok",
       value: {
-        projection: "current",
+        projection: "not-included",
+        projectionFile: "hone.eslint.mjs",
+        recovery: { kind: "engine-instructions" },
         nestedConfigurations: [folder],
         unprojectedFolders: [{ folder, selectionFolder: folder }],
         nativeExceptions: [
@@ -1936,7 +1952,12 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
           {
             file: paths.packageSlice,
             state: "unconfigured",
-            recovery: { kind: "generate-configuration" },
+            recovery: {
+              kind: "engine-instructions",
+              detail:
+                "packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
+              afterwards: "check",
+            },
           },
         ],
       },
@@ -1955,15 +1976,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(isEveryValue(built, isRepoPath));
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const { kept, webFolder, packageSlice, packageDeclaration } = built;
-    const paths = {
-      checksProjection,
-      checksDeclaration,
-      kept,
-      packageSlice,
-      packageDeclaration,
-      webFolder,
-    };
+    const paths = { checksProjection, checksDeclaration, ...built };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const governance = lintingNothing();
@@ -1995,7 +2008,12 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
             {
               file: paths.packageSlice,
               state: "unconfigured",
-              recovery: { kind: "generate-configuration" },
+              recovery: {
+                kind: "engine-instructions",
+                detail:
+                  "packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
+                afterwards: "check",
+              },
             },
           ],
         },
@@ -2713,6 +2731,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      fixtures: [],
     });
 
     expect(projection).toEqual({
@@ -3717,7 +3736,11 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
           ...NOTHING_FOUND,
           projection: "not-included",
           projectionFile: "hone.eslint.mjs",
-          recovery: { kind: "include-projection" },
+          recovery: {
+            kind: "engine-instructions",
+            detail:
+              "the eslint configuration leaves the projection out of effect: no file under check has hone/authored-class-or-this#class-keyword configured; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+          },
           slices: [],
         },
       },

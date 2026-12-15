@@ -6,6 +6,7 @@ import type { ModuleLoaderPort } from "../application/ports/host/module-loader-p
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { ExceptionRecord } from "../domain/records/discipline-exceptions/exception-record.ts";
+import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
@@ -61,25 +62,29 @@ const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),
 );
 
-const PAIR_ROOT = path.join({
-  segments: [
-    import.meta.dirname,
-    "..",
-    "infrastructure",
-    "engines",
-    "eslint",
-    "runner",
-    "projection",
-    "projection-pair",
-  ],
-});
+const SELECTION_TEXT =
+  '{\n  "version": 1,\n  "ruleSets": {},\n  "clauses": {\n    "CD-2#non-null-assertions": "eslint",\n    "CD-6#naming-convention": "eslint",\n    "CD-14#class-syntax": "eslint",\n    "CD-14#static-only-class": "eslint",\n    "CD-27#focused-tests": "eslint",\n    "CD-27#skipped-tests": "eslint",\n    "CD-40#parameter-count": "eslint",\n    "CD-44#parameter-reassignment": "eslint"\n  }\n}';
 
-const BEFORE_ROOT = absolutePathSchema.parse(path.join({ segments: [PAIR_ROOT, "before"] }));
+const SETTINGS_TEXT =
+  '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {\n    "claimed-type#non-null-assertions": "eslint",\n    "name-off-its-casing#naming-convention": "eslint",\n    "authored-class-or-this#class-keyword": "eslint",\n    "authored-class-or-this#static-members-only": "eslint",\n    "test-switched-off#focused-tests": "eslint",\n    "test-switched-off#skipped-tests": "eslint",\n    "positional-parameters#parameter-count": "eslint",\n    "rebinding#parameter-reassignment": "eslint"\n  }\n}\n';
 
-const AFTER_ROOT = absolutePathSchema.parse(path.join({ segments: [PAIR_ROOT, "after"] }));
+const VERSION_ONE_SETTINGS = { name: "disciplines.json", text: SELECTION_TEXT } as const;
 
-const VERSION_TWO_LOCATIONS: VersionTwoLocations = {
-  repoRoot: AFTER_ROOT,
+const VERSION_TWO_SETTINGS = { name: "hone.config.json", text: SETTINGS_TEXT } as const;
+
+const writeScratch = (request: {
+  readonly scratch: AbsolutePath;
+  readonly settings: { readonly name: string; readonly text: string };
+}) => {
+  directoryTree.remove({ path: request.scratch });
+  directory.create({ path: request.scratch });
+  return fileText.write({
+    path: `${request.scratch}/${request.settings.name}`,
+    text: request.settings.text,
+  });
+};
+
+const VERSION_TWO_LOCATIONS: Omit<VersionTwoLocations, "repoRoot"> = {
   installRoot: INSTALL_ROOT,
   moduleExtension: ".ts",
 };
@@ -151,38 +156,39 @@ const VERSION_ONE_CLAUSES = [
   "CD-27#skipped-tests",
 ] as const;
 
-const createVersionOneRecords = (addresses: {
-  readonly nonNullAssertions: ClauseAddress;
-  readonly parameterReassignment: ClauseAddress;
-  readonly parameterCount: ClauseAddress;
-  readonly skippedTests: ClauseAddress;
-}): readonly ExceptionRecord[] => [
-  {
-    kind: "file-carve-out",
-    clause: addresses.nonNullAssertions,
-    mechanism: ESLINT,
-    file: LEGACY,
-  },
-  {
-    kind: "authorised-location",
-    clause: addresses.parameterReassignment,
-    mechanism: ESLINT,
-    file: LEGACY,
-    reason: "a reducer rebinds its accumulator",
-  },
-  {
-    kind: "file-carve-out",
-    clause: addresses.parameterCount,
-    mechanism: ESLINT,
-    file: WIDE,
-  },
-  {
-    kind: "file-carve-out",
-    clause: addresses.skippedTests,
-    mechanism: ESLINT,
-    file: SKIPPING,
-  },
-];
+const createVersionOneRecords = (request: {
+  readonly addresses: readonly ClauseAddress[];
+}): readonly ExceptionRecord[] => {
+  const [nonNullAssertions, parameterReassignment, parameterCount, skippedTests] =
+    request.addresses;
+  return [
+    {
+      kind: "file-carve-out",
+      clause: nonNullAssertions,
+      mechanism: ESLINT,
+      file: LEGACY,
+    },
+    {
+      kind: "authorised-location",
+      clause: parameterReassignment,
+      mechanism: ESLINT,
+      file: LEGACY,
+      reason: "a reducer rebinds its accumulator",
+    },
+    {
+      kind: "file-carve-out",
+      clause: parameterCount,
+      mechanism: ESLINT,
+      file: WIDE,
+    },
+    {
+      kind: "file-carve-out",
+      clause: skippedTests,
+      mechanism: ESLINT,
+      file: SKIPPING,
+    },
+  ];
+};
 
 const VERSION_TWO_ANSWERED: readonly AnsweredFile[] = [
   { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: LEGACY },
@@ -541,23 +547,14 @@ describe.each(ESLINT_LINES)(
       async (expected) => {
         const addresses = everyOk({ entries: VERSION_ONE_CLAUSES, resolve: createClauseAddress });
         assert(addresses.outcome === "ok");
-        const [nonNullAssertions, parameterReassignment, parameterCount, skippedTests] =
-          addresses.value;
-        const records = createVersionOneRecords({
-          nonNullAssertions,
-          parameterReassignment,
-          parameterCount,
-          skippedTests,
-        });
+        const records = createVersionOneRecords({ addresses: addresses.value });
         const scratch = absolutePathSchema.parse(`${versionOne}/${expected.scratch}`);
-        const madeFiles = [
-          directoryTree.remove({ path: scratch }),
-          directory.create({ path: scratch }),
-        ];
+        const written = writeScratch({ scratch, settings: VERSION_ONE_SETTINGS });
+        assert(written.outcome === "ok");
         const selectionFile = createRepoPath("disciplines.json");
         assert(selectionFile.outcome === "ok");
         const selection = createDiskSelectionRepository({
-          repoRoot: BEFORE_ROOT,
+          repoRoot: scratch,
           installRoot: INSTALL_ROOT,
           moduleExtension: ".ts",
           fileText,
@@ -591,7 +588,7 @@ describe.each(ESLINT_LINES)(
           await eslint.calculateConfigForFile(expected.file),
         );
         assert.isDefined(config);
-        expect([madeFiles, config.rules]).toEqual([[DONE, DONE], expected.versionOneRules]);
+        expect(config.rules).toEqual(expected.versionOneRules);
       },
     );
 
@@ -599,9 +596,11 @@ describe.each(ESLINT_LINES)(
       "version 2 enables the same rules and options on $file",
       async (expected) => {
         const scratch = absolutePathSchema.parse(`${versionTwo}/${expected.scratch}`);
+        const written = writeScratch({ scratch, settings: VERSION_TWO_SETTINGS });
+        assert(written.outcome === "ok");
         const stages = createVersionTwoStages({
           ports: VERSION_TWO_PORTS,
-          locations: VERSION_TWO_LOCATIONS,
+          locations: { ...VERSION_TWO_LOCATIONS, repoRoot: scratch },
         });
         const catalogue = stages.catalogue();
         assert(catalogue.outcome === "ok", "this repository's catalogue reads");
@@ -638,8 +637,6 @@ describe.each(ESLINT_LINES)(
           answered: VERSION_TWO_ANSWERED,
         });
         const made = [
-          directoryTree.remove({ path: scratch }),
-          directory.create({ path: scratch }),
           fileText.write({ path: `${scratch}/hone.eslint.checks.mjs`, text: checksText }),
           fileText.write({ path: `${scratch}/hone.eslint.mjs`, text }),
         ];
@@ -649,7 +646,7 @@ describe.each(ESLINT_LINES)(
           await eslint.calculateConfigForFile(expected.file),
         );
         assert.isDefined(config);
-        expect([made, config.rules]).toEqual([[DONE, DONE, DONE, DONE], expected.versionTwoRules]);
+        expect([made, config.rules]).toEqual([[DONE, DONE], expected.versionTwoRules]);
       },
     );
   },

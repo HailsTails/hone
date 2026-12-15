@@ -110,7 +110,7 @@ const recordsReadingFor = (request: {
     : read;
 };
 
-const treeOf = (
+const readPlannedTree = (
   request: Context & { readonly settings: NamedSettingsReading },
 ): Result<CheckedTree, ProjectionFailure> => {
   const { command, repoRoot, settings } = request;
@@ -120,6 +120,7 @@ const treeOf = (
     path: command.path,
     repoRoot,
     excluded: settings.selection.excluded,
+    fixtures: settings.conventions.fixtures,
     eslintConfigRoots: settings.selection.eslintConfigRoots,
   });
   return tree.outcome === "failed"
@@ -170,7 +171,7 @@ export const plannedProjectionOf =
     if (records.outcome === "failed") {
       return records;
     }
-    const tree = treeOf({ ...context, settings: planned.value });
+    const tree = readPlannedTree({ ...context, settings: planned.value });
     if (tree.outcome === "failed") {
       return tree;
     }

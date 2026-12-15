@@ -1,15 +1,14 @@
-import type typescript from "typescript";
-
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import {
-  type ConfigReference,
-  mapProjectReferencesToConfigReferences,
-} from "../../runner/pieces/config-references.ts";
-import {
-  mapWalkerDiskToTypeScriptHost,
-  type TypeScriptHost,
-} from "../../runner/pieces/walker-disk-typescript-host.ts";
-import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
+  createTsconfigReader,
+  type Tsconfig,
+  type TsconfigReader,
+} from "../../runner/toolchain/typescript-config.ts";
+import type {
+  CompilerOptions,
+  Diagnostic,
+  SyntaxApi,
+} from "../../runner/toolchain/typescript-parse.ts";
 import type {
   BaseConfig,
   CompilerOptionsResolutionOf,
@@ -28,29 +27,6 @@ type Paths = { readonly root: string };
 
 const WILDCARD = /[*?]/;
 
-type RecordingHost = {
-  readonly host: TypeScriptHost;
-  readonly includesListed: () => readonly string[];
-};
-
-const createRecordingHost = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly disk: WalkerDisk;
-}): RecordingHost => {
-  const listed: string[] = [];
-  return {
-    host: {
-      ...mapWalkerDiskToTypeScriptHost(request),
-      readDirectory: (...listing: Parameters<typescript.ParseConfigHost["readDirectory"]>) => {
-        const [, , , includes] = listing;
-        listed.push(...includes);
-        return [];
-      },
-    },
-    includesListed: () => listed,
-  };
-};
-
 const shownPath = (request: Paths & { readonly path: string }): string =>
   request.path.startsWith(`${request.root}/`)
     ? request.path.slice(request.root.length + 1)
@@ -58,9 +34,6 @@ const shownPath = (request: Paths & { readonly path: string }): string =>
 
 const shownText = (request: Paths & { readonly text: string }): string =>
   request.text.split(`${request.root}/`).join("");
-
-const folderOf = (request: { readonly path: string }): string =>
-  request.path.slice(0, request.path.lastIndexOf("/"));
 
 const stateOf = (request: { readonly turnedOn: unknown }): OptionState =>
   request.turnedOn === true ? "on" : "off";
@@ -111,7 +84,7 @@ const settingsOf = (request: { readonly config: unknown }): OptionSettings => {
 
 const strictFamilyStateOf = (request: {
   readonly syntaxApi: SyntaxApi;
-  readonly options: typescript.CompilerOptions;
+  readonly options: CompilerOptions;
   readonly option: StrictOption;
 }): OptionState => {
   const api: object = request.syntaxApi;
@@ -123,7 +96,7 @@ const strictFamilyStateOf = (request: {
 
 const effectiveValueOf = (request: {
   readonly syntaxApi: SyntaxApi;
-  readonly options: typescript.CompilerOptions;
+  readonly options: CompilerOptions;
   readonly option: StrictOption;
 }): OptionState =>
   STRICT_FAMILY.includes(request.option)
@@ -132,7 +105,7 @@ const effectiveValueOf = (request: {
 
 const effectiveOf = (request: {
   readonly syntaxApi: SyntaxApi;
-  readonly options: typescript.CompilerOptions;
+  readonly options: CompilerOptions;
 }): Readonly<Record<StrictOption, OptionState>> => ({
   strict: effectiveValueOf({ ...request, option: "strict" }),
   noUncheckedIndexedAccess: effectiveValueOf({ ...request, option: "noUncheckedIndexedAccess" }),
@@ -155,23 +128,17 @@ const effectiveOf = (request: {
   }),
 });
 
-const baseOf = (
-  request: Paths & {
-    readonly syntaxApi: SyntaxApi;
-    readonly host: typescript.ParseConfigHost;
-    readonly path: string;
-  },
+const createBaseConfig = (
+  request: Paths & { readonly reader: TsconfigReader; readonly path: string },
 ): BaseConfig => ({
   file: shownPath(request),
-  settings: settingsOf({
-    config: request.syntaxApi.readConfigFile(request.path, request.host.readFile).config,
-  }),
+  settings: settingsOf({ config: request.reader.readTsconfigJson({ path: request.path }) }),
 });
 
 const unresolvedDetail = (
   request: Paths & {
     readonly syntaxApi: SyntaxApi;
-    readonly diagnostics: readonly typescript.Diagnostic[];
+    readonly diagnostics: readonly Diagnostic[];
   },
 ): string =>
   request.diagnostics
@@ -181,79 +148,47 @@ const unresolvedDetail = (
     )
     .join("; ");
 
-const compiledFilesOf = (request: {
-  readonly parsed: typescript.ParsedCommandLine;
-  readonly includesListed: readonly string[];
-}): "some" | "none" => {
-  if (request.parsed.fileNames.length > 0) return "some";
-  if (Object.keys(request.parsed.wildcardDirectories ?? {}).length > 0) return "some";
-  return request.includesListed.some((include) => !WILDCARD.test(include)) ? "some" : "none";
+const mapTsconfigToCompiledFiles = (request: { readonly tsconfig: Tsconfig }): "some" | "none" => {
+  const { fileNames, wildcardFolders, listedIncludes } = request.tsconfig;
+  if (fileNames.length > 0) return "some";
+  if (wildcardFolders.length > 0) return "some";
+  return listedIncludes.some((include) => !WILDCARD.test(include)) ? "some" : "none";
 };
 
-const resolvedConfigOf = (
+const mapTsconfigToResolvedConfig = (
   request: Paths & {
     readonly syntaxApi: SyntaxApi;
-    readonly recording: RecordingHost;
-    readonly path: string;
+    readonly reader: TsconfigReader;
+    readonly file: RepoPath;
   },
 ): ResolvedConfig => {
-  const host = request.recording.host;
-  const source = request.syntaxApi.readJsonConfigFile(request.path, host.readFile);
-  const parsed = request.syntaxApi.parseJsonSourceFileConfigFileContent(
-    source,
-    host,
-    folderOf(request),
-    undefined,
-    request.path,
-  );
-  const diagnostics = parsed.errors.filter(
+  const tsconfig = request.reader.readTsconfig({ config: request.file, listing: "recorded" });
+  const diagnostics = tsconfig.errors.filter(
     (diagnostic) => !FILE_LIST_DIAGNOSTICS.includes(diagnostic.code),
   );
   if (diagnostics.length > 0)
     return { kind: "unresolved", detail: unresolvedDetail({ ...request, diagnostics }) };
-  if (compiledFilesOf({ parsed, includesListed: request.recording.includesListed() }) === "none")
-    return { kind: "compiles-nothing" };
+  if (mapTsconfigToCompiledFiles({ tsconfig }) === "none") return { kind: "compiles-nothing" };
   return {
     kind: "resolved",
-    effective: effectiveOf({ syntaxApi: request.syntaxApi, options: parsed.options }),
-    bases: (source.extendedSourceFiles ?? []).map((path) => baseOf({ ...request, host, path })),
+    effective: effectiveOf({ syntaxApi: request.syntaxApi, options: tsconfig.options }),
+    bases: tsconfig.bases.map((path) => createBaseConfig({ ...request, path })),
   };
 };
 
-const readConfigReferences = (
-  request: Paths & {
-    readonly syntaxApi: SyntaxApi;
-    readonly disk: WalkerDisk;
-    readonly recording: RecordingHost;
-    readonly path: string;
-  },
-): readonly ConfigReference[] => {
-  const host = request.recording.host;
-  const source = request.syntaxApi.readJsonConfigFile(request.path, host.readFile);
-  const parsed = request.syntaxApi.parseJsonSourceFileConfigFileContent(
-    source,
-    host,
-    folderOf(request),
-    undefined,
-    request.path,
-  );
-  return mapProjectReferencesToConfigReferences({
-    syntaxApi: request.syntaxApi,
-    disk: request.disk,
-    references: parsed.projectReferences ?? [],
-  });
-};
-
-export const typeScriptCompilerOptionsOf: CompilerOptionsResolutionOf = ({ syntaxApi, disk }) => {
+export const createTypeScriptCompilerOptionsResolution: CompilerOptionsResolutionOf = ({
+  syntaxApi,
+  disk,
+}) => {
   const root = disk.root;
   return {
     resolve: ({ file }) => {
-      const recording = createRecordingHost({ syntaxApi, disk });
-      return resolvedConfigOf({ syntaxApi, recording, root, path: `${root}/${file}` });
+      const reader = createTsconfigReader({ syntaxApi, disk });
+      return mapTsconfigToResolvedConfig({ syntaxApi, reader, root, file });
     },
     readReferences: ({ file }) => {
-      const recording = createRecordingHost({ syntaxApi, disk });
-      return readConfigReferences({ syntaxApi, disk, recording, root, path: `${root}/${file}` });
+      const reader = createTsconfigReader({ syntaxApi, disk });
+      return reader.readTsconfig({ config: file, listing: "recorded" }).references;
     },
   };
 };

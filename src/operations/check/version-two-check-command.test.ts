@@ -23,6 +23,7 @@ const EMPTY_TREE: CheckedTreeReading = {
   tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
   nestedRepositories: [],
   unmatchedExcludes: [],
+  fixtureFiles: [],
 };
 
 const SETTINGS_ABSENT: RunLoadFailure = {
@@ -212,7 +213,7 @@ it.each<{
 
     expect(run).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      error: { context: "settings", failure: { kind: "landing-revision-required" } },
     });
     expect(touched).not.toHaveBeenCalled();
   },
@@ -400,7 +401,16 @@ it.each<{
   const castExpressions = createClauseAddress("CD-2#cast-expressions");
   assert(castExpressions.outcome === "ok");
   const check: Check = { ...CAST_CHECK, clause: castExpressions.value };
-  const forfeitures: readonly CheckForfeiture[] = [{ check, forfeiture: "this-run", ...standing }];
+  const forfeitures: readonly CheckForfeiture[] = [
+    {
+      check: {
+        name: "cast-expressions",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      },
+      forfeiture: "this-run",
+      ...standing,
+    },
+  ];
   const touched = vi
     .fn<VersionTwoStages["touched"]>()
     .mockReturnValue({ measured: "yes", paths: new Set() });

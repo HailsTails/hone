@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -27,6 +28,7 @@ const SETTINGS: VersionTwoSettingsFile = {
       generated: [],
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
     },
     declared: [],
   },
@@ -77,6 +79,18 @@ const EMPTY_REPOSITORY_COMMAND: VersionOneCommandRequest = {
 };
 
 const UNUSED_SETTINGS_FORMAT = { fileOf: vi.fn(), documentOf: vi.fn(), textOf: vi.fn() };
+
+const NOTHING_CATALOGUED: SymptomCatalogue = {
+  principles: [],
+  rules: [],
+  cases: [],
+  recipes: [],
+  recordKinds: [],
+  symptoms: [],
+  clauses: [],
+  checks: [],
+  namedBans: [],
+};
 
 const NO_CATALOGUE: BoundCatalogueOf = () => ({ outcome: "ok", value: { held: "none" } });
 
@@ -160,13 +174,7 @@ describe("plannedProjectionOf", () => {
         value: {
           held: "catalogue",
           catalogue: {
-            principles: [],
-            rules: [],
-            cases: [],
-            recipes: [],
-            recordKinds: [],
-            symptoms: [],
-            clauses: [],
+            ...NOTHING_CATALOGUED,
             checks: [
               {
                 name: "loops",
@@ -177,7 +185,6 @@ describe("plannedProjectionOf", () => {
                 findingSpecifics: [],
               },
             ],
-            namedBans: [],
           },
         },
       }),
@@ -204,5 +211,72 @@ describe("plannedProjectionOf", () => {
       },
     });
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it("sets a file in a declared fixture folder aside, so a config root holding only fixture files holds no checked file", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const paths = everyOk({
+      entries: ["src/testdata", "src/testdata/order.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [testdataFolder, orderFixture] = paths.value;
+    const settings: VersionTwoSettingsFile = {
+      ...SETTINGS,
+      eslintConfigRoots: [testdataFolder],
+      conventions: {
+        conventions: { ...SETTINGS.conventions.conventions, fixtures: ["testdata"] },
+        declared: ["fixtures"],
+      },
+    };
+    const plan = plannedProjectionOf({
+      command: {
+        ...EMPTY_REPOSITORY_COMMAND,
+        fileText: { ...EMPTY_REPOSITORY_COMMAND.fileText, exists: () => "present" },
+        git: {
+          ...EMPTY_REPOSITORY_COMMAND.git,
+          trackedPaths: () => ({ outcome: "ok", value: [orderFixture] }),
+        },
+      },
+      repoRoot,
+      installRoot,
+      directory: { list: vi.fn(), create: vi.fn() },
+      recordsReader: {
+        recordsReadingOf: () => ({
+          outcome: "ok",
+          value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
+        }),
+      },
+      boundCatalogueOf: () => ({
+        outcome: "ok",
+        value: {
+          held: "catalogue",
+          catalogue: NOTHING_CATALOGUED,
+        },
+      }),
+      settingsFormat: UNUSED_SETTINGS_FORMAT,
+      settingsSourcesOf: vi.fn().mockReturnValue({
+        settingsFile: vi.fn(),
+        ruleSetRoot: vi.fn(),
+        catalogue: vi.fn(),
+      }),
+      checkPieceSourceOf: vi.fn(),
+      namedEngine: { load: vi.fn() },
+    });
+
+    const projected = await plan({ settings, documents: [] });
+
+    expect(projected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "projection-failed",
+        failure: {
+          context: "shared",
+          failure: { kind: "config-root-untracked", root: testdataFolder },
+        },
+      },
+    });
   });
 });

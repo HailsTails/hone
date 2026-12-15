@@ -39,19 +39,23 @@ export type ChecksProjectionProblem =
   | ChecksSliceProblem
   | { readonly state: "left-over"; readonly file: RepoPath };
 
-type EngineInstructions = { readonly kind: "engine-instructions"; readonly detail: string };
+export type EngineInstructions = { readonly kind: "engine-instructions"; readonly detail: string };
 
-export type ProjectionInclusion = { readonly kind: "include-projection" } | EngineInstructions;
+export type ConfigurationInstructions = {
+  readonly kind: "engine-instructions";
+  readonly detail: string;
+  readonly afterwards: "project" | "check";
+};
 
 export type ChecksSliceProblem =
   | { readonly file: RepoPath; readonly state: "missing" | "out-of-date" }
   | {
       readonly file: RepoPath;
       readonly state: "not-included";
-      readonly recovery: ProjectionInclusion;
+      readonly recovery: EngineInstructions;
     }
   | {
       readonly file: RepoPath;
       readonly state: "unconfigured";
-      readonly recovery: { readonly kind: "generate-configuration" } | EngineInstructions;
+      readonly recovery: ConfigurationInstructions;
     };

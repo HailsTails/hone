@@ -242,8 +242,8 @@ const AUTHORISED_LOCATION_PLACED = {
     held: "stated",
     owing: {
       matches: "the-catalogue",
-      case: GIVES_A_VALUE_ITS_TYPE,
-      owes: OWED_DECLARED_NOT_ASSERTED,
+      case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+      owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
     },
     whyChain: CAUSAL_WHY_CHAIN,
   },

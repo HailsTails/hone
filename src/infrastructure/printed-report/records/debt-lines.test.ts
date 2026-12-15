@@ -270,6 +270,10 @@ describe("mapStaleToLine", () => {
       line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is excluded by the settings, so nothing there was checked: run ${PRUNE_COMMAND} to remove it`,
     },
     {
+      reason: "file-fixture",
+      line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is in a fixture folder, which holds test data no check judges: run ${PRUNE_COMMAND} to remove it`,
+    },
+    {
       reason: "file-generated",
       line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is declared generated, so the checks it reaches leave it to its outside party: run ${PRUNE_COMMAND} to remove it`,
     },

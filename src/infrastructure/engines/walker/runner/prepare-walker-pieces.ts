@@ -41,6 +41,7 @@ export type PieceConventions = {
   readonly layers?: readonly Layer[];
   readonly uncheckedFiles?: readonly RepoPath[];
   readonly generated?: readonly GeneratedFiles[];
+  readonly fixtures?: readonly string[];
 };
 
 export type MapBindingsToConventions = (request: {
@@ -109,6 +110,7 @@ export const createConventionsByReaders =
     readonly layers: readonly Layer[];
     readonly uncheckedFiles: readonly RepoPath[];
     readonly generated: readonly GeneratedFiles[];
+    readonly fixtures: readonly string[];
   }): MapBindingsToConventions =>
   ({ bindings }) => {
     const read = new Set(bindings.flatMap((binding) => binding.conventions ?? []));
@@ -117,6 +119,9 @@ export const createConventionsByReaders =
         ? { layers: options.layers, uncheckedFiles: options.uncheckedFiles }
         : {}),
       ...(read.has("generated") ? { generated: options.generated } : {}),
+      ...(read.has("fixtures")
+        ? { fixtures: options.fixtures, uncheckedFiles: options.uncheckedFiles }
+        : {}),
     };
   };
 
