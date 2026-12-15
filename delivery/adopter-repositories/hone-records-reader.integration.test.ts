@@ -4,7 +4,7 @@ import {
   readHoneRecords,
   readRecordsAtBase,
 } from "../../src/application/records/read-hone-records.ts";
-import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { readBoundCatalogue } from "../../src/infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import {
@@ -34,9 +34,7 @@ const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),
 );
 
-const AUTHORISED_IMPORTS = repoPathOf(
-  "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-);
+const AUTHORISED_IMPORTS = "hone-records/authorised-locations/outside-import-past-a-boundary.json";
 
 const GIT_INIT = ["init", "-q"];
 
@@ -169,6 +167,8 @@ afterAll(() => {
 describe("Hone's records over a real hone-records folder with a real git base", () => {
   it("holds the carried record the base revision holds and refuses the one reworded since", () => {
     const repo = BASE_JUDGED;
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
     const recordsFile = `${repo}/${AUTHORISED_IMPORTS}`;
     const madeFiles = [
       scratch.removeTree({ path: repo }),
@@ -192,19 +192,18 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     });
     assert(holding.outcome === "ok", "the shipped symptom catalogue reads");
     assert(holding.value.held === "catalogue", "the shipped symptom catalogue is present");
-    const recordsFolder = repoPathOf("hone-records");
     const source = createRecordsFolder({
       fileText,
       directory,
       git: createDefaultGitPort(),
       gitTree: createDefaultGitTreePort(),
       repoRoot: repo,
-      recordsFolder,
+      recordsFolder: recordsFolder.value,
     });
     const head = createDefaultGitCommitPort().readCommit({ repoRoot: repo, revision: "HEAD" });
     assert(head.outcome === "ok", "git reads HEAD as a commit");
     const records = readHoneRecords({
-      recordsReader: createRecordsReader({ recordsFolder }),
+      recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
       catalogue: holding.value.catalogue,

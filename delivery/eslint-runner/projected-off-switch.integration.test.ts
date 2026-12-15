@@ -1,13 +1,14 @@
 import { assert, afterAll, describe, expect, it } from "vitest";
 
 import type { ExceptionRecord } from "../../src/domain/records/discipline-exceptions/exception-record.ts";
-import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { RunnerClause } from "../../src/domain/runner/runner-module-types.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import {
   createEslintRunner,
@@ -168,13 +169,16 @@ const KEPT_CLASS_HITS = [
   },
 ];
 
+const ROUTE_PATHS = ["route/[id].ts", "route/i.ts"] as const;
+
 const createRouteLocation = (request: {
   readonly classSyntax: ClauseAddress;
+  readonly file: RepoPath;
 }): ExceptionRecord => ({
   kind: "authorised-location",
   clause: request.classSyntax,
   mechanism: "eslint",
-  file: repoPathOf("route/[id].ts"),
+  file: request.file,
   reason: "wrapping factory for a library construction",
 });
 
@@ -186,6 +190,9 @@ describe.each(LINES)(
       assert(firstEdition.outcome === "ok");
       const classSyntax = createClauseAddress("CD-14#class-syntax");
       assert(classSyntax.outcome === "ok");
+      const paths = everyOk({ entries: ROUTE_PATHS, resolve: createRepoPath });
+      assert(paths.outcome === "ok");
+      const [routeFile] = paths.value;
       const eslintClause: RunnerClause = {
         ...ESLINT_CLAUSE,
         address: classSyntax.value,
@@ -212,10 +219,10 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
-        trackedPaths: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
+        files: paths.value,
+        trackedPaths: paths.value,
         clauses: [eslintClause],
-        records: [createRouteLocation({ classSyntax: classSyntax.value })],
+        records: [createRouteLocation({ classSyntax: classSyntax.value, file: routeFile })],
       });
 
       expect([madeFiles, run]).toEqual([
@@ -242,6 +249,8 @@ describe.each(LINES)(
       assert(firstEdition.outcome === "ok");
       const classSyntax = createClauseAddress("CD-14#class-syntax");
       assert(classSyntax.outcome === "ok");
+      const paths = everyOk({ entries: ROUTE_PATHS, resolve: createRepoPath });
+      assert(paths.outcome === "ok");
       const eslintClause: RunnerClause = {
         ...ESLINT_CLAUSE,
         address: classSyntax.value,
@@ -268,8 +277,8 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
-        trackedPaths: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
+        files: paths.value,
+        trackedPaths: paths.value,
         clauses: [eslintClause],
         records: [],
       });

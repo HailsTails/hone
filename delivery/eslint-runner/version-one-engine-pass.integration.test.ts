@@ -10,7 +10,6 @@ import { runnerEnginesOver } from "../../src/composition/runner-engines.ts";
 import { createDiskSelectionRepository } from "../../src/composition/selection-repository.ts";
 import type { Finding } from "../../src/domain/finding/governance.ts";
 import type { Check, Symptom } from "../../src/domain/language-layer/symptom-catalogue.ts";
-import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
@@ -140,9 +139,22 @@ const PROJECTED = {
   value: [{ effect: "written", path: "disciplines.eslint.mjs" }],
 };
 
-const KEPT = repoPathOf("src/kept.ts");
-
 const CLASS_ADDRESSES = ["CD-14#class-syntax", "CD-14#static-only-class"] as const;
+
+const CARVED_TRACKED_TEXT = [
+  "disciplines.json",
+  "disciplines.eslint.mjs",
+  "src/kept.ts",
+  "eslint.config.mjs",
+  "discipline-exceptions.json",
+] as const;
+
+const UNPROJECTED_TRACKED_TEXT = [
+  "disciplines.json",
+  "src/kept.ts",
+  "eslint.config.mjs",
+  "discipline-exceptions.json",
+] as const;
 
 const createCatalogueFixtures = (request: {
   readonly classSyntax: ClauseAddress;
@@ -196,6 +208,7 @@ const createCatalogueFixtures = (request: {
 const createPassFixtures = (request: {
   readonly classSyntax: ClauseAddress;
   readonly staticOnlyClass: ClauseAddress;
+  readonly file: RepoPath;
 }) => {
   const catalogueFixtures = createCatalogueFixtures(request);
 
@@ -222,13 +235,13 @@ const createPassFixtures = (request: {
     kind: "file-carve-out",
     clause: request.classSyntax,
     mechanism: "eslint",
-    file: KEPT,
+    file: request.file,
     reason: "legacy class",
   };
 
   const classFinding: Finding = {
     clause: request.classSyntax,
-    file: KEPT,
+    file: request.file,
     anchor: { line: 1, column: 7 },
     snippet: "export class Kept {}",
     mechanism: "eslint",
@@ -236,21 +249,6 @@ const createPassFixtures = (request: {
 
   return { ...catalogueFixtures, upgradeInput, carveOut, classFinding };
 };
-
-const CARVED_TRACKED: readonly RepoPath[] = [
-  repoPathOf("disciplines.json"),
-  repoPathOf("disciplines.eslint.mjs"),
-  repoPathOf("eslint.config.mjs"),
-  repoPathOf("discipline-exceptions.json"),
-  repoPathOf("src/kept.ts"),
-];
-
-const UNPROJECTED_TRACKED: readonly RepoPath[] = [
-  repoPathOf("disciplines.json"),
-  repoPathOf("eslint.config.mjs"),
-  repoPathOf("discipline-exceptions.json"),
-  repoPathOf("src/kept.ts"),
-];
 
 afterAll(() => {
   scratch.removeTree({ path: RAW_FINDING_REPO });
@@ -273,13 +271,14 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
     const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [classSyntax, staticOnlyClass] = addresses.value;
-    const fixtures = createPassFixtures({ classSyntax, staticOnlyClass });
+    const paths = everyOk({ entries: CARVED_TRACKED_TEXT, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [selectionFile, projectionFile, file] = paths.value;
+    const fixtures = createPassFixtures({ classSyntax, staticOnlyClass, file });
     const repoRoot = RAW_FINDING_REPO;
-    const projectionFile = createRepoPath("disciplines.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
     const before = createUpgradeBefore({
       ...fixtures.upgradeInput,
-      projectionFile: projectionFile.value,
+      projectionFile,
       sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
       check: {
         ...CHECK_PLATFORM,
@@ -287,15 +286,13 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
         selectionRepository: createDiskSelectionRepository({
           ...REPO_PLATFORM,
           repoRoot,
-          selectionFile: repoPathOf("disciplines.json"),
+          selectionFile,
         }),
-        exceptionRepository: {
-          read: vi.fn<ExceptionRepository["read"]>(),
-        },
+        exceptionRepository: { read: vi.fn<ExceptionRepository["read"]>() },
         git: {
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
-            .mockReturnValue({ outcome: "ok", value: CARVED_TRACKED }),
+            .mockReturnValue({ outcome: "ok", value: paths.value }),
           changedSince: vi.fn<GitPort["changedSince"]>(),
           textInBase: vi.fn<GitPort["textInBase"]>(),
           renamedSince: vi.fn<GitPort["renamedSince"]>(),
@@ -335,13 +332,14 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
     const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [classSyntax, staticOnlyClass] = addresses.value;
-    const fixtures = createPassFixtures({ classSyntax, staticOnlyClass });
+    const paths = everyOk({ entries: CARVED_TRACKED_TEXT, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [selectionFile, projectionFile, file] = paths.value;
+    const fixtures = createPassFixtures({ classSyntax, staticOnlyClass, file });
     const repoRoot = ORACLE_REPO;
-    const projectionFile = createRepoPath("disciplines.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
     const before = createUpgradeBefore({
       ...fixtures.upgradeInput,
-      projectionFile: projectionFile.value,
+      projectionFile,
       sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
       check: {
         ...CHECK_PLATFORM,
@@ -349,15 +347,13 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
         selectionRepository: createDiskSelectionRepository({
           ...REPO_PLATFORM,
           repoRoot,
-          selectionFile: repoPathOf("disciplines.json"),
+          selectionFile,
         }),
-        exceptionRepository: {
-          read: vi.fn<ExceptionRepository["read"]>(),
-        },
+        exceptionRepository: { read: vi.fn<ExceptionRepository["read"]>() },
         git: {
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
-            .mockReturnValue({ outcome: "ok", value: CARVED_TRACKED }),
+            .mockReturnValue({ outcome: "ok", value: paths.value }),
           changedSince: vi.fn<GitPort["changedSince"]>(),
           textInBase: vi.fn<GitPort["textInBase"]>(),
           renamedSince: vi.fn<GitPort["renamedSince"]>(),
@@ -400,10 +396,13 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
     const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [classSyntax, staticOnlyClass] = addresses.value;
-    const { upgradeInput, carveOut } = createPassFixtures({ classSyntax, staticOnlyClass });
-    const repoRoot = UNPROJECTED_REPO;
+    const paths = everyOk({ entries: UNPROJECTED_TRACKED_TEXT, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [selectionFile, file] = paths.value;
     const projectionFile = createRepoPath("disciplines.eslint.mjs");
     assert(projectionFile.outcome === "ok");
+    const { upgradeInput, carveOut } = createPassFixtures({ classSyntax, staticOnlyClass, file });
+    const repoRoot = UNPROJECTED_REPO;
     const before = createUpgradeBefore({
       ...upgradeInput,
       projectionFile: projectionFile.value,
@@ -414,15 +413,13 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
         selectionRepository: createDiskSelectionRepository({
           ...REPO_PLATFORM,
           repoRoot,
-          selectionFile: repoPathOf("disciplines.json"),
+          selectionFile,
         }),
-        exceptionRepository: {
-          read: vi.fn<ExceptionRepository["read"]>(),
-        },
+        exceptionRepository: { read: vi.fn<ExceptionRepository["read"]>() },
         git: {
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
-            .mockReturnValue({ outcome: "ok", value: UNPROJECTED_TRACKED }),
+            .mockReturnValue({ outcome: "ok", value: paths.value }),
           changedSince: vi.fn<GitPort["changedSince"]>(),
           textInBase: vi.fn<GitPort["textInBase"]>(),
           renamedSince: vi.fn<GitPort["renamedSince"]>(),
