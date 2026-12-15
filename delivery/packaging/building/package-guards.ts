@@ -11,9 +11,10 @@ const PAGE_SUFFIX = ".md";
 
 const RELATIVE_LINK = /\]\(([^)\s]+)\)/g;
 
-const CODE_BLOCK = /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$/gm;
+const CODE_BLOCK =
+  /^ {0,3}(?<fence>(?<mark>[`~])\k<mark>{2,})(?:(?<=`)[^`\n]*|(?<=~)[^\n]*)$(?:\n[\s\S]*?^ {0,3}\k<fence>\k<mark>*[ \t]*$|[\s\S]*(?![\s\S]))/gm;
 
-const CODE_SPAN = /(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
+const CODE_SPAN = /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)/g;
 
 const PACKAGE_PATH = "/package/";
 

@@ -14,7 +14,7 @@ import type {
 } from "../../settings/selection/selection-file.ts";
 import {
   type CheckState,
-  eslintConfigLookupOf,
+  createEslintConfigLookupChoice,
   type GivenCheckSettings,
   type ListedCheck,
   RENAMED_SETTINGS,
@@ -166,7 +166,9 @@ export const mappedSettings = (
         forfeitureOverrides: [],
         reportOutput: reportOutputOfVersionOne({ output: selection.reportOutput }),
         checkEditions: selection.checkEditions,
-        eslintConfigLookup: eslintConfigLookupOf({ declared: selection.eslintConfigLookup }),
+        eslintConfigLookup: createEslintConfigLookupChoice({
+          declared: selection.eslintConfigLookup,
+        }),
         eslintConfigRoots: selection.eslintConfigRoots,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },

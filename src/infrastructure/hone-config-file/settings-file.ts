@@ -23,7 +23,7 @@ import type { VersionTwoReportOutput } from "../../domain/settings/report-output
 import {
   type CheckState,
   type DeclaredRuleSet,
-  eslintConfigLookupOf,
+  createEslintConfigLookupChoice,
   RENAMED_SETTINGS,
   type RuleSetLocation,
   type SettingsFileFault,
@@ -36,7 +36,11 @@ import {
 } from "../hone-records-folder/repo-path.ts";
 import { forfeitureAssessmentSchema } from "./assessment.ts";
 import { checkEditionsSchema } from "./check-editions.ts";
-import { type ConventionsWire, conventionsOf, conventionsWireOf } from "./conventions.ts";
+import {
+  type ConventionsWire,
+  mapDocumentToConventions,
+  conventionsWireOf,
+} from "./conventions.ts";
 import { ruleSetNameSchema } from "./identifiers.ts";
 import { listedAddressSchema } from "./listed-address.ts";
 import { versionTwoReportOutputSchema } from "./report-output.ts";
@@ -203,7 +207,7 @@ const mapWireToSettingsFile = (request: {
   ),
   reportOutput: request.wire.reportOutput,
   checkEditions: request.wire.checkEditions,
-  eslintConfigLookup: eslintConfigLookupOf({ declared: request.wire.eslintConfigLookup }),
+  eslintConfigLookup: createEslintConfigLookupChoice({ declared: request.wire.eslintConfigLookup }),
   eslintConfigRoots: request.wire.eslintConfigRoots,
   eslintProjectionKind: request.wire.eslintProjectionKind,
   target: request.wire.target,
@@ -354,7 +358,7 @@ export const settingsFileOf = (request: {
       error: { kind: "malformed", detail: z.prettifyError(parsed.error) },
     };
   }
-  const conventions = conventionsOf({
+  const conventions = mapDocumentToConventions({
     document: {
       generated: parsed.data.generated,
       layers: parsed.data.layers,

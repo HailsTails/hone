@@ -10,7 +10,7 @@ import {
   type GeneratedFiles,
 } from "../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../domain/settings/test-files.ts";
-import { objectFormLayersSchema } from "./layers-object-form.ts";
+import { LAYERS_OBJECT_FORM } from "./layers-object-form.ts";
 import { layersWireSchema, mapLayersToWire } from "./layers.ts";
 
 const UNDER_A_NAMED_FOLDER = /^(?!\.\.?\/)[^*?[\]{}!/]+\//;
@@ -132,19 +132,10 @@ export type ConventionsRefusal =
   | { readonly kind: "malformed"; readonly detail: string }
   | { readonly kind: "layers-object-form" };
 
-const conventionsDocumentEntriesSchema = z.object({ layers: z.unknown() });
-
-const mapDocumentToLayersForm = (document: unknown): "object-form" | "list-form" => {
-  const entries = conventionsDocumentEntriesSchema.safeParse(document);
-  return entries.success && objectFormLayersSchema.safeParse(entries.data.layers).success
-    ? "object-form"
-    : "list-form";
-};
-
-export const conventionsOf = (request: {
+export const mapDocumentToConventions = (request: {
   readonly document: unknown;
 }): Result<ConventionsReading, ConventionsRefusal> => {
-  if (mapDocumentToLayersForm(request.document) === "object-form")
+  if (LAYERS_OBJECT_FORM.read(request.document).kind !== "not-object-form")
     return { outcome: "failed", error: { kind: "layers-object-form" } };
   const parsed = conventionsDocumentSchema.safeParse(request.document);
   return parsed.success
