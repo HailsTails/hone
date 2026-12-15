@@ -237,7 +237,7 @@ describe("mapPlaceToMeasurement", () => {
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: orderFixture.value },
     });
 
@@ -260,7 +260,7 @@ describe("mapPlaceToMeasurement", () => {
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: orderFixture.value },
     });
 
