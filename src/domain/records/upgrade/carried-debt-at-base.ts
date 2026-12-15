@@ -1,6 +1,6 @@
 import { checkAddressOf } from "../../language-layer/check-address.ts";
 import { type ClauseChecks, mapClauseToChecks } from "../../language-layer/clause-checks.ts";
-import type { Check } from "../../language-layer/symptom-catalogue.ts";
+import type { CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
@@ -27,7 +27,7 @@ type PlacedDebt = {
 
 const createPlacedDebt = (request: {
   readonly recordsFolder: RepoPath;
-  readonly check: Check;
+  readonly check: CheckAddress;
   readonly entry: CarriedEntry;
   readonly file: RepoPath;
 }): readonly PlacedDebt[] => {

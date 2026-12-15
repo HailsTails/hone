@@ -72,7 +72,7 @@ import {
   teamLayoutPlanOf,
 } from "../../application/upgrade/team-layout/team-layout-plan.ts";
 import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
-import { checkAddressOf } from "../../domain/language-layer/check-address.ts";
+import { listCheckAddresses } from "../../domain/language-layer/rule-content.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
@@ -452,9 +452,11 @@ const teamLayoutPlanFor = async (
   }
   const plan = teamLayoutPlanOf({
     layouts: layouts.value,
-    toolChecks: request.prepared.catalogues
-      .filter(({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in")
-      .flatMap(({ catalogue }) => catalogue.checks.map((check) => checkAddressOf({ check }))),
+    toolChecks: listCheckAddresses({
+      catalogues: request.prepared.catalogues.filter(
+        ({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in",
+      ),
+    }),
     createItemFileTexts: request.createItemFileTexts,
     importsRewrittenOf: importsRewrittenOf.value,
   });
