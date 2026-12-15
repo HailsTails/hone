@@ -161,6 +161,30 @@ describe("layersWireSchema refusals", () => {
 
     expect(parsed).toMatchObject({ success: false, error: { issues: [issue] } });
   });
+
+  it("refuses repeated folders in the order each was first listed", () => {
+    const wire = [
+      { name: "domain", role: "domain", folders: ["src/a", "src/b", "src/b", "src/a"] },
+    ];
+
+    const parsed = layersWireSchema.safeParse(wire);
+
+    expect(parsed).toMatchObject({
+      success: false,
+      error: {
+        issues: [
+          {
+            message: "src/a is listed more than once; a folder belongs to one layer, once",
+            path: [],
+          },
+          {
+            message: "src/b is listed more than once; a folder belongs to one layer, once",
+            path: [],
+          },
+        ],
+      },
+    });
+  });
 });
 
 describe("mapLayersToWire", () => {

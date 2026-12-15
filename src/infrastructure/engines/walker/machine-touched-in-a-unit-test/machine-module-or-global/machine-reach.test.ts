@@ -136,7 +136,7 @@ describe("machine reach in a unit test", () => {
     ]);
   });
 
-  it("leaves out a global the test stubs through vi.stubGlobal, and reports one it does not", () => {
+  it("leaves out a global vi.stubGlobal names as text, reached directly or through a global receiver, and no other", () => {
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse("src/store.test.ts");
     const binding: CheckBinding = {
@@ -150,7 +150,7 @@ describe("machine reach in a unit test", () => {
       settings: { module: "machine-reach.ts" },
     };
     const source =
-      'vi.stubGlobal("fetch", () => "stubbed");\nawait fetch("https://example.com");\nnew WebSocket("wss://example.com");';
+      'vi.stubGlobal("fetch", () => "stubbed");\nawait fetch("https://example.com");\nwindow.fetch("https://example.com");\nglobalThis.fetch("https://example.com");\nspy.stubGlobal("WebSocket", () => "stubbed");\nnew WebSocket("wss://example.com");\nvi.stubEnv("EventSource", "stubbed");\nnew EventSource("/events");\nvi.stubGlobal(XMLHttpRequest, () => "stubbed");\nnew XMLHttpRequest();';
     const prepared = check.createCheck({
       bindings: [binding],
       repository: {
@@ -182,8 +182,20 @@ describe("machine reach in a unit test", () => {
       {
         file,
         check: binding.address,
-        anchor: { line: 3, column: 0 },
+        anchor: { line: 6, column: 0 },
         snippet: 'new WebSocket("wss://example.com")',
+      },
+      {
+        file,
+        check: binding.address,
+        anchor: { line: 8, column: 0 },
+        snippet: 'new EventSource("/events")',
+      },
+      {
+        file,
+        check: binding.address,
+        anchor: { line: 10, column: 0 },
+        snippet: "new XMLHttpRequest()",
       },
     ]);
   });
