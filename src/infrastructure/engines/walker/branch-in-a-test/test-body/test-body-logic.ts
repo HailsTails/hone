@@ -2,6 +2,7 @@ import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
+import { findSatisfiesOperand } from "../../runner/pieces/syntax-satisfies.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   CallExpression,
@@ -132,6 +133,10 @@ const TEMPLATE_IN_EXPECTED_VALUE = thirdEdition({
   fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
   form: "building-an-expected-value-from-a-template",
 });
+const TEMPLATE_IN_A_PROPERTY_VALUE: TestBodyForm = {
+  ...TEMPLATE_IN_EXPECTED_VALUE,
+  introducedIn: "4",
+};
 const CALL_PASSED_TO_EXPECT: TestBodyForm = {
   introducedIn: "1",
   describes: "an-assertion-shape",
@@ -504,7 +509,7 @@ const declarationTarget = (request: OriginRequest): CallTarget => {
   if (specifier !== undefined && syntaxApi.isStringLiteralLike(specifier))
     return moduleTarget({ specifier: specifier.text, readModuleOrigin });
   if (!syntaxApi.isVariableDeclaration(node) || node.initializer === undefined) return "own-api";
-  return originTarget({ ...request, node: node.initializer });
+  return mapNodeToCallTarget({ ...request, node: node.initializer });
 };
 
 const nameTarget = (request: OriginRequest & { readonly node: Identifier }): CallTarget => {
@@ -531,7 +536,7 @@ const memberTarget = (request: OriginRequest & { readonly member: SyntaxNode }):
     return nameTarget({ ...request, node: member.name });
   }
   return syntaxApi.isPropertyAssignment(member)
-    ? originTarget({ ...request, node: member.initializer })
+    ? mapNodeToCallTarget({ ...request, node: member.initializer })
     : "own-api";
 };
 
@@ -572,7 +577,7 @@ const heldValueTarget = (request: OriginRequest): CallTarget | undefined => {
   return fromLibrary ? "built-in-or-library" : "own-api";
 };
 
-const originTarget = (request: OriginRequest): CallTarget => {
+const mapNodeToCallTarget = (request: OriginRequest): CallTarget => {
   const { syntaxApi, readModuleOrigin, node } = request;
   const loadedModule = loadedModuleOf({ syntaxApi, node });
   if (loadedModule !== undefined)
@@ -587,6 +592,8 @@ const originTarget = (request: OriginRequest): CallTarget => {
   ) {
     return "built-in-or-library";
   }
+  const satisfied = findSatisfiesOperand({ syntaxApi, node });
+  if (satisfied !== undefined) return mapNodeToCallTarget({ ...request, node: satisfied });
   const isChain =
     syntaxApi.isPropertyAccessExpression(node) ||
     syntaxApi.isElementAccessExpression(node) ||
@@ -594,9 +601,8 @@ const originTarget = (request: OriginRequest): CallTarget => {
     syntaxApi.isParenthesizedExpression(node) ||
     syntaxApi.isNonNullExpression(node) ||
     syntaxApi.isAwaitExpression(node) ||
-    syntaxApi.isAsExpression(node) ||
-    syntaxApi.isSatisfiesExpression(node);
-  return isChain ? originTarget({ ...request, node: node.expression }) : "own-api";
+    syntaxApi.isAsExpression(node);
+  return isChain ? mapNodeToCallTarget({ ...request, node: node.expression }) : "own-api";
 };
 
 const argumentsTarget = (request: {
@@ -625,7 +631,7 @@ const callTargetOf = (request: {
   readonly method: PropertyAccessExpression;
 }): CallTarget => {
   const { syntaxApi, declarationsOf, readModuleOrigin, call, method } = request;
-  const target = originTarget({
+  const target = mapNodeToCallTarget({
     syntaxApi,
     declarationsOf,
     readModuleOrigin,
@@ -734,6 +740,19 @@ const COMPARING_ASSERTS: ReadonlySet<string> = new Set([
   "throws",
 ]);
 
+const PROPERTY_VALUE_ASSERTS: ReadonlySet<string> = new Set([
+  "deepNestedPropertyVal",
+  "deepPropertyVal",
+  "nestedPropertyVal",
+  "notDeepNestedPropertyVal",
+  "notDeepPropertyVal",
+  "notNestedPropertyVal",
+  "notPropertyVal",
+  "propertyVal",
+]);
+
+type ExpectedPosition = "expected" | "property-value" | "elsewhere";
+
 const mapNodeToAssertionPart = (request: FormRequest): AssertionPart => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isPropertyAccessExpression(node))
@@ -752,7 +771,7 @@ const mapNodeToAssertionPart = (request: FormRequest): AssertionPart => {
   return EXPECT_CHAIN_STARTERS.includes(callee.name.text) ? "expect-chain" : "asymmetric-matcher";
 };
 
-const expectedArgumentPosition = (request: FormRequest): "expected" | "elsewhere" => {
+const mapArgumentToExpectedPosition = (request: FormRequest): ExpectedPosition => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isSourceFile(node)) return "elsewhere";
   const call = node.parent;
@@ -762,11 +781,10 @@ const expectedArgumentPosition = (request: FormRequest): "expected" | "elsewhere
   if (position < 0) return "elsewhere";
   const receiver = call.expression.expression;
   if (mapNodeToAssertionPart({ syntaxApi, node: receiver }) === "expect-chain") return "expected";
-  const comparesWithExpected =
-    syntaxApi.isIdentifier(receiver) &&
-    receiver.text === "assert" &&
-    COMPARING_ASSERTS.has(call.expression.name.text);
-  return comparesWithExpected && position === 1 ? "expected" : "elsewhere";
+  if (!syntaxApi.isIdentifier(receiver) || receiver.text !== "assert") return "elsewhere";
+  const assertName = call.expression.name.text;
+  if (COMPARING_ASSERTS.has(assertName) && position === 1) return "expected";
+  return PROPERTY_VALUE_ASSERTS.has(assertName) && position === 2 ? "property-value" : "elsewhere";
 };
 
 const mapConstToExpectedValue = (request: BodyRequest): ExpectedValue => {
@@ -787,11 +805,11 @@ const mapConstToExpectedValue = (request: BodyRequest): ExpectedValue => {
 
 const mapWrapperToExpression = (request: FormRequest): SyntaxNode | undefined => {
   const { syntaxApi, node } = request;
+  const satisfied = findSatisfiesOperand({ syntaxApi, node });
+  if (satisfied !== undefined) return satisfied;
   const wraps =
     syntaxApi.isParenthesizedExpression(node) ||
     syntaxApi.isAsExpression(node) ||
-    (node.kind === syntaxApi.SyntaxKind.SatisfiesExpression &&
-      syntaxApi.isSatisfiesExpression(node)) ||
     syntaxApi.isNonNullExpression(node) ||
     syntaxApi.isSpreadElement(node) ||
     syntaxApi.isSpreadAssignment(node);
@@ -828,12 +846,12 @@ const mapNodeToExpectedValue = (
     : "written-out";
 };
 
-const expectedValueForm = (request: BodyRequest): TestBodyForm | undefined => {
-  if (expectedArgumentPosition(request) === "elsewhere") return undefined;
-  return mapNodeToExpectedValue({ ...request, tracing: "follows-consts" }) ===
-    "built-from-a-template"
-    ? TEMPLATE_IN_EXPECTED_VALUE
-    : undefined;
+const findExpectedValueForm = (request: BodyRequest): TestBodyForm | undefined => {
+  const position = mapArgumentToExpectedPosition(request);
+  if (position === "elsewhere") return undefined;
+  if (mapNodeToExpectedValue({ ...request, tracing: "follows-consts" }) === "written-out")
+    return undefined;
+  return position === "property-value" ? TEMPLATE_IN_A_PROPERTY_VALUE : TEMPLATE_IN_EXPECTED_VALUE;
 };
 
 const mapLiteralToMembers = (request: FormRequest): readonly SyntaxNode[] | undefined => {
@@ -890,7 +908,7 @@ const expressionForm = (request: BodyRequest): TestBodyForm | undefined => {
   return (
     callForm(request) ??
     optionalChainForm(request) ??
-    expectedValueForm(request) ??
+    findExpectedValueForm(request) ??
     findAssertedCallForm(request)
   );
 };

@@ -139,6 +139,14 @@ const CHECKS_FILE = `import hone from "../../../src/eslint-plugin.ts";
 export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];
 `;
 
+const SUB_CHECKS_FILE = `import hone from "../../../src/eslint-plugin.ts";
+export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts", "sub/hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];
+`;
+
+const PACKAGES_CHECKS_FILE = `import hone from "../../../src/eslint-plugin.ts";
+export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/a/hone.eslint.d.mts", "packages/b/hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];
+`;
+
 const PROJECTION = `import checks from "./hone.eslint.checks.mjs";
 export default [...checks];
 `;
@@ -663,6 +671,7 @@ describe.each<EslintLineRow>([
       folder: "repository-root-lookup",
       rootConfig: TEAM_CONFIG,
       rootProjection: PROJECTION,
+      checksFile: CHECKS_FILE,
       subConfig: CONFIG_WITHOUT_THE_CHECKS,
       subProjection: SUB_PROJECTION,
       lookup: "repository-root",
@@ -683,6 +692,7 @@ describe.each<EslintLineRow>([
       folder: "broken-ignored-config",
       rootConfig: `import hone from "./hone.eslint.mjs";\nexport default [...hone, { ignores: ["sub/**"] }];\n`,
       rootProjection: PROJECTION,
+      checksFile: CHECKS_FILE,
       subConfig: "export default [;\n",
       subProjection: SUB_PROJECTION,
       lookup: "nearest-to-file",
@@ -720,7 +730,7 @@ describe.each<EslintLineRow>([
       scratch.makeDirectory({ path: `${repo}/sub` }),
       fileText.write({ path: `${repo}/eslint.config.mjs`, text: subfolder.rootConfig }),
       fileText.write({ path: `${repo}/hone.eslint.mjs`, text: subfolder.rootProjection }),
-      fileText.write({ path: `${repo}/hone.eslint.checks.mjs`, text: CHECKS_FILE }),
+      fileText.write({ path: `${repo}/hone.eslint.checks.mjs`, text: subfolder.checksFile }),
       fileText.write({ path: `${repo}/hone.eslint.d.mts`, text: declarationText }),
       fileText.write({ path: `${repo}/hone.eslint.checks.d.mts`, text: declarationText }),
       fileText.write({ path: `${repo}/sub/eslint.config.mjs`, text: subfolder.subConfig }),
@@ -765,7 +775,7 @@ describe.each<EslintLineRow>([
       scratch.makeDirectory({ path: `${repo}/sub` }),
       fileText.write({ path: `${repo}/eslint.config.mjs`, text: CONFIG_WITHOUT_THE_CHECKS }),
       fileText.write({ path: `${repo}/hone.eslint.mjs`, text: ANSWERED_PACKAGE_ROOT_PROJECTION }),
-      fileText.write({ path: `${repo}/hone.eslint.checks.mjs`, text: CHECKS_FILE }),
+      fileText.write({ path: `${repo}/hone.eslint.checks.mjs`, text: SUB_CHECKS_FILE }),
       fileText.write({ path: `${repo}/hone.eslint.d.mts`, text: declarationText }),
       fileText.write({ path: `${repo}/hone.eslint.checks.d.mts`, text: declarationText }),
       fileText.write({ path: `${repo}/sub/eslint.config.mjs`, text: SUB_TEAM_CONFIG }),
@@ -852,7 +862,7 @@ export default [...checks,
 { name: "hone/answered/authored-class-or-this#class-keyword", files: ["packages/a/legacy.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
 `,
         },
-        { kind: "write", file: "hone.eslint.checks.mjs", text: CHECKS_FILE },
+        { kind: "write", file: "hone.eslint.checks.mjs", text: PACKAGES_CHECKS_FILE },
         { kind: "write", file: "packages/a/hone.eslint.mjs", text: PACKAGE_A_SLICE },
         { kind: "write", file: "packages/b/hone.eslint.mjs", text: PACKAGE_B_SLICE },
         { kind: "write", file: "hone.eslint.d.mts", text: declaration },

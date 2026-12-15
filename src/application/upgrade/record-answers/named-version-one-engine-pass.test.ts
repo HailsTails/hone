@@ -8,7 +8,7 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress, TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
@@ -21,6 +21,7 @@ import { DEFAULT_TEST_FILES } from "../../../domain/settings/test-files.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { NamedEngineRun, NamedEngineRunRequest } from "../../ports/engine/engine-run.ts";
 import type { RunnerLocation } from "../../ports/engine/runner-location.ts";
+import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
 import {
   createNamedVersionOneEnginePass,
   type NamedVersionOnePassRequest,
@@ -64,10 +65,9 @@ const AUTHORISED: AuthorisedLocationKind = {
 
 const PROJECTION = {
   settingsFile: "disciplines.json",
-  projectionFile: repoPathOf("disciplines.eslint.mjs"),
   packageFiles: [],
   rules: new Map(),
-};
+} satisfies Omit<CheckedVersionOneProjection, "projectionFile">;
 
 const WALKER_MEASURED = {
   report: {
@@ -300,6 +300,8 @@ describe("createNamedVersionOneEnginePass", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
@@ -310,10 +312,7 @@ describe("createNamedVersionOneEnginePass", () => {
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        run,
-        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
-      },
+      value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const pass = createNamedVersionOneEnginePass({
       ...fixtures.input,
@@ -326,7 +325,10 @@ describe("createNamedVersionOneEnginePass", () => {
         catalogue: vi.fn().mockReturnValue(fixtures.catalogueHeld),
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
       measureVersionOne,
       engine: { load },
     });
@@ -358,6 +360,8 @@ describe("createNamedVersionOneEnginePass", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
@@ -366,10 +370,7 @@ describe("createNamedVersionOneEnginePass", () => {
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        run,
-        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
-      },
+      value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const pass = createNamedVersionOneEnginePass({
       ...input,
@@ -382,7 +383,10 @@ describe("createNamedVersionOneEnginePass", () => {
         catalogue: vi.fn().mockReturnValue(catalogueHeld),
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
       measureVersionOne: vi.fn<NamedVersionOnePassRequest["measureVersionOne"]>(),
       engine: { load },
     });
@@ -404,18 +408,19 @@ describe("createNamedVersionOneEnginePass", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
-    const declaration = repoPathOf("hone.eslint.d.mts");
-    const source = repoPathOf("src/a.ts");
+    const paths = everyOk({
+      entries: ["disciplines.eslint.mjs", "hone.eslint.d.mts", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projectionFile, declaration, source] = paths.value;
     const written = [{ kind: "write", file: declaration, text: "" }] as const;
     const run = vi
       .fn<LoadedEngine["run"]>()
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        run,
-        project: async () => ({ outcome: "ok", value: written }),
-      },
+      value: { run, project: async () => ({ outcome: "ok", value: written }) },
     });
     const pass = createNamedVersionOneEnginePass({
       ...input,
@@ -429,45 +434,38 @@ describe("createNamedVersionOneEnginePass", () => {
         catalogue: vi.fn().mockReturnValue(catalogueHeld),
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi
+        .fn()
+        .mockResolvedValue({ outcome: "ok", value: { ...PROJECTION, projectionFile } }),
       engine: { load },
     });
 
     await pass.findingsFor({ records: [] });
 
     expect(run).toHaveBeenCalledExactlyOnceWith({
+      ...EMPTY_TREE_RUN,
       repoRoot,
       installRoot,
       files: [source],
       trackedPaths: [source],
-      uncheckedPaths: [],
       bindings: [{ ...LOOP_BINDING, edition: firstEdition.value }],
       checks: [WALKER_JUDGED_LOOP],
-      answered: [],
-      declaredConfigRoots: [],
-      testFiles: DEFAULT_TEST_FILES,
-      layers: [],
-      generated: [],
-      readChangedFiles: expect.any(Function),
     });
   });
 
   it("runs a team rule set's checks with their own rule set", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const fixtures = createPassFixtures({ loops: loops.value });
+    const { input, loop, catalogue, catalogueHeld } = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
-    const teamCatalogue = createTeamCatalogue({
-      loop: fixtures.loop,
-      clause: loops.value,
-      catalogue: fixtures.catalogue,
-      acme,
-    });
+    const teamCatalogue = createTeamCatalogue({ loop, clause: loops.value, catalogue, acme });
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loopBinding: CheckBinding = { ...LOOP_BINDING, edition: firstEdition.value };
@@ -476,20 +474,23 @@ describe("createNamedVersionOneEnginePass", () => {
       .mockResolvedValue({ outcome: "ok", value: WALKER_MEASURED.report });
     const loaded: LoadedEngine = { run, project: async () => ({ outcome: "ok", value: [] }) };
     const pass = createNamedVersionOneEnginePass({
-      ...fixtures.input,
+      ...input,
       repoRoot,
       installRoot,
       catalogues: [
-        { ruleSet: TOOL_RULE_SET, catalogue: fixtures.catalogue },
+        { ruleSet: TOOL_RULE_SET, catalogue },
         { ruleSet: acme, catalogue: teamCatalogue },
       ],
       sources: {
-        ...fixtures.input.sources,
+        ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
-        catalogue: () => fixtures.catalogueHeld,
+        catalogue: () => catalogueHeld,
       },
       readPiece: () => ({ outcome: "ok", value: createWalkerPiece(firstEdition.value) }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
       engine: { load: async () => ({ outcome: "ok", value: loaded }) },
     });
 
@@ -518,6 +519,8 @@ describe("createNamedVersionOneEnginePass", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
@@ -535,28 +538,24 @@ describe("createNamedVersionOneEnginePass", () => {
       .mockResolvedValue({ outcome: "ok", value: ESLINT_REPORT });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        run,
-        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
-      },
+      value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const pass = createNamedVersionOneEnginePass({
       ...eslintInput,
       repoRoot,
       installRoot,
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
       measureVersionOne,
       engine: { load },
     });
 
     const found = await pass.findingsFor({ records: [] });
 
-    expect({
-      found,
-      measured: measureVersionOne.mock.calls,
-      ranLoaded: run.mock.calls,
-    }).toEqual({
+    expect({ found, measured: measureVersionOne.mock.calls, ranLoaded: run.mock.calls }).toEqual({
       found: {
         outcome: "ok",
         value: {
@@ -564,7 +563,9 @@ describe("createNamedVersionOneEnginePass", () => {
           runs: [{ mechanism: "eslint", coverableKinds: [], nativeExceptions: [] }],
         },
       },
-      measured: [[{ run: judgedRun, projection: PROJECTION }]],
+      measured: [
+        [{ run: judgedRun, projection: { ...PROJECTION, projectionFile: projectionFile.value } }],
+      ],
       ranLoaded: [],
     });
   });
@@ -593,10 +594,7 @@ describe("createNamedVersionOneEnginePass", () => {
       .mockResolvedValue({ outcome: "ok", value: ESLINT_REPORT });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
-      value: {
-        run,
-        project: vi.fn<LoadedEngine["project"]>().mockResolvedValue({ outcome: "ok", value: [] }),
-      },
+      value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const pass = createNamedVersionOneEnginePass({
       ...eslintInput,
@@ -610,11 +608,7 @@ describe("createNamedVersionOneEnginePass", () => {
 
     const found = await pass.findingsFor({ records: [] });
 
-    expect({
-      found,
-      measured: measureVersionOne.mock.calls,
-      ranLoaded: run.mock.calls,
-    }).toEqual({
+    expect({ found, measured: measureVersionOne.mock.calls, ranLoaded: run.mock.calls }).toEqual({
       found: {
         outcome: "ok",
         value: {
@@ -634,6 +628,8 @@ describe("createNamedVersionOneEnginePass", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
@@ -653,7 +649,10 @@ describe("createNamedVersionOneEnginePass", () => {
         }),
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
-      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: PROJECTION }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
     });
 
     const found = await pass.findingsFor({ records: [] });

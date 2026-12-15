@@ -1,6 +1,6 @@
 import { assert, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { mapLandingToOxlintDirectives } from "./landing-directives.ts";
@@ -8,6 +8,8 @@ import { mapLandingToOxlintDirectives } from "./landing-directives.ts";
 it("reads each landing comment's disable against the oxlint bindings, leaving other engines' bindings alone", () => {
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
+  const order = createRepoPath("src/order.ts");
+  assert(order.outcome === "ok");
   const binding = {
     ruleSet: TOOL_RULE_SET,
     engine: "oxlint",
@@ -26,7 +28,7 @@ it("reads each landing comment's disable against the oxlint bindings, leaving ot
   ];
 
   const read = mapLandingToOxlintDirectives({
-    file: repoPathOf("src/order.ts"),
+    file: order.value,
     comments,
     bindings: [binding, walker],
   });
