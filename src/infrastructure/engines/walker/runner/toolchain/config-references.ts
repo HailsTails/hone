@@ -1,7 +1,7 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import type { ProjectReference, SyntaxApi } from "../toolchain/typescript-parse.ts";
-import type { WalkerDisk } from "./walker-piece.ts";
+import type { WalkerDisk } from "../pieces/walker-piece.ts";
+import type { ProjectReference, SyntaxApi } from "./typescript-parse.ts";
 
 export type ConfigReference =
   | { readonly kind: "repository"; readonly file: RepoPath }
