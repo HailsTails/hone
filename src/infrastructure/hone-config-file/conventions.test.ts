@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { type ConventionsReading, DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
-import { mapDocumentToConventions, conventionsWireOf } from "./conventions.ts";
+import { mapDocumentToConventions, mapConventionsReadingToWire } from "./conventions.ts";
 
 describe("mapDocumentToConventions", () => {
   it("gives the defaults, and names no key as declared, when the file declares none", () => {
@@ -42,6 +42,7 @@ describe("mapDocumentToConventions", () => {
           },
         ],
         testFiles: { suffixes: ["spec"], folders: ["__tests__"], integrationSuffixes: ["slow"] },
+        fixtures: ["testdata"],
       },
     });
 
@@ -71,9 +72,19 @@ describe("mapDocumentToConventions", () => {
             },
           ],
           testFiles: { suffixes: ["spec"], folders: ["__tests__"], integrationSuffixes: ["slow"] },
+          fixtures: ["testdata"],
         },
-        declared: ["generated", "layers", "testFiles"],
+        declared: ["generated", "layers", "testFiles", "fixtures"],
       },
+    });
+  });
+
+  it("reads an empty fixture list as declaring no fixture folders", () => {
+    const read = mapDocumentToConventions({ document: { fixtures: [] } });
+
+    expect(read).toEqual<{ readonly outcome: "ok"; readonly value: ConventionsReading }>({
+      outcome: "ok",
+      value: { conventions: { ...DEFAULT_CONVENTIONS, fixtures: [] }, declared: ["fixtures"] },
     });
   });
 
@@ -302,6 +313,20 @@ describe("mapDocumentToConventions", () => {
         "✖ it is both a test suffix and an integration suffix; a name part holds one role\n  → at testFiles.integrationSuffixes",
     },
     {
+      name: "a fixture folder written as a path",
+      document: { fixtures: ["test/fixtures"] },
+      refusal: "✖ a fixture folder is one folder name, not a path\n  → at fixtures[0]",
+    },
+    {
+      name: "a folder that is both a test folder and a fixture folder",
+      document: {
+        testFiles: { suffixes: ["test"], folders: ["__tests__"] },
+        fixtures: ["__tests__"],
+      },
+      refusal:
+        "✖ __tests__ is both a test folder and a fixture folder; a folder holds one role\n  → at fixtures",
+    },
+    {
       name: "a conventions key, which is not a category in version 2",
       document: { conventions: { generated: [] } },
       refusal: '✖ Unrecognized key: "conventions"',
@@ -316,14 +341,16 @@ describe("mapDocumentToConventions", () => {
   });
 });
 
-describe("conventionsWireOf", () => {
+describe("mapConventionsReadingToWire", () => {
   it("writes nothing for conventions that were not declared", () => {
-    const wire = conventionsWireOf({ reading: { conventions: DEFAULT_CONVENTIONS, declared: [] } });
+    const wire = mapConventionsReadingToWire({
+      reading: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+    });
 
     expect(wire).toEqual({});
   });
 
-  it("writes the generated files, the layers and the test files that were declared, each under its own key", () => {
+  it("writes the generated files, the layers, the test files and the fixture folders that were declared, each under its own key", () => {
     const folders = everyOk({
       entries: ["src/domain", "src/adapters"] as const,
       resolve: createRepoPath,
@@ -331,7 +358,7 @@ describe("conventionsWireOf", () => {
     assert(folders.outcome === "ok");
     const [domain, adapters] = folders.value;
 
-    const wire = conventionsWireOf({
+    const wire = mapConventionsReadingToWire({
       reading: {
         conventions: {
           generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
@@ -344,8 +371,9 @@ describe("conventionsWireOf", () => {
             folders: ["__tests__"],
             integrationSuffixes: ["integration"],
           },
+          fixtures: ["testdata"],
         },
-        declared: ["generated", "layers", "testFiles"],
+        declared: ["generated", "layers", "testFiles", "fixtures"],
       },
     });
 
@@ -360,6 +388,7 @@ describe("conventionsWireOf", () => {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
+      fixtures: ["testdata"],
     });
   });
 });
