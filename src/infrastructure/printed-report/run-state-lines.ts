@@ -113,7 +113,7 @@ export const projectionMissingLine = (
   return `${request.unmeasured.kind} ${engine.name} missing: ${request.unmeasured.file} is not written; ${refreshStep(request)}`;
 };
 
-const engineNotRunLine = (
+const mapEngineNotRunToLine = (
   request: EngineRequest & { readonly unmeasured: EngineNotRun },
 ): string => {
   const { unmeasured } = request;
@@ -142,7 +142,7 @@ export const unmeasuredLine = (
     case "import-unmeasured":
       return createRecordsUnmeasuredLine({ unmeasured });
     case "engine-not-run":
-      return engineNotRunLine({ ...request, unmeasured });
+      return mapEngineNotRunToLine({ ...request, unmeasured });
   }
 };
 

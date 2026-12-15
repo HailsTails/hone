@@ -83,7 +83,7 @@ import {
   queriedFiles,
   createNamedQueryExceptions,
   createProjectionEffect,
-  listProjectionMisses,
+  mapProjectionToJudgedMiss,
   type ProjectionRequest,
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
@@ -996,7 +996,7 @@ const createJudgedReport = async (
     readonly lint: LintRequest & { readonly status: ProjectionStatus };
   },
 ): Promise<Outcome<NamedChecksRunReport>> => {
-  const [judged] = listProjectionMisses(request.inspected);
+  const judged = mapProjectionToJudgedMiss(request.inspected);
   return judged === undefined
     ? createLintedReport(request.lint)
     : reportAs({

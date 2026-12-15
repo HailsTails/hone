@@ -40,7 +40,7 @@ export const mapCheckedFileToSetting = (request: {
   readonly ruleId: string;
 }): RuleSetting => mapRuleStateToSetting({ state: ruleStateIn(request) });
 
-const offIn = (request: {
+const mapRuleToOffEffect = (request: {
   readonly checked: CheckedFile;
   readonly ruleId: string;
 }): ProjectionEffect =>
@@ -72,7 +72,9 @@ export const allOffIn = (request: {
   readonly checked: CheckedFile;
   readonly ruleIds: readonly string[];
 }): ProjectionEffect =>
-  request.ruleIds.every((ruleId) => offIn({ checked: request.checked, ruleId }) === "in-effect")
+  request.ruleIds.every(
+    (ruleId) => mapRuleToOffEffect({ checked: request.checked, ruleId }) === "in-effect",
+  )
     ? "in-effect"
     : "not-in-effect";
 

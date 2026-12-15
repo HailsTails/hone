@@ -137,6 +137,7 @@ describe("namedChecksRunnerModuleSchema", () => {
       run: () => Promise.resolve(undefined),
       project: () => Promise.resolve(undefined),
     };
+
     const parsed = namedChecksRunnerModuleSchema.safeParse(module);
 
     expect(parsed).toMatchObject({
@@ -164,6 +165,7 @@ describe("namedChecksRunnerModuleSchema", () => {
       run: () => Promise.resolve(undefined),
       conform: () => Promise.resolve(undefined),
     };
+
     const parsed = namedChecksRunnerModuleSchema.safeParse(module);
 
     expect(parsed).toMatchObject({
@@ -213,6 +215,7 @@ describe("checksProjectResultSchema", () => {
 
   it("accepts a runner failure", () => {
     const failed = { outcome: "failed", error: { kind: "tool-failed", detail: "disk full" } };
+
     const parsed = checksProjectResultSchema.safeParse(failed);
 
     expect(parsed).toEqual({ success: true, data: failed });
@@ -248,6 +251,7 @@ describe("namedChecksRunResultSchema", () => {
 
   it("accepts a runner failure", () => {
     const failed = { outcome: "failed", error: { kind: "tool-failed", detail: "ESLint stopped" } };
+
     const parsed = namedChecksRunResultSchema.safeParse(failed);
 
     expect(parsed).toEqual({ success: true, data: failed });
@@ -444,6 +448,27 @@ it.each<{ readonly named: string; readonly judged: ProjectionMiss }>([
   const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
   expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
+});
+
+it("refuses a recorded file whose rule setting is neither on nor unconfigured", () => {
+  const report = {
+    ...REPORT,
+    projection: "not-included",
+    projectionFile: "hone.eslint.mjs",
+    recovery: {
+      kind: "include-projection",
+      judged: {
+        reason: "record-unapplied",
+        file: "src/b.ts",
+        ruleId: "hone/untyped-value#explicit-any",
+        setting: "off",
+      },
+    },
+  };
+
+  const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+  expect(parsed.success).toBe(false);
 });
 
 it("preserves valid inapplicability across the runner boundary", () => {

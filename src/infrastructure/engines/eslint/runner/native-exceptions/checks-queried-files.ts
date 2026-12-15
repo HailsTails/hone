@@ -323,6 +323,13 @@ export const listProjectionMisses = (request: ProjectionRequest): readonly Proje
   ...listUnappliedRecords(request),
 ];
 
+export const mapProjectionToJudgedMiss = (
+  request: ProjectionRequest,
+): ProjectionMiss | undefined => {
+  const [judged] = listProjectionMisses(request);
+  return judged;
+};
+
 export const createProjectionEffect = (request: ProjectionRequest): ProjectionEffect =>
   listProjectionMisses(request).length === 0 ? "in-effect" : "not-in-effect";
 
