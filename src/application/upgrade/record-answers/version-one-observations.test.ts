@@ -203,47 +203,57 @@ describe("createVersionOneNames", () => {
   it.each([
     {
       name: "a repeat selected before a clause with no check, by the repeat",
-      selection: ["CD-27#test-body-logic", "CD-15#loops", "CD-17#clock-sources"],
+      first: "testBody",
+      second: "loops",
+      third: "clockSources",
       detail: "rebinding#test-body maps to more than one selected clause on walker",
     },
     {
       name: "a clause with no check selected before a check name's first use, by that clause",
-      selection: ["CD-17#clock-sources", "CD-27#test-body-logic", "CD-15#loops"],
+      first: "clockSources",
+      second: "testBody",
+      third: "loops",
       detail: "CD-17#clock-sources maps to no check",
     },
     {
       name: "a clause with no check selected between a check name's first use and its repeat, by that clause",
-      selection: ["CD-27#test-body-logic", "CD-17#clock-sources", "CD-15#loops"],
+      first: "testBody",
+      second: "clockSources",
+      third: "loops",
       detail: "CD-17#clock-sources maps to no check",
     },
-  ] as const)("refuses the first refusal in selection order: $name", ({ selection, detail }) => {
-    const addresses = everyOk({ entries: NAMES_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBody, loops] = addresses.value;
-    const selected = everyOk({ entries: selection, resolve: createClauseAddress });
-    assert(selected.outcome === "ok");
-    const [first, second, third] = selected.value;
-    const namingCatalogue = createNamingCatalogue({ testBody });
-    const catalogue: SymptomCatalogue = {
-      ...namingCatalogue,
-      checks: [...namingCatalogue.checks, { ...REBINDING_TEST_BODY, clause: loops }],
-    };
-    const clauses = [
-      { address: first, mechanism: WALKER, exceptions: "allowed" as const },
-      { address: second, mechanism: WALKER, exceptions: "allowed" as const },
-      { address: third, mechanism: WALKER, exceptions: "allowed" as const },
-    ];
+  ] as const)(
+    "refuses the first refusal in selection order: $name",
+    ({ first, second, third, detail }) => {
+      const addresses = everyOk({
+        entries: [...NAMES_ADDRESSES, "CD-17#clock-sources"] as const,
+        resolve: createClauseAddress,
+      });
+      assert(addresses.outcome === "ok");
+      const [testBody, loops, clockSources] = addresses.value;
+      const clauseOf = { testBody, loops, clockSources };
+      const namingCatalogue = createNamingCatalogue({ testBody });
+      const catalogue: SymptomCatalogue = {
+        ...namingCatalogue,
+        checks: [...namingCatalogue.checks, { ...REBINDING_TEST_BODY, clause: loops }],
+      };
+      const clauses = [
+        { address: clauseOf[first], mechanism: WALKER, exceptions: "allowed" as const },
+        { address: clauseOf[second], mechanism: WALKER, exceptions: "allowed" as const },
+        { address: clauseOf[third], mechanism: WALKER, exceptions: "allowed" as const },
+      ];
 
-    const names = createVersionOneNames({
-      selected: clauses,
-      catalogues: [{ ruleSet: "hone", catalogue }],
-    });
+      const names = createVersionOneNames({
+        selected: clauses,
+        catalogues: [{ ruleSet: "hone", catalogue }],
+      });
 
-    expect(names).toEqual({
-      outcome: "failed",
-      error: { kind: "version-one-run-failed", detail },
-    });
-  });
+      expect(names).toEqual({
+        outcome: "failed",
+        error: { kind: "version-one-run-failed", detail },
+      });
+    },
+  );
 
   it("refuses a check name two selected clauses give on one engine", () => {
     const addresses = everyOk({ entries: NAMES_ADDRESSES, resolve: createClauseAddress });
