@@ -856,6 +856,33 @@ Nothing was changed.
     });
   });
 
+  it("says what to do when the imports of a piece folder cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const pieceFolder = createRepoPath("acme/mechanisms/audit/ACME-2");
+    assert(pieceFolder.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "imports-unread",
+        folder: pieceFolder.value,
+        failure: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthe imports in the piece folder acme/mechanisms/audit/ACME-2 could not be read (runner-invalid walker no readSites). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
   it("says what to do when a moved file imports something in its folder that the upgrade does not move", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");

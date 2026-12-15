@@ -227,10 +227,13 @@ export const createUpgradeInput = (
     createItemFileTexts,
     importsRewriterOf: createImportsRewriterOf({
       loadSites: createImportSpecifierSitesLoader({
-        modules: ports.modules,
-        path,
-        installRoot: located.installRoot,
-        moduleExtension,
+        runnerModuleOf: runnerModuleAt,
+        location: {
+          modules: ports.modules,
+          path,
+          installRoot: located.installRoot,
+          moduleExtension,
+        },
       }),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
     }),

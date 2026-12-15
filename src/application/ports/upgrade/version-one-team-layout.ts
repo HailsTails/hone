@@ -34,13 +34,15 @@ export type SpecifierRefusal = {
   readonly line: number;
 };
 
+export type SitesUnread = { readonly reason: "sites-unread"; readonly failure: LoadFailure };
+
 export type ImportsRewrittenOf = (request: {
   readonly text: string;
   readonly file: RepoPath;
   readonly movedTo: RepoPath;
   readonly folder: RepoPath;
   readonly moved: ReadonlyMap<RepoPath, RepoPath>;
-}) => Result<string, SpecifierRefusal>;
+}) => Result<string, SpecifierRefusal | SitesUnread>;
 
 export type ImportsRewriterOf = () => Promise<Result<ImportsRewrittenOf, LoadFailure>>;
 

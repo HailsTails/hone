@@ -1,13 +1,16 @@
-import type {
-  ImportSpecifierSite,
-  ReadImportSpecifierSites,
-} from "../../../../application/ports/syntax/import-specifier-sites.ts";
+import type { ImportSpecifierSite } from "../../../../application/ports/syntax/import-specifier-sites.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type {
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
   TypeScriptParsePort,
 } from "./toolchain/typescript-parse.ts";
+
+export type ParseImportSpecifierSites = (request: {
+  readonly file: RepoPath;
+  readonly text: string;
+}) => readonly ImportSpecifierSite[];
 
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 
@@ -115,7 +118,7 @@ const mapTreeToSites = (request: {
 ];
 
 export const createImportSpecifierSites =
-  (options: { readonly parse: TypeScriptParsePort }): ReadImportSpecifierSites =>
+  (options: { readonly parse: TypeScriptParsePort }): ParseImportSpecifierSites =>
   ({ file, text }) => {
     if (!SCRIPT_FILE.test(file)) return [];
     const tree = options.parse.parse({ fileName: file, source: text });

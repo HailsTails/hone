@@ -164,9 +164,11 @@ export const createImportsRewrittenOf =
     readonly readSites: ReadImportSpecifierSites;
   }): ImportsRewrittenOf =>
   (request) => {
-    const rewrites = options
-      .readSites({ file: request.file, text: request.text })
-      .map((site) => rewriteOf({ ...request, path: options.path, site }));
+    const sites = options.readSites({ file: request.file, text: request.text });
+    if (sites.outcome === "failed") {
+      return { outcome: "failed", error: { reason: "sites-unread", failure: sites.error } };
+    }
+    const rewrites = sites.value.map((site) => rewriteOf({ ...request, path: options.path, site }));
     const refused = rewrites.find((rewrite) => rewrite.outcome === "failed");
     if (refused?.outcome === "failed") return refused;
     return {
