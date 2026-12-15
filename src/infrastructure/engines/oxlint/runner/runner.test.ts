@@ -171,6 +171,7 @@ describe("createOxlintRunner", () => {
             recovery: {
               kind: "engine-instructions",
               detail: expect.stringContaining("the repository root has no tracked Oxlint config"),
+              afterwards: "project",
             },
           },
         ],

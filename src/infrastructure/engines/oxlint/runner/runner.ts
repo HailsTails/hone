@@ -61,6 +61,7 @@ const createReport = (request: {
             recovery: {
               kind: "engine-instructions",
               detail: instructionsForMissingConfiguration(file),
+              afterwards: "project",
             },
           },
         ];

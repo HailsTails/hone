@@ -8,7 +8,6 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
-import type { ProjectionMiss } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
@@ -29,6 +28,7 @@ import {
   mapCheckedFileToSetting,
   type ProjectionEffect,
 } from "./checks-rule-effects.ts";
+import type { ProjectionMiss } from "./projection-miss.ts";
 
 type Outcome<Value> = Result<Value, RunnerFailure>;
 

@@ -26,7 +26,7 @@ import type { Edition } from "../rule-set/edition-types.ts";
 import type {
   ChecksSliceProblem,
   MisnamedRuleId,
-  ProjectionInclusion,
+  EngineInstructions,
 } from "../runner/checks-run-report.ts";
 import type { ForfeitureAssessment, OverrideForfeiture } from "../settings/assessment.ts";
 import type { SettingsNote } from "../settings/settings-note.ts";
@@ -61,7 +61,7 @@ export type EngineNotRun =
       readonly projection: "not-included";
       readonly file: RepoPath;
       readonly nestedConfigurations: readonly RepoPath[];
-      readonly recovery: ProjectionInclusion;
+      readonly recovery: EngineInstructions;
     }
   | {
       readonly kind: "engine-not-run";

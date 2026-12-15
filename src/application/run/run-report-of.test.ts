@@ -322,7 +322,7 @@ const createProjections = (request: { readonly projectionFile: RepoPath }) =>
     "not-included": {
       projection: "not-included",
       projectionFile: request.projectionFile,
-      recovery: { kind: "include-projection" },
+      recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
     },
   }) satisfies Record<
     "none" | "current" | "out-of-date" | "missing" | "not-included",
@@ -615,8 +615,46 @@ const EMPTY_REPORT: RunReport = {
 };
 
 describe("createNamedRunReport, findings and records", () => {
-  it.each(["not-included", "current", "out-of-date"] as const)(
-    "names the nested folder once when the %s projection measured nothing",
+  it("names the nested folder once when the not-included projection measured nothing", () => {
+    const repoPaths = everyOk({
+      entries: ["src/a.ts", "src/b.ts", "hone.eslint.mjs", "packages/web"] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, fileB, projectionFile, nested] = repoPaths.value;
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      tracked: [fileA, fileB],
+      runs: [
+        {
+          ...createEngineRun({ hits: [], projection: "not-included", fileA, projectionFile }),
+          nestedConfigurations: [nested],
+        },
+      ],
+    });
+
+    expect(report).toMatchObject({
+      unmeasured: [
+        {
+          kind: "engine-not-run",
+          engine: { name: ESLINT },
+          projection: "not-included",
+          file: projectionFile,
+          nestedConfigurations: [nested],
+          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+        },
+      ],
+      assessment: [],
+    });
+  });
+
+  it.each(["current", "out-of-date"] as const)(
+    "reports measured-nothing, without naming the nested folder, when the %s projection measured nothing",
     (projection) => {
       const repoPaths = everyOk({
         entries: ["src/a.ts", "src/b.ts", "hone.eslint.mjs", "packages/web"] as const,
@@ -629,8 +667,12 @@ describe("createNamedRunReport, findings and records", () => {
       const [clockSources, testBodyLogic, castExpressions] = addresses.value;
       const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
 
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+
       const report = createNamedRunReport({
         ...runRequest,
+        selection: createSelectsCast({ edition: firstEdition.value, castExpressions }),
         tracked: [fileA, fileB],
         runs: [
           {
@@ -645,10 +687,7 @@ describe("createNamedRunReport, findings and records", () => {
           {
             kind: "engine-not-run",
             engine: { name: ESLINT },
-            projection: "not-included",
-            file: projectionFile,
-            nestedConfigurations: [nested],
-            recovery: { kind: "include-projection" },
+            projection: "measured-nothing",
           },
         ],
         assessment: [],
@@ -1338,7 +1377,7 @@ describe("createNamedRunReport, findings and records", () => {
           projection: "not-included",
           file: projectionFile,
           nestedConfigurations: [],
-          recovery: { kind: "include-projection" },
+          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
         },
       ],
     });

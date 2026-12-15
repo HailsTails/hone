@@ -7,9 +7,7 @@ import type {
   RunUnmeasured,
 } from "../../domain/report/run-report.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import type { ProjectionMiss } from "../../domain/runner/checks-run-report.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import {
@@ -40,6 +38,9 @@ const SLICE_FILE = "packages/web/hone.eslint.mjs";
 
 const LEGACY_FOLDER = "packages/legacy";
 
+const NOT_INCLUDED_DETAIL =
+  "the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration";
+
 const NOT_INCLUDED_TEXT =
   "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration";
 
@@ -47,7 +48,7 @@ const NOT_INCLUDED = {
   kind: "engine-not-run",
   engine: ESLINT_ENGINE,
   projection: "not-included",
-  recovery: { kind: "include-projection" },
+  recovery: { kind: "engine-instructions", detail: NOT_INCLUDED_DETAIL },
 } satisfies Omit<
   Extract<EngineNotRun, { readonly projection: "not-included" }>,
   "file" | "nestedConfigurations"
@@ -137,53 +138,6 @@ describe("unmeasuredLine", () => {
 
     expect(printed).toBe(NOT_INCLUDED_TEXT);
   });
-
-  it.each<{ readonly named: string; readonly judged: ProjectionMiss; readonly line: string }>([
-    {
-      named: "a rule no file under check configures",
-      judged: { reason: "rule-unconfigured", ruleId: "hone/parameter-count" },
-      line: "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect: no file under check has hone/parameter-count configured; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
-    },
-    {
-      named: "a recorded file the configuration leaves the rule on in",
-      judged: {
-        reason: "record-unapplied",
-        file: repoPathOf("src/wide.ts"),
-        ruleId: "hone/parameter-count",
-        setting: "on",
-      },
-      line: "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect: src/wide.ts has a record that turns hone/parameter-count off, but the configuration leaves hone/parameter-count on there; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
-    },
-    {
-      named: "a recorded file the configuration leaves the rule unconfigured in",
-      judged: {
-        reason: "record-unapplied",
-        file: repoPathOf("src/wide.ts"),
-        ruleId: "hone/parameter-count",
-        setting: "unconfigured",
-      },
-      line: "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect: src/wide.ts has a record that turns hone/parameter-count off, but the configuration leaves hone/parameter-count unconfigured there; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
-    },
-  ])(
-    "names $named, as the engine judged, when its projection is not in effect",
-    ({ judged, line }) => {
-      const projectionFile = createRepoPath(PROJECTION_FILE);
-      assert(projectionFile.outcome === "ok");
-
-      const printed = unmeasuredLine({
-        projectCommand: PROJECT_COMMAND,
-        unmeasured: {
-          ...NOT_INCLUDED,
-          recovery: { kind: "include-projection", judged },
-          file: projectionFile.value,
-          nestedConfigurations: [],
-        },
-        problems: [],
-      });
-
-      expect(printed).toBe(line);
-    },
-  );
 
   it("names the nested configurations under which an engine's projection is not in effect", () => {
     const paths = everyOk({
@@ -277,21 +231,6 @@ describe("unmeasuredLine", () => {
 
     expect(line).toBe(NOT_INCLUDED_TEXT);
   });
-
-  it("names the typed projection to spread when the repository projects the ts kind", () => {
-    const typedFile = createRepoPath("hone.eslint.ts");
-    assert(typedFile.outcome === "ok");
-
-    const line = unmeasuredLine({
-      projectCommand: PROJECT_COMMAND,
-      unmeasured: { ...NOT_INCLUDED, file: typedFile.value, nestedConfigurations: [] },
-      problems: [],
-    });
-
-    expect(line).toBe(
-      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.ts, or of a package's own hone.eslint.ts in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
-    );
-  });
 });
 
 describe("projectionProblemLine", () => {
@@ -332,7 +271,12 @@ describe("projectionProblemLine", () => {
         scope: "slice",
         engine: ESLINT_ENGINE,
         state: "unconfigured",
-        recovery: { kind: "generate-configuration" },
+        recovery: {
+          kind: "engine-instructions",
+          detail:
+            "packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
+          afterwards: "check",
+        },
       },
       file: SLICE_FILE,
       line: "eslint unconfigured packages/web/hone.eslint.mjs: packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
@@ -361,6 +305,7 @@ describe("projectionProblemLine", () => {
         recovery: {
           kind: "engine-instructions",
           detail: "the repository root has no tracked config",
+          afterwards: "project",
         },
       },
       file: "hone.oxlint.json",

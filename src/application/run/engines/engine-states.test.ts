@@ -114,12 +114,42 @@ describe("engineUnmeasuredOf", () => {
     ]);
   });
 
-  it.each([
-    { projection: "not-included", recovery: { kind: "include-projection" } },
-    { projection: "current-with-file" },
-    { projection: "out-of-date" },
-  ] as const)(
-    "names a nested folder beyond all measured coverage when projection is $projection",
+  it("names a nested folder beyond all measured coverage when projection is not-included", () => {
+    const paths = everyOk({
+      entries: [TRACKED, PROJECTION_FILE, "pkg"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, projectionFile, folder] = paths.value;
+
+    const engineUnmeasured = engineUnmeasuredOf({
+      runs: [
+        {
+          ...ESLINT_RUN,
+          projection: "not-included",
+          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+          projectionFile,
+          nestedConfigurations: [folder],
+        },
+      ],
+      tracked: [source],
+      selected: [],
+    });
+
+    expect(engineUnmeasured).toEqual([
+      {
+        kind: "engine-not-run",
+        engine: ESLINT_ENGINE,
+        projection: "not-included",
+        file: projectionFile,
+        nestedConfigurations: [folder],
+        recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+      },
+    ]);
+  });
+
+  it.each([{ projection: "current-with-file" }, { projection: "out-of-date" }] as const)(
+    "reports measured-nothing for a run that measured no file under nested configurations when projection is $projection",
     (row) => {
       const paths = everyOk({
         entries: [TRACKED, PROJECTION_FILE, "pkg"] as const,
@@ -129,20 +159,21 @@ describe("engineUnmeasuredOf", () => {
       const [source, projectionFile, folder] = paths.value;
 
       const engineUnmeasured = engineUnmeasuredOf({
-        runs: [{ ...ESLINT_RUN, ...row, projectionFile, nestedConfigurations: [folder] }],
+        runs: [
+          {
+            ...ESLINT_RUN,
+            ...row,
+            coverage: { kind: "scoped", candidateFiles: [source], inapplicable: [] },
+            projectionFile,
+            nestedConfigurations: [folder],
+          },
+        ],
         tracked: [source],
-        selected: [],
+        selected: [{ address: CAST, engine: ESLINT }],
       });
 
       expect(engineUnmeasured).toEqual([
-        {
-          kind: "engine-not-run",
-          engine: ESLINT_ENGINE,
-          projection: "not-included",
-          file: projectionFile,
-          nestedConfigurations: [folder],
-          recovery: { kind: "include-projection" },
-        },
+        { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
       ]);
     },
   );
@@ -458,7 +489,11 @@ describe("engineProblemsOf", () => {
         {
           file: sliceC,
           state: "unconfigured",
-          recovery: { kind: "generate-configuration" },
+          recovery: {
+            kind: "engine-instructions",
+            detail: "packages/a has no eslint configuration file on disk",
+            afterwards: "check",
+          },
         },
       ],
     };
@@ -482,7 +517,11 @@ describe("engineProblemsOf", () => {
         scope: "slice",
         engine: ESLINT_ENGINE,
         state: "unconfigured",
-        recovery: { kind: "generate-configuration" },
+        recovery: {
+          kind: "engine-instructions",
+          detail: "packages/a has no eslint configuration file on disk",
+          afterwards: "check",
+        },
         file: "packages/c/hone.eslint.mjs",
       },
     ]);
@@ -568,7 +607,11 @@ describe("refreshableProjectionOf", () => {
           scope: "slice",
           engine: ESLINT_ENGINE,
           state: "unconfigured",
-          recovery: { kind: "generate-configuration" },
+          recovery: {
+            kind: "engine-instructions",
+            detail: "packages/a has no eslint configuration file on disk",
+            afterwards: "check",
+          },
           file: slice.value,
         },
       ],
@@ -592,7 +635,7 @@ describe("refreshableProjectionOf", () => {
           projection: "not-included",
           file: projectionFile.value,
           nestedConfigurations: [],
-          recovery: { kind: "include-projection" },
+          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
         },
       ],
     });
@@ -644,7 +687,11 @@ describe("refreshableProjectionOf", () => {
           scope: "slice",
           engine: ESLINT_ENGINE,
           state: "unconfigured",
-          recovery: { kind: "generate-configuration" },
+          recovery: {
+            kind: "engine-instructions",
+            detail: "packages/a has no eslint configuration file on disk",
+            afterwards: "check",
+          },
           file: slice.value,
         },
         problem,
