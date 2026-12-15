@@ -211,9 +211,10 @@ describe("createVersionOneEslintMeasurement", () => {
       installRoot,
     });
     const projection = createProjection(paths);
+    const eslintRun = createEslintRun(paths);
     const runNamedConfiguration = vi.fn<RunNamedConfiguration>().mockResolvedValue({
       outcome: "ok",
-      value: { report: createEslintRun(paths), unappliedSlices: [] },
+      value: { report: eslintRun, unappliedSlices: [] },
     });
     const loadNamedConfigurationRun = vi
       .fn<() => Promise<{ readonly outcome: "ok"; readonly value: RunNamedConfiguration }>>()
@@ -221,11 +222,16 @@ describe("createVersionOneEslintMeasurement", () => {
     const measure = createVersionOneEslintMeasurement({ loadNamedConfigurationRun });
     await measure({ run, projection });
 
-    await measure({ run, projection });
+    const measured = await measure({ run, projection });
 
     expect({
+      measured,
       loads: loadNamedConfigurationRun.mock.calls.length,
       runs: runNamedConfiguration.mock.calls.length,
-    }).toStrictEqual({ loads: 1, runs: 2 });
+    }).toStrictEqual({
+      measured: { outcome: "ok", value: { report: eslintRun, unappliedSlices: [] } },
+      loads: 1,
+      runs: 2,
+    });
   });
 });
