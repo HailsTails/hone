@@ -466,6 +466,7 @@ const createStubStages = ({
       tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
   engines: vi
@@ -1239,6 +1240,7 @@ const EMPTY_RUN_REPORT: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
   excluded: [],
+  fixtures: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],

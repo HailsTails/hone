@@ -26,6 +26,12 @@ const WEB_CONFIG = "packages/web/hone.config.json";
 
 const DIST_CONFIG = "dist/hone.config.json";
 
+const ORDER_FIXTURE = "src/fixtures/order.ts";
+
+const DIST_FIXTURE = "dist/fixtures/order.ts";
+
+const WEB_FIXTURE = "packages/web/fixtures/order.ts";
+
 const POSIX: Pick<PathPort, "join"> = {
   join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/a.ts"),
 };
@@ -46,6 +52,7 @@ const createCheckedTree = (request: {
   readonly repoRoot: AbsolutePath;
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly string[];
   readonly roots: readonly RepoPath[];
 }) =>
   readCheckedTree({
@@ -54,6 +61,7 @@ const createCheckedTree = (request: {
     path: POSIX,
     repoRoot: request.repoRoot,
     excluded: request.excluded,
+    fixtures: request.fixtures,
     eslintConfigRoots: request.roots,
   });
 
@@ -72,6 +80,7 @@ describe("readCheckedTree", () => {
       repoRoot: repo.value,
       tracked: [a, distB, webX],
       excluded: [dist],
+      fixtures: [],
       roots: [packagesWeb],
     });
 
@@ -85,6 +94,7 @@ describe("readCheckedTree", () => {
         },
         unmatchedExcludes: [],
         nestedRepositories: [],
+        fixtureFiles: [],
       },
     });
   });
@@ -103,6 +113,7 @@ describe("readCheckedTree", () => {
       path: { join },
       repoRoot: repo.value,
       excluded: [],
+      fixtures: [],
       eslintConfigRoots: [],
     });
 
@@ -112,6 +123,7 @@ describe("readCheckedTree", () => {
         tree: { tracked: [A], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
         nestedRepositories: [],
+        fixtureFiles: [],
       },
     });
     expect(join.mock.calls).toEqual([[{ segments: [repo.value, A] }]]);
@@ -133,6 +145,7 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [],
+      fixtures: [],
       eslintConfigRoots: [],
     });
 
@@ -142,6 +155,7 @@ describe("readCheckedTree", () => {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
         nestedRepositories: [],
+        fixtureFiles: [],
       },
     });
   });
@@ -165,6 +179,7 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [dist, packagesWeb],
+      fixtures: [],
       eslintConfigRoots: [],
     });
 
@@ -174,6 +189,7 @@ describe("readCheckedTree", () => {
         tree: { tracked: [], unchecked: [DIST_B], declaredConfigRoots: [] },
         unmatchedExcludes: [PACKAGES_WEB],
         nestedRepositories: [],
+        fixtureFiles: [],
       },
     });
   });
@@ -194,6 +210,7 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [],
+      fixtures: [],
       eslintConfigRoots: [],
     });
 
@@ -214,6 +231,7 @@ describe("readCheckedTree", () => {
       repoRoot: repo.value,
       tracked: [a, webConfig, webX],
       excluded: [],
+      fixtures: [],
       roots: [],
     });
 
@@ -223,6 +241,7 @@ describe("readCheckedTree", () => {
         tree: { tracked: [A], unchecked: [WEB_CONFIG, WEB_X], declaredConfigRoots: [] },
         unmatchedExcludes: [],
         nestedRepositories: [PACKAGES_WEB],
+        fixtureFiles: [],
       },
     });
   });
@@ -241,6 +260,7 @@ describe("readCheckedTree", () => {
       repoRoot: repo.value,
       tracked: [a, webConfig, webX],
       excluded: [],
+      fixtures: [],
       roots: [packagesWeb],
     });
 
@@ -250,6 +270,7 @@ describe("readCheckedTree", () => {
         tree: { tracked: [A], unchecked: [WEB_CONFIG, WEB_X], declaredConfigRoots: [] },
         unmatchedExcludes: [],
         nestedRepositories: [PACKAGES_WEB],
+        fixtureFiles: [],
       },
     });
   });
@@ -268,6 +289,7 @@ describe("readCheckedTree", () => {
       repoRoot: repo.value,
       tracked: [a, distConfig, distB],
       excluded: [dist],
+      fixtures: [],
       roots: [],
     });
 
@@ -281,6 +303,66 @@ describe("readCheckedTree", () => {
         },
         unmatchedExcludes: [],
         nestedRepositories: [],
+        fixtureFiles: [],
+      },
+    });
+  });
+
+  it("sets a file in a fixture folder aside from the checked files, holds it unchecked and lists it, and keeps a file beside the folder", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = everyOk({ entries: [A, ORDER_FIXTURE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [a, orderFixture] = paths.value;
+
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      tracked: [a, orderFixture],
+      excluded: [],
+      fixtures: ["fixtures"],
+      roots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [A], unchecked: [ORDER_FIXTURE], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        nestedRepositories: [],
+        fixtureFiles: [ORDER_FIXTURE],
+      },
+    });
+  });
+
+  it("lists no fixture file that the settings exclude or a nested repository holds", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = everyOk({
+      entries: [A, DIST_FIXTURE, WEB_CONFIG, WEB_FIXTURE, DIST] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [a, distFixture, webConfig, webFixture, dist] = paths.value;
+
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      tracked: [a, distFixture, webConfig, webFixture],
+      excluded: [dist],
+      fixtures: ["fixtures"],
+      roots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: {
+          tracked: [A],
+          unchecked: [DIST_FIXTURE, WEB_CONFIG, WEB_FIXTURE],
+          declaredConfigRoots: [],
+        },
+        unmatchedExcludes: [],
+        nestedRepositories: [PACKAGES_WEB],
+        fixtureFiles: [],
       },
     });
   });
@@ -296,6 +378,7 @@ describe("readCheckedTree", () => {
       repoRoot: repo.value,
       tracked: [a],
       excluded: [],
+      fixtures: [],
       roots: [packagesWeb],
     });
 

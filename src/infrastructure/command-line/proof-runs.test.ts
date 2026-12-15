@@ -18,6 +18,7 @@ const AFTER: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
   excluded: [],
+  fixtures: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],

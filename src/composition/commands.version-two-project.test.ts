@@ -386,6 +386,7 @@ const createProjectingStages = (request: {
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
   engines: vi.fn<VersionTwoStages["engines"]>(),

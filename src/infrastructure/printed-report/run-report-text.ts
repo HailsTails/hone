@@ -61,6 +61,7 @@ type SectionLines = (request: RunReportRequest) => readonly string[];
 
 const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   excluded: (request) => request.report.excluded,
+  fixtures: (request) => request.report.fixtures,
   "nested-repositories": (request) =>
     request.report["nested-repositories"].map((folder) => mapNestedRepositoryToLine({ folder })),
   "not-adopted": (request) => request.report["not-adopted"].map((check) => checkLine({ check })),

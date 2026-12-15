@@ -56,12 +56,14 @@ export const createRunMeasurements = (request: {
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly string[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 }): RunMeasurements => ({
   runs: request.runs.map((run) => createRunMeasurement({ run, selected: request.selected })),
   tracked: request.tracked,
   excluded: request.excluded,
+  fixtures: request.fixtures,
   generated: request.generated,
   nestedRepositories: request.nestedRepositories,
 });

@@ -28,7 +28,7 @@ import type {
   StatedDebt,
   SymptomReach,
 } from "../hone-records/hone-record.ts";
-import type { RunMeasurement } from "../measurement/measured-at.ts";
+import type { RunMeasurement, RunMeasurements } from "../measurement/measured-at.ts";
 import type { WhyChain } from "../why-chain.ts";
 import {
   type Answering,
@@ -617,6 +617,15 @@ const createZodDependency = (paths: { readonly dependenciesFile: RepoPath }): Pl
 
 const NOTHING_TOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
 
+const NOTHING_MEASURED: RunMeasurements = {
+  runs: [],
+  tracked: [],
+  nestedRepositories: [],
+  generated: [],
+  excluded: [],
+  fixtures: [],
+};
+
 const createFileATouched = (paths: { readonly fileA: RepoPath }): TouchedSet => ({
   measured: "yes",
   paths: new Set([paths.fileA]),
@@ -700,7 +709,7 @@ describe("answerFindings with no records", () => {
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -772,13 +781,7 @@ describe("answerFindings, answer", () => {
         findings: [noClassInA],
         touched: NOTHING_TOUCHED,
         runs: [],
-        measurements: {
-          runs: [],
-          tracked: [],
-          nestedRepositories: [],
-          generated: [],
-          excluded: [],
-        },
+        measurements: NOTHING_MEASURED,
       });
 
       expect(answering).toEqual({
@@ -811,7 +814,7 @@ describe("answerFindings, answer", () => {
       findings: [uuidInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -837,7 +840,7 @@ describe("answerFindings, answer", () => {
       findings: [lodashSubpath],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -864,7 +867,7 @@ describe("answerFindings, answer", () => {
       findings: [lodashImportInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -914,7 +917,7 @@ describe("answerFindings, answer", () => {
       findings: [uuidSubpath],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -961,7 +964,7 @@ describe("answerFindings, answer", () => {
       findings: [lodashInIds],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1012,7 +1015,7 @@ describe("answerFindings, answer", () => {
       findings: [castToRow, castToOther],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1060,7 +1063,7 @@ describe("answerFindings, answer", () => {
       findings: [castWithNoTarget, secondCastWithNoTarget],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1113,7 +1116,7 @@ describe("answerFindings, answer", () => {
       findings: [castWithPartyOnly],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1164,7 +1167,7 @@ describe("answerFindings, answer", () => {
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1213,7 +1216,7 @@ describe("answerFindings, answer", () => {
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1256,7 +1259,7 @@ describe("answerFindings, answer", () => {
       findings: [uuidImport, zodImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1293,7 +1296,7 @@ describe("answerFindings, answer", () => {
       findings: [uuidImport, zodImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1324,7 +1327,7 @@ describe("answerFindings, answer", () => {
       findings: [noClassInB],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1351,7 +1354,7 @@ describe("answerFindings, answer", () => {
       findings: [forOfInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1378,7 +1381,7 @@ describe("answerFindings, answer", () => {
       findings: [uncataloguedInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1407,7 +1410,7 @@ describe("answerFindings, forfeit", () => {
       findings: [noClassInA],
       touched: createFileATouched({ fileA }),
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1434,7 +1437,7 @@ describe("answerFindings, forfeit", () => {
       findings: [noClassInA],
       touched: ELSEWHERE,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1460,7 +1463,7 @@ describe("answerFindings, forfeit", () => {
       findings: [noClassInA],
       touched: createFileATouched({ fileA }),
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1496,13 +1499,7 @@ describe("answerFindings, forfeit", () => {
         findings: [noClassInA],
         touched,
         runs: [],
-        measurements: {
-          runs: [],
-          tracked: [],
-          nestedRepositories: [],
-          generated: [],
-          excluded: [],
-        },
+        measurements: NOTHING_MEASURED,
       });
 
       expect(answering).toEqual({
@@ -1535,7 +1532,7 @@ describe("answerFindings, a record naming one check", () => {
       findings: [noClassInA, noThisInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1571,7 +1568,7 @@ describe("answerFindings, a record naming one check", () => {
       findings: [noClassInAByEslint],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1598,7 +1595,7 @@ describe("answerFindings, a record naming one check", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1631,7 +1628,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1668,7 +1665,7 @@ describe("answerFindings, paid debt", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1695,7 +1692,7 @@ describe("answerFindings, paid debt", () => {
       findings: [forOfInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1726,7 +1723,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1758,7 +1755,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1796,7 +1793,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1832,7 +1829,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1870,7 +1867,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1908,7 +1905,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1966,7 +1963,7 @@ describe("answerFindings, paid debt", () => {
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2001,7 +1998,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noClassInA, noThisInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2044,7 +2041,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noThisInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2110,7 +2107,7 @@ describe("answerFindings, paid debt", () => {
       findings: [uuidImport, lodashImport, lodashInIds],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2147,7 +2144,7 @@ describe("answerFindings, paid debt", () => {
       findings: [noClassInA],
       touched: createFileATouched({ fileA }),
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2177,7 +2174,7 @@ describe("answerFindings, stale", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2199,7 +2196,7 @@ describe("answerFindings, stale", () => {
       findings: [],
       touched: createFileATouched({ fileA }),
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2219,7 +2216,7 @@ describe("answerFindings, stale", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual(NOTHING_ANSWERED);
@@ -2242,7 +2239,7 @@ describe("answerFindings, stale", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2267,7 +2264,7 @@ describe("answerFindings, natives held", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2301,7 +2298,7 @@ describe("answerFindings, natives held", () => {
       records: [debtOnClassInA, locatedClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
     });
 
@@ -2333,7 +2330,7 @@ describe("answerFindings, natives held", () => {
       records: [createDebtOnClassInA({ fileA, debtFile })],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [
         {
           mechanism: AUDIT,
@@ -2367,7 +2364,7 @@ describe("answerFindings, natives held", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2396,7 +2393,7 @@ describe("answerFindings, natives held", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2422,7 +2419,7 @@ describe("answerFindings, natives held", () => {
       records: [debtOnClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [
         {
           mechanism: AUDIT,
@@ -2458,7 +2455,7 @@ describe("answerFindings, natives held", () => {
       findings: [],
       touched: createFileATouched({ fileA }),
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2514,7 +2511,7 @@ describe("answerFindings, natives held", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInIds] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2550,7 +2547,7 @@ describe("answerFindings, natives held", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2575,7 +2572,7 @@ describe("answerFindings, natives held", () => {
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [scriptRuleOff] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2597,7 +2594,7 @@ describe("answerFindings, natives held", () => {
       records: [debtOnClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [
         {
           mechanism: ESLINT,
@@ -2636,7 +2633,7 @@ describe("answerFindings, natives held", () => {
       records: [],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [
         {
           mechanism: ESLINT,
@@ -2725,7 +2722,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       findings: [heritageFindingInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2754,7 +2751,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       findings: [misnamedFindingInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2781,7 +2778,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       findings: [heritageByEslint],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2807,7 +2804,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       records: [locatedClassHeritageInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [inlineRun({ nativeExceptions: [heritageDisableInA] })],
     });
 
@@ -2835,7 +2832,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       records: [locatedClassSyntaxInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [inlineRun({ nativeExceptions: [heritageDisableInA] })],
     });
 
@@ -2862,7 +2859,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
       records: [locatedClassSyntaxInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
     });
 
@@ -2926,6 +2923,7 @@ const answerRecord = (request: {
   readonly measurements: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly string[];
   readonly nestedRepositories: readonly RepoPath[];
 }): Answering =>
   answerFindings({
@@ -2941,6 +2939,7 @@ const answerRecord = (request: {
       nestedRepositories: request.nestedRepositories,
       generated: [],
       excluded: request.excluded,
+      fixtures: request.fixtures,
     },
   });
 
@@ -2989,6 +2988,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileA }), eslintMeasured],
     });
@@ -3030,6 +3030,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: unmappedAtBase,
       measurements: [createWalkerRun({ file: fileA }), eslintMeasured],
     });
@@ -3054,6 +3055,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3077,6 +3079,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: debtOnClassSyntaxInA,
       measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3100,6 +3103,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: debtOnClassSyntaxInA,
       measurements: [createWalkerRun({ file: fileB })],
     });
@@ -3123,6 +3127,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [],
     });
@@ -3146,6 +3151,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: [fileB],
       excluded: [],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3169,6 +3175,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: [fileB],
       excluded: [fileA],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3192,6 +3199,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: [fileB],
       excluded: [src],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3199,6 +3207,30 @@ describe("answerFindings, what the runs measured", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       stale: [staleFor({ placed: debtOnClassInA, reason: "file-excluded" })],
+    });
+  });
+
+  it("lists a record as stale when a fixture folder holds its file, as no check judges the test data there", () => {
+    const built = everyOk({
+      entries: ["src/fixtures/class-in-a.ts", FILE_B, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fixtureFile, fileB, debtFile] = built.value;
+    const debtOnClassInFixture = createDebtOnClassInA({ fileA: fixtureFile, debtFile });
+
+    const answering = answerRecord({
+      nestedRepositories: [],
+      tracked: [fileB],
+      excluded: [],
+      fixtures: ["fixtures"],
+      record: debtOnClassInFixture,
+      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [staleFor({ placed: debtOnClassInFixture, reason: "file-fixture" })],
     });
   });
 
@@ -3231,6 +3263,7 @@ describe("answerFindings, what the runs measured", () => {
         nestedRepositories: [],
         generated: [{ files: [FILE_A], outsideParty: "openapi" }],
         excluded: [],
+        fixtures: [],
       },
     });
 
@@ -3263,6 +3296,7 @@ describe("answerFindings, what the runs measured", () => {
         nestedRepositories: [],
         generated: [{ files: [FILE_A], outsideParty: "openapi" }],
         excluded: [],
+        fixtures: [],
       },
     });
 
@@ -3284,6 +3318,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [packagesWeb],
       tracked: [fileB],
       excluded: [],
+      fixtures: [],
       record: createDebtOnClassInA({ fileA: webFile, debtFile }),
       measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3320,6 +3355,7 @@ describe("answerFindings, what the runs measured", () => {
         nestedRepositories: [packagesWeb],
         generated: [],
         excluded: [],
+        fixtures: [],
       },
     });
 
@@ -3344,6 +3380,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: [fileA],
       excluded: [],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3367,6 +3404,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: adapterDeviationInA,
       measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3396,7 +3434,7 @@ it("retains touched debt and totals each check across the changed files when a f
     findings: [noClassInA],
     touched: createFileATouched({ fileA }),
     runs: [],
-    measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+    measurements: NOTHING_MEASURED,
     readComparison: () => ({
       base: {
         measured: "yes",
@@ -3465,11 +3503,8 @@ it("holds a head debt count to what it answers when an outside-party location he
     },
     runs: [],
     measurements: {
-      runs: [],
+      ...NOTHING_MEASURED,
       tracked: createTracked({ fileA, fileB, idsAdapter }),
-      nestedRepositories: [],
-      generated: [],
-      excluded: [],
     },
     readComparison: () => ({
       base: { measured: "yes", placements: [landed] },
@@ -3627,11 +3662,9 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3673,11 +3706,9 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "no", base: { state: "not-given" } },
@@ -3736,11 +3767,9 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3804,11 +3833,9 @@ describe("answerFindings, debt counts", () => {
         },
       ],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3841,11 +3868,9 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3883,11 +3908,9 @@ describe("answerFindings, debt counts", () => {
       touched: createFileATouched({ fileA }),
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3920,11 +3943,9 @@ describe("answerFindings, debt counts", () => {
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3983,11 +4004,9 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [carried, counted] },
@@ -4043,11 +4062,9 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [counted] },
@@ -4102,11 +4119,9 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: [fileA],
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
@@ -4164,11 +4179,9 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: [fileA],
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
@@ -4218,11 +4231,9 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
@@ -4296,6 +4307,7 @@ const createHeldFileAnswering = (request: {
       nestedRepositories: [],
       generated: [],
       excluded: [],
+      fixtures: [],
     },
     readComparison: () => ({
       base: { measured: "yes", placements: [counted] },

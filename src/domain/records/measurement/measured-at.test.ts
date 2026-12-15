@@ -57,6 +57,7 @@ const createRunsIndex = (request: {
       nestedRepositories: [],
       generated: [],
       excluded: [],
+      fixtures: [],
     },
   });
 
@@ -161,6 +162,7 @@ describe("mapPlaceToMeasurement", () => {
       nestedRepositories: [],
       generated: [],
       excluded: [],
+      fixtures: [],
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -183,6 +185,7 @@ describe("mapPlaceToMeasurement", () => {
       nestedRepositories: [],
       generated: [],
       excluded: [fileA.value],
+      fixtures: [],
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -205,11 +208,56 @@ describe("mapPlaceToMeasurement", () => {
       nestedRepositories: [],
       generated: [],
       excluded: [srcFolder.value],
+      fixtures: [],
     };
 
     const measurement = mapPlaceToMeasurement({
       measurements: createMeasurementIndex({ measurements }),
       reached: { ...AT_FILE_A, file: fileA.value },
+    });
+
+    expect(measurement).toBe("excluded");
+  });
+
+  it("says fixture, not gone, for a file in a fixture folder, which is out of the tracked files", () => {
+    const orderFixture = createRepoPath("src/fixtures/order.ts");
+    assert(orderFixture.outcome === "ok");
+
+    const measurements: RunMeasurements = {
+      runs: [createEslintRun({ selected: [CAST], measured: [] })],
+      tracked: [],
+      nestedRepositories: [],
+      generated: [],
+      excluded: [],
+      fixtures: ["fixtures"],
+    };
+
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements }),
+      reached: { ...AT_FILE_A, file: orderFixture.value },
+    });
+
+    expect(measurement).toBe("fixture");
+  });
+
+  it("says excluded, not fixture, for a fixture file inside an excluded folder", () => {
+    const orderFixture = createRepoPath("src/fixtures/order.ts");
+    assert(orderFixture.outcome === "ok");
+    const srcFolder = createRepoPath("src");
+    assert(srcFolder.outcome === "ok");
+
+    const measurements: RunMeasurements = {
+      runs: [createEslintRun({ selected: [CAST], measured: [] })],
+      tracked: [],
+      nestedRepositories: [],
+      generated: [],
+      excluded: [srcFolder.value],
+      fixtures: ["fixtures"],
+    };
+
+    const measurement = mapPlaceToMeasurement({
+      measurements: createMeasurementIndex({ measurements }),
+      reached: { ...AT_FILE_A, file: orderFixture.value },
     });
 
     expect(measurement).toBe("excluded");
@@ -227,6 +275,7 @@ describe("mapPlaceToMeasurement", () => {
       nestedRepositories: [srcFolder.value],
       generated: [],
       excluded: [],
+      fixtures: [],
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -252,6 +301,7 @@ describe("mapPlaceToMeasurement", () => {
         nestedRepositories: [],
         generated: [{ files: ["src"], outsideParty: "openapi" }],
         excluded: [],
+        fixtures: [],
       };
 
       const measurement = mapPlaceToMeasurement({
@@ -279,6 +329,7 @@ describe("mapPlaceToMeasurement", () => {
           nestedRepositories: [],
           generated: [],
           excluded: [],
+          fixtures: [],
         },
       }),
       reached: { ...AT_FILE_A, file: fileA.value },

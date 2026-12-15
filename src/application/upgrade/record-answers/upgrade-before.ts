@@ -53,12 +53,13 @@ type Ready = { readonly selected: SelectionReading; readonly tree: CheckedTree }
 
 const ESLINT = "eslint";
 
-const readyOf = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
+const readSelectionAndTree = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
   const read = check.selectionRepository.read();
   if (read.outcome === "failed") return read;
   const tree = readCheckedTree({
     ...check,
     excluded: read.value.excluded,
+    fixtures: [],
     eslintConfigRoots: read.value.eslintConfigRoots,
   });
   return tree.outcome === "failed"
@@ -257,7 +258,7 @@ export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {
   let readiness: Result<Ready, LoadFailure> | undefined;
   const before: ReadBefore = {
     request,
-    readReady: () => (readiness ??= readyOf(request.check)),
+    readReady: () => (readiness ??= readSelectionAndTree(request.check)),
   };
   return {
     enginePass: createBeforeEnginePass(before),

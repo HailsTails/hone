@@ -48,9 +48,15 @@ import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { BoundCheckHit, BoundCheckException } from "../../domain/runner/check-observations.ts";
 import type { ChecksSliceProblem, MisnamedRuleId } from "../../domain/runner/checks-run-report.ts";
+import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { NamedEngineProjection, NamedEngineRun } from "../ports/engine/engine-run.ts";
-import { type RunReportRequest, createNamedRunReport } from "./run-report-of.ts";
+import {
+  type RunReportRequest,
+  createNamedRunReport,
+  mapSettingsToReportSettings,
+} from "./run-report-of.ts";
+import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
@@ -546,6 +552,8 @@ const createReportFixtures = (request: {
     catalogue: catalogue.reportCatalogue,
     selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
     excluded: [],
+    fixtures: [],
+    fixtureFiles: [],
     generated: [],
     notes: [],
     records: NO_RECORDS,
@@ -577,6 +585,7 @@ const EMPTY_REPORT: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
   excluded: [],
+  fixtures: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],
@@ -1553,6 +1562,56 @@ describe("createNamedRunReport, findings and records", () => {
       ...EMPTY_REPORT,
       excluded: [fileA],
       stale: [{ kind: "record", record: { placed: debt, reason: "file-excluded" } }],
+    });
+  });
+
+  it("lists the fixture files and calls a record on one stale, as a fixture folder holds test data no check judges", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/fixtures/order.ts",
+        "src/b.ts",
+        "hone.eslint.mjs",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [orderFixture, fileB, projectionFile, debtFile] = repoPaths.value;
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
+    const debt = createDebtRecord({ file: orderFixture, index: 0, recordFile: debtFile });
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      selection: selectsCast,
+      fixtures: ["fixtures"],
+      fixtureFiles: [orderFixture],
+      tracked: [fileB],
+      records: { ...NO_RECORDS, records: [debt] },
+      runs: [
+        {
+          ...createEngineRun({
+            hits: [],
+            projection: "current",
+            fileA: orderFixture,
+            projectionFile,
+          }),
+          measured: [
+            { check: "claimed-type#cast-expressions", file: fileB, ruleSet: TOOL_RULE_SET },
+          ],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      fixtures: [orderFixture],
+      stale: [{ kind: "record", record: { placed: debt, reason: "file-fixture" } }],
     });
   });
 
@@ -2706,5 +2765,46 @@ it("hands the landing's file-wide directives to the comparison, which baselines 
     checkTotals: [],
     baselined: [{ check: CAST_HIT.check, file: fileA }],
     debtComparison: { revision: landingCommit.value, issues: [] },
+  });
+});
+
+describe("mapSettingsToReportSettings", () => {
+  it("hands the report the selection, its excluded paths, the fixture folders, generated, the notes and the available checks", () => {
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
+    const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
+    const notes = [{ kind: "declared-not-read", key: "layers" }] as const;
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const { clockCheck } = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const selection = {
+      selected: [],
+      notRun: [],
+      notAdopted: [],
+      excluded: [dist.value],
+      eslintConfigRoots: [],
+    };
+    const settings: NamedSettingsReading = {
+      runSettings: { reportOutput: "full", assessment: { forfeiture: "this-run" } },
+      eslintConfigLookup: { lookup: "detected" },
+      eslintProjectionKind: "mjs",
+      target: undefined,
+      conventions: { ...DEFAULT_CONVENTIONS, generated, fixtures: ["testdata"] },
+      notes,
+      available: [clockCheck],
+      selection,
+    };
+
+    const reportSettings = mapSettingsToReportSettings({ settings });
+
+    expect(reportSettings).toEqual({
+      selection,
+      excluded: [dist.value],
+      fixtures: ["testdata"],
+      generated,
+      notes,
+      available: [clockCheck],
+    });
   });
 });

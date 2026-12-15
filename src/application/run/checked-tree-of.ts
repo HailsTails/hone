@@ -2,6 +2,7 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import { createUnmatchedExcludes, exclusionOf } from "../../domain/repository/exclusion.ts";
+import { mapPathToFixturePlace } from "../../domain/repository/fixture-files.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
@@ -20,6 +21,7 @@ type TreeRequest = {
   readonly path: Pick<PathPort, "join">;
   readonly repoRoot: AbsolutePath;
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly string[];
   readonly eslintConfigRoots: readonly RepoPath[];
 };
 
@@ -38,6 +40,19 @@ const trackedFolderOf = (request: {
     ? "tracked"
     : "untracked";
 
+const createUncheckedPaths = (request: {
+  readonly listed: readonly RepoPath[];
+  readonly excluded: readonly RepoPath[];
+  readonly nestedRepositories: readonly RepoPath[];
+  readonly fixtures: readonly string[];
+}): readonly RepoPath[] =>
+  request.listed.filter(
+    (trackedPath) =>
+      exclusionOf({ path: trackedPath, excluded: request.excluded }) === "excluded" ||
+      exclusionOf({ path: trackedPath, excluded: request.nestedRepositories }) === "excluded" ||
+      mapPathToFixturePlace({ path: trackedPath, fixtures: request.fixtures }) === "fixture",
+  );
+
 export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
   const listed = request.git.trackedPaths({ repoRoot: request.repoRoot });
   if (listed.outcome === "failed") {
@@ -50,12 +65,18 @@ export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading
     (trackedPath) => exclusionOf({ path: trackedPath, excluded: request.excluded }) === "checked",
   );
   const nestedRepositories = createNestedRepositories({ tracked: included });
-  const tracked = included
+  const present = included
     .filter(
       (trackedPath) =>
         exclusionOf({ path: trackedPath, excluded: nestedRepositories }) === "checked",
     )
     .filter((trackedPath) => presenceOf({ ...request, trackedPath }) === "present");
+  const [tracked, fixtureFiles] = (["checked", "fixture"] as const).map((place) =>
+    present.filter(
+      (trackedPath) =>
+        mapPathToFixturePlace({ path: trackedPath, fixtures: request.fixtures }) === place,
+    ),
+  );
   const declaredConfigRoots = request.eslintConfigRoots.filter(
     (folder) => exclusionOf({ path: folder, excluded: nestedRepositories }) === "checked",
   );
@@ -68,11 +89,12 @@ export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading
         value: {
           tree: {
             tracked,
-            unchecked: listed.value.filter(
-              (trackedPath) =>
-                exclusionOf({ path: trackedPath, excluded: request.excluded }) === "excluded" ||
-                exclusionOf({ path: trackedPath, excluded: nestedRepositories }) === "excluded",
-            ),
+            unchecked: createUncheckedPaths({
+              listed: listed.value,
+              excluded: request.excluded,
+              nestedRepositories,
+              fixtures: request.fixtures,
+            }),
             declaredConfigRoots,
           },
           unmatchedExcludes: createUnmatchedExcludes({
@@ -80,6 +102,7 @@ export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading
             tracked: listed.value,
           }),
           nestedRepositories,
+          fixtureFiles,
         },
       }
     : { outcome: "failed", error: { kind: "config-root-untracked", root: untracked } };

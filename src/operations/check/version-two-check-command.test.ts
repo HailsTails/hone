@@ -23,6 +23,7 @@ const EMPTY_TREE: CheckedTreeReading = {
   tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
   nestedRepositories: [],
   unmatchedExcludes: [],
+  fixtureFiles: [],
 };
 
 const SETTINGS_ABSENT: RunLoadFailure = {

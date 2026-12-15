@@ -1,0 +1,42 @@
+import { assert, describe, expect, it } from "vitest";
+
+import { mapPathToFixturePlace } from "./fixture-files.ts";
+import { createRepoPath } from "./repo-path.ts";
+
+describe("mapPathToFixturePlace", () => {
+  it.each([
+    { name: "a file in a fixture folder", path: "src/basket/fixtures/order.ts", place: "fixture" },
+    {
+      name: "a file in a folder nested in a fixture folder",
+      path: "fixtures/orders/large.ts",
+      place: "fixture",
+    },
+    { name: "a file beside the fixture folder", path: "src/basket/order.ts", place: "checked" },
+    {
+      name: "a file named like the fixture folder",
+      path: "src/basket/fixtures",
+      place: "checked",
+    },
+    {
+      name: "a file in a folder sharing the fixture folder's name as a prefix",
+      path: "src/fixtures-old/order.ts",
+      place: "checked",
+    },
+  ] as const)("places $name as $place", ({ path, place }) => {
+    const judgedPath = createRepoPath(path);
+    assert(judgedPath.outcome === "ok");
+
+    const placed = mapPathToFixturePlace({ path: judgedPath.value, fixtures: ["fixtures"] });
+
+    expect(placed).toBe(place);
+  });
+
+  it("checks every path when no fixture folder is declared", () => {
+    const orderFile = createRepoPath("src/basket/fixtures/order.ts");
+    assert(orderFile.outcome === "ok");
+
+    const placed = mapPathToFixturePlace({ path: orderFile.value, fixtures: [] });
+
+    expect(placed).toBe("checked");
+  });
+});

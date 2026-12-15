@@ -3,6 +3,7 @@ import {
   checkAddressTextOf,
 } from "../../language-layer/check-address-text.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
+import { mapPathToFixturePlace } from "../../repository/fixture-files.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
@@ -21,6 +22,7 @@ export type RunMeasurements = {
   readonly runs: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly string[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 };
@@ -31,6 +33,7 @@ export type Measurement =
   | "not-run"
   | "gone"
   | "excluded"
+  | "fixture"
   | "generated"
   | "nested-repository";
 
@@ -45,6 +48,7 @@ export type MeasurementIndex = {
   readonly runs: readonly IndexedRun[];
   readonly tracked: ReadonlySet<string>;
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly string[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 };
@@ -67,6 +71,7 @@ export const createMeasurementIndex = (request: {
   runs: request.measurements.runs.map((run) => createIndexedRun({ run })),
   tracked: new Set(request.measurements.tracked),
   excluded: request.measurements.excluded,
+  fixtures: request.measurements.fixtures,
   generated: request.measurements.generated,
   nestedRepositories: request.measurements.nestedRepositories,
 });
@@ -89,6 +94,9 @@ export const mapPlaceToMeasurement = (request: {
   }
   if (exclusionOf({ path: file, excluded: measurements.nestedRepositories }) === "excluded") {
     return "nested-repository";
+  }
+  if (mapPathToFixturePlace({ path: file, fixtures: measurements.fixtures }) === "fixture") {
+    return "fixture";
   }
   if (!measurements.tracked.has(file)) {
     return "gone";
