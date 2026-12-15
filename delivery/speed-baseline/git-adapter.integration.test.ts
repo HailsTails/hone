@@ -418,8 +418,9 @@ describe("removeTargetCopy, through real git", () => {
     fileText.write({ path: `${place.value}/kept.txt`, text: "kept" });
 
     const leftovers = removeTargetCopy({ ports: { copies, directories }, repo, copy: place.value });
+    const kept = fileText.exists({ path: `${place.value}/kept.txt` });
 
-    expect({ leftovers, kept: fileText.exists({ path: `${place.value}/kept.txt` }) }).toEqual({
+    expect({ leftovers, kept }).toEqual({
       leftovers: [],
       kept: "absent",
     });
@@ -441,8 +442,9 @@ describe("removeTargetCopy, through real git", () => {
     git.run({ arguments: ["worktree", "lock", place.value], cwd: repo });
 
     const leftovers = removeTargetCopy({ ports: { copies, directories }, repo, copy: place.value });
+    const kept = fileText.read({ path: `${place.value}/kept.txt` });
 
-    expect({ leftovers, kept: fileText.read({ path: `${place.value}/kept.txt` }) }).toEqual({
+    expect({ leftovers, kept }).toEqual({
       leftovers: [
         {
           kind: "target-copy-unremoved",
@@ -470,8 +472,9 @@ describe("removeTargetCopy, through real git", () => {
     scratch.removeTree({ path: path.join({ segments: [repo, ".git", "worktrees"] }) });
 
     const leftovers = removeTargetCopy({ ports: { copies, directories }, repo, copy: place.value });
+    const kept = fileText.exists({ path: `${place.value}/kept.txt` });
 
-    expect({ leftovers, kept: fileText.exists({ path: `${place.value}/kept.txt` }) }).toEqual({
+    expect({ leftovers, kept }).toEqual({
       leftovers: [],
       kept: "absent",
     });
