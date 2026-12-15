@@ -1,10 +1,11 @@
-import { findingSiteOf } from "../../domain/finding/check-site.ts";
+import { resolveObservedCheck } from "../../domain/finding/finding-check.ts";
 import type { CheckFinding } from "../../domain/finding/governance.ts";
 import type { CheckEngines, HeldCheck } from "../../domain/language-layer/rule-content.ts";
-import type {
-  Check,
-  Symptom,
-  SymptomCatalogue,
+import {
+  type Check,
+  mapCheckToAddress,
+  type SymptomAddress,
+  type SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
@@ -66,10 +67,10 @@ type ReportInputs = {
 const mapFindingsToSymptoms = (request: {
   readonly content: CheckEngines<HeldCheck>;
   readonly findings: readonly CheckFinding[];
-}): readonly Symptom[] => {
-  const held = request.findings.flatMap((finding): readonly Symptom[] => {
-    const site = findingSiteOf({ engines: request.content, finding });
-    return site.sited === "check" ? [site.check.heldSymptom] : [];
+}): readonly SymptomAddress[] => {
+  const held = request.findings.flatMap((finding): readonly SymptomAddress[] => {
+    const check = resolveObservedCheck({ engines: request.content, observation: finding });
+    return check.outcome === "ok" ? [check.value.symptom] : [];
   });
   return [...Map.groupBy(held, (symptom) => ownedNameText(symptom)).values()].map(
     ([first]) => first,
@@ -151,7 +152,7 @@ const createRunReport = (
     findings: answering.findings,
     answered: answering.answered,
     held: answering.held,
-    available: request.available,
+    available: request.available.map((check) => mapCheckToAddress({ check })),
     stale: [
       ...answering.stale.map((record): StaleEntry => ({ kind: "record", record })),
       ...request.unmatchedExcludes.map((exclude): StaleEntry => ({ kind: "exclude", exclude })),
@@ -198,7 +199,9 @@ const createCheckForfeitures = (request: {
   readonly touched: TouchedSet;
 }): readonly CheckForfeiture[] => {
   const standing = mapTouchedSetToOverrideStanding(request);
-  return request.selected.flatMap(({ check, forfeiture, replaced }): readonly CheckForfeiture[] => {
+  return request.selected.flatMap((selected): readonly CheckForfeiture[] => {
+    const { forfeiture, replaced } = selected;
+    const check = mapCheckToAddress(selected);
     if (replaced !== undefined) {
       return [{ check, forfeiture: replaced.forfeiture, standing: "replaced", by: replaced.by }];
     }
@@ -286,12 +289,12 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
   const { records, runs, selection } = request;
   const selected = selection.selected.map(({ binding }) => binding);
   const status = {
-    "not-adopted": selection.notAdopted.map(({ check }) => check),
-    "not-run": selection.notRun.map(({ check }) => check),
+    "not-adopted": selection.notAdopted.map(({ check }) => mapCheckToAddress({ check })),
+    "not-run": selection.notRun.map(({ check }) => mapCheckToAddress({ check })),
     editions: selection.selected
       .filter(({ editions }) => editions.declared.length > 1)
       .map(({ check, binding, editions }) => ({
-        check,
+        check: mapCheckToAddress({ check }),
         engine: { name: binding.engine },
         edition: binding.edition,
         latest: editions.latest,

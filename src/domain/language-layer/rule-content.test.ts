@@ -8,6 +8,8 @@ import {
   createHeldChecks,
   createRuleContent,
   type HeldCheck,
+  mapCheckToEngineBinding,
+  mapSymptomToPoints,
 } from "./rule-content.ts";
 import type { Case, Check, Symptom } from "./symptom-catalogue.ts";
 
@@ -404,6 +406,57 @@ describe("pointsOfSymptom", () => {
         error: { kind: "symptom-unheld", symptom: { ruleSet: acme, name: "loop-keyword" } },
       },
     ]);
+  });
+});
+
+describe("mapSymptomToPoints", () => {
+  it("gives the points of every case a symptom may indicate, in order", () => {
+    const keepsState: Case = {
+      ruleSet: TOOL_RULE_SET,
+      name: "keeps-state",
+      title: "Keeps state",
+      standing: "accepted",
+      owes: [],
+    };
+    const noHiddenEffects = {
+      ruleSet: TOOL_RULE_SET,
+      name: "no-hidden-effects",
+      title: "No hidden effects",
+    };
+    const oneJob = { ruleSet: TOOL_RULE_SET, name: "one-job", title: "One job" };
+    const symptom = {
+      mayIndicate: [
+        { case: keepsState, points: [{ kind: "principle", principle: noHiddenEffects }] },
+        {
+          case: keepsState,
+          points: [
+            { kind: "principle", principle: oneJob },
+            { kind: "principle", principle: noHiddenEffects },
+          ],
+        },
+      ],
+    } satisfies Pick<Symptom, "mayIndicate">;
+
+    const points = mapSymptomToPoints({ symptom });
+
+    expect(points).toEqual([
+      { kind: "principle", principle: noHiddenEffects },
+      { kind: "principle", principle: oneJob },
+      { kind: "principle", principle: noHiddenEffects },
+    ]);
+  });
+});
+
+describe("mapCheckToEngineBinding", () => {
+  it.each([
+    { engine: "eslint", binding: "bound" },
+    { engine: "oxlint", binding: "unbound" },
+  ] as const)("says the check is $binding on $engine", ({ engine, binding }) => {
+    const check = { engines: [{ name: "walker" }, { name: "eslint" }] } as const;
+
+    const bound = mapCheckToEngineBinding({ check, engine });
+
+    expect(bound).toBe(binding);
   });
 });
 

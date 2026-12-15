@@ -120,6 +120,10 @@ const mapCataloguesToOwnedContents = <Content>(request: {
     request.contents(catalogue).map((content) => ({ ruleSet, content })),
   );
 
+export const mapSymptomToPoints = (request: {
+  readonly symptom: Pick<Symptom, "mayIndicate">;
+}): readonly Pointed[] => request.symptom.mayIndicate.flatMap(({ points }) => points);
+
 const createPointsIndex = (request: {
   readonly catalogues: readonly RuleSetContent[];
 }): ReadonlyMap<string, readonly Pointed[]> =>
@@ -128,7 +132,7 @@ const createPointsIndex = (request: {
       .flatMap(({ catalogue }) => catalogue.symptoms)
       .map((symptom): readonly [string, readonly Pointed[]] => [
         ownedNameText(symptom),
-        symptom.mayIndicate.flatMap(({ points }) => points),
+        mapSymptomToPoints({ symptom }),
       ]),
   );
 
@@ -258,6 +262,14 @@ export const createRuleContent = (request: {
   };
 };
 
+export type EngineBinding = "bound" | "unbound";
+
+export const mapCheckToEngineBinding = (request: {
+  readonly check: { readonly engines: readonly { readonly name: EngineId }[] };
+  readonly engine: EngineId;
+}): EngineBinding =>
+  request.check.engines.some(({ name }) => name === request.engine) ? "bound" : "unbound";
+
 export const createCheckEngines = <Held extends Check>(request: {
   readonly catalogues: readonly { readonly checks: readonly Held[] }[];
 }): CheckEngines<Held> => {
@@ -282,7 +294,7 @@ export const createCheckEngines = <Held extends Check>(request: {
       if (check.outcome === "failed") {
         return { outcome: "failed", error: { kind: "check-unheld", observed } };
       }
-      return check.value.engines.some(({ name }) => name === observed.engine)
+      return mapCheckToEngineBinding({ check: check.value, engine: observed.engine }) === "bound"
         ? check
         : { outcome: "failed", error: { kind: "engine-unbound", observed } };
     },

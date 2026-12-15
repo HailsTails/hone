@@ -625,7 +625,10 @@ const createRecordStanding = (
   const { content, inForce } = request;
   const { credited } = request.credit;
   const paid = paidDebts({ ...request, holdings: request.credit.holdings, credited });
-  const measurements = createMeasurementIndex({ measurements: request.measurements });
+  const measurements = createMeasurementIndex({
+    measurements: request.measurements,
+    engines: content,
+  });
   const staleness = createStaleness({
     inForce,
     credited,

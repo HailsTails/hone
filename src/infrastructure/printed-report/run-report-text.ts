@@ -10,18 +10,19 @@ import {
 } from "../../domain/report/report-sections.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
+import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import { mapResolvedBaseToLines } from "./base-lines.ts";
 import {
   answeredLine,
-  checkLine,
+  mapCheckToLine,
   editionLine,
   mapForfeitureToLine,
   mapFindingToLine,
   heldLine,
   type NotedContent,
-  notRunLine,
+  mapCheckToNotRunLine,
   unrecordedLines,
 } from "./findings/finding-lines.ts";
 import { misnamedLine } from "./misnamed-lines.ts";
@@ -67,8 +68,9 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     ),
   "nested-repositories": (request) =>
     request.report["nested-repositories"].map((folder) => mapNestedRepositoryToLine({ folder })),
-  "not-adopted": (request) => request.report["not-adopted"].map((check) => checkLine({ check })),
-  "not-run": (request) => request.report["not-run"].map((check) => notRunLine({ check })),
+  "not-adopted": (request) =>
+    request.report["not-adopted"].map((check) => mapCheckToLine({ check })),
+  "not-run": (request) => request.report["not-run"].map((check) => mapCheckToNotRunLine({ check })),
   editions: (request) => request.report.editions.map((reading) => editionLine({ reading })),
   forfeitures: (request) =>
     request.report.forfeitures.map((reading) => mapForfeitureToLine({ reading })),
@@ -90,7 +92,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     ),
   held: (request) =>
     request.report.held.map((held) => heldLine({ engines: request.content, held })),
-  available: (request) => request.report.available.map((check) => checkLine({ check })),
+  available: (request) => request.report.available.map((check) => mapCheckToLine({ check })),
   stale: (request) =>
     request.report.stale.map((stale) => {
       switch (stale.kind) {
@@ -146,9 +148,12 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     request.report["record-notes"].map((recordNote) => recordNoteLine({ recordNote })),
   carried: (request) => request.report.carried.map((listing) => carriedLine({ listing })),
   symptoms: (request) =>
-    request.report.symptoms.map((symptom) =>
-      mapSymptomToLine({ symptom, showPage: request.showPage }),
-    ),
+    request.report.symptoms.map((address) => {
+      const symptom = request.content.symptom(address);
+      return symptom.outcome === "ok"
+        ? mapSymptomToLine({ symptom: symptom.value, showPage: request.showPage })
+        : ownedNameText(address);
+    }),
 };
 
 type SectionCount = (request: { readonly report: RunReport }) => number;

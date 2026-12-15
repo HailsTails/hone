@@ -19,7 +19,7 @@ import {
   checkRuleIdOf,
   ESLINT_MECHANISM,
   type RuledCheck,
-  runsOnEslint,
+  mapCheckToEslintRun,
 } from "../hone-plugin/check-rule-id.ts";
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
 import type { ProjectedCheck } from "./checks-projection.ts";
@@ -125,7 +125,7 @@ export const projectedNamedChecksOf = (request: {
 }): Result<readonly ProjectedCheck[], ProjectionFailure> => {
   const registered = new Map(
     request.checks
-      .filter((check) => runsOnEslint({ check }) === "eslint")
+      .filter((check) => mapCheckToEslintRun({ check }) === "eslint")
       .map((check) => [qualifiedCheckAddressOf({ check }), check]),
   );
   return gatheredOutcomes({
