@@ -546,8 +546,22 @@ const createProjectedPlugins = (
   });
 };
 
+const createChecksTypedFiles = (request: {
+  readonly outputs: ChecksProjectionOutputs;
+  readonly slices: ChecksSlices;
+}): readonly RepoPath[] => {
+  const typedFiles = mapChecksProjectionOutputsToTypedFiles({ outputs: request.outputs });
+  return [
+    typedFiles.configuration,
+    typedFiles.checks,
+    ...request.slices.packages.map((slice) =>
+      declarationPathOf({ slice, declaration: typedFiles.configuration }),
+    ),
+  ];
+};
+
 const createExpectedChecks = (
-  request: Omit<SliceRequest, "slices"> & { readonly outputs: ChecksProjectionOutputs },
+  request: SliceRequest & { readonly outputs: ChecksProjectionOutputs },
 ): Result<ProjectedFile, RunnerFailure> => {
   const { installRoot, repoRoot } = request.run;
   const install = request.ports.coreInstall({ installRoot });
@@ -579,7 +593,7 @@ const createExpectedChecks = (
       file: request.outputs.checks,
       text: createChecksModuleText({
         kind: request.run.projectionKind,
-        typedFiles: mapChecksProjectionOutputsToTypedFiles({ outputs: request.outputs }),
+        typedFiles: createChecksTypedFiles(request),
         pluginImport: pluginImport.specifier,
         namespacePluginImport: namespacePluginImport.specifier,
         plugins: plugins.value,
@@ -593,6 +607,7 @@ const createExpectedSlice = (request: {
   readonly run: NamedEslintRunRequest;
   readonly projected: readonly ProjectedCheck[];
   readonly outputs: ChecksProjectionOutputs;
+  readonly slices: ChecksSlices;
   readonly slice: ChecksSlice;
 }): ProjectedFile => ({
   kind: "write",
@@ -603,7 +618,7 @@ const createExpectedSlice = (request: {
       slice: request.slice,
       name: request.outputs.checksImport,
     }),
-    typedFiles: mapChecksProjectionOutputsToTypedFiles({ outputs: request.outputs }),
+    typedFiles: createChecksTypedFiles(request),
     testFiles: request.run.testFiles,
     sliceDirectory: request.slice.directory,
     checks: request.projected,

@@ -51,14 +51,22 @@ type AnsweredGroup = { readonly reaches: readonly string[]; readonly files: read
 
 type RuleEntry = { readonly ruleId: string; readonly entry: string };
 
+export type ChecksTypedFiles = {
+  readonly configuration: RepoPath;
+  readonly checks: RepoPath;
+};
+
 export const mapChecksProjectionOutputsToTypedFiles = (request: {
   readonly outputs: ChecksProjectionOutputs;
-}): readonly RepoPath[] => {
+}): ChecksTypedFiles => {
   switch (request.outputs.kind) {
     case "mjs":
-      return [request.outputs.declaration, request.outputs.checksDeclaration];
+      return {
+        configuration: request.outputs.declaration,
+        checks: request.outputs.checksDeclaration,
+      };
     case "ts":
-      return [request.outputs.configuration, request.outputs.checks];
+      return { configuration: request.outputs.configuration, checks: request.outputs.checks };
   }
 };
 

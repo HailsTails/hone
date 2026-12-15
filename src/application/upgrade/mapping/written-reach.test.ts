@@ -14,7 +14,8 @@ import type {
   RecordInput,
   WrittenRecord,
 } from "../../../domain/records/upgrade/records-mapping.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
@@ -97,8 +98,6 @@ const REBINDING_TEST_BODY = {
   findingSpecifics: [],
 } satisfies Omit<Check, "clause">;
 
-const SRC_A = repoPathOf("src/a.ts");
-
 const DEBT: WrittenRecord = {
   answers: "loop-keyword#loops",
   file: "src/a.ts",
@@ -141,33 +140,42 @@ const createSettingsFixtures = (request: {
     namedBans: [],
   };
 
+  const content = createRuleContent({
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue }],
+  });
+
+  return { settingsCatalogue, loopKeywordLoops, content };
+};
+
+const createEntryInputs = (request: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+  readonly file: RepoPath;
+  readonly loopKeywordLoops: Check;
+}) => {
   const carveOutInput: RecordInput = {
     kind: "file-carve-out",
     record: {
       kind: "file-carve-out",
       clause: request.loops,
       mechanism: AUDIT,
-      file: SRC_A,
+      file: request.file,
       reason: "legacy loop",
     },
     entry: { kind: "file-carve-out" },
-    answer: { credit: "findings", checks: [loopKeywordLoops] },
+    answer: { credit: "findings", checks: [request.loopKeywordLoops] },
   };
 
   const authorisedInput: RecordInput = {
     kind: "authorised-location",
-    record: { clause: request.testBody, file: SRC_A },
+    record: { clause: request.testBody, file: request.file },
     entry: { kind: "authorised-location" },
     answer: { reach: "whole-clause" },
   };
 
   const bothInputs: readonly RecordInput[] = [carveOutInput, authorisedInput];
 
-  const content = createRuleContent({
-    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue }],
-  });
-
-  return { settingsCatalogue, carveOutInput, bothInputs, content };
+  return { carveOutInput, bothInputs };
 };
 
 describe("reachBeyondEntriesOf", () => {
@@ -176,6 +184,14 @@ describe("reachBeyondEntriesOf", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const inputs = createEntryInputs({
+      loops,
+      testBody,
+      file: file.value,
+      loopKeywordLoops: fixtures.loopKeywordLoops,
+    });
 
     const reachBeyondEntries = reachBeyondEntriesOf({
       content: fixtures.content,
@@ -187,7 +203,7 @@ describe("reachBeyondEntriesOf", () => {
           carried: { kind: "authorised-location" },
         },
       ],
-      inputs: fixtures.bothInputs,
+      inputs: inputs.bothInputs,
     });
 
     expect(reachBeyondEntries).toEqual([]);
@@ -198,11 +214,19 @@ describe("reachBeyondEntriesOf", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const inputs = createEntryInputs({
+      loops,
+      testBody,
+      file: file.value,
+      loopKeywordLoops: fixtures.loopKeywordLoops,
+    });
 
     const reachBeyondEntries = reachBeyondEntriesOf({
       content: fixtures.content,
       written: [{ answers: "loop-keyword", file: "src/a.ts", note: "x" }],
-      inputs: fixtures.bothInputs,
+      inputs: inputs.bothInputs,
     });
 
     expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword", file: "src/a.ts" }]);
@@ -213,11 +237,19 @@ describe("reachBeyondEntriesOf", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const inputs = createEntryInputs({
+      loops,
+      testBody,
+      file: file.value,
+      loopKeywordLoops: fixtures.loopKeywordLoops,
+    });
 
     const reachBeyondEntries = reachBeyondEntriesOf({
       content: fixtures.content,
       written: [{ ...DEBT, file: "src/b.ts" }],
-      inputs: fixtures.bothInputs,
+      inputs: inputs.bothInputs,
     });
 
     expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword#loops", file: "src/b.ts" }]);
@@ -228,11 +260,19 @@ describe("reachBeyondEntriesOf", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const inputs = createEntryInputs({
+      loops,
+      testBody,
+      file: file.value,
+      loopKeywordLoops: fixtures.loopKeywordLoops,
+    });
 
     const reachBeyondEntries = reachBeyondEntriesOf({
       content: fixtures.content,
       written: [{ answers: "rebinding#test-body", file: "src/a.ts", note: "x" }],
-      inputs: [fixtures.carveOutInput],
+      inputs: [inputs.carveOutInput],
     });
 
     expect(reachBeyondEntries).toEqual([{ symptom: "rebinding#test-body", file: "src/a.ts" }]);
@@ -243,11 +283,19 @@ describe("reachBeyondEntriesOf", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const inputs = createEntryInputs({
+      loops,
+      testBody,
+      file: file.value,
+      loopKeywordLoops: fixtures.loopKeywordLoops,
+    });
 
     const reachBeyondEntries = reachBeyondEntriesOf({
       content: fixtures.content,
       written: [{ answers: "loop-keyword#unknown", file: "src/a.ts", note: "x" }],
-      inputs: fixtures.bothInputs,
+      inputs: inputs.bothInputs,
     });
 
     expect(reachBeyondEntries).toEqual([{ symptom: "loop-keyword#unknown", file: "src/a.ts" }]);
@@ -258,6 +306,14 @@ describe("reachBeyondEntriesOf", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const inputs = createEntryInputs({
+      loops,
+      testBody,
+      file: file.value,
+      loopKeywordLoops: fixtures.loopKeywordLoops,
+    });
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
@@ -277,8 +333,8 @@ describe("reachBeyondEntriesOf", () => {
       ],
     });
     const acmeInput: RecordInput = {
-      ...fixtures.carveOutInput,
-      record: { ...fixtures.carveOutInput.record, clause: acmeLoopsClause },
+      ...inputs.carveOutInput,
+      record: { ...inputs.carveOutInput.record, clause: acmeLoopsClause },
     };
 
     const beyond = reachBeyondEntriesOf({ content, written: [DEBT], inputs: [acmeInput] });

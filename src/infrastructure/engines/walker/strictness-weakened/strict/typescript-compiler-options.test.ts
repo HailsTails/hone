@@ -553,33 +553,71 @@ describe("typeScriptCompilerOptionsOf telling whether TypeScript would compile a
   );
 });
 
+const REFERENCING_TEXT =
+  '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./packages/a" }] }';
+
 describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json references", () => {
-  it("names each reference as TypeScript resolves it, a folder reaching its tsconfig.json", async () => {
-    const tsconfigPath = createRepoPath("tsconfig.json");
-    assert(tsconfigPath.outcome === "ok");
-    const loaded = await loadParsePort({ peers: CURRENT_PEERS });
-    assert(loaded.outcome === "ok");
-    const { syntaxApi } = loaded.value;
-    const resolution = typeScriptCompilerOptionsOf({
-      syntaxApi,
-      disk: textsDisk({
-        root: "/repository",
+  it.each([
+    { line: "6", peers: CURRENT_PEERS },
+    { line: "4.8.4", peers: FLOOR_PEERS },
+  ])(
+    "names each reference as TypeScript $line resolves it, a folder reaching its tsconfig.json",
+    async ({ peers }) => {
+      const tsconfigPath = createRepoPath("tsconfig.json");
+      assert(tsconfigPath.outcome === "ok");
+      const loaded = await loadParsePort({ peers });
+      assert(loaded.outcome === "ok");
+      const { syntaxApi } = loaded.value;
+      const resolution = typeScriptCompilerOptionsOf({
+        syntaxApi,
+        disk: textsDisk({
+          root: "/repository",
+          texts: {
+            "tsconfig.json": REFERENCING_TEXT,
+            "tsconfig.app.json": "{}",
+            "packages/a/tsconfig.json": "{}",
+          },
+        }),
+      });
+
+      const references = resolution.readReferences({ file: tsconfigPath.value });
+
+      expect(references).toEqual([
+        { kind: "repository", file: "tsconfig.app.json" },
+        { kind: "repository", file: "packages/a/tsconfig.json" },
+      ]);
+    },
+  );
+
+  it.each([
+    { line: "6", peers: CURRENT_PEERS },
+    { line: "4.8.4", peers: FLOOR_PEERS },
+  ])(
+    "names each reference as a repository file under a Windows drive root with TypeScript $line",
+    async ({ peers }) => {
+      const tsconfigPath = createRepoPath("tsconfig.json");
+      assert(tsconfigPath.outcome === "ok");
+      const loaded = await loadParsePort({ peers });
+      assert(loaded.outcome === "ok");
+      const { syntaxApi } = loaded.value;
+      const disk = textsDisk({
+        root: "H:/repository",
         texts: {
-          "tsconfig.json":
-            '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./packages/a" }] }',
+          "tsconfig.json": REFERENCING_TEXT,
           "tsconfig.app.json": "{}",
           "packages/a/tsconfig.json": "{}",
         },
-      }),
-    });
+      });
+      const resolution = typeScriptCompilerOptionsOf({ syntaxApi, disk });
 
-    const references = resolution.readReferences({ file: tsconfigPath.value });
+      const references = resolution.readReferences({ file: tsconfigPath.value });
 
-    expect(references).toEqual([
-      { kind: "repository", file: "tsconfig.app.json" },
-      { kind: "repository", file: "packages/a/tsconfig.json" },
-    ]);
-  });
+      expect(references).toEqual([
+        { kind: "repository", file: "tsconfig.app.json" },
+        { kind: "repository", file: "packages/a/tsconfig.json" },
+      ]);
+    },
+  );
 
   it("tells a reference to a config that does not exist", async () => {
     const tsconfigPath = createRepoPath("tsconfig.json");

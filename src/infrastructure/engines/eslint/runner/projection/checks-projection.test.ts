@@ -80,7 +80,10 @@ describe("mapChecksProjectionOutputsToTypedFiles", () => {
       },
     });
 
-    expect(typedFiles).toEqual(["hone.eslint.d.mts", "hone.eslint.checks.d.mts"]);
+    expect(typedFiles).toEqual({
+      configuration: "hone.eslint.d.mts",
+      checks: "hone.eslint.checks.d.mts",
+    });
   });
 
   it("gives the configuration and the checks file as the typed files of the ts kind", () => {
@@ -95,7 +98,10 @@ describe("mapChecksProjectionOutputsToTypedFiles", () => {
       outputs: { kind: "ts", configuration, checks, checksImport: "hone.eslint.checks.js" },
     });
 
-    expect(typedFiles).toEqual(["hone.eslint.ts", "hone.eslint.checks.ts"]);
+    expect(typedFiles).toEqual({
+      configuration: "hone.eslint.ts",
+      checks: "hone.eslint.checks.ts",
+    });
   });
 });
 
