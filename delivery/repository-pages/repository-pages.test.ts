@@ -3,7 +3,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../src/application/ports/git-port.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { readRepositoryPages } from "./repository-pages.ts";
 
@@ -13,10 +14,14 @@ describe("readRepositoryPages", () => {
   it("reads the text of each page Git tracks and lists every tracked path", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const trackedPaths = vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
-      outcome: "ok",
-      value: [repoPathOf("README.md"), repoPathOf("src/hone.ts")],
+    const tracked = everyOk({
+      entries: ["README.md", "src/hone.ts"] as const,
+      resolve: createRepoPath,
     });
+    assert(tracked.outcome === "ok");
+    const trackedPaths = vi
+      .fn<GitPort["trackedPaths"]>()
+      .mockReturnValue({ outcome: "ok", value: tracked.value });
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: "[entry](src/hone.ts)" });
@@ -41,9 +46,11 @@ describe("readRepositoryPages", () => {
   it("names the page it could not read", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
+    const readme = createRepoPath("README.md");
+    assert(readme.outcome === "ok");
     const trackedPaths = vi
       .fn<GitPort["trackedPaths"]>()
-      .mockReturnValue({ outcome: "ok", value: [repoPathOf("README.md")] });
+      .mockReturnValue({ outcome: "ok", value: [readme.value] });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
       error: { kind: "unreadable", path: "/repo/README.md", detail: "EACCES" },

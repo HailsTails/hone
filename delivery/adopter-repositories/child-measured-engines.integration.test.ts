@@ -2,7 +2,8 @@ import { assert, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import { runToolCommand } from "../../src/composition/run-tool-command.ts";
-import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import {
   createChildEnginesStage,
@@ -12,6 +13,14 @@ import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/fi
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
+
+const TRACKED_TEXT = [
+  "a.ts",
+  "eslint.config.mjs",
+  "hone.config.json",
+  "hone.eslint.d.mts",
+  "hone.eslint.mjs",
+] as const;
 
 describe("an engines stage measured in a child process", () => {
   it("measures a projection rewritten in the same process, past Node's module cache", async () => {
@@ -45,14 +54,10 @@ describe("an engines stage measured in a child process", () => {
     const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}) };
     const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
 
+    const tracked = everyOk({ entries: TRACKED_TEXT, resolve: createRepoPath });
+    assert(tracked.outcome === "ok");
     const tree = {
-      tracked: [
-        repoPathOf("a.ts"),
-        repoPathOf("eslint.config.mjs"),
-        repoPathOf("hone.config.json"),
-        repoPathOf("hone.eslint.d.mts"),
-        repoPathOf("hone.eslint.mjs"),
-      ],
+      tracked: tracked.value,
       unchecked: [],
       declaredConfigRoots: [],
     };
@@ -68,7 +73,7 @@ describe("an engines stage measured in a child process", () => {
     assert(second !== undefined, "the rewritten projection has an ESLint run");
     expect({ before: first.nativeExceptions, after: second.nativeExceptions }).toEqual({
       before: [],
-      after: [{ kind: "ignore", ruleSet: "hone", check, file: repoPathOf("a.ts") }],
+      after: [{ kind: "ignore", ruleSet: "hone", check, file: "a.ts" }],
     });
   });
 
@@ -104,16 +109,13 @@ describe("an engines stage measured in a child process", () => {
     const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}) };
     const engines = createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" });
 
+    const tracked = everyOk({ entries: TRACKED_TEXT, resolve: createRepoPath });
+    assert(tracked.outcome === "ok");
+
     const measured = await engines({
       tree: {
         unchecked: [],
-        tracked: [
-          repoPathOf("a.ts"),
-          repoPathOf("eslint.config.mjs"),
-          repoPathOf("hone.config.json"),
-          repoPathOf("hone.eslint.d.mts"),
-          repoPathOf("hone.eslint.mjs"),
-        ],
+        tracked: tracked.value,
         declaredConfigRoots: [],
       },
     });
