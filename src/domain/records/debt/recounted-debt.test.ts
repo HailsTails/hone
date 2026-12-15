@@ -5,7 +5,6 @@ import { createCommit } from "../../repository/commit.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
-import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
 import type { Debt, StatedDebt } from "../hone-records/hone-record.ts";

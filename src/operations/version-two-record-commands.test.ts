@@ -18,7 +18,6 @@ import type {
 } from "../domain/language-layer/symptom-catalogue.ts";
 import type {
   Debt,
-  PlacedRecord,
   RecordPlace,
   RecordsDocument,
   RecordsReading,
