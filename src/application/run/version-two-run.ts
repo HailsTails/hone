@@ -1,7 +1,7 @@
 import type { NamedGovernedRun } from "../../domain/finding/governance.ts";
 import {
   createCheckEngines,
-  createHeldChecks,
+  mapChecksToHeldChecks,
   createRuleContent,
   type CheckEngines,
   type HeldCheck,
@@ -229,12 +229,16 @@ export const createVersionTwoInputs = (request: {
     return records;
   }
   const { catalogues, ...settledInputs } = settled.value;
-  const held = createHeldChecks({ catalogues });
+  const ruleContent = createRuleContent({ catalogues });
+  const held = mapChecksToHeldChecks({
+    content: ruleContent,
+    checks: settledInputs.catalogue.checks,
+  });
   if (held.outcome === "failed") {
     return { outcome: "failed", error: { context: "shared", failure: held.error } };
   }
   const content: RunContent = {
-    ...createRuleContent({ catalogues }),
+    ...ruleContent,
     ...createCheckEngines({ catalogues: [{ checks: held.value }] }),
   };
   return {

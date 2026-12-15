@@ -374,7 +374,7 @@ const createSettingsFixtures = (request: {
     clause: request.loops,
     file: request.file,
     newKind: "debt",
-    check: settings.loopKeywordLoops,
+    check: { name: "loops", symptom: { ruleSet: "hone", name: "loop-keyword" } },
     holding: "stated",
   } as const;
 
@@ -992,7 +992,7 @@ describe("createUpgradePlan", () => {
     assert(paths.outcome === "ok");
     const [settingsFile, recordsFolder, srcA] = paths.value;
     const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
-    const location = createKeptLocation({ loops, file: srcA });
+    const location = createKeptLocation({ loops: layering, file: srcA });
     const request = createPlanRequest({
       ...fixtures.planDefaults,
       settingsFile,
@@ -1001,11 +1001,7 @@ describe("createUpgradePlan", () => {
       catalogues: [
         {
           ruleSet: TOOL_RULE_SET,
-          catalogue: {
-            ...fixtures.settingsCatalogue,
-            symptoms: [REBINDING],
-            checks: [fixtures.loopKeywordLoops],
-          },
+          catalogue: { ...fixtures.settingsCatalogue, checks: [fixtures.loopKeywordLoops] },
         },
       ],
       reading: {
@@ -1023,7 +1019,7 @@ describe("createUpgradePlan", () => {
             record: location,
             entry: {
               kind: "authorised-location",
-              clause: "CD-15#loops",
+              clause: "CD-13#layering",
               file: "src/a.ts",
               reason: "kept",
             },
@@ -1044,7 +1040,7 @@ describe("createUpgradePlan", () => {
         refusals: [
           { kind: "clause-without-check", clause: "CD-13#layering" },
           { kind: "confined-packages-unreadable", clause: "CD-13#layering" },
-          { kind: "symptom-unheld", symptom: fixtures.loopKeywordLoops.symptom },
+          { kind: "clause-without-check", clause: "CD-13#layering" },
         ],
       },
     });

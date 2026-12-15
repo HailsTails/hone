@@ -4,7 +4,7 @@ import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
-import { qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
+import { checkAddressOf, qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
 import type {
   AnsweredForm,
   Case,
@@ -320,20 +320,32 @@ export const createCheckEngines = <Held extends Check>(request: {
   };
 };
 
+export const mapChecksToHeldChecks = (request: {
+  readonly content: Pick<RuleContent, "symptom">;
+  readonly checks: readonly Check[];
+}): Result<readonly HeldCheck[], SymptomUnheld> =>
+  gatheredOutcomes({
+    outcomes: request.checks.map((check): Result<readonly HeldCheck[], SymptomUnheld> => {
+      const symptom = request.content.symptom(check.symptom);
+      return symptom.outcome === "failed"
+        ? symptom
+        : { outcome: "ok", value: [{ ...check, heldSymptom: symptom.value }] };
+    }),
+  });
+
 export const createHeldChecks = (request: {
   readonly catalogues: readonly (RuleSetContent & {
     readonly catalogue: { readonly checks: readonly Check[] };
   })[];
-}): Result<readonly HeldCheck[], SymptomUnheld> => {
-  const content = createRuleContent(request);
-  return gatheredOutcomes({
-    outcomes: request.catalogues
-      .flatMap(({ catalogue }) => catalogue.checks)
-      .map((check): Result<readonly HeldCheck[], SymptomUnheld> => {
-        const symptom = content.symptom(check.symptom);
-        return symptom.outcome === "failed"
-          ? symptom
-          : { outcome: "ok", value: [{ ...check, heldSymptom: symptom.value }] };
-      }),
+}): Result<readonly HeldCheck[], SymptomUnheld> =>
+  mapChecksToHeldChecks({
+    content: createRuleContent(request),
+    checks: request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
   });
-};
+
+export const listCheckAddresses = (request: {
+  readonly catalogues: readonly Pick<RuleSetContent, "catalogue">[];
+}): readonly CheckAddressText[] =>
+  request.catalogues.flatMap(({ catalogue }) =>
+    catalogue.checks.map((check) => checkAddressOf({ check })),
+  );

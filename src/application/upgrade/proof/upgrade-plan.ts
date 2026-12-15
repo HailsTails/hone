@@ -2,10 +2,13 @@ import {
   type ClauseChecks,
   createClauseChecks,
 } from "../../../domain/language-layer/clause-checks.ts";
-import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
+import {
+  createHeldChecks,
+  createRuleContent,
+} from "../../../domain/language-layer/rule-content.ts";
 import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
 import {
-  type AuthorisationContent,
+  type AuthorisedClauseCheck,
   createMappedRecords,
   type RecordLine,
   type MappedRecords,
@@ -71,8 +74,7 @@ type MappedVersionTwo = {
 const mapInputsToVersionTwo = (request: {
   readonly recordsFolder: RepoPath;
   readonly selection: ConsumerSelectionFile;
-  readonly clauseChecks: ClauseChecks;
-  readonly content: AuthorisationContent;
+  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
   readonly inputs: readonly RecordInput[];
 }): Result<MappedVersionTwo, PlanRefusal> => {
   const selection = mapSelectionToVersionTwo({
@@ -84,7 +86,6 @@ const mapInputsToVersionTwo = (request: {
     recordsFolder: request.recordsFolder,
     inputs: request.inputs,
     clauseChecks: request.clauseChecks,
-    content: request.content,
     confinedOutsideDependencies: confined.packages,
   });
   const refusals: readonly UpgradeRefusal[] = [
@@ -124,13 +125,14 @@ export const createUpgradePlan = async (
     return inputs;
   }
   const content = createRuleContent({ catalogues: request.catalogues });
+  const held = createHeldChecks({ catalogues: request.catalogues });
+  if (held.outcome === "failed") {
+    return { outcome: "failed", error: { kind: "mapping-refused", refusals: [held.error] } };
+  }
   const mapped = mapInputsToVersionTwo({
     recordsFolder: request.recordsFolder,
     selection: request.reading.selection,
-    clauseChecks: createClauseChecks({
-      catalogues: request.catalogues.map(({ catalogue }) => catalogue),
-    }),
-    content,
+    clauseChecks: createClauseChecks({ catalogues: [{ checks: held.value }] }),
     inputs: inputs.value,
   });
   if (mapped.outcome === "failed") {
