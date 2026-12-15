@@ -4,7 +4,11 @@ import type {
   UnavailablePeer,
   UnavailablePeers,
 } from "../../../domain/runner/runner-failure.ts";
-import { NOT_INSTALLED } from "../../engines/protocol/toolchain/toolchain-requirement.ts";
+import {
+  NOT_INSTALLED,
+  versionSupport,
+} from "../../engines/protocol/toolchain/toolchain-requirement.ts";
+import { TYPESCRIPT_7_LINE } from "../../engines/protocol/toolchain/typescript-peer-requirement.ts";
 import { counted } from "../printed-text.ts";
 
 const SUPPORTED_VERSION_REPAIR =
@@ -13,6 +17,9 @@ const SUPPORTED_VERSION_REPAIR =
 const EACH_SUPPORTED_VERSION_REPAIR =
   "add a supported version of each to the devDependencies of the repository root";
 
+const TYPESCRIPT_7_REPAIR =
+  "TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ADOPTING.md step 2a shows";
+
 const unavailablePeerRepair = (request: { readonly peer: UnavailablePeer }): string =>
   request.peer.peer === "required" && request.peer.found === NOT_INSTALLED
     ? `${request.peer.packageName} is a required peer of ${TOOL_IDENTITY.packageName}, so this install is incomplete; ${SUPPORTED_VERSION_REPAIR} and reinstall`
@@ -20,6 +27,12 @@ const unavailablePeerRepair = (request: { readonly peer: UnavailablePeer }): str
 
 const unavailablePeersRepair = (request: { readonly peers: UnavailablePeers }): string => {
   const [first, ...rest] = request.peers;
+  const typescript7 = request.peers.find(
+    ({ packageName, found }) =>
+      packageName === TYPESCRIPT_7_LINE.packageName &&
+      versionSupport({ requirement: TYPESCRIPT_7_LINE, version: found }) === "supported",
+  );
+  if (typescript7 !== undefined) return TYPESCRIPT_7_REPAIR;
   return rest.length === 0 ? unavailablePeerRepair({ peer: first }) : EACH_SUPPORTED_VERSION_REPAIR;
 };
 

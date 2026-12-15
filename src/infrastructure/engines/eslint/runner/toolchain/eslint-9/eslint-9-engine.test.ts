@@ -26,4 +26,10 @@ describe("eslint9ToolchainModules", () => {
 
     expect(plugin.default.meta.version).toBe("8.58.0");
   });
+
+  it("gives the version of the typescript the repository installs", async () => {
+    const loaded = await eslint9ToolchainModules.typescript();
+
+    expect(loaded).toEqual({ default: { version: "6.0.3" } });
+  });
 });

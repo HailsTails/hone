@@ -452,8 +452,38 @@ describe("readEffectiveChecks", () => {
     const config = mapPrintedTextToConfig({ printed });
 
     expect(config).toEqual({
-      jsPlugins: [],
-      overrides: [{ files: ["**/*.ts"], excludeFiles: [], rules: { "max-params": "deny" } }],
+      outcome: "ok",
+      value: {
+        jsPlugins: [],
+        overrides: [{ files: ["**/*.ts"], excludeFiles: [], rules: { "max-params": "deny" } }],
+      },
+    });
+  });
+
+  it("reports what Oxlint printed when it prints text instead of a configuration", () => {
+    const printed =
+      "typescript-eslint does not support TS 7.0.\nFailed to parse oxlint configuration file.\n";
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          "typescript-eslint does not support TS 7.0.\nFailed to parse oxlint configuration file.",
+      },
+    });
+  });
+
+  it("says Oxlint printed no configuration when it prints nothing", () => {
+    const printed = "\n";
+
+    const config = mapPrintedTextToConfig({ printed });
+
+    expect(config).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Oxlint printed no configuration" },
     });
   });
 });

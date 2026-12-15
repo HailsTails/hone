@@ -15,6 +15,11 @@ import {
   loadedPeer,
   type PeerToolchain,
 } from "../../../protocol/toolchain/toolchain-requirement.ts";
+import {
+  loadInstalledTypescript,
+  TYPESCRIPT_REQUIREMENT,
+  type TypescriptVersionModule,
+} from "../../../protocol/toolchain/typescript-peer-requirement.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
   createEslintOn,
@@ -29,6 +34,7 @@ import { createReusedRulePort } from "./reused-rules.ts";
 export type EslintToolchainModules = ReusedRuleModules & {
   readonly eslint: () => Promise<EslintModule>;
   readonly typescriptParser: () => Promise<TypescriptParser>;
+  readonly typescript: () => Promise<TypescriptVersionModule>;
 };
 
 export type EslintToolchainPeers = PeerToolchain<EslintToolchainModules>;
@@ -38,6 +44,7 @@ export const defaultEslintToolchainModules: EslintToolchainModules = {
   eslintRules: () => import("./reused-eslint-rules.ts").then((module) => module.reusedEslintRules),
   typescriptParser: () => import("@typescript-eslint/parser"),
   typescriptEslintPlugin: () => import("@typescript-eslint/eslint-plugin"),
+  typescript: loadInstalledTypescript,
 };
 
 export const readInstalledReusedRules = (modules: ReusedRuleModules): Promise<ReusedRulePort> =>
@@ -129,17 +136,31 @@ const boundEslintOf = async (request: {
     : { outcome: "failed", error: { kind: "tool-failed", detail: boundary.error } };
 };
 
+type LoadedParser =
+  | { readonly outcome: "ok"; readonly value: TypescriptParser }
+  | {
+      readonly outcome: "failed";
+      readonly error: RunnerFailure;
+      readonly typescript: Result<null, RunnerFailure>;
+    };
+
+const parserFailures = (request: { readonly parser: LoadedParser }): readonly RunnerFailure[] =>
+  request.parser.outcome === "failed"
+    ? [request.parser.error, ...failureOf({ loaded: request.parser.typescript })]
+    : [];
+
 const toolchainOf = (request: {
   readonly eslint: Result<BoundEslint, RunnerFailure>;
-  readonly typescriptParser: Result<TypescriptParser, RunnerFailure>;
+  readonly typescriptParser: LoadedParser;
 }): Result<EslintToolchain, RunnerFailure> => {
   if (request.eslint.outcome === "failed") {
     return failedWith({
-      failures: [request.eslint.error, ...failureOf({ loaded: request.typescriptParser })],
+      failures: [request.eslint.error, ...parserFailures({ parser: request.typescriptParser })],
     });
   }
   if (request.typescriptParser.outcome === "failed") {
-    return failedWith({ failures: [request.typescriptParser.error] });
+    const { error, typescript } = request.typescriptParser;
+    return failedWith({ failures: [error, ...failureOf({ loaded: typescript })] });
   }
   return {
     outcome: "ok",
@@ -169,7 +190,19 @@ export const loadEslintToolchain = (request: {
     location: request.peers.location,
     load: request.peers.modules.typescriptParser,
     versionOf: (parser) => parser.version,
-  });
+  }).then((loaded): Promise<LoadedParser> =>
+    loaded.outcome === "ok"
+      ? Promise.resolve(loaded)
+      : loadedPeer({
+          requirement: TYPESCRIPT_REQUIREMENT,
+          location: request.peers.location,
+          load: request.peers.modules.typescript,
+          versionOf: (typescript) => typescript.default.version,
+        }).then((typescript) => ({
+          ...loaded,
+          typescript: typescript.outcome === "ok" ? { outcome: "ok", value: null } : typescript,
+        })),
+  );
   return Promise.all([eslint, typescriptParser]).then(([loadedEslint, loadedParser]) =>
     toolchainOf({ eslint: loadedEslint, typescriptParser: loadedParser }),
   );

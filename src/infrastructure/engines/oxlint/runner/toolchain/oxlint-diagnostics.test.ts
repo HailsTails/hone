@@ -4,6 +4,7 @@ import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import {
   mapDiagnosticsToSites,
   readOxlintDiagnostics,
+  readOxlintJson,
   runOxlintProcess,
 } from "./oxlint-diagnostics.ts";
 
@@ -43,6 +44,38 @@ describe("runOxlintProcess", () => {
     expect(diagnostics).toEqual({
       outcome: "failed",
       error: { kind: "tool-failed", detail: expect.stringMatching(/ENOENT$/) },
+    });
+  });
+});
+
+describe("readOxlintJson", () => {
+  it("reads the JSON Oxlint wrote", () => {
+    const text = '{"diagnostics":[]}';
+
+    const read = readOxlintJson({ text, absent: "Oxlint wrote nothing" });
+
+    expect(read).toEqual({ outcome: "ok", value: { diagnostics: [] } });
+  });
+
+  it("reports the text Oxlint wrote in place of JSON", () => {
+    const text = "  Failed to parse oxlint configuration file.\n";
+
+    const read = readOxlintJson({ text, absent: "Oxlint wrote nothing" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Failed to parse oxlint configuration file." },
+    });
+  });
+
+  it("names what is missing when Oxlint wrote nothing", () => {
+    const text = " \n";
+
+    const read = readOxlintJson({ text, absent: "Oxlint wrote nothing" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Oxlint wrote nothing" },
     });
   });
 });

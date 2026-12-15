@@ -152,6 +152,63 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
     });
   });
 
+  it("names the installed typescript beside a parser that cannot load, so a TypeScript 7 root is named", async () => {
+    const typescriptParser = vi
+      .fn<EslintToolchainModules["typescriptParser"]>()
+      .mockRejectedValue(new Error("typescript-eslint does not support TS 7.0."));
+    const typescript = vi
+      .fn<EslintToolchainModules["typescript"]>()
+      .mockResolvedValue({ default: { version: "7.0.2" } });
+    const peers: EslintToolchainPeers = {
+      ...DEVELOPMENT_PEERS,
+      modules: { ...DEVELOPMENT_PEERS.modules, typescriptParser, typescript },
+    };
+
+    const eslintToolchain = await loadEslintToolchain({ peers });
+
+    expect(eslintToolchain).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            ...PARSER_NOT_INSTALLED,
+            found: "unloadable: typescript-eslint does not support TS 7.0.",
+          },
+          {
+            packageName: "typescript",
+            peer: "required",
+            supported: ">=4.8.4 <7.0.0",
+            found: "7.0.2",
+          },
+        ],
+      },
+    });
+  });
+
+  it("names only the parser when it cannot load beside a supported typescript", async () => {
+    const typescriptParser = vi
+      .fn<EslintToolchainModules["typescriptParser"]>()
+      .mockRejectedValue(new Error("parser broke"));
+    const typescript = vi
+      .fn<EslintToolchainModules["typescript"]>()
+      .mockResolvedValue({ default: { version: "6.0.3" } });
+    const peers: EslintToolchainPeers = {
+      ...DEVELOPMENT_PEERS,
+      modules: { ...DEVELOPMENT_PEERS.modules, typescriptParser, typescript },
+    };
+
+    const eslintToolchain = await loadEslintToolchain({ peers });
+
+    expect(eslintToolchain).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [{ ...PARSER_NOT_INSTALLED, found: "unloadable: parser broke" }],
+      },
+    });
+  });
+
   it("names eslint as shadowed when it resolves from inside the core install, and never loads it", async () => {
     const eslint = vi.fn<EslintToolchainModules["eslint"]>();
     const eslintToolchain = loadEslintToolchain({
@@ -186,7 +243,8 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
     const locate = vi
       .fn<PackageLocationPort["locate"]>()
       .mockThrowOnce(ESLINT_UNRESOLVED)
-      .mockThrowOnce(PARSER_UNRESOLVED);
+      .mockThrowOnce(PARSER_UNRESOLVED)
+      .mockReturnValue(REPOSITORY_LOCATION);
     const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
 
     await expect(eslintToolchain).resolves.toEqual({
@@ -202,7 +260,8 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .mockReturnValueOnce({
         outcome: "ok",
         value: "/repo/tools/hone/node_modules/@typescript-eslint/parser/dist/index.js",
-      });
+      })
+      .mockReturnValue(REPOSITORY_LOCATION);
     const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
 
     await expect(eslintToolchain).resolves.toEqual({
@@ -251,6 +310,12 @@ describe("defaultEslintToolchainModules", () => {
     const rules = await defaultEslintToolchainModules.eslintRules();
 
     expect(rules).toBe(reusedEslintRules);
+  });
+
+  it("reads the version of the typescript the repository installs", async () => {
+    const loaded = await defaultEslintToolchainModules.typescript();
+
+    expect(loaded).toEqual({ default: { version: "6.0.3" } });
   });
 });
 
