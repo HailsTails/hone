@@ -2064,6 +2064,7 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
 
     const linted = path.join({ segments: [repo, "packages", "a", "legacy.ts"] });
     const { ESLint } = await line.eslintModule();
+
     const results = await new ESLint({ cwd: `${repo}/packages/a` }).lintText(
       "export class Inherited {}\n",
       {
@@ -2104,6 +2105,7 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
 
     const linted = path.join({ segments: [repo, "packages", "a", "fresh.ts"] });
     const { ESLint } = await line.eslintModule();
+
     const results = await new ESLint({ cwd: `${repo}/packages/a` }).lintText(
       "export class Inherited {}\n",
       {
