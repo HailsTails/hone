@@ -2,6 +2,7 @@ import type {
   LandingDirectivesPort,
   LandingDirectivesRequest,
 } from "../../application/ports/engine/landing-directives-port.ts";
+import type { RunnerInvalid } from "../../application/ports/engine/runner-location.ts";
 import type { GitPort } from "../../application/ports/git-port.ts";
 import { filterFileWideExceptions } from "../../domain/records/answering/file-wide-exceptions.ts";
 import { mapPairToKey } from "../../domain/records/answering/finding-counts.ts";
@@ -15,6 +16,7 @@ import type {
   ReadLintLanding,
   ReadTypeLanding,
 } from "./protocol/landing/landing-readers.ts";
+import type { RunnerFailed } from "./protocol/runner-module/runner-outcome.ts";
 
 type PresentFile = {
   readonly read: "present";
@@ -91,7 +93,7 @@ const mapFileToEscapes = (request: FileRequest): readonly LandingEscape[] => {
 const loadReaders = async (request: {
   readonly readers: LandingReaders;
   readonly bindings: LandingDirectivesRequest["bindings"];
-}): Promise<Result<LoadedReaders, "unread">> => {
+}): Promise<Result<LoadedReaders, RunnerInvalid | RunnerFailed>> => {
   const walker = await request.readers.loadWalker();
   if (walker.outcome === "failed") return walker;
   if (!request.bindings.some(({ engine }) => engine === "eslint")) {
