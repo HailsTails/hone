@@ -705,3 +705,157 @@ describe("CD-19 confined package settings", () => {
     });
   });
 });
+
+describe("edition 2 reads the written import, not the line", () => {
+  it("keeps the line reader at edition 1, finding a listed package once and never from the syntax tree", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const source = `${IMPORT} { Hono } ${FROM} "hono";\n`;
+    const prepared = prepareCheck({
+      file: filePath.value,
+      clause: { ...CLAUSE, edition: firstEdition.value },
+    });
+    assert(prepared.outcome === "ok");
+    const readText = createUnreadableText(filePath.value);
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
+    const named = statementAt({ tree, index: 0 });
+
+    readNode({ node: named });
+
+    const finishedObservations = observers.readHits();
+
+    expect([finishedObservations, createAnchor.mock.calls]).toEqual([
+      [bannedHit({ line: 1, specifier: "hono" })],
+      [],
+    ]);
+  });
+
+  it("flags nothing from text in a string or a comment that reads like an import", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const source = `const literal = " ${FROM} 'hono' ";\n${LINE_COMMENT} ${FROM} "uuid"\nconst template = \`${FROM} "eslint"\`;\n`;
+    const prepared = prepareCheck({
+      file: filePath.value,
+      clause: { ...CLAUSE, edition: secondEdition.value },
+    });
+    assert(prepared.outcome === "ok");
+    const readText = createUnreadableText(filePath.value);
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+
+    const finishedObservations = observers.readHits();
+
+    expect([finishedObservations, createAnchor.mock.calls]).toEqual([[], []]);
+  });
+
+  it("flags a listed package or its subpath where an import, a side-effect import or an export writes it, and leaves a longer name", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const source = `${IMPORT} { Hono } ${FROM} "hono";\n${IMPORT} "hono/cors";\nexport { client } ${FROM} "hono/client";\n${IMPORT} extra ${FROM} "hono-extra";\n`;
+    const prepared = prepareCheck({
+      file: filePath.value,
+      clause: {
+        ...clauseWith({ checkSettings: { confinedOutsideDependencies: ["hono"] } }),
+        edition: secondEdition.value,
+      },
+    });
+    assert(prepared.outcome === "ok");
+    const readText = createUnreadableText(filePath.value);
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
+    const named = statementAt({ tree, index: 0 });
+    const sideEffect = statementAt({ tree, index: 1 });
+    const reExport = statementAt({ tree, index: 2 });
+    const longerName = statementAt({ tree, index: 3 });
+    createAnchor
+      .mockReturnValueOnce({ line: 1, column: 21 })
+      .mockReturnValueOnce({ line: 2, column: 7 })
+      .mockReturnValueOnce({ line: 3, column: 23 });
+
+    readNode({ node: named });
+    readNode({ node: sideEffect });
+    readNode({ node: reExport });
+    readNode({ node: longerName });
+
+    const finishedObservations = observers.readHits();
+
+    expect([finishedObservations, createAnchor.mock.calls]).toEqual([
+      [
+        { ...bannedHit({ line: 1, specifier: "hono" }), anchor: { line: 1, column: 21 } },
+        { ...bannedHit({ line: 2, specifier: "hono/cors" }), anchor: { line: 2, column: 7 } },
+        { ...bannedHit({ line: 3, specifier: "hono/client" }), anchor: { line: 3, column: 23 } },
+      ],
+      [[{ position: 21 }], [{ position: 36 }], [{ position: 72 }]],
+    ]);
+  });
+
+  it("flags a listed package written on the line after from or in a require, beside a node: import", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const source = `${IMPORT} shape ${FROM}\n"hono";\n${REQUIRE}("hono");\n${IMPORT} fs ${FROM} "node:fs";\n`;
+    const prepared = prepareCheck({
+      file: filePath.value,
+      clause: {
+        ...clauseWith({ checkSettings: { confinedOutsideDependencies: ["hono"] } }),
+        edition: secondEdition.value,
+      },
+    });
+    assert(prepared.outcome === "ok");
+    const readText = createUnreadableText(filePath.value);
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const createAnchor = createAnchorAt();
+    const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
+    const nextLine = statementAt({ tree, index: 0 });
+    const required = expressionAt({ tree, index: 1 });
+    const stdlib = statementAt({ tree, index: 2 });
+    createAnchor
+      .mockReturnValueOnce({ line: 2, column: 0 })
+      .mockReturnValueOnce({ line: 3, column: 8 })
+      .mockReturnValueOnce({ line: 4, column: 15 });
+
+    readNode({ node: nextLine });
+    readNode({ node: required });
+    readNode({ node: stdlib });
+
+    const finishedObservations = observers.readHits();
+
+    expect([finishedObservations, createAnchor.mock.calls]).toEqual([
+      [
+        bannedHit({ line: 2, specifier: "hono" }),
+        { ...bannedHit({ line: 3, specifier: "hono" }), anchor: { line: 3, column: 8 } },
+        confinedStdlibHit({ line: 4, column: 15, specifier: "node:fs" }),
+      ],
+      [[{ position: 18 }], [{ position: 34 }], [{ position: 58 }]],
+    ]);
+  });
+});

@@ -1,5 +1,7 @@
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { Result } from "../../../../../domain/result.ts";
+import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
+import type { EditionReach, WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import { stringListCheckSettings } from "../../runner/pieces/piece-check-settings.ts";
@@ -17,9 +19,13 @@ type ConfinedPattern = { readonly pattern: RegExp };
 
 type ConfinedCheck = {
   readonly binding: CheckBinding;
+  readonly packageNames: readonly string[];
+  readonly specifierReach: EditionReach;
   readonly anywhere: RegExp | undefined;
   readonly patterns: readonly ConfinedPattern[];
 };
+
+const CONFINED_SPECIFIER_EDITION: WrittenEdition = "2";
 
 const escapedPackage = (request: { readonly packageName: string }): string =>
   request.packageName.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
@@ -34,6 +40,11 @@ const confinedCheckOf = (request: {
   readonly packageNames: readonly string[];
 }): ConfinedCheck => ({
   binding: request.binding,
+  packageNames: request.packageNames,
+  specifierReach: mapEditionToReach({
+    edition: request.binding.edition,
+    introducedIn: CONFINED_SPECIFIER_EDITION,
+  }),
   anywhere:
     request.packageNames.length === 0
       ? undefined
@@ -47,7 +58,11 @@ const confinedImportsIn = (request: {
   readonly text: string;
   readonly confined: ConfinedCheck;
 }): readonly { readonly line: number; readonly specifier: string }[] => {
-  if (request.confined.anywhere === undefined || !request.confined.anywhere.test(request.text))
+  if (
+    request.confined.specifierReach === "reached" ||
+    request.confined.anywhere === undefined ||
+    !request.confined.anywhere.test(request.text)
+  )
     return [];
   return request.text.split("\n").flatMap((text, index) =>
     request.confined.patterns.flatMap(({ pattern }) => {
@@ -57,18 +72,38 @@ const confinedImportsIn = (request: {
   );
 };
 
+const createConfinedImportHit = (request: {
+  readonly confined: ConfinedCheck;
+  readonly anchor: PieceHit["anchor"];
+  readonly specifier: string;
+}): PieceHit => ({
+  check: request.confined.binding.address,
+  anchor: request.anchor,
+  snippet: `banned third-party import: ${request.specifier} — use its recorded wrapping boundary`,
+  specifics: { "outside-party": request.specifier },
+});
+
 const confinedImportHits = (request: {
   readonly text: string;
   readonly confined: readonly ConfinedCheck[];
 }): readonly PieceHit[] =>
   request.confined.flatMap((confined) =>
-    confinedImportsIn({ text: request.text, confined }).map(({ line, specifier }) => ({
-      check: confined.binding.address,
-      anchor: { line, column: 0 },
-      snippet: `banned third-party import: ${specifier} — use its recorded wrapping boundary`,
-      specifics: { "outside-party": specifier },
-    })),
+    confinedImportsIn({ text: request.text, confined }).map(({ line, specifier }) =>
+      createConfinedImportHit({ confined, anchor: { line, column: 0 }, specifier }),
+    ),
   );
+
+const mapSpecifierToConfinement = (request: {
+  readonly confined: ConfinedCheck;
+  readonly specifier: string;
+}): "confined" | "free" =>
+  request.confined.specifierReach === "reached" &&
+  request.confined.packageNames.some(
+    (packageName) =>
+      request.specifier === packageName || request.specifier.startsWith(`${packageName}/`),
+  )
+    ? "confined"
+    : "free";
 
 const NODE_SCHEME = "node:";
 
@@ -102,19 +137,15 @@ const moduleSpecifierOf = (request: {
   return loadCallSpecifierOf(request);
 };
 
-type NodeSchemeImport = { readonly specifier: string; readonly position: number };
+type WrittenImport = { readonly specifier: string; readonly position: number };
 
-const nodeSchemeImportOf = (request: {
+const writtenImportOf = (request: {
   readonly node: SyntaxNode;
   readonly syntaxApi: SyntaxApi;
   readonly sourceFile: SyntaxTree;
-}): NodeSchemeImport | undefined => {
+}): WrittenImport | undefined => {
   const specifier = moduleSpecifierOf(request);
-  if (
-    specifier === undefined ||
-    !request.syntaxApi.isStringLiteralLike(specifier) ||
-    !specifier.text.startsWith(NODE_SCHEME)
-  )
+  if (specifier === undefined || !request.syntaxApi.isStringLiteralLike(specifier))
     return undefined;
   return { specifier: specifier.text, position: specifier.getStart(request.sourceFile) };
 };
@@ -169,14 +200,21 @@ export const check: WalkerPiece = {
                 const nodeHits: PieceHit[] = [];
                 return {
                   readNode: ({ node }) => {
-                    const imported = nodeSchemeImportOf({ node, syntaxApi, sourceFile });
+                    const imported = writtenImportOf({ node, syntaxApi, sourceFile });
                     if (imported === undefined) return;
+                    const { specifier } = imported;
+                    const confining = confined.filter(
+                      (check) =>
+                        mapSpecifierToConfinement({ confined: check, specifier }) === "confined",
+                    );
+                    const stdlib = specifier.startsWith(NODE_SCHEME);
+                    if (confining.length === 0 && !stdlib) return;
+                    const anchor = createAnchor({ position: imported.position });
                     nodeHits.push(
-                      ...nodeSchemeHits({
-                        bindings,
-                        anchor: createAnchor({ position: imported.position }),
-                        specifier: imported.specifier,
-                      }),
+                      ...confining.map((check) =>
+                        createConfinedImportHit({ confined: check, anchor, specifier }),
+                      ),
+                      ...(stdlib ? nodeSchemeHits({ bindings, anchor, specifier }) : []),
                     );
                   },
                   readHits: () => [...rawHits, ...nodeHits],
