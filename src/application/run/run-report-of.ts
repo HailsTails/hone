@@ -9,6 +9,7 @@ import type {
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
 import type { LandingEscape } from "../../domain/records/answering/landing-escapes.ts";
+import { mapUnreportedToEditioned } from "../../domain/records/answering/unreported-editions.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import {
@@ -135,6 +136,7 @@ const createRunReport = (
     readonly status: ReportStatus;
     readonly runs: readonly NamedEngineRun[];
     readonly unmeasured: RunReport["unmeasured"];
+    readonly bindings: readonly CheckBinding[];
   },
 ): RunReport => {
   const { answering, content, records, runs } = request;
@@ -150,6 +152,10 @@ const createRunReport = (
       ...answering.stale.map((record): StaleEntry => ({ kind: "record", record })),
       ...request.unmatchedExcludes.map((exclude): StaleEntry => ({ kind: "exclude", exclude })),
       ...answering.lacking.map((lacking): StaleEntry => ({ kind: "lacking-binding", lacking })),
+      ...answering.unreported.map((unreported): StaleEntry => ({
+        kind: "unreported-binding",
+        unreported: mapUnreportedToEditioned({ unreported, bindings: request.bindings }),
+      })),
     ],
     unjudged: answering.unjudged,
     forfeited: answering.forfeited,
@@ -303,5 +309,6 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
     answering,
     status,
     unmeasured,
+    bindings: selected,
   });
 };

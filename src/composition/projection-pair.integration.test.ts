@@ -13,6 +13,7 @@ import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import type { AnsweredFile } from "../domain/runner/checks-run-report.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
+import { DEFAULT_TEST_FILES } from "../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createVersionOneProjectionPort } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
 import {
@@ -634,6 +635,9 @@ describe.each(ESLINT_LINES)(
         const text = createChecksProjectionText({
           kind: "mjs",
           checksImport: "./hone.eslint.checks.mjs",
+          typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+          testFiles: DEFAULT_TEST_FILES,
+          sliceDirectory: undefined,
           checks: checks.value,
           answered: VERSION_TWO_ANSWERED,
         });

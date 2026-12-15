@@ -41,6 +41,40 @@ const LOOP_KEYWORD: Symptom = {
 
 const REBINDING: Symptom = { ...LOOP_KEYWORD, name: "rebinding", title: "Rebinding" };
 
+const CLAIMED_TYPE: Symptom = {
+  ...LOOP_KEYWORD,
+  name: "claimed-type",
+  title: "Claimed type",
+  correctUses: [
+    { situation: "the boundary parser", kind: AUTHORISED_LOCATION, binds: ["target-type"] },
+  ],
+};
+
+const CLAIMED_TYPE_CONTENT = createRuleContent({
+  catalogues: [
+    {
+      ruleSet: TOOL_RULE_SET,
+      catalogue: { symptoms: [CLAIMED_TYPE], checks: [], recipes: [], cases: [], namedBans: [] },
+    },
+  ],
+});
+
+const UNLISTED_CAST_SITE = {
+  name: "unlisted-cast-site",
+  symptom: CLAIMED_TYPE,
+  page: "claimed-type/unlisted-cast-site.md",
+  engines: [WALKER],
+  forms: [],
+  findingSpecifics: ["target-type"],
+} satisfies Omit<Check, "clause">;
+
+const PORTED_CAST_ENTRY = {
+  kind: "authorised-location",
+  clause: "CD-1#casts",
+  file: "src/a.ts",
+  reason: "rows are parsed here",
+} as const;
+
 const CONTENT = createRuleContent({
   catalogues: [
     {
@@ -1172,6 +1206,62 @@ describe("createMappedRecords carrying an authorised location on outside imports
     expect(mapped).toEqual({
       outcome: "failed",
       error: [{ kind: "clause-without-check", clause: "CD-14#value-objects" }],
+    });
+  });
+});
+
+describe("createMappedRecords carrying an authorised location whose symptom now binds a target type", () => {
+  it("carries the location with no binding, leaving its target to be stated", () => {
+    const casts = createClauseAddress("CD-1#casts");
+    assert(casts.outcome === "ok");
+    const castCheck = { ...UNLISTED_CAST_SITE, clause: casts.value } satisfies Check;
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+    const srcA = createRepoPath(SRC_A);
+    assert(srcA.outcome === "ok");
+
+    const mapped = createMappedRecords({
+      recordsFolder: recordsFolder.value,
+      confinedOutsideDependencies: ["uuid"],
+      clauseChecks: new Map([["CD-1#casts", [castCheck]]]),
+      content: CLAIMED_TYPE_CONTENT,
+      inputs: [
+        {
+          kind: "authorised-location",
+          record: { clause: casts.value, file: srcA.value },
+          entry: PORTED_CAST_ENTRY,
+          answer: WHOLE_CLAUSE,
+        },
+      ],
+    });
+
+    expect(mapped).toEqual({
+      outcome: "ok",
+      value: {
+        documents: [
+          {
+            file: "hone-records/authorised-locations/claimed-type.json",
+            version: 2,
+            records: [
+              {
+                answers: "claimed-type#unlisted-cast-site",
+                file: "src/a.ts",
+                carried: PORTED_CAST_ENTRY,
+              },
+            ],
+          },
+        ],
+        lines: [
+          {
+            recordKind: "authorised-location",
+            clause: casts.value,
+            file: srcA.value,
+            newKind: "authorised-location",
+            check: castCheck,
+            holding: "carried",
+          },
+        ],
+      },
     });
   });
 });

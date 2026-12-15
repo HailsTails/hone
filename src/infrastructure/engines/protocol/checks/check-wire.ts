@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
+import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
 import { CONVENTION_KEYS } from "../../../../domain/settings/conventions.ts";
 import { editionSchema } from "../../../content-files/edition.ts";
 import { anchorKindSchema } from "../../../content-files/rule-sets/rule-set-reader.ts";
@@ -29,6 +30,7 @@ export const checkBindingSchema = z
     scope: checkScopeSchema.optional(),
     checkSettings: z.record(z.string(), z.json()),
     edition: editionSchema,
+    findingSpecificsFrom: z.partialRecord(z.enum(SPECIFICS), editionSchema).optional(),
   })
   .readonly();
 
