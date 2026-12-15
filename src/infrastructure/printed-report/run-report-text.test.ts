@@ -2,18 +2,18 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { AttributedCheckException, CheckFinding } from "../../domain/finding/governance.ts";
 import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
-import type {
-  Case,
-  Check,
-  Engine,
-  Pointed,
-  Principle,
-  Recipe,
-  Rule,
-  Symptom,
-  SymptomCatalogue,
-  AuthorisedLocationKind,
-  UnboundRecordKind,
+import {
+  type AuthorisedLocationKind,
+  type Case,
+  type Check,
+  type Engine,
+  type Pointed,
+  type Principle,
+  type Recipe,
+  type Rule,
+  type Symptom,
+  type SymptomCatalogue,
+  type UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type {
@@ -497,23 +497,22 @@ const EMPTY_REPORT: RunReport = {
   symptoms: [],
 };
 
-const createTextSections = (request: {
-  readonly testBodyLogic: ClauseAddress;
-  readonly clockSources: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-}) =>
-  ({
-    judged: "touched-debt",
-    "not-adopted": [createCastCheck({ castExpressions: request.castExpressions })],
-    "not-run": [createTestBodyCheck({ testBodyLogic: request.testBodyLogic })],
-    available: [createClockCheck({ clockSources: request.clockSources })],
-    debtCounts: [],
-    debtFindingCounts: createFindingCounts({ findings: [] }),
-    unmeasured: [{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }],
-    assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
-    "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
-    symptoms: [DATE_USED_DIRECTLY],
-  }) satisfies Partial<RunReport>;
+const TEXT_SECTIONS = {
+  judged: "touched-debt",
+  "not-adopted": [
+    { name: "cast-expressions", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
+  ],
+  "not-run": [{ name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } }],
+  available: [
+    { name: "clock-sources", symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" } },
+  ],
+  debtCounts: [],
+  debtFindingCounts: createFindingCounts({ findings: [] }),
+  unmeasured: [{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }],
+  assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
+  "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
+  symptoms: [{ ruleSet: TOOL_RULE_SET, name: "date-used-directly" }],
+} satisfies Partial<RunReport>;
 
 const createEverySection = (request: {
   readonly castExpressions: ClauseAddress;
@@ -538,7 +537,7 @@ const createEverySection = (request: {
     record: { ...DEBT_RECORD, file: request.webhook },
   };
   return {
-    ...createTextSections(request),
+    ...TEXT_SECTIONS,
     "nested-repositories": [request.nested],
     excluded: [request.excluded],
     fixtures: [],
@@ -909,7 +908,6 @@ describe("renderRunReportText", () => {
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const notedLocationRecord = createNotedLocationRecord({ castExpressions });
-    const textSections = createTextSections({ testBodyLogic, clockSources, castExpressions });
     const files = everyOk({
       entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -924,7 +922,7 @@ describe("renderRunReportText", () => {
       ...EMPTY_REPORT,
       answered: [{ finding: { ...CAST_FINDING, file: webhook }, by: [notedLocation] }],
       held: [{ exception: { ...HELD_DISABLE, file: webhook }, by: [notedLocation] }],
-      "settings-notes": textSections["settings-notes"],
+      "settings-notes": TEXT_SECTIONS["settings-notes"],
       carried: [
         {
           place: { file: authorised, index: 2 },
@@ -932,7 +930,7 @@ describe("renderRunReportText", () => {
           standing: { judgement: "established" },
         },
       ],
-      symptoms: textSections.symptoms,
+      symptoms: TEXT_SECTIONS.symptoms,
     } satisfies RunReport;
 
     const text = renderReport({
@@ -1014,13 +1012,12 @@ describe("renderRunReportText", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const textSections = createTextSections({ testBodyLogic, clockSources, castExpressions });
 
     const text = renderReport({
       testBodyLogic,
       clockSources,
       castExpressions,
-      report: { ...EMPTY_REPORT, assessment: textSections.assessment },
+      report: { ...EMPTY_REPORT, assessment: TEXT_SECTIONS.assessment },
       output: "verdict-only",
     });
 
@@ -1261,6 +1258,30 @@ describe("renderRunSectionsText", () => {
 
     expect(text).toBe("");
   });
+
+  it("prints a symptom the content holds in full, and one it does not hold by its name", () => {
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const content = createContent({ testBodyLogic, clockSources, castExpressions });
+    const held = { ruleSet: TOOL_RULE_SET, name: "date-used-directly" };
+    const unheld = { ruleSet: TOOL_RULE_SET, name: "unheld-symptom" };
+
+    const text = renderRunSectionsText({
+      report: { ...EMPTY_REPORT, symptoms: [held, unheld] },
+      output: "full",
+      catalogue: reportCatalogue,
+      content,
+      showPage: ({ target }) => target,
+      projectCommand: PROJECT_COMMAND,
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(text).toBe(
+      "symptoms (2)\ndate-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md\nunheld-symptom\n",
+    );
+  });
 });
 
 describe("assessmentScopeOf", () => {
@@ -1271,13 +1292,8 @@ describe("assessmentScopeOf", () => {
   });
 
   it("marks a partial assessment when part of it was left to another run", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const textSections = createTextSections({ testBodyLogic, clockSources, castExpressions });
-
     const scope = assessmentScopeOf({
-      report: { ...EMPTY_REPORT, assessment: textSections.assessment },
+      report: { ...EMPTY_REPORT, assessment: TEXT_SECTIONS.assessment },
     });
 
     expect(scope).toBe(" (partial assessment)");

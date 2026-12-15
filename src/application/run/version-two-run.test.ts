@@ -699,7 +699,7 @@ describe("runVersionTwo", () => {
         report: {
           excluded: ["dist"],
           findings: [{ ...hit, mechanism: ESLINT, ruleSet: TOOL_RULE_SET }],
-          symptoms: [CLAIMED_TYPE],
+          symptoms: [{ ruleSet: TOOL_RULE_SET, name: "claimed-type" }],
         },
       },
     });

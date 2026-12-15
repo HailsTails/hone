@@ -18,7 +18,7 @@ import {
   checkRuleNameOf,
   ESLINT_MECHANISM,
   type PluginCheck,
-  runsOnEslint,
+  mapCheckToEslintRun,
 } from "./check-rule-id.ts";
 import {
   type ChecksPlugin,
@@ -92,7 +92,7 @@ const pieceSourceOf = async (
 };
 
 export const honePluginAt = async (request: HonePluginSources): Promise<Built<ChecksPlugin>> => {
-  const eslint = request.checks.filter((check) => runsOnEslint({ check }) === "eslint");
+  const eslint = request.checks.filter((check) => mapCheckToEslintRun({ check }) === "eslint");
   const sources = gatheredOutcomes({
     outcomes: await Promise.all(
       eslint.map(async (check) =>

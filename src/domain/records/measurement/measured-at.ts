@@ -2,6 +2,7 @@ import {
   type CheckAddressText,
   checkAddressTextOf,
 } from "../../language-layer/check-address-text.ts";
+import type { CheckEngines } from "../../language-layer/rule-content.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
 import { mapPathToFixturePlace } from "../../repository/fixture-files.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
@@ -46,6 +47,7 @@ type IndexedRun = {
 
 export type MeasurementIndex = {
   readonly runs: readonly IndexedRun[];
+  readonly engines: MeasuredEngines;
   readonly tracked: ReadonlySet<string>;
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];
@@ -65,10 +67,14 @@ const createIndexedRun = (request: { readonly run: RunMeasurement }): IndexedRun
   ),
 });
 
+type MeasuredEngines = Pick<CheckEngines, "checkOnEngine">;
+
 export const createMeasurementIndex = (request: {
   readonly measurements: RunMeasurements;
+  readonly engines: MeasuredEngines;
 }): MeasurementIndex => ({
   runs: request.measurements.runs.map((run) => createIndexedRun({ run })),
+  engines: request.engines,
   tracked: new Set(request.measurements.tracked),
   excluded: request.measurements.excluded,
   fixtures: request.measurements.fixtures,
@@ -84,7 +90,13 @@ export const mapPlaceToMeasurement = (request: {
   const { check, file } = reached;
   const named = checkAddressTextOf({ check });
   const running = measurements.runs.filter(
-    (run) => check.engines.some(({ name }) => name === run.mechanism) && run.selected.has(named),
+    (run) =>
+      run.selected.has(named) &&
+      measurements.engines.checkOnEngine({
+        ruleSet: check.symptom.ruleSet,
+        check: named,
+        engine: run.mechanism,
+      }).outcome === "ok",
   );
   if (running.length === 0) {
     return "not-run";

@@ -43,8 +43,13 @@ export const mapSymptomToPage = (request: {
     ? undefined
     : request.showPage({ target: request.symptom.sourceFile });
 
+type PrintedSymptom = Pick<
+  Symptom,
+  "name" | "title" | "mayIndicate" | "breachUsuallySits" | "recipes" | "sourceFile"
+>;
+
 export const mapSymptomToLine = (request: {
-  readonly symptom: Symptom;
+  readonly symptom: PrintedSymptom;
   readonly showPage: ShownPathOf;
 }): string => {
   const { symptom } = request;

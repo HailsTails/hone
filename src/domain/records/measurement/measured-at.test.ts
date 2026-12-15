@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createCheckEngines } from "../../language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
@@ -44,6 +45,8 @@ const CHECK: Check = {
   findingSpecifics: [],
 };
 
+const ENGINES = createCheckEngines({ catalogues: [{ checks: [CHECK] }] });
+
 const AT_FILE_A = { check: CHECK } satisfies Omit<ReachedPlace, "file">;
 
 const createRunsIndex = (request: {
@@ -59,6 +62,7 @@ const createRunsIndex = (request: {
       excluded: [],
       fixtures: [],
     },
+    engines: ENGINES,
   });
 
 const createEslintRun = (
@@ -166,7 +170,7 @@ describe("mapPlaceToMeasurement", () => {
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
@@ -189,7 +193,7 @@ describe("mapPlaceToMeasurement", () => {
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
@@ -212,7 +216,7 @@ describe("mapPlaceToMeasurement", () => {
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
@@ -233,7 +237,7 @@ describe("mapPlaceToMeasurement", () => {
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: orderFixture.value },
     });
 
@@ -256,7 +260,7 @@ describe("mapPlaceToMeasurement", () => {
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: orderFixture.value },
     });
 
@@ -279,7 +283,7 @@ describe("mapPlaceToMeasurement", () => {
     };
 
     const measurement = mapPlaceToMeasurement({
-      measurements: createMeasurementIndex({ measurements }),
+      measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
 
@@ -305,7 +309,7 @@ describe("mapPlaceToMeasurement", () => {
       };
 
       const measurement = mapPlaceToMeasurement({
-        measurements: createMeasurementIndex({ measurements }),
+        measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
         reached: { ...AT_FILE_A, file: fileA.value },
       });
 
@@ -331,6 +335,7 @@ describe("mapPlaceToMeasurement", () => {
           excluded: [],
           fixtures: [],
         },
+        engines: ENGINES,
       }),
       reached: { ...AT_FILE_A, file: fileA.value },
     });
