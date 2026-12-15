@@ -2062,28 +2062,30 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
       }),
     ];
 
-    expect(madeFiles).toEqual([DONE, DONE, DONE, DONE, DONE]);
     const linted = path.join({ segments: [repo, "packages", "a", "legacy.ts"] });
     const { ESLint } = await line.eslintModule();
-    const results = new ESLint({ cwd: `${repo}/packages/a` }).lintText(
+    const results = await new ESLint({ cwd: `${repo}/packages/a` }).lintText(
       "export class Inherited {}\n",
       {
         filePath: linted,
       },
     );
 
-    await expect(results).resolves.toEqual([
-      {
-        filePath: linted,
-        messages: [],
-        errorCount: 0,
-        fatalErrorCount: 0,
-        warningCount: 0,
-        fixableErrorCount: 0,
-        fixableWarningCount: 0,
-        suppressedMessages: [],
-        usedDeprecatedRules: [],
-      },
+    expect([madeFiles, results]).toEqual([
+      [DONE, DONE, DONE, DONE, DONE],
+      [
+        {
+          filePath: linted,
+          messages: [],
+          errorCount: 0,
+          fatalErrorCount: 0,
+          warningCount: 0,
+          fixableErrorCount: 0,
+          fixableWarningCount: 0,
+          suppressedMessages: [],
+          usedDeprecatedRules: [],
+        },
+      ],
     ]);
   });
 
@@ -2100,41 +2102,43 @@ describe.each(LINES)("a package that spreads its own projection slice, on real $
       }),
     ];
 
-    expect(madeFiles).toEqual([DONE, DONE, DONE, DONE, DONE]);
     const linted = path.join({ segments: [repo, "packages", "a", "fresh.ts"] });
     const { ESLint } = await line.eslintModule();
-    const results = new ESLint({ cwd: `${repo}/packages/a` }).lintText(
+    const results = await new ESLint({ cwd: `${repo}/packages/a` }).lintText(
       "export class Inherited {}\n",
       {
         filePath: linted,
       },
     );
 
-    await expect(results).resolves.toEqual([
-      {
-        filePath: linted,
-        messages: [
-          {
-            ruleId: "hone/no-class-authoring",
-            severity: 2,
-            message: expect.any(String),
-            messageId: "noClass",
-            nodeType: line.classMessageNodeType,
-            line: 1,
-            column: 8,
-            endLine: 1,
-            endColumn: 13,
-          },
-        ],
-        errorCount: 1,
-        fatalErrorCount: 0,
-        warningCount: 0,
-        fixableErrorCount: 0,
-        fixableWarningCount: 0,
-        source: "export class Inherited {}\n",
-        suppressedMessages: [],
-        usedDeprecatedRules: [],
-      },
+    expect([madeFiles, results]).toEqual([
+      [DONE, DONE, DONE, DONE, DONE],
+      [
+        {
+          filePath: linted,
+          messages: [
+            {
+              ruleId: "hone/no-class-authoring",
+              severity: 2,
+              message: expect.any(String),
+              messageId: "noClass",
+              nodeType: line.classMessageNodeType,
+              line: 1,
+              column: 8,
+              endLine: 1,
+              endColumn: 13,
+            },
+          ],
+          errorCount: 1,
+          fatalErrorCount: 0,
+          warningCount: 0,
+          fixableErrorCount: 0,
+          fixableWarningCount: 0,
+          source: "export class Inherited {}\n",
+          suppressedMessages: [],
+          usedDeprecatedRules: [],
+        },
+      ],
     ]);
   });
 

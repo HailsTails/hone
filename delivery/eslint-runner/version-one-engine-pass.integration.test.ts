@@ -308,6 +308,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
       await before.prepareProjections([fixtures.carveOut]),
     ];
+
     const findings = await before.enginePass.findingsFor({ records: [fixtures.carveOut] });
 
     expect([madeFiles, findings]).toEqual([
@@ -435,6 +436,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
       fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
       await before.prepareProjections([carveOut]),
     ];
+
     const findings = await before.enginePass.findingsFor({ records: [carveOut] });
 
     expect([madeFiles, findings]).toEqual([

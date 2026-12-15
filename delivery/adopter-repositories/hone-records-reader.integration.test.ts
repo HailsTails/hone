@@ -180,7 +180,6 @@ describe("Hone's records over a real hone-records folder with a real git base", 
       fileText.write({ path: recordsFile, text: WORKING_AUTHORISED_IMPORTS_TEXT }),
     ];
 
-    expect(madeFiles).toEqual([DONE, DONE, SUCCEEDED, WRITTEN, SUCCEEDED, SUCCEEDED, WRITTEN]);
     const holding = readBoundCatalogue({
       ruleSet: "hone",
       inheritedRecordKinds: [],
@@ -210,5 +209,6 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     });
 
     expect(records).toMatchObject(BASE_JUDGED_READING);
+    expect(madeFiles).toEqual([DONE, DONE, SUCCEEDED, WRITTEN, SUCCEEDED, SUCCEEDED, WRITTEN]);
   });
 });
