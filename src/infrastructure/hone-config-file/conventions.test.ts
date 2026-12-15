@@ -318,6 +318,11 @@ describe("mapDocumentToConventions", () => {
       refusal: "✖ a fixture folder is one folder name, not a path\n  → at fixtures[0]",
     },
     {
+      name: "an empty fixture folder name",
+      document: { fixtures: [""] },
+      refusal: "✖ a fixture folder is one folder name, not a path\n  → at fixtures[0]",
+    },
+    {
       name: "a folder that is both a test folder and a fixture folder",
       document: {
         testFiles: { suffixes: ["test"], folders: ["__tests__"] },
