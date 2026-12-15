@@ -7,10 +7,7 @@ const objectFormDocumentSchema = z.looseObject({
   layers: z.record(z.string(), z.unknown()),
 });
 
-export const objectFormLayersSchema = z.partialRecord(
-  z.enum(OBJECT_FORM_ROLES),
-  z.array(z.string()),
-);
+const objectFormLayersSchema = z.partialRecord(z.enum(OBJECT_FORM_ROLES), z.array(z.string()));
 
 export const LAYERS_OBJECT_FORM: LayersObjectFormPort = {
   read: (document) => {
