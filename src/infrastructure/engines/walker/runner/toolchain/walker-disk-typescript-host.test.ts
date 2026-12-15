@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
+import { textsDisk } from "../pieces/walker-disk.ts";
+import { defaultTypeScriptPeers, loadParsePort } from "./typescript-toolchain.ts";
 import { mapWalkerDiskToTypeScriptHost } from "./walker-disk-typescript-host.ts";
-import { textsDisk } from "./walker-disk.ts";
 
 describe("mapWalkerDiskToTypeScriptHost", () => {
   it("answers TypeScript's questions about files, folders and text from the disk, and lists no folder", async () => {

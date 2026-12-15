@@ -1,5 +1,5 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { ConfigReference, ReadConfigReferences } from "./config-references.ts";
+import type { ConfigReference, ReadConfigReferences } from "../toolchain/config-references.ts";
 
 export type ConfigReach = {
   readonly rootsReaching: ReadonlyMap<RepoPath, RepoPath>;
