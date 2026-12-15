@@ -153,11 +153,18 @@ describe("loadedPeer", () => {
 
     const found = await loadedPeer(request);
 
-    expect(found).toMatchObject({
+    expect(found).toEqual({
       outcome: "failed",
       error: {
         kind: "toolchain-unavailable",
-        peers: [{ packageName: "eslint", found: "unloadable: [object Object]" }],
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^9.28.0 || ^10.0.0",
+            found: "unloadable: [object Object]",
+          },
+        ],
       },
     });
   });
@@ -210,7 +217,7 @@ describe("loadedPeer", () => {
 
     const found = await loadedPeer({ ...request, load });
 
-    expect(found).toMatchObject({
+    expect(found).toEqual({
       outcome: "failed",
       error: {
         kind: "toolchain-shadowed",
