@@ -28,7 +28,6 @@ import type {
   ChecksSliceProblem,
 } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
@@ -40,7 +39,6 @@ import type {
   ProjectedRunNames,
 } from "../../../protocol/checks/checks-runner-types.ts";
 import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
-import { toolchainBoundNamedChecksRunner } from "../../../protocol/toolchain/toolchain-bound-runner.ts";
 import {
   nestedVersionTwoFoldersOf,
   SETTINGS_FILE_NAME,
@@ -1287,22 +1285,4 @@ export const createChecksRunnerPorts = (platform: EslintPlatformPorts): ChecksRu
   modules: platform.modules,
   path: platform.path,
   eslint: platform.eslint,
-});
-
-export const createChecksRunner = (request: {
-  readonly platform: EslintPlatformPorts;
-  readonly projectionFiles: EslintProjectionFiles;
-}): EslintChecksRunner =>
-  createRequestChecksRunner({ ...request, ports: createChecksRunnerPorts(request.platform) });
-
-export const bindEslintChecksModule = (request: {
-  readonly runner: Promise<Result<EslintChecksRunner, RunnerFailure>>;
-  readonly projectedKinds: readonly NativeException["kind"][];
-}) => ({
-  namedChecksRunner: toolchainBoundNamedChecksRunner({
-    fileScope: "typescript",
-    toolchain: request.runner,
-    projectedKinds: request.projectedKinds,
-    runnerOf: (loaded) => loaded,
-  }),
 });

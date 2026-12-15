@@ -15,7 +15,10 @@ import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../src/domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
-import { createChecksRunner } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
+import {
+  createChecksRunnerPorts,
+  createRequestChecksRunner,
+} from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import {
   createChecksModuleText,
   createChecksProjectionText,
@@ -478,8 +481,10 @@ describe.each<EslintLineRow>([
     ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const runner = createChecksRunner({
-      platform: { ...RUNNER_PORTS, eslint },
+    const platform = { ...RUNNER_PORTS, eslint };
+    const runner = createRequestChecksRunner({
+      platform,
+      ports: createChecksRunnerPorts(platform),
       projectionFiles: projectionFiles.value,
     });
     const keptFile = createRepoPath("kept.ts");
@@ -523,8 +528,10 @@ describe.each<EslintLineRow>([
     ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const runner = createChecksRunner({
-      platform: { ...RUNNER_PORTS, eslint },
+    const platform = { ...RUNNER_PORTS, eslint };
+    const runner = createRequestChecksRunner({
+      platform,
+      ports: createChecksRunnerPorts(platform),
       projectionFiles: projectionFiles.value,
     });
     const keptFile = createRepoPath("kept.ts");
@@ -630,8 +637,10 @@ describe.each<EslintLineRow>([
     ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const runner = createChecksRunner({
-      platform: { ...RUNNER_PORTS, eslint },
+    const platform = { ...RUNNER_PORTS, eslint };
+    const runner = createRequestChecksRunner({
+      platform,
+      ports: createChecksRunnerPorts(platform),
       projectionFiles: projectionFiles.value,
     });
 
@@ -739,8 +748,10 @@ describe.each<EslintLineRow>([
     ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const runner = createChecksRunner({
-      platform: { ...RUNNER_PORTS, eslint },
+    const platform = { ...RUNNER_PORTS, eslint };
+    const runner = createRequestChecksRunner({
+      platform,
+      ports: createChecksRunnerPorts(platform),
       projectionFiles: projectionFiles.value,
     });
     const subKept = createRepoPath("sub/kept.ts");
@@ -787,8 +798,10 @@ describe.each<EslintLineRow>([
     ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const runner = createChecksRunner({
-      platform: { ...RUNNER_PORTS, eslint },
+    const platform = { ...RUNNER_PORTS, eslint };
+    const runner = createRequestChecksRunner({
+      platform,
+      ports: createChecksRunnerPorts(platform),
       projectionFiles: projectionFiles.value,
     });
     const tracked = everyOk({
@@ -829,8 +842,10 @@ describe.each<EslintLineRow>([
     const declaration = eslint.boundary.declarationText;
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const runner = createChecksRunner({
-      platform: { ...RUNNER_PORTS, eslint },
+    const platform = { ...RUNNER_PORTS, eslint };
+    const runner = createRequestChecksRunner({
+      platform,
+      ports: createChecksRunnerPorts(platform),
       projectionFiles: projectionFiles.value,
     });
 
@@ -889,8 +904,10 @@ export default [...checks,
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
-    const runner = createChecksRunner({
-      platform: { ...RUNNER_PORTS, eslint },
+    const platform = { ...RUNNER_PORTS, eslint };
+    const runner = createRequestChecksRunner({
+      platform,
+      ports: createChecksRunnerPorts(platform),
       projectionFiles: projectionFiles.value,
     });
     const written = writePackageRoots({ repo });
