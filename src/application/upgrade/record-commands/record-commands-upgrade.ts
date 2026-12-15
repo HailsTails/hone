@@ -8,6 +8,7 @@ import type { EffectsApplied, ProofEffects } from "../../ports/upgrade/proof-eff
 import type { ProofRefusal, RecordCommandsDone } from "../../ports/upgrade/proof-outcome.ts";
 import type {
   RecordCommandChanges,
+  RecordCommandDone,
   RecordCommands,
   CommandRunFailure,
   RecordCommandName,
@@ -43,23 +44,15 @@ export type RecordCommandsState = {
   readonly commandsDone: RecordCommandsDone;
 };
 
+type DoneCommandRan<Command extends RecordCommandName, Done> = RecordCommandDone<Done> & {
+  readonly command: Command;
+};
+
 type CommandRan =
   | { readonly command: "project"; readonly changes: RecordCommandChanges }
-  | {
-      readonly command: "remove-carried";
-      readonly changes: RecordCommandChanges;
-      readonly done: RecordCommandsDone["removedCarried"];
-    }
-  | {
-      readonly command: "record-debt";
-      readonly changes: RecordCommandChanges;
-      readonly done: RecordedDebtEffects;
-    }
-  | {
-      readonly command: "prune-debt";
-      readonly changes: RecordCommandChanges;
-      readonly done: PruneOutcome;
-    };
+  | DoneCommandRan<"remove-carried", RecordCommandsDone["removedCarried"]>
+  | DoneCommandRan<"record-debt", RecordedDebtEffects>
+  | DoneCommandRan<"prune-debt", PruneOutcome>;
 
 const NOTHING_APPLIED: EffectsApplied = { outcome: "all-applied", settled: [] };
 
@@ -70,6 +63,16 @@ const NO_COMMANDS_DONE: RecordCommandsDone = {
   prunedRecords: [],
   recountedDebt: [],
   projected: [],
+};
+
+const mapDoneToCommandRan = async <Command extends RecordCommandName, Done>(request: {
+  readonly command: Command;
+  readonly ran: Promise<Result<RecordCommandDone<Done>, CommandRunFailure>>;
+}): Promise<Result<DoneCommandRan<Command, Done>, CommandRunFailure>> => {
+  const ran = await request.ran;
+  return ran.outcome === "failed"
+    ? ran
+    : { outcome: "ok", value: { command: request.command, ...ran.value } };
 };
 
 type CommandRun = (request: {
@@ -84,24 +87,12 @@ const COMMAND_RUNS: { readonly [Command in RecordCommandName]: CommandRun } = {
       ? ran
       : { outcome: "ok", value: { command: "project", changes: ran.value } };
   },
-  "remove-carried": async ({ commands, written }) => {
-    const ran = await commands.removeCarried({ written });
-    return ran.outcome === "failed"
-      ? ran
-      : { outcome: "ok", value: { command: "remove-carried", ...ran.value } };
-  },
-  "record-debt": async ({ commands, written }) => {
-    const ran = await commands.recordDebt({ written });
-    return ran.outcome === "failed"
-      ? ran
-      : { outcome: "ok", value: { command: "record-debt", ...ran.value } };
-  },
-  "prune-debt": async ({ commands, written }) => {
-    const ran = await commands.pruneDebt({ written });
-    return ran.outcome === "failed"
-      ? ran
-      : { outcome: "ok", value: { command: "prune-debt", ...ran.value } };
-  },
+  "remove-carried": ({ commands, written }) =>
+    mapDoneToCommandRan({ command: "remove-carried", ran: commands.removeCarried({ written }) }),
+  "record-debt": ({ commands, written }) =>
+    mapDoneToCommandRan({ command: "record-debt", ran: commands.recordDebt({ written }) }),
+  "prune-debt": ({ commands, written }) =>
+    mapDoneToCommandRan({ command: "prune-debt", ran: commands.pruneDebt({ written }) }),
 };
 
 const runCommand = async (request: {
