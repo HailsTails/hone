@@ -28,7 +28,7 @@ const TM_1_DISCIPLINE_TEXT =
 const TM_1_PIECE_TEXT =
   '{\n  "version": 1,\n  "discipline": "TM-1",\n  "mechanism": "audit",\n  "clauses": [{ "clause": "no-tmp-files", "settings": { "module": "no-tmp-files.ts" } }]\n}\n';
 
-const INSTALL_ROOT = PATH.join({ segments: [import.meta.dirname, "team-rule-set", "install"] });
+const INSTALL_ROOT = "/install";
 
 const mechanicalDiscipline = (request: {
   readonly id: string;
@@ -237,42 +237,50 @@ describe("createRuleSetFiles checks", () => {
 });
 
 describe("createRuleSetFiles runner", () => {
-  it("is present for a runner module on disk", () => {
-    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
-    assert(installRoot.outcome === "ok");
-
-    const read = RULE_SET_FILES.runner({
-      installRoot: installRoot.value,
+  it.each([
+    {
+      name: "a runner module the install holds",
       mechanism: AUDIT,
       moduleExtension: ".js",
-    });
-
-    expect(read).toBe("present");
-  });
-
-  it("is absent for a mechanism whose runner is not on disk", () => {
-    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
-    assert(installRoot.outcome === "ok");
-
-    const read = RULE_SET_FILES.runner({
-      installRoot: installRoot.value,
+      presence: "present",
+      asked: "/install/src/infrastructure/engines/walker/runner/runner.js",
+    },
+    {
+      name: "a mechanism whose runner the install lacks",
       mechanism: ESLINT,
       moduleExtension: ".js",
-    });
-
-    expect(read).toBe("absent");
-  });
-
-  it("is absent for a runner module written with the other extension", () => {
-    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
-    assert(installRoot.outcome === "ok");
-
-    const read = RULE_SET_FILES.runner({
-      installRoot: installRoot.value,
+      presence: "absent",
+      asked: "/install/src/infrastructure/engines/eslint/runner/runner.js",
+    },
+    {
+      name: "a runner module written with the other extension",
       mechanism: AUDIT,
       moduleExtension: ".ts",
+      presence: "absent",
+      asked: "/install/src/infrastructure/engines/walker/runner/runner.ts",
+    },
+  ] as const)("asks the install for $name", ({ mechanism, moduleExtension, presence, asked }) => {
+    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    assert(installRoot.outcome === "ok");
+    const fileExists = vi.fn<FileTextPort["exists"]>().mockReturnValue(presence);
+    const ruleSetFiles = createRuleSetFiles({
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: fileExists,
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: PATH,
     });
 
-    expect(read).toBe("absent");
+    const held = ruleSetFiles.runner({
+      installRoot: installRoot.value,
+      mechanism,
+      moduleExtension,
+    });
+
+    expect({ held, asked: fileExists.mock.calls }).toEqual({
+      held: presence,
+      asked: [[{ path: asked }]],
+    });
   });
 });
