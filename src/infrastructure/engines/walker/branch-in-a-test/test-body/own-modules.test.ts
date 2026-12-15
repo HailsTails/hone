@@ -261,6 +261,65 @@ describe("createModuleOriginReader", () => {
     },
   );
 
+  it.each([
+    {
+      name: "a repository whose configs declare neither paths nor baseUrl",
+      texts: {
+        "tsconfig.json": '{ "extends": "./tsconfig.base.json", "include": ["src"] }',
+        "tsconfig.base.json": '{ "compilerOptions": { "strict": true } }',
+      },
+      listed: 0,
+    },
+    {
+      name: "a repository whose base config declares baseUrl",
+      texts: {
+        "tsconfig.json": '{ "extends": "./tsconfig.base.json", "include": ["src"] }',
+        "tsconfig.base.json": '{ "compilerOptions": { "baseUrl": "." } }',
+      },
+      listed: 1,
+    },
+  ])(
+    "lists the governing config's files for a bare specifier only in $name",
+    async ({ texts, listed }) => {
+      const paths = everyOk({
+        entries: ["tsconfig.json", "tsconfig.base.json", "src/a.test.ts"] as const,
+        resolve: (text) => createRepoPath(text),
+      });
+      assert(paths.outcome === "ok");
+      const [tsconfigPath, basePath, aTest] = paths.value;
+      const loaded = await loadParsePort({
+        peers: defaultTypeScriptPeers({
+          installRoot: `${import.meta.dirname}/../../../../../..`,
+          installForm: "source",
+        }),
+      });
+      assert(loaded.outcome === "ok");
+      const readDirectory = vi
+        .fn<SyntaxApi["sys"]["readDirectory"]>()
+        .mockReturnValue(["/repo/src/a.test.ts"]);
+      const readModuleOrigin = createModuleOriginReader({
+        repository: {
+          files: [tsconfigPath, basePath],
+          readPresence: vi.fn().mockReturnValue("present"),
+          disk: textsDisk({ root: "/repo", texts }),
+          testFiles: DEFAULT_TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: {
+          ...loaded.value.syntaxApi,
+          sys: { ...loaded.value.syntaxApi.sys, readDirectory },
+        },
+      });
+
+      const origin = readModuleOrigin({ file: aTest, specifier: "vitest" });
+
+      expect({ origin, listed: readDirectory.mock.calls.length }).toEqual({
+        origin: "outside",
+        listed,
+      });
+    },
+  );
+
   it("places an alias whose target is outside the repository as outside", async () => {
     const paths = everyOk({
       entries: ["tsconfig.json", "src/a.test.ts"] as const,
