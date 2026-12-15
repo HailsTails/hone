@@ -32,6 +32,7 @@ import {
   holdsAt,
   mapRecordToAnsweredFiles,
   mapSiteToLackingSpecifics,
+  mapSiteToUnreportedSpecifics,
   placesReachedBy,
 } from "./record-reach.ts";
 
@@ -1153,6 +1154,87 @@ describe("holdsAt, an authorised location on a cast check", () => {
       expect(held).toBe(holding);
     },
   );
+});
+
+describe("mapSiteToUnreportedSpecifics", () => {
+  it.each([
+    {
+      name: "a location bound to RowShape at a cast that reports no target",
+      binding: { "target-type": "RowShape" },
+      reported: {},
+      unreported: [{ specific: "target-type", check: "claimed-type#cast-expressions" }],
+    },
+    {
+      name: "a location bound to RowShape at a cast that reports its target",
+      binding: { "target-type": "RowShape" },
+      reported: { "target-type": "RowShape" },
+      unreported: [],
+    },
+    {
+      name: "a location that binds no target at a cast that reports none",
+      binding: {},
+      reported: {},
+      unreported: [],
+    },
+  ] as const)(
+    "names what the check does not report for $name",
+    ({ binding, reported, unreported }) => {
+      const adapter = createRepoPath(ADAPTER);
+      assert(adapter.outcome === "ok");
+      const check: Check = { ...CAST_CHECK, findingSpecifics: ["target-type"] };
+      const site = {
+        check,
+        symptom: CLAIMED_TYPE,
+        file: adapter.value,
+        specifics: reported,
+        recipes: [],
+      };
+      const record: AuthorisedLocation = {
+        ...createCastLocation({ adapter: adapter.value }),
+        holding: { ...CARRIED_HOLDING, binding },
+      };
+
+      const named = mapSiteToUnreportedSpecifics({ record, site, catalogue: CATALOGUE });
+
+      expect(named).toEqual(unreported);
+    },
+  );
+
+  it("names nothing for a check whose findings never report a target type", () => {
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const site = {
+      check: CAST_CHECK,
+      symptom: CLAIMED_TYPE,
+      file: adapter.value,
+      specifics: {},
+      recipes: [],
+    };
+    const record: AuthorisedLocation = {
+      ...createCastLocation({ adapter: adapter.value }),
+      holding: { ...CARRIED_HOLDING, binding: { "target-type": "RowShape" } },
+    };
+
+    const named = mapSiteToUnreportedSpecifics({ record, site, catalogue: CATALOGUE });
+
+    expect(named).toEqual([]);
+  });
+
+  it("names nothing for a location in another file", () => {
+    const built = everyOk({ entries: [ADAPTER, OTHER_FILE] as const, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const [adapter, otherFile] = built.value;
+    const check: Check = { ...CAST_CHECK, findingSpecifics: ["target-type"] };
+    const site = { check, symptom: CLAIMED_TYPE, file: otherFile, specifics: {}, recipes: [] };
+    const record: AuthorisedLocation = {
+      ...createCastLocation({ adapter }),
+      holding: { ...CARRIED_HOLDING, binding: { "target-type": "RowShape" } },
+    };
+
+    const named = mapSiteToUnreportedSpecifics({ record, site, catalogue: CATALOGUE });
+
+    expect(named).toEqual([]);
+  });
 });
 
 describe("mapSiteToLackingSpecifics", () => {

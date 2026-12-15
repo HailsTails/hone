@@ -19,6 +19,8 @@ import {
   answerFindingsCountedFor,
   answerFindings,
   type FindingAssessment,
+  type LackingBinding,
+  type UnreportedBinding,
 } from "../../domain/records/answering/answering.ts";
 import type { CountedChecks } from "../../domain/records/answering/counted-checks.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
@@ -415,6 +417,29 @@ const createSelectsCast = (request: {
   excluded: [],
   eslintConfigRoots: [],
 });
+
+const createTouchedDebtAnswer =
+  (request: {
+    readonly findings: readonly CheckFinding[];
+    readonly lacking: readonly LackingBinding[];
+    readonly unreported: readonly UnreportedBinding[];
+  }): FindingAssessment =>
+  () => ({
+    judged: "touched-debt",
+    unmeasured: [],
+    findings: request.findings,
+    answered: [],
+    held: [],
+    stale: [],
+    lacking: request.lacking,
+    unreported: request.unreported,
+    unjudged: [],
+    forfeited: [],
+    paid: [],
+    unrecorded: [],
+    debtCounts: [],
+    debtFindingCounts: createFindingCounts({ findings: [] }),
+  });
 
 const createCarriedLocation = (request: {
   readonly file: Debt["file"];
@@ -1132,20 +1157,10 @@ describe("createNamedRunReport, findings and records", () => {
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value, castExpressions });
     const location = createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile });
-    const answer: FindingAssessment = () => ({
-      judged: "touched-debt",
-      unmeasured: [],
+    const answer = createTouchedDebtAnswer({
       findings: [castFinding],
-      answered: [],
-      held: [],
-      stale: [],
       lacking: [{ placed: location, lacking: ["target-type"] }],
-      unjudged: [],
-      forfeited: [],
-      paid: [],
-      unrecorded: [],
-      debtCounts: [],
-      debtFindingCounts: createFindingCounts({ findings: [] }),
+      unreported: [],
     });
 
     const report = createNamedRunReport({
@@ -1161,6 +1176,64 @@ describe("createNamedRunReport, findings and records", () => {
       stale: [
         { kind: "exclude", exclude: distFolder },
         { kind: "lacking-binding", lacking: { placed: location, lacking: ["target-type"] } },
+      ],
+    });
+  });
+
+  it("reports each authorised location binding a specific its check's edition does not report as stale, naming the edition its binding reports it from", () => {
+    const repoPaths = everyOk({
+      entries: [
+        "src/a.ts",
+        "hone.eslint.mjs",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [fileA, projectionFile, locationFile] = repoPaths.value;
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const { runRequest } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [firstEdition, secondEdition] = editions.value;
+    const castSelection = createCastSelection({ edition: firstEdition, castExpressions });
+    const castBinding = {
+      ...castSelection.binding,
+      findingSpecificsFrom: { "target-type": secondEdition },
+    };
+    const selectsCast = {
+      ...createSelectsCast({ edition: firstEdition, castExpressions }),
+      selected: [{ ...castSelection, binding: castBinding }],
+    };
+    const location = createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile });
+    const castHit = createCastHit({ file: fileA });
+    const unreported = { specific: "target-type", check: "claimed-type#cast-expressions" } as const;
+    const answer = createTouchedDebtAnswer({
+      findings: [createCastFinding({ file: fileA })],
+      lacking: [],
+      unreported: [{ placed: location, unreported: [unreported] }],
+    });
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      answer,
+      selection: selectsCast,
+      runs: [createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile })],
+    });
+
+    expect(report).toMatchObject({
+      stale: [
+        {
+          kind: "unreported-binding",
+          unreported: {
+            placed: location,
+            unreported: [
+              { specific: "target-type", check: "claimed-type#cast-expressions", from: "2" },
+            ],
+          },
+        },
       ],
     });
   });

@@ -1,3 +1,7 @@
+import {
+  type CheckAddressText,
+  checkAddressTextOf,
+} from "../../language-layer/check-address-text.ts";
 import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import type { ReportedSpecifics, Specific } from "../../language-layer/specifics.ts";
 import {
@@ -311,6 +315,28 @@ export const mapSiteToLackingSpecifics = (request: {
     (specific) =>
       site.specifics[specific] !== undefined && record.holding.binding[specific] === undefined,
   );
+};
+
+export type UnreportedSpecific = {
+  readonly specific: Specific;
+  readonly check: CheckAddressText;
+};
+
+export const mapSiteToUnreportedSpecifics = (request: {
+  readonly record: HoneRecord;
+  readonly site: ResolvedSite;
+  readonly catalogue: SymptomCatalogue;
+}): readonly UnreportedSpecific[] => {
+  const { record, site } = request;
+  if (record.kind !== "authorised-location" || sitedAt(request) === "does-not-hold") return [];
+  return mapSiteToBoundSpecifics(request)
+    .filter(
+      (specific) =>
+        site.check.findingSpecifics.includes(specific) &&
+        site.specifics[specific] === undefined &&
+        record.holding.binding[specific] !== undefined,
+    )
+    .map((specific) => ({ specific, check: checkAddressTextOf({ check: site.check }) }));
 };
 
 export const holdsAt = (request: {

@@ -1,5 +1,6 @@
 import type { AnchorKind } from "../finding/anchor.ts";
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
+import type { SpecificEditions } from "../language-layer/specifics.ts";
 import type { CheckScope } from "../rule-set/authored-rule-set-types.ts";
 import { type CheckOptionBinding, resolveCheckOptions } from "../rule-set/check-options.ts";
 import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
@@ -20,6 +21,7 @@ type CheckBindingFields = {
   readonly scope?: CheckScope;
   readonly checkSettings: CheckSettingValues;
   readonly edition: Edition;
+  readonly findingSpecificsFrom?: SpecificEditions;
 };
 
 export type LintCheckBinding = CheckBindingFields &
@@ -32,14 +34,19 @@ export type CheckBinding =
   | (CheckBindingFields & { readonly ruleSet: RuleSetIdentity; readonly engine: "walker" });
 
 export const bindCheck = (
-  request: Omit<CheckBindingFields, "scope"> & {
+  request: Omit<CheckBindingFields, "scope" | "findingSpecificsFrom"> & {
     readonly scope?: CheckScope | undefined;
+    readonly findingSpecificsFrom?: SpecificEditions | undefined;
     readonly ruleSet: RuleSetIdentity;
     readonly engine: EngineId;
   },
 ): CheckBinding => {
-  const { engine, conventions, scope, ...rest } = request;
-  const declared = scope === undefined ? rest : { ...rest, scope };
+  const { engine, conventions, scope, findingSpecificsFrom, ...rest } = request;
+  const scoped = scope === undefined ? rest : { ...rest, scope };
+  const declared =
+    findingSpecificsFrom === undefined || Object.keys(findingSpecificsFrom).length === 0
+      ? scoped
+      : { ...scoped, findingSpecificsFrom };
   const fields =
     conventions === undefined || conventions.length === 0 ? declared : { ...declared, conventions };
   return engine === "walker"
