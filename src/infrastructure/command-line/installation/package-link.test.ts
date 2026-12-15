@@ -1,10 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { absolutePathSchema } from "../../content-files/absolute-path.ts";
-import { createDefaultFileTextPort } from "../../node/file-system/file-system-port.ts";
-import { createDefaultPathPort, createPathPort } from "../../node/path-port.ts";
+import { createPathPort } from "../../node/path-port.ts";
 import {
   linkOver,
   manifestReaderOver,
@@ -37,39 +37,45 @@ const createLink = (request: {
   });
 
 describe("manifestReaderOver", () => {
-  const readFixtureManifest = manifestReaderOver({
-    path: createDefaultPathPort({}),
-    fileText: createDefaultFileTextPort({}),
-  });
-
   it("reads the name and version from the package.json in the folder", () => {
-    const manifest = readFixtureManifest({
-      root: `${import.meta.dirname}/package-manifests/complete`,
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: '{ "name": "@hailstails/hone", "version": "1.0.0" }',
     });
+    const readManifest = manifestReaderOver({ path: posix, fileText: { read } });
 
-    expect(manifest).toEqual(MANIFEST);
+    const manifest = readManifest({ root: "/repo/node_modules/@hailstails/hone" });
+
+    expect({ manifest, read: read.mock.calls }).toEqual({
+      manifest: MANIFEST,
+      read: [[{ path: "/repo/node_modules/@hailstails/hone/package.json" }]],
+    });
   });
 
-  it("reads nothing from a folder with no package.json", () => {
-    const manifest = readFixtureManifest({
-      root: `${import.meta.dirname}/package-manifests/absent`,
+  it("reads nothing from a folder whose package.json cannot be read", () => {
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "failed",
+      error: {
+        kind: "unreadable",
+        path: "/repo/absent/package.json",
+        detail: "ENOENT: no such file or directory",
+      },
     });
+    const readManifest = manifestReaderOver({ path: posix, fileText: { read } });
+
+    const manifest = readManifest({ root: "/repo/absent" });
 
     expect(manifest).toBeUndefined();
   });
 
-  it("reads nothing from a package.json holding an empty object", () => {
-    const manifest = readFixtureManifest({
-      root: `${import.meta.dirname}/package-manifests/empty-object`,
-    });
+  it.each([
+    { name: "an empty object", text: "{}" },
+    { name: "a name without a version", text: '{ "name": "@hailstails/hone" }' },
+  ])("reads nothing from a package.json holding $name", ({ text }) => {
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: text });
+    const readManifest = manifestReaderOver({ path: posix, fileText: { read } });
 
-    expect(manifest).toBeUndefined();
-  });
-
-  it("reads nothing from a package.json without a version", () => {
-    const manifest = readFixtureManifest({
-      root: `${import.meta.dirname}/package-manifests/without-version`,
-    });
+    const manifest = readManifest({ root: "/repo/node_modules/@hailstails/hone" });
 
     expect(manifest).toBeUndefined();
   });
