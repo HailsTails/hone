@@ -1,0 +1,19 @@
+{
+  "group": "Tests",
+  "seen": "A file that is not a test importing a file in a declared fixture folder.",
+  "mayIndicate": [
+    {
+      "case": "puts-code-in-a-file-or-folder",
+      "points": [
+        {
+          "rule": "one-reason-per-module"
+        }
+      ]
+    }
+  ],
+  "breachUsuallySits": "in the production file that imports test data",
+  "seenBy": ["graph"],
+  "reports": "seen",
+  "recipes": [],
+  "correctUses": []
+}

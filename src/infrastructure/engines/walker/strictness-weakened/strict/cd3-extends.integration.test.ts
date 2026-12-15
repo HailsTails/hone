@@ -274,6 +274,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
         },
         layers: [],
         generated: [],
+        fixtures: [],
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       });
 

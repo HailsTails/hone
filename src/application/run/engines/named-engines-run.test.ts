@@ -82,7 +82,7 @@ const TYPESCRIPT_RUN_INPUTS = {
 const DETECTED_MJS_SETTINGS = {
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "mjs",
-  conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+  conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
 } as const;
 
 describe("mapEnginesRequestToRunRequest", () => {
@@ -101,7 +101,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
       },
       checks: [CHECK],
       answered: [],
@@ -123,6 +123,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      fixtures: [],
     });
   });
 
@@ -138,7 +139,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
       },
       checks: [],
       answered: [],
@@ -160,6 +161,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      fixtures: [],
     });
   });
 
@@ -181,7 +183,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
       },
       checks: [],
       answered: [],
@@ -217,6 +219,7 @@ describe("mapEnginesRequestToRunRequest", () => {
           testFiles,
           layers: [],
           generated: [],
+          fixtures: [],
         },
       },
       checks: [],
@@ -239,6 +242,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       testFiles,
       layers: [],
       generated: [],
+      fixtures: [],
     });
   });
 
@@ -263,7 +267,12 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [domain], generated },
+        conventions: {
+          testFiles: TEST_SUFFIX_FILES,
+          layers: [domain],
+          generated,
+          fixtures: ["testdata"],
+        },
       },
       checks: [],
       answered: [],
@@ -285,6 +294,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       testFiles: TEST_SUFFIX_FILES,
       layers: [domain],
       generated,
+      fixtures: ["testdata"],
     });
   });
 });
@@ -330,6 +340,7 @@ describe("runNamedEngines", () => {
           },
           layers: [],
           generated: [],
+          fixtures: [],
         },
       },
       repoRoot: repo,
@@ -384,7 +395,7 @@ describe("runNamedEngines", () => {
         },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
       },
       repoRoot: repo,
       installRoot: install,
@@ -431,6 +442,7 @@ describe("runNamedEngines", () => {
           testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
           layers: [],
           generated: [],
+          fixtures: [],
         },
       },
       repoRoot: repo,
@@ -478,6 +490,7 @@ describe("runNamedEngines", () => {
           },
           layers: [],
           generated: [],
+          fixtures: [],
         },
       },
       repoRoot: repo,
@@ -524,6 +537,7 @@ describe("runNamedEngines", () => {
           testFiles: TEST_SUFFIX_FILES,
           layers: [],
           generated: [{ files: ["src/**"], outsideParty: "openapi" }],
+          fixtures: [],
         },
       },
       repoRoot: repo,
@@ -655,6 +669,7 @@ describe("runProjectedEngines", () => {
         testFiles: TEST_SUFFIX_FILES,
         layers: [],
         generated: [],
+        fixtures: [],
       },
     });
   });
@@ -683,7 +698,7 @@ describe("projectNamedEngines", () => {
         selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
       },
       repoRoot: repo,
       installRoot: install,
@@ -720,7 +735,7 @@ describe("runLoadedEngine", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [] },
+        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
       },
       checks: [],
       answered: [],

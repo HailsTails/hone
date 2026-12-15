@@ -104,6 +104,7 @@ const MJS_RUN = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
 } satisfies Partial<NamedEslintRunRequest>;
 
 const writePackageRoots = (request: { readonly repo: string }) => [

@@ -75,5 +75,6 @@ export type WalkerPiece = {
     readonly layers?: readonly Layer[];
     readonly uncheckedFiles?: readonly RepoPath[];
     readonly generated?: readonly GeneratedFiles[];
+    readonly fixtures?: readonly string[];
   }) => Result<PreparedWalkerCheck, PieceFailure>;
 };
