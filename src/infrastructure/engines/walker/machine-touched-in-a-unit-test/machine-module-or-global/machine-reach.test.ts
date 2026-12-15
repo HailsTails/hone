@@ -85,6 +85,109 @@ describe("machine reach in a unit test", () => {
     });
   });
 
+  it("keeps reporting a subpath of a mocked package, which the mock does not replace", () => {
+    assert(parsed.outcome === "ok");
+    const file = repoPathSchema.parse("src/store.test.ts");
+    const binding: CheckBinding = {
+      address: "machine-touched-in-a-unit-test#machine-module-or-global",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
+      checkSettings: { machinePackages: ["pg"] },
+      edition: FIRST_EDITION,
+      settings: { module: "machine-reach.ts" },
+    };
+    const source = 'vi.mock("pg");\nimport { Client } from "pg";\nimport { Pool } from "pg/lib";';
+    const prepared = check.createCheck({
+      bindings: [binding],
+      repository: {
+        files: [file],
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: { file, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath: "/install/walker/machine-touched-in-a-unit-test/machine-reach.ts",
+          bindings: [binding],
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual([
+      {
+        file,
+        check: binding.address,
+        anchor: { line: 3, column: 0 },
+        snippet: 'import { Pool } from "pg/lib";',
+      },
+    ]);
+  });
+
+  it("leaves out a global the test stubs through vi.stubGlobal, and reports one it does not", () => {
+    assert(parsed.outcome === "ok");
+    const file = repoPathSchema.parse("src/store.test.ts");
+    const binding: CheckBinding = {
+      address: "machine-touched-in-a-unit-test#machine-module-or-global",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
+      checkSettings: { machinePackages: [] },
+      edition: FIRST_EDITION,
+      settings: { module: "machine-reach.ts" },
+    };
+    const source =
+      'vi.stubGlobal("fetch", () => "stubbed");\nawait fetch("https://example.com");\nnew WebSocket("wss://example.com");';
+    const prepared = check.createCheck({
+      bindings: [binding],
+      repository: {
+        files: [file],
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: { file, readText: () => ({ outcome: "ok", value: source }) },
+      pieces: [
+        {
+          modulePath: "/install/walker/machine-touched-in-a-unit-test/machine-reach.ts",
+          bindings: [binding],
+          check: prepared.value,
+        },
+      ],
+      parse: parsed.value,
+      escapes: [],
+    });
+
+    assert(observed.outcome === "ok");
+    expect(observed.value.hits).toEqual([
+      {
+        file,
+        check: binding.address,
+        anchor: { line: 3, column: 0 },
+        snippet: 'new WebSocket("wss://example.com")',
+      },
+    ]);
+  });
+
   it("reports a machine module in a file it is handed under a declared integration suffix", () => {
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse("src/store.slow.test.ts");

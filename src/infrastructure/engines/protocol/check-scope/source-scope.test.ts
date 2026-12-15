@@ -177,24 +177,28 @@ describe("testFileEligibility", () => {
   });
 });
 
+const TYPESCRIPT_SOURCES = [
+  { file: "src/route.ts", kind: "production", eligibility: "eligible" },
+  { file: "src/route.spec.tsx", kind: "test", eligibility: "eligible" },
+  { file: "src/route.test.ts", kind: "test", eligibility: "eligible" },
+  { file: "src/route.test.mts", kind: "skipped", eligibility: "eligible" },
+  { file: "src/route.spec.cts", kind: "skipped", eligibility: "eligible" },
+  { file: "src/route.check.ts", kind: "production", eligibility: "eligible" },
+  { file: "src/route.cts", kind: "production", eligibility: "eligible" },
+  { file: "src/route.d.mts", kind: "skipped", eligibility: "skipped" },
+  { file: "src/route.d.tsx", kind: "production", eligibility: "eligible" },
+  { file: "dist/route.spec.ts", kind: "skipped", eligibility: "skipped" },
+  { file: "src/route.js", kind: "skipped", eligibility: "skipped" },
+] as const;
+
 describe("TypeScript source eligibility", () => {
-  it.each([
-    { file: "src/route.ts", kind: "production", eligibility: "eligible" },
-    { file: "src/route.spec.tsx", kind: "test", eligibility: "eligible" },
-    { file: "src/route.test.ts", kind: "test", eligibility: "eligible" },
-    { file: "src/route.test.mts", kind: "skipped", eligibility: "eligible" },
-    { file: "src/route.spec.cts", kind: "skipped", eligibility: "eligible" },
-    { file: "src/route.check.ts", kind: "production", eligibility: "eligible" },
-    { file: "src/route.cts", kind: "production", eligibility: "eligible" },
-    { file: "src/route.d.mts", kind: "skipped", eligibility: "skipped" },
-    { file: "src/route.d.tsx", kind: "production", eligibility: "eligible" },
-    { file: "dist/route.spec.ts", kind: "skipped", eligibility: "skipped" },
-    { file: "src/route.js", kind: "skipped", eligibility: "skipped" },
-  ])("classifies $file as $kind", ({ file, kind, eligibility }) => {
+  it.each(TYPESCRIPT_SOURCES)("classifies $file as $kind", ({ file, kind }) => {
     const sourceKind = typeScriptSourceKindOf({ file, testFiles: DEFAULT_TEST_FILES });
 
     expect(sourceKind).toBe(kind);
+  });
 
+  it.each(TYPESCRIPT_SOURCES)("reads $file as $eligibility", ({ file, eligibility }) => {
     const sourceEligibility = typeScriptSourceEligibility({ file });
 
     expect(sourceEligibility).toBe(eligibility);
