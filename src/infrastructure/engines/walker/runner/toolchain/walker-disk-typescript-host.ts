@@ -1,9 +1,5 @@
-import type {
-  ModuleResolutionHost,
-  ParseConfigHost,
-  SyntaxApi,
-} from "../toolchain/typescript-parse.ts";
-import type { WalkerDisk } from "./walker-piece.ts";
+import type { WalkerDisk } from "../pieces/walker-piece.ts";
+import type { ModuleResolutionHost, ParseConfigHost, SyntaxApi } from "./typescript-parse.ts";
 
 export type TypeScriptHost = ParseConfigHost &
   ModuleResolutionHost &

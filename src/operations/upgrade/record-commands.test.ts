@@ -516,7 +516,7 @@ describe("createRecordCommands", () => {
         outcome: "failed",
         error: {
           kind: "run-failed",
-          failure: { context: "shared", failure: { kind: "landing-revision-required" } },
+          failure: { context: "settings", failure: { kind: "landing-revision-required" } },
         },
       },
       engines: [],
@@ -578,7 +578,7 @@ describe("createRecordCommands", () => {
         outcome: "failed",
         error: {
           kind: "run-failed",
-          failure: { context: "shared", failure: { kind: "landing-revision-required" } },
+          failure: { context: "settings", failure: { kind: "landing-revision-required" } },
         },
       },
       engines: [],
