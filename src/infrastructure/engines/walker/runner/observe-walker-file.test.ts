@@ -1039,15 +1039,17 @@ describe("observeWalkerFile", () => {
       .fn<(request: { readonly codeLines: readonly CodeLine[] }) => readonly PieceHit[]>()
       .mockReturnValueOnce([FIRST_HIT])
       .mockReturnValueOnce([SECOND_HIT]);
+    const createFileCheck = () =>
+      ({ outcome: "ok", value: { kind: "code-lines", mapCodeLinesToHits } }) as const;
     const first = preparedPiece({
       modulePath: "first.ts",
       bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
-      createFileCheck: () => ({ outcome: "ok", value: { kind: "code-lines", mapCodeLinesToHits } }),
+      createFileCheck,
     });
     const second = preparedPiece({
       modulePath: "second.ts",
       bindings: [{ ...SECOND_CLAUSE, edition: firstEdition.value }],
-      createFileCheck: () => ({ outcome: "ok", value: { kind: "code-lines", mapCodeLinesToHits } }),
+      createFileCheck,
     });
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -1076,10 +1078,8 @@ describe("observeWalkerFile", () => {
       [{ codeLines: [{ source, code: 'const a = " ";' }] }],
       [{ codeLines: [{ source, code: 'const a = " ";' }] }],
     ]);
-    const [firstCall, secondCall] = mapCodeLinesToHits.mock.calls;
-    assert.isDefined(firstCall);
-    assert.isDefined(secondCall);
-    expect(secondCall[0].codeLines).toBe(firstCall[0].codeLines);
+    const [[firstRequest], [secondRequest]] = mapCodeLinesToHits.mock.calls;
+    expect(secondRequest.codeLines).toBe(firstRequest.codeLines);
     expect(parse.children).not.toHaveBeenCalled();
   });
 
