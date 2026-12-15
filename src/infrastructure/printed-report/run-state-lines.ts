@@ -117,7 +117,7 @@ export const unmeasuredLine = (
 
 type SliceProblem = Extract<RunProjectionProblem, { readonly scope: "slice" }>;
 
-const sliceProblemReason = (
+const mapSliceProblemToReason = (
   request: ProjectCommand & { readonly problem: SliceProblem },
 ): string => {
   switch (request.problem.state) {
@@ -144,7 +144,7 @@ export const projectionProblemLine = (
     case "file":
       return `${problem.engine.name} left-over ${problem.file}: hone project no longer writes this file for the selected projection kind; run ${request.projectCommand} to remove it`;
     case "slice":
-      return `${problem.engine.name} ${problem.state} ${problem.file}: ${sliceProblemReason({ ...request, problem })}`;
+      return `${problem.engine.name} ${problem.state} ${problem.file}: ${mapSliceProblemToReason({ ...request, problem })}`;
   }
 };
 

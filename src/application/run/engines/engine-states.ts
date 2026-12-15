@@ -83,7 +83,7 @@ const measuredNothingOf = (request: {
     : [];
 };
 
-const notRunOf = (request: {
+const listEngineNotRuns = (request: {
   readonly run: NamedEngineRun;
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
@@ -153,7 +153,7 @@ export const engineUnmeasuredOf = (request: {
   readonly tracked: readonly RepoPath[];
 }): readonly EngineNotRun[] =>
   request.runs.flatMap((run) =>
-    notRunOf({
+    listEngineNotRuns({
       run,
       selected: request.selected,
       tracked: request.tracked,

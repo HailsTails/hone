@@ -39,9 +39,7 @@ export type ChecksProjectionProblem =
   | ChecksSliceProblem
   | { readonly state: "left-over"; readonly file: RepoPath };
 
-type EngineInstructions = { readonly kind: "engine-instructions"; readonly detail: string };
-
-export type ProjectionInclusion = EngineInstructions;
+export type EngineInstructions = { readonly kind: "engine-instructions"; readonly detail: string };
 
 export type ConfigurationInstructions = {
   readonly kind: "engine-instructions";
@@ -54,7 +52,7 @@ export type ChecksSliceProblem =
   | {
       readonly file: RepoPath;
       readonly state: "not-included";
-      readonly recovery: ProjectionInclusion;
+      readonly recovery: EngineInstructions;
     }
   | {
       readonly file: RepoPath;

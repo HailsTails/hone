@@ -13,7 +13,7 @@ import type {
   AnsweredFile,
   ChecksProjectionProblem,
   MisnamedRuleId,
-  ProjectionInclusion,
+  EngineInstructions,
 } from "../../../domain/runner/checks-run-report.ts";
 import type { UnprojectedFolderReport } from "../../../domain/runner/mechanism-run.ts";
 import type { ProjectionState } from "../../../domain/runner/runner-result-types.ts";
@@ -61,7 +61,7 @@ export type NamedEngineProjection =
   | {
       readonly projection: "not-included";
       readonly projectionFile: RepoPath;
-      readonly recovery: ProjectionInclusion;
+      readonly recovery: EngineInstructions;
     };
 
 type EngineCoverage =

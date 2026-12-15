@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { ProjectionMiss } from "../native-exceptions/projection-miss.ts";
+import type { ProjectionMiss, UnappliedSetting } from "../native-exceptions/projection-miss.ts";
 import {
   createIncludeProjectionInstructions,
   createUnconfiguredSliceInstructions,
@@ -35,7 +35,7 @@ describe("createIncludeProjectionInstructions", () => {
   });
 
   it.each<{
-    readonly setting: "on" | "unconfigured";
+    readonly setting: UnappliedSetting;
     readonly instructions: string;
   }>([
     {
@@ -69,6 +69,7 @@ describe("createIncludeProjectionInstructions", () => {
       expect(written).toBe(instructions);
     },
   );
+
   it("names the typed projection to spread when the repository projects the ts kind", () => {
     const file = createRepoPath("hone.eslint.ts");
     assert(file.outcome === "ok");
