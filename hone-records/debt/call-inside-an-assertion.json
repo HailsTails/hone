@@ -243,11 +243,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.test.ts",
-      "findings": 14
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/authored-class-or-this/class-keyword/piece.test.ts",
       "findings": 1
     },
