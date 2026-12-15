@@ -1,32 +1,17 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { Case, Pointed, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
+import type { PointAddress, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import type { OwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { WhyChain } from "../why-chain.ts";
 import { mapLocationsToChangedFields } from "./evidence-repointing.ts";
 import type { AuthorisedLocation } from "./hone-record.ts";
 
 const CLAIMED_TYPE: SymptomAddress = { ruleSet: "hone", name: "claimed-type" };
 
-const OWES: Pointed = {
-  kind: "rule",
-  rule: {
-    ruleSet: TOOL_RULE_SET,
-    name: "declared-not-asserted",
-    title: "Declared, not asserted",
-    principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides", title: "One place decides" },
-    standing: "accepted",
-  },
-};
+const OWES: PointAddress = { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" };
 
-const GIVES_A_VALUE_ITS_TYPE: Case = {
-  ruleSet: TOOL_RULE_SET,
-  name: "gives-a-value-its-type",
-  title: "Gives a value its type",
-  standing: "accepted",
-  owes: [OWES],
-};
+const GIVES_A_VALUE_ITS_TYPE: OwnedName = { ruleSet: "hone", name: "gives-a-value-its-type" };
 
 const WHY_CHAIN: WhyChain = {
   whys: [

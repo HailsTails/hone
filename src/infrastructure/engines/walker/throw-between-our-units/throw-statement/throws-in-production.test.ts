@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createRuleContent } from "../../../../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   RecordKind,
@@ -8,6 +9,7 @@ import type {
 } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import { holdsAt } from "../../../../../domain/records/answering/record-reach.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
@@ -324,12 +326,14 @@ describe("throws in production", () => {
       },
       site: {
         file: ADAPTER_FILE,
-        symptom: { ruleSet: "hone", name: "throw-between-our-units" },
         recipes: [],
         check: throwStatement,
         specifics: {},
       },
       catalogue: CATALOGUE,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+      }),
     });
 
     expect(holding).toBe("holds");

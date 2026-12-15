@@ -102,13 +102,7 @@ describe("sameRecordIdentity", () => {
 
     const deviation: Deviation = {
       kind: "deviation",
-      recipe: {
-        ruleSet: "hone",
-        name: "functional-iteration",
-        title: "Functional iteration",
-        standing: "accepted",
-        reason: { text: "Reason.", standing: "accepted" },
-      },
+      recipe: { ruleSet: "hone", name: "functional-iteration" },
       file: aFile.value,
       reasonFails: "Fails.",
       evidence: "Evidence.",

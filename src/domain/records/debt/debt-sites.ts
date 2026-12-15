@@ -91,7 +91,7 @@ export const createDebtSite = (
     ({ folder }) => exclusionOf({ path: site.file, excluded: [folder] }) === "excluded",
   );
   return {
-    ruleSet: site.symptom.ruleSet,
+    ruleSet: site.check.symptom.ruleSet,
     address: addressOf(request),
     file: site.file,
     origin: request.origin,

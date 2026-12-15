@@ -185,7 +185,7 @@ const refusalDetail = (request: { readonly refusal: RecordRefusal }): string => 
     case "unknown-recipe":
       return ` ${quoted({ text: refusal.recipe })}`;
     case "recipe-reason-not-the-catalogues":
-      return ` ${refusal.recipe.name}: the catalogue gives its reason as ${quoted({ text: refusal.recipe.reason.text })}`;
+      return ` ${refusal.recipe.name}: the catalogue gives its reason as ${quoted({ text: refusal.catalogueReason })}`;
     case "named-ban":
       return ` ${refusal.dependency}`;
     case "no-check-named":
