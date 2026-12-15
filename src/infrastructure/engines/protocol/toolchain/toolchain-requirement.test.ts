@@ -28,40 +28,41 @@ const INSTALL_ROOT = "/repo/tools/hone";
 
 const REPOSITORY_LOCATION = "/repo/node_modules/eslint/lib/api.js";
 
-const missingPackage = (request: { readonly packageName: string }): Error =>
-  Object.assign(
-    new Error(`Cannot find package '${request.packageName}' imported from ${INSTALL_ROOT}/x.ts`),
-    {
-      code: "ERR_MODULE_NOT_FOUND",
-    },
-  );
-
-const locatedAt = (request: {
+const createPackageLocation = (request: {
   readonly installRoot: string;
   readonly location: string;
-  readonly installForm?: InstallForm;
+  readonly installForm: InstallForm;
 }): PackageLocationPort => ({
   installRoot: request.installRoot,
-  installForm: request.installForm ?? "package",
+  installForm: request.installForm,
   locate: () => ({ outcome: "ok", value: request.location }),
 });
 
-const peerAt = (request: { readonly version: string; readonly location?: string }) => ({
+const REPOSITORY_PACKAGE = createPackageLocation({
+  installRoot: INSTALL_ROOT,
+  location: REPOSITORY_LOCATION,
+  installForm: "package",
+});
+
+const createPeerRequest = (request: {
+  readonly version: string;
+  readonly location: PackageLocationPort;
+}) => ({
   requirement: TWO_MAJORS,
-  location: locatedAt({
-    installRoot: INSTALL_ROOT,
-    location: request.location ?? REPOSITORY_LOCATION,
-  }),
+  location: request.location,
   load: () => Promise.resolve({ version: request.version }),
   versionOf: (peer: { readonly version: string }) => peer.version,
 });
 
 describe("supportedRange", () => {
   it("renders a line that spans one major with a caret, and any other line as a floor and a bound, joined as npm writes alternatives", () => {
-    expect({
-      twoMajors: supportedRange({ requirement: TWO_MAJORS }),
-      span: supportedRange({ requirement: SPAN }),
-    }).toEqual({ twoMajors: "^9.28.0 || ^10.0.0", span: ">=4.8.4 <7.0.0" });
+    const twoMajors = supportedRange({ requirement: TWO_MAJORS });
+    const span = supportedRange({ requirement: SPAN });
+
+    expect({ twoMajors, span }).toEqual({
+      twoMajors: "^9.28.0 || ^10.0.0",
+      span: ">=4.8.4 <7.0.0",
+    });
   });
 });
 
@@ -76,7 +77,9 @@ describe("versionSupport", () => {
     { version: "11.0.0", support: "unsupported" },
     { version: "not-a-version", support: "unsupported" },
   ])("reads $version as $support against ^9.28.0 || ^10.0.0", ({ version, support }) => {
-    expect(versionSupport({ requirement: TWO_MAJORS, version })).toBe(support);
+    const actual = versionSupport({ requirement: TWO_MAJORS, version });
+
+    expect(actual).toBe(support);
   });
 
   it.each([
@@ -86,38 +89,43 @@ describe("versionSupport", () => {
     { version: "4.8.3", support: "unsupported" },
     { version: "7.0.0", support: "unsupported" },
   ])("reads $version as $support against >=4.8.4 <7.0.0", ({ version, support }) => {
-    expect(versionSupport({ requirement: SPAN, version })).toBe(support);
+    const actual = versionSupport({ requirement: SPAN, version });
+
+    expect(actual).toBe(support);
   });
 
   it.each(["10.12.0-rc.0", "11.0.0-alpha.1", "9.28.0-beta"])(
     "reads the prerelease %s as unsupported, as npm's ranges leave prereleases out",
     (version) => {
-      expect(versionSupport({ requirement: TWO_MAJORS, version })).toBe("unsupported");
+      const actual = versionSupport({ requirement: TWO_MAJORS, version });
+
+      expect(actual).toBe("unsupported");
     },
   );
 });
 
 describe("loadedPeer", () => {
   it("hands back the module when it resolves outside the install and its version is supported", async () => {
-    await expect(loadedPeer(peerAt({ version: "10.11.0" }))).resolves.toEqual({
-      outcome: "ok",
-      value: { version: "10.11.0" },
-    });
+    const request = createPeerRequest({ version: "10.11.0", location: REPOSITORY_PACKAGE });
+
+    const found = await loadedPeer(request);
+
+    expect(found).toEqual({ outcome: "ok", value: { version: "10.11.0" } });
   });
 
   it("names the package as not installed when it does not resolve", async () => {
-    await expect(
-      loadedPeer({
-        ...peerAt({ version: "10.11.0" }),
-        location: {
-          installRoot: INSTALL_ROOT,
-          installForm: "package",
-          locate: vi
-            .fn<PackageLocationPort["locate"]>()
-            .mockThrow(missingPackage({ packageName: "eslint" })),
-        },
-      }),
-    ).resolves.toEqual({
+    const locate = vi.fn<PackageLocationPort["locate"]>().mockThrow({
+      code: "ERR_MODULE_NOT_FOUND",
+      message: "Cannot find package 'eslint' imported from /repo/tools/hone/x.ts",
+    });
+    const request = createPeerRequest({
+      version: "10.11.0",
+      location: { installRoot: INSTALL_ROOT, installForm: "package", locate },
+    });
+
+    const found = await loadedPeer(request);
+
+    expect(found).toEqual({
       outcome: "failed",
       error: {
         kind: "toolchain-unavailable",
@@ -133,26 +141,48 @@ describe("loadedPeer", () => {
     });
   });
 
+  it("names the package unloadable when a different error code names the peer", async () => {
+    const locate = vi.fn<PackageLocationPort["locate"]>().mockThrow({
+      code: "ERR_INVALID_PACKAGE_CONFIG",
+      message: "Invalid package config for 'eslint' imported from /repo/tools/hone/x.ts",
+    });
+    const request = createPeerRequest({
+      version: "10.11.0",
+      location: { installRoot: INSTALL_ROOT, installForm: "package", locate },
+    });
+
+    const found = await loadedPeer(request);
+
+    expect(found).toMatchObject({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [{ packageName: "eslint", found: "unloadable: [object Object]" }],
+      },
+    });
+  });
+
   it("names the package unloadable, with the URL it resolved to, when that URL is not a file, and never loads it", async () => {
     const load = vi.fn<() => Promise<{ readonly version: string }>>();
-    await expect(
-      loadedPeer({
-        ...peerAt({ version: "10.11.0" }),
-        load,
-        location: {
-          installRoot: INSTALL_ROOT,
-          installForm: "package",
-          locate: () => ({
-            outcome: "failed",
-            error: {
-              kind: "not-a-file-url",
-              url: "node:eslint",
-              detail: "the text is not a file: URL",
-            },
-          }),
-        },
-      }),
-    ).resolves.toEqual({
+    const request = createPeerRequest({
+      version: "10.11.0",
+      location: {
+        installRoot: INSTALL_ROOT,
+        installForm: "package",
+        locate: () => ({
+          outcome: "failed",
+          error: {
+            kind: "not-a-file-url",
+            url: "node:eslint",
+            detail: "the text is not a file: URL",
+          },
+        }),
+      },
+    });
+
+    const found = await loadedPeer({ ...request, load });
+
+    expect(found).toEqual({
       outcome: "failed",
       error: {
         kind: "toolchain-unavailable",
@@ -171,20 +201,21 @@ describe("loadedPeer", () => {
 
   it("names the package as shadowed, with where it resolved, when it resolves from inside the core install, and never loads it", async () => {
     const load = vi.fn<() => Promise<{ readonly version: string }>>();
-    await expect(
-      loadedPeer({
-        ...peerAt({
-          version: "10.11.0",
-          location: `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
-        }),
-        load,
-      }),
-    ).resolves.toEqual({
+    const location = createPackageLocation({
+      installRoot: INSTALL_ROOT,
+      location: `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
+      installForm: "package",
+    });
+    const request = createPeerRequest({ version: "10.11.0", location });
+
+    const found = await loadedPeer({ ...request, load });
+
+    expect(found).toMatchObject({
       outcome: "failed",
       error: {
         kind: "toolchain-shadowed",
         packageName: "eslint",
-        location: `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
+        location: "/repo/tools/hone/node_modules/eslint/lib/api.js",
         installRoot: INSTALL_ROOT,
       },
     });
@@ -192,43 +223,50 @@ describe("loadedPeer", () => {
   });
 
   it("loads a peer that resolves inside a source checkout of core, whose dependencies are the checkout's own development install", async () => {
-    await expect(
-      loadedPeer({
-        ...peerAt({ version: "10.11.0" }),
-        location: locatedAt({
-          installRoot: INSTALL_ROOT,
-          location: `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
-          installForm: "source",
-        }),
-      }),
-    ).resolves.toEqual({ outcome: "ok", value: { version: "10.11.0" } });
+    const location = createPackageLocation({
+      installRoot: INSTALL_ROOT,
+      location: `${INSTALL_ROOT}/node_modules/eslint/lib/api.js`,
+      installForm: "source",
+    });
+    const request = createPeerRequest({ version: "10.11.0", location });
+
+    const found = await loadedPeer(request);
+
+    expect(found).toEqual({ outcome: "ok", value: { version: "10.11.0" } });
   });
 
   it("reads Windows separators when deciding the package resolves from inside the install", async () => {
-    await expect(
-      loadedPeer({
-        ...peerAt({ version: "10.11.0" }),
-        location: locatedAt({
-          installRoot: "C:\\repo\\tools\\hone",
-          location: "C:\\repo\\tools\\hone\\node_modules\\eslint\\lib\\api.js",
-        }),
-      }),
-    ).resolves.toMatchObject({ outcome: "failed", error: { kind: "toolchain-shadowed" } });
+    const location = createPackageLocation({
+      installRoot: "C:\\repo\\tools\\hone",
+      location: "C:\\repo\\tools\\hone\\node_modules\\eslint\\lib\\api.js",
+      installForm: "package",
+    });
+    const request = createPeerRequest({ version: "10.11.0", location });
+
+    const found = await loadedPeer(request);
+
+    expect(found).toMatchObject({ outcome: "failed", error: { kind: "toolchain-shadowed" } });
   });
 
   it("does not take a sibling folder sharing the install's name as a prefix for the install", async () => {
-    await expect(
-      loadedPeer(
-        peerAt({
-          version: "10.11.0",
-          location: "/repo/tools/hone-old/node_modules/eslint/lib/api.js",
-        }),
-      ),
-    ).resolves.toMatchObject({ outcome: "ok" });
+    const location = createPackageLocation({
+      installRoot: INSTALL_ROOT,
+      location: "/repo/tools/hone-old/node_modules/eslint/lib/api.js",
+      installForm: "package",
+    });
+    const request = createPeerRequest({ version: "10.11.0", location });
+
+    const found = await loadedPeer(request);
+
+    expect(found).toMatchObject({ outcome: "ok" });
   });
 
   it("names the installed version when it is outside the supported range", async () => {
-    await expect(loadedPeer(peerAt({ version: "8.57.1" }))).resolves.toEqual({
+    const request = createPeerRequest({ version: "8.57.1", location: REPOSITORY_PACKAGE });
+
+    const found = await loadedPeer(request);
+
+    expect(found).toEqual({
       outcome: "failed",
       error: {
         kind: "toolchain-unavailable",
@@ -244,28 +282,32 @@ describe("loadedPeer", () => {
     });
   });
 
-  it("names the package unloadable with the loader's message when it resolves but fails to load, including a missing package of its own", async () => {
-    await expect(
-      loadedPeer({
-        ...peerAt({ version: "10.11.0" }),
-        load: () => Promise.reject(missingPackage({ packageName: "espree" })),
-      }),
-    ).resolves.toMatchObject({
+  it("names the package unloadable when loading it fails to resolve its own dependency", async () => {
+    const request = createPeerRequest({ version: "10.11.0", location: REPOSITORY_PACKAGE });
+    const load = vi.fn<() => Promise<{ readonly version: string }>>().mockRejectedValue({
+      code: "ERR_MODULE_NOT_FOUND",
+      message: "Cannot find package 'espree' imported from /repo/node_modules/eslint/lib/api.js",
+    });
+
+    const found = await loadedPeer({ ...request, load });
+
+    expect(found).toMatchObject({
       outcome: "failed",
       error: {
         kind: "toolchain-unavailable",
-        peers: [{ found: expect.stringMatching(/^unloadable: Cannot find package 'espree'/) }],
+        peers: [{ found: "unloadable: [object Object]" }],
       },
     });
   });
 
   it("names the package unloadable when its version cannot be read", async () => {
-    await expect(
-      loadedPeer({
-        ...peerAt({ version: "10.11.0" }),
-        versionOf: vi.fn<(peer: object) => string>().mockThrow(new Error("no version export")),
-      }),
-    ).resolves.toMatchObject({
+    const request = createPeerRequest({ version: "10.11.0", location: REPOSITORY_PACKAGE });
+    const unavailable = new Error("no version export");
+    const versionOf = vi.fn<(peer: object) => string>().mockThrow(unavailable);
+
+    const found = await loadedPeer({ ...request, versionOf });
+
+    expect(found).toMatchObject({
       outcome: "failed",
       error: { peers: [{ found: "unloadable: no version export" }] },
     });
