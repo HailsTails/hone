@@ -40,6 +40,7 @@ export type NamedEngineRunRequest = {
   readonly testFiles: TestFiles;
   readonly layers: readonly Layer[];
   readonly generated: readonly GeneratedFiles[];
+  readonly fixtures: readonly string[];
   readonly readChangedFiles: () => ChangedFiles;
   readonly bindings: readonly CheckBinding[];
   readonly checks?: readonly EngineCheck[];

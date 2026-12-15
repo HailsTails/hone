@@ -67,6 +67,7 @@ const createRun = (request: {
   testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   bindings: [
     { ...ESLINT_BINDING, edition: request.edition },

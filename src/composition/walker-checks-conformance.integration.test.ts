@@ -54,6 +54,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "drawer-path#drawer-names",
   "export-from-a-test#test-file-export",
   "failure-shaped-as-success#empty-catch",
+  "fixture-outside-a-test#fixture-imports",
   "floating-version#version-selector",
   "inherited-environment-in-a-subprocess#git-spawn-environment",
   "inner-layer-imports-outer#layer-directions",
