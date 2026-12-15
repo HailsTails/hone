@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { mapConventionReadersToSettingsOutcome } from "./convention-readers.ts";
 
 describe("mapConventionReadersToSettingsOutcome", () => {
-  it("notes each declared convention no check reads, leaving out the test files", () => {
-    const declared = ["generated", "layers", "testFiles"] as const;
+  it("notes each declared convention no check reads, leaving out the test files and the fixture folders, which the run reads", () => {
+    const declared = ["generated", "layers", "testFiles", "fixtures"] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({ declared, readers: [] });
 

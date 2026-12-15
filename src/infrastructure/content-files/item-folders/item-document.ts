@@ -1,6 +1,13 @@
-import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
+import {
+  checkAddressOfNames,
+  type CheckAddressText,
+  type CheckNames,
+  checkNamesOf,
+} from "../../../domain/language-layer/check-address-text.ts";
+import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FormatsOfToday } from "../../disciplines-file/version-one-names.ts";
 import {
   type CatalogueFile,
@@ -43,6 +50,36 @@ const allAssembled = <Value>(assembled: readonly Assembled<Value>[]): Assembled<
         outcome: "ok",
         value: assembled.flatMap((each) => (each.outcome === "ok" ? [each.value] : [])),
       };
+};
+
+export type ReadCheckForms = (
+  check: CheckNames,
+) => Result<readonly string[], VersionTwoLoadFailure>;
+
+export const readFormsOfCheckItems = (request: {
+  readonly items: readonly PlacedItem[];
+  readonly readCheckForms: ReadCheckForms;
+}): Result<ReadonlyMap<CheckAddressText, readonly string[]>, VersionTwoLoadFailure> => {
+  const held = everyOk({
+    entries: request.items.flatMap((placed) => {
+      const check =
+        placed.item.kind === "check"
+          ? checkNamesOf({ text: `${placed.within}#${placed.name}` })
+          : undefined;
+      return check === undefined ? [] : [check];
+    }),
+    resolve: (
+      check,
+    ): Result<readonly [CheckAddressText, readonly string[]], VersionTwoLoadFailure> => {
+      const forms = request.readCheckForms(check);
+      return forms.outcome === "failed"
+        ? forms
+        : { outcome: "ok", value: [checkAddressOfNames(check), forms.value] };
+    },
+  });
+  return held.outcome === "failed"
+    ? held
+    : { outcome: "ok", value: new Map(held.value.filter(([, forms]) => forms.length > 0)) };
 };
 
 const recordKindOf = (request: {

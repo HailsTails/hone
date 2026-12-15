@@ -2,7 +2,6 @@ import {
   type AddressedCheck,
   checkAddressTextOf,
 } from "../../../src/domain/language-layer/check-address-text.ts";
-import { sameClauseAddress } from "../../../src/domain/rule-set/clause-address.ts";
 import type { EngineBindings } from "../../../src/domain/rule-set/engine-bindings.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
@@ -45,33 +44,17 @@ const enginesOf = (request: ChecksSource & { readonly check: Check }): string | 
   return engines.length === 0 ? undefined : engines.map(({ name }) => `\`${name}\``).join(", ");
 };
 
-const listFormsOfClause = (request: {
-  readonly clause: CatalogueFile["clauses"][number];
-  readonly check: Check;
-}): readonly string[] => {
-  const { clause, check } = request;
-  return check.clause !== undefined &&
-    clause.sight.kind === "symptom-by-form" &&
-    sameClauseAddress({ left: clause.clause, right: check.clause }) === "same"
-    ? clause.sight.forms.filter(({ symptom }) => symptom === check.symptom).map(({ form }) => form)
-    : [];
-};
-
-const mapCheckToFormsText = (
-  request: ChecksSource & { readonly check: Check },
-): string | undefined => {
-  const forms = request.file.clauses.flatMap((clause) =>
-    listFormsOfClause({ clause, check: request.check }),
-  );
+const mapCheckToFormsText = (check: Check): string | undefined => {
+  const forms = check.forms ?? [];
   return forms.length === 0 ? undefined : forms.map((form) => `\`${form}\``).join(", ");
 };
 
-const marginLinesOf = (request: ChecksSource & { readonly check: Check }): string =>
+const mapCheckToMarginLines = (request: ChecksSource & { readonly check: Check }): string =>
   factLines({
     facts: {
       ...request.check,
       engines: enginesOf(request),
-      forms: mapCheckToFormsText(request),
+      forms: mapCheckToFormsText(request.check),
     },
     labels: MARGIN_LABELS,
   });
@@ -80,7 +63,7 @@ const checkBlockOf = (request: ChecksSource & { readonly check: Check }): string
   blocksOf({
     blocks: [
       `### ${request.check.name}`,
-      marginLinesOf(request),
+      mapCheckToMarginLines(request),
       proseAt({
         path: request.path,
         prose: request.prose,

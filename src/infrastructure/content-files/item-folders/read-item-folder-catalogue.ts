@@ -13,11 +13,21 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
 import { catalogueContentFromFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
-import { catalogueFileOf, type HeldBesideItems, type PlacedItem } from "./item-document.ts";
+import {
+  catalogueFileOf,
+  type HeldBesideItems,
+  type PlacedItem,
+  type ReadCheckForms,
+  readFormsOfCheckItems,
+} from "./item-document.ts";
 import type { ItemFacts } from "./item-facts.ts";
 import { type ItemFiles, mapPathsToItemFiles } from "./item-identity.ts";
 import { filesUnder } from "./item-listing.ts";
 import { createPlacedItem, type FactsText } from "./placed-item.ts";
+
+export type BesideItemFolder = Omit<HeldBesideItems, "checkForms"> & {
+  readonly readCheckForms: ReadCheckForms;
+};
 
 type ItemFolder = {
   readonly fileText: FileTextPort;
@@ -25,7 +35,7 @@ type ItemFolder = {
   readonly path: Pick<PathPort, "join">;
   readonly root: AbsolutePath;
   readonly ruleSet: RuleSetIdentity;
-  readonly beside: HeldBesideItems;
+  readonly beside: BesideItemFolder;
   readonly inheritedRecordKinds: readonly RecordKind[];
 };
 
@@ -181,14 +191,24 @@ const addSourceFiles = (request: {
   };
 };
 
-const holdingOf = (request: {
+const readCatalogueHolding = (request: {
   readonly root: AbsolutePath;
   readonly ruleSet: RuleSetIdentity;
-  readonly beside: HeldBesideItems;
+  readonly beside: BesideItemFolder;
   readonly inheritedRecordKinds: readonly RecordKind[];
   readonly items: readonly PlacedItem[];
 }): Result<ContentHolding, VersionTwoLoadFailure> => {
-  const file = catalogueFileOf({ items: request.items, beside: request.beside });
+  const checkForms = readFormsOfCheckItems({
+    items: request.items,
+    readCheckForms: request.beside.readCheckForms,
+  });
+  if (checkForms.outcome === "failed") {
+    return checkForms;
+  }
+  const file = catalogueFileOf({
+    items: request.items,
+    beside: { ...request.beside, checkForms: checkForms.value },
+  });
   const content =
     file.outcome === "failed"
       ? file
@@ -225,7 +245,7 @@ const readItemFolderCatalogue = (
   }
   return items.value.length === 0
     ? { outcome: "ok", value: { held: "none" } }
-    : holdingOf({ ...request, items: items.value });
+    : readCatalogueHolding({ ...request, items: items.value });
 };
 
 export const createItemFolderCatalogueRepository = (

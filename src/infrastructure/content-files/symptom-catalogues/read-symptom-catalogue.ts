@@ -2,6 +2,7 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { SymptomCatalogueRepository } from "../../../application/ports/symptom-catalogue-repository.ts";
+import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import { SYMPTOM_CATALOGUE_SEGMENTS } from "../../../domain/language-layer/symptom-catalogue-location.ts";
 import type {
   ContentHolding,
@@ -19,7 +20,7 @@ import {
 } from "../../disciplines-file/version-one-names.ts";
 import { absolutePathSchema } from "../absolute-path.ts";
 import { createItemFolderCatalogueRepository } from "../item-folders/read-item-folder-catalogue.ts";
-import { readPieceSights } from "../rule-sets/installed-pieces.ts";
+import { readCheckForms, readPieceSights } from "../rule-sets/installed-pieces.ts";
 
 type CatalogueSource = {
   readonly fileText: FileTextPort;
@@ -115,8 +116,9 @@ const readSymptomCatalogue = (
     return sights;
   }
   const beside = {
-    clauses: sights.value.clauses,
-    checkForms: sights.value.checkForms,
+    clauses: sights.value,
+    readCheckForms: (check: CheckNames) =>
+      readCheckForms({ ...request, installRoot: request.ruleSetRoot, check }),
     clauseOfCheck: names.value.clauseOfCheck,
     formatsOfToday: names.value.formatsOfToday,
   };
