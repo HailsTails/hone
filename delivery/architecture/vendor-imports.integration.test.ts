@@ -65,6 +65,10 @@ const KNOWN_FILES = [
     files: ["src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts"],
   },
   {
+    boundary: "installed ESLint",
+    files: ["src/infrastructure/engines/eslint/runner/toolchain/installed-eslint.ts"],
+  },
+  {
     boundary: "ESLint instance",
     files: ["src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts"],
   },

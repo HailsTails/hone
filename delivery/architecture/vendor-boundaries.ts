@@ -36,6 +36,9 @@ const JSONC_PARSE = /^src\/infrastructure\/content-files\/jsonc-parse\.ts$/;
 const ESLINT_TOOLCHAIN =
   /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/eslint-toolchain\.ts$/;
 
+const INSTALLED_ESLINT =
+  /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/installed-eslint\.ts$/;
+
 const ESLINT_INSTANCE =
   /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/eslint-instance\.ts$/;
 
@@ -122,6 +125,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       TYPESCRIPT_PARSE,
       ESLINT_INSTANCE,
       ESLINT_TOOLCHAIN,
+      INSTALLED_ESLINT,
       INLINE_CONFIG_PARSER,
       REUSED_ESLINT_RULES,
       REUSED_TYPESCRIPT_ESLINT_RULES,
@@ -194,12 +198,14 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
         specifier: /^@typescript-eslint\/eslint-plugin$/,
         forms: ["type-only", "dynamic"],
       },
-      {
-        kind: "specifier",
-        specifier: /^(?:eslint|@typescript-eslint\/parser)$/,
-        forms: ["dynamic"],
-      },
+      { kind: "specifier", specifier: /^@typescript-eslint\/parser$/, forms: ["dynamic"] },
     ],
+  },
+  {
+    name: "installed ESLint",
+    holds: [INSTALLED_ESLINT],
+    leavesOut: [],
+    allowed: [RELATIVE_IMPORT, { kind: "specifier", specifier: /^eslint$/, forms: ["dynamic"] }],
   },
   {
     name: "ESLint instance",
