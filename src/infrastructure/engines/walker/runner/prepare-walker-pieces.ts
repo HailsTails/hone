@@ -11,8 +11,8 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
+import { mapFileToCheckScopes } from "../../protocol/check-scope/source-scope.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
-import { mapFileToCheckScopes } from "./pieces/source-scope.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
 import {

@@ -9,7 +9,6 @@ import type { CoreInstall } from "./core-install.ts";
 import {
   createNamespacePluginImport,
   createReusedRulesImport,
-  escapedGlobPath,
   currentProjection,
   pluginImportOf,
   projectionState,
@@ -42,20 +41,6 @@ export default [
   },
 ];
 `;
-
-describe("escapedGlobPath", () => {
-  it("backslash-escapes each of \\ * ? [ ] { } ( ) ! + @ so the path matches only itself", () => {
-    const path = escapedGlobPath({ path: String.raw`a\b*c?d[e]f{g}h(i)j!k+l@m.ts` });
-
-    expect(path).toBe(String.raw`a\\b\*c\?d\[e\]f\{g\}h\(i\)j\!k\+l\@m.ts`);
-  });
-
-  it("escapes the brackets of route/[id].ts", () => {
-    const path = escapedGlobPath({ path: "route/[id].ts" });
-
-    expect(path).toBe(String.raw`route/\[id\].ts`);
-  });
-});
 
 describe("pluginImportOf", () => {
   it("joins the piece root and plugin module and makes the result relative to the importing directory", () => {

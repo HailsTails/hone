@@ -1,9 +1,12 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { TeamRuleSet } from "../../../../../domain/rule-set/clause-address-types.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import type { PluginCheck } from "../hone-plugin/check-rule-id.ts";
-import { selectedNamedChecksOf } from "./checks-selection.ts";
+import type { SelectedNamedCheck } from "./checks-run-types.ts";
+import { createSelectedNamedChecks, mapFileToReachedChecks } from "./checks-selection.ts";
 
 const EXPLICIT_ANY: PluginCheck = {
   name: "explicit-any",
@@ -25,9 +28,57 @@ const createTeamProjected = (request: { readonly team: TeamRuleSet }) => ({
   },
 });
 
-describe("selectedNamedChecksOf", () => {
+const UNSCOPED: Pick<SelectedNamedCheck, "address" | "scope"> = {
+  address: "untyped-value#explicit-any",
+};
+
+const TESTS_ONLY: Pick<SelectedNamedCheck, "address" | "scope"> = {
+  address: "test-switched-off#skipped-tests",
+  scope: "tests",
+};
+
+const UNIT_TESTS_ONLY: Pick<SelectedNamedCheck, "address" | "scope"> = {
+  address: "test-switched-off#focused-tests",
+  scope: "unit-tests",
+};
+
+const PRODUCTION_ONLY: Pick<SelectedNamedCheck, "address" | "scope"> = {
+  address: "authored-class-or-this#class-keyword",
+  scope: "production",
+};
+
+describe("createSelectedNamedChecks", () => {
+  it("carries a projected check's scope", () => {
+    const projected = [
+      {
+        ruleSet: "hone",
+        symptom: "untyped-value",
+        check: "explicit-any",
+        ruleId: "hone/untyped-value#explicit-any",
+        options: [],
+        scope: "unit-tests",
+      },
+    ] as const;
+
+    const selected = createSelectedNamedChecks({ checks: [EXPLICIT_ANY], projected });
+
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ruleSet: "hone",
+          address: "untyped-value#explicit-any",
+          symptom: "untyped-value",
+          ruleId: "hone/untyped-value#explicit-any",
+          options: [],
+          scope: "unit-tests",
+        },
+      ],
+    });
+  });
+
   it("gives each projected check its address, rule id and options", () => {
-    const selected = selectedNamedChecksOf({
+    const selected = createSelectedNamedChecks({
       checks: [EXPLICIT_ANY],
       projected: [
         {
@@ -55,7 +106,7 @@ describe("selectedNamedChecksOf", () => {
   });
 
   it("fails for a projected rule id that names no check of the catalogue that runs on ESLint", () => {
-    const selected = selectedNamedChecksOf({
+    const selected = createSelectedNamedChecks({
       checks: [EXPLICIT_ANY],
       projected: [
         {
@@ -83,7 +134,10 @@ describe("selectedNamedChecksOf", () => {
     assert(team.outcome === "ok");
     const teamProjected = createTeamProjected({ team: { name: team.value } });
 
-    const selected = selectedNamedChecksOf({ checks: [EXPLICIT_ANY], projected: [teamProjected] });
+    const selected = createSelectedNamedChecks({
+      checks: [EXPLICIT_ANY],
+      projected: [teamProjected],
+    });
 
     expect(selected).toEqual({
       outcome: "failed",
@@ -103,7 +157,7 @@ describe("selectedNamedChecksOf", () => {
     };
     const teamProjected = createTeamProjected({ team: { name: team.value } });
 
-    const selected = selectedNamedChecksOf({
+    const selected = createSelectedNamedChecks({
       checks: [EXPLICIT_ANY, teamExplicitAny],
       projected: [teamProjected],
     });
@@ -120,5 +174,25 @@ describe("selectedNamedChecksOf", () => {
         },
       ],
     });
+  });
+});
+
+describe("mapFileToReachedChecks", () => {
+  it.each([
+    { file: "src/order.ts", reached: [UNSCOPED, PRODUCTION_ONLY] },
+    { file: "src/order.test.ts", reached: [UNSCOPED, TESTS_ONLY, UNIT_TESTS_ONLY] },
+    { file: "src/order.integration.test.ts", reached: [UNSCOPED, TESTS_ONLY] },
+    { file: "src/order.d.ts", reached: [UNSCOPED] },
+  ] as const)("keeps the checks whose scope reaches $file", ({ file, reached }) => {
+    const path = createRepoPath(file);
+    assert(path.outcome === "ok");
+
+    const kept = mapFileToReachedChecks({
+      selected: [UNSCOPED, TESTS_ONLY, UNIT_TESTS_ONLY, PRODUCTION_ONLY],
+      file: path.value,
+      testFiles: DEFAULT_TEST_FILES,
+    });
+
+    expect(kept).toEqual(reached);
   });
 });

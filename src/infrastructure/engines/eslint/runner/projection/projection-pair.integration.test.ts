@@ -8,9 +8,11 @@ import {
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import { bindCheck, type CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { readBoundCatalogue } from "../../../../content-files/symptom-catalogues/bound-catalogue.ts";
 import { createCheckPieceSource } from "../../../../hone-config-file/settings-sources.ts";
@@ -118,6 +120,7 @@ const writeConfigurations = (request: {
   readonly scratch: AbsolutePath;
   readonly checks: readonly ProjectedCheck[];
   readonly answered: readonly AnsweredFile[];
+  readonly testFiles: TestFiles;
 }) => [
   directory.create({ path: request.scratch }),
   fileText.write({
@@ -135,6 +138,9 @@ const writeConfigurations = (request: {
     text: createChecksProjectionText({
       kind: "mjs",
       checksImport: "./hone.eslint.checks.mjs",
+      typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+      testFiles: request.testFiles,
+      sliceDirectory: undefined,
       checks: request.checks,
       answered: request.answered,
     }),
@@ -283,6 +289,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       scratch,
       checks: projected.value,
       answered: createVersionTwoAnswered(answeredPaths.value),
+      testFiles: DEFAULT_TEST_FILES,
     });
 
     const reported = await act({ line, scratch, file });
@@ -295,4 +302,89 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
     ]);
     expect(reported).toMatchObject(expected);
   });
+});
+
+const SCOPED_TESTS = "hone/test-switched-off#skipped-tests";
+
+const SCOPED_UNIT_TESTS = "hone/test-switched-off#focused-tests";
+
+const SCOPED_PRODUCTION = "hone/authored-class-or-this#class-keyword";
+
+describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
+  it.each([
+    { file: "src/a.ts", tests: [0], unitTests: [0], production: [2] },
+    { file: "src/a.mts", tests: [0], unitTests: [0], production: [2] },
+    { file: "src/a.test.ts", tests: [2], unitTests: [2], production: [0] },
+    { file: "src/a.spec.tsx", tests: [2], unitTests: [2], production: [0] },
+    { file: "src/a.test.mts", tests: [0], unitTests: [0], production: [0] },
+    { file: "src/a.integration.test.ts", tests: [2], unitTests: [0], production: [0] },
+    { file: "src/__tests__/a.ts", tests: [2], unitTests: [2], production: [0] },
+    { file: "src/a.d.ts", tests: [0], unitTests: [0], production: [0] },
+    { file: "dist/a.test.ts", tests: [0], unitTests: [0], production: [0] },
+    { file: "vendor/a.test.ts", tests: [0], unitTests: [0], production: [0] },
+    { file: "src/vendor/a.test.ts", tests: [2], unitTests: [2], production: [0] },
+  ])(
+    "sets each scope's rule on $file as the walker classifies it",
+    async ({ file, tests, unitTests, production }) => {
+      const artefacts = absolutePathSchema.parse(
+        path.join({ segments: [INSTALL_ROOT, "artefacts"] }),
+      );
+      assert(
+        directory.create({ path: artefacts }).outcome === "ok",
+        "the artefacts folder is made",
+      );
+      const created = createFreshDirectory({ parent: artefacts, prefix: "scoped-block-" });
+      assert(created.outcome === "ok", "the scratch folder is made");
+      const scratch = created.value;
+      onTestFinished(() => {
+        const removed = directoryTree.remove({ path: scratch });
+        expect(removed).toEqual({ outcome: "ok", value: undefined });
+      });
+      const reading = catalogue();
+      assert(reading.outcome === "ok");
+      assert(reading.value.held === "catalogue");
+      const bind = (address: CheckAddressText, scope: CheckScope): CheckBinding => {
+        const names = checkNamesOf({ text: address });
+        assert.isDefined(names);
+        const piece = readPiece({ ruleSetRoot: INSTALL_ROOT, names, mechanism: ESLINT });
+        assert(piece.outcome === "ok");
+        return { ...bindPiece({ address, piece: piece.value }), scope };
+      };
+      const projected = projectedNamedChecksOf({
+        checks: reading.value.catalogue.checks,
+        bindings: [
+          bind("test-switched-off#skipped-tests", "tests"),
+          bind("test-switched-off#focused-tests", "unit-tests"),
+          bind("authored-class-or-this#class-keyword", "production"),
+        ],
+      });
+      assert(projected.outcome === "ok");
+      const written = writeConfigurations({
+        scratch,
+        checks: projected.value,
+        answered: [],
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: ["__tests__"],
+          integrationSuffixes: ["integration"],
+        },
+      });
+
+      const resolved = await resolveRules({ line, scratch, file });
+
+      expect(written).toEqual([
+        { outcome: "ok", value: undefined },
+        { outcome: "ok", value: undefined },
+        { outcome: "ok", value: undefined },
+        { outcome: "ok", value: undefined },
+      ]);
+      expect(resolved).toMatchObject({
+        rules: {
+          [SCOPED_TESTS]: tests,
+          [SCOPED_UNIT_TESTS]: unitTests,
+          [SCOPED_PRODUCTION]: production,
+        },
+      });
+    },
+  );
 });

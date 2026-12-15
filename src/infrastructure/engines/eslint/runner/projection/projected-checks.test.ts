@@ -183,6 +183,54 @@ describe("projectedNamedChecksOf", () => {
     });
   });
 
+  it("projects a scoped binding's scope onto its check and leaves an unscoped binding's check without one", () => {
+    const skippedTests = createClauseAddress("CD-27#skipped-tests");
+    assert(skippedTests.outcome === "ok");
+    const parameterCount = createClauseAddress("CD-40#parameter-count");
+    assert(parameterCount.outcome === "ok");
+    const checks = [
+      createSkippedTestsCheck({ skippedTests: skippedTests.value }),
+      createParameterCountCheck({ parameterCount: parameterCount.value }),
+    ];
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const scopedBinding: CheckBinding = {
+      ...SKIPPED_TESTS_BINDING,
+      scope: "tests",
+      edition: firstEdition.value,
+    };
+    const unscopedBinding: CheckBinding = {
+      ...PARAMETER_COUNT_BINDING,
+      edition: firstEdition.value,
+    };
+
+    const projectedNamedChecks = projectedNamedChecksOf({
+      checks,
+      bindings: [scopedBinding, unscopedBinding],
+    });
+
+    expect(projectedNamedChecks).toStrictEqual({
+      outcome: "ok",
+      value: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          symptom: "test-switched-off",
+          check: "skipped-tests",
+          ruleId: "hone/test-switched-off#skipped-tests",
+          options: [],
+          scope: "tests",
+        },
+        {
+          ruleSet: TOOL_RULE_SET,
+          symptom: "positional-parameters",
+          check: "parameter-count",
+          ruleId: "hone/positional-parameters#parameter-count",
+          options: [{ max: 2, countVoidThis: true }],
+        },
+      ],
+    });
+  });
+
   it("projects the options that belong to the selected ESLint edition", () => {
     const skippedTests = createClauseAddress("CD-27#skipped-tests");
     assert(skippedTests.outcome === "ok");
