@@ -42,7 +42,7 @@ type SiteRequest = {
 };
 type MachineSite =
   | { readonly kind: "import"; readonly specifier: string; readonly node: SyntaxNode }
-  | { readonly kind: "global"; readonly node: SyntaxNode };
+  | { readonly kind: "global"; readonly name: string; readonly node: SyntaxNode };
 type MachineCheck = { readonly binding: CheckBinding; readonly packages: readonly string[] };
 
 const mapImportToLoadKind = (request: {
@@ -83,13 +83,13 @@ const mapNodeToLoadedSpecifier = (request: SiteRequest): SyntaxNode | undefined 
   return loads ? node.arguments[0] : undefined;
 };
 
-const mapNodeToGlobalCall = (request: SiteRequest): SyntaxNode | undefined => {
+const mapNodeToGlobalName = (request: SiteRequest): string | undefined => {
   const { syntaxApi, node, readDeclarations } = request;
   if (!syntaxApi.isCallExpression(node) && !syntaxApi.isNewExpression(node)) return undefined;
   const callee = node.expression;
   if (syntaxApi.isIdentifier(callee))
     return MACHINE_GLOBALS.has(callee.text) && readDeclarations(callee).length === 0
-      ? node
+      ? callee.text
       : undefined;
   if (!syntaxApi.isPropertyAccessExpression(callee)) return undefined;
   const receiver = callee.expression;
@@ -97,7 +97,7 @@ const mapNodeToGlobalCall = (request: SiteRequest): SyntaxNode | undefined => {
     syntaxApi.isIdentifier(receiver) &&
     GLOBAL_RECEIVERS.has(receiver.text) &&
     readDeclarations(receiver).length === 0
-    ? node
+    ? callee.name.text
     : undefined;
 };
 
@@ -107,8 +107,8 @@ const mapNodeToMachineSite = (request: SiteRequest): MachineSite | undefined => 
     return request.syntaxApi.isStringLiteralLike(specifier)
       ? { kind: "import", specifier: specifier.text, node: request.node }
       : undefined;
-  const reference = mapNodeToGlobalCall(request);
-  return reference === undefined ? undefined : { kind: "global", node: reference };
+  const name = mapNodeToGlobalName(request);
+  return name === undefined ? undefined : { kind: "global", name, node: request.node };
 };
 
 const mapSpecifierToModuleName = (specifier: string): string =>
@@ -128,9 +128,10 @@ const mapSiteToReachingChecks = (request: {
   readonly site: MachineSite;
   readonly checks: readonly MachineCheck[];
   readonly mocked: ReadonlySet<string>;
+  readonly stubbed: ReadonlySet<string>;
 }): readonly MachineCheck[] => {
   const { site } = request;
-  if (site.kind === "global") return request.checks;
+  if (site.kind === "global") return request.stubbed.has(site.name) ? [] : request.checks;
   if (request.mocked.has(mapSpecifierToModuleName(site.specifier))) return [];
   if (mapSpecifierToBuiltInReach(site.specifier) === "reaches-machine") return request.checks;
   return request.checks.filter(({ packages }) =>
@@ -164,6 +165,24 @@ const mapNodeToMockedModuleName = (request: {
     : undefined;
 };
 
+const mapNodeToStubbedGlobalName = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+}): string | undefined => {
+  const { syntaxApi, node } = request;
+  if (!syntaxApi.isCallExpression(node) || !syntaxApi.isPropertyAccessExpression(node.expression))
+    return undefined;
+  const { expression: receiver, name } = node.expression;
+  const [stubbed] = node.arguments;
+  return syntaxApi.isIdentifier(receiver) &&
+    receiver.text === "vi" &&
+    name.text === "stubGlobal" &&
+    stubbed !== undefined &&
+    syntaxApi.isStringLiteralLike(stubbed)
+    ? stubbed.text
+    : undefined;
+};
+
 const createMachineChecks = (request: {
   readonly bindings: readonly CheckBinding[];
 }): Result<readonly MachineCheck[], PieceFailure> =>
@@ -194,10 +213,13 @@ export const check: WalkerPiece = {
               const readDeclarations = sourceValueLookupOf({ syntaxApi, sourceFile });
               const sites: MachineSite[] = [];
               const mocked = new Set<string>();
+              const stubbed = new Set<string>();
               return {
                 readNode: ({ node }) => {
                   const mockedName = mapNodeToMockedModuleName({ syntaxApi, node });
                   if (mockedName !== undefined) mocked.add(mockedName);
+                  const stubbedName = mapNodeToStubbedGlobalName({ syntaxApi, node });
+                  if (stubbedName !== undefined) stubbed.add(stubbedName);
                   const site = mapNodeToMachineSite({ syntaxApi, node, readDeclarations });
                   if (site !== undefined) sites.push(site);
                 },
@@ -205,11 +227,13 @@ export const check: WalkerPiece = {
                   sites.flatMap((site): readonly PieceHit[] => {
                     const anchor = createAnchor({ position: site.node.getStart(sourceFile) });
                     const snippet = joinSnippetLines(site.node.getText(sourceFile));
-                    return mapSiteToReachingChecks({ site, checks, mocked }).map(({ binding }) => ({
-                      check: binding.address,
-                      anchor,
-                      snippet,
-                    }));
+                    return mapSiteToReachingChecks({ site, checks, mocked, stubbed }).map(
+                      ({ binding }) => ({
+                        check: binding.address,
+                        anchor,
+                        snippet,
+                      }),
+                    );
                   }),
               };
             },

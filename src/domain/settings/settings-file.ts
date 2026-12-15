@@ -71,7 +71,7 @@ export const RENAMED_SETTINGS = [
   { name: "confinedOutsideDependencies", pieceName: "confinedPackages" },
 ] as const;
 
-export const eslintConfigLookupOf = (request: {
+export const createEslintConfigLookupChoice = (request: {
   readonly declared: EslintConfigLookup | undefined;
 }): EslintConfigLookupChoice =>
   request.declared === undefined

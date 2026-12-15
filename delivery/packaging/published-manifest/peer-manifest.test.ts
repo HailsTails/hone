@@ -7,7 +7,7 @@ import {
   TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
   TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
 } from "../../../src/infrastructure/engines/protocol/toolchain/eslint-peer-requirements.ts";
-import { TYPESCRIPT_REQUIREMENT } from "../../../src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
+import { TYPESCRIPT_REQUIREMENT } from "../../../src/infrastructure/engines/protocol/toolchain/typescript-peer-requirement.ts";
 import { createDefaultFileTextPort } from "../../../src/infrastructure/node/file-system/file-text-port.ts";
 import { peerKindsOf } from "./published-manifest.ts";
 
