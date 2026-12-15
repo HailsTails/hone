@@ -24,6 +24,7 @@ import {
 import {
   mapDiagnosticsToSites,
   readOxlintDiagnostics,
+  readOxlintJson,
   type OxlintSite,
 } from "./oxlint-diagnostics.ts";
 import {
@@ -61,8 +62,19 @@ type EffectiveConfig = z.output<typeof configSchema>;
 const path = createDefaultPathPort({});
 const text = createDefaultFileTextPort({});
 
-export const mapPrintedTextToConfig = (request: { readonly printed: string }): EffectiveConfig =>
-  configSchema.parse(JSON.parse(request.printed));
+export const mapPrintedTextToConfig = (request: {
+  readonly printed: string;
+}): Result<EffectiveConfig, RunnerFailure> => {
+  const document = readOxlintJson({
+    text: request.printed,
+    absent: "Oxlint printed no configuration",
+  });
+  if (document.outcome === "failed") return document;
+  const parsed = configSchema.safeParse(document.value);
+  return parsed.success
+    ? { outcome: "ok", value: parsed.data }
+    : createToolFailure({ detail: parsed.error.message });
+};
 
 const printConfiguration = (request: {
   readonly cli: string;
@@ -75,7 +87,7 @@ const printConfiguration = (request: {
   });
   return printed.outcome === "failed"
     ? printed
-    : { outcome: "ok", value: mapPrintedTextToConfig({ printed: printed.value }) };
+    : mapPrintedTextToConfig({ printed: printed.value });
 };
 
 const selectRules = (request: {

@@ -21,7 +21,10 @@ const layerWireSchema = z.strictObject({
 type LayerWire = z.infer<typeof layerWireSchema>;
 
 const mapValuesToRepeated = (values: readonly string[]): readonly string[] =>
-  values.filter((listed, position) => values.indexOf(listed) !== position);
+  values.filter(
+    (listed, position) =>
+      values.indexOf(listed) === position && values.lastIndexOf(listed) !== position,
+  );
 
 const mapLayerToReachRefusals = (request: {
   readonly layer: LayerWire;
