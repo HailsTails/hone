@@ -335,7 +335,6 @@ it("fails a head count raised above the findings the run answers", () => {
   const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
   assert(paths.outcome === "ok");
   const [order, receipt, ledger] = paths.value;
-  const orderLoop = { ...HONE_LOOP_CHECK, file: order };
   const debt: Debt = { ...UNCOUNTED_DEBT, file: order, findings: 2 };
   const measuredInput = createMeasuredInput({
     landing: landingRevisionCommit.value,
@@ -452,7 +451,6 @@ it("refuses a missing landing count on a changed file even when the head fills i
   const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
   assert(paths.outcome === "ok");
   const [order, receipt, ledger] = paths.value;
-  const orderLoop = { ...HONE_LOOP_CHECK, file: order };
   const uncountedDebt: Debt = { ...UNCOUNTED_DEBT, file: order };
   const debt: Debt = { ...UNCOUNTED_DEBT, file: order, findings: 2 };
   const debtPlacement = { place: { file: ledger, index: 0 }, record: debt };
@@ -594,7 +592,6 @@ it("judges missing and suppressed coverage only on changed files", () => {
   assert(paths.outcome === "ok");
   const [order, receipt, ledger] = paths.value;
   const orderLoop = { ...HONE_LOOP_CHECK, file: order };
-  const receiptLoop = { ...HONE_LOOP_CHECK, file: receipt };
   const measuredInput = createMeasuredInput({
     landing: landingRevisionCommit.value,
     order,
@@ -629,7 +626,6 @@ it("refuses presence-only debt even with a measured zero", () => {
   const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
   assert(paths.outcome === "ok");
   const [order, receipt, ledger] = paths.value;
-  const orderLoop = { ...HONE_LOOP_CHECK, file: order };
   const debt: Debt = { ...UNCOUNTED_DEBT, file: order, findings: 2 };
   const debtPlacement = { place: { file: ledger, index: 0 }, record: debt };
   const measuredInput = createMeasuredInput({
