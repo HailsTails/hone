@@ -54,4 +54,42 @@ describe("createDefaultFlaggedFormsPort, over the real walker", () => {
 
     expect(named).toEqual({ outcome: "ok", value: ["a-short-circuit", "branching-with-if"] });
   });
+
+  it("judges the block under the file name it is handed, naming no test-body form for a block file that is not a test", async () => {
+    const fileText = createDefaultFileTextPort({});
+    const path = createDefaultPathPort({});
+    const repoRoot = absolutePathSchema.parse(
+      path.join({ segments: [import.meta.dirname, "..", "..", ".."] }),
+    );
+    const parse = await loadParsePort({
+      peers: defaultTypeScriptPeers({ installRoot: repoRoot, installForm: "source" }),
+    });
+    assert(parse.outcome === "ok");
+    const bindings = readCheckBindings({
+      checks: [
+        { name: "test-body", symptom: { name: "branch-in-a-test" }, engines: [{ name: "walker" }] },
+      ],
+      repoRoot,
+      fileText,
+      path,
+    });
+    assert(bindings.outcome === "ok");
+    const blockFile = createRepoPath("examples/block.ts");
+    assert(blockFile.outcome === "ok");
+    const flaggedForms = createDefaultFlaggedFormsPort({
+      parse: parse.value,
+      blockFile: blockFile.value,
+      repoRoot,
+      fileText,
+      path,
+    });
+
+    const named = await flaggedForms.read({
+      source: "declare const a: boolean;\nif (a) {\n  expect(a).toBe(true);\n}\n",
+      check: "branch-in-a-test#test-body",
+      bindings: bindings.value,
+    });
+
+    expect(named).toEqual({ outcome: "ok", value: [] });
+  });
 });
