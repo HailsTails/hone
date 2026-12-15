@@ -605,7 +605,7 @@ describe("TEST_BODY_REMEDIES", () => {
     {
       index: 15,
       remedy: {
-        fix: "Building the expected object by mutation obscures its final shape. State the fields the caller should see and make any copied fields explicit.",
+        fix: "Building the expected object by mutation obscures its final shape. Write the whole expected object out, every field the unit returns included.",
         form: "merging-objects",
       },
     },
