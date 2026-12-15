@@ -554,6 +554,7 @@ describe("locateCheckSite, a held check", () => {
       observation: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "walker" },
       engines,
     });
+
     const unbound = locateCheckSite({
       observation: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "eslint" },
       engines,
