@@ -1,4 +1,3 @@
-import { resolveObservedCheck } from "../../domain/finding/finding-check.ts";
 import type { CheckFinding } from "../../domain/finding/governance.ts";
 import type {
   CheckEngines,
@@ -73,7 +72,7 @@ const mapFindingsToSymptoms = (request: {
   readonly findings: readonly CheckFinding[];
 }): readonly SymptomAddress[] => {
   const held = request.findings.flatMap((finding): readonly SymptomAddress[] => {
-    const check = resolveObservedCheck({ engines: request.content, observation: finding });
+    const check = request.content.checkOnEngine(finding);
     return check.outcome === "ok" ? [check.value.symptom] : [];
   });
   return [...Map.groupBy(held, (symptom) => ownedNameText(symptom)).values()].map(

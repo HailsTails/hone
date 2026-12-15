@@ -1,4 +1,3 @@
-import { resolveObservedCheck } from "../../finding/finding-check.ts";
 import type {
   AttributedCheckException,
   CheckFinding,
@@ -262,7 +261,7 @@ export const findingSitesOf = <Held extends Check>(request: {
   readonly engines: Pick<CheckEngines<Held>, "checkOnEngine">;
 }): readonly Site<Held>[] => {
   const { finding } = request;
-  const resolved = resolveObservedCheck({ engines: request.engines, observation: finding });
+  const resolved = request.engines.checkOnEngine(finding);
   return resolved.outcome === "failed"
     ? []
     : [
@@ -297,9 +296,9 @@ export const nativeSitesOf = <Held extends Check>(request: {
   if (!request.run.coverableKinds.includes(request.exception.kind)) {
     return [];
   }
-  const resolved = resolveObservedCheck({
-    engines: request.engines,
-    observation: { ...request.exception, mechanism: request.run.mechanism },
+  const resolved = request.engines.checkOnEngine({
+    ...request.exception,
+    mechanism: request.run.mechanism,
   });
   if (resolved.outcome === "failed") return [];
   const check = resolved.value;

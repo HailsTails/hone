@@ -701,7 +701,7 @@ describe("createCheckEngines", () => {
     const team = engines.checkOnEngine({
       ruleSet: acme,
       check: "loop-keyword#loops",
-      engine: "walker",
+      mechanism: "walker",
     });
 
     expect(team).toEqual({ outcome: "ok", value: acmeLoops });
@@ -718,14 +718,14 @@ describe("createCheckEngines", () => {
     const unheld = engines.checkOnEngine({
       ruleSet: acme,
       check: "loop-keyword#missing",
-      engine: "walker",
+      mechanism: "walker",
     });
 
     expect(unheld).toEqual({
       outcome: "failed",
       error: {
         kind: "check-unheld",
-        observed: { ruleSet: acme, check: "loop-keyword#missing", engine: "walker" },
+        observed: { ruleSet: acme, check: "loop-keyword#missing", mechanism: "walker" },
       },
     });
   });
@@ -741,14 +741,36 @@ describe("createCheckEngines", () => {
     const unbound = engines.checkOnEngine({
       ruleSet: TOOL_RULE_SET,
       check: "loop-keyword#loops",
-      engine: "eslint",
+      mechanism: "eslint",
     });
 
     expect(unbound).toEqual({
       outcome: "failed",
       error: {
         kind: "engine-unbound",
-        observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", engine: "eslint" },
+        observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops", mechanism: "eslint" },
+      },
+    });
+  });
+
+  it("names only the address and mechanism of a miss, whatever else the observation carries", () => {
+    const engines = createCheckEngines({ catalogues: [{ checks: [HONE_LOOPS] }] });
+    const finding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "loop-keyword#missing",
+      mechanism: "walker",
+      file: "src/a.ts",
+      anchor: { line: 3, column: 0 },
+      snippet: "for (const each of items) {",
+    } as const;
+
+    const unheld = engines.checkOnEngine(finding);
+
+    expect(unheld).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "check-unheld",
+        observed: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#missing", mechanism: "walker" },
       },
     });
   });
@@ -780,7 +802,7 @@ describe("createCheckEngines", () => {
     const team = engines.checkOnEngine({
       ruleSet: acme,
       check: "loop-keyword#loops",
-      engine: "walker",
+      mechanism: "walker",
     });
 
     expect(team).toEqual({ outcome: "ok", value: held });
