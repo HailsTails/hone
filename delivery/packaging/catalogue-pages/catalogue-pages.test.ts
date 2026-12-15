@@ -30,7 +30,8 @@ const OUTSIDE_RULES = { path: "docs/principles/elsewhere.md", text: "Not an item
 const NO_ENGINES: EngineBindingsRepository = { read: () => ({ outcome: "ok", value: new Map() }) };
 
 const NO_CLAUSES: CatalogueClausesPort = {
-  read: () => ({ outcome: "ok", value: { clauses: [], checkForms: new Map() } }),
+  read: () => ({ outcome: "ok", value: [] }),
+  readCheckForms: () => ({ outcome: "ok", value: [] }),
 };
 
 const CASE_PAGE = {
@@ -158,19 +159,19 @@ describe("cataloguePagesOf", () => {
     assert(testBody.outcome === "ok");
     const read = vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({
       outcome: "ok",
-      value: {
-        clauses: [
-          {
-            clause: testBody.value,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [{ form: "a-math-call", symptom: "ambient-randomness" }],
-            },
+      value: [
+        {
+          clause: testBody.value,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [{ form: "a-math-call", symptom: "ambient-randomness" }],
           },
-        ],
-        checkForms: new Map([["ambient-randomness#random-call", ["a-math-call"]]]),
-      },
+        },
+      ],
     });
+    const readCheckForms = vi
+      .fn<CatalogueClausesPort["readCheckForms"]>()
+      .mockReturnValue({ outcome: "ok", value: ["a-math-call"] });
     const names = {
       path: NAMES.path,
       text: '{ "version": 1, "clauses": [{ "clause": "CD-27#test-body-logic", "sight": "piece-forms", "checks": ["ambient-randomness#random-call"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
@@ -179,7 +180,7 @@ describe("cataloguePagesOf", () => {
     const pages = cataloguePagesOf({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: { read },
+      clauses: { read, readCheckForms },
       files: [names, ...ITEM_FILES],
     });
 
@@ -222,6 +223,57 @@ describe("cataloguePagesOf", () => {
         formatsOfToday: {},
       },
     });
+    expect(readCheckForms).toHaveBeenCalledExactlyOnceWith({
+      symptom: "ambient-randomness",
+      check: "random-call",
+    });
+  });
+
+  it("lists on the checks page the forms a piece gives a check that no version 1 clause holds", () => {
+    const readCheckForms = vi
+      .fn<CatalogueClausesPort["readCheckForms"]>()
+      .mockReturnValue({ outcome: "ok", value: ["a-math-call"] });
+
+    const pages = cataloguePagesOf({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: { read: () => ({ outcome: "ok", value: [] }), readCheckForms },
+      files: [NAMES, ...ITEM_FILES],
+    });
+
+    expect(pages).toEqual({
+      outcome: "ok",
+      value: expect.arrayContaining([
+        {
+          path: "rules/typescript/checks.md",
+          text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Forms:** `a-math-call`\n",
+        },
+      ]),
+    });
+    expect(readCheckForms).toHaveBeenCalledExactlyOnceWith({
+      symptom: "ambient-randomness",
+      check: "random-call",
+    });
+  });
+
+  it("fails naming the piece when a check's forms cannot be read", () => {
+    const pages = cataloguePagesOf({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: {
+        read: () => ({ outcome: "ok", value: [] }),
+        readCheckForms: () => ({
+          outcome: "failed",
+          error: { kind: "file-malformed", path: "/package/piece.json", detail: "no anchor" },
+        }),
+      },
+      files: [NAMES, ...ITEM_FILES],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: "load failure: file-malformed /package/piece.json no anchor\n",
+    });
   });
 
   it("fails naming the piece when the clauses cannot be read", () => {
@@ -233,6 +285,7 @@ describe("cataloguePagesOf", () => {
           outcome: "failed",
           error: { kind: "file-malformed", path: "/package/piece.json", detail: "no anchor" },
         }),
+        readCheckForms: () => ({ outcome: "ok", value: [] }),
       },
       files: [NAMES, PRINCIPLE_PAGE, PRINCIPLE_FACTS],
     });

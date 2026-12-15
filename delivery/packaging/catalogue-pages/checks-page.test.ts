@@ -140,7 +140,7 @@ describe("checksPageOf", () => {
 });
 
 describe("checksPageOf, over a check that declares forms", () => {
-  it("lists the forms its clause sees under its symptom, between its engines and its margin", () => {
+  it("lists the forms the check holds, with no clause seeing them, between its engines and its margin", () => {
     const addresses = everyOk({ entries: CHECKS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [anyCast, nonNull] = addresses.value;
@@ -149,21 +149,13 @@ describe("checksPageOf, over a check that declares forms", () => {
       bindings: new Map([["claimed-type#cast-to-any", [{ name: "walker" }]]]),
       file: {
         ...createFile({ anyCast, nonNull }),
-        clauses: [
-          {
-            clause: anyCast,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [
-                { form: "an-as-cast", symptom: "claimed-type" },
-                { form: "a-null", symptom: "absence-as-state" },
-                { form: "an-angle-cast", symptom: "claimed-type" },
-              ],
-            },
-          },
-        ],
         checks: [
-          { symptom: "claimed-type", name: "cast-to-any", clause: anyCast, misses: "strings." },
+          {
+            symptom: "claimed-type",
+            name: "cast-to-any",
+            forms: ["an-as-cast", "an-angle-cast"],
+            misses: "strings.",
+          },
         ],
       },
       path: PATH,

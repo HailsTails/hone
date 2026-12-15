@@ -97,11 +97,11 @@ describe("readTargetTree, through real git", () => {
     });
     const gitDirectory = absolutePathSchema.parse(path.join({ segments: [repo, ".git"] }));
     const entries = hostDirectories.list({ path: gitDirectory });
+    const indexHash = hashIndex();
+
     expect(contents).toMatchObject({ outcome: "ok", value: { status: 0, stdout: "changed" } });
     expect(previous).toMatchObject({ outcome: "ok", value: { status: 0 } });
-    const index = hashIndex();
-
-    expect(index).toEqual(previous);
+    expect(indexHash).toEqual(previous);
     expect(snapshot.leftovers).toEqual([]);
     expect(entries.outcome).toBe("ok");
     expect(entries).not.toMatchObject({

@@ -107,14 +107,14 @@ export const installedPiecesFor = (
     : { outcome: "ok", value: held.value.filter((piece) => piece !== undefined) };
 };
 
-const mapFormToPointedCheck = (
+const refusedWhenFormUnpointed = (
   request: InstallFiles & {
     readonly form: string;
     readonly check: CheckNames;
     readonly implementation: CheckNames;
     readonly declarationPath: string;
   },
-): Result<CheckNames, VersionTwoLoadFailure> => {
+): Result<undefined, VersionTwoLoadFailure> => {
   const pointer = installedPieceOf({ ...request, ...request.check, mechanism: "walker" });
   if (pointer.outcome === "failed") {
     return pointer;
@@ -124,7 +124,7 @@ const mapFormToPointedCheck = (
     checkAddressOfNames(pointer.value.piece.implementation) ===
       checkAddressOfNames(request.implementation);
   return pointsHere
-    ? { outcome: "ok", value: request.check }
+    ? { outcome: "ok", value: undefined }
     : {
         outcome: "failed",
         error: {
@@ -135,38 +135,30 @@ const mapFormToPointedCheck = (
       };
 };
 
-export type PieceSights = {
-  readonly clauses: CatalogueFile["clauses"];
-  readonly checkForms: ReadonlyMap<CheckAddressText, readonly string[]>;
-};
-
-type PieceForm = readonly [string, CheckNames];
-
-type ClaimedPiece = {
-  readonly clause: CatalogueFile["clauses"][number];
-  readonly forms: readonly PieceForm[];
-};
-
-const createCheckForms = (
-  forms: readonly PieceForm[],
-): ReadonlyMap<CheckAddressText, readonly string[]> => {
-  const addresses = new Set(forms.map(([, check]) => checkAddressOfNames(check)));
-  return new Map(
-    [...addresses].map((address) => [
-      address,
-      forms.filter(([, check]) => checkAddressOfNames(check) === address).map(([form]) => form),
-    ]),
-  );
+export const readCheckForms = (
+  request: InstallFiles & { readonly check: CheckNames },
+): Result<readonly string[], VersionTwoLoadFailure> => {
+  const installed = installedPieceOf({ ...request, ...request.check, mechanism: "walker" });
+  if (installed.outcome === "failed") {
+    return installed;
+  }
+  const address = checkAddressOfNames(request.check);
+  return {
+    outcome: "ok",
+    value: Object.entries(installed.value?.piece.forms ?? {})
+      .filter(([, check]) => checkAddressOfNames(check) === address)
+      .map(([form]) => form),
+  };
 };
 
 export const readPieceSights = (
   request: InstallFiles & {
     readonly names: Pick<VersionOneNames, "clauses" | "claimsPieceForms" | "namedClauses">;
   },
-): Result<PieceSights, VersionTwoLoadFailure> => {
+): Result<CatalogueFile["clauses"], VersionTwoLoadFailure> => {
   const claimed = everyOk({
     entries: request.names.claimsPieceForms,
-    resolve: (clause): Result<ClaimedPiece, VersionTwoLoadFailure> => {
+    resolve: (clause): Result<CatalogueFile["clauses"][number], VersionTwoLoadFailure> => {
       const first = firstInstalledPieceFor({ ...request, clause, mechanism: "walker" });
       if (first.outcome === "failed") {
         return first;
@@ -190,7 +182,7 @@ export const readPieceSights = (
       const pointed = everyOk({
         entries: forms.filter(([, check]) => !names.has(checkAddressOfNames(check))),
         resolve: ([form, check]) =>
-          mapFormToPointedCheck({
+          refusedWhenFormUnpointed({
             ...request,
             form,
             check,
@@ -204,25 +196,16 @@ export const readPieceSights = (
       return {
         outcome: "ok",
         value: {
-          clause: {
-            clause,
-            sight: {
-              kind: "symptom-by-form",
-              forms: clauseForms.map(([form, { symptom }]) => ({ form, symptom })),
-            },
+          clause,
+          sight: {
+            kind: "symptom-by-form",
+            forms: clauseForms.map(([form, { symptom }]) => ({ form, symptom })),
           },
-          forms,
         },
       };
     },
   });
   return claimed.outcome === "failed"
     ? claimed
-    : {
-        outcome: "ok",
-        value: {
-          clauses: [...request.names.clauses, ...claimed.value.map(({ clause }) => clause)],
-          checkForms: createCheckForms(claimed.value.flatMap(({ forms }) => forms)),
-        },
-      };
+    : { outcome: "ok", value: [...request.names.clauses, ...claimed.value] };
 };

@@ -35,9 +35,12 @@ type BodyRequest = FormRequest & {
 
 const SECOND_EDITION: WrittenEdition = "2";
 
-const firstEdition = (remedy: Remedy): TestBodyForm => ({
+const firstEdition = (
+  remedy: Remedy,
+  describes: TestBodyForm["describes"] = "logic",
+): TestBodyForm => ({
   introducedIn: "1",
-  describes: "logic",
+  describes,
   remedy,
 });
 
@@ -137,14 +140,13 @@ const TEMPLATE_IN_A_PROPERTY_VALUE: TestBodyForm = {
   ...TEMPLATE_IN_EXPECTED_VALUE,
   introducedIn: "4",
 };
-const CALL_PASSED_TO_EXPECT: TestBodyForm = {
-  introducedIn: "1",
-  describes: "an-assertion-shape",
-  remedy: {
+const CALL_PASSED_TO_EXPECT = firstEdition(
+  {
     fix: "Acting inside the assertion hides what the test acted on. Bind the result to a name, then assert that name.",
     form: "a-call-passed-to-expect",
   },
-};
+  "an-assertion-shape",
+);
 const CALL_INSIDE_A_LITERAL_PASSED_TO_EXPECT: TestBodyForm = {
   ...CALL_PASSED_TO_EXPECT,
   introducedIn: "4",
