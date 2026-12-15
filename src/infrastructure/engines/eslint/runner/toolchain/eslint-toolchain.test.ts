@@ -238,6 +238,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
         installRoot: INSTALL_ROOT,
       },
     });
+
     expect(eslint).not.toHaveBeenCalled();
   });
 });
