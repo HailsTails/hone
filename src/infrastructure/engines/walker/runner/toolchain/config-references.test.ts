@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
+import { textsDisk } from "../pieces/walker-disk.ts";
 import { mapProjectReferencesToConfigReferences } from "./config-references.ts";
-import { textsDisk } from "./walker-disk.ts";
+import { defaultTypeScriptPeers, loadParsePort } from "./typescript-toolchain.ts";
 
 describe("mapProjectReferencesToConfigReferences", () => {
   it("names a reference in the repository by its file, a folder reaching its tsconfig.json", async () => {

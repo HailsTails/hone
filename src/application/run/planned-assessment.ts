@@ -13,7 +13,7 @@ export type PlannedAssessment = Assessment<UnpinnedForfeitureAssessment> | NoNew
 
 const LANDING_REVISION_REQUIRED: Result<never, RunLoadFailure> = {
   outcome: "failed",
-  error: { context: "shared", failure: { kind: "landing-revision-required" } },
+  error: { context: "settings", failure: { kind: "landing-revision-required" } },
 };
 
 const createNoNewFindingsScope = (request: {
