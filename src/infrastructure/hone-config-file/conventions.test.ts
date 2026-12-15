@@ -3,11 +3,11 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { type ConventionsReading, DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
-import { conventionsOf, conventionsWireOf } from "./conventions.ts";
+import { mapDocumentToConventions, conventionsWireOf } from "./conventions.ts";
 
-describe("conventionsOf", () => {
+describe("mapDocumentToConventions", () => {
   it("gives the defaults, and names no key as declared, when the file declares none", () => {
-    const read = conventionsOf({ document: {} });
+    const read = mapDocumentToConventions({ document: {} });
 
     expect(read).toEqual({
       outcome: "ok",
@@ -23,7 +23,7 @@ describe("conventionsOf", () => {
     assert(folders.outcome === "ok");
     const [domain, application, adapters, webAdapters] = folders.value;
 
-    const read = conventionsOf({
+    const read = mapDocumentToConventions({
       document: {
         generated: [
           {
@@ -80,7 +80,7 @@ describe("conventionsOf", () => {
   it("reads declared test files with no integration suffixes as naming the integration suffix", () => {
     const document = { testFiles: { suffixes: ["spec"], folders: [] } };
 
-    const reading = conventionsOf({ document });
+    const reading = mapDocumentToConventions({ document });
 
     expect(reading).toEqual({
       outcome: "ok",
@@ -97,7 +97,7 @@ describe("conventionsOf", () => {
   it("leaves out the default integration suffix when the test suffixes already name it", () => {
     const document = { testFiles: { suffixes: ["test", "integration"], folders: [] } };
 
-    const reading = conventionsOf({ document });
+    const reading = mapDocumentToConventions({ document });
 
     expect(reading).toEqual({
       outcome: "ok",
@@ -116,7 +116,7 @@ describe("conventionsOf", () => {
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [] },
     };
 
-    const reading = conventionsOf({ document });
+    const reading = mapDocumentToConventions({ document });
 
     expect(reading).toEqual({
       outcome: "ok",
@@ -140,7 +140,7 @@ describe("conventionsOf", () => {
       ],
     };
 
-    const reading = conventionsOf({ document });
+    const reading = mapDocumentToConventions({ document });
 
     expect(reading).toEqual({
       outcome: "ok",
@@ -174,26 +174,16 @@ describe("conventionsOf", () => {
     });
   });
 
-  it("refuses layers in their earlier object form as needing the upgrade", () => {
-    const document = { layers: { domain: ["src/domain"] } };
+  it.each([
+    { name: "layers in their earlier object form", layers: { domain: ["src/domain"] } },
+    { name: "an earlier object form naming a misspelt layer", layers: { domian: ["src/domain"] } },
+    { name: "an earlier object form giving one folder as text", layers: { domain: "src/domain" } },
+  ])("refuses $name as needing the upgrade", ({ layers }) => {
+    const document = { layers };
 
-    const reading = conventionsOf({ document });
+    const reading = mapDocumentToConventions({ document });
 
     expect(reading).toEqual({ outcome: "failed", error: { kind: "layers-object-form" } });
-  });
-
-  it("refuses a layer given one folder as text as malformed, not as needing the upgrade", () => {
-    const document = { layers: { domain: "src/domain" } };
-
-    const reading = conventionsOf({ document });
-
-    expect(reading).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "malformed",
-        detail: "✖ Invalid input: expected array, received object\n  → at layers",
-      },
-    });
   });
 
   it.each([
@@ -317,7 +307,7 @@ describe("conventionsOf", () => {
       refusal: '✖ Unrecognized key: "conventions"',
     },
   ])("refuses $name", ({ document, refusal }) => {
-    const read = conventionsOf({ document });
+    const read = mapDocumentToConventions({ document });
 
     expect(read).toEqual({
       outcome: "failed",
