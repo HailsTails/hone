@@ -238,6 +238,10 @@ describe("listDeadLinks", () => {
       name: "a backtick whose closing one sits past a blank line",
       text: "An unclosed `tick.\n\nSee [after](after.md) and `[inside](inside.md)`.\n",
     },
+    {
+      name: "a line that opens with a code span holding three backticks",
+      text: "```code``` then [after](after.md)\n",
+    },
   ])("reads $name as markdown reads it", ({ text }) => {
     const pages = [{ path: "README.md", text }];
 
