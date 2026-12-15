@@ -1,7 +1,10 @@
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import type { Result } from "../../../src/domain/result.ts";
-import { readPieceSights } from "../../../src/infrastructure/content-files/rule-sets/installed-pieces.ts";
+import {
+  readCheckForms,
+  readPieceSights,
+} from "../../../src/infrastructure/content-files/rule-sets/installed-pieces.ts";
 import { createEngineBindingsRepository } from "../../../src/infrastructure/engines/piece-engines.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import type { DeclarationPort } from "../type-declarations/package-declarations.ts";
@@ -53,6 +56,7 @@ export const createPublishedPackagePorts = (request: {
       }),
       clauses: {
         read: ({ names }) => readPieceSights({ fileText, path, installRoot: root, names }),
+        readCheckForms: (check) => readCheckForms({ fileText, path, installRoot: root, check }),
       },
     }),
   };

@@ -1,6 +1,9 @@
 import type { EngineBindingsRepository } from "../../../src/application/ports/engine-bindings-repository.ts";
 import type { EngineBindings } from "../../../src/domain/rule-set/engine-bindings.ts";
-import { catalogueFileOf } from "../../../src/infrastructure/content-files/item-folders/item-document.ts";
+import {
+  catalogueFileOf,
+  readFormsOfCheckItems,
+} from "../../../src/infrastructure/content-files/item-folders/item-document.ts";
 import {
   type ItemFileRefusal,
   type ItemFiles,
@@ -129,7 +132,7 @@ const bindingsOf = (request: {
     : bindings;
 };
 
-export const cataloguePagesOf = (request: {
+export const createCataloguePages = (request: {
   readonly files: readonly SourceFile[];
   readonly engineBindings: EngineBindingsRepository;
   readonly clauses: CatalogueClausesPort;
@@ -147,11 +150,19 @@ export const cataloguePagesOf = (request: {
   if (sights.outcome === "failed") {
     return { outcome: "failed", error: loadFailureText({ failure: sights.error }) };
   }
+  const placed = items.value.map((each) => each.placed);
+  const checkForms = readFormsOfCheckItems({
+    items: placed,
+    readCheckForms: request.clauses.readCheckForms,
+  });
+  if (checkForms.outcome === "failed") {
+    return { outcome: "failed", error: loadFailureText({ failure: checkForms.error }) };
+  }
   const file = catalogueFileOf({
-    items: items.value.map((each) => each.placed),
+    items: placed,
     beside: {
-      clauses: sights.value.clauses,
-      checkForms: sights.value.checkForms,
+      clauses: sights.value,
+      checkForms: checkForms.value,
       clauseOfCheck: names.value.clauseOfCheck,
       formatsOfToday: names.value.formatsOfToday,
     },

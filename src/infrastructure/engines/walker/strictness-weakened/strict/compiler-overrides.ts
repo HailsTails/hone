@@ -82,7 +82,7 @@ const mapEditionToJudging = (request: { readonly edition: Edition }): SelectedFl
     : "own-options";
 };
 
-const selectedFlagsOf = (request: {
+const mapBindingsToSelectedFlags = (request: {
   readonly bindings: readonly CheckBinding[];
 }): readonly SelectedFlag[] =>
   STRICT_FLAGS.flatMap((flag) =>
@@ -103,7 +103,7 @@ const unparseable = (request: {
   error: { kind: "file-unparseable", file: request.file, detail: request.detail },
 });
 
-const ownOptionsOf = (request: {
+const mapConfigToOwnOptions = (request: {
   readonly file: RepoPath;
   readonly config: unknown;
 }): Result<OwnOptions, PieceFailure> => {
@@ -123,16 +123,16 @@ const ownOptionsOf = (request: {
   return { outcome: "ok", value: Object.entries(compilerOptions) };
 };
 
-const ownEntryOf = (request: {
+const mapOptionsToOwnEntry = (request: {
   readonly options: OwnOptions;
   readonly option: StrictOption;
 }): readonly [string, unknown] | undefined =>
   request.options.find(([key]) => key === request.option);
 
-const ownSettingsOf = (request: {
+const mapOptionsToOwnSettings = (request: {
   readonly options: OwnOptions;
 }): Pick<OptionSettings, "strict"> => {
-  const strict = ownEntryOf({ options: request.options, option: "strict" })?.[1];
+  const strict = mapOptionsToOwnEntry({ options: request.options, option: "strict" })?.[1];
   if (strict === true) return { strict: "on" };
   return { strict: strict === false ? "off" : "unset" };
 };
@@ -158,7 +158,7 @@ const resolvedSnippet = (request: {
   const { option, resolved } = request;
   if (resolved.effective[option] === "on") return undefined;
   const thisFileTurnsOff = turnsOff({
-    settings: ownSettingsOf({ options: request.config.options }),
+    settings: mapOptionsToOwnSettings({ options: request.config.options }),
     option,
   });
   const offBases = resolved.bases
@@ -208,12 +208,12 @@ const resolutionNeed = (request: {
   request.flags.some(
     (flag) =>
       flag.judges !== "own-options" &&
-      ownEntryOf({ options: request.config.options, option: flag.option }) === undefined,
+      mapOptionsToOwnEntry({ options: request.config.options, option: flag.option }) === undefined,
   )
     ? "needed"
     : "not-needed";
 
-const hitsOf = (request: {
+const mapConfigToHits = (request: {
   readonly config: ConfigFile;
   readonly flags: readonly SelectedFlag[];
   readonly resolution: CompilerOptionsResolution;
@@ -223,7 +223,7 @@ const hitsOf = (request: {
       ? request.resolution.resolve({ file: request.config.file })
       : undefined;
   return request.flags.flatMap((flag) => {
-    const own = ownEntryOf({ options: request.config.options, option: flag.option });
+    const own = mapOptionsToOwnEntry({ options: request.config.options, option: flag.option });
     if (own !== undefined) return [presenceHit({ flag, value: own[1] })];
     if (flag.judges === "own-options" || resolved === undefined) return [];
     const snippet = judgedSnippet({ config: request.config, resolved, option: flag.option });
@@ -260,7 +260,7 @@ const createConfigHits = (request: {
 }): readonly PieceHit[] => {
   const { config, root, resolution } = request;
   const referencingFlags = request.flags.filter((flag) => flag.judges === "referenced-configs");
-  const judged = hitsOf({
+  const judged = mapConfigToHits({
     config,
     flags: root === undefined ? request.flags : referencingFlags,
     resolution,
@@ -293,7 +293,7 @@ export const createCompilerOverridesCheck = (options: {
   readonly resolutionOf: CompilerOptionsResolutionOf;
 }): WalkerPiece => ({
   createCheck: ({ bindings, repository, syntaxApi }) => {
-    const flags = selectedFlagsOf({ bindings });
+    const flags = mapBindingsToSelectedFlags({ bindings });
     const resolution = options.resolutionOf({ syntaxApi, disk: repository.disk });
     const reach = createReachForFlags({ flags, files: repository.files, resolution });
     return {
@@ -308,7 +308,7 @@ export const createCompilerOverridesCheck = (options: {
           const parsed = options.jsonc.parse({ source: text.value });
           if (parsed.outcome === "failed")
             return unparseable({ file, detail: parsed.error.detail });
-          const own = ownOptionsOf({ file, config: parsed.value });
+          const own = mapConfigToOwnOptions({ file, config: parsed.value });
           if (own.outcome === "failed") return own;
           const hits = createConfigHits({
             config: { file, options: own.value },

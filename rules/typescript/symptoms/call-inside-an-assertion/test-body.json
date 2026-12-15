@@ -1,5 +1,5 @@
 {
   "flagsBeyondTheSymptom": "a query, such as `screen.getByRole(\"button\")`, and a double, such as `vi.fn()`: syntax cannot tell an act from a query.",
-  "misses": "a call passed to `assert`.",
+  "misses": "a call passed to `assert`; a property or index read of a call, such as `expect(unit().outcome)`; `new X()`; and a call under an angle-bracket type assertion, such as `expect(<Total>unit())`.",
   "settingsTracedTo": "none."
 }
