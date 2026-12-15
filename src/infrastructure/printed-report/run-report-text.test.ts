@@ -7,8 +7,6 @@ import {
   type Case,
   type Check,
   type Engine,
-  mapCheckToAddress,
-  mapSymptomToAddress,
   type Pointed,
   type Principle,
   type Recipe,
@@ -498,29 +496,22 @@ const EMPTY_REPORT: RunReport = {
   symptoms: [],
 };
 
-const createTextSections = (request: {
-  readonly testBodyLogic: ClauseAddress;
-  readonly clockSources: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-}) =>
-  ({
-    judged: "touched-debt",
-    "not-adopted": [
-      mapCheckToAddress({ check: createCastCheck({ castExpressions: request.castExpressions }) }),
-    ],
-    "not-run": [
-      mapCheckToAddress({ check: createTestBodyCheck({ testBodyLogic: request.testBodyLogic }) }),
-    ],
-    available: [
-      mapCheckToAddress({ check: createClockCheck({ clockSources: request.clockSources }) }),
-    ],
-    debtCounts: [],
-    debtFindingCounts: createFindingCounts({ findings: [] }),
-    unmeasured: [{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }],
-    assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
-    "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
-    symptoms: [mapSymptomToAddress({ symptom: DATE_USED_DIRECTLY })],
-  }) satisfies Partial<RunReport>;
+const TEXT_SECTIONS = {
+  judged: "touched-debt",
+  "not-adopted": [
+    { name: "cast-expressions", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
+  ],
+  "not-run": [{ name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } }],
+  available: [
+    { name: "clock-sources", symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" } },
+  ],
+  debtCounts: [],
+  debtFindingCounts: createFindingCounts({ findings: [] }),
+  unmeasured: [{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }],
+  assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
+  "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
+  symptoms: [{ ruleSet: TOOL_RULE_SET, name: "date-used-directly" }],
+} satisfies Partial<RunReport>;
 
 const createEverySection = (request: {
   readonly castExpressions: ClauseAddress;
@@ -545,7 +536,7 @@ const createEverySection = (request: {
     record: { ...DEBT_RECORD, file: request.webhook },
   };
   return {
-    ...createTextSections(request),
+    ...TEXT_SECTIONS,
     "nested-repositories": [request.nested],
     excluded: [request.excluded],
     editions: [
@@ -915,7 +906,6 @@ describe("renderRunReportText", () => {
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const notedLocationRecord = createNotedLocationRecord({ castExpressions });
-    const textSections = createTextSections({ testBodyLogic, clockSources, castExpressions });
     const files = everyOk({
       entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -930,7 +920,7 @@ describe("renderRunReportText", () => {
       ...EMPTY_REPORT,
       answered: [{ finding: { ...CAST_FINDING, file: webhook }, by: [notedLocation] }],
       held: [{ exception: { ...HELD_DISABLE, file: webhook }, by: [notedLocation] }],
-      "settings-notes": textSections["settings-notes"],
+      "settings-notes": TEXT_SECTIONS["settings-notes"],
       carried: [
         {
           place: { file: authorised, index: 2 },
@@ -938,7 +928,7 @@ describe("renderRunReportText", () => {
           standing: { judgement: "established" },
         },
       ],
-      symptoms: textSections.symptoms,
+      symptoms: TEXT_SECTIONS.symptoms,
     } satisfies RunReport;
 
     const text = renderReport({
@@ -1020,13 +1010,12 @@ describe("renderRunReportText", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const textSections = createTextSections({ testBodyLogic, clockSources, castExpressions });
 
     const text = renderReport({
       testBodyLogic,
       clockSources,
       castExpressions,
-      report: { ...EMPTY_REPORT, assessment: textSections.assessment },
+      report: { ...EMPTY_REPORT, assessment: TEXT_SECTIONS.assessment },
       output: "verdict-only",
     });
 
@@ -1232,7 +1221,7 @@ describe("renderRunSectionsText", () => {
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const content = createContent({ testBodyLogic, clockSources, castExpressions });
-    const held = mapSymptomToAddress({ symptom: DATE_USED_DIRECTLY });
+    const held = { ruleSet: TOOL_RULE_SET, name: "date-used-directly" };
     const unheld = { ruleSet: TOOL_RULE_SET, name: "unheld-symptom" };
 
     const text = renderRunSectionsText({
@@ -1259,13 +1248,8 @@ describe("assessmentScopeOf", () => {
   });
 
   it("marks a partial assessment when part of it was left to another run", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const textSections = createTextSections({ testBodyLogic, clockSources, castExpressions });
-
     const scope = assessmentScopeOf({
-      report: { ...EMPTY_REPORT, assessment: textSections.assessment },
+      report: { ...EMPTY_REPORT, assessment: TEXT_SECTIONS.assessment },
     });
 
     expect(scope).toBe(" (partial assessment)");

@@ -427,7 +427,13 @@ describe("mapSymptomToPoints", () => {
     const symptom = {
       mayIndicate: [
         { case: keepsState, points: [{ kind: "principle", principle: noHiddenEffects }] },
-        { case: keepsState, points: [{ kind: "principle", principle: oneJob }] },
+        {
+          case: keepsState,
+          points: [
+            { kind: "principle", principle: oneJob },
+            { kind: "principle", principle: noHiddenEffects },
+          ],
+        },
       ],
     } satisfies Pick<Symptom, "mayIndicate">;
 
@@ -436,6 +442,7 @@ describe("mapSymptomToPoints", () => {
     expect(points).toEqual([
       { kind: "principle", principle: noHiddenEffects },
       { kind: "principle", principle: oneJob },
+      { kind: "principle", principle: noHiddenEffects },
     ]);
   });
 });

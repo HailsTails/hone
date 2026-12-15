@@ -16,13 +16,13 @@ import type { VersionTwoReportOutput } from "../../domain/settings/report-output
 import { mapResolvedBaseToLines } from "./base-lines.ts";
 import {
   answeredLine,
-  checkLine,
+  mapCheckToLine,
   editionLine,
   mapForfeitureToLine,
   mapFindingToLine,
   heldLine,
   type NotedContent,
-  notRunLine,
+  mapCheckToNotRunLine,
   unrecordedLines,
 } from "./findings/finding-lines.ts";
 import { misnamedLine } from "./misnamed-lines.ts";
@@ -64,8 +64,9 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   excluded: (request) => request.report.excluded,
   "nested-repositories": (request) =>
     request.report["nested-repositories"].map((folder) => mapNestedRepositoryToLine({ folder })),
-  "not-adopted": (request) => request.report["not-adopted"].map((check) => checkLine({ check })),
-  "not-run": (request) => request.report["not-run"].map((check) => notRunLine({ check })),
+  "not-adopted": (request) =>
+    request.report["not-adopted"].map((check) => mapCheckToLine({ check })),
+  "not-run": (request) => request.report["not-run"].map((check) => mapCheckToNotRunLine({ check })),
   editions: (request) => request.report.editions.map((reading) => editionLine({ reading })),
   forfeitures: (request) =>
     request.report.forfeitures.map((reading) => mapForfeitureToLine({ reading })),
@@ -87,7 +88,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     ),
   held: (request) =>
     request.report.held.map((held) => heldLine({ engines: request.content, held })),
-  available: (request) => request.report.available.map((check) => checkLine({ check })),
+  available: (request) => request.report.available.map((check) => mapCheckToLine({ check })),
   stale: (request) =>
     request.report.stale.map((stale) => {
       switch (stale.kind) {

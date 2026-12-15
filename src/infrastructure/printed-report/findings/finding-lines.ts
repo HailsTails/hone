@@ -4,7 +4,7 @@ import {
   checkSiteText,
   locateRenderedFinding,
   locateNativeException,
-  nativeSitesOf,
+  locateNativeSites,
 } from "../../../domain/finding/check-site.ts";
 import type { AttributedCheckException, CheckFinding } from "../../../domain/finding/governance.ts";
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
@@ -164,10 +164,10 @@ const mapStandingToNote = (request: { readonly standing: OverrideStanding }): st
 export const mapForfeitureToLine = (request: { readonly reading: CheckForfeiture }): string =>
   `${qualifiedCheckAddressOf(request.reading)} forfeiture ${request.reading.forfeiture}${mapStandingToNote({ standing: request.reading })}`;
 
-export const checkLine = (request: { readonly check: CheckAddress }): string =>
+export const mapCheckToLine = (request: { readonly check: CheckAddress }): string =>
   qualifiedCheckAddressOf(request);
 
-export const notRunLine = (request: { readonly check: CheckAddress }): string =>
+export const mapCheckToNotRunLine = (request: { readonly check: CheckAddress }): string =>
   `${qualifiedCheckAddressOf(request)} adopted, engine not run: enforced by review`;
 
 const INLINE_REACH_NOTE: Readonly<Record<"one-check" | "every-selected-check", string>> = {
@@ -210,7 +210,7 @@ export const unrecordedLines = (request: {
   readonly engines: CheckEngines;
   readonly exception: AttributedCheckException;
 }): readonly string[] =>
-  nativeSitesOf(request).map(
+  locateNativeSites(request).map(
     (site) => `${checkSiteText({ site })} ${request.exception.kind} ${unrecordedDetail(request)}`,
   );
 

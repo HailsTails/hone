@@ -36,7 +36,7 @@ const createCheckSite = (request: {
     : { sited: "check", check: mapCheckToAddress({ check: resolved.value }), mechanism };
 };
 
-export const findingSiteOf = (request: {
+export const locateFindingSite = (request: {
   readonly engines: SiteEngines;
   readonly finding: CheckedAddress;
 }): CheckSite =>
@@ -68,7 +68,7 @@ export const locateNativeException = (request: {
     observation: request.exception,
   });
 
-export const nativeSitesOf = (request: {
+export const locateNativeSites = (request: {
   readonly engines: SiteEngines;
   readonly exception: AttributedCheckException;
 }): readonly CheckSite[] => [locateNativeException(request)];

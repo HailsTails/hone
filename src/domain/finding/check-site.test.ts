@@ -6,7 +6,6 @@ import {
   type Case,
   type Check,
   type Engine,
-  mapCheckToAddress,
   type Pointed,
   type Principle,
   type Recipe,
@@ -22,9 +21,9 @@ import { createClauseAddress } from "../rule-set/create-clause-address.ts";
 import { everyOk } from "../settings/every-ok.ts";
 import {
   checkSiteText,
-  findingSiteOf,
+  locateFindingSite,
   locateRenderedFinding,
-  nativeSitesOf,
+  locateNativeSites,
 } from "./check-site.ts";
 import type { CheckFinding } from "./governance.ts";
 
@@ -387,23 +386,21 @@ const REPORT_ADDRESSES = [
   "CD-2#cast-expressions",
 ] as const;
 
-describe("findingSiteOf, a finding that names its check", () => {
+describe("locateFindingSite, a finding that names its check", () => {
   it("names that check, not the first check of the symptom", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
 
-    const site = findingSiteOf({
+    const site = locateFindingSite({
       engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       finding: { ...CAST_FINDING, check: "claimed-type#angle-brackets" },
     });
 
-    const expectedCheck = mapCheckToAddress({ check: fixtures.angleBracketsCheck });
-
     expect(site).toEqual({
       sited: "check",
-      check: expectedCheck,
+      check: { name: "angle-brackets", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
       mechanism: ESLINT,
     });
   });
@@ -414,7 +411,7 @@ describe("findingSiteOf, a finding that names its check", () => {
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
 
-    const site = findingSiteOf({
+    const site = locateFindingSite({
       engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       finding: { ...CAST_FINDING, check: "claimed-type#loops" },
     });
@@ -427,7 +424,7 @@ describe("findingSiteOf, a finding that names its check", () => {
   });
 });
 
-describe("nativeSitesOf, an exception that names its check", () => {
+describe("locateNativeSites, an exception that names its check", () => {
   it("names only that check", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -436,7 +433,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const sites = nativeSitesOf({
+    const sites = locateNativeSites({
       engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       exception: {
         ruleSet: "hone",
@@ -447,12 +444,13 @@ describe("nativeSitesOf, an exception that names its check", () => {
       },
     });
 
-    const expectedCheck = mapCheckToAddress({ check: fixtures.angleBracketsCheck });
-
     expect(sites).toEqual([
       {
         sited: "check",
-        check: expectedCheck,
+        check: {
+          name: "angle-brackets",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        },
         mechanism: ESLINT,
       },
     ]);
@@ -466,7 +464,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const sites = nativeSitesOf({
+    const sites = locateNativeSites({
       engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       exception: {
         ruleSet: "hone",
@@ -477,12 +475,13 @@ describe("nativeSitesOf, an exception that names its check", () => {
       },
     });
 
-    const expectedCheck = mapCheckToAddress({ check: fixtures.castCheck });
-
     expect(sites).toEqual([
       {
         sited: "check",
-        check: expectedCheck,
+        check: {
+          name: "cast-expressions",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        },
         mechanism: ESLINT,
       },
     ]);
@@ -496,7 +495,7 @@ describe("nativeSitesOf, an exception that names its check", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const sites = nativeSitesOf({
+    const sites = locateNativeSites({
       engines: createCheckEngines({ catalogues: [fixtures.twoCastChecks] }),
       exception: {
         ruleSet: "hone",
@@ -513,23 +512,24 @@ describe("nativeSitesOf, an exception that names its check", () => {
   });
 });
 
-describe("findingSiteOf", () => {
+describe("locateFindingSite", () => {
   it("names the check and engine that saw a finding", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
 
-    const site = findingSiteOf({
+    const site = locateFindingSite({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: CLOCK_FINDING,
     });
 
-    const expectedCheck = mapCheckToAddress({ check: fixtures.clockCheck });
-
     expect(site).toEqual({
       sited: "check",
-      check: expectedCheck,
+      check: {
+        name: "clock-sources",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
+      },
       mechanism: AUDIT,
     });
   });
@@ -540,16 +540,14 @@ describe("findingSiteOf", () => {
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
 
-    const site = findingSiteOf({
+    const site = locateFindingSite({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: BRANCH_FINDING,
     });
 
-    const expectedCheck = mapCheckToAddress({ check: fixtures.testBodyCheck });
-
     expect(site).toEqual({
       sited: "check",
-      check: expectedCheck,
+      check: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
       mechanism: AUDIT,
     });
   });
@@ -560,7 +558,7 @@ describe("findingSiteOf", () => {
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
 
-    const site = findingSiteOf({
+    const site = locateFindingSite({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: UNFORMED_FINDING,
     });
@@ -578,7 +576,7 @@ describe("findingSiteOf", () => {
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
 
-    const site = findingSiteOf({
+    const site = locateFindingSite({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: TEAM_FINDING,
     });
@@ -596,7 +594,7 @@ describe("findingSiteOf", () => {
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
 
-    const site = findingSiteOf({
+    const site = locateFindingSite({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       finding: { ...CLOCK_FINDING, mechanism: ESLINT },
     });
@@ -609,7 +607,7 @@ describe("findingSiteOf", () => {
   });
 });
 
-describe("nativeSitesOf", () => {
+describe("locateNativeSites", () => {
   it("names the check on the suppressing engine", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -618,7 +616,7 @@ describe("nativeSitesOf", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const sites = nativeSitesOf({
+    const sites = locateNativeSites({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       exception: {
         ruleSet: "hone",
@@ -629,12 +627,13 @@ describe("nativeSitesOf", () => {
       },
     });
 
-    const expectedCheck = mapCheckToAddress({ check: fixtures.castCheck });
-
     expect(sites).toEqual([
       {
         sited: "check",
-        check: expectedCheck,
+        check: {
+          name: "cast-expressions",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        },
         mechanism: ESLINT,
       },
     ]);
@@ -648,7 +647,7 @@ describe("nativeSitesOf", () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
-    const sites = nativeSitesOf({
+    const sites = locateNativeSites({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       exception: {
         ruleSet: "hone",
@@ -671,17 +670,10 @@ describe("nativeSitesOf", () => {
 
 describe("checkSiteText", () => {
   it("prints a check's address and its engine's name", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
-
-    const expectedCheck = mapCheckToAddress({ check: fixtures.testBodyCheck });
-
     const text = checkSiteText({
       site: {
         sited: "check",
-        check: expectedCheck,
+        check: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } },
         mechanism: AUDIT,
       },
     });
@@ -724,11 +716,13 @@ describe("locateRenderedFinding", () => {
       engines,
     });
 
-    const expectedCheck = mapCheckToAddress({ check: loops });
-
     expect([bound, unbound]).toEqual([
       {
-        site: { sited: "check", check: expectedCheck, mechanism: "walker" },
+        site: {
+          sited: "check",
+          check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+          mechanism: "walker",
+        },
         check: { outcome: "ok", value: loops },
       },
       {

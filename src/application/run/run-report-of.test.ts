@@ -7,8 +7,6 @@ import {
   type Case,
   type Check,
   type Engine,
-  mapCheckToAddress,
-  mapSymptomToAddress,
   type Principle,
   type Recipe,
   type Rule,
@@ -262,7 +260,7 @@ const CLAIMED_TYPE: Symptom = {
   correctUses: [{ situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binds: [] }],
 };
 
-const CLAIMED_TYPE_ADDRESS = mapSymptomToAddress({ symptom: CLAIMED_TYPE });
+const CLAIMED_TYPE_ADDRESS = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
 
 const CLOCK_CHECK = {
   name: "clock-sources",
@@ -800,12 +798,9 @@ describe("createNamedRunReport, findings and records", () => {
       ],
     });
 
-    const expected = [
-      mapSymptomToAddress({ symptom: CLAIMED_TYPE }),
-      mapSymptomToAddress({ symptom: teamClaimedType }),
-    ];
-
-    expect(report).toMatchObject({ symptoms: expected });
+    expect(report).toMatchObject({
+      symptoms: [CLAIMED_TYPE_ADDRESS, { ruleSet: acme, name: "claimed-type" }],
+    });
   });
 
   it("keeps the selected team owner when Hone declares the same local check", () => {
@@ -858,11 +853,9 @@ describe("createNamedRunReport, findings and records", () => {
       runs: [createEngineRun({ hits: [teamHit], projection: "current", fileA, projectionFile })],
     });
 
-    const expectedSymptom = mapSymptomToAddress({ symptom: teamClaimedType });
-
     expect(report).toMatchObject({
       findings: [{ ...castFinding, ruleSet: acme }],
-      symptoms: [expectedSymptom],
+      symptoms: [{ ruleSet: acme, name: "claimed-type" }],
     });
   });
 
@@ -945,7 +938,6 @@ describe("createNamedRunReport, findings and records", () => {
       snippet: "startedAt",
     };
 
-    const expectedSymptom = mapSymptomToAddress({ symptom: DATE_USED_DIRECTLY });
     const report = createNamedRunReport({
       ...fixtures.runRequest,
       tracked: [fileA, fileB],
@@ -982,7 +974,7 @@ describe("createNamedRunReport, findings and records", () => {
       ...EMPTY_REPORT,
       findings: [{ ...clockHit, mechanism: AUDIT, ruleSet: TOOL_RULE_SET }],
       debtFindingCounts: createFindingCounts({ findings: [clockHit] }),
-      symptoms: [expectedSymptom],
+      symptoms: [{ ruleSet: TOOL_RULE_SET, name: "date-used-directly" }],
     });
   });
 
@@ -2372,7 +2364,7 @@ it.each<{ readonly touched: TouchedSet; readonly standing: OverrideStanding }>([
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { runRequest, castCheck } = createReportFixtures({
+    const { runRequest } = createReportFixtures({
       clockSources,
       testBodyLogic,
       castExpressions,
@@ -2394,7 +2386,7 @@ it.each<{ readonly touched: TouchedSet; readonly standing: OverrideStanding }>([
       },
     };
     const expected: CheckForfeiture = {
-      check: mapCheckToAddress({ check: castCheck }),
+      check: { name: "cast-expressions", symptom: CLAIMED_TYPE_ADDRESS },
       forfeiture: "no-new-findings",
       ...standing,
     };
@@ -2415,7 +2407,7 @@ it("lists each check whose override the run's own forfeiture replaced, with the 
   const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
   assert(addresses.outcome === "ok");
   const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-  const { runRequest, castCheck } = createReportFixtures({
+  const { runRequest } = createReportFixtures({
     clockSources,
     testBodyLogic,
     castExpressions,
@@ -2437,13 +2429,16 @@ it("lists each check whose override the run's own forfeiture replaced, with the 
     },
   };
 
-  const expectedCheck = mapCheckToAddress({ check: castCheck });
-
   const report = createNamedRunReport(request);
 
   expect(report).toMatchObject({
     forfeitures: [
-      { check: expectedCheck, forfeiture: "no-new-findings", standing: "replaced", by: "this-run" },
+      {
+        check: { name: "cast-expressions", symptom: CLAIMED_TYPE_ADDRESS },
+        forfeiture: "no-new-findings",
+        standing: "replaced",
+        by: "this-run",
+      },
     ],
   });
 });

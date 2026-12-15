@@ -9,7 +9,11 @@ import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
-import { checkRuleIdOf, type PluginCheck, runsOnEslint } from "../hone-plugin/check-rule-id.ts";
+import {
+  checkRuleIdOf,
+  type PluginCheck,
+  mapCheckToEslintRun,
+} from "../hone-plugin/check-rule-id.ts";
 import type { ProjectedCheck } from "../projection/checks-projection.ts";
 import type { SelectedNamedCheck } from "./checks-run-types.ts";
 
@@ -19,7 +23,7 @@ export const createSelectedNamedChecks = (request: {
 }): Result<readonly SelectedNamedCheck[], RunnerFailure> => {
   const checks = new Map(
     request.checks
-      .filter((check) => runsOnEslint({ check }) === "eslint")
+      .filter((check) => mapCheckToEslintRun({ check }) === "eslint")
       .map((check) => [qualifiedCheckAddressOf({ check }), check]),
   );
   return gatheredOutcomes({

@@ -409,4 +409,23 @@ describe("mapCheckToAddress", () => {
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
     });
   });
+
+  it("keeps only the address of a check's symptom when the check carries the whole symptom", () => {
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" };
+    const check: Check = {
+      name: "for-of",
+      symptom,
+      page: "loop-keyword/for-of.md",
+      forms: [],
+      findingSpecifics: [],
+      engines: [{ name: "walker" }],
+    };
+
+    const address = mapCheckToAddress({ check });
+
+    expect(address).toEqual({
+      name: "for-of",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    });
+  });
 });
