@@ -14,10 +14,11 @@ type WalkContext = {
 
 export type CodeLine = { readonly source: string; readonly code: string };
 
-const NON_SPACE = /\S/;
+const NON_SPACE = /\S/g;
 
-const createLiteralKinds = (syntaxApi: SyntaxApi): LiteralKinds =>
-  new Map([
+const createLiteralKinds = (request: { readonly syntaxApi: SyntaxApi }): LiteralKinds => {
+  const { syntaxApi } = request;
+  return new Map([
     [syntaxApi.SyntaxKind.StringLiteral, { open: 1, close: 1 }],
     [syntaxApi.SyntaxKind.JsxText, { open: 0, close: 0 }],
     [syntaxApi.SyntaxKind.NoSubstitutionTemplateLiteral, { open: 1, close: 1 }],
@@ -25,6 +26,7 @@ const createLiteralKinds = (syntaxApi: SyntaxApi): LiteralKinds =>
     [syntaxApi.SyntaxKind.TemplateMiddle, { open: 1, close: 2 }],
     [syntaxApi.SyntaxKind.TemplateTail, { open: 1, close: 1 }],
   ]);
+};
 
 const mapTokenToDelimiters = (
   request: WalkContext & { readonly token: SyntaxNode },
@@ -35,39 +37,47 @@ const mapTokenToDelimiters = (
   return { open: 1, close: text.length - text.lastIndexOf("/") };
 };
 
-const createBlankSpans = (context: WalkContext): readonly TextSpan[] => {
-  const { tree, syntaxApi } = context;
-  const text = tree.text;
-  const spans: TextSpan[] = [];
-  const reached = { end: 0 };
-  const blankGapBefore = (start: number): void => {
-    if (NON_SPACE.test(text.slice(reached.end, start)))
-      spans.push({ start: reached.end, end: start });
-  };
-  const visit = (node: SyntaxNode): void => {
-    if (
-      node.kind >= syntaxApi.SyntaxKind.FirstJSDocNode &&
-      node.kind <= syntaxApi.SyntaxKind.LastJSDocNode
-    )
-      return;
-    const children = node.getChildren(tree);
-    if (children.length > 0) {
-      children.forEach(visit);
-      return;
-    }
-    const start = node.getStart(tree);
-    blankGapBefore(start);
-    const delimiters = mapTokenToDelimiters({ ...context, token: node });
-    if (delimiters !== undefined)
-      spans.push({ start: start + delimiters.open, end: node.end - delimiters.close });
-    reached.end = node.end;
-  };
-  visit(tree);
-  blankGapBefore(text.length);
-  return spans;
+const mapNodeToLeaves = (
+  request: WalkContext & { readonly node: SyntaxNode },
+): readonly SyntaxNode[] => {
+  const { node, tree, syntaxApi } = request;
+  if (
+    node.kind >= syntaxApi.SyntaxKind.FirstJSDocNode &&
+    node.kind <= syntaxApi.SyntaxKind.LastJSDocNode
+  )
+    return [];
+  const children = node.getChildren(tree);
+  return children.length === 0
+    ? [node]
+    : children.flatMap((child) => mapNodeToLeaves({ ...request, node: child }));
 };
 
-const mapTextToBlank = (text: string): string => text.replace(/\S/g, " ");
+const createGapSpans = (request: {
+  readonly text: string;
+  readonly start: number;
+  readonly end: number;
+}): readonly TextSpan[] =>
+  request.text.slice(request.start, request.end).search(NON_SPACE) === -1
+    ? []
+    : [{ start: request.start, end: request.end }];
+
+const createBlankSpans = (context: WalkContext): readonly TextSpan[] => {
+  const { tree } = context;
+  const text = tree.text;
+  const leaves = mapNodeToLeaves({ ...context, node: tree });
+  return leaves.flatMap((token, index) => {
+    const start = token.getStart(tree);
+    const delimiters = mapTokenToDelimiters({ ...context, token });
+    return [
+      ...createGapSpans({ text, start: leaves[index - 1]?.end ?? 0, end: start }),
+      ...(delimiters === undefined
+        ? []
+        : [{ start: start + delimiters.open, end: token.end - delimiters.close }]),
+    ];
+  });
+};
+
+const mapTextToBlank = (text: string): string => text.replace(NON_SPACE, " ");
 
 const createCodeText = (request: {
   readonly sourceFile: SyntaxTree;
@@ -77,7 +87,7 @@ const createCodeText = (request: {
   const spans = createBlankSpans({
     tree: request.sourceFile,
     syntaxApi: request.syntaxApi,
-    literalKinds: createLiteralKinds(request.syntaxApi),
+    literalKinds: createLiteralKinds({ syntaxApi: request.syntaxApi }),
   });
   return [
     ...spans.flatMap((span, index) => [
