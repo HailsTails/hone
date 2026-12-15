@@ -242,6 +242,10 @@ describe("listDeadLinks", () => {
       name: "a line that opens with a code span holding three backticks",
       text: "```code``` then [after](after.md)\n",
     },
+    {
+      name: "a tilde fence whose info string holds backticks",
+      text: "~~~ `js`\n[inside](inside.md)\n~~~\n\nSee [after](after.md).\n",
+    },
   ])("reads $name as markdown reads it", ({ text }) => {
     const pages = [{ path: "README.md", text }];
 
