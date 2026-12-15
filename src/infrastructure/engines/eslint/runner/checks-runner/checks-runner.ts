@@ -22,6 +22,7 @@ import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts"
 import type {
   ProjectedFile,
   ProjectionEntry,
+  ProjectionMiss,
 } from "../../../../../domain/runner/checks-run-report.ts";
 import type {
   ChecksProjectionProblem,
@@ -80,8 +81,10 @@ import {
 } from "../lint-findings/misnamed-disable-rule.ts";
 import {
   queriedFiles,
-  createProjectionEffect,
   createNamedQueryExceptions,
+  createProjectionEffect,
+  mapProjectionToJudgedMiss,
+  type ProjectionRequest,
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
 import { trackedNamedExceptionsOf } from "../native-exceptions/checks-tracked-exceptions.ts";
@@ -480,13 +483,21 @@ export type ProjectionStatus = {
 const reportProjection = (request: {
   readonly projection: ChecksProjectionState;
   readonly projectionFile: RepoPath;
+  readonly judged?: ProjectionMiss;
 }): ChecksRunProjection => {
   const { projection, projectionFile } = request;
   switch (projection) {
     case "current":
       return { projection };
     case "not-included":
-      return { projection, projectionFile, recovery: { kind: "include-projection" } };
+      return {
+        projection,
+        projectionFile,
+        recovery:
+          request.judged === undefined
+            ? { kind: "include-projection" }
+            : { kind: "include-projection", judged: request.judged },
+      };
     case "missing":
     case "out-of-date":
       return { projection, projectionFile };
@@ -979,6 +990,25 @@ const restrictReportToReach = (request: {
   };
 };
 
+const createJudgedReport = async (
+  request: QueriedRunRequest & {
+    readonly inspected: ProjectionRequest;
+    readonly lint: LintRequest & { readonly status: ProjectionStatus };
+  },
+): Promise<Outcome<NamedChecksRunReport>> => {
+  const judged = mapProjectionToJudgedMiss(request.inspected);
+  return judged === undefined
+    ? createLintedReport(request.lint)
+    : reportAs({
+        projection: reportProjection({
+          ...request.status,
+          projection: projectionWhenNotInEffect(request),
+          judged,
+        }),
+        slices: request.status.slices,
+      });
+};
+
 const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
   const { settingsFile } = request.names;
   const query = queryInstanceOf({ ...request, settingsFile });
@@ -999,22 +1029,17 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
     queried: queried.value,
     testFiles: request.run.testFiles,
   };
-  const report =
-    createProjectionEffect(inspected) === "not-in-effect"
-      ? reportAs({
-          projection: reportProjection({
-            ...request.status,
-            projection: projectionWhenNotInEffect(request),
-          }),
-          slices: request.status.slices,
-        })
-      : await createLintedReport({
-          ...request,
-          projectionSelected,
-          answeredByPlace: inspected.answeredByPlace,
-          query: query.value,
-          queried: queried.value,
-        });
+  const report = await createJudgedReport({
+    ...request,
+    inspected,
+    lint: {
+      ...request,
+      projectionSelected,
+      answeredByPlace: inspected.answeredByPlace,
+      query: query.value,
+      queried: queried.value,
+    },
+  });
   if (report.outcome === "failed") return report;
   const reach = createProjectionReach({
     ...inspected,
