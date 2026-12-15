@@ -1,8 +1,8 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
-import type { UnappliedSetting } from "../../../../../domain/runner/checks-run-report.ts";
 import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
+import type { UnappliedSetting } from "./projection-miss.ts";
 
 export type CheckedFile = {
   readonly file: RepoPath;

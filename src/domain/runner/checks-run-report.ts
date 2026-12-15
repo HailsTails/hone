@@ -41,20 +41,13 @@ export type ChecksProjectionProblem =
 
 type EngineInstructions = { readonly kind: "engine-instructions"; readonly detail: string };
 
-export type UnappliedSetting = "on" | "unconfigured";
+export type ProjectionInclusion = EngineInstructions;
 
-export type ProjectionMiss =
-  | { readonly reason: "rule-unconfigured"; readonly ruleId: string }
-  | {
-      readonly reason: "record-unapplied";
-      readonly file: RepoPath;
-      readonly ruleId: string;
-      readonly setting: UnappliedSetting;
-    };
-
-export type ProjectionInclusion =
-  | { readonly kind: "include-projection"; readonly judged?: ProjectionMiss }
-  | EngineInstructions;
+export type ConfigurationInstructions = {
+  readonly kind: "engine-instructions";
+  readonly detail: string;
+  readonly afterwards: "project" | "check";
+};
 
 export type ChecksSliceProblem =
   | { readonly file: RepoPath; readonly state: "missing" | "out-of-date" }
@@ -66,5 +59,5 @@ export type ChecksSliceProblem =
   | {
       readonly file: RepoPath;
       readonly state: "unconfigured";
-      readonly recovery: { readonly kind: "generate-configuration" } | EngineInstructions;
+      readonly recovery: ConfigurationInstructions;
     };

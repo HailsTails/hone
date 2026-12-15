@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
-import type { ProjectionMiss } from "../../../../domain/runner/checks-run-report.ts";
 import {
   checksProjectResultSchema,
   namedChecksRunnerModuleSchema,
@@ -331,7 +329,11 @@ describe("namedChecksRunResultSchema", () => {
         {
           file: "pkg/hone.eslint.mjs",
           state: "unconfigured",
-          recovery: { kind: "engine-instructions", detail: "add a configuration" },
+          recovery: {
+            kind: "engine-instructions",
+            detail: "add a configuration",
+            afterwards: "check",
+          },
         },
       ],
       nestedConfigurations: ["pkg"],
@@ -396,12 +398,16 @@ describe("namedChecksRunResultSchema", () => {
         {
           file: "packages/c/hone.eslint.mjs",
           state: "unconfigured",
-          recovery: { kind: "generate-configuration" },
+          recovery: {
+            kind: "engine-instructions",
+            detail: "packages/c has no eslint configuration file on disk",
+            afterwards: "check",
+          },
         },
         {
           file: "packages/d/hone.oxlint.json",
           state: "not-included",
-          recovery: { kind: "include-projection" },
+          recovery: { kind: "engine-instructions", detail: "extend ./hone.oxlint.json last" },
         },
       ],
     };
@@ -414,35 +420,12 @@ describe("namedChecksRunResultSchema", () => {
   });
 });
 
-it.each<{ readonly named: string; readonly judged: ProjectionMiss }>([
-  {
-    named: "a rule no file configures",
-    judged: { reason: "rule-unconfigured", ruleId: "hone/untyped-value#explicit-any" },
-  },
-  {
-    named: "a recorded file that leaves the rule on",
-    judged: {
-      reason: "record-unapplied",
-      file: repoPathOf("src/b.ts"),
-      ruleId: "hone/untyped-value#explicit-any",
-      setting: "on",
-    },
-  },
-  {
-    named: "a recorded file that leaves the rule unconfigured",
-    judged: {
-      reason: "record-unapplied",
-      file: repoPathOf("src/b.ts"),
-      ruleId: "hone/untyped-value#explicit-any",
-      setting: "unconfigured",
-    },
-  },
-])("carries $named, as the runner judged, on a projection not included", ({ judged }) => {
+it("carries the engine's instructions on a projection not included", () => {
   const report = {
     ...REPORT,
     projection: "not-included",
     projectionFile: "hone.eslint.mjs",
-    recovery: { kind: "include-projection", judged },
+    recovery: { kind: "engine-instructions", detail: "spread hone.eslint.mjs last" },
   };
 
   const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
@@ -450,20 +433,37 @@ it.each<{ readonly named: string; readonly judged: ProjectionMiss }>([
   expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
 });
 
-it("refuses a recorded file whose rule setting is neither on nor unconfigured", () => {
+it("rejects a slice nothing loads whose instructions name a step other than project or check afterwards", () => {
   const report = {
     ...REPORT,
-    projection: "not-included",
-    projectionFile: "hone.eslint.mjs",
-    recovery: {
-      kind: "include-projection",
-      judged: {
-        reason: "record-unapplied",
-        file: "src/b.ts",
-        ruleId: "hone/untyped-value#explicit-any",
-        setting: "off",
+    slices: [
+      {
+        file: "packages/c/hone.eslint.mjs",
+        state: "unconfigured",
+        recovery: {
+          kind: "engine-instructions",
+          detail: "packages/c has no configuration",
+          afterwards: "lint",
+        },
       },
-    },
+    ],
+  };
+
+  const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+  expect(parsed.success).toBe(false);
+});
+
+it("rejects a slice nothing loads whose instructions do not say what comes afterwards", () => {
+  const report = {
+    ...REPORT,
+    slices: [
+      {
+        file: "packages/c/hone.eslint.mjs",
+        state: "unconfigured",
+        recovery: { kind: "engine-instructions", detail: "packages/c has no configuration" },
+      },
+    ],
   };
 
   const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });

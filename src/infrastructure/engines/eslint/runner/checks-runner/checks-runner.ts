@@ -22,7 +22,6 @@ import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts"
 import type {
   ProjectedFile,
   ProjectionEntry,
-  ProjectionMiss,
 } from "../../../../../domain/runner/checks-run-report.ts";
 import type {
   ChecksProjectionProblem,
@@ -88,6 +87,7 @@ import {
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
 import { trackedNamedExceptionsOf } from "../native-exceptions/checks-tracked-exceptions.ts";
+import type { ProjectionMiss } from "../native-exceptions/projection-miss.ts";
 import { scriptOptionJudge } from "../native-exceptions/script-option-effect.ts";
 import {
   eslintPluginModuleSchema,
@@ -139,6 +139,10 @@ import type {
   VersionOneRuleId,
 } from "./checks-run-types.ts";
 import { createSelectedNamedChecks } from "./checks-selection.ts";
+import {
+  createIncludeProjectionInstructions,
+  createUnconfiguredSliceInstructions,
+} from "./projection-instructions.ts";
 
 type Outcome<Value> = Result<Value, ChecksRunFailure>;
 
@@ -483,7 +487,7 @@ export type ProjectionStatus = {
 const reportProjection = (request: {
   readonly projection: ChecksProjectionState;
   readonly projectionFile: RepoPath;
-  readonly judged?: ProjectionMiss;
+  readonly judged: ProjectionMiss | undefined;
 }): ChecksRunProjection => {
   const { projection, projectionFile } = request;
   switch (projection) {
@@ -493,10 +497,13 @@ const reportProjection = (request: {
       return {
         projection,
         projectionFile,
-        recovery:
-          request.judged === undefined
-            ? { kind: "include-projection" }
-            : { kind: "include-projection", judged: request.judged },
+        recovery: {
+          kind: "engine-instructions",
+          detail: createIncludeProjectionInstructions({
+            file: projectionFile,
+            judged: request.judged,
+          }),
+        },
       };
     case "missing":
     case "out-of-date":
@@ -771,7 +778,17 @@ const listUnconfiguredSlices = (request: {
       repoRoot: request.run.repoRoot,
       folder: slice.directory,
     }) === "unconfigured"
-      ? [{ file: slice.file, state: "unconfigured", recovery: { kind: "generate-configuration" } }]
+      ? [
+          {
+            file: slice.file,
+            state: "unconfigured",
+            recovery: {
+              kind: "engine-instructions",
+              detail: createUnconfiguredSliceInstructions({ slice: slice.file }),
+              afterwards: "check",
+            },
+          },
+        ]
       : [],
   );
 
@@ -873,7 +890,7 @@ const createLintedReport = async (
           measured: findings.value.flatMap((found) => found.measured),
           inapplicable: [],
           ...NO_PROJECTION_REACH,
-          ...reportProjection(request.status),
+          ...reportProjection({ ...request.status, judged: undefined }),
           slices: request.status.slices,
           misnamedRuleIds: findings.value.flatMap((found) => found.misnamedRuleIds),
         },
@@ -1056,7 +1073,14 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
           report.value.projection === "current" &&
           report.value.measured.length === 0 &&
           reach.nestedConfigurations.length > 0
-            ? { ...report.value, projectionFile: request.status.projectionFile }
+            ? {
+                ...report.value,
+                ...reportProjection({
+                  projection: "not-included",
+                  projectionFile: request.status.projectionFile,
+                  judged: undefined,
+                }),
+              }
             : report.value,
         reach,
       }),
@@ -1142,7 +1166,12 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
   }
   const status = read.value;
   if (status.projection === "missing" || status.slices.some((slice) => slice.state === "missing")) {
-    return measurementOf({ result: reportAs({ ...status, projection: reportProjection(status) }) });
+    return measurementOf({
+      result: reportAs({
+        ...status,
+        projection: reportProjection({ ...status, judged: undefined }),
+      }),
+    });
   }
   const checkRuleIds = [
     ...eslintRuleIdsOf({ checks: toolChecksOf({ run }) }),

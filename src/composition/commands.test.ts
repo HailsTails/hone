@@ -1991,7 +1991,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       run: {
         ...runOf({ hits: [] }),
         projection: "not-included",
-        recovery: { kind: "include-projection" },
+        recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
         projectionFile: repoPathOf("hone.eslint.mjs"),
       },
     });
@@ -2066,7 +2066,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
             {
               ...runOf({ hits: [] }),
               projection: "not-included",
-              recovery: { kind: "include-projection" },
+              recovery: {
+                kind: "engine-instructions",
+                detail: "the projected rules must come last",
+              },
               projectionFile: repoPathOf("hone.eslint.mjs"),
             },
           ],
@@ -2127,7 +2130,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
             {
               ...runOf({ hits: [] }),
               projection: "not-included",
-              recovery: { kind: "include-projection" },
+              recovery: {
+                kind: "engine-instructions",
+                detail: "the projected rules must come last",
+              },
               projectionFile: repoPathOf("hone.eslint.mjs"),
             },
           ],
@@ -2198,7 +2204,10 @@ describe("versionTwoPruneDebtCommandOf", () => {
             {
               ...runOf({ hits: [] }),
               projection: "not-included",
-              recovery: { kind: "include-projection" },
+              recovery: {
+                kind: "engine-instructions",
+                detail: "the projected rules must come last",
+              },
               projectionFile: repoPathOf("hone.eslint.mjs"),
             },
           ],
