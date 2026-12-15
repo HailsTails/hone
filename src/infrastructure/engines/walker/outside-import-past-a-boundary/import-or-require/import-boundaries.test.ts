@@ -744,7 +744,7 @@ describe("edition 2 reads the written import, not the line", () => {
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const source = `const literal = " ${FROM} 'hono' ";\n${LINE_COMMENT} ${FROM} "uuid"\nconst template = \`${FROM} "eslint"\`;\n`;
+    const source = `" ${FROM} 'hono' ";\n${LINE_COMMENT} ${FROM} "uuid"\n\`${FROM} "eslint"\`;\n`;
     const prepared = prepareCheck({
       file: filePath.value,
       clause: { ...CLAUSE, edition: secondEdition.value },
@@ -757,6 +757,13 @@ describe("edition 2 reads the written import, not the line", () => {
     const tree = parseSource(source);
     const createAnchor = createAnchorAt();
     const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
+    const stringText = expressionAt({ tree, index: 0 });
+    const templateText = expressionAt({ tree, index: 1 });
+
+    readNode({ node: stringText });
+    readNode({ node: templateText });
 
     const finishedObservations = observers.readHits();
 

@@ -35,7 +35,7 @@ const confinedImportPattern = (request: { readonly packageNames: readonly string
     `from\\s+["']((?:${request.packageNames.map((packageName) => escapedPackage({ packageName })).join("|")})(?:/[^"']*)?)["']`,
   );
 
-const confinedCheckOf = (request: {
+const createConfinedCheck = (request: {
   readonly binding: CheckBinding;
   readonly packageNames: readonly string[];
 }): ConfinedCheck => ({
@@ -54,7 +54,7 @@ const confinedCheckOf = (request: {
   })),
 });
 
-const confinedImportsIn = (request: {
+const readConfinedImports = (request: {
   readonly text: string;
   readonly confined: ConfinedCheck;
 }): readonly { readonly line: number; readonly specifier: string }[] => {
@@ -83,12 +83,12 @@ const createConfinedImportHit = (request: {
   specifics: { "outside-party": request.specifier },
 });
 
-const confinedImportHits = (request: {
+const createConfinedImportHits = (request: {
   readonly text: string;
   readonly confined: readonly ConfinedCheck[];
 }): readonly PieceHit[] =>
   request.confined.flatMap((confined) =>
-    confinedImportsIn({ text: request.text, confined }).map(({ line, specifier }) =>
+    readConfinedImports({ text: request.text, confined }).map(({ line, specifier }) =>
       createConfinedImportHit({ confined, anchor: { line, column: 0 }, specifier }),
     ),
   );
@@ -139,7 +139,7 @@ const moduleSpecifierOf = (request: {
 
 type WrittenImport = { readonly specifier: string; readonly position: number };
 
-const writtenImportOf = (request: {
+const readWrittenImport = (request: {
   readonly node: SyntaxNode;
   readonly syntaxApi: SyntaxApi;
   readonly sourceFile: SyntaxTree;
@@ -174,7 +174,10 @@ const confinedChecksOf = (request: {
       return {
         outcome: "ok",
         value: [
-          confinedCheckOf({ binding, packageNames: settings.value.confinedOutsideDependencies }),
+          createConfinedCheck({
+            binding,
+            packageNames: settings.value.confinedOutsideDependencies,
+          }),
         ],
       };
     }),
@@ -196,11 +199,11 @@ export const check: WalkerPiece = {
             value: {
               kind: "syntax",
               createObservers: ({ sourceFile, createAnchor }) => {
-                const rawHits = confinedImportHits({ text: sourceFile.text, confined });
+                const rawHits = createConfinedImportHits({ text: sourceFile.text, confined });
                 const nodeHits: PieceHit[] = [];
                 return {
                   readNode: ({ node }) => {
-                    const imported = writtenImportOf({ node, syntaxApi, sourceFile });
+                    const imported = readWrittenImport({ node, syntaxApi, sourceFile });
                     if (imported === undefined) return;
                     const { specifier } = imported;
                     const confining = confined.filter(
