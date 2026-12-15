@@ -17,6 +17,8 @@ import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runn
 import { createEslintRunnerModule } from "./eslint-runner-module.ts";
 import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
 import { createEslintProjectionFiles } from "./projection/projection-kinds.ts";
+import { eslint9ToolchainModules } from "./toolchain/eslint-9/eslint-9-engine.ts";
+import type { CreateEslint } from "./toolchain/eslint-instance.ts";
 
 const INSTALL_ROOT = "/install";
 
@@ -38,6 +40,23 @@ const UNLOADED = {
   outcome: "failed",
   error: { kind: "runner-invalid-output", detail: "eslint could not be loaded" },
 } as const;
+
+const NOTHING_TO_RUN = {
+  files: [],
+  trackedPaths: [],
+  uncheckedPaths: [],
+  answered: [],
+  declaredConfigRoots: [],
+  declaredConfigLookup: undefined,
+  testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+  layers: [],
+  generated: [],
+  fixtures: [],
+  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+  bindings: [],
+} as const;
+
+const PARSER = await eslint9ToolchainModules.typescriptParser();
 
 const UNREAD_SOURCES: ReusedRuleSourcesPort = {
   readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
@@ -61,6 +80,60 @@ describe("createEslintRunnerModule", () => {
     });
   });
 
+  it("runs under named configuration files once the toolchain loads, giving the measurement", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
+    assert(disciplinesEslint.outcome === "ok");
+    const runnerModule = createEslintRunnerModule({
+      toolchain: Promise.resolve({
+        outcome: "ok",
+        value: {
+          eslintVersion: "9.39.0",
+          boundary: {
+            nearestLookup: { flags: [] },
+            reportDataOf: () => undefined,
+            declarationText: "export default [];",
+          },
+          typescriptParser: PARSER,
+          createEslint: vi.fn<CreateEslint>(),
+        },
+      }),
+      reusedRuleSources: UNREAD_SOURCES,
+      platform: PLATFORM,
+      projectionFiles: createEslintProjectionFiles(),
+    });
+
+    const measured = await runnerModule.namedConfigurationRun({
+      run: { ...NOTHING_TO_RUN, repoRoot, installRoot },
+      names: {
+        settingsFile: "disciplines.json",
+        configuration: disciplinesEslint.value,
+        ruleIds: new Map(),
+        packageFiles: [],
+      },
+    });
+
+    expect(measured).toStrictEqual({
+      outcome: "ok",
+      value: {
+        report: {
+          hits: [],
+          inapplicable: [],
+          measured: [],
+          misnamedRuleIds: [],
+          nativeExceptions: [],
+          nestedConfigurations: [],
+          projection: "current",
+          slices: [],
+          unprojectedFolders: [],
+        },
+        unappliedSlices: [],
+      },
+    });
+  });
+
   it("gives the toolchain's load failure from a run under named configuration files", async () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
@@ -75,22 +148,7 @@ describe("createEslintRunnerModule", () => {
     });
 
     const measured = await runnerModule.namedConfigurationRun({
-      run: {
-        repoRoot,
-        installRoot,
-        files: [],
-        trackedPaths: [],
-        uncheckedPaths: [],
-        answered: [],
-        declaredConfigRoots: [],
-        declaredConfigLookup: undefined,
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        layers: [],
-        generated: [],
-        fixtures: [],
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        bindings: [],
-      },
+      run: { ...NOTHING_TO_RUN, repoRoot, installRoot },
       names: {
         settingsFile: "disciplines.json",
         configuration: disciplinesEslint.value,
@@ -429,22 +487,7 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
     });
 
     const measured = await runnerModule.namedConfigurationRun({
-      run: {
-        repoRoot,
-        installRoot,
-        files: [],
-        trackedPaths: [],
-        uncheckedPaths: [],
-        answered: [],
-        declaredConfigRoots: [],
-        declaredConfigLookup: undefined,
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        layers: [],
-        generated: [],
-        fixtures: [],
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        bindings: [],
-      },
+      run: { ...NOTHING_TO_RUN, repoRoot, installRoot },
       names: {
         settingsFile: "hone.config.json",
         configuration: configuration.value,

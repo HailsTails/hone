@@ -209,6 +209,10 @@ const mapPlanRefusalToLines = (request: { readonly refusal: PlanRefusal }): read
       ];
     case "piece-folder-unsplittable":
       return [mapPieceFolderSplitToLine({ folder: refusal.folder, split: refusal.split })];
+    case "imports-unread":
+      return [
+        `the imports in the piece folder ${refusal.folder} could not be read (${loadFailureDetail({ failure: refusal.failure })}). Fix what it names, then run the upgrade again.`,
+      ];
     case "rule-set-path-unplaceable":
       return [
         `the upgrade would write ${refusal.path}, which is not a path inside the repository. ${FAULT_IN_HONE}`,

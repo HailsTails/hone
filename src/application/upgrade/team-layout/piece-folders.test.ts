@@ -288,4 +288,46 @@ describe("pieceFolderFilesOf", () => {
       },
     });
   });
+
+  it("refuses a piece folder whose imports cannot be read, naming the folder and the failure", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const scratchClause = createClauseAddress("acme/ACME-2#scratch-files");
+    assert(scratchClause.outcome === "ok");
+    const paths = everyOk({ entries: SCRATCH_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [folder, scratchModule, patternFile] = paths.value;
+    const scratch = createScratch({
+      edition: firstEdition.value,
+      clause: scratchClause.value,
+      folder,
+      scratchModule,
+      patternFile,
+    });
+    const scratchFile = createCatalogueName("scratch-file");
+    assert(scratchFile.outcome === "ok");
+    const scratchFiles = createCatalogueName("scratch-files");
+    assert(scratchFiles.outcome === "ok");
+
+    const files = pieceFolderFilesOf({
+      rootSegments: ["acme"],
+      members: [{ ...scratch, check: { symptom: scratchFile.value, check: scratchFiles.value } }],
+      importsRewrittenOf: vi.fn<ImportsRewrittenOf>().mockReturnValue({
+        outcome: "failed",
+        error: {
+          reason: "sites-unread",
+          failure: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+        },
+      }),
+    });
+
+    expect(files).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "imports-unread",
+        folder: "acme/mechanisms/audit/ACME-2",
+        failure: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+      },
+    });
+  });
 });

@@ -6,7 +6,10 @@ import type { CheckAddressText } from "../domain/language-layer/check-address-te
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
-import { createChecksRunner } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
+import {
+  createChecksRunnerPorts,
+  createRequestChecksRunner,
+} from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
 import { createEslintProjectionFiles } from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
@@ -101,21 +104,23 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
           runnerOf: (toolchain) => {
             const projectionFiles = createEslintProjectionFiles();
             assert(projectionFiles.outcome === "ok");
-            return createChecksRunner({
-              platform: {
-                fileText: createDefaultFileTextPort({}),
-                fileRemoval: createDefaultFileRemovalPort({}),
-                modules: createDefaultModuleLoaderPort({}),
-                path,
-                eslint: createEslintPort({
-                  toolchain,
-                  reusedRuleSources: createReusedRuleSourcesPort({
-                    location: DEVELOPMENT_PEERS.location,
-                    modules: eslint9ToolchainModules,
-                  }),
+            const platform = {
+              fileText: createDefaultFileTextPort({}),
+              fileRemoval: createDefaultFileRemovalPort({}),
+              modules: createDefaultModuleLoaderPort({}),
+              path,
+              eslint: createEslintPort({
+                toolchain,
+                reusedRuleSources: createReusedRuleSourcesPort({
+                  location: DEVELOPMENT_PEERS.location,
+                  modules: eslint9ToolchainModules,
                 }),
-                moduleExtension: ".ts",
-              },
+              }),
+              moduleExtension: ".ts",
+            } as const;
+            return createRequestChecksRunner({
+              platform,
+              ports: createChecksRunnerPorts(platform),
               projectionFiles: projectionFiles.value,
             });
           },

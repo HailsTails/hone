@@ -20,11 +20,6 @@ import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import { checkedObservations } from "../../../../domain/runner/checked-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
 import {
-  rejectedCall,
-  type RunnerFailure,
-  runnerInvalidOutput,
-} from "../../../../domain/runner/runner-failure.ts";
-import {
   checksProjectResultSchema,
   decodeUnscopedChecksReport,
   namedChecksRunResultSchema,
@@ -32,39 +27,14 @@ import {
   type RunnerFileScope,
 } from "../checks/checks-runner-module-schema.ts";
 import type { NamedChecksRunReport } from "../checks/checks-runner-types.ts";
+import {
+  createRunnerFailed,
+  loadRunnerModule,
+  runRunnerCall,
+} from "../runner-module/runner-outcome.ts";
 type NamedOutcome<Value> = Result<Value, NamedEngineFailure>;
 
-const invalid = (request: {
-  readonly mechanism: EngineId;
-  readonly detail: string;
-}): Result<never, RunnerInvalid> => ({
-  outcome: "failed",
-  error: { kind: "runner-invalid", mechanism: request.mechanism, detail: request.detail },
-});
-
-const runnerFailed = (request: {
-  readonly mechanism: EngineId;
-  readonly failure: RunnerFailure;
-}): NamedOutcome<never> => ({
-  outcome: "failed",
-  error: { kind: "runner-failed", mechanism: request.mechanism, failure: request.failure },
-});
-
 type RunnerModulePorts = { readonly runnerModuleOf: RunnerModuleOf };
-
-const returnedBy = (request: { readonly call: () => Promise<unknown> }): Promise<unknown> =>
-  Promise.resolve()
-    .then(request.call)
-    .catch((thrown: unknown) => ({ outcome: "failed", error: rejectedCall({ thrown }).error }));
-
-const invalidChecksOutput = (request: {
-  readonly mechanism: EngineId;
-  readonly error: z.ZodError;
-}): NamedOutcome<never> =>
-  runnerFailed({
-    mechanism: request.mechanism,
-    failure: runnerInvalidOutput({ detail: z.prettifyError(request.error) }).error,
-  });
 
 const NAMED_RUNNER_MODULE = z.object({ namedChecksRunner: namedChecksRunnerModuleSchema });
 
@@ -79,13 +49,14 @@ type NamedEngineCall = {
 export const createRunnerLoader =
   (ports: RunnerModulePorts) =>
   async (request: RunnerLocation): Promise<Result<ParsedNamedRunner, RunnerInvalid>> => {
-    const loaded = await ports.runnerModuleOf(request);
-    if (loaded.outcome === "failed")
-      return invalid({ mechanism: request.mechanism, detail: loaded.error.detail });
-    const parsed = NAMED_RUNNER_MODULE.safeParse(loaded.value);
-    return parsed.success
-      ? { outcome: "ok", value: parsed.data.namedChecksRunner }
-      : invalid({ mechanism: request.mechanism, detail: z.prettifyError(parsed.error) });
+    const loaded = await loadRunnerModule({
+      ...ports,
+      location: request,
+      schema: NAMED_RUNNER_MODULE,
+    });
+    return loaded.outcome === "failed"
+      ? loaded
+      : { outcome: "ok", value: loaded.value.namedChecksRunner };
   };
 
 const filesInScope = (scope: ParsedNamedRunner["fileScope"], request: NamedEngineRunRequest) =>
@@ -119,7 +90,7 @@ export const mapReportToEngineRun = (request: {
     },
   });
   if (checked.outcome === "failed") {
-    return runnerFailed({ mechanism: engine.mechanism, failure: checked.error });
+    return createRunnerFailed({ mechanism: engine.mechanism, failure: checked.error });
   }
   const { inapplicable, ...bound } = checked.value;
   return {
@@ -137,15 +108,12 @@ export const mapReportToEngineRun = (request: {
 
 const runNamedEngine = async (call: NamedEngineCall): Promise<NamedOutcome<NamedEngineRun>> => {
   const requested = mapCallToRunnerRequest(call);
-  const parsed = namedChecksRunResultSchema.safeParse(
-    await returnedBy({ call: () => call.runner.run(requested) }),
-  );
-  if (!parsed.success) {
-    return invalidChecksOutput({ mechanism: call.mechanism, error: parsed.error });
-  }
-  if (parsed.data.outcome === "failed") {
-    return runnerFailed({ mechanism: call.mechanism, failure: parsed.data.error });
-  }
+  const report = await runRunnerCall({
+    mechanism: call.mechanism,
+    call: () => call.runner.run(requested),
+    schema: namedChecksRunResultSchema,
+  });
+  if (report.outcome === "failed") return report;
   return mapReportToEngineRun({
     engine: {
       mechanism: call.mechanism,
@@ -153,23 +121,18 @@ const runNamedEngine = async (call: NamedEngineCall): Promise<NamedOutcome<Named
       projectedKinds: call.runner.projectedKinds,
     },
     requested,
-    report: parsed.data.value,
+    report: report.value,
   });
 };
 
 const projectNamedEngine = async (
   call: NamedEngineCall,
-): Promise<NamedOutcome<readonly ProjectionEntry[]>> => {
-  const parsed = checksProjectResultSchema.safeParse(
-    await returnedBy({ call: () => call.runner.project(mapCallToRunnerRequest(call)) }),
-  );
-  if (!parsed.success) {
-    return invalidChecksOutput({ mechanism: call.mechanism, error: parsed.error });
-  }
-  return parsed.data.outcome === "failed"
-    ? runnerFailed({ mechanism: call.mechanism, failure: parsed.data.error })
-    : parsed.data;
-};
+): Promise<NamedOutcome<readonly ProjectionEntry[]>> =>
+  runRunnerCall({
+    mechanism: call.mechanism,
+    call: () => call.runner.project(mapCallToRunnerRequest(call)),
+    schema: checksProjectResultSchema,
+  });
 
 const bindRunner = (location: NamedEngineLocation, runner: ParsedNamedRunner) => {
   const { mechanism } = location;

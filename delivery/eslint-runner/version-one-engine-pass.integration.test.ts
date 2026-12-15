@@ -221,7 +221,13 @@ const createPassFixtures = (request: {
     measureVersionOne: createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: createNamedConfigurationRunLoader({
         runnerModuleOf: runnerModuleAt,
-        location: { installRoot: INSTALL_ROOT, moduleExtension: ".ts", modules, path },
+        location: {
+          mechanism: "eslint",
+          installRoot: INSTALL_ROOT,
+          moduleExtension: ".ts",
+          modules,
+          path,
+        },
       }),
     }),
     projection: RUNNER_ENGINES.versionOneProjectionOf({
