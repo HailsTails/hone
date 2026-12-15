@@ -1,11 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type {
-  Case,
   CheckAddress,
-  Pointed,
-  Recipe,
-  Rule,
+  PointAddress,
   SymptomAddress,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
@@ -21,6 +18,7 @@ import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import type { OwnedName } from "../../../domain/rule-set/rule-set-identity.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   carriedLine,
@@ -33,30 +31,20 @@ import {
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
-const DECLARED_NOT_ASSERTED: Rule = {
+const OWED_DECLARED_NOT_ASSERTED: PointAddress = {
+  kind: "rule",
   ruleSet: TOOL_RULE_SET,
   name: "declared-not-asserted",
-  title: "Declared, not asserted",
-  principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides", title: "One place decides" },
-  standing: "accepted",
 };
 
-const OWED_DECLARED_NOT_ASSERTED: Pointed = { kind: "rule", rule: DECLARED_NOT_ASSERTED };
-
-const GIVES_A_VALUE_ITS_TYPE: Case = {
+const GIVES_A_VALUE_ITS_TYPE: OwnedName = {
   ruleSet: TOOL_RULE_SET,
   name: "gives-a-value-its-type",
-  title: "Gives a value its type",
-  standing: "accepted",
-  owes: [OWED_DECLARED_NOT_ASSERTED],
 };
 
-const WORLD_VALUES_THROUGH_A_PORT: Recipe = {
+const WORLD_VALUES_THROUGH_A_PORT: OwnedName = {
   ruleSet: TOOL_RULE_SET,
   name: "world-values-through-a-port",
-  title: "World values through a port",
-  standing: "accepted",
-  reason: { text: "the world reaches a unit through a port", standing: "accepted" },
 };
 
 const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
@@ -515,13 +503,7 @@ describe("recordSubjectText", () => {
     assert(recordFile.outcome === "ok");
     const placed: Deviation = {
       kind: "deviation",
-      recipe: {
-        ruleSet: { name: acme.value },
-        name: "world-values-through-a-port",
-        title: "World values through a port",
-        standing: "accepted",
-        reason: { text: "the world reaches a unit through a port", standing: "accepted" },
-      },
+      recipe: { ruleSet: { name: acme.value }, name: "world-values-through-a-port" },
       reasonFails: "Fails.",
       evidence: "Evidence.",
       ruleHolds: "Holds.",
@@ -656,6 +638,7 @@ describe("refusedLines", () => {
         kind: "recipe-reason-not-the-catalogues",
         recipe: WORLD_VALUES_THROUGH_A_PORT,
         recipeReason: "ports",
+        catalogueReason: "the world reaches a unit through a port",
       },
       line: 'hone-records/authorised-locations/claimed-type.json records[2] recipe-reason-not-the-catalogues world-values-through-a-port: the catalogue gives its reason as "the world reaches a unit through a port"',
     },

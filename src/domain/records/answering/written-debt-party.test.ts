@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createRuleContent } from "../../language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -155,7 +156,6 @@ const createSite = (request: {
   readonly file: RepoPath;
   readonly specifics: ResolvedSite["specifics"];
 }): ResolvedSite => ({
-  symptom: request.check.symptom,
   check: request.check,
   file: request.file,
   specifics: request.specifics,
@@ -179,6 +179,7 @@ describe("a debt the upgrade writes, which names no outside party", () => {
       layering,
       checks: [checks.loopsCheck, checks.loopKeywordTestBody, checks.rebindingTestBody],
     });
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
@@ -188,6 +189,7 @@ describe("a debt the upgrade writes, which names no outside party", () => {
         specifics: { "outside-party": "lodash" },
       }),
       catalogue,
+      content,
     });
 
     expect(holding).toBe("holds");
@@ -209,11 +211,13 @@ describe("a debt the upgrade writes, which names no outside party", () => {
       layering,
       checks: [checks.loopsCheck, checks.loopKeywordTestBody, checks.rebindingTestBody],
     });
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
       site: createSite({ check: checks.loopsCheck, file: srcA.value, specifics: {} }),
       catalogue,
+      content,
     });
 
     expect(holding).toBe("holds");

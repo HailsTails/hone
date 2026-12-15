@@ -1,6 +1,10 @@
 import { resolveObservedCheck } from "../../domain/finding/finding-check.ts";
 import type { CheckFinding } from "../../domain/finding/governance.ts";
-import type { CheckEngines, HeldCheck } from "../../domain/language-layer/rule-content.ts";
+import type {
+  CheckEngines,
+  HeldCheck,
+  RuleContent,
+} from "../../domain/language-layer/rule-content.ts";
 import {
   type Check,
   mapCheckToAddress,
@@ -48,7 +52,7 @@ import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
   readonly catalogue: SymptomCatalogue;
-  readonly content: CheckEngines<HeldCheck>;
+  readonly content: CheckEngines<HeldCheck> & Pick<RuleContent, "symptom">;
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];
   readonly fixtureFiles: readonly RepoPath[];

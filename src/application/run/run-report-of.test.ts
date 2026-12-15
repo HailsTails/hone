@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CheckFinding } from "../../domain/finding/governance.ts";
-import { createCheckEngines } from "../../domain/language-layer/rule-content.ts";
+import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import {
   type AuthorisedLocationKind,
   type Case,
@@ -567,17 +567,22 @@ const createReportFixtures = (request: {
     tracked: [],
     nestedRepositories: [],
     unmatchedExcludes: [],
-    content: createCheckEngines({
-      catalogues: [
-        {
-          checks: [
-            { ...catalogue.clockCheck, heldSymptom: DATE_USED_DIRECTLY },
-            { ...catalogue.testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
-            { ...catalogue.castCheck, heldSymptom: CLAIMED_TYPE },
-          ],
-        },
-      ],
-    }),
+    content: {
+      ...createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: catalogue.reportCatalogue }],
+      }),
+      ...createCheckEngines({
+        catalogues: [
+          {
+            checks: [
+              { ...catalogue.clockCheck, heldSymptom: DATE_USED_DIRECTLY },
+              { ...catalogue.testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
+              { ...catalogue.castCheck, heldSymptom: CLAIMED_TYPE },
+            ],
+          },
+        ],
+      }),
+    },
   };
 
   return { ...catalogue, runRequest };
@@ -821,26 +826,30 @@ describe("createNamedRunReport, findings and records", () => {
       selected: [castSelection, teamSelected],
     };
     const teamHit: BoundCheckHit = { ...castHit, ruleSet: acme, file: fileB };
+    const catalogue = {
+      ...fixtures.reportCatalogue,
+      symptoms: [CLAIMED_TYPE, teamClaimedType],
+      checks: [fixtures.castCheck, teamCastCheck],
+    };
 
     const report = createNamedRunReport({
       ...fixtures.runRequest,
       tracked: [fileA, fileB],
       selection,
-      catalogue: {
-        ...fixtures.reportCatalogue,
-        symptoms: [CLAIMED_TYPE, teamClaimedType],
-        checks: [fixtures.castCheck, teamCastCheck],
+      catalogue,
+      content: {
+        ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+        ...createCheckEngines({
+          catalogues: [
+            {
+              checks: [
+                { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
+                { ...teamCastCheck, heldSymptom: teamClaimedType },
+              ],
+            },
+          ],
+        }),
       },
-      content: createCheckEngines({
-        catalogues: [
-          {
-            checks: [
-              { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
-              { ...teamCastCheck, heldSymptom: teamClaimedType },
-            ],
-          },
-        ],
-      }),
       runs: [
         createEngineRun({ hits: [castHit, teamHit], projection: "current", fileA, projectionFile }),
       ],
@@ -878,26 +887,30 @@ describe("createNamedRunReport, findings and records", () => {
       ...fixtures.runRequest.selection,
       selected: [teamSelected],
     };
+    const catalogue = {
+      ...fixtures.reportCatalogue,
+      symptoms: [CLAIMED_TYPE, teamClaimedType],
+      checks: [fixtures.castCheck, teamCastCheck],
+    };
 
     const report = createNamedRunReport({
       ...fixtures.runRequest,
       tracked: [fileA, fileB],
       selection,
-      catalogue: {
-        ...fixtures.reportCatalogue,
-        symptoms: [CLAIMED_TYPE, teamClaimedType],
-        checks: [fixtures.castCheck, teamCastCheck],
+      catalogue,
+      content: {
+        ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+        ...createCheckEngines({
+          catalogues: [
+            {
+              checks: [
+                { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
+                { ...teamCastCheck, heldSymptom: teamClaimedType },
+              ],
+            },
+          ],
+        }),
       },
-      content: createCheckEngines({
-        catalogues: [
-          {
-            checks: [
-              { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
-              { ...teamCastCheck, heldSymptom: teamClaimedType },
-            ],
-          },
-        ],
-      }),
       runs: [createEngineRun({ hits: [teamHit], projection: "current", fileA, projectionFile })],
     });
 
@@ -938,15 +951,16 @@ describe("createNamedRunReport, findings and records", () => {
       binding: { ...cast.binding, ruleSet: acme, engine: "walker" },
     };
     const teamHit = { ...castHit, ruleSet: acme };
+    const engines = createCheckEngines({
+      catalogues: [{ checks: [{ ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE }, teamCheck] }],
+    });
 
     const report = createNamedRunReport({
       ...fixtures.runRequest,
       tracked: [fileA, fileB],
       answer: answerCountedFindings,
       catalogue: { ...fixtures.reportCatalogue, checks: [fixtures.castCheck, teamCheck] },
-      content: createCheckEngines({
-        catalogues: [{ checks: [{ ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE }, teamCheck] }],
-      }),
+      content: { ...fixtures.runRequest.content, ...engines },
       selection: { ...fixtures.runRequest.selection, selected: [cast, selected] },
       touched: { measured: "pinned-ancestor", paths: new Set([fileA]), landingRevision: pin.value },
       changed: new Set([fileA]),

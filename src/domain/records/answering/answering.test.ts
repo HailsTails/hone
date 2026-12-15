@@ -1,7 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CheckFinding, NamedGovernedRun } from "../../finding/governance.ts";
-import { createCheckEngines, type HeldCheck } from "../../language-layer/rule-content.ts";
+import {
+  createCheckEngines,
+  createRuleContent,
+  type HeldCheck,
+} from "../../language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -235,7 +239,10 @@ const HELD_CHECKS: readonly HeldCheck<"recipes">[] = [
   { ...UNLISTED_CAST_SITE, heldSymptom: { recipes: [] } },
 ];
 
-const CATALOGUE_ENGINES = createCheckEngines({ catalogues: [{ checks: HELD_CHECKS }] });
+const CATALOGUE_ENGINES = {
+  ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }] }),
+  ...createCheckEngines({ catalogues: [{ checks: HELD_CHECKS }] }),
+};
 
 const PARTY_AND_TARGET_CAST_SITE: Check = {
   ...UNLISTED_CAST_SITE,
@@ -1111,7 +1118,12 @@ describe("answerFindings, answer", () => {
 
     const answering = answerFindings({
       catalogue: PARTY_AND_TARGET_CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: {
+        ...CATALOGUE_ENGINES,
+        ...createRuleContent({
+          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: PARTY_AND_TARGET_CATALOGUE }],
+        }),
+      },
       records: [rowLocation],
       findings: [castWithPartyOnly],
       touched: NOTHING_TOUCHED,
@@ -2676,9 +2688,14 @@ const TWO_CHECKS_ON_NO_CLASS: SymptomCatalogue = {
   checks: [...CATALOGUE.checks, CLASS_HERITAGE],
 };
 
-const TWO_CHECKS_ON_NO_CLASS_ENGINES = createCheckEngines({
-  catalogues: [{ checks: [...HELD_CHECKS, { ...CLASS_HERITAGE, heldSymptom: { recipes: [] } }] }],
-});
+const TWO_CHECKS_ON_NO_CLASS_ENGINES = {
+  ...createRuleContent({
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: TWO_CHECKS_ON_NO_CLASS }],
+  }),
+  ...createCheckEngines({
+    catalogues: [{ checks: [...HELD_CHECKS, { ...CLASS_HERITAGE, heldSymptom: { recipes: [] } }] }],
+  }),
+};
 
 const createLocatedClassHeritageInA = (paths: {
   readonly fileA: RepoPath;
@@ -2900,17 +2917,20 @@ const MIXED_ENGINES: SymptomCatalogue = {
   checks: [...CATALOGUE.checks, CLASS_IN_TYPES_CHECK, IMPORT_IN_TYPES_CHECK],
 };
 
-const MIXED_CHECK_ENGINES = createCheckEngines({
-  catalogues: [
-    {
-      checks: [
-        ...HELD_CHECKS,
-        { ...CLASS_IN_TYPES_CHECK, heldSymptom: { recipes: [] } },
-        { ...IMPORT_IN_TYPES_CHECK, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
-      ],
-    },
-  ],
-});
+const MIXED_CHECK_ENGINES = {
+  ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: MIXED_ENGINES }] }),
+  ...createCheckEngines({
+    catalogues: [
+      {
+        checks: [
+          ...HELD_CHECKS,
+          { ...CLASS_IN_TYPES_CHECK, heldSymptom: { recipes: [] } },
+          { ...IMPORT_IN_TYPES_CHECK, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
+        ],
+      },
+    ],
+  }),
+};
 
 const createTracked = (paths: {
   readonly fileA: RepoPath;

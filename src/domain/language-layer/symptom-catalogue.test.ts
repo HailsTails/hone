@@ -8,6 +8,7 @@ import { everyOk } from "../settings/every-ok.ts";
 import {
   type Case,
   type Check,
+  type Pointed,
   type Principle,
   type Recipe,
   type Rule,
@@ -15,6 +16,7 @@ import {
   type SymptomCatalogue,
   mapCheckToAddress,
   mapContentToCatalogue,
+  mapOwesToPointAddress,
   mapPointsToNames,
   mapSymptomToAddress,
   mapSymptomToAuthorisation,
@@ -328,6 +330,29 @@ describe("mapPointsToNames", () => {
       "straight-through-tests",
       "acme/no-hidden-effects",
     ]);
+  });
+});
+
+describe("mapOwesToPointAddress", () => {
+  it.each([
+    {
+      owes: "straight-through-tests",
+      expected: { kind: "rule", ruleSet: TOOL_RULE_SET, name: "straight-through-tests" },
+    },
+    {
+      owes: "no-hidden-effects",
+      expected: { kind: "principle", ruleSet: TOOL_RULE_SET, name: "no-hidden-effects" },
+    },
+    { owes: "declared-not-asserted", expected: undefined },
+  ])("gives $expected for owes $owes", ({ owes, expected }) => {
+    const points: readonly Pointed[] = [
+      { kind: "principle", principle: NO_HIDDEN_EFFECTS },
+      { kind: "rule", rule: STRAIGHT_THROUGH_TESTS },
+    ];
+
+    const address = mapOwesToPointAddress({ points, owes });
+
+    expect(address).toEqual(expected);
   });
 });
 

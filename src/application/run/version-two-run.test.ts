@@ -1743,6 +1743,7 @@ describe("measureEngines", () => {
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
+    const noPaths = { unmatchedExcludes: [], nestedRepositories: [], fixtureFiles: [] };
 
     const measured = await measureEngines({ stages, inputs: inputs.value });
 
@@ -1756,15 +1757,14 @@ describe("measureEngines", () => {
         reads: BASE_READS,
         records: RECORDS,
         tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
-        unmatchedExcludes: [],
-        nestedRepositories: [],
-        fixtureFiles: [],
+        ...noPaths,
         checks: STAGE_CHECKS,
         content: {
           symptom: expect.any(Function),
           check: expect.any(Function),
           recipe: expect.any(Function),
           case: expect.any(Function),
+          caseNamed: expect.any(Function),
           namedBan: expect.any(Function),
           pointsOfSymptom: expect.any(Function),
           checksOfSymptom: expect.any(Function),

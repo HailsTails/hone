@@ -6,7 +6,7 @@ import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import type { Debt, PlacedRecord, RecordPlace } from "../hone-records/hone-record.ts";
 import { type MeasurementIndex, mapPlaceToMeasurement } from "../measurement/measured-at.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
-import { placesReachedBy } from "./record-reach.ts";
+import { listReachedPlaces } from "./record-reach.ts";
 
 export type CheckCount = {
   readonly check: CheckAddressText;
@@ -40,7 +40,7 @@ const createDebtCount = (
   request: CountedChecks & { readonly credited: CreditedDebt },
 ): readonly DebtCount[] => {
   const { credited, measurements } = request;
-  const reached = placesReachedBy({ checks: request.checks, record: credited.debt });
+  const reached = listReachedPlaces({ checks: request.checks, record: credited.debt });
   const measured = reached.every(
     (place) => mapPlaceToMeasurement({ measurements, reached: place }) === "measured",
   );
