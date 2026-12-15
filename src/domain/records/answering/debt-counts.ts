@@ -2,11 +2,10 @@ import {
   type CheckAddressText,
   checkAddressTextOf,
 } from "../../language-layer/check-address-text.ts";
-import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import type { Debt, PlacedRecord, RecordPlace } from "../hone-records/hone-record.ts";
 import { type MeasurementIndex, mapPlaceToMeasurement } from "../measurement/measured-at.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
-import { listReachedPlaces } from "./record-reach.ts";
+import { listReachedPlaces, type RecipeChecks } from "./record-reach.ts";
 
 export type CheckCount = {
   readonly check: CheckAddressText;
@@ -30,8 +29,7 @@ type CreditedDebt = { readonly place: RecordPlace; readonly debt: Debt };
 const mapPlacedToCreditedDebt = ({ place, record }: PlacedRecord): readonly CreditedDebt[] =>
   record.kind === "debt" ? [{ place, debt: record }] : [];
 
-type CountedChecks = {
-  readonly checks: readonly HeldCheck<"recipes">[];
+type CountedChecks = RecipeChecks & {
   readonly measurements: MeasurementIndex;
   readonly counts: FindingCounts;
 };

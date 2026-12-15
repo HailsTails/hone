@@ -320,23 +320,28 @@ export const createCheckEngines = <Held extends Check>(request: {
   };
 };
 
+export const mapChecksToHeldChecks = (request: {
+  readonly content: Pick<RuleContent, "symptom">;
+  readonly checks: readonly Check[];
+}): Result<readonly HeldCheck[], SymptomUnheld> =>
+  gatheredOutcomes({
+    outcomes: request.checks.map((check): Result<readonly HeldCheck[], SymptomUnheld> => {
+      const symptom = request.content.symptom(check.symptom);
+      return symptom.outcome === "failed"
+        ? symptom
+        : { outcome: "ok", value: [{ ...check, heldSymptom: symptom.value }] };
+    }),
+  });
+
 export const createHeldChecks = (request: {
   readonly catalogues: readonly (RuleSetContent & {
     readonly catalogue: { readonly checks: readonly Check[] };
   })[];
-}): Result<readonly HeldCheck[], SymptomUnheld> => {
-  const content = createRuleContent(request);
-  return gatheredOutcomes({
-    outcomes: request.catalogues
-      .flatMap(({ catalogue }) => catalogue.checks)
-      .map((check): Result<readonly HeldCheck[], SymptomUnheld> => {
-        const symptom = content.symptom(check.symptom);
-        return symptom.outcome === "failed"
-          ? symptom
-          : { outcome: "ok", value: [{ ...check, heldSymptom: symptom.value }] };
-      }),
+}): Result<readonly HeldCheck[], SymptomUnheld> =>
+  mapChecksToHeldChecks({
+    content: createRuleContent(request),
+    checks: request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
   });
-};
 
 export const listCheckAddresses = (request: {
   readonly catalogues: readonly Pick<RuleSetContent, "catalogue">[];

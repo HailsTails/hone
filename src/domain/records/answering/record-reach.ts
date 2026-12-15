@@ -2,7 +2,7 @@ import {
   type CheckAddressText,
   checkAddressTextOf,
 } from "../../language-layer/check-address-text.ts";
-import type { HeldCheck, RuleContent } from "../../language-layer/rule-content.ts";
+import type { CheckEngines, HeldCheck, RuleContent } from "../../language-layer/rule-content.ts";
 import type { ReportedSpecifics, Specific } from "../../language-layer/specifics.ts";
 import {
   type Check,
@@ -34,7 +34,7 @@ export type Site<Held extends Check = Check> = {
 
 export type ResolvedSite = Site & { readonly recipes: readonly Recipe[] };
 
-type RecipeChecks = { readonly checks: readonly HeldCheck<"recipes">[] };
+export type RecipeChecks = Pick<CheckEngines<HeldCheck<"recipes">>, "checks">;
 
 export const createResolvedSite = (request: {
   readonly site: Site<HeldCheck<"recipes">>;
