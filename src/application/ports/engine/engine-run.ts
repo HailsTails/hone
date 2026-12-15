@@ -85,3 +85,8 @@ export type NamedEngineRun = NamedEngineProjection & {
   readonly nativeExceptions: readonly BoundCheckException[];
   readonly measured: readonly BoundCheckMeasurement[];
 };
+
+export type NamedEngineMeasurement = {
+  readonly report: NamedEngineRun;
+  readonly unappliedSlices: readonly RepoPath[];
+};
