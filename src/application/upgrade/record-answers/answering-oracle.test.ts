@@ -11,7 +11,8 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -100,8 +101,6 @@ const REBINDING_TEST_BODY = {
   findingSpecifics: [],
 } satisfies Omit<Check, "clause">;
 
-const SRC_A = repoPathOf("src/a.ts");
-
 const QUIET_RUN: GovernedRun = { mechanism: AUDIT, nativeExceptions: [], coverableKinds: [] };
 
 const SETTINGS_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
@@ -151,6 +150,7 @@ const createSettingsFixtures = (request: {
   readonly loops: ClauseAddress;
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
+  readonly file: RepoPath;
 }) => {
   const settings = createSettingsCatalogue(request);
 
@@ -158,13 +158,13 @@ const createSettingsFixtures = (request: {
     kind: "file-carve-out",
     clause: request.loops,
     mechanism: AUDIT,
-    file: SRC_A,
+    file: request.file,
     reason: "legacy loop",
   };
 
   const loopFinding: Finding = {
     clause: request.loops,
-    file: SRC_A,
+    file: request.file,
     anchor: { line: 3, column: 1 },
     snippet: "the loop line",
     mechanism: AUDIT,
@@ -177,7 +177,7 @@ const createSettingsFixtures = (request: {
       {
         kind: "inline-disable",
         clause: request.loops,
-        file: SRC_A,
+        file: request.file,
         line: 3,
         text: "// @ts-expect-error legacy interop",
         reach: "one-clause",
@@ -207,7 +207,9 @@ describe("createAnsweringOracle", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
       catalogues: fixtures.catalogues,
@@ -232,7 +234,9 @@ describe("createAnsweringOracle", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
       catalogues: fixtures.catalogues,
@@ -251,7 +255,9 @@ describe("createAnsweringOracle", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
       catalogues: fixtures.catalogues,
@@ -276,13 +282,16 @@ describe("createAnsweringOracle", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const files = everyOk({ entries: ["src/a.ts", "src/b.ts"] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [srcA, srcB] = files.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, file: srcA });
 
     const authorised: ExceptionRecord = {
       kind: "authorised-location",
       clause: loops,
       mechanism: AUDIT,
-      file: repoPathOf("src/b.ts"),
+      file: srcB,
       reason: "kept",
     };
     const { oracle, enginePass } = createOracleWithPass({
@@ -301,7 +310,9 @@ describe("createAnsweringOracle", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
       catalogues: fixtures.catalogues,
