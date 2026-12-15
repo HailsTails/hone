@@ -56,8 +56,6 @@ const NOTHING_TO_RUN = {
   bindings: [],
 } as const;
 
-const PARSER = await eslint9ToolchainModules.typescriptParser();
-
 const UNREAD_SOURCES: ReusedRuleSourcesPort = {
   readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
   read: vi.fn<ReusedRuleSourcesPort["read"]>(),
@@ -86,6 +84,7 @@ describe("createEslintRunnerModule", () => {
     const [repoRoot, installRoot] = roots.value;
     const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
     assert(disciplinesEslint.outcome === "ok");
+    const typescriptParser = await eslint9ToolchainModules.typescriptParser();
     const runnerModule = createEslintRunnerModule({
       toolchain: Promise.resolve({
         outcome: "ok",
@@ -96,7 +95,7 @@ describe("createEslintRunnerModule", () => {
             reportDataOf: () => undefined,
             declarationText: "export default [];",
           },
-          typescriptParser: PARSER,
+          typescriptParser,
           createEslint: vi.fn<CreateEslint>(),
         },
       }),
