@@ -13,7 +13,7 @@ import {
   mapConfinedToPackages,
 } from "./confined-at-base.ts";
 import {
-  type AuthorisationContent,
+  type AuthorisedClauseCheck,
   type CarriedEntry,
   type MappedRecords,
   createMappedRecords,
@@ -26,8 +26,7 @@ export type BaseEntryRequest = {
   readonly recordsFolder: RepoPath;
   readonly selection: BaseSelection;
   readonly input: Extract<RecordInput, { readonly kind: "authorised-location" }>;
-  readonly clauseChecks: ClauseChecks;
-  readonly content: AuthorisationContent;
+  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
 };
 
 export type BaseEntryStanding =
@@ -74,7 +73,6 @@ export const createBaseEntryStanding = (request: BaseEntryRequest): BaseEntrySta
     recordsFolder: request.recordsFolder,
     inputs: [request.input],
     clauseChecks: request.clauseChecks,
-    content: request.content,
     confinedOutsideDependencies: mapConfinedToPackages({ confined }),
   });
   return mapMappedRecordsToBaseEntryStanding({
@@ -112,8 +110,7 @@ export const createBaseStandingRecords = (request: {
   readonly inputs: readonly BaseEntryRequest["input"][];
   readonly unreadable: readonly ReadonlyJsonValue[];
   readonly carveOuts: readonly CarriedCarveOut[];
-  readonly clauseChecks: ClauseChecks;
-  readonly content: AuthorisationContent;
+  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
 }): RecordsAtRevision => {
   const { base } = request;
   const debt = createCarriedDebtAtBase({
@@ -127,7 +124,6 @@ export const createBaseStandingRecords = (request: {
       selection: request.selection,
       input,
       clauseChecks: request.clauseChecks,
-      content: request.content,
     }),
   );
   const heldAtBase = new Set(base.documents.map(({ file }) => file));

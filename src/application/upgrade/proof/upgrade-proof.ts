@@ -287,45 +287,58 @@ const runVersionTwoCheck = async (
   }
 };
 
-const mapCheckToRefusal = (request: {
+type CheckVerdict =
+  | { readonly verdict: "passes" }
+  | { readonly verdict: "refused"; readonly refusal: ProofRefusal };
+
+const mapCheckToVerdict = (request: {
   readonly checked: Result<ProofCheck, ProofRunFailure>;
-}): ProofRefusal | undefined => {
+}): CheckVerdict => {
   const { checked } = request;
   if (checked.outcome === "failed") {
     return {
-      kind: "version-two-run-failed",
-      failure: checked.error,
-      unrestored: [],
-      removedByVersionOne: [],
+      verdict: "refused",
+      refusal: {
+        kind: "version-two-run-failed",
+        failure: checked.error,
+        unrestored: [],
+        removedByVersionOne: [],
+      },
     };
   }
   const { report, failing } = checked.value;
   if (report.misnamed.length > 0) {
     return {
-      kind: "directives-name-no-check",
-      directives: report.misnamed,
-      unrestored: [],
-      removedByVersionOne: [],
+      verdict: "refused",
+      refusal: {
+        kind: "directives-name-no-check",
+        directives: report.misnamed,
+        unrestored: [],
+        removedByVersionOne: [],
+      },
     };
   }
   return runVerdictOf({ report }) === "fail"
-    ? { kind: "check-failed", failing, unrestored: [], removedByVersionOne: [] }
-    : undefined;
+    ? {
+        verdict: "refused",
+        refusal: { kind: "check-failed", failing, unrestored: [], removedByVersionOne: [] },
+      }
+    : { verdict: "passes" };
 };
 
 const runCheckAfterCommands = async (
   request: UpgradeProofRequest & { readonly state: RecordCommandsState },
 ): Promise<Result<CheckPasses, ProofRefusal>> => {
   const { effects, state } = request;
-  const refusal = mapCheckToRefusal({ checked: await runVersionTwoCheck(request) });
-  return refusal === undefined
+  const checked = mapCheckToVerdict({ checked: await runVersionTwoCheck(request) });
+  return checked.verdict === "passes"
     ? {
         outcome: "ok",
         value: { check: "passes", written: state.written, commandsDone: state.commandsDone },
       }
     : {
         outcome: "failed",
-        error: restoredAfterRefusal({ effects, writes: state.writes, refusal }),
+        error: restoredAfterRefusal({ effects, writes: state.writes, refusal: checked.refusal }),
       };
 };
 
