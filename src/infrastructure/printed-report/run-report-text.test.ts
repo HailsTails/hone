@@ -1031,30 +1031,37 @@ describe("renderRunReportText", () => {
     {
       output: "full",
       expected:
-        "excluded (1)\ndist\nfixtures (2)\nsrc/fixtures/order.ts\nsrc/fixtures/refund.ts\nverdict: pass\n",
+        "excluded (1)\ndist\nfixtures (215)\ntests/fixtures 212\nsrc/basket/__fixtures__ 3\nverdict: pass\n",
     },
     {
       output: "counts",
-      expected: "excluded (1) informational\nfixtures (2) informational\nverdict: pass\n",
+      expected: "excluded (1) informational\nfixtures (215) informational\nverdict: pass\n",
     },
   ] as const)(
-    "counts the files the fixture folders hold in a line of their own, after the excluded paths, as $output output",
+    "counts the files the fixture folders hold in a line of their own, after the excluded paths, with a line per folder as $output output",
     ({ output, expected }) => {
       const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
       assert(addresses.outcome === "ok");
       const [testBodyLogic, clockSources, castExpressions] = addresses.value;
       const paths = everyOk({
-        entries: ["dist", "src/fixtures/order.ts", "src/fixtures/refund.ts"] as const,
+        entries: ["dist", "tests/fixtures", "src/basket/__fixtures__"] as const,
         resolve: createRepoPath,
       });
       assert(paths.outcome === "ok");
-      const [dist, orderFixture, refundFixture] = paths.value;
+      const [dist, testsFixtures, basketFixtures] = paths.value;
 
       const text = renderReport({
         testBodyLogic,
         clockSources,
         castExpressions,
-        report: { ...EMPTY_REPORT, excluded: [dist], fixtures: [orderFixture, refundFixture] },
+        report: {
+          ...EMPTY_REPORT,
+          excluded: [dist],
+          fixtures: [
+            { folder: testsFixtures, files: 212 },
+            { folder: basketFixtures, files: 3 },
+          ],
+        },
         output,
       });
 

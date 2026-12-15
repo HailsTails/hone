@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { mapPathToFixturePlace } from "./fixture-files.ts";
+import { everyOk } from "../settings/every-ok.ts";
+import { mapFixtureFilesToFolders, mapPathToFixturePlace } from "./fixture-files.ts";
 import { createRepoPath } from "./repo-path.ts";
 
 describe("mapPathToFixturePlace", () => {
@@ -38,5 +39,33 @@ describe("mapPathToFixturePlace", () => {
     const placed = mapPathToFixturePlace({ path: orderFile.value, fixtures: [] });
 
     expect(placed).toBe("checked");
+  });
+});
+
+describe("mapFixtureFilesToFolders", () => {
+  it("counts each fixture folder's files under the outermost folder a fixture name matches", () => {
+    const paths = everyOk({
+      entries: [
+        "tests/fixtures/order.ts",
+        "tests/fixtures/__fixtures__/refund.ts",
+        "src/basket/test-fixtures/large.ts",
+        "tests/fixtures/orders/small.ts",
+        "tests/fixtures",
+        "src/basket/test-fixtures",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [order, refund, large, small, testsFixtures, basketFixtures] = paths.value;
+
+    const folders = mapFixtureFilesToFolders({
+      files: [order, refund, large, small],
+      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+    });
+
+    expect(folders).toEqual([
+      { folder: testsFixtures, files: 3 },
+      { folder: basketFixtures, files: 1 },
+    ]);
   });
 });

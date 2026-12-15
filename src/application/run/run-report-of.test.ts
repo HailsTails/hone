@@ -1565,10 +1565,12 @@ describe("createNamedRunReport, findings and records", () => {
     });
   });
 
-  it("lists the fixture files and calls a record on one stale, as a fixture folder holds test data no check judges", () => {
+  it("lists the fixture folders with their file counts and calls a record on one stale, as a fixture folder holds test data no check judges", () => {
     const repoPaths = everyOk({
       entries: [
         "src/fixtures/order.ts",
+        "src/fixtures/refund.ts",
+        "src/fixtures",
         "src/b.ts",
         "hone.eslint.mjs",
         "hone-records/debt/claimed-type.json",
@@ -1576,7 +1578,8 @@ describe("createNamedRunReport, findings and records", () => {
       resolve: createRepoPath,
     });
     assert(repoPaths.outcome === "ok");
-    const [orderFixture, fileB, projectionFile, debtFile] = repoPaths.value;
+    const [orderFixture, refundFixture, fixtureFolder, fileB, projectionFile, debtFile] =
+      repoPaths.value;
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1590,7 +1593,7 @@ describe("createNamedRunReport, findings and records", () => {
       ...runRequest,
       selection: selectsCast,
       fixtures: ["fixtures"],
-      fixtureFiles: [orderFixture],
+      fixtureFiles: [orderFixture, refundFixture],
       tracked: [fileB],
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
@@ -1610,7 +1613,7 @@ describe("createNamedRunReport, findings and records", () => {
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      fixtures: [orderFixture],
+      fixtures: [{ folder: fixtureFolder, files: 2 }],
       stale: [{ kind: "record", record: { placed: debt, reason: "file-fixture" } }],
     });
   });

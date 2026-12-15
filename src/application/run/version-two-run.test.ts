@@ -968,7 +968,7 @@ describe("runVersionTwo", () => {
     });
   });
 
-  it("lists the files the tree found in the declared fixture folders, and debt on one stale as file-fixture", async () => {
+  it("lists the declared fixture folders the tree found files in, and debt on one stale as file-fixture", async () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -977,11 +977,15 @@ describe("runVersionTwo", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const paths = everyOk({
-      entries: ["src/testdata/order.ts", "hone-records/debt/claimed-type.json"] as const,
+      entries: [
+        "src/testdata/order.ts",
+        "src/testdata",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [orderFixture, debtFile] = paths.value;
+    const [orderFixture, fixtureFolder, debtFile] = paths.value;
     const debt = createClaimedTypeDebt({ debtFile, sourceFile: orderFixture });
     const settings = createSettings({ edition: firstEdition.value, castExpressions });
     const reading: NamedSettingsReading = {
@@ -1015,7 +1019,7 @@ describe("runVersionTwo", () => {
       outcome: "ok",
       value: {
         report: {
-          fixtures: [orderFixture],
+          fixtures: [{ folder: fixtureFolder, files: 1 }],
           stale: [{ kind: "record", record: { placed: debt.records[0], reason: "file-fixture" } }],
         },
       },

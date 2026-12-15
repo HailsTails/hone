@@ -24,6 +24,7 @@ import type {
   RunReport,
   StaleEntry,
 } from "../../domain/report/run-report.ts";
+import { mapFixtureFilesToFolders } from "../../domain/repository/fixture-files.ts";
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -145,7 +146,7 @@ const createRunReport = (
   return {
     ...request.status,
     excluded: request.excluded,
-    fixtures: request.fixtureFiles,
+    fixtures: mapFixtureFilesToFolders({ files: request.fixtureFiles, fixtures: request.fixtures }),
     "nested-repositories": request.nestedRepositories,
     findings: answering.findings,
     answered: answering.answered,
