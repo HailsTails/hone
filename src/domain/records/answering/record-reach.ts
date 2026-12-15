@@ -106,7 +106,7 @@ type Answerable = {
   readonly content: Pick<RuleContent, "symptom">;
 };
 
-const deviationClearOfBans = (
+const mapSiteToBanHolding = (
   request: Pick<Answerable, "catalogue"> & { readonly site: Site },
 ): Holding => {
   const specifier = request.site.specifics["outside-party"];
@@ -217,7 +217,7 @@ const mapRecordToFile = (request: { readonly record: HoneRecord }): RepoPath | u
   }
 };
 
-export const placesReachedBy = (
+export const listReachedPlaces = (
   request: RecipeChecks & { readonly record: HoneRecord },
 ): readonly ReachedPlace[] => {
   const file = mapRecordToFile(request);
@@ -300,7 +300,7 @@ const partyHolds = (
         content: request.content,
       });
     case "deviation":
-      return deviationClearOfBans(request);
+      return mapSiteToBanHolding(request);
   }
 };
 

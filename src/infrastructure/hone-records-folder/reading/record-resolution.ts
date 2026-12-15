@@ -4,7 +4,6 @@ import type { RuleContent } from "../../../domain/language-layer/rule-content.ts
 import { SPECIFICS, type Specific } from "../../../domain/language-layer/specifics.ts";
 import {
   type Authorisation,
-  type Case,
   type CheckContent,
   mapSymptomToAuthorisation,
   type NamedBan,
@@ -70,8 +69,8 @@ type AuthorisedSymptom = FiledSymptom & { readonly reach: AuthorisedReach };
 
 type DebtSymptom = { readonly symptom: SymptomAddress; readonly reach: SymptomReach };
 
-export type RecordLookups = Pick<SymptomCatalogue, "cases" | "namedBans"> & {
-  readonly content: Pick<RuleContent, "symptom" | "check" | "recipe">;
+export type RecordLookups = Pick<SymptomCatalogue, "namedBans"> & {
+  readonly content: Pick<RuleContent, "symptom" | "check" | "recipe" | "caseNamed">;
   readonly recordsFolder: RepoPath;
 };
 
@@ -150,20 +149,21 @@ const mapCaseToOwing = (request: {
     : { matches: "the-catalogue", case: owing, owes: point };
 };
 
-export const owedBy = (request: {
-  readonly cases: readonly Case[];
-  readonly case: string;
-  readonly owes: string;
-}): Owing => {
-  const found = request.cases.find((candidate) => candidate.name === request.case);
-  return found === undefined
+export const createOwing = (
+  request: Pick<RecordLookups, "content"> & {
+    readonly case: string;
+    readonly owes: string;
+  },
+): Owing => {
+  const found = request.content.caseNamed(request.case);
+  return found.outcome === "failed"
     ? {
         matches: "not-the-catalogue",
         note: { kind: "unknown-case", case: request.case, owes: request.owes },
       }
     : mapCaseToOwing({
-        owing: { ruleSet: found.ruleSet, name: found.name },
-        points: found.owes,
+        owing: { ruleSet: found.value.ruleSet, name: found.value.name },
+        points: found.value.owes,
         owes: request.owes,
       });
 };
@@ -467,7 +467,11 @@ const resolveStatedAuthorisedLocation = (
     holding: {
       held: "stated",
       binding: binding.value,
-      owing: owedBy({ cases: request.cases, case: form.value.case, owes: form.value.owes }),
+      owing: createOwing({
+        content: request.content,
+        case: form.value.case,
+        owes: form.value.owes,
+      }),
       whyChain: form.value.whyChain,
     },
   });

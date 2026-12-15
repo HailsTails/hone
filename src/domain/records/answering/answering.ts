@@ -56,7 +56,7 @@ import {
   mapSiteToLackingSpecifics,
   mapSiteToUnreportedSpecifics,
   type UnreportedSpecific,
-  placesReachedBy,
+  listReachedPlaces,
   type Site,
 } from "./record-reach.ts";
 import {
@@ -348,7 +348,7 @@ const createStaleJudgement = (request: {
   readonly checks: readonly HeldCheck<"recipes">[];
   readonly measurements: MeasurementIndex;
 }): StaleJudgement => {
-  const reached = placesReachedBy(request);
+  const reached = listReachedPlaces(request);
   const measurements = reached.map((place) =>
     mapPlaceToMeasurement({ measurements: request.measurements, reached: place }),
   );

@@ -179,6 +179,7 @@ describe("a debt the upgrade writes, which names no outside party", () => {
       layering,
       checks: [checks.loopsCheck, checks.loopKeywordTestBody, checks.rebindingTestBody],
     });
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
@@ -188,7 +189,7 @@ describe("a debt the upgrade writes, which names no outside party", () => {
         specifics: { "outside-party": "lodash" },
       }),
       catalogue,
-      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+      content,
     });
 
     expect(holding).toBe("holds");
@@ -210,12 +211,13 @@ describe("a debt the upgrade writes, which names no outside party", () => {
       layering,
       checks: [checks.loopsCheck, checks.loopKeywordTestBody, checks.rebindingTestBody],
     });
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
       site: createSite({ check: checks.loopsCheck, file: srcA.value, specifics: {} }),
       catalogue,
-      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+      content,
     });
 
     expect(holding).toBe("holds");

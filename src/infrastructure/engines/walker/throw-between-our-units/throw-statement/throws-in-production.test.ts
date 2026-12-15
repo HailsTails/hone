@@ -309,6 +309,9 @@ describe("throws in production", () => {
       forms: [],
       findingSpecifics: [],
     };
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+    });
 
     const holding = holdsAt({
       record: {
@@ -331,9 +334,7 @@ describe("throws in production", () => {
         specifics: {},
       },
       catalogue: CATALOGUE,
-      content: createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
-      }),
+      content,
     });
 
     expect(holding).toBe("holds");

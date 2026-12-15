@@ -286,7 +286,6 @@ export const createRecordsReader = (request: {
       base,
       content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
       symptoms: catalogue.symptoms,
-      cases: catalogue.cases,
       namedBans: catalogue.namedBans,
     }),
 });

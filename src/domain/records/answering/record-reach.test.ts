@@ -33,7 +33,7 @@ import {
   mapRecordToAnsweredFiles,
   mapSiteToLackingSpecifics,
   mapSiteToUnreportedSpecifics,
-  placesReachedBy,
+  listReachedPlaces,
 } from "./record-reach.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
@@ -1033,12 +1033,12 @@ describe("createResolvedSite", () => {
   });
 });
 
-describe("placesReachedBy", () => {
+describe("listReachedPlaces", () => {
   it("places a debt on a whole symptom at its file for every check of the symptom", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
 
-    const places = placesReachedBy({
+    const places = listReachedPlaces({
       record: createDebt({ adapter: adapter.value }),
       checks: HELD_CHECKS,
     });
@@ -1065,7 +1065,7 @@ describe("placesReachedBy", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
 
-    const places = placesReachedBy({
+    const places = listReachedPlaces({
       record: createCastDebt({ adapter: adapter.value }),
       checks: HELD_CHECKS,
     });
@@ -1085,7 +1085,7 @@ describe("placesReachedBy", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
 
-    const places = placesReachedBy({
+    const places = listReachedPlaces({
       record: createImportLocation({ adapter: adapter.value }),
       checks: HELD_CHECKS,
     });
@@ -1105,7 +1105,7 @@ describe("placesReachedBy", () => {
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
 
-    const places = placesReachedBy({
+    const places = listReachedPlaces({
       record: createAdapterDeviation({ adapter: adapter.value }),
       checks: HELD_CHECKS,
     });
@@ -1129,7 +1129,7 @@ describe("placesReachedBy", () => {
       whyNotEnough: "Each adapter would repeat its checks.",
     };
 
-    const places = placesReachedBy({ record: dependency, checks: HELD_CHECKS });
+    const places = listReachedPlaces({ record: dependency, checks: HELD_CHECKS });
 
     expect(places).toEqual([]);
   });
