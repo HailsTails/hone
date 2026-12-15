@@ -459,7 +459,7 @@ describe.each<EslintLineRow>([
     });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
-    expect([
+    const madeFiles = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: repo }),
       fileText.write({ path: `${repo}/eslint.config.mjs`, text: config }),
@@ -474,7 +474,7 @@ describe.each<EslintLineRow>([
         text: eslint.boundary.declarationText,
       }),
       fileText.write({ path: `${repo}/kept.ts`, text: source }),
-    ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN]);
+    ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const runner = createChecksRunner({
@@ -494,7 +494,10 @@ describe.each<EslintLineRow>([
       declaredConfigLookup: undefined,
     });
 
-    expect(outcome).toEqual({ outcome: "ok", value: report });
+    expect([madeFiles, outcome]).toEqual([
+      [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
+      { outcome: "ok", value: report },
+    ]);
   });
 
   it("does not report the projection's own off block over an answered file as an override", async () => {
@@ -507,7 +510,7 @@ describe.each<EslintLineRow>([
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const declarationText = eslint.boundary.declarationText;
-    expect([
+    const madeFiles = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: repo }),
       fileText.write({ path: `${repo}/eslint.config.mjs`, text: TEAM_CONFIG }),
@@ -516,7 +519,7 @@ describe.each<EslintLineRow>([
       fileText.write({ path: `${repo}/hone.eslint.d.mts`, text: declarationText }),
       fileText.write({ path: `${repo}/hone.eslint.checks.d.mts`, text: declarationText }),
       fileText.write({ path: `${repo}/kept.ts`, text: ONE_CLASS }),
-    ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN]);
+    ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const runner = createChecksRunner({
@@ -536,10 +539,13 @@ describe.each<EslintLineRow>([
       declaredConfigLookup: undefined,
     });
 
-    expect(outcome).toEqual({
-      outcome: "ok",
-      value: { ...NO_FINDINGS, hits: [CLASS_ON_LINE_1], measured: [MEASURED] },
-    });
+    expect([madeFiles, outcome]).toEqual([
+      [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
+      {
+        outcome: "ok",
+        value: { ...NO_FINDINGS, hits: [CLASS_ON_LINE_1], measured: [MEASURED] },
+      },
+    ]);
   });
 
   it("loads a TypeScript eslint.config.ts that imports a ts kind projection as ./hone.eslint.js, which imports its checks file as ./hone.eslint.checks.js, through jiti and configures the projected rule", async () => {
@@ -717,7 +723,7 @@ describe.each<EslintLineRow>([
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const declarationText = eslint.boundary.declarationText;
-    expect([
+    const madeFiles = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/sub` }),
       fileText.write({ path: `${repo}/eslint.config.mjs`, text: subfolder.rootConfig }),
@@ -729,7 +735,7 @@ describe.each<EslintLineRow>([
       fileText.write({ path: `${repo}/sub/hone.eslint.mjs`, text: subfolder.subProjection }),
       fileText.write({ path: `${repo}/sub/hone.eslint.d.mts`, text: declarationText }),
       fileText.write({ path: `${repo}/sub/kept.ts`, text: ONE_CLASS }),
-    ]).toEqual(ELEVEN_WRITES);
+    ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const runner = createChecksRunner({
@@ -749,7 +755,10 @@ describe.each<EslintLineRow>([
       declaredConfigLookup: subfolder.lookup,
     });
 
-    expect(outcome).toEqual({ outcome: "ok", value: subfolder.report });
+    expect([madeFiles, outcome]).toEqual([
+      ELEVEN_WRITES,
+      { outcome: "ok", value: subfolder.report },
+    ]);
   });
 
   it("matches an answer for a package file in that package's own hone.eslint.mjs, written relative to the package, without reporting its off block as an override", async () => {
@@ -762,7 +771,7 @@ describe.each<EslintLineRow>([
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const declarationText = eslint.boundary.declarationText;
-    expect([
+    const madeFiles = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/sub` }),
       fileText.write({ path: `${repo}/eslint.config.mjs`, text: CONFIG_WITHOUT_THE_CHECKS }),
@@ -774,7 +783,7 @@ describe.each<EslintLineRow>([
       fileText.write({ path: `${repo}/sub/hone.eslint.mjs`, text: ANSWERED_SUB_PROJECTION }),
       fileText.write({ path: `${repo}/sub/hone.eslint.d.mts`, text: declarationText }),
       fileText.write({ path: `${repo}/sub/kept.ts`, text: ONE_CLASS }),
-    ]).toEqual(ELEVEN_WRITES);
+    ];
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
     const runner = createChecksRunner({
@@ -798,10 +807,13 @@ describe.each<EslintLineRow>([
       declaredConfigLookup: "nearest-to-file",
     });
 
-    expect(outcome).toEqual({
-      outcome: "ok",
-      value: { ...NO_FINDINGS, hits: [CLASS_IN_SUB], measured: [MEASURED_IN_SUB] },
-    });
+    expect([madeFiles, outcome]).toEqual([
+      ELEVEN_WRITES,
+      {
+        outcome: "ok",
+        value: { ...NO_FINDINGS, hits: [CLASS_IN_SUB], measured: [MEASURED_IN_SUB] },
+      },
+    ]);
   });
 
   it("projects one checks file at the root that three config roots import, and a slice in each package with only its own records", async () => {
