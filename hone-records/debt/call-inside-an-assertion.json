@@ -253,6 +253,11 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.test.ts",
+      "findings": 13
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/authored-class-or-this/class-keyword/piece.test.ts",
       "findings": 1
     },
@@ -353,6 +358,11 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/node/path-port.test.ts",
+      "findings": 27
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/check-locations.test.ts",
       "findings": 4
     },
@@ -370,6 +380,11 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
       "findings": 9
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/content-files/jsonc-parse.test.ts",
+      "findings": 1
     }
   ]
 }
