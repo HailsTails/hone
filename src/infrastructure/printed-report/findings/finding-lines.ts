@@ -12,12 +12,14 @@ import {
   type CheckEngines,
   type ExampleAddress,
   type HeldCheck,
+  mapSymptomToPoints,
   type ObservedCheckMiss,
   type RuleContent,
 } from "../../../domain/language-layer/rule-content.ts";
 import { mapSpecificsToReported } from "../../../domain/language-layer/specifics.ts";
 import {
   type Check,
+  type CheckAddress,
   type CorrectUse,
   mapPointsToNames,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -49,8 +51,10 @@ const locatedText = (request: {
 }): string =>
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
 
-export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe"> &
-  CheckEngines<HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">>;
+type NotedCheck = HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">;
+
+export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe" | "symptom"> &
+  CheckEngines<NotedCheck>;
 
 const mapCorrectUseToText = (request: { readonly use: CorrectUse }): string => {
   const { kind, situation, at } = request.use;
@@ -62,21 +66,15 @@ const mapCorrectUsesToText = (request: { readonly correctUses: readonly CorrectU
     ? ""
     : ` correct uses: ${request.correctUses.map((use) => mapCorrectUseToText({ use })).join("; ")}`;
 
-const mapSiteToSymptomNote = (request: {
-  readonly site: CheckSite<
-    HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">
-  >;
+const mapCheckToSymptomNote = (request: {
+  readonly check: Result<NotedCheck, ObservedCheckMiss>;
   readonly showPage: ShownPathOf;
-  readonly content: NotedContent;
 }): string => {
-  if (request.site.sited !== "check") return "";
-  const { check } = request.site;
-  const symptom = check.heldSymptom;
+  if (request.check.outcome === "failed") return "";
+  const symptom = request.check.value.heldSymptom;
   const page = mapSymptomToPage({ symptom, showPage: request.showPage });
   const source = page === undefined ? "" : ` (${page})`;
-  const indicated = mapPointsToNames({
-    points: symptom.mayIndicate.flatMap(({ points }) => points),
-  }).join(", ");
+  const indicated = mapPointsToNames({ points: mapSymptomToPoints({ symptom }) }).join(", ");
   return ` symptom: ${ownedNameText(symptom)}${source} may indicate: ${indicated}${mapCorrectUsesToText({ correctUses: symptom.correctUses })}`;
 };
 
@@ -131,7 +129,7 @@ export const mapFindingToLine = (request: {
     finding: request.finding,
     engines: request.content,
   });
-  return `${locatedText({ site, finding: request.finding })}${mapSiteToSymptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
+  return `${locatedText({ site, finding: request.finding })}${mapCheckToSymptomNote({ ...request, check })}${fixNote({ ...request, check })}`;
 };
 
 export const answeredLine = (request: {
@@ -166,10 +164,10 @@ const mapStandingToNote = (request: { readonly standing: OverrideStanding }): st
 export const mapForfeitureToLine = (request: { readonly reading: CheckForfeiture }): string =>
   `${qualifiedCheckAddressOf(request.reading)} forfeiture ${request.reading.forfeiture}${mapStandingToNote({ standing: request.reading })}`;
 
-export const checkLine = (request: { readonly check: Check }): string =>
+export const checkLine = (request: { readonly check: CheckAddress }): string =>
   qualifiedCheckAddressOf(request);
 
-export const notRunLine = (request: { readonly check: Check }): string =>
+export const notRunLine = (request: { readonly check: CheckAddress }): string =>
   `${qualifiedCheckAddressOf(request)} adopted, engine not run: enforced by review`;
 
 const INLINE_REACH_NOTE: Readonly<Record<"one-check" | "every-selected-check", string>> = {

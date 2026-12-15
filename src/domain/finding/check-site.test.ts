@@ -1,18 +1,19 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createCheckEngines, type HeldCheck } from "../language-layer/rule-content.ts";
-import type {
-  Case,
-  Check,
-  Engine,
-  Pointed,
-  Principle,
-  Recipe,
-  Rule,
-  Symptom,
-  SymptomCatalogue,
-  AuthorisedLocationKind,
-  UnboundRecordKind,
+import {
+  type AuthorisedLocationKind,
+  type Case,
+  type Check,
+  type Engine,
+  mapCheckToAddress,
+  type Pointed,
+  type Principle,
+  type Recipe,
+  type Rule,
+  type Symptom,
+  type SymptomCatalogue,
+  type UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../repository/repo-path.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
@@ -398,9 +399,11 @@ describe("findingSiteOf, a finding that names its check", () => {
       finding: { ...CAST_FINDING, check: "claimed-type#angle-brackets" },
     });
 
+    const expectedCheck = mapCheckToAddress({ check: fixtures.angleBracketsCheck });
+
     expect(site).toEqual({
       sited: "check",
-      check: fixtures.angleBracketsCheck,
+      check: expectedCheck,
       mechanism: ESLINT,
     });
   });
@@ -444,10 +447,12 @@ describe("nativeSitesOf, an exception that names its check", () => {
       },
     });
 
+    const expectedCheck = mapCheckToAddress({ check: fixtures.angleBracketsCheck });
+
     expect(sites).toEqual([
       {
         sited: "check",
-        check: fixtures.angleBracketsCheck,
+        check: expectedCheck,
         mechanism: ESLINT,
       },
     ]);
@@ -472,10 +477,12 @@ describe("nativeSitesOf, an exception that names its check", () => {
       },
     });
 
+    const expectedCheck = mapCheckToAddress({ check: fixtures.castCheck });
+
     expect(sites).toEqual([
       {
         sited: "check",
-        check: fixtures.castCheck,
+        check: expectedCheck,
         mechanism: ESLINT,
       },
     ]);
@@ -518,9 +525,11 @@ describe("findingSiteOf", () => {
       finding: CLOCK_FINDING,
     });
 
+    const expectedCheck = mapCheckToAddress({ check: fixtures.clockCheck });
+
     expect(site).toEqual({
       sited: "check",
-      check: fixtures.clockCheck,
+      check: expectedCheck,
       mechanism: AUDIT,
     });
   });
@@ -536,9 +545,11 @@ describe("findingSiteOf", () => {
       finding: BRANCH_FINDING,
     });
 
+    const expectedCheck = mapCheckToAddress({ check: fixtures.testBodyCheck });
+
     expect(site).toEqual({
       sited: "check",
-      check: fixtures.testBodyCheck,
+      check: expectedCheck,
       mechanism: AUDIT,
     });
   });
@@ -618,10 +629,12 @@ describe("nativeSitesOf", () => {
       },
     });
 
+    const expectedCheck = mapCheckToAddress({ check: fixtures.castCheck });
+
     expect(sites).toEqual([
       {
         sited: "check",
-        check: fixtures.castCheck,
+        check: expectedCheck,
         mechanism: ESLINT,
       },
     ]);
@@ -663,10 +676,12 @@ describe("checkSiteText", () => {
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const fixtures = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
 
+    const expectedCheck = mapCheckToAddress({ check: fixtures.testBodyCheck });
+
     const text = checkSiteText({
       site: {
         sited: "check",
-        check: fixtures.testBodyCheck,
+        check: expectedCheck,
         mechanism: AUDIT,
       },
     });
@@ -709,9 +724,11 @@ describe("locateRenderedFinding", () => {
       engines,
     });
 
+    const expectedCheck = mapCheckToAddress({ check: loops });
+
     expect([bound, unbound]).toEqual([
       {
-        site: { sited: "check", check: loops, mechanism: "walker" },
+        site: { sited: "check", check: expectedCheck, mechanism: "walker" },
         check: { outcome: "ok", value: loops },
       },
       {

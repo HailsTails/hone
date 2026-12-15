@@ -4,7 +4,7 @@ import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import type { TouchedScope } from "../../application/run/touched-set/touched-scope.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
-import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
+import { mapCheckToAddress, type Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { CheckForfeiture, OverrideStanding } from "../../domain/report/run-report.ts";
 import type { RequestedBase } from "../../domain/repository/base-request.ts";
@@ -400,7 +400,9 @@ it.each<{
   const castExpressions = createClauseAddress("CD-2#cast-expressions");
   assert(castExpressions.outcome === "ok");
   const check: Check = { ...CAST_CHECK, clause: castExpressions.value };
-  const forfeitures: readonly CheckForfeiture[] = [{ check, forfeiture: "this-run", ...standing }];
+  const forfeitures: readonly CheckForfeiture[] = [
+    { check: mapCheckToAddress({ check }), forfeiture: "this-run", ...standing },
+  ];
   const touched = vi
     .fn<VersionTwoStages["touched"]>()
     .mockReturnValue({ measured: "yes", paths: new Set() });

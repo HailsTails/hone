@@ -12,6 +12,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
+import { mapSymptomToAddress } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { CountedChecks } from "../../domain/records/answering/counted-checks.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
@@ -689,6 +690,8 @@ describe("runVersionTwo", () => {
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
 
+    const expectedSymptom = mapSymptomToAddress({ symptom: CLAIMED_TYPE });
+
     expect(run).toMatchObject({
       outcome: "ok",
       value: {
@@ -697,7 +700,7 @@ describe("runVersionTwo", () => {
         report: {
           excluded: ["dist"],
           findings: [{ ...hit, mechanism: ESLINT, ruleSet: TOOL_RULE_SET }],
-          symptoms: [CLAIMED_TYPE],
+          symptoms: [expectedSymptom],
         },
       },
     });

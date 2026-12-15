@@ -2,6 +2,7 @@ import {
   type AddressedCheck,
   checkAddressTextOf,
 } from "../../../../../domain/language-layer/check-address-text.ts";
+import { mapCheckToEngineBinding } from "../../../../../domain/language-layer/rule-content.ts";
 import type {
   ClauseAddress,
   RuleSetIdentity,
@@ -39,7 +40,9 @@ export const checkRuleIdOf = (request: { readonly check: AddressedCheck }): stri
 export const runsOnEslint = (request: {
   readonly check: Pick<PluginCheck, "engines">;
 }): "eslint" | "elsewhere" =>
-  request.check.engines.some((engine) => engine.name === ESLINT_MECHANISM) ? "eslint" : "elsewhere";
+  mapCheckToEngineBinding({ check: request.check, engine: ESLINT_MECHANISM }) === "bound"
+    ? "eslint"
+    : "elsewhere";
 
 export const checkOfRuleId = <Checked extends PluginCheck>(request: {
   readonly checks: readonly Checked[];

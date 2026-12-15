@@ -10,6 +10,7 @@ import {
 } from "../../domain/report/report-sections.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
+import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import { mapResolvedBaseToLines } from "./base-lines.ts";
@@ -142,9 +143,12 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     request.report["record-notes"].map((recordNote) => recordNoteLine({ recordNote })),
   carried: (request) => request.report.carried.map((listing) => carriedLine({ listing })),
   symptoms: (request) =>
-    request.report.symptoms.map((symptom) =>
-      mapSymptomToLine({ symptom, showPage: request.showPage }),
-    ),
+    request.report.symptoms.map((address) => {
+      const symptom = request.content.symptom(address);
+      return symptom.outcome === "ok"
+        ? mapSymptomToLine({ symptom: symptom.value, showPage: request.showPage })
+        : ownedNameText(address);
+    }),
 };
 
 type PrintedSection = { readonly name: RunSectionName; readonly lines: readonly string[] };

@@ -2,17 +2,19 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { CheckFinding } from "../../domain/finding/governance.ts";
 import { createCheckEngines } from "../../domain/language-layer/rule-content.ts";
-import type {
-  Case,
-  Check,
-  Engine,
-  Principle,
-  Recipe,
-  Rule,
-  Symptom,
-  SymptomCatalogue,
-  AuthorisedLocationKind,
-  UnboundRecordKind,
+import {
+  type AuthorisedLocationKind,
+  type Case,
+  type Check,
+  type Engine,
+  mapCheckToAddress,
+  mapSymptomToAddress,
+  type Principle,
+  type Recipe,
+  type Rule,
+  type Symptom,
+  type SymptomCatalogue,
+  type UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
   answerCountedFindings,
@@ -259,6 +261,8 @@ const CLAIMED_TYPE: Symptom = {
   recipes: [],
   correctUses: [{ situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binds: [] }],
 };
+
+const CLAIMED_TYPE_ADDRESS = mapSymptomToAddress({ symptom: CLAIMED_TYPE });
 
 const CLOCK_CHECK = {
   name: "clock-sources",
@@ -679,7 +683,7 @@ describe("createNamedRunReport, findings and records", () => {
       ...EMPTY_REPORT,
       findings: [castFinding],
       debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
-      symptoms: [CLAIMED_TYPE],
+      symptoms: [CLAIMED_TYPE_ADDRESS],
       assessment: [{ concern: "nested-projection", engine: { name: ESLINT }, folders: [nested] }],
     });
   });
@@ -709,7 +713,7 @@ describe("createNamedRunReport, findings and records", () => {
       ...EMPTY_REPORT,
       findings: [castFinding],
       debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
-      symptoms: [CLAIMED_TYPE],
+      symptoms: [CLAIMED_TYPE_ADDRESS],
     });
   });
 
@@ -741,7 +745,7 @@ describe("createNamedRunReport, findings and records", () => {
       ],
     });
 
-    expect(report).toMatchObject({ symptoms: [CLAIMED_TYPE] });
+    expect(report).toMatchObject({ symptoms: [CLAIMED_TYPE_ADDRESS] });
   });
 
   it("lists Hone's symptom and a team's same-named symptom apart when both checks find", () => {
@@ -796,7 +800,12 @@ describe("createNamedRunReport, findings and records", () => {
       ],
     });
 
-    expect(report).toMatchObject({ symptoms: [CLAIMED_TYPE, teamClaimedType] });
+    const expected = [
+      mapSymptomToAddress({ symptom: CLAIMED_TYPE }),
+      mapSymptomToAddress({ symptom: teamClaimedType }),
+    ];
+
+    expect(report).toMatchObject({ symptoms: expected });
   });
 
   it("keeps the selected team owner when Hone declares the same local check", () => {
@@ -849,9 +858,11 @@ describe("createNamedRunReport, findings and records", () => {
       runs: [createEngineRun({ hits: [teamHit], projection: "current", fileA, projectionFile })],
     });
 
+    const expectedSymptom = mapSymptomToAddress({ symptom: teamClaimedType });
+
     expect(report).toMatchObject({
       findings: [{ ...castFinding, ruleSet: acme }],
-      symptoms: [teamClaimedType],
+      symptoms: [expectedSymptom],
     });
   });
 
@@ -934,6 +945,7 @@ describe("createNamedRunReport, findings and records", () => {
       snippet: "startedAt",
     };
 
+    const expectedSymptom = mapSymptomToAddress({ symptom: DATE_USED_DIRECTLY });
     const report = createNamedRunReport({
       ...fixtures.runRequest,
       tracked: [fileA, fileB],
@@ -970,7 +982,7 @@ describe("createNamedRunReport, findings and records", () => {
       ...EMPTY_REPORT,
       findings: [{ ...clockHit, mechanism: AUDIT, ruleSet: TOOL_RULE_SET }],
       debtFindingCounts: createFindingCounts({ findings: [clockHit] }),
-      symptoms: [DATE_USED_DIRECTLY],
+      symptoms: [expectedSymptom],
     });
   });
 
@@ -1130,7 +1142,7 @@ describe("createNamedRunReport, findings and records", () => {
         { kind: "exclude", exclude: distFolder },
         { kind: "exclude", exclude: coverageFolder },
       ],
-      symptoms: [CLAIMED_TYPE],
+      symptoms: [CLAIMED_TYPE_ADDRESS],
     });
   });
 
@@ -1282,7 +1294,7 @@ describe("createNamedRunReport, findings and records", () => {
       findings: [castFinding],
       debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
       stale: [{ kind: "record", record: { placed: debt, reason: "credited-nothing" } }],
-      symptoms: [CLAIMED_TYPE],
+      symptoms: [CLAIMED_TYPE_ADDRESS],
     });
   });
 
@@ -1731,7 +1743,7 @@ describe("createNamedRunReport, findings and records", () => {
       findings: [castFinding],
       debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
       forfeited: [debt],
-      symptoms: [CLAIMED_TYPE],
+      symptoms: [CLAIMED_TYPE_ADDRESS],
     });
   });
 
@@ -2068,7 +2080,7 @@ describe("createNamedRunReport, the selection and the settings", () => {
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const available: Check = { ...castCheck, name: "syntax" };
+    const cast = { name: "cast-expressions", symptom: CLAIMED_TYPE_ADDRESS };
 
     const report = createNamedRunReport({
       ...runRequest,
@@ -2102,16 +2114,16 @@ describe("createNamedRunReport, the selection and the settings", () => {
       },
       excluded: [distFolder],
       notes: [{ kind: "declared-not-read", key: "layers" }],
-      available: [available],
+      available: [{ ...castCheck, name: "syntax" }],
     });
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
       excluded: ["dist"],
-      "not-adopted": [clockCheck],
-      "not-run": [testBodyCheck],
-      editions: [{ check: castCheck, engine: ESLINT_ENGINE, edition: "1", latest: "2" }],
-      available: [available],
+      "not-adopted": [{ name: "clock-sources", symptom: clockCheck.symptom }],
+      "not-run": [{ name: "test-body", symptom: testBodyCheck.symptom }],
+      editions: [{ check: cast, engine: ESLINT_ENGINE, edition: "1", latest: "2" }],
+      available: [{ name: "syntax", symptom: CLAIMED_TYPE_ADDRESS }],
       "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
     });
   });
@@ -2382,7 +2394,7 @@ it.each<{ readonly touched: TouchedSet; readonly standing: OverrideStanding }>([
       },
     };
     const expected: CheckForfeiture = {
-      check: castCheck,
+      check: mapCheckToAddress({ check: castCheck }),
       forfeiture: "no-new-findings",
       ...standing,
     };
@@ -2425,11 +2437,13 @@ it("lists each check whose override the run's own forfeiture replaced, with the 
     },
   };
 
+  const expectedCheck = mapCheckToAddress({ check: castCheck });
+
   const report = createNamedRunReport(request);
 
   expect(report).toMatchObject({
     forfeitures: [
-      { check: castCheck, forfeiture: "no-new-findings", standing: "replaced", by: "this-run" },
+      { check: expectedCheck, forfeiture: "no-new-findings", standing: "replaced", by: "this-run" },
     ],
   });
 });

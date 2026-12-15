@@ -2,18 +2,20 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { AttributedCheckException, CheckFinding } from "../../domain/finding/governance.ts";
 import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
-import type {
-  Case,
-  Check,
-  Engine,
-  Pointed,
-  Principle,
-  Recipe,
-  Rule,
-  Symptom,
-  SymptomCatalogue,
-  AuthorisedLocationKind,
-  UnboundRecordKind,
+import {
+  type AuthorisedLocationKind,
+  type Case,
+  type Check,
+  type Engine,
+  mapCheckToAddress,
+  mapSymptomToAddress,
+  type Pointed,
+  type Principle,
+  type Recipe,
+  type Rule,
+  type Symptom,
+  type SymptomCatalogue,
+  type UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type {
@@ -503,15 +505,21 @@ const createTextSections = (request: {
 }) =>
   ({
     judged: "touched-debt",
-    "not-adopted": [createCastCheck({ castExpressions: request.castExpressions })],
-    "not-run": [createTestBodyCheck({ testBodyLogic: request.testBodyLogic })],
-    available: [createClockCheck({ clockSources: request.clockSources })],
+    "not-adopted": [
+      mapCheckToAddress({ check: createCastCheck({ castExpressions: request.castExpressions }) }),
+    ],
+    "not-run": [
+      mapCheckToAddress({ check: createTestBodyCheck({ testBodyLogic: request.testBodyLogic }) }),
+    ],
+    available: [
+      mapCheckToAddress({ check: createClockCheck({ clockSources: request.clockSources }) }),
+    ],
     debtCounts: [],
     debtFindingCounts: createFindingCounts({ findings: [] }),
     unmeasured: [{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }],
     assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
     "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
-    symptoms: [DATE_USED_DIRECTLY],
+    symptoms: [mapSymptomToAddress({ symptom: DATE_USED_DIRECTLY })],
   }) satisfies Partial<RunReport>;
 
 const createEverySection = (request: {
@@ -1216,6 +1224,30 @@ describe("renderRunSectionsText", () => {
     });
 
     expect(text).toBe("");
+  });
+
+  it("prints a symptom the content holds in full, and one it does not hold by its name", () => {
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
+    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const content = createContent({ testBodyLogic, clockSources, castExpressions });
+    const held = mapSymptomToAddress({ symptom: DATE_USED_DIRECTLY });
+    const unheld = { ruleSet: TOOL_RULE_SET, name: "unheld-symptom" };
+
+    const text = renderRunSectionsText({
+      report: { ...EMPTY_REPORT, symptoms: [held, unheld] },
+      output: "full",
+      catalogue: reportCatalogue,
+      content,
+      showPage: ({ target }) => target,
+      projectCommand: PROJECT_COMMAND,
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(text).toBe(
+      "symptoms (2)\ndate-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md\nunheld-symptom\n",
+    );
   });
 });
 
