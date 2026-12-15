@@ -21,12 +21,7 @@ export type CurrentProjection =
 
 export type GeneratedProjectionState = "current" | "out-of-date" | "missing";
 
-const GLOB_SPECIAL_CHARACTERS = /[\\*?[\]{}()!+@]/g;
-
 const PARENT_PREFIX = "../";
-
-export const escapedGlobPath = (request: { readonly path: string }): string =>
-  request.path.replace(GLOB_SPECIAL_CHARACTERS, (character) => `\\${character}`);
 
 const relativeImportOf = (request: {
   readonly path: PathPort;

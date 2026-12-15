@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { createProjectionScopes, findUntrackedConfig } from "./scopes.ts";
+import { createProjectionScopes, createScopeFilePath, findUntrackedConfig } from "./scopes.ts";
 
 describe("createProjectionScopes", () => {
   it("assigns each file to its nearest tracked Oxlint config", () => {
@@ -23,21 +23,64 @@ describe("createProjectionScopes", () => {
       files: [main.value, shared.value, app.value],
     });
 
-    expect(scopes).toEqual([
-      { folder: "", config: root.value, file: "hone.oxlint.json", files: [main.value] },
-      {
-        folder: "packages",
-        config: parent.value,
-        file: "packages/hone.oxlint.json",
-        files: [shared.value],
-      },
-      {
-        folder: "packages/app",
-        config: nested.value,
-        file: "packages/app/hone.oxlint.json",
-        files: [app.value],
-      },
-    ]);
+    expect(scopes).toEqual({
+      outcome: "ok",
+      value: [
+        { directory: undefined, config: root.value, file: "hone.oxlint.json", files: [main.value] },
+        {
+          directory: "packages",
+          config: parent.value,
+          file: "packages/hone.oxlint.json",
+          files: [shared.value],
+        },
+        {
+          directory: "packages/app",
+          config: nested.value,
+          file: "packages/app/hone.oxlint.json",
+          files: [app.value],
+        },
+      ],
+    });
+  });
+
+  it("fails as the tool, naming the folder, when two Oxlint configs govern one folder", () => {
+    const first = createRepoPath("packages/app/.oxlintrc.json");
+    assert(first.outcome === "ok");
+    const second = createRepoPath("packages/app/oxlint.config.ts");
+    assert(second.outcome === "ok");
+
+    const scopes = createProjectionScopes({ trackedPaths: [first.value, second.value], files: [] });
+
+    expect(scopes).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "More than one Oxlint config governs packages/app" },
+    });
+  });
+});
+
+describe("createScopeFilePath", () => {
+  it("names a file at the repository root when the scope has no directory", () => {
+    const file = createScopeFilePath(undefined, "hone.oxlint.json");
+
+    expect(file).toEqual({ outcome: "ok", value: "hone.oxlint.json" });
+  });
+
+  it("names a file inside the scope's directory", () => {
+    const directory = createRepoPath("packages/app");
+    assert(directory.outcome === "ok");
+
+    const file = createScopeFilePath(directory.value, "hone.oxlint.json");
+
+    expect(file).toEqual({ outcome: "ok", value: "packages/app/hone.oxlint.json" });
+  });
+
+  it("fails as the tool when the name would leave the repository", () => {
+    const file = createScopeFilePath(undefined, "../hone.oxlint.json");
+
+    expect(file).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Invalid Oxlint scope file path ../hone.oxlint.json" },
+    });
   });
 });
 

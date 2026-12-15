@@ -6,6 +6,7 @@ import * as sourceScope from "./infrastructure/engines/walker/runner/pieces/sour
 
 export type { CheckBinding, CheckSettingValues } from "./domain/runner/check-binding.ts";
 export type { CheckAddressText } from "./domain/language-layer/check-address-text.ts";
+export type { ReportedSpecifics, Specific } from "./domain/language-layer/specifics.ts";
 export type { PieceFailure } from "./domain/runner/piece-failure-types.ts";
 export type { ReadonlyJsonValue } from "./domain/settings/json-values/json-value.ts";
 export type { Edition, EditionReach } from "./domain/rule-set/edition-types.ts";

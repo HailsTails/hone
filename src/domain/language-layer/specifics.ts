@@ -1,3 +1,5 @@
+import type { Edition } from "../rule-set/edition-types.ts";
+
 type Specifics = readonly ["outside-party", "target-type"];
 
 export type Specific = Specifics[number];
@@ -5,6 +7,8 @@ export type Specific = Specifics[number];
 export const SPECIFICS: Specifics = ["outside-party", "target-type"];
 
 export type ReportedSpecifics = { readonly [Reported in Specific]?: string };
+
+export type SpecificEditions = { readonly [Reported in Specific]?: Edition };
 
 export type ReportedSpecific = { readonly specific: Specific; readonly reported: string };
 

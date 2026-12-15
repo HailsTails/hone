@@ -1083,6 +1083,55 @@ describe("renderRunReportText", () => {
     );
   });
 
+  it("fails a run whose only entry is an authorised location binding a target its check's edition does not report, and names the edition that does", () => {
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
+    const notedLocationRecord = createNotedLocationRecord({ castExpressions });
+    const files = everyOk({
+      entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [webhook, authorised] = files.value;
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const notedLocation: PlacedRecord = {
+      place: { file: authorised, index: 0 },
+      record: { ...notedLocationRecord, file: webhook },
+    };
+    const report = {
+      ...EMPTY_REPORT,
+      stale: [
+        {
+          kind: "unreported-binding" as const,
+          unreported: {
+            placed: notedLocation,
+            unreported: [
+              {
+                specific: "target-type" as const,
+                check: "claimed-type#unlisted-cast-site" as const,
+                from: secondEdition.value,
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const text = renderReport({
+      testBodyLogic,
+      clockSources,
+      castExpressions,
+      report,
+      output: "full",
+    });
+
+    expect(text).toBe(
+      'stale (1)\nclaimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; it binds target-type, which claimed-type#unlisted-cast-site reports from edition 2: set its edition to 2 or later in checkSettings\nverdict: fail\n',
+    );
+  });
+
   it("fails a run with a refused record and nothing else", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");

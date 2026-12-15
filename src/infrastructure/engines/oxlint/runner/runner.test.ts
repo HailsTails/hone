@@ -78,6 +78,42 @@ const PLAIN_RUN_REQUEST = {
   uncheckedPaths: [],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths" | "repoRoot">;
 
+const SCOPED_TEST_FILES = {
+  suffixes: ["test"],
+  folders: ["__tests__"],
+  integrationSuffixes: [],
+} satisfies NamedEngineRunRequest["testFiles"];
+
+const INCLUDED_WITH_A_SITE_IN_EACH = {
+  state: "included",
+  linted: ["src/__tests__/value.ts", "src/value.ts"],
+  sites: [
+    { rule: "typescript/no-explicit-any", index: 0, line: 1, column: 11 },
+    { rule: "typescript/no-explicit-any", index: 1, line: 1, column: 11 },
+  ],
+  disables: [],
+} satisfies ConfiguredOxlintResult;
+
+const SCOPED_REPORT = {
+  projection: "current",
+  projectionFile: "hone.oxlint.json",
+  slices: [],
+  nestedConfigurations: [],
+  unprojectedFolders: [],
+  misnamedRuleIds: [],
+  hits: [
+    {
+      check: "untyped-value#explicit-any",
+      file: "src/__tests__/value.ts",
+      anchor: { line: 1, column: 11 },
+      snippet: "let value: any;",
+    },
+  ],
+  measured: [{ check: "untyped-value#explicit-any", file: "src/__tests__/value.ts" }],
+  inapplicable: [],
+  nativeExceptions: [],
+};
+
 const INCLUDED_WITH_ONE_SITE = {
   state: "included",
   linted: ["src/value.ts"],
@@ -735,5 +771,47 @@ describe("createOxlintRunner", () => {
         ],
       },
     });
+  });
+
+  it("reports a test-scoped check only at the file the run's test folders make a test", async () => {
+    const repoRoot = createAbsoluteRoot("C:/repo");
+    assert(repoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: [".oxlintrc.json", "src/__tests__/value.ts", "src/value.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [config, test, production] = paths.value;
+    const request = {
+      ...PLAIN_RUN_REQUEST,
+      repoRoot: repoRoot.value,
+      testFiles: SCOPED_TEST_FILES,
+      files: [test, production],
+      trackedPaths: [config, test, production],
+      bindings: [{ ...EXPLICIT_ANY_BINDING, edition: firstEdition.value, scope: "tests" as const }],
+    };
+    const plan = createProjectionPlan(request);
+    assert(plan.outcome === "ok");
+    const [projection] = plan.value.entries;
+    assert(projection !== undefined);
+    assert(projection.kind === "write");
+
+    const report = await createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured: () => ({ outcome: "ok", value: INCLUDED_WITH_A_SITE_IN_EACH }),
+      readToolchain: () => ({ outcome: "ok", value: "/oxlint" }),
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: projection.text })
+          .mockReturnValueOnce({ outcome: "ok", value: "let value: any;" })
+          .mockReturnValueOnce({ outcome: "ok", value: "let value: any;" }),
+      },
+    }).run(request);
+
+    expect(report).toEqual({ outcome: "ok", value: SCOPED_REPORT });
   });
 });

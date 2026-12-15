@@ -42,6 +42,10 @@ const configSchema = z.object({
     .array(
       z.object({
         files: z.array(z.string()),
+        excludeFiles: z
+          .array(z.string())
+          .nullish()
+          .transform((excluded) => excluded ?? []),
         rules: z
           .record(z.string(), z.json())
           .nullish()
@@ -57,6 +61,9 @@ type EffectiveConfig = z.output<typeof configSchema>;
 const path = createDefaultPathPort({});
 const text = createDefaultFileTextPort({});
 
+export const mapPrintedTextToConfig = (request: { readonly printed: string }): EffectiveConfig =>
+  configSchema.parse(JSON.parse(request.printed));
+
 const printConfiguration = (request: {
   readonly cli: string;
   readonly folder: AbsolutePath;
@@ -68,7 +75,7 @@ const printConfiguration = (request: {
   });
   return printed.outcome === "failed"
     ? printed
-    : { outcome: "ok", value: configSchema.parse(JSON.parse(printed.value)) };
+    : { outcome: "ok", value: mapPrintedTextToConfig({ printed: printed.value }) };
 };
 
 const selectRules = (request: {
@@ -90,9 +97,9 @@ export const readEffectiveChecks = (request: {
     .filter((plugin) => typeof plugin !== "string")
     .filter(({ name }) => request.namespaces.has(name))
     .toSorted((left, right) => left.name.localeCompare(right.name, "en")),
-  overrides: request.config.overrides.flatMap(({ files, rules }) => {
+  overrides: request.config.overrides.flatMap(({ files, excludeFiles, rules }) => {
     const selected = selectRules({ rules, ids: request.ids });
-    return Object.keys(selected).length === 0 ? [] : [{ files, rules: selected }];
+    return Object.keys(selected).length === 0 ? [] : [{ files, excludeFiles, rules: selected }];
   }),
 });
 

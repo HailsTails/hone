@@ -12,6 +12,7 @@ import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
 import type { CheckHit, CheckMeasurement } from "../../src/domain/runner/check-observations.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
+import { DEFAULT_TEST_FILES } from "../../src/domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
 import { createChecksRunner } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
@@ -574,6 +575,9 @@ describe.each<EslintLineRow>([
         text: createChecksProjectionText({
           kind: "ts",
           checksImport: "./hone.eslint.checks.js",
+          typedFiles: ["hone.eslint.ts", "hone.eslint.checks.ts"],
+          testFiles: DEFAULT_TEST_FILES,
+          sliceDirectory: undefined,
           checks: [CLASS_CHECK_PROJECTED],
           answered: [],
         }),

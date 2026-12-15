@@ -30,6 +30,7 @@ import {
   mapIncreasedToLine,
   mapForfeitedToLine,
   mapLackingBindingToLine,
+  mapUnreportedBindingToLine,
   type PruneCommand,
   mapPaidToLine,
   mapStaleToLine,
@@ -101,6 +102,8 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
             lacking: stale.lacking,
             pruneCommand: request.pruneCommand,
           });
+        case "unreported-binding":
+          return mapUnreportedBindingToLine({ unreported: stale.unreported });
       }
     }),
   unjudged: (request) => mapUnjudgedToLines({ unjudged: request.report.unjudged }),
