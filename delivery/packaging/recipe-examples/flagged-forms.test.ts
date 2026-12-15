@@ -166,6 +166,7 @@ describe("createFlaggedFormsPort", () => {
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      fixtures: [],
       readChangedFiles: expect.any(Function),
     });
   });

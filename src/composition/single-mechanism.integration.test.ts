@@ -273,6 +273,7 @@ const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: str
           tree: { tracked: TRACKED, unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
+          fixtureFiles: [],
         },
       }),
     },

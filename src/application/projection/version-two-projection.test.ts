@@ -127,7 +127,12 @@ const createStubStages = (request: {
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
-    value: { tree: createTree(request.tracked), nestedRepositories: [], unmatchedExcludes: [] },
+    value: {
+      tree: createTree(request.tracked),
+      nestedRepositories: [],
+      unmatchedExcludes: [],
+      fixtureFiles: [],
+    },
   }),
   engines: vi.fn<VersionTwoStages["engines"]>(),
   projections: vi

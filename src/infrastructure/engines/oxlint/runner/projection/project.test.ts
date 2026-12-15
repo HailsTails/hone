@@ -44,6 +44,7 @@ describe("createProjectionPlan", () => {
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
       generated: [],
+      fixtures: [],
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [],
     });
@@ -80,6 +81,7 @@ describe("createProjectionPlan", () => {
       testFiles: DEFAULT_TEST_FILES,
       layers: [],
       generated: [],
+      fixtures: [],
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [],
     });
@@ -110,6 +112,7 @@ describe("createProjectionPlan", () => {
       testFiles: { suffixes: ["test"], folders: ["__tests__"], integrationSuffixes: [] },
       layers: [],
       generated: [],
+      fixtures: [],
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [bindCheck({ ...PARAMETER_COUNT_CHECK, edition: firstEdition.value })],
     });

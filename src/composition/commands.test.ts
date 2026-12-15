@@ -719,6 +719,7 @@ const createStubStages = ({
       tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
   engines: vi
@@ -2056,6 +2057,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
             tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [],
+            fixtureFiles: [],
           },
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -2116,6 +2118,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
             tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [],
+            fixtureFiles: [],
           },
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -2186,6 +2189,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
             tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
             nestedRepositories: [],
             unmatchedExcludes: [],
+            fixtureFiles: [],
           },
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -2339,6 +2343,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
           tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [repoPathOf("dist")],
+          fixtureFiles: [],
         },
       }),
     });

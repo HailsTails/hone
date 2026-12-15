@@ -104,6 +104,7 @@ const REQUEST = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
   uncheckedPaths: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
@@ -271,6 +272,7 @@ const SELECTING_THE_CLASS_CHECK = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
   uncheckedPaths: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<NamedEslintRunRequest, "bindings" | "files" | "trackedPaths">;
@@ -2722,6 +2724,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
       generated: [],
+      fixtures: [],
     });
 
     expect(projection).toEqual({

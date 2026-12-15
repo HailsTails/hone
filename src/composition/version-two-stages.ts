@@ -134,7 +134,7 @@ const createRecordsStage = (
     : read;
 };
 
-const treeStage = (
+const readTreeStage = (
   request: StagesRequest & { readonly settings: NamedSettingsReading },
 ): Result<CheckedTreeReading, RunLoadFailure> => {
   const { git, fileText, path } = request.ports;
@@ -144,6 +144,7 @@ const treeStage = (
     path,
     repoRoot: request.locations.repoRoot,
     excluded: request.settings.selection.excluded,
+    fixtures: request.settings.conventions.fixtures,
     eslintConfigRoots: request.settings.selection.eslintConfigRoots,
   });
   return tree.outcome === "failed"
@@ -206,7 +207,7 @@ export const createVersionTwoStages = (request: StagesRequest): RepositoryStages
     repoRoot: request.locations.repoRoot,
   }),
   records: (stage) => createRecordsStage({ ...request, ...stage }),
-  tree: (stage) => treeStage({ ...request, ...stage }),
+  tree: (stage) => readTreeStage({ ...request, ...stage }),
   engines: async (stage) =>
     runtimeOutcome({
       outcome: await runNamedEngines(mapEngineStageToEnginesRequest({ ...request, stage })),

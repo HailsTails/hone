@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import type { CheckChoiceRefusal } from "../../../domain/settings/check-choices.ts";
-import { mapCheckChoiceRefusalToFields } from "./check-choice-refusal-fields.ts";
+import type { SettingsRefusal } from "../../../domain/settings/settings-refusal.ts";
+import { mapSettingsRefusalToFields } from "./settings-refusal-fields.ts";
 
-describe("mapCheckChoiceRefusalToFields", () => {
-  it.each<{ readonly failure: CheckChoiceRefusal; readonly fields: readonly string[] }>([
+describe("mapSettingsRefusalToFields", () => {
+  it.each<{ readonly failure: SettingsRefusal; readonly fields: readonly string[] }>([
+    {
+      failure: { kind: "landing-revision-required" },
+      fields: [
+        "landing-revision-required",
+        "no-new-findings holds debt to its count at the landing commit; give --target the branch this change lands on, such as origin/main, in place of any --base-revision",
+      ],
+    },
     {
       failure: { kind: "unknown-check", address: "my check#x y" },
       fields: ["unknown-check", "my check#x y"],
@@ -137,7 +144,7 @@ describe("mapCheckChoiceRefusalToFields", () => {
       ],
     },
   ])("words $failure.kind", ({ failure, fields }) => {
-    const worded = mapCheckChoiceRefusalToFields({ failure });
+    const worded = mapSettingsRefusalToFields({ failure });
 
     expect(worded).toEqual(fields);
   });

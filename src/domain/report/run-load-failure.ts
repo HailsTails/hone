@@ -4,6 +4,7 @@ import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-r
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
+import type { SettingsRefusal } from "../settings/settings-refusal.ts";
 import type { LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
 import type { MissingProjection, RunProjectionProblem } from "./run-report.ts";
 import { mapVersionOneSourceToFailure } from "./version-one-load-failure.ts";
@@ -63,7 +64,6 @@ export type SharedLoadFailure =
   | { readonly kind: "config-absent"; readonly repo: string }
   | { readonly kind: "settings-in-both-versions"; readonly repo: string }
   | { readonly kind: "not-ready-yet"; readonly what: NotReadyYet }
-  | { readonly kind: "landing-revision-required" }
   | {
       readonly kind: "file-unremovable";
       readonly file: RepoPath;
@@ -80,7 +80,7 @@ export type SharedLoadFailure =
 
 export type RunLoadFailure =
   | { readonly context: "records"; readonly failure: HoneRecordsFailure }
-  | { readonly context: "settings"; readonly failure: CheckChoiceRefusal }
+  | { readonly context: "settings"; readonly failure: SettingsRefusal }
   | { readonly context: "engines"; readonly failure: EngineFailure }
   | { readonly context: "change"; readonly failure: BaseRefusal }
   | { readonly context: "shared"; readonly failure: SharedLoadFailure };

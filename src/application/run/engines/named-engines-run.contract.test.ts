@@ -202,6 +202,7 @@ const ESLINT_RUN_REQUEST = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: DEFAULT_CONVENTIONS.fixtures,
   readChangedFiles: READ_CHANGED_FILES,
 } satisfies Omit<
   NamedEngineRunRequest,

@@ -19,6 +19,7 @@ import type {
   RefusedRecord,
 } from "../records/hone-records/hone-record.ts";
 import type { RecordsUnmeasured } from "../records/measurement/records-unmeasured.ts";
+import type { FixtureFolder } from "../repository/fixture-files.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { BaseJudgement } from "../repository/touched-set.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
@@ -124,6 +125,7 @@ export type StaleEntry =
 
 export type RunReportSections = {
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly FixtureFolder[];
   readonly "nested-repositories": readonly RepoPath[];
   readonly "not-adopted": readonly Check[];
   readonly "not-run": readonly Check[];

@@ -10,6 +10,7 @@ export type CheckedTreeReading = {
   readonly tree: CheckedTree;
   readonly unmatchedExcludes: readonly RepoPath[];
   readonly nestedRepositories: readonly RepoPath[];
+  readonly fixtureFiles: readonly RepoPath[];
 };
 
 const TYPESCRIPT_FILE = /\.(?:ts|tsx|mts|cts)$/;

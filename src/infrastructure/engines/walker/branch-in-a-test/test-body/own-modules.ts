@@ -1,12 +1,10 @@
-import type typescript from "typescript";
-
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createDefaultJsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
 import { createConfigReach } from "../../runner/pieces/config-reach.ts";
 import { PACKAGE_MANIFEST } from "../../runner/pieces/dependency-files.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import { mapWalkerDiskToTypeScriptHost } from "../../runner/pieces/walker-disk-typescript-host.ts";
 import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
+import { resolveOwnModule } from "../../runner/toolchain/typescript-config.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
   createGoverningTsconfigReader,
@@ -23,8 +21,6 @@ export type ReadModuleOriginInRepository = (request: {
   readonly file: RepoPath;
   readonly specifier: string;
 }) => ModuleOrigin;
-
-const NODE_MODULES_FOLDER = "/node_modules/";
 
 const jsonc = createDefaultJsoncParsePort({ trailingCommas: "refused" });
 
@@ -55,16 +51,6 @@ const readOwnPackageNames = (request: {
     return name === undefined ? [] : [name];
   });
 
-const mapResolutionToOrigin = (request: {
-  readonly resolved: typescript.ResolvedModuleFull | undefined;
-  readonly root: string;
-}): ModuleOrigin => {
-  const { resolved, root } = request;
-  if (resolved === undefined || resolved.isExternalLibraryImport === true) return "outside";
-  const path = resolved.resolvedFileName;
-  return path.startsWith(`${root}/`) && !path.includes(NODE_MODULES_FOLDER) ? "own" : "outside";
-};
-
 type AliasDeclaration = "declared" | "none";
 
 const readAliasDeclaration = (request: {
@@ -91,7 +77,6 @@ export const createModuleOriginReader = (request: {
 }): ReadModuleOriginInRepository => {
   const { repository, syntaxApi } = request;
   const { disk } = repository;
-  const host = mapWalkerDiskToTypeScriptHost({ syntaxApi, disk });
   const ownPackageNames = readOwnPackageNames({ repository });
   const { readParsedTsconfig, readTsconfigSettings } = createTsconfigReaders({ syntaxApi, disk });
   const readGoverningTsconfig = createGoverningTsconfigReader({
@@ -124,13 +109,8 @@ export const createModuleOriginReader = (request: {
     const key = `${config}\n${specifier}`;
     const known = aliasOrigins.get(key);
     if (known !== undefined) return known;
-    const { resolvedModule } = syntaxApi.resolveModuleName(
-      specifier,
-      `${disk.root}/${file}`,
-      options,
-      host,
-    );
-    const origin = mapResolutionToOrigin({ resolved: resolvedModule, root: disk.root });
+    const resolution = resolveOwnModule({ syntaxApi, disk, specifier, from: file, options });
+    const origin: ModuleOrigin = resolution.kind === "repository" ? "own" : "outside";
     aliasOrigins.set(key, origin);
     return origin;
   };

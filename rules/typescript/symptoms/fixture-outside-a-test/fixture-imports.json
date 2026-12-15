@@ -1,0 +1,4 @@
+{
+  "misses": "A fixture read at run time through a path, such as `readFile` or `new URL(..., import.meta.url)`; imports through a package name, a `paths` alias, a `#` subpath import or a computed specifier; and support files in test folders that `testFiles` does not count as tests.",
+  "settingsTracedTo": "fixture folders are what `conventions.fixtures` declares, and test files are what `testFiles` declares: the adopter's conventions."
+}
