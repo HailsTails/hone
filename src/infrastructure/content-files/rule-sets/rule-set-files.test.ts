@@ -9,10 +9,12 @@ import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { createDefaultFileTextPort } from "../../node/file-system/file-text-port.ts";
-import { createDefaultPathPort } from "../../node/path-port.ts";
+import { createDefaultPathPort, createPathPort } from "../../node/path-port.ts";
 import { createRuleSetFiles } from "./rule-set-files.ts";
 
 const PATH = createDefaultPathPort({});
+
+const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
 
 const RULE_SET_FILES = createRuleSetFiles({ fileText: createDefaultFileTextPort({}), path: PATH });
 
@@ -53,9 +55,9 @@ const TM_1 = mechanicalDiscipline({ id: "TM-1", clause: "no-tmp-files", mechanis
 
 describe("createRuleSetFiles discipline", () => {
   it("reads the discipline file at the rule set's rules folder when it is present", () => {
-    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    const installRoot = POSIX_PATH.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok");
-    const teamRoot = PATH.resolve({ path: TEAM_ROOT });
+    const teamRoot = POSIX_PATH.resolve({ path: TEAM_ROOT });
     assert(teamRoot.outcome === "ok");
     const tm1 = createDisciplineId("TM-1");
     assert(tm1.outcome === "ok");
@@ -65,7 +67,7 @@ describe("createRuleSetFiles discipline", () => {
     const fileExists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const ruleSetFiles = createRuleSetFiles({
       fileText: { read: readText, exists: fileExists, write: vi.fn<FileTextPort["write"]>() },
-      path: PATH,
+      path: POSIX_PATH,
     });
 
     const held = ruleSetFiles.discipline({
@@ -88,9 +90,9 @@ describe("createRuleSetFiles discipline", () => {
   });
 
   it("holds nothing, reading nothing, when the rule set's rules folder holds no such discipline file", () => {
-    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    const installRoot = POSIX_PATH.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok");
-    const teamRoot = PATH.resolve({ path: TEAM_ROOT });
+    const teamRoot = POSIX_PATH.resolve({ path: TEAM_ROOT });
     assert(teamRoot.outcome === "ok");
     const cd99 = createDisciplineId("CD-99");
     assert(cd99.outcome === "ok");
@@ -98,7 +100,7 @@ describe("createRuleSetFiles discipline", () => {
     const fileExists = vi.fn<FileTextPort["exists"]>().mockReturnValue("absent");
     const ruleSetFiles = createRuleSetFiles({
       fileText: { read: readText, exists: fileExists, write: vi.fn<FileTextPort["write"]>() },
-      path: PATH,
+      path: POSIX_PATH,
     });
 
     const held = ruleSetFiles.discipline({
@@ -117,9 +119,9 @@ describe("createRuleSetFiles discipline", () => {
 
 describe("createRuleSetFiles piece", () => {
   it("reads the piece file at the rule set's mechanism folder when it is present", () => {
-    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    const installRoot = POSIX_PATH.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok");
-    const teamRoot = PATH.resolve({ path: TEAM_ROOT });
+    const teamRoot = POSIX_PATH.resolve({ path: TEAM_ROOT });
     assert(teamRoot.outcome === "ok");
     const readText = vi
       .fn<FileTextPort["read"]>()
@@ -127,7 +129,7 @@ describe("createRuleSetFiles piece", () => {
     const fileExists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const ruleSetFiles = createRuleSetFiles({
       fileText: { read: readText, exists: fileExists, write: vi.fn<FileTextPort["write"]>() },
-      path: PATH,
+      path: POSIX_PATH,
     });
 
     const held = ruleSetFiles.piece({
@@ -151,15 +153,15 @@ describe("createRuleSetFiles piece", () => {
   });
 
   it("holds nothing, reading nothing, when the rule set's mechanism folder holds no piece file", () => {
-    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    const installRoot = POSIX_PATH.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok");
-    const teamRoot = PATH.resolve({ path: TEAM_ROOT });
+    const teamRoot = POSIX_PATH.resolve({ path: TEAM_ROOT });
     assert(teamRoot.outcome === "ok");
     const readText = vi.fn<FileTextPort["read"]>();
     const fileExists = vi.fn<FileTextPort["exists"]>().mockReturnValue("absent");
     const ruleSetFiles = createRuleSetFiles({
       fileText: { read: readText, exists: fileExists, write: vi.fn<FileTextPort["write"]>() },
-      path: PATH,
+      path: POSIX_PATH,
     });
 
     const held = ruleSetFiles.piece({
@@ -260,7 +262,7 @@ describe("createRuleSetFiles runner", () => {
       asked: "/install/src/infrastructure/engines/walker/runner/runner.ts",
     },
   ] as const)("asks the install for $name", ({ mechanism, moduleExtension, presence, asked }) => {
-    const installRoot = PATH.resolve({ path: INSTALL_ROOT });
+    const installRoot = POSIX_PATH.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok");
     const fileExists = vi.fn<FileTextPort["exists"]>().mockReturnValue(presence);
     const ruleSetFiles = createRuleSetFiles({
@@ -269,7 +271,7 @@ describe("createRuleSetFiles runner", () => {
         exists: fileExists,
         write: vi.fn<FileTextPort["write"]>(),
       },
-      path: PATH,
+      path: POSIX_PATH,
     });
 
     const held = ruleSetFiles.runner({
