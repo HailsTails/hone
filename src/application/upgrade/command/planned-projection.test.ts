@@ -8,7 +8,7 @@ import type { PathPort } from "../../ports/host/path-port.ts";
 import type { VersionTwoSettingsFile } from "../../ports/settings/settings-file-format.ts";
 import type { BoundCatalogueOf } from "../../ports/symptom-catalogue-repository.ts";
 import type { VersionOneCommandRequest } from "../../ports/version-one-command-request.ts";
-import { plannedProjectionOf, planProjectionEntries } from "./planned-projection.ts";
+import { createPlannedProjection, planProjectionEntries } from "./planned-projection.ts";
 
 const SETTINGS: VersionTwoSettingsFile = {
   exclude: [],
@@ -120,13 +120,13 @@ describe("planProjectionEntries", () => {
   });
 });
 
-describe("plannedProjectionOf", () => {
+describe("createPlannedProjection", () => {
   it("fails with the load failure itself when the tool's own symptom catalogue cannot be read", async () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const command = EMPTY_REPOSITORY_COMMAND;
-    const plan = plannedProjectionOf({
+    const plan = createPlannedProjection({
       command,
       repoRoot: repoRoot,
       installRoot: installRoot,
@@ -163,7 +163,7 @@ describe("plannedProjectionOf", () => {
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const load = vi.fn();
-    const plan = plannedProjectionOf({
+    const plan = createPlannedProjection({
       command: EMPTY_REPOSITORY_COMMAND,
       repoRoot: repoRoot,
       installRoot: installRoot,
@@ -231,7 +231,7 @@ describe("plannedProjectionOf", () => {
         declared: ["fixtures"],
       },
     };
-    const plan = plannedProjectionOf({
+    const plan = createPlannedProjection({
       command: {
         ...EMPTY_REPOSITORY_COMMAND,
         fileText: { ...EMPTY_REPOSITORY_COMMAND.fileText, exists: () => "present" },

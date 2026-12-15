@@ -43,7 +43,7 @@ import type { VersionOneCommandPorts } from "../../application/ports/version-one
 import type { VersionTwoRun } from "../../application/run/version-two-run.ts";
 import {
   type PlannedProjectionPorts,
-  plannedProjectionOf,
+  createPlannedProjection,
 } from "../../application/upgrade/command/planned-projection.ts";
 import { versionOneProjectionsOfRepository } from "../../application/upgrade/command/version-one-projections.ts";
 import type { FoundTreeChanges } from "../../application/upgrade/found-tree/found-tree-git.ts";
@@ -233,7 +233,7 @@ const proofEffectsOf = (request: UpgradeInput): ProofEffects =>
   });
 
 const projectionFilesFor = (request: UpgradeInput): ProjectionFilesOf =>
-  plannedProjectionOf({
+  createPlannedProjection({
     command: request.command,
     repoRoot: request.located.repoRoot,
     installRoot: request.located.installRoot,
