@@ -11,7 +11,7 @@ import {
   typeScriptPeersNamed,
 } from "../../runner/toolchain/typescript-toolchain.ts";
 import type { OptionSettings, ResolvedConfig } from "./compiler-options-resolution.ts";
-import { typeScriptCompilerOptionsOf } from "./typescript-compiler-options.ts";
+import { createTypeScriptCompilerOptionsResolution } from "./typescript-compiler-options.ts";
 
 const DEVELOPMENT_ROOT = `${import.meta.dirname}/../../../../../..`;
 
@@ -82,12 +82,12 @@ const createResolvedConfig = (request: {
   readonly texts: Readonly<Record<string, string>>;
   readonly file: RepoPath;
 }): ResolvedConfig =>
-  typeScriptCompilerOptionsOf({
+  createTypeScriptCompilerOptionsResolution({
     syntaxApi: request.syntaxApi,
     disk: textsDisk({ root: "/repository", texts: request.texts }),
   }).resolve({ file: request.file });
 
-describe("typeScriptCompilerOptionsOf resolving what a tsconfig.json extends", () => {
+describe("createTypeScriptCompilerOptionsResolution resolving what a tsconfig.json extends", () => {
   it("follows a relative extends to a base that turns every option on", async () => {
     const leaf = createRepoPath(LEAF);
     assert(leaf.outcome === "ok");
@@ -172,7 +172,7 @@ describe("typeScriptCompilerOptionsOf resolving what a tsconfig.json extends", (
   });
 });
 
-describe("typeScriptCompilerOptionsOf applying the bases of a chain in TypeScript's order", () => {
+describe("createTypeScriptCompilerOptionsResolution applying the bases of a chain in TypeScript's order", () => {
   it("applies an array of bases in order, so a later base turns an option back off", async () => {
     const leaf = createRepoPath(LEAF);
     assert(leaf.outcome === "ok");
@@ -229,7 +229,7 @@ describe("typeScriptCompilerOptionsOf applying the bases of a chain in TypeScrip
   });
 });
 
-describe("typeScriptCompilerOptionsOf reading strict's defaults as the installed TypeScript does", () => {
+describe("createTypeScriptCompilerOptionsResolution reading strict's defaults as the installed TypeScript does", () => {
   it.each([
     { line: "current", peers: CURRENT_PEERS, defaulted: "on" },
     { line: "floor", peers: FLOOR_PEERS, defaulted: "off" },
@@ -323,7 +323,7 @@ const UNRESOLVABLE: readonly {
   },
 ];
 
-describe("typeScriptCompilerOptionsOf reporting a configuration TypeScript cannot resolve", () => {
+describe("createTypeScriptCompilerOptionsResolution reporting a configuration TypeScript cannot resolve", () => {
   it.each(UNRESOLVABLE)(
     "is unresolved, with TypeScript's diagnostic, for $name",
     async ({ extendsValue, texts, detail }) => {
@@ -385,7 +385,7 @@ describe("typeScriptCompilerOptionsOf reporting a configuration TypeScript canno
 const VITE_ROOT =
   '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }] }';
 
-describe("typeScriptCompilerOptionsOf telling a tsconfig.json that compiles no files", () => {
+describe("createTypeScriptCompilerOptionsResolution telling a tsconfig.json that compiles no files", () => {
   it.each([
     { line: "current", peers: CURRENT_PEERS },
     { line: "floor", peers: FLOOR_PEERS },
@@ -510,7 +510,7 @@ const COMPILE_SHAPES: readonly {
   },
 ];
 
-describe("typeScriptCompilerOptionsOf telling whether TypeScript would compile any file from a tsconfig.json", () => {
+describe("createTypeScriptCompilerOptionsResolution telling whether TypeScript would compile any file from a tsconfig.json", () => {
   it.each(COMPILE_SHAPES)(
     "is $kind for $shape on the current TypeScript line",
     async ({ config, kind }) => {
@@ -559,7 +559,7 @@ describe("typeScriptCompilerOptionsOf telling whether TypeScript would compile a
 const REFERENCING_TEXT =
   '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./packages/a" }] }';
 
-describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json references", () => {
+describe("createTypeScriptCompilerOptionsResolution reading the configs a tsconfig.json references", () => {
   it.each([
     { line: "current", peers: CURRENT_PEERS },
     { line: "floor", peers: FLOOR_PEERS },
@@ -571,7 +571,7 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
       const loaded = await loadParsePort({ peers });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
-      const resolution = typeScriptCompilerOptionsOf({
+      const resolution = createTypeScriptCompilerOptionsResolution({
         syntaxApi,
         disk: textsDisk({
           root: "/repository",
@@ -611,7 +611,7 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
           "packages/a/tsconfig.json": "{}",
         },
       });
-      const resolution = typeScriptCompilerOptionsOf({ syntaxApi, disk });
+      const resolution = createTypeScriptCompilerOptionsResolution({ syntaxApi, disk });
 
       const references = resolution.readReferences({ file: tsconfigPath.value });
 
@@ -628,7 +628,7 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
     const loaded = await loadParsePort({ peers: CURRENT_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolution = typeScriptCompilerOptionsOf({
+    const resolution = createTypeScriptCompilerOptionsResolution({
       syntaxApi,
       disk: textsDisk({
         root: "/repository",
@@ -657,7 +657,7 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
         "shared/tsconfig.json": "{}",
       },
     });
-    const resolution = typeScriptCompilerOptionsOf({
+    const resolution = createTypeScriptCompilerOptionsResolution({
       syntaxApi,
       disk: { ...work, root: "/work/repository" },
     });
@@ -673,7 +673,7 @@ describe("typeScriptCompilerOptionsOf reading the configs a tsconfig.json refere
     const loaded = await loadParsePort({ peers: FLOOR_PEERS });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const resolution = typeScriptCompilerOptionsOf({
+    const resolution = createTypeScriptCompilerOptionsResolution({
       syntaxApi,
       disk: textsDisk({
         root: "/repository",

@@ -9,7 +9,7 @@ import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
 import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";
-import { settingsFileOf, settingsTextOf, settingsWireOf } from "./settings-file.ts";
+import { mapDocumentToSettingsFile, settingsTextOf, settingsWireOf } from "./settings-file.ts";
 
 const RULE_SET_NAMES = ["team", "local"] as const;
 
@@ -31,9 +31,9 @@ const SMALLEST_FILE: VersionTwoSettingsFile = {
   conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
 };
 
-describe("settingsFileOf", () => {
+describe("mapDocumentToSettingsFile", () => {
   it("reads the smallest file with every default today's version 1 file gives", () => {
-    const read = settingsFileOf({ document: SMALLEST_DOCUMENT });
+    const read = mapDocumentToSettingsFile({ document: SMALLEST_DOCUMENT });
 
     expect(read).toEqual({
       outcome: "ok",
@@ -157,7 +157,7 @@ describe("settingsFileOf", () => {
       file: { ...SMALLEST_FILE, eslintProjectionKind: "ts" },
     },
   ])("reads $name", ({ document, file }) => {
-    const read = settingsFileOf({ document });
+    const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "ok", value: file });
   });
@@ -290,7 +290,7 @@ describe("settingsFileOf", () => {
     const [team, local] = ruleSetNames.value;
     const expected = fileAt({ path: built.value, team, local });
 
-    const read = settingsFileOf({ document });
+    const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "ok", value: expected });
   });
@@ -298,7 +298,7 @@ describe("settingsFileOf", () => {
   it("refuses an empty target as malformed", () => {
     const document = { version: 2, ruleSets: {}, checks: {}, target: "" };
 
-    const read = settingsFileOf({ document });
+    const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({
       outcome: "failed",
@@ -309,7 +309,7 @@ describe("settingsFileOf", () => {
   it("refuses a projection kind it does not know as malformed", () => {
     const document = { version: 2, ruleSets: {}, checks: {}, eslintProjectionKind: "d.mts" };
 
-    const read = settingsFileOf({ document });
+    const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({
       outcome: "failed",
@@ -318,7 +318,7 @@ describe("settingsFileOf", () => {
   });
 
   it("reads a top-level generated key into the conventions it declares", () => {
-    const read = settingsFileOf({
+    const read = mapDocumentToSettingsFile({
       document: {
         ...SMALLEST_DOCUMENT,
         generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
@@ -337,7 +337,7 @@ describe("settingsFileOf", () => {
   });
 
   it("hands the conventions and layers it declares to their own reading", () => {
-    const read = settingsFileOf({
+    const read = mapDocumentToSettingsFile({
       document: {
         ...SMALLEST_DOCUMENT,
         layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
@@ -360,13 +360,13 @@ describe("settingsFileOf", () => {
   it("refuses layers in their earlier object form as needing the upgrade", () => {
     const document = { ...SMALLEST_DOCUMENT, layers: { domain: ["src/domain"] } };
 
-    const file = settingsFileOf({ document });
+    const file = mapDocumentToSettingsFile({ document });
 
     expect(file).toEqual({ outcome: "failed", error: { kind: "layers-object-form" } });
   });
 
   it("reads a top-level testFiles key into the conventions it declares", () => {
-    const read = settingsFileOf({
+    const read = mapDocumentToSettingsFile({
       document: {
         ...SMALLEST_DOCUMENT,
         testFiles: {
@@ -395,7 +395,7 @@ describe("settingsFileOf", () => {
   });
 
   it("keeps tracker patterns on their check, as version 1 does", () => {
-    const read = settingsFileOf({
+    const read = mapDocumentToSettingsFile({
       document: {
         ...SMALLEST_DOCUMENT,
         checkSettings: {
@@ -577,7 +577,7 @@ describe("settingsFileOf", () => {
       fault: { kind: "rule-set-name-collision", name: "team", other: "team-web" },
     },
   ])("refuses $name", ({ document, fault }) => {
-    const read = settingsFileOf({ document });
+    const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "failed", error: fault });
   });
@@ -667,8 +667,9 @@ const createFullSettings = (request: {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
+      fixtures: ["testdata"],
     },
-    declared: ["generated", "layers", "testFiles"],
+    declared: ["generated", "layers", "testFiles", "fixtures"],
   },
 });
 
@@ -766,10 +767,11 @@ describe("settingsWireOf", () => {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
+      fixtures: ["testdata"],
     });
   });
 
-  it("is read back by settingsFileOf as the same full settings file", () => {
+  it("is read back by mapDocumentToSettingsFile as the same full settings file", () => {
     const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const [vendor, teamRules, web, domain, adapters] = built.value;
@@ -778,7 +780,7 @@ describe("settingsWireOf", () => {
     const [team, local] = ruleSetNames.value;
     const fullFile = createFullSettings({ team, local, vendor, teamRules, web, domain, adapters });
 
-    const read = settingsFileOf({ document: settingsWireOf({ settings: fullFile }) });
+    const read = mapDocumentToSettingsFile({ document: settingsWireOf({ settings: fullFile }) });
 
     expect(read).toEqual({
       outcome: "ok",
@@ -786,8 +788,10 @@ describe("settingsWireOf", () => {
     });
   });
 
-  it("is read back by settingsFileOf as the same smallest settings file", () => {
-    const read = settingsFileOf({ document: settingsWireOf({ settings: SMALLEST_FILE }) });
+  it("is read back by mapDocumentToSettingsFile as the same smallest settings file", () => {
+    const read = mapDocumentToSettingsFile({
+      document: settingsWireOf({ settings: SMALLEST_FILE }),
+    });
 
     expect(read).toEqual({
       outcome: "ok",

@@ -147,6 +147,8 @@ const UNLISTED: DirectoryPort = {
   create: vi.fn<DirectoryPort["create"]>(),
 };
 
+const PIECE_WITHOUT_FORMS_TEXT = '{"version":2,"anchor":{"kind":"file"},"settings":{}}';
+
 const ITEM_FOLDER_FILE_TEXT: FileTextPort = {
   exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
   read: vi
@@ -163,7 +165,8 @@ const ITEM_FOLDER_FILE_TEXT: FileTextPort = {
     .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
     .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
     .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT }),
+    .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: PIECE_WITHOUT_FORMS_TEXT }),
   write: vi.fn<FileTextPort["write"]>(),
 };
 const ITEM_FOLDER_DIRECTORY: DirectoryPort = {
@@ -216,6 +219,9 @@ const ITEM_FOLDER_DIRECTORY: DirectoryPort = {
 
 const PIECE_FORMS_NAMES_TEXT =
   '{ "version": 1, "clauses": [{ "clause": "CD-27#test-body-logic", "sight": "piece-forms", "checks": ["rebinding#test-body"], "anchor": { "kind": "file" } }], "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" } }';
+
+const TEST_BODY_PIECE_PATH =
+  "/install/src/infrastructure/engines/walker/rebinding/test-body/piece.json";
 
 const TEST_BODY_PIECE_TEXT =
   '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"a-let":{"symptom":"rebinding","check":"test-body"}}}';
@@ -342,15 +348,16 @@ describe("createSymptomCatalogueRepository", () => {
     });
     expect(ITEM_FOLDER_FILE_TEXT.read).toHaveBeenNthCalledWith(1, { path: NAMES_PATH });
     expect(ITEM_FOLDER_DIRECTORY.list).toHaveBeenNthCalledWith(1, { path: "/install/rules" });
+    expect(ITEM_FOLDER_FILE_TEXT.read).toHaveBeenLastCalledWith({
+      path: "/install/src/infrastructure/engines/walker/rebinding/parameter-reassignment/piece.json",
+    });
     expect(ITEM_FOLDER_FILE_TEXT.write).not.toHaveBeenCalled();
   });
 
   it("gives each check the forms its walker piece names it for", () => {
     const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
     assert(testBodyLogic.outcome === "ok");
-    const contentWithPieceForms = createContentWithPieceForms({
-      testBodyLogic: testBodyLogic.value,
-    });
+    const content = createContentWithPieceForms({ testBodyLogic: testBodyLogic.value });
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
@@ -370,7 +377,8 @@ describe("createSymptomCatalogueRepository", () => {
         .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
         .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
         .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_FACTS_TEXT }),
+        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PIECE_TEXT }),
       write: vi.fn<FileTextPort["write"]>(),
     };
     const directory: DirectoryPort = {
@@ -396,10 +404,8 @@ describe("createSymptomCatalogueRepository", () => {
       inheritedRecordKinds: [],
     }).read({});
 
-    expect(held).toEqual({
-      outcome: "ok",
-      value: { held: "catalogue", content: contentWithPieceForms },
-    });
+    expect(held).toEqual({ outcome: "ok", value: { held: "catalogue", content } });
+    expect(fileText.read).toHaveBeenLastCalledWith({ path: TEST_BODY_PIECE_PATH });
   });
 });
 
@@ -492,7 +498,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       exists: vi
         .fn<FileTextPort["exists"]>()
         .mockReturnValueOnce("present")
-        .mockReturnValueOnce("absent"),
+        .mockReturnValue("absent"),
       read: vi
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
@@ -571,7 +577,8 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
         .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
         .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
         .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT }),
+        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT })
+        .mockReturnValueOnce({ outcome: "ok", value: PIECE_WITHOUT_FORMS_TEXT }),
       write: vi.fn<FileTextPort["write"]>(),
     };
     const directory: DirectoryPort = {
