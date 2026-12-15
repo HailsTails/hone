@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
 import type { ModuleLoad } from "../../../../application/ports/host/module-loader-port.ts";
 import { createTypescriptLoader, loadInstalledTypescript } from "./typescript-peer-requirement.ts";
@@ -60,7 +59,9 @@ describe("createTypescriptLoader", () => {
 
     const loaded = load();
 
-    await expect(loaded).rejects.toThrow(z.ZodError);
+    await expect(loaded).rejects.toThrow(
+      '[\n  {\n    "expected": "string",\n    "code": "invalid_type",\n    "path": [\n      "default",\n      "version"\n    ],\n    "message": "Invalid input: expected string, received undefined"\n  }\n]',
+    );
   });
 });
 
