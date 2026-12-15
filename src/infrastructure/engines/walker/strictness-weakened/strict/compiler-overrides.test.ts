@@ -27,7 +27,6 @@ import type {
   CompilerOptionsResolution,
   CompilerOptionsResolutionOf,
   OptionSettings,
-  ResolvedConfig,
 } from "./compiler-options-resolution.ts";
 import { createCompilerOverridesCheck } from "./compiler-overrides.ts";
 
@@ -40,6 +39,7 @@ const loadedParsePort = await loadParsePort({
 });
 
 const FILE = "tsconfig.json";
+const FILE_ANCHOR = { line: 1, column: 0 } as const;
 const SOURCE = '{"compilerOptions":{"strict":true}}';
 const STRICT: CheckAddressText = "strictness-weakened#strict";
 const UNCHECKED: CheckAddressText = "strictness-weakened#no-unchecked-indexed-access";
@@ -121,11 +121,6 @@ const createClauses = (edition: Edition): readonly CheckBinding[] => [
   { ...CATCH_CLAUSE, edition },
 ];
 
-const UNRESOLVING: CompilerOptionsResolutionOf = () => ({
-  resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
-  readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
-});
-
 const prepareCheck = (request: {
   readonly jsonc: JsoncParsePort<unknown>;
   readonly bindings: readonly CheckBinding[];
@@ -151,7 +146,7 @@ const prepareCheck = (request: {
 };
 
 describe("the syntax API these cases run over", () => {
-  it("is the TypeScript 6 line from the development install", () => {
+  it("is the current TypeScript line from the development install", () => {
     assert(loadedParsePort.outcome === "ok");
 
     expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
@@ -188,7 +183,10 @@ describe("CD3 existing explicit compiler overrides", () => {
         { ...STRICT_CLAUSE, edition: firstEdition.value },
       ],
       file: filePath.value,
-      resolutionOf: UNRESOLVING,
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -200,19 +198,15 @@ describe("CD3 existing explicit compiler overrides", () => {
       value: {
         kind: "complete",
         hits: [
-          {
-            check: STRICT,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.strict = true",
-          },
+          { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" },
           {
             check: UNCHECKED,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet: "compilerOptions.noUncheckedIndexedAccess = false",
           },
           {
             check: CATCH,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet: "compilerOptions.useUnknownInCatchVariables = false",
           },
         ],
@@ -237,7 +231,10 @@ describe("CD3 existing explicit compiler overrides", () => {
       jsonc: { parse },
       bindings: createClauses(firstEdition.value),
       file: filePath.value,
-      resolutionOf: UNRESOLVING,
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -275,7 +272,10 @@ describe("CD3 existing explicit compiler overrides", () => {
         { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
       ],
       file: filePath.value,
-      resolutionOf: UNRESOLVING,
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -286,13 +286,7 @@ describe("CD3 existing explicit compiler overrides", () => {
       outcome: "ok",
       value: {
         kind: "complete",
-        hits: [
-          {
-            check: STRICT,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.strict = true",
-          },
-        ],
+        hits: [{ check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" }],
       },
     });
     expect(readText).toHaveBeenCalledTimes(1);
@@ -324,7 +318,10 @@ describe("CD3 existing explicit compiler overrides", () => {
       jsonc: { parse },
       bindings: createClauses(firstEdition.value),
       file: filePath.value,
-      resolutionOf: UNRESOLVING,
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -336,29 +333,25 @@ describe("CD3 existing explicit compiler overrides", () => {
       value: {
         kind: "complete",
         hits: [
-          {
-            check: STRICT,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.strict = null",
-          },
+          { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = null" },
           {
             check: UNCHECKED,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet: 'compilerOptions.noUncheckedIndexedAccess = ["inherited"]',
           },
           {
             check: EXACT,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet: 'compilerOptions.exactOptionalPropertyTypes = {"mode":"same"}',
           },
           {
             check: OVERRIDE,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet: 'compilerOptions.noImplicitOverride = "inherited"',
           },
           {
             check: FALLTHROUGH,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet: "compilerOptions.noFallthroughCasesInSwitch = 0",
           },
         ],
@@ -390,7 +383,10 @@ describe("CD3 existing explicit compiler overrides", () => {
       jsonc: { parse },
       bindings: createClauses(firstEdition.value),
       file: filePath.value,
-      resolutionOf: UNRESOLVING,
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -424,7 +420,10 @@ describe("CD3 existing explicit compiler overrides", () => {
       jsonc: { parse },
       bindings: createClauses(firstEdition.value),
       file: filePath.value,
-      resolutionOf: UNRESOLVING,
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -453,7 +452,10 @@ describe("CD3 existing explicit compiler overrides", () => {
       jsonc: { parse },
       bindings: createClauses(firstEdition.value),
       file: filePath.value,
-      resolutionOf: UNRESOLVING,
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -494,7 +496,10 @@ describe("CD3 existing explicit compiler overrides", () => {
       jsonc: { parse },
       bindings: createClauses(firstEdition.value),
       file: filePath.value,
-      resolutionOf: UNRESOLVING,
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -532,7 +537,10 @@ describe("CD3 existing explicit compiler overrides", () => {
       jsonc: { parse },
       bindings: createClauses(firstEdition.value),
       file,
-      resolutionOf: UNRESOLVING,
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -564,7 +572,10 @@ describe("CD3 existing explicit compiler overrides", () => {
       jsonc: { parse },
       bindings: createClauses(firstEdition.value),
       file,
-      resolutionOf: UNRESOLVING,
+      resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -612,15 +623,6 @@ const ALL_OFF = {
   useUnknownInCatchVariables: "off",
 } as const;
 
-const resolvingTo = (request: { readonly resolved: ResolvedConfig }) => {
-  const resolve = vi.fn<CompilerOptionsResolution["resolve"]>().mockReturnValue(request.resolved);
-  const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
-    resolve,
-    readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
-  });
-  return { resolve, resolutionOf };
-};
-
 const createWalkerFile = (request: {
   readonly file: RepoPath;
   readonly source: string;
@@ -643,8 +645,12 @@ describe("CD3 in either edition", () => {
       assert(filePath.outcome === "ok");
       const rowEdition = createEdition(edition);
       assert(rowEdition.outcome === "ok");
-      const { resolve, resolutionOf } = resolvingTo({
-        resolved: { kind: "resolved", effective: ALL_ON, bases: [] },
+      const resolve = vi
+        .fn<CompilerOptionsResolution["resolve"]>()
+        .mockReturnValue({ kind: "resolved", effective: ALL_ON, bases: [] });
+      const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve,
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       });
       assert(loadedParsePort.outcome === "ok");
       const prepared = prepareCheck({
@@ -665,39 +671,35 @@ describe("CD3 in either edition", () => {
         value: {
           kind: "complete",
           hits: [
-            {
-              check: STRICT,
-              anchor: { line: 1, column: 0 },
-              snippet: "compilerOptions.strict = true",
-            },
+            { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" },
             {
               check: UNCHECKED,
-              anchor: { line: 1, column: 0 },
+              anchor: FILE_ANCHOR,
               snippet: "compilerOptions.noUncheckedIndexedAccess = false",
             },
             {
               check: EXACT,
-              anchor: { line: 1, column: 0 },
+              anchor: FILE_ANCHOR,
               snippet: "compilerOptions.exactOptionalPropertyTypes = true",
             },
             {
               check: OVERRIDE,
-              anchor: { line: 1, column: 0 },
+              anchor: FILE_ANCHOR,
               snippet: "compilerOptions.noImplicitOverride = true",
             },
             {
               check: FALLTHROUGH,
-              anchor: { line: 1, column: 0 },
+              anchor: FILE_ANCHOR,
               snippet: "compilerOptions.noFallthroughCasesInSwitch = true",
             },
             {
               check: PROPERTY,
-              anchor: { line: 1, column: 0 },
+              anchor: FILE_ANCHOR,
               snippet: "compilerOptions.noPropertyAccessFromIndexSignature = true",
             },
             {
               check: CATCH,
-              anchor: { line: 1, column: 0 },
+              anchor: FILE_ANCHOR,
               snippet: "compilerOptions.useUnknownInCatchVariables = true",
             },
           ],
@@ -712,8 +714,12 @@ describe("CD3 in either edition", () => {
     ({ edition }) => {
       const rowEdition = createEdition(edition);
       assert(rowEdition.outcome === "ok");
-      const { resolutionOf, resolve } = resolvingTo({
-        resolved: { kind: "resolved", effective: ALL_OFF, bases: [] },
+      const resolve = vi
+        .fn<CompilerOptionsResolution["resolve"]>()
+        .mockReturnValue({ kind: "resolved", effective: ALL_OFF, bases: [] });
+      const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+        resolve,
+        readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
       });
       const file = createRepoPath("tsconfig.base.json");
       assert(file.outcome === "ok");
@@ -744,12 +750,14 @@ describe("CD3 edition 1", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const { resolve, resolutionOf } = resolvingTo({
-      resolved: {
-        kind: "resolved",
-        effective: ALL_OFF,
-        bases: [{ file: "tsconfig.base.json", settings: ALL_OFF }],
-      },
+    const resolve = vi.fn<CompilerOptionsResolution["resolve"]>().mockReturnValue({
+      kind: "resolved",
+      effective: ALL_OFF,
+      bases: [{ file: "tsconfig.base.json", settings: ALL_OFF }],
+    });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
@@ -779,12 +787,14 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolutionOf } = resolvingTo({
-      resolved: {
-        kind: "resolved",
-        effective: ALL_ON,
-        bases: [{ file: "tsconfig.base.json", settings: ALL_ON }],
-      },
+    const resolve = vi.fn<CompilerOptionsResolution["resolve"]>().mockReturnValue({
+      kind: "resolved",
+      effective: ALL_ON,
+      bases: [{ file: "tsconfig.base.json", settings: ALL_ON }],
+    });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
@@ -811,8 +821,12 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolve, resolutionOf } = resolvingTo({
-      resolved: { kind: "resolved", effective: ALL_ON, bases: [] },
+    const resolve = vi
+      .fn<CompilerOptionsResolution["resolve"]>()
+      .mockReturnValue({ kind: "resolved", effective: ALL_ON, bases: [] });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
@@ -840,15 +854,17 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolutionOf } = resolvingTo({
-      resolved: {
-        kind: "resolved",
-        effective: { ...ALL_ON, noUncheckedIndexedAccess: "off" },
-        bases: [
-          { file: "tsconfig.base.json", settings: { ...UNSET, noUncheckedIndexedAccess: "on" } },
-          { file: "configs/loose.json", settings: { ...UNSET, noUncheckedIndexedAccess: "off" } },
-        ],
-      },
+    const resolve = vi.fn<CompilerOptionsResolution["resolve"]>().mockReturnValue({
+      kind: "resolved",
+      effective: { ...ALL_ON, noUncheckedIndexedAccess: "off" },
+      bases: [
+        { file: "tsconfig.base.json", settings: { ...UNSET, noUncheckedIndexedAccess: "on" } },
+        { file: "configs/loose.json", settings: { ...UNSET, noUncheckedIndexedAccess: "off" } },
+      ],
+    });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
@@ -871,7 +887,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
         hits: [
           {
             check: UNCHECKED,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet:
               "compilerOptions.noUncheckedIndexedAccess = false, inherited from configs/loose.json",
           },
@@ -885,15 +901,17 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolutionOf } = resolvingTo({
-      resolved: {
-        kind: "resolved",
-        effective: { ...ALL_ON, exactOptionalPropertyTypes: "off" },
-        bases: [
-          { file: "tsconfig.base.json", settings: { ...UNSET, strict: "on" } },
-          { file: "node_modules/@tsconfig/node20/tsconfig.json", settings: UNSET },
-        ],
-      },
+    const resolve = vi.fn<CompilerOptionsResolution["resolve"]>().mockReturnValue({
+      kind: "resolved",
+      effective: { ...ALL_ON, exactOptionalPropertyTypes: "off" },
+      bases: [
+        { file: "tsconfig.base.json", settings: { ...UNSET, strict: "on" } },
+        { file: "node_modules/@tsconfig/node20/tsconfig.json", settings: UNSET },
+      ],
+    });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
@@ -916,7 +934,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
         hits: [
           {
             check: EXACT,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet:
               "compilerOptions.exactOptionalPropertyTypes unset here and in tsconfig.base.json, node_modules/@tsconfig/node20/tsconfig.json",
           },
@@ -932,12 +950,14 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolutionOf } = resolvingTo({
-      resolved: {
-        kind: "resolved",
-        effective: { ...ALL_ON, noImplicitOverride: "off" },
-        bases: [],
-      },
+    const resolve = vi.fn<CompilerOptionsResolution["resolve"]>().mockReturnValue({
+      kind: "resolved",
+      effective: { ...ALL_ON, noImplicitOverride: "off" },
+      bases: [],
+    });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
@@ -963,7 +983,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         hits: [
           {
             check: OVERRIDE,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet: "compilerOptions.noImplicitOverride unset, and this file extends no base",
           },
         ],
@@ -976,12 +996,14 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolutionOf } = resolvingTo({
-      resolved: {
-        kind: "resolved",
-        effective: { ...ALL_ON, strict: "off", useUnknownInCatchVariables: "off" },
-        bases: [{ file: "tsconfig.base.json", settings: { ...UNSET, strict: "off" } }],
-      },
+    const resolve = vi.fn<CompilerOptionsResolution["resolve"]>().mockReturnValue({
+      kind: "resolved",
+      effective: { ...ALL_ON, strict: "off", useUnknownInCatchVariables: "off" },
+      bases: [{ file: "tsconfig.base.json", settings: { ...UNSET, strict: "off" } }],
+    });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
@@ -1004,7 +1026,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         hits: [
           {
             check: CATCH,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet:
               "compilerOptions.useUnknownInCatchVariables = false, inherited from tsconfig.base.json",
           },
@@ -1018,12 +1040,14 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolutionOf } = resolvingTo({
-      resolved: {
-        kind: "resolved",
-        effective: { ...ALL_ON, strict: "off", useUnknownInCatchVariables: "off" },
-        bases: [{ file: "tsconfig.base.json", settings: ALL_ON }],
-      },
+    const resolve = vi.fn<CompilerOptionsResolution["resolve"]>().mockReturnValue({
+      kind: "resolved",
+      effective: { ...ALL_ON, strict: "off", useUnknownInCatchVariables: "off" },
+      bases: [{ file: "tsconfig.base.json", settings: ALL_ON }],
+    });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
@@ -1050,14 +1074,10 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       value: {
         kind: "complete",
         hits: [
-          {
-            check: STRICT,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.strict = false",
-          },
+          { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = false" },
           {
             check: CATCH,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet:
               "compilerOptions.useUnknownInCatchVariables = false, turned off in tsconfig.json",
           },
@@ -1071,8 +1091,12 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolutionOf } = resolvingTo({
-      resolved: { kind: "unresolved", detail: "TS5083 Cannot read file 'missing.json'." },
+    const resolve = vi
+      .fn<CompilerOptionsResolution["resolve"]>()
+      .mockReturnValue({ kind: "unresolved", detail: "TS5083 Cannot read file 'missing.json'." });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
@@ -1099,14 +1123,10 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       value: {
         kind: "complete",
         hits: [
-          {
-            check: STRICT,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.strict = true",
-          },
+          { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" },
           {
             check: UNCHECKED,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet:
               "compilerOptions.noUncheckedIndexedAccess unknown: TS5083 Cannot read file 'missing.json'.",
           },
@@ -1122,8 +1142,12 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolutionOf } = resolvingTo({
-      resolved: { kind: "resolved", effective: ALL_OFF, bases: [] },
+    const resolve = vi
+      .fn<CompilerOptionsResolution["resolve"]>()
+      .mockReturnValue({ kind: "resolved", effective: ALL_OFF, bases: [] });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
@@ -1149,7 +1173,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         hits: [
           {
             check: UNCHECKED,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet:
               "compilerOptions.noUncheckedIndexedAccess unset, and this file extends no base",
           },
@@ -1165,7 +1189,13 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolutionOf } = resolvingTo({ resolved: { kind: "compiles-nothing" } });
+    const resolve = vi
+      .fn<CompilerOptionsResolution["resolve"]>()
+      .mockReturnValue({ kind: "compiles-nothing" });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+    });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
@@ -1194,7 +1224,13 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const { resolutionOf } = resolvingTo({ resolved: { kind: "compiles-nothing" } });
+    const resolve = vi
+      .fn<CompilerOptionsResolution["resolve"]>()
+      .mockReturnValue({ kind: "compiles-nothing" });
+    const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
+      resolve,
+      readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
+    });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
@@ -1216,13 +1252,7 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
       outcome: "ok",
       value: {
         kind: "complete",
-        hits: [
-          {
-            check: STRICT,
-            anchor: { line: 1, column: 0 },
-            snippet: "compilerOptions.strict = false",
-          },
-        ],
+        hits: [{ check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = false" }],
       },
     });
   });
@@ -1279,7 +1309,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         hits: [
           {
             check: STRICT,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet: "compilerOptions.strict = false, referenced from tsconfig.json",
           },
         ],
@@ -1387,12 +1417,12 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         hits: [
           {
             check: STRICT,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet: "compilerOptions.strict unknown: reference tsconfig.node.json is missing",
           },
           {
             check: UNCHECKED,
-            anchor: { line: 1, column: 0 },
+            anchor: FILE_ANCHOR,
             snippet:
               "compilerOptions.noUncheckedIndexedAccess unknown: reference tsconfig.node.json is missing",
           },
@@ -1454,7 +1484,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           hits: [
             {
               check: STRICT,
-              anchor: { line: 1, column: 0 },
+              anchor: FILE_ANCHOR,
               snippet:
                 "compilerOptions.strict unknown: reference tsconfig.json forms a cycle: tsconfig.json, tsconfig.app.json, tsconfig.json",
             },
