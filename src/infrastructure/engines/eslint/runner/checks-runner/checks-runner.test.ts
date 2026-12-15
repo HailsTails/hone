@@ -3541,7 +3541,13 @@ const SCOPED_CHECKS_MODULE_TEXT =
   'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n';
 
 const SCOPED_PACKAGE_PROJECTION_TEXT =
-  'import checks from "../../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
+  'import checks from "../../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
+
+const SCOPED_ROOT_PROJECTION_WITH_A_PACKAGE_TEXT =
+  'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
+
+const SCOPED_CHECKS_MODULE_WITH_A_PACKAGE_TEXT =
+  'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n';
 
 const SCOPED_HIT = {
   ruleId: "hone/authored-class-or-this#class-keyword",
@@ -3765,6 +3771,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
     } as const;
     assert(isEveryValue(built, isRepoPath));
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
+    const { configuration, checks } = projectionFiles.value.checks.mjs;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3777,6 +3784,11 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       repository: createScopedRepository({
         projectionFiles: projectionFiles.value,
         slices: [
+          [
+            configuration,
+            { presence: "present", text: SCOPED_ROOT_PROJECTION_WITH_A_PACKAGE_TEXT },
+          ],
+          [checks, { presence: "present", text: SCOPED_CHECKS_MODULE_WITH_A_PACKAGE_TEXT }],
           [packageSlice, { presence: "present", text: SCOPED_PACKAGE_PROJECTION_TEXT }],
           [packageDeclaration, DECLARATION_PRESENT],
         ],
