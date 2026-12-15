@@ -52,7 +52,7 @@ type FileContext = {
   readonly trackedChecks: readonly TrackedCheck[];
 };
 
-const hitsFor = (request: {
+const mapUntrackedToHits = (request: {
   readonly untracked: readonly TrackedCheck[];
   readonly createAnchor: CreateAnchor;
   readonly position: number;
@@ -67,7 +67,9 @@ const hitsFor = (request: {
   }));
 };
 
-const taskHits = (request: FileContext & { readonly range: CommentRange }): readonly PieceHit[] => {
+const mapCommentToTaskHits = (
+  request: FileContext & { readonly range: CommentRange },
+): readonly PieceHit[] => {
   const { sourceFile, range } = request;
   return [...sourceFile.text.slice(range.pos, range.end).matchAll(/^.*$/gm)].flatMap(
     (commentLine) => {
@@ -78,7 +80,7 @@ const taskHits = (request: FileContext & { readonly range: CommentRange }): read
         sourceFile.getLineAndCharacterOfPosition(at).line,
         0,
       );
-      return hitsFor({
+      return mapUntrackedToHits({
         untracked: untrackedChecks({
           trackedChecks: request.trackedChecks,
           text: afterTodo,
@@ -92,7 +94,7 @@ const taskHits = (request: FileContext & { readonly range: CommentRange }): read
   );
 };
 
-const sourceObserversFor = (
+const createSourceObservers = (
   request: FileContext & { readonly syntaxApi: SyntaxApi },
 ): SourceObservers => {
   const { sourceFile, createAnchor, trackedChecks, syntaxApi } = request;
@@ -100,12 +102,12 @@ const sourceObserversFor = (
   const todoHits: PieceHit[] = [];
   const directiveHits: PieceHit[] = [];
   const typeDirectiveHits: PieceHit[] = [];
-  const commentHits = (comment: {
+  const mapCommentToHits = (comment: {
     readonly text: string;
     readonly whole: string;
     readonly position: number;
   }): readonly PieceHit[] =>
-    hitsFor({
+    mapUntrackedToHits({
       untracked: untrackedChecks({ trackedChecks, text: comment.text, tracking: trackingAnywhere }),
       createAnchor,
       position: comment.position,
@@ -113,17 +115,17 @@ const sourceObserversFor = (
     });
   return {
     readComment: ({ range }) => {
-      todoHits.push(...taskHits({ ...request, range }));
+      todoHits.push(...mapCommentToTaskHits({ ...request, range }));
       const whole = sourceFile.text.slice(range.pos, range.end);
       const typeDirective = typeDirectiveOf({ range });
       if (typeDirective !== undefined) {
         typeDirectiveHits.push(
-          ...commentHits({ text: typeDirective.tail, whole, position: range.pos }),
+          ...mapCommentToHits({ text: typeDirective.tail, whole, position: range.pos }),
         );
         return;
       }
       if (LINTER_DIRECTIVE_PATTERN.exec(whole)?.[1] === undefined) return;
-      directiveHits.push(...commentHits({ text: whole, whole, position: range.pos }));
+      directiveHits.push(...mapCommentToHits({ text: whole, whole, position: range.pos }));
     },
     readHits: () => {
       const tasksByCheckAndLine = Map.groupBy(
@@ -153,7 +155,7 @@ export const check: WalkerPiece = {
             value: {
               kind: "syntax",
               createObservers: ({ sourceFile, createAnchor }) =>
-                sourceObserversFor({ sourceFile, createAnchor, trackedChecks, syntaxApi }),
+                createSourceObservers({ sourceFile, createAnchor, trackedChecks, syntaxApi }),
             },
           };
         },

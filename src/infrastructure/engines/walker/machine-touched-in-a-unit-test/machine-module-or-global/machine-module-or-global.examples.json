@@ -23,6 +23,12 @@
       "fileName": "src/order.test.ts",
       "source": "window.fetch(\"https://example.com\");\nnew self.EventSource(\"/events\");\nnew XMLHttpRequest();\nimport { DatabaseSync } from \"node:sqlite\";",
       "expectedLines": [1, 2, 3, 4]
+    },
+    {
+      "name": "a submodule of a mocked module, which the mock does not replace",
+      "fileName": "src/order.test.ts",
+      "source": "import { readFile } from \"node:fs/promises\";\nvi.mock(\"node:fs\");",
+      "expectedLines": [1]
     }
   ],
   "allow": [
@@ -60,6 +66,12 @@
       "name": "a mocked module",
       "fileName": "src/order.test.ts",
       "source": "import { readFileSync } from \"node:fs\";\nvi.mock(\"node:fs\");",
+      "expectedLines": []
+    },
+    {
+      "name": "a global stubbed through vi.stubGlobal",
+      "fileName": "src/order.test.ts",
+      "source": "vi.stubGlobal(\"fetch\", () => \"stubbed\");\nawait fetch(\"https://example.com\");",
       "expectedLines": []
     },
     {
