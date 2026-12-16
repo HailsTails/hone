@@ -35,6 +35,7 @@ import type {
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
 import {
+  listRuleSetCatalogues,
   mapSettingsToCatalogue,
   type NamedSettingsReading,
   readNamedSettings,
@@ -1308,5 +1309,45 @@ describe("mapSettingsToCatalogue", () => {
       rules: [teamRule],
       cases: [teamCase],
     });
+  });
+});
+
+describe("listRuleSetCatalogues", () => {
+  it("holds Hone's catalogue alone under Hone's rule set when no team rule set is in effect", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const { settingsCatalogue } = createSettingsFixtures({ loops, testBody, layering });
+
+    const catalogues = listRuleSetCatalogues({ catalogue: settingsCatalogue, settings: {} });
+
+    expect(catalogues).toStrictEqual([{ ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue }]);
+  });
+
+  it("holds each team rule set's catalogue under its own rule set, after Hone's, in the order they came", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const { settingsCatalogue } = createSettingsFixtures({ loops, testBody, layering });
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const betaName = createRuleSetName("beta");
+    assert(betaName.outcome === "ok");
+    const acmeCatalogue = { ...settingsCatalogue, symptoms: [], checks: [] };
+    const betaCatalogue = { ...settingsCatalogue, symptoms: [], checks: [], cases: [] };
+    const settings = {
+      externalCatalogues: [
+        { ruleSet: { name: acmeName.value }, catalogue: acmeCatalogue },
+        { ruleSet: { name: betaName.value }, catalogue: betaCatalogue },
+      ],
+    };
+
+    const catalogues = listRuleSetCatalogues({ catalogue: settingsCatalogue, settings });
+
+    expect(catalogues).toStrictEqual([
+      { ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue },
+      { ruleSet: { name: acmeName.value }, catalogue: acmeCatalogue },
+      { ruleSet: { name: betaName.value }, catalogue: betaCatalogue },
+    ]);
   });
 });

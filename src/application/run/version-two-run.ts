@@ -36,9 +36,9 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import { type AssessmentRequest, mapChecksToForfeiture } from "../../domain/settings/assessment.ts";
+import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
@@ -47,15 +47,18 @@ import { mapHeldChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import type { PlannedAssessment } from "./planned-assessment.ts";
 import { createNamedRunReport, mapSettingsToReportSettings } from "./run-report-of.ts";
-import { mapSettingsToCatalogue, type NamedSettingsReading } from "./settings/read-settings.ts";
+import {
+  listRuleSetCatalogues,
+  mapSettingsToCatalogue,
+  type NamedSettingsReading,
+} from "./settings/read-settings.ts";
 import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-scope.ts";
-
-export type RunContent = RuleContent & CheckEngines<HeldCheck>;
 
 export type VersionTwoRun = {
   readonly report: RunReport;
   readonly catalogue: SymptomCatalogue;
-  readonly content: RunContent;
+  readonly content: RuleContent;
+  readonly engines: CheckEngines<HeldCheck>;
   readonly touched: TouchedSet;
   readonly changed: ReadonlySet<RepoPath>;
   readonly output: VersionTwoReportOutput;
@@ -149,7 +152,10 @@ type ReadStageInputs = {
 };
 
 type Inputs = Omit<EngineStageRequest, "tree" | "readChangedFiles" | keyof ReadStageInputs> &
-  ReadStageInputs & { readonly content: RunContent };
+  ReadStageInputs & {
+    readonly content: RuleContent;
+    readonly engines: CheckEngines<HeldCheck>;
+  };
 
 export const mapInputsToForfeiture = (request: {
   readonly inputs: Inputs;
@@ -171,9 +177,12 @@ export const mapInputsToForfeiture = (request: {
   };
 };
 
-export const settledCatalogueOf = (request: {
+export const readSettledCatalogue = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;
-}): Result<Pick<Inputs, "catalogue" | "settings">, RunLoadFailure> => {
+}): Result<
+  Pick<Inputs, "catalogue" | "settings"> & { readonly catalogues: readonly RuleSetCatalogue[] },
+  RunLoadFailure
+> => {
   const catalogue = request.stages.catalogue();
   if (catalogue.outcome === "failed") {
     return catalogue;
@@ -188,6 +197,10 @@ export const settledCatalogueOf = (request: {
             catalogue: catalogue.value,
             settings: settings.value,
           }),
+          catalogues: listRuleSetCatalogues({
+            catalogue: catalogue.value,
+            settings: settings.value,
+          }),
           settings: settings.value,
         },
       };
@@ -197,7 +210,7 @@ export const createVersionTwoInputs = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings" | "base" | "reads" | "records">;
   readonly requested: RequestedBase;
 }): Result<Inputs, RunLoadFailure> => {
-  const settled = settledCatalogueOf(request);
+  const settled = readSettledCatalogue(request);
   if (settled.outcome === "failed") {
     return settled;
   }
@@ -217,28 +230,25 @@ export const createVersionTwoInputs = (request: {
   if (records.outcome === "failed") {
     return records;
   }
-  const catalogues = [{ ruleSet: TOOL_RULE_SET, catalogue: settled.value.catalogue }];
+  const { catalogues, ...settledInputs } = settled.value;
   const ruleContent = createRuleContent({ catalogues });
   const held = mapChecksToHeldChecks({
     content: ruleContent,
-    checks: settled.value.catalogue.checks,
+    checks: settledInputs.catalogue.checks,
   });
   if (held.outcome === "failed") {
     return { outcome: "failed", error: { context: "shared", failure: held.error } };
   }
-  const content: RunContent = {
-    ...ruleContent,
-    ...createCheckEngines({ catalogues: [{ checks: held.value }] }),
-  };
   return {
     outcome: "ok",
     value: {
-      ...settled.value,
+      ...settledInputs,
       request: effective,
       base: base.value,
       reads,
       records: records.value,
-      content,
+      content: ruleContent,
+      engines: createCheckEngines({ catalogues: [{ checks: held.value }] }),
       checks: mapHeldChecksToEngineChecks({ checks: held.value }),
     },
   };
@@ -256,7 +266,15 @@ export const measureEngines = async (request: {
   readonly stages: Pick<VersionTwoStages, "tree" | "engines">;
   readonly inputs: Inputs;
 }): Promise<Result<MeasuredEngines, RunLoadFailure>> => {
-  const { catalogue, content, request: baseRequest, base, reads, ...stageInputs } = request.inputs;
+  const {
+    catalogue,
+    content,
+    engines,
+    request: baseRequest,
+    base,
+    reads,
+    ...stageInputs
+  } = request.inputs;
   const tree = request.stages.tree({ settings: stageInputs.settings });
   if (tree.outcome === "failed") {
     return tree;
@@ -279,6 +297,7 @@ export const measureEngines = async (request: {
           fixtureFiles: tree.value.fixtureFiles,
           catalogue,
           content,
+          engines,
           request: baseRequest,
           base,
           reads,
@@ -356,13 +375,12 @@ export const runVersionTwo = async (request: {
   if (measured.outcome === "failed") {
     return measured;
   }
+  const { catalogue, content, engines } = measured.value;
   const {
-    catalogue,
     settings,
     base,
     reads,
     records,
-    content,
     tree,
     unmatchedExcludes,
     nestedRepositories,
@@ -377,6 +395,7 @@ export const runVersionTwo = async (request: {
     ...mapSettingsToReportSettings({ settings }),
     catalogue,
     content,
+    engines,
     fixtureFiles,
     records: followed,
     touched,
@@ -395,6 +414,7 @@ export const runVersionTwo = async (request: {
       report,
       catalogue,
       content,
+      engines,
       touched,
       changed,
       runs,

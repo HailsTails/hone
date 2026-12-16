@@ -18,7 +18,7 @@ import {
 import { refreshableProjectionOf } from "../application/run/engines/engine-states.ts";
 import { createPlannedAssessment } from "../application/run/planned-assessment.ts";
 import {
-  settledCatalogueOf,
+  readSettledCatalogue,
   createVersionTwoInputs,
   mapInputsToForfeiture,
   type VersionTwoPlan,
@@ -140,11 +140,11 @@ export const runVersionTwoRecordDebt = async (
   if (run.outcome === "failed") {
     return run;
   }
-  const { catalogue, content, report, runs, touched, moved, records } = run.value;
+  const { catalogue, engines, report, runs, touched, moved, records } = run.value;
   const recorded = recordFailureOf({
     recorded: recordDebt({
       ports: {
-        engines: content,
+        engines,
         source: request.recordsSourceFor({ catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsFolder: request.recordsFolder,
@@ -234,7 +234,7 @@ export const runVersionTwoAuthorise = (
     readonly authorising: AuthoriseRequest;
   },
 ): Result<AuthoriseOutcome, RunLoadFailure> => {
-  const settled = settledCatalogueOf(request);
+  const settled = readSettledCatalogue(request);
   if (settled.outcome === "failed") {
     return settled;
   }

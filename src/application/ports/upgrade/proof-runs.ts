@@ -36,7 +36,8 @@ export type ProofRunSources = {
       {
         readonly report: RunReport;
         readonly catalogue: SymptomCatalogue;
-        readonly content: RuleContent & CheckEngines<HeldCheck>;
+        readonly content: RuleContent;
+        readonly engines: CheckEngines<HeldCheck>;
       },
       RunLoadFailure
     >

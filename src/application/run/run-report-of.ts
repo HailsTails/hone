@@ -51,7 +51,8 @@ import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
   readonly catalogue: SymptomCatalogue;
-  readonly content: CheckEngines<HeldCheck> & Pick<RuleContent, "symptom">;
+  readonly content: Pick<RuleContent, "symptom">;
+  readonly engines: CheckEngines<HeldCheck>;
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];
   readonly fixtureFiles: readonly RepoPath[];
@@ -68,11 +69,11 @@ type ReportInputs = {
 };
 
 const mapFindingsToSymptoms = (request: {
-  readonly content: CheckEngines<HeldCheck>;
+  readonly engines: CheckEngines<HeldCheck>;
   readonly findings: readonly CheckFinding[];
 }): readonly SymptomAddress[] => {
   const held = request.findings.flatMap((finding): readonly SymptomAddress[] => {
-    const check = request.content.checkOnEngine(finding);
+    const check = request.engines.checkOnEngine(finding);
     return check.outcome === "ok" ? [check.value.symptom] : [];
   });
   return [...Map.groupBy(held, (symptom) => ownedNameText(symptom)).values()].map(
@@ -146,7 +147,7 @@ const createRunReport = (
     readonly bindings: readonly CheckBinding[];
   },
 ): RunReport => {
-  const { answering, content, records, runs } = request;
+  const { answering, engines, records, runs } = request;
   return {
     ...request.status,
     excluded: request.excluded,
@@ -186,7 +187,7 @@ const createRunReport = (
     "settings-notes": request.notes,
     "record-notes": records.notes,
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
-    symptoms: mapFindingsToSymptoms({ content, findings: answering.findings }),
+    symptoms: mapFindingsToSymptoms({ engines, findings: answering.findings }),
   };
 };
 

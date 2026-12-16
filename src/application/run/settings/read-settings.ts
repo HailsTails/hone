@@ -146,6 +146,14 @@ export type NamedSettingsReading = {
   };
 };
 
+export const listRuleSetCatalogues = (request: {
+  readonly catalogue: SymptomCatalogue;
+  readonly settings: Pick<NamedSettingsReading, "externalCatalogues">;
+}): readonly RuleSetCatalogue[] => [
+  { ruleSet: TOOL_RULE_SET, catalogue: request.catalogue },
+  ...(request.settings.externalCatalogues ?? []),
+];
+
 export const mapSettingsToCatalogue = (request: {
   readonly catalogue: SymptomCatalogue;
   readonly settings: NamedSettingsReading;

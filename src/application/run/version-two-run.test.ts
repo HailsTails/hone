@@ -37,7 +37,7 @@ import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts"
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
 import {
   measureEngines,
-  settledCatalogueOf,
+  readSettledCatalogue,
   createVersionTwoInputs,
   mapInputsToForfeiture,
   type VersionTwoPlan,
@@ -1759,16 +1759,8 @@ describe("measureEngines", () => {
         tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
         ...noPaths,
         checks: STAGE_CHECKS,
-        content: {
-          symptom: expect.any(Function),
-          check: expect.any(Function),
-          recipe: expect.any(Function),
-          case: expect.any(Function),
-          caseNamed: expect.any(Function),
-          namedBan: expect.any(Function),
-          pointsOfSymptom: expect.any(Function),
-          checksOfSymptom: expect.any(Function),
-          examplesOfForm: expect.any(Function),
+        content: inputs.value.content,
+        engines: {
           checks: [
             { ...clockCheck, heldSymptom: DATE_USED_DIRECTLY },
             { ...testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
@@ -1920,7 +1912,79 @@ describe("mapInputsToForfeiture", () => {
   );
 });
 
-describe("settledCatalogueOf", () => {
+describe("createVersionTwoInputs rule content", () => {
+  it.each([
+    {
+      name: "holds a team's case under the team's own rule set",
+      lookIn: "team",
+      found: {
+        outcome: "ok",
+        value: {
+          ruleSet: { name: "acme" },
+          name: "keeps-state",
+          title: "Keeps state",
+          standing: "accepted",
+          owes: [],
+        },
+      },
+    },
+    {
+      name: "answers no team case as Hone's",
+      lookIn: "hone",
+      found: {
+        outcome: "failed",
+        error: { kind: "case-unheld", case: { ruleSet: TOOL_RULE_SET, name: "keeps-state" } },
+      },
+    },
+  ] as const)("$name", ({ lookIn, found: expected }) => {
+    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    const { reportCatalogue } = createReportFixtures({
+      clockSources,
+      testBodyLogic,
+      castExpressions,
+    });
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const teamCase: Case = {
+      ruleSet: { name: acmeName.value },
+      name: "keeps-state",
+      title: "Keeps state",
+      standing: "accepted",
+      owes: [],
+    };
+    const teamCatalogue = { ...reportCatalogue, symptoms: [], checks: [], cases: [teamCase] };
+    const stages = createStubStages({
+      clockSources,
+      testBodyLogic,
+      castExpressions,
+      edition: firstEdition.value,
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...settings,
+          externalCatalogues: [{ ruleSet: { name: acmeName.value }, catalogue: teamCatalogue }],
+        },
+      }),
+      baseCommit: baseCommit.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+    const ruleSets = { team: { name: acmeName.value }, hone: TOOL_RULE_SET };
+
+    const found = inputs.value.content.case({ ruleSet: ruleSets[lookIn], name: "keeps-state" });
+
+    expect(found).toStrictEqual(expected);
+  });
+});
+
+describe("readSettledCatalogue", () => {
   it("holds a team's symptoms and checks beside Hone's, and reads no records", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -1956,11 +2020,17 @@ describe("settledCatalogueOf", () => {
       baseCommit: baseCommit.value,
     });
 
-    const catalogue = settledCatalogueOf({ stages });
+    const catalogue = readSettledCatalogue({ stages });
 
     expect(catalogue).toMatchObject({
       outcome: "ok",
-      value: { catalogue: { symptoms: [...reportCatalogue.symptoms, teamSymptom] } },
+      value: {
+        catalogue: { symptoms: [...reportCatalogue.symptoms, teamSymptom] },
+        catalogues: [
+          { ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue },
+          { ruleSet: acme, catalogue: teamCatalogue },
+        ],
+      },
     });
     expect(vi.mocked(stages.records).mock.calls).toEqual([]);
   });
