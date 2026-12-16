@@ -21,7 +21,7 @@ import {
   createChecksModuleText,
   createChecksProjectionText,
 } from "../infrastructure/engines/eslint/runner/projection/checks-projection.ts";
-import { projectedNamedChecksOf } from "../infrastructure/engines/eslint/runner/projection/projected-checks.ts";
+import { createProjectedNamedChecks } from "../infrastructure/engines/eslint/runner/projection/projected-checks.ts";
 import {
   createEslintProjectionFiles,
   type EslintProjectionFiles,
@@ -606,7 +606,7 @@ describe.each(ESLINT_LINES)(
         assert(catalogue.outcome === "ok", "this repository's catalogue reads");
         const settings = stages.settings({ catalogue: catalogue.value });
         assert(settings.outcome === "ok", "the pair's version 2 settings file loads");
-        const checks = projectedNamedChecksOf({
+        const checks = createProjectedNamedChecks({
           checks: catalogue.value.checks,
           bindings: [
             settings.value.selection.selected[0].binding,

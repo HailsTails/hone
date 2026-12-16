@@ -33,7 +33,7 @@ import {
   createChecksProjectionText,
   type ProjectedCheck,
 } from "./checks-projection.ts";
-import { projectedNamedChecksOf } from "./projected-checks.ts";
+import { createProjectedNamedChecks } from "./projected-checks.ts";
 
 const ESLINT_LINES = ["eslint-10", "eslint-9"] as const;
 
@@ -271,7 +271,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       resolve: createRepoPath,
     });
     assert(answeredPaths.outcome === "ok");
-    const projected = projectedNamedChecksOf({
+    const projected = createProjectedNamedChecks({
       checks: reading.value.catalogue.checks,
       bindings: [
         bind("claimed-type#non-null-assertions"),
@@ -350,7 +350,7 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
         assert(piece.outcome === "ok");
         return { ...bindPiece({ address, piece: piece.value }), scope };
       };
-      const projected = projectedNamedChecksOf({
+      const projected = createProjectedNamedChecks({
         checks: reading.value.catalogue.checks,
         bindings: [
           bind("test-switched-off#skipped-tests", "tests"),
