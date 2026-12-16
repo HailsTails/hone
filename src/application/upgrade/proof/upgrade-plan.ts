@@ -1,7 +1,4 @@
-import {
-  createHeldChecks,
-  createRuleContent,
-} from "../../../domain/language-layer/rule-content.ts";
+import { createHeldChecks } from "../../../domain/language-layer/rule-content.ts";
 import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
 import {
   type ClauseChecks,
@@ -124,18 +121,18 @@ export const createUpgradePlan = async (
   if (inputs.outcome === "failed") {
     return inputs;
   }
-  const content = createRuleContent({ catalogues: request.catalogues });
   const held = createHeldChecks({ catalogues: request.catalogues });
   if (held.outcome === "failed") {
     return { outcome: "failed", error: { kind: "mapping-refused", refusals: [held.error] } };
   }
+  const clauseChecks = createClauseChecks({
+    clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
+    checks: held.value,
+  });
   const mapped = mapInputsToVersionTwo({
     recordsFolder: request.recordsFolder,
     selection: request.reading.selection,
-    clauseChecks: createClauseChecks({
-      clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
-      checks: held.value,
-    }),
+    clauseChecks,
     inputs: inputs.value,
   });
   if (mapped.outcome === "failed") {
@@ -146,7 +143,7 @@ export const createUpgradePlan = async (
   const beyond = reachBeyondEntriesOf({
     written: documents.flatMap(({ records: written }) => written),
     inputs: inputs.value,
-    content,
+    clauseChecks,
   });
   if (beyond.length > 0) {
     return { outcome: "failed", error: { kind: "reach-beyond-entries", records: beyond } };
