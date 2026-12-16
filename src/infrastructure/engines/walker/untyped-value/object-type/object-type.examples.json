@@ -1,0 +1,18 @@
+{
+  "flag": [
+    {
+      "name": "object in an annotation and a type argument",
+      "fileName": "orders.ts",
+      "source": "type Orders = ReadonlyArray<object>;\nexport const retain = (value: object): Orders => [value];\n",
+      "expectedLines": [1, 2]
+    }
+  ],
+  "allow": [
+    {
+      "name": "a shape, property and typeof string",
+      "fileName": "orders.test.ts",
+      "source": "type Orders = { readonly object: string };\nconst order: Orders = { object: \"object\" };\nconst isObject = typeof order === \"object\";\n",
+      "expectedLines": []
+    }
+  ]
+}

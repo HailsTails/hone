@@ -1,6 +1,6 @@
 {
   "group": "Claimed or loose types",
-  "seen": "`any` in a type position, or a `let` with no type and no initial value.",
+  "seen": "`any` or `object` in a type position, or a `let` with no type and no initial value.",
   "mayIndicate": [
     {
       "case": "gives-a-value-its-type",
