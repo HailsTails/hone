@@ -114,10 +114,6 @@ const createSettingsCatalogue = (request: {
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
 }) => {
-  const loopKeywordLoops: Check = LOOP_KEYWORD_LOOPS;
-  const loopKeywordTestBody: Check = LOOP_KEYWORD_TEST_BODY;
-  const rebindingTestBody: Check = REBINDING_TEST_BODY;
-
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -126,7 +122,7 @@ const createSettingsCatalogue = (request: {
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [LOOP_KEYWORD, REBINDING],
     reviewOnlyChecks: [],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
@@ -138,7 +134,7 @@ const createSettingsCatalogue = (request: {
         {
           clause: request.loops,
           sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-          checks: [loopKeywordLoops],
+          checks: [LOOP_KEYWORD_LOOPS],
         },
         {
           clause: request.testBody,
@@ -149,7 +145,7 @@ const createSettingsCatalogue = (request: {
               { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
             ],
           },
-          checks: [loopKeywordTestBody, rebindingTestBody],
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
         },
         {
           clause: request.layering,
@@ -160,7 +156,7 @@ const createSettingsCatalogue = (request: {
     },
   ];
 
-  return { loopKeywordLoops, loopKeywordTestBody, rebindingTestBody, catalogues };
+  return { catalogues };
 };
 
 const createFileFixtures = (request: {
@@ -233,7 +229,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         {
           kind: "file-carve-out",
           record: files.carveOut,
-          answer: { credit: "findings", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -281,7 +277,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
           record: carveOut,
           answer: {
             credit: "findings",
-            checks: [fixtures.loopKeywordTestBody, fixtures.rebindingTestBody],
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
           },
         },
       ],
@@ -318,7 +314,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         {
           kind: "file-carve-out",
           record: files.carveOut,
-          answer: { credit: "findings", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -391,7 +387,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         {
           kind: "file-carve-out",
           record: carveOut,
-          answer: { credit: "findings", checks: [fixtures.rebindingTestBody] },
+          answer: { credit: "findings", checks: [REBINDING_TEST_BODY] },
         },
       ],
     });
@@ -548,7 +544,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
         {
           kind: "file-carve-out",
           record: files.carveOut,
-          answer: { credit: "suppression-only", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "suppression-only", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -667,7 +663,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         {
           kind: "authorised-location",
           record: files.authorisedOnLoops,
-          answer: { reach: "answered-checks", checks: [fixtures.loopKeywordLoops] },
+          answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -714,7 +710,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
           record: files.authorised,
           answer: {
             reach: "answered-checks",
-            checks: [fixtures.loopKeywordTestBody, fixtures.rebindingTestBody],
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
           },
         },
       ],

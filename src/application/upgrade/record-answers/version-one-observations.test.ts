@@ -158,7 +158,6 @@ const REBINDING_TEST_BODY = {
 } satisfies Check;
 
 const createNamingCatalogue = (request: { readonly testBody: ClauseAddress }): UpgradeCatalogue => {
-  const testBodyCheck: Check = REBINDING_TEST_BODY;
   return {
     ruleSet: "hone",
     catalogue: {
@@ -169,14 +168,14 @@ const createNamingCatalogue = (request: { readonly testBody: ClauseAddress }): U
       recordKinds: [],
       symptoms: [],
       reviewOnlyChecks: [],
-      checks: [testBodyCheck],
+      checks: [REBINDING_TEST_BODY],
       namedBans: [],
     },
     versionOneClauses: [
       {
         clause: request.testBody,
         sight: { kind: "sees-no-symptom" },
-        checks: [testBodyCheck],
+        checks: [REBINDING_TEST_BODY],
       },
     ],
   };
@@ -245,12 +244,11 @@ describe("createVersionOneNames", () => {
       const [testBody, loops, clockSources] = addresses.value;
       const clauseOf = { testBody, loops, clockSources };
       const namingCatalogue = createNamingCatalogue({ testBody });
-      const loopsCheck: Check = REBINDING_TEST_BODY;
       const catalogue: UpgradeCatalogue = {
         ...namingCatalogue,
         versionOneClauses: [
           ...namingCatalogue.versionOneClauses,
-          { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [loopsCheck] },
+          { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [REBINDING_TEST_BODY] },
         ],
       };
       const clauses = [
@@ -280,12 +278,11 @@ describe("createVersionOneNames", () => {
       { address: loops, mechanism: WALKER, exceptions: "allowed" as const },
     ];
     const namingCatalogue = createNamingCatalogue({ testBody });
-    const loopsCheck: Check = REBINDING_TEST_BODY;
     const catalogue: UpgradeCatalogue = {
       ...namingCatalogue,
       versionOneClauses: [
         ...namingCatalogue.versionOneClauses,
-        { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [loopsCheck] },
+        { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [REBINDING_TEST_BODY] },
       ],
     };
 

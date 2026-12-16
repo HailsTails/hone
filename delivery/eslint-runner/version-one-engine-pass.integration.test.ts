@@ -211,7 +211,7 @@ const createCatalogueFixtures = (request: {
     checkEditions: "pinned",
   };
 
-  return { classKeywordCheck: CLASS_KEYWORD_CHECK, catalogues, selection };
+  return { catalogues, selection };
 };
 
 const createPassFixtures = (request: {
@@ -392,7 +392,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
           {
             kind: "file-carve-out",
             record: fixtures.carveOut,
-            answer: { credit: "findings", checks: [fixtures.classKeywordCheck] },
+            answer: { credit: "findings", checks: [CLASS_KEYWORD_CHECK] },
           },
         ],
       },

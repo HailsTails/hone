@@ -174,14 +174,8 @@ const createAssembledReferences = () => {
     title: "World values through a port",
   };
 
-  return { acme, principle, rule, owedCase, recipe };
-};
-
-const createAssembledSymptom = () => {
-  const { acme, rule, owedCase, recipe } = createAssembledReferences();
   const debt = { name: "debt", phrase: "debt", title: "Debt", todaysFormat: "none-yet" };
-
-  return {
+  const symptom = {
     ruleSet: acme,
     name: "date-used-directly",
     sourceFile: "/content/typescript/symptoms/date-used-directly.md",
@@ -192,10 +186,12 @@ const createAssembledSymptom = () => {
     correctUses: [{ kind: debt, situation: "correct use" }],
     recipes: [recipe],
   };
+
+  return { acme, principle, rule, owedCase, recipe, debt, symptom };
 };
 
 const createAssembledContent = () => {
-  const { acme, principle, rule, owedCase, recipe } = createAssembledReferences();
+  const { acme, principle, rule, owedCase, recipe, debt, symptom } = createAssembledReferences();
 
   return {
     principles: [{ ...principle, sourceFile: "/content/principles/tests-are-ours.md" }],
@@ -211,9 +207,9 @@ const createAssembledContent = () => {
         title: "Authorised location",
         todaysFormat: "authorised-location",
       },
-      { name: "debt", phrase: "debt", title: "Debt", todaysFormat: "none-yet" },
+      debt,
     ],
-    symptoms: [createAssembledSymptom()],
+    symptoms: [symptom],
     checks: [
       {
         name: "clock-sources",

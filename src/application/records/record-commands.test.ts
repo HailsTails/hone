@@ -308,9 +308,6 @@ const createDebtDocument = (request: {
 });
 
 const createReportFixtures = () => {
-  const clockCheck: Check = CLOCK_CHECK;
-  const castCheck: Check = CAST_CHECK;
-
   const reportCatalogue: SymptomCatalogue = {
     principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES],
     rules: [
@@ -324,15 +321,14 @@ const createReportFixtures = () => {
     recordKinds: [AUTHORISED_LOCATION, DEBT],
     symptoms: [DATE_USED_DIRECTLY, CLAIMED_TYPE],
     reviewOnlyChecks: [],
-    checks: [clockCheck, castCheck],
+    checks: [CLOCK_CHECK, CAST_CHECK],
     namedBans: [],
   };
 
-  return { clockCheck, castCheck, reportCatalogue };
+  return { reportCatalogue };
 };
 
 const createHeldClockDebt = (request: {
-  readonly clockCheck: Check;
   readonly debtFile: RepoPath;
   readonly orderFile: RepoPath;
 }): { readonly place: RecordPlace; readonly record: StatedDebt } => ({
@@ -340,7 +336,7 @@ const createHeldClockDebt = (request: {
   record: {
     kind: "debt",
     symptom: DATE_USED_DIRECTLY,
-    reach: { reaches: "one-check", check: request.clockCheck },
+    reach: { reaches: "one-check", check: CLOCK_CHECK },
     file: request.orderFile,
     holding: { held: "stated" },
   },
@@ -540,17 +536,16 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   const createRepointingDebt = (input: {
-    readonly clockCheck: Check;
     readonly reportCatalogue: SymptomCatalogue;
     readonly orderFile: RepoPath;
     readonly debtFile: RepoPath;
     readonly recordsFolder: RepoPath;
     readonly moved: RepoPath;
   }) => {
-    const { clockCheck, orderFile, debtFile, moved } = input;
+    const { orderFile, debtFile, moved } = input;
     const clockDebtEntry = createClockEntry({ orderFile });
     const debtDocument = createDebtDocument({ debtFile, entry: clockDebtEntry });
-    const heldClockDebt = createHeldClockDebt({ clockCheck, debtFile, orderFile });
+    const heldClockDebt = createHeldClockDebt({ debtFile, orderFile });
     const request = createRequest({ finding: createClockFinding({ orderFile }) });
     const { apply, store } = storeOf();
     const repointedDoc = createDebtDocument({
@@ -750,7 +745,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("repoints each record the run found held at a moved path, with no finding to record", () => {
-    const { clockCheck, reportCatalogue } = createReportFixtures();
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({
       entries: [ORDER_FILE, DEBT_FILE, RECORDS_FOLDER, "src/charges/charge-order.ts"] as const,
       resolve: createRepoPath,
@@ -758,7 +753,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder, moved] = paths.value;
     const { debtRequest, recordsEditor, debtDocument, heldClockDebt } = createRepointingDebt({
-      clockCheck,
       reportCatalogue,
       orderFile,
       debtFile,
@@ -788,7 +782,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes the repointed document the editor returns, recounting and adding nothing beside it", () => {
-    const { clockCheck, reportCatalogue } = createReportFixtures();
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({
       entries: [ORDER_FILE, DEBT_FILE, RECORDS_FOLDER, "src/charges/charge-order.ts"] as const,
       resolve: createRepoPath,
@@ -796,7 +790,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder, moved] = paths.value;
     const { debtRequest, recordsEditor, apply, repointedDoc } = createRepointingDebt({
-      clockCheck,
       reportCatalogue,
       orderFile,
       debtFile,
@@ -817,13 +810,13 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("lowers each count the run reports as over-counted, with no new finding to record, writing the recounted document", () => {
-    const { reportCatalogue, clockCheck } = createReportFixtures();
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
     const clockFinding = createClockFinding({ orderFile });
     const debtDocument = createDebtDocument({ debtFile, entry: createClockEntry({ orderFile }) });
-    const heldClockDebt = createHeldClockDebt({ clockCheck, debtFile, orderFile });
+    const heldClockDebt = createHeldClockDebt({ debtFile, orderFile });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = storeOf();
     const { place } = heldClockDebt;
@@ -876,7 +869,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes what the run answers for a pair the comparison baselined on a touched file", () => {
-    const { clockCheck, reportCatalogue } = createReportFixtures();
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -887,7 +880,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = storeOf();
-    const heldClockDebt = createHeldClockDebt({ clockCheck, debtFile, orderFile });
+    const heldClockDebt = createHeldClockDebt({ debtFile, orderFile });
     const { place } = heldClockDebt;
     const debt: StatedDebt = { ...heldClockDebt.record, findings: 1 };
     const recordsEditor = {
@@ -996,7 +989,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("records debt for a finding answered only beside debt, by a carried authorised location bound to an outside party, so the count matches what the comparison observes", () => {
-    const { clockCheck, reportCatalogue } = createReportFixtures();
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({
       entries: [...DEBT_PATHS, LOCATION_FILE] as const,
       resolve: createRepoPath,
@@ -1011,7 +1004,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       record: {
         kind: "authorised-location",
         symptom: DATE_USED_DIRECTLY,
-        reach: { reaches: "one-check", check: clockCheck },
+        reach: { reaches: "one-check", check: CLOCK_CHECK },
         file: orderFile,
         holding: {
           held: "carried",
@@ -1113,7 +1106,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("fails with the records-folder failure when the symptom's name cannot name a records file", () => {
-    const { clockCheck, castCheck } = createReportFixtures();
     const paths = everyOk({ entries: ORDER_RECORDING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFolder] = paths.value;
@@ -1131,7 +1123,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
       run: {
         engines: createCheckEngines({
-          catalogues: [{ checks: [{ ...clockCheck, symptom: unnameable }, castCheck] }],
+          catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: unnameable }, CAST_CHECK] }],
         }),
         ...request,
         report: {
@@ -1154,7 +1146,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes a team check's debt under its rule set's debt folder", () => {
-    const { clockCheck, castCheck } = createReportFixtures();
     const paths = everyOk({ entries: ORDER_RECORDING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFolder] = paths.value;
@@ -1176,7 +1167,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
       run: {
         engines: createCheckEngines({
-          catalogues: [{ checks: [{ ...clockCheck, symptom: teamSymptom }, castCheck] }],
+          catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }, CAST_CHECK] }],
         }),
         ...request,
         report: {
@@ -1269,14 +1260,14 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes nothing beside carried debt the run refused as changed since its base, leaving the refusal for the person to settle", () => {
-    const { reportCatalogue, clockCheck } = createReportFixtures();
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
     const clockFinding = createClockFinding({ orderFile });
     const clockDebtEntry = createClockEntry({ orderFile });
     const debtDocument = createDebtDocument({ debtFile, entry: clockDebtEntry });
-    const heldClockDebt = createHeldClockDebt({ clockCheck, debtFile, orderFile });
+    const heldClockDebt = createHeldClockDebt({ debtFile, orderFile });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = storeOf();
 
@@ -1326,14 +1317,14 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes nothing the second time, when the first run's records are held", () => {
-    const { reportCatalogue, clockCheck } = createReportFixtures();
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
     const clockFinding = createClockFinding({ orderFile });
     const clockDebtEntry = createClockEntry({ orderFile });
     const debtDocument = createDebtDocument({ debtFile, entry: clockDebtEntry });
-    const heldClockDebt = createHeldClockDebt({ clockCheck, debtFile, orderFile });
+    const heldClockDebt = createHeldClockDebt({ debtFile, orderFile });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = storeOf();
 
@@ -1645,7 +1636,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("lowers an over-counted record without a base when nothing else is to be recorded, since lowering needs no touched set", () => {
-    const { clockCheck, reportCatalogue } = createReportFixtures();
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -1654,7 +1645,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const debtDocument = createDebtDocument({ debtFile, entry: clockDebtEntry });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = storeOf();
-    const heldClockDebt = createHeldClockDebt({ clockCheck, debtFile, orderFile });
+    const heldClockDebt = createHeldClockDebt({ debtFile, orderFile });
     const counted = {
       place: heldClockDebt.place,
       debt: { ...heldClockDebt.record, findings: 2 },
@@ -2057,7 +2048,6 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
   });
 
   it("raises a count of 0 on an untouched file to what the run answers, and gives back the one it leaves on a touched file", () => {
-    const { clockCheck } = createReportFixtures();
     const paths = everyOk({
       entries: [ORDER_FILE, NEW_FILE, TOUCHED_FILE, DEBT_FILE] as const,
       resolve: createRepoPath,
@@ -2067,7 +2057,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     const debtDocument = createDebtDocument({ debtFile, entry: createClockEntry({ orderFile }) });
     const newAndWebhookChanged = createNewAndWebhookChanged({ touchedFile, newFile });
     const { apply, store } = storeOf();
-    const heldClockDebt = createHeldClockDebt({ clockCheck, debtFile, orderFile });
+    const heldClockDebt = createHeldClockDebt({ debtFile, orderFile });
     const debt: StatedDebt = { ...heldClockDebt.record, findings: 0 };
     const untouched = { place: heldClockDebt.place, debt };
     const touched = { place: { file: debtFile, index: 1 }, debt: { ...debt, file: touchedFile } };
@@ -2119,7 +2109,6 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
   });
 
   it("raises the count of a pair the comparison baselined on a touched file to what the run answers", () => {
-    const { clockCheck } = createReportFixtures();
     const paths = everyOk({ entries: [ORDER_FILE, DEBT_FILE] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile] = paths.value;
@@ -2130,7 +2119,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     const debt: StatedDebt = {
       kind: "debt",
       symptom: DATE_USED_DIRECTLY,
-      reach: { reaches: "one-check", check: clockCheck },
+      reach: { reaches: "one-check", check: CLOCK_CHECK },
       file: orderFile,
       holding: { held: "stated" },
       findings: 1,

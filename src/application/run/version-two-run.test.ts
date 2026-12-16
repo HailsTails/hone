@@ -278,10 +278,6 @@ const CAST_CHECK = {
 } satisfies Check;
 
 const createReportFixtures = () => {
-  const clockCheck: Check = CLOCK_CHECK;
-  const testBodyCheck: Check = TEST_BODY_CHECK;
-  const castCheck: Check = CAST_CHECK;
-
   const reportCatalogue: SymptomCatalogue = {
     principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
     rules: [
@@ -296,11 +292,11 @@ const createReportFixtures = () => {
     recordKinds: [AUTHORISED_LOCATION, DEBT],
     symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
     reviewOnlyChecks: [],
-    checks: [clockCheck, testBodyCheck, castCheck],
+    checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
     namedBans: [{ outsideDependency: "lodash" }],
   };
 
-  return { clockCheck, testBodyCheck, castCheck, reportCatalogue };
+  return { reportCatalogue };
 };
 
 const CAST_BINDING = {
@@ -1559,7 +1555,6 @@ describe("runVersionTwo", () => {
 
 describe("measureEngines", () => {
   it("hands back the engines' runs with everything it read to run them", async () => {
-    const { clockCheck, testBodyCheck, castCheck } = createReportFixtures();
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -1596,9 +1591,9 @@ describe("measureEngines", () => {
         checks: STAGE_CHECKS,
         engines: {
           checks: [
-            { ...clockCheck, heldSymptom: DATE_USED_DIRECTLY },
-            { ...testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
-            { ...castCheck, heldSymptom: CLAIMED_TYPE },
+            { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+            { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+            { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
           ],
           checkOnEngine: expect.any(Function),
         },

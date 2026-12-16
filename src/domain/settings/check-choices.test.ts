@@ -79,15 +79,6 @@ const REBINDING_TEST_BODY = {
   findingSpecifics: [],
 } satisfies Check;
 
-const REBINDING_LAYERING = {
-  name: "layering",
-  symptom: REBINDING,
-  page: "rebinding/layering.md",
-  engines: [WALKER],
-  forms: [],
-  findingSpecifics: [],
-} satisfies Check;
-
 const createSettingsFixtures = () => {
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
@@ -106,10 +97,6 @@ const createSettingsFixtures = () => {
   ];
 
   return {
-    loopKeywordLoops: LOOP_KEYWORD_LOOPS,
-    loopKeywordTestBody: LOOP_KEYWORD_TEST_BODY,
-    rebindingTestBody: REBINDING_TEST_BODY,
-    rebindingLayering: REBINDING_LAYERING,
     settingsCatalogue,
     catalogues,
   };
@@ -158,16 +145,16 @@ describe("createNamedCheckChoices", () => {
         checks: [
           {
             address: first.address,
-            check: fixtures.loopKeywordTestBody,
+            check: LOOP_KEYWORD_TEST_BODY,
             choice: { state: "run", mechanism: "walker", settings: first },
           },
           {
             address: second.address,
-            check: fixtures.rebindingTestBody,
+            check: REBINDING_TEST_BODY,
             choice: { state: "run", mechanism: "walker", settings: second },
           },
         ],
-        available: [fixtures.loopKeywordLoops],
+        available: [LOOP_KEYWORD_LOOPS],
       },
       catalogue: fixtures.settingsCatalogue,
     });
@@ -199,16 +186,16 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: { ruleSet: "hone", check: "loop-keyword#test-body" },
-          check: fixtures.loopKeywordTestBody,
+          check: LOOP_KEYWORD_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: undefined },
         },
         {
           address: { ruleSet: "hone", check: "rebinding#test-body" },
-          check: fixtures.rebindingTestBody,
+          check: REBINDING_TEST_BODY,
           choice: { state: "not-adopted" },
         },
       ],
-      available: [fixtures.loopKeywordLoops],
+      available: [LOOP_KEYWORD_LOOPS],
     });
   });
   it("runs one check while its sibling on the same piece is unlisted", () => {
@@ -230,11 +217,11 @@ describe("createNamedCheckChoices", () => {
         checks: [
           {
             address: listed.address,
-            check: fixtures.loopKeywordTestBody,
+            check: LOOP_KEYWORD_TEST_BODY,
             choice: { state: "run", mechanism: "walker", settings: undefined },
           },
         ],
-        available: [fixtures.loopKeywordLoops],
+        available: [LOOP_KEYWORD_LOOPS],
       },
       catalogue: fixtures.settingsCatalogue,
     });
@@ -261,16 +248,16 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: LISTED_TEST_BODY[0].address,
-          check: fixtures.loopKeywordTestBody,
+          check: LOOP_KEYWORD_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: undefined },
         },
         {
           address: LISTED_TEST_BODY[1].address,
-          check: fixtures.rebindingTestBody,
+          check: REBINDING_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings },
         },
       ],
-      available: [fixtures.loopKeywordLoops],
+      available: [LOOP_KEYWORD_LOOPS],
     });
   });
 
@@ -286,7 +273,7 @@ describe("createNamedCheckChoices", () => {
     });
 
     assert(choices.outcome === "ok");
-    expect(choices.value.available).toEqual([fixtures.loopKeywordLoops]);
+    expect(choices.value.available).toEqual([LOOP_KEYWORD_LOOPS]);
   });
 
   it("offers no team check as available for a listed Hone symptom that shares its name", () => {
@@ -296,7 +283,7 @@ describe("createNamedCheckChoices", () => {
     const team = { name: teamName.value };
     const teamLoopKeyword: Symptom = { ...LOOP_KEYWORD, ruleSet: team };
     const teamLoops: Check = {
-      ...fixtures.loopKeywordLoops,
+      ...LOOP_KEYWORD_LOOPS,
       name: "team-loops",
       symptom: teamLoopKeyword,
     };
@@ -323,14 +310,22 @@ describe("createNamedCheckChoices", () => {
     });
 
     assert(choices.outcome === "ok");
-    expect(choices.value.available).toEqual([fixtures.loopKeywordLoops]);
+    expect(choices.value.available).toEqual([LOOP_KEYWORD_LOOPS]);
   });
 
   it("chooses only the listed checks when the catalogue gains a check under a listed symptom, and offers the new check as available", () => {
     const fixtures = createSettingsFixtures();
+    const rebindingLayering = {
+      name: "layering",
+      symptom: REBINDING,
+      page: "rebinding/layering.md",
+      engines: [WALKER],
+      forms: [],
+      findingSpecifics: [],
+    } satisfies Check;
     const grown = {
       ...fixtures.settingsCatalogue,
-      checks: [...fixtures.settingsCatalogue.checks, fixtures.rebindingLayering],
+      checks: [...fixtures.settingsCatalogue.checks, rebindingLayering],
       reviewOnlyChecks: [],
     };
 
@@ -351,21 +346,21 @@ describe("createNamedCheckChoices", () => {
         checks: [
           {
             address: LISTED_TEST_BODY[0].address,
-            check: fixtures.loopKeywordTestBody,
+            check: LOOP_KEYWORD_TEST_BODY,
             choice: { state: "run", mechanism: "walker", settings: undefined },
           },
           {
             address: LISTED_TEST_BODY[1].address,
-            check: fixtures.rebindingTestBody,
+            check: REBINDING_TEST_BODY,
             choice: { state: "run", mechanism: "walker", settings: undefined },
           },
           {
             address: LISTED_LOOPS.address,
-            check: fixtures.loopKeywordLoops,
+            check: LOOP_KEYWORD_LOOPS,
             choice: { state: "not-adopted" },
           },
         ],
-        available: [fixtures.rebindingLayering],
+        available: [rebindingLayering],
       },
       catalogue: grown,
     });
@@ -523,12 +518,12 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: first.address,
-          check: fixtures.loopKeywordTestBody,
+          check: LOOP_KEYWORD_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: undefined },
         },
         {
           address: second.address,
-          check: fixtures.rebindingTestBody,
+          check: REBINDING_TEST_BODY,
           choice: {
             state: "run",
             mechanism: "walker",
@@ -537,7 +532,7 @@ describe("createNamedCheckChoices", () => {
           },
         },
       ],
-      available: [fixtures.loopKeywordLoops],
+      available: [LOOP_KEYWORD_LOOPS],
     });
   });
 

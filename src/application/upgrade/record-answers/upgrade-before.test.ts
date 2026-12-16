@@ -220,7 +220,6 @@ const createEslintMeasuredBefore = (request: {
   readonly edition: Edition;
   readonly loops: ClauseAddress;
 }) => {
-  const loopCheck: Check = LOOP;
   const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
     outcome: "ok",
     value: createEslintSelection({ edition: request.edition, loops: request.loops }),
@@ -245,7 +244,7 @@ const createEslintMeasuredBefore = (request: {
           {
             clause: request.loops,
             sight: { kind: "one-symptom", symptom: LOOP.symptom },
-            checks: [loopCheck],
+            checks: [LOOP],
           },
         ],
       },

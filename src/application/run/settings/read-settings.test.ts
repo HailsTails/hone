@@ -104,10 +104,6 @@ const REBINDING_TEST_BODY = {
 } satisfies Check;
 
 const createSettingsFixtures = () => {
-  const loopKeywordLoops: Check = LOOP_KEYWORD_LOOPS;
-  const loopKeywordTestBody: Check = LOOP_KEYWORD_TEST_BODY;
-  const rebindingTestBody: Check = REBINDING_TEST_BODY;
-
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -116,11 +112,11 @@ const createSettingsFixtures = () => {
     recordKinds: [AUTHORISED_LOCATION, DEBT],
     symptoms: [LOOP_KEYWORD, REBINDING],
     reviewOnlyChecks: [],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
-  return { loopKeywordLoops, loopKeywordTestBody, rebindingTestBody, settingsCatalogue };
+  return { settingsCatalogue };
 };
 
 const createLoopsPiece = ({
@@ -244,7 +240,7 @@ const createTeamSources = (request: {
 
 describe("readNamedSettings and the settings document", () => {
   it("gives the selected checks with their binding and edition from the document", () => {
-    const { loopKeywordLoops, settingsCatalogue } = createSettingsFixtures();
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
@@ -264,7 +260,7 @@ describe("readNamedSettings and the settings document", () => {
     expect(settingsRead.value.selection.selected).toEqual([
       {
         address: LOOPS_ADDRESS,
-        check: loopKeywordLoops,
+        check: LOOP_KEYWORD_LOOPS,
         exceptions: "allowed",
         editions: loopsPiece.editions,
         binding: {
@@ -283,7 +279,7 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("gives the checks the document leaves not adopted, not run or excluded, and the available ones", () => {
-    const { loopKeywordTestBody, rebindingTestBody, settingsCatalogue } = createSettingsFixtures();
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
@@ -308,12 +304,12 @@ describe("readNamedSettings and the settings document", () => {
       notAdopted: [
         {
           address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#test-body" },
-          check: loopKeywordTestBody,
+          check: LOOP_KEYWORD_TEST_BODY,
           choice: { state: "not-adopted" },
         },
         {
           address: { ruleSet: TOOL_RULE_SET, check: "rebinding#test-body" },
-          check: rebindingTestBody,
+          check: REBINDING_TEST_BODY,
           choice: { state: "not-adopted" },
         },
       ],
@@ -362,7 +358,7 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("holds the catalogue it reads as the content the selected checks are looked up in", () => {
-    const { loopKeywordLoops, settingsCatalogue } = createSettingsFixtures();
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
@@ -385,7 +381,7 @@ describe("readNamedSettings and the settings document", () => {
     });
 
     expect({ heldLoops, catalogue: content.catalogue }).toEqual({
-      heldLoops: { outcome: "ok", value: loopKeywordLoops },
+      heldLoops: { outcome: "ok", value: LOOP_KEYWORD_LOOPS },
       catalogue: settingsCatalogue,
     });
   });
@@ -527,7 +523,7 @@ describe("readNamedSettings and the settings document", () => {
     expect(selection.selected).toEqual([
       {
         address: LOOPS_ADDRESS,
-        check: fixtures.loopKeywordLoops,
+        check: LOOP_KEYWORD_LOOPS,
         exceptions: "allowed",
         editions: loopsPiece.editions,
         binding: {
@@ -548,7 +544,7 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("binds a selected check with the scope its piece declares", () => {
-    const { loopKeywordLoops, settingsCatalogue } = createSettingsFixtures();
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -573,7 +569,7 @@ describe("readNamedSettings and the settings document", () => {
     expect(selected).toEqual([
       {
         address: LOOPS_ADDRESS,
-        check: loopKeywordLoops,
+        check: LOOP_KEYWORD_LOOPS,
         exceptions: "allowed",
         editions: loopsPiece.editions,
         binding: {
@@ -593,7 +589,7 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("binds a selected check with the specific editions its piece declares", () => {
-    const { loopKeywordLoops, settingsCatalogue } = createSettingsFixtures();
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -618,7 +614,7 @@ describe("readNamedSettings and the settings document", () => {
     expect(selected).toEqual([
       {
         address: LOOPS_ADDRESS,
-        check: loopKeywordLoops,
+        check: LOOP_KEYWORD_LOOPS,
         exceptions: "allowed",
         editions: loopsPiece.editions,
         binding: {
@@ -1010,8 +1006,8 @@ describe("readNamedSettings", () => {
       ...fixtures.settingsCatalogue,
       symptoms: [teamSymptom],
       reviewOnlyChecks: [],
-      checks: [{ ...fixtures.loopKeywordLoops, symptom: teamSymptom }],
-      ...extend(acme, fixtures.loopKeywordLoops),
+      checks: [{ ...LOOP_KEYWORD_LOOPS, symptom: teamSymptom }],
+      ...extend(acme, LOOP_KEYWORD_LOOPS),
     };
 
     const read = readNamedSettings({
@@ -1047,7 +1043,7 @@ describe("readNamedSettings", () => {
 
   it("binds a team's check under a symptom that shares its name with one of Hone's, beside Hone's own", () => {
     const fixtures = createSettingsFixtures();
-    const { loopKeywordLoops, settingsCatalogue } = fixtures;
+    const { settingsCatalogue } = fixtures;
     const root = createAbsoluteRoot(INSTALL_ROOT);
     assert(root.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
@@ -1081,7 +1077,7 @@ describe("readNamedSettings", () => {
     expect(settingsRead.value.selection.selected).toEqual([
       {
         address: LOOPS_ADDRESS,
-        check: loopKeywordLoops,
+        check: LOOP_KEYWORD_LOOPS,
         exceptions: "allowed",
         editions: piece.editions,
         binding: honeBinding,
@@ -1244,7 +1240,7 @@ describe("readNamedSettings", () => {
     expect(reading.value.selection.selected).toEqual([
       {
         address: rebinding,
-        check: fixtures.rebindingTestBody,
+        check: REBINDING_TEST_BODY,
         exceptions: "allowed",
         editions: piece.editions,
         binding: {
@@ -1298,7 +1294,7 @@ describe("readNamedSettings", () => {
     const { notRun, notAdopted } = reading.value.selection;
 
     expect(notRun).toEqual([
-      { address: loop, check: fixtures.loopKeywordTestBody, choice: { state: "not-run" } },
+      { address: loop, check: LOOP_KEYWORD_TEST_BODY, choice: { state: "not-run" } },
     ]);
     expect(notAdopted).toEqual([]);
   });
@@ -1336,7 +1332,7 @@ describe("readNamedSettings", () => {
     expect(reading.value.selection.selected).toStrictEqual([
       {
         address: LOOPS_ADDRESS,
-        check: fixtures.loopKeywordLoops,
+        check: LOOP_KEYWORD_LOOPS,
         exceptions: "allowed",
         editions: piece.editions,
         forfeiture: "no-new-findings",
@@ -1344,7 +1340,7 @@ describe("readNamedSettings", () => {
       },
       {
         address: testBody,
-        check: fixtures.loopKeywordTestBody,
+        check: LOOP_KEYWORD_TEST_BODY,
         exceptions: "allowed",
         editions: piece.editions,
         binding: {

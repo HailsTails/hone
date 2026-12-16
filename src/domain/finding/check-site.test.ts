@@ -269,10 +269,6 @@ const ANGLE_BRACKETS_CHECK = {
 } satisfies Check;
 
 const createReportFixtures = () => {
-  const clockCheck: Check = CLOCK_CHECK;
-  const testBodyCheck: Check = TEST_BODY_CHECK;
-  const castCheck: Check = CAST_CHECK;
-
   const reportCatalogue: SymptomCatalogue = {
     principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
     rules: [
@@ -287,25 +283,16 @@ const createReportFixtures = () => {
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
     reviewOnlyChecks: [],
-    checks: [clockCheck, testBodyCheck, castCheck],
+    checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
     namedBans: [{ outsideDependency: "lodash" }],
   };
 
-  const angleBracketsCheck: Check = ANGLE_BRACKETS_CHECK;
-
   const twoCastChecks: SymptomCatalogue = {
     ...reportCatalogue,
-    checks: [...reportCatalogue.checks, angleBracketsCheck],
+    checks: [...reportCatalogue.checks, ANGLE_BRACKETS_CHECK],
   };
 
-  return {
-    clockCheck,
-    testBodyCheck,
-    castCheck,
-    reportCatalogue,
-    angleBracketsCheck,
-    twoCastChecks,
-  };
+  return { reportCatalogue, twoCastChecks };
 };
 
 const CLOCK_FINDING = {

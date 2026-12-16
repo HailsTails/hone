@@ -115,10 +115,6 @@ const createSettingsCatalogue = (request: {
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
 }) => {
-  const loopKeywordLoops: Check = LOOP_KEYWORD_LOOPS;
-  const loopKeywordTestBody: Check = LOOP_KEYWORD_TEST_BODY;
-  const rebindingTestBody: Check = REBINDING_TEST_BODY;
-
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -127,7 +123,7 @@ const createSettingsCatalogue = (request: {
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [LOOP_KEYWORD, REBINDING],
     reviewOnlyChecks: [],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
@@ -139,7 +135,7 @@ const createSettingsCatalogue = (request: {
         {
           clause: request.loops,
           sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-          checks: [loopKeywordLoops],
+          checks: [LOOP_KEYWORD_LOOPS],
         },
         {
           clause: request.testBody,
@@ -150,7 +146,7 @@ const createSettingsCatalogue = (request: {
               { form: "a-let", symptom: REBINDING_ADDRESS },
             ],
           },
-          checks: [loopKeywordTestBody, rebindingTestBody],
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
         },
         {
           clause: request.layering,
@@ -161,7 +157,7 @@ const createSettingsCatalogue = (request: {
     },
   ];
 
-  return { loopKeywordLoops, catalogues };
+  return { catalogues };
 };
 
 const createSettingsFixtures = (request: {
@@ -242,7 +238,7 @@ describe("createAnsweringOracle", () => {
         {
           kind: "file-carve-out",
           record: fixtures.carveOut,
-          answer: { credit: "findings", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -290,7 +286,7 @@ describe("createAnsweringOracle", () => {
         {
           kind: "file-carve-out",
           record: fixtures.carveOut,
-          answer: { credit: "suppression-only", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "suppression-only", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });

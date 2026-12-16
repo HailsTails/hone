@@ -349,11 +349,10 @@ const createEngineRun = (request: {
 
 const createTeamCastSelected = (request: {
   readonly castSelection: RunReportRequest["selection"]["selected"][number];
-  readonly castCheck: Check;
   readonly acme: TeamRuleSet;
 }) => {
   const teamCastCheck: Check = {
-    ...request.castCheck,
+    ...CAST_CHECK,
     symptom: { ruleSet: request.acme, name: "claimed-type" },
   };
   const teamSelected: RunReportRequest["selection"]["selected"][number] = {
@@ -474,10 +473,6 @@ const MEASURED_NOTHING_TOUCHED: TouchedSet = { measured: "yes", paths: new Set()
 const RUN_PATHS = ["src/a.ts", "src/b.ts", "hone.eslint.mjs"] as const;
 
 const createReportCatalogue = () => {
-  const clockCheck: Check = CLOCK_CHECK;
-  const testBodyCheck: Check = TEST_BODY_CHECK;
-  const castCheck: Check = CAST_CHECK;
-
   const reportCatalogue: SymptomCatalogue = {
     principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
     rules: [
@@ -492,11 +487,11 @@ const createReportCatalogue = () => {
     recordKinds: [AUTHORISED_LOCATION, DEBT],
     symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
     reviewOnlyChecks: [],
-    checks: [clockCheck, testBodyCheck, castCheck],
+    checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
     namedBans: [{ outsideDependency: "lodash" }],
   };
 
-  return { clockCheck, testBodyCheck, castCheck, reportCatalogue };
+  return { reportCatalogue };
 };
 
 const createReportFixtures = () => {
@@ -527,9 +522,9 @@ const createReportFixtures = () => {
       catalogues: [
         {
           checks: [
-            { ...catalogue.clockCheck, heldSymptom: DATE_USED_DIRECTLY },
-            { ...catalogue.testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
-            { ...catalogue.castCheck, heldSymptom: CLAIMED_TYPE },
+            { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+            { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+            { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
           ],
         },
       ],
@@ -772,7 +767,6 @@ describe("createNamedRunReport, findings and records", () => {
     const teamClaimedType: Symptom = { ...CLAIMED_TYPE, ruleSet: acme };
     const { teamCastCheck, teamSelected } = createTeamCastSelected({
       castSelection,
-      castCheck: fixtures.castCheck,
       acme,
     });
     const teamHit: BoundCheckHit = { ...castHit, ruleSet: acme, file: fileB };
@@ -783,7 +777,7 @@ describe("createNamedRunReport, findings and records", () => {
     const catalogue = {
       ...fixtures.reportCatalogue,
       symptoms: [CLAIMED_TYPE, teamClaimedType],
-      checks: [fixtures.castCheck, teamCastCheck],
+      checks: [CAST_CHECK, teamCastCheck],
     };
 
     const report = createNamedRunReport({
@@ -795,7 +789,7 @@ describe("createNamedRunReport, findings and records", () => {
         catalogues: [
           {
             checks: [
-              { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
+              { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
               { ...teamCastCheck, heldSymptom: teamClaimedType },
             ],
           },
@@ -829,7 +823,6 @@ describe("createNamedRunReport, findings and records", () => {
     const teamClaimedType: Symptom = { ...CLAIMED_TYPE, ruleSet: acme };
     const { teamCastCheck, teamSelected } = createTeamCastSelected({
       castSelection,
-      castCheck: fixtures.castCheck,
       acme,
     });
     const teamHit: BoundCheckHit = { ...createCastHit({ file: fileA }), ruleSet: acme };
@@ -841,7 +834,7 @@ describe("createNamedRunReport, findings and records", () => {
     const catalogue = {
       ...fixtures.reportCatalogue,
       symptoms: [CLAIMED_TYPE, teamClaimedType],
-      checks: [fixtures.castCheck, teamCastCheck],
+      checks: [CAST_CHECK, teamCastCheck],
     };
 
     const report = createNamedRunReport({
@@ -853,7 +846,7 @@ describe("createNamedRunReport, findings and records", () => {
         catalogues: [
           {
             checks: [
-              { ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE },
+              { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
               { ...teamCastCheck, heldSymptom: teamClaimedType },
             ],
           },
@@ -884,8 +877,8 @@ describe("createNamedRunReport, findings and records", () => {
     assert(edition.outcome === "ok");
     const cast = createCastSelection({ edition: edition.value });
     const teamCheck = {
-      ...fixtures.castCheck,
-      symptom: { ...fixtures.castCheck.symptom, ruleSet: acme },
+      ...CAST_CHECK,
+      symptom: { ...CAST_CHECK.symptom, ruleSet: acme },
       heldSymptom: { ...CLAIMED_TYPE, ruleSet: acme },
       engines: [WALKER],
     };
@@ -897,7 +890,7 @@ describe("createNamedRunReport, findings and records", () => {
     };
     const teamHit = { ...castHit, ruleSet: acme };
     const engines = createCheckEngines({
-      catalogues: [{ checks: [{ ...fixtures.castCheck, heldSymptom: CLAIMED_TYPE }, teamCheck] }],
+      catalogues: [{ checks: [{ ...CAST_CHECK, heldSymptom: CLAIMED_TYPE }, teamCheck] }],
     });
     const increased = { kind: "increased", ceiling: 0, observed: 1, files: [fileA] } as const;
 
@@ -950,7 +943,7 @@ describe("createNamedRunReport, findings and records", () => {
         selected: [
           {
             address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
-            check: fixtures.clockCheck,
+            check: CLOCK_CHECK,
             exceptions: "allowed",
             binding: {
               address: "date-used-directly#clock-sources",
@@ -2088,8 +2081,7 @@ describe("createNamedRunReport, the selection and the settings", () => {
     });
     assert(repoPaths.outcome === "ok");
     const [fileA, fileB, distFolder] = repoPaths.value;
-    const fixtures = createReportFixtures();
-    const { runRequest, castCheck, clockCheck, testBodyCheck } = fixtures;
+    const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -2114,28 +2106,28 @@ describe("createNamedRunReport, the selection and the settings", () => {
         notAdopted: [
           {
             address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
-            check: clockCheck,
+            check: CLOCK_CHECK,
             choice: { state: "not-adopted" },
           },
         ],
         notRun: [
           {
             address: { ruleSet: TOOL_RULE_SET, check: "branch-in-a-test#test-body" },
-            check: testBodyCheck,
+            check: TEST_BODY_CHECK,
             choice: { state: "not-run" },
           },
         ],
       },
       excluded: [distFolder],
       notes: [{ kind: "declared-not-read", key: "layers" }],
-      available: [{ ...castCheck, name: "syntax" }],
+      available: [{ ...CAST_CHECK, name: "syntax" }],
     });
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
       excluded: ["dist"],
-      "not-adopted": [{ name: "clock-sources", symptom: clockCheck.symptom }],
-      "not-run": [{ name: "test-body", symptom: testBodyCheck.symptom }],
+      "not-adopted": [{ name: "clock-sources", symptom: CLOCK_CHECK.symptom }],
+      "not-run": [{ name: "test-body", symptom: TEST_BODY_CHECK.symptom }],
       editions: [{ check: cast, engine: ESLINT_ENGINE, edition: "1", latest: "2" }],
       available: [{ name: "syntax", symptom: CLAIMED_TYPE_ADDRESS }],
       "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
@@ -2827,7 +2819,6 @@ describe("mapSettingsToReportSettings", () => {
     assert(dist.outcome === "ok");
     const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
     const notes = [{ kind: "declared-not-read", key: "layers" }] as const;
-    const { clockCheck } = createReportCatalogue();
     const selection = {
       selected: [],
       notRun: [],
@@ -2843,7 +2834,7 @@ describe("mapSettingsToReportSettings", () => {
       target: undefined,
       conventions: { ...DEFAULT_CONVENTIONS, generated, fixtures: ["testdata"] },
       notes,
-      available: [clockCheck],
+      available: [CLOCK_CHECK],
       selection,
     };
 
@@ -2855,7 +2846,7 @@ describe("mapSettingsToReportSettings", () => {
       fixtures: ["testdata"],
       generated,
       notes,
-      available: [clockCheck],
+      available: [CLOCK_CHECK],
     });
   });
 });

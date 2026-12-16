@@ -134,10 +134,6 @@ const createCatalogues = (addresses: {
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
 }): readonly UpgradeCatalogue[] => {
-  const loopKeywordLoops: Check = LOOP_KEYWORD_LOOPS;
-  const loopKeywordTestBody: Check = LOOP_KEYWORD_TEST_BODY;
-  const rebindingTestBody: Check = REBINDING_TEST_BODY;
-
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -146,19 +142,19 @@ const createCatalogues = (addresses: {
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [LOOP_KEYWORD, REBINDING],
     reviewOnlyChecks: [],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
   return [
     {
       ruleSet: TOOL_RULE_SET,
-      catalogue: { ...settingsCatalogue, checks: [loopKeywordLoops] },
+      catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
       versionOneClauses: [
         {
           clause: addresses.loops,
           sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-          checks: [loopKeywordLoops],
+          checks: [LOOP_KEYWORD_LOOPS],
         },
         {
           clause: addresses.testBody,
@@ -169,7 +165,7 @@ const createCatalogues = (addresses: {
               { form: "a-let", symptom: REBINDING_ADDRESS },
             ],
           },
-          checks: [loopKeywordTestBody, rebindingTestBody],
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
         },
         {
           clause: addresses.layering,
@@ -558,14 +554,12 @@ const createPrunedDebt = (request: {
   readonly debtFile: RepoPath;
   readonly goneFile: RepoPath;
 }): PrunableDebt => {
-  const loopKeywordLoops: Check = LOOP_KEYWORD_LOOPS;
-
   return {
     place: { file: request.debtFile, index: 0 },
     debt: {
       kind: "debt",
       symptom: LOOP_KEYWORD,
-      reach: { reaches: "one-check", check: loopKeywordLoops },
+      reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
       file: request.goneFile,
       holding: { held: "stated" },
     },

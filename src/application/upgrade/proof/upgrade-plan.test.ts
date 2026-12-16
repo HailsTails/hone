@@ -226,10 +226,6 @@ const createSettingsCatalogue = (request: {
   readonly layering: ClauseAddress;
   readonly imports: ClauseAddress;
 }) => {
-  const loopKeywordLoops: Check = LOOP_KEYWORD_LOOPS;
-  const loopKeywordTestBody: Check = LOOP_KEYWORD_TEST_BODY;
-  const rebindingTestBody: Check = REBINDING_TEST_BODY;
-
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -238,7 +234,7 @@ const createSettingsCatalogue = (request: {
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [LOOP_KEYWORD, REBINDING],
     reviewOnlyChecks: [],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
@@ -246,7 +242,7 @@ const createSettingsCatalogue = (request: {
     {
       clause: request.loops,
       sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-      checks: [loopKeywordLoops],
+      checks: [LOOP_KEYWORD_LOOPS],
     },
     {
       clause: request.testBody,
@@ -257,7 +253,7 @@ const createSettingsCatalogue = (request: {
           { form: "a-let", symptom: REBINDING_ADDRESS },
         ],
       },
-      checks: [loopKeywordTestBody, rebindingTestBody],
+      checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     },
     {
       clause: request.layering,
@@ -269,12 +265,12 @@ const createSettingsCatalogue = (request: {
   const catalogues: readonly UpgradeCatalogue[] = [
     {
       ruleSet: TOOL_RULE_SET,
-      catalogue: { ...settingsCatalogue, checks: [loopKeywordLoops] },
+      catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
       versionOneClauses,
     },
   ];
 
-  return { loopKeywordLoops, settingsCatalogue, versionOneClauses, catalogues };
+  return { settingsCatalogue, versionOneClauses, catalogues };
 };
 
 const createImportFixtures = (request: {
@@ -373,7 +369,7 @@ const createReadingFixtures = (request: {
   const findingsOnLoops = {
     kind: "file-carve-out",
     record: carveOut,
-    answer: { credit: "findings", checks: [settings.loopKeywordLoops] },
+    answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
   } as const;
 
   const planDefaults = {
@@ -396,7 +392,7 @@ const createSettingsFixtures = (request: {
 
   const carveOutInput: RecordInput = {
     ...settings.carveOutHead,
-    answer: { credit: "findings", checks: [settings.loopKeywordLoops] },
+    answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
   };
 
   const debtLine = {
@@ -1027,7 +1023,7 @@ describe("createUpgradePlan", () => {
         catalogue: {
           ...fixtures.settingsCatalogue,
           symptoms: [REBINDING],
-          checks: [fixtures.loopKeywordLoops],
+          checks: [LOOP_KEYWORD_LOOPS],
         },
         versionOneClauses: fixtures.versionOneClauses,
       },
@@ -1051,7 +1047,7 @@ describe("createUpgradePlan", () => {
       outcome: "failed",
       error: {
         kind: "mapping-refused",
-        refusals: [{ kind: "symptom-unheld", symptom: fixtures.loopKeywordLoops.symptom }],
+        refusals: [{ kind: "symptom-unheld", symptom: LOOP_KEYWORD_LOOPS.symptom }],
       },
     });
   });
@@ -1076,7 +1072,7 @@ describe("createUpgradePlan", () => {
       catalogues: [
         {
           ruleSet: TOOL_RULE_SET,
-          catalogue: { ...fixtures.settingsCatalogue, checks: [fixtures.loopKeywordLoops] },
+          catalogue: { ...fixtures.settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
           versionOneClauses: fixtures.versionOneClauses,
         },
       ],

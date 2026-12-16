@@ -459,7 +459,6 @@ const CAST_CHECK = {
 } satisfies Check;
 
 const createReport = () => {
-  const castCheck: Check = CAST_CHECK;
   const catalogue: SymptomCatalogue = {
     principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
     rules: [
@@ -474,10 +473,10 @@ const createReport = () => {
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
     reviewOnlyChecks: [],
-    checks: [CLOCK_CHECK, TEST_BODY_CHECK, castCheck],
+    checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
     namedBans: [{ outsideDependency: "lodash" }],
   };
-  return { catalogue, castCheck };
+  return { catalogue };
 };
 
 const FILE_A = repoPathOf("src/a.ts");
@@ -485,7 +484,7 @@ const FILE_A = repoPathOf("src/a.ts");
 const createSettingsReading = (request: {
   readonly forfeiture: ForfeitureAssessment;
   readonly edition: Edition;
-  readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
+  readonly reportParts: { readonly catalogue: SymptomCatalogue };
 }): NamedSettingsReading => ({
   content: createRuleContent({
     catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.reportParts.catalogue }],
@@ -495,7 +494,7 @@ const createSettingsReading = (request: {
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-        check: request.reportParts.castCheck,
+        check: CAST_CHECK,
         exceptions: "allowed",
         binding: {
           address: "claimed-type#cast-expressions",
@@ -605,7 +604,7 @@ const runHoldingNatives = (request: {
 const createNativeHoldingStages = (request: {
   readonly nativeExceptions: readonly BoundCheckException[];
   readonly edition: Edition;
-  readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
+  readonly reportParts: { readonly catalogue: SymptomCatalogue };
 }): RepositoryStages =>
   createStubStages({
     edition: request.edition,
@@ -618,7 +617,7 @@ const createNativeHoldingStages = (request: {
 const createSettingsStage = (request: {
   readonly forfeiture: ForfeitureAssessment;
   readonly edition: Edition;
-  readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
+  readonly reportParts: { readonly catalogue: SymptomCatalogue };
 }) =>
   vi
     .fn<VersionTwoStages["settings"]>()
@@ -644,7 +643,7 @@ const createStubStages = ({
   ...request
 }: Partial<RepositoryStages> & {
   readonly edition: Edition;
-  readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
+  readonly reportParts: { readonly catalogue: SymptomCatalogue };
 }): RepositoryStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
@@ -1541,7 +1540,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       record: {
         kind: "debt",
         symptom: CLAIMED_TYPE,
-        reach: { reaches: "one-check", check: reportParts.castCheck },
+        reach: { reaches: "one-check", check: CAST_CHECK },
         file: FILE_A,
         holding: { held: "stated" },
         findings: 1,
@@ -1634,7 +1633,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
 describe("versionTwoPruneDebtCommandOf", () => {
   const createHeldDebtStages = (request: {
     readonly edition: Edition;
-    readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
+    readonly reportParts: { readonly catalogue: SymptomCatalogue };
   }) =>
     createStubStages({
       ...request,
@@ -1842,7 +1841,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
   const runPruneWhileEngineRan = async (request: {
     readonly run: NamedEngineRun;
     readonly edition: Edition;
-    readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
+    readonly reportParts: { readonly catalogue: SymptomCatalogue };
   }) => {
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
@@ -1959,7 +1958,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       record: {
         kind: "authorised-location",
         symptom: CLAIMED_TYPE,
-        reach: { reaches: "one-check", check: reportParts.castCheck },
+        reach: { reaches: "one-check", check: CAST_CHECK },
         file: FILE_A,
         holding: {
           held: "carried",

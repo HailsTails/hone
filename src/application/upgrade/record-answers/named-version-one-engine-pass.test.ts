@@ -122,8 +122,6 @@ const ESLINT_REPORT: NamedEngineRun = {
 };
 
 const createCatalogueFixtures = (request: { readonly loops: ClauseAddress }) => {
-  const loop: Check = LOOP;
-
   const catalogue: SymptomCatalogue = {
     principles: [],
     rules: [],
@@ -132,7 +130,7 @@ const createCatalogueFixtures = (request: { readonly loops: ClauseAddress }) => 
     recordKinds: [DEBT, AUTHORISED],
     symptoms: [LOOP_KEYWORD],
     reviewOnlyChecks: [],
-    checks: [loop],
+    checks: [LOOP],
     namedBans: [],
   };
 
@@ -141,14 +139,14 @@ const createCatalogueFixtures = (request: { readonly loops: ClauseAddress }) => 
     value: { held: "catalogue", catalogue: catalogue },
   } as const;
 
-  const eslintLoop: Check = { ...loop, engines: [{ name: "eslint" }] };
+  const eslintLoop: Check = { ...LOOP, engines: [{ name: "eslint" }] };
 
   const eslintCatalogue: SymptomCatalogue = { ...catalogue, checks: [eslintLoop] };
 
   const loopClause: VersionOneClause = {
     clause: request.loops,
     sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-    checks: [loop],
+    checks: [LOOP],
   };
 
   const upgradeCatalogue: UpgradeCatalogue = {
@@ -164,7 +162,6 @@ const createCatalogueFixtures = (request: { readonly loops: ClauseAddress }) => 
   };
 
   return {
-    loop,
     catalogue,
     catalogueHeld,
     eslintCatalogue,
@@ -238,7 +235,7 @@ const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
   const createTeamCatalogue = (acme: TeamRuleSet): UpgradeCatalogue => {
     const teamClause = { ...request.loops, ruleSet: acme };
     const teamLoop: Check = {
-      ...fixtures.loop,
+      ...LOOP,
       symptom: { ruleSet: acme, name: "loop-keyword" },
     };
     return {
