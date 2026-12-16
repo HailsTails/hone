@@ -6,6 +6,7 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
@@ -44,6 +45,8 @@ describe("runnerEnginesOver", () => {
     const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue(UNLOADABLE);
     const modules = { load: vi.fn<ModuleLoaderPort["load"]>() };
     const path = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
@@ -53,6 +56,7 @@ describe("runnerEnginesOver", () => {
       modules,
       path,
       moduleExtension: ".ts",
+      projectionFile: projectionFile.value,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -80,6 +84,61 @@ describe("runnerEnginesOver", () => {
       modules,
       path,
       mechanism: "eslint",
+    });
+  });
+
+  it("hands the loaded projection steps the planning request of the version 1 projection", async () => {
+    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const readPlannedFiles = vi
+      .fn()
+      .mockResolvedValue({ outcome: "ok", value: ["disciplines.eslint.mjs"] });
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        projectionSteps: vi
+          .fn()
+          .mockReturnValue({ readPlannedFiles, write: vi.fn(), readNamespacePlugins: vi.fn() }),
+      },
+    });
+    const projection = runnerEnginesOver({ runnerModuleOf }).versionOneProjectionOf({
+      installRoot,
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+      moduleExtension: ".ts",
+      projectionFile: projectionFile.value,
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: vi.fn<FileTextPort["exists"]>(),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+    });
+
+    const inspected = await projection.inspect({
+      installRoot,
+      repoRoot,
+      trackedPaths: [repoPathOf("src/a.ts")],
+      declaredConfigRoots: [],
+      clauses: [],
+      records: [],
+    });
+
+    expect(inspected).toEqual({
+      outcome: "ok",
+      value: { files: ["disciplines.eslint.mjs"], ruleIds: new Map() },
+    });
+    expect(readPlannedFiles).toHaveBeenCalledExactlyOnceWith({
+      repoRoot,
+      installRoot,
+      declaredConfigRoots: [],
+      trackedPaths: ["src/a.ts"],
+      settingsFile: "disciplines.json",
+      projectionFile: projectionFile.value,
+      rules: [],
     });
   });
 });

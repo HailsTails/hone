@@ -326,6 +326,7 @@ export const createUpgradeBeforeInput = (
       ...at,
       fileText: request.projectionFileText,
       modules: command.modules,
+      projectionFile: request.versionOneProjectionFile,
     }),
     loadFailureDetail: ports.loadFailureDetail,
     projectionFile: request.versionOneProjectionFile,

@@ -8,21 +8,27 @@ import * as runnerModule from "./runner.ts";
 const { namedChecksRunner } = runnerModule;
 
 describe("runner", () => {
-  it("exposes the named runner, the named configuration run, the version 1 projection operation and the landing directive reader", () => {
+  it("exposes the named runner, the named configuration run, the projection steps and the landing directive reader", () => {
     expect({ ...runnerModule }).toEqual({
       namedChecksRunner: expect.any(Object),
       mapLandingToEslintDirectives: expect.any(Function),
       namedConfigurationRun: expect.any(Function),
-      versionOneProjectionOver: expect.any(Function),
+      projectionSteps: expect.any(Function),
     });
   });
 
   it("exports a checks runner module core accepts, projecting config overrides and inline disables", () => {
     const parsed = namedChecksRunnerModuleSchema.safeParse(namedChecksRunner);
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toEqual({
       success: true,
-      data: { fileScope: "typescript", projectedKinds: ["config-override", "inline-disable"] },
+      data: {
+        fileScope: "typescript",
+        projectedKinds: ["config-override", "inline-disable"],
+        run: expect.any(Function),
+        conform: expect.any(Function),
+        project: expect.any(Function),
+      },
     });
   });
 

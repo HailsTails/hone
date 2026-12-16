@@ -19,7 +19,7 @@ import {
   createChecksRunnerPorts,
   createRequestChecksRunner,
 } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
-import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/eslint-runner-module.ts";
 import {
   createEslintProjectionFiles,
   type EslintProjectionFiles,
@@ -62,7 +62,12 @@ const REPO_ROOT = absolutePathSchema.parse(
 
 const NAMING_CONVENTION = {
   name: "naming-convention",
-  symptom: expect.objectContaining({ name: "name-off-its-casing" }),
+  symptom: { ruleSet: "hone", name: "name-off-its-casing" },
+};
+
+const FILENAME_CASE = {
+  name: "filename-case",
+  symptom: { ruleSet: "hone", name: "name-off-its-casing" },
 };
 
 const NOT_RUNNING_NAMING_CONVENTION = `{
@@ -71,33 +76,6 @@ const NOT_RUNNING_NAMING_CONVENTION = `{
   "checks": {
     "shorthand-name#identifier-names": "walker",
     "name-off-its-casing#naming-convention": "not-run"
-  }
-}`;
-
-const NOT_ADOPTING_NAMING_CONVENTION = `{
-  "version": 2,
-  "ruleSets": {},
-  "checks": {
-    "shorthand-name#identifier-names": "walker",
-    "name-off-its-casing#naming-convention": "not-adopted"
-  }
-}`;
-
-const RUNNING_NAMING_CONVENTION = `{
-  "version": 2,
-  "ruleSets": {},
-  "checks": {
-    "shorthand-name#identifier-names": "walker",
-    "name-off-its-casing#naming-convention": "eslint"
-  }
-}`;
-
-const WALKER_ONLY = `{
-  "version": 2,
-  "ruleSets": {},
-  "checks": {
-    "shorthand-name#identifier-names": "walker",
-    "name-off-its-casing#filename-case": "not-adopted"
   }
 }`;
 
@@ -289,11 +267,61 @@ const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: str
 };
 
 const WHOLE_WALKER_ONLY_REPORT = {
+  editions: [],
+  forfeitures: [],
+  "projection-problems": [],
+  excluded: [],
+  fixtures: [],
+  "nested-repositories": [],
   findings: [],
+  answered: [],
+  held: [],
   stale: [],
+  unjudged: [],
+  forfeited: [],
+  unrecorded: [],
+  debtCounts: [],
+  debtFindingCounts: new Map(),
+  misnamed: [],
+  paid: [],
   refused: [],
   unmeasured: [],
+  judged: "touched-debt",
   assessment: [],
+  "settings-notes": [],
+  "record-notes": [],
+  carried: [],
+  symptoms: [],
+};
+
+const WHOLE_WALKER_ONLY_VALUE = {
+  content: expect.any(Object),
+  engines: expect.any(Object),
+  touched: { measured: "yes", paths: new Set() },
+  changed: new Set(),
+  runs: [
+    {
+      slices: [],
+      nestedConfigurations: [],
+      unprojectedFolders: [],
+      misnamedRuleIds: [],
+      measured: [
+        { check: "shorthand-name#identifier-names", file: "src/greeting.ts", ruleSet: "hone" },
+      ],
+      hits: [],
+      nativeExceptions: [],
+      projection: "none",
+      mechanism: "walker",
+      coverableKinds: ["inline-disable"],
+      coverage: { kind: "scoped", candidateFiles: ["src/greeting.ts"], inapplicable: [] },
+      comparedOutputs: [],
+    },
+  ],
+  moved: [],
+  records: [],
+  output: "full",
+  request: { kind: "none" },
+  base: { measured: "no", base: { state: "not-given" } },
 };
 
 describe("adopting named checks with an ESLint check adopted but not run, and no ESLint installed", () => {
@@ -308,13 +336,15 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
 
     expect(checked).toEqual({
       outcome: "ok",
-      value: expect.objectContaining({
-        report: expect.objectContaining({
+      value: {
+        ...WHOLE_WALKER_ONLY_VALUE,
+        report: {
           ...WHOLE_WALKER_ONLY_REPORT,
           "not-adopted": [],
-          "not-run": [expect.objectContaining(NAMING_CONVENTION)],
-        }),
-      }),
+          "not-run": [NAMING_CONVENTION],
+          available: [FILENAME_CASE],
+        },
+      },
     });
   });
 
@@ -326,12 +356,15 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
 
     expect(checked).toEqual({
       outcome: "ok",
-      value: expect.objectContaining({
-        report: expect.objectContaining({
+      value: {
+        ...WHOLE_WALKER_ONLY_VALUE,
+        report: {
           ...WHOLE_WALKER_ONLY_REPORT,
-          "not-run": [expect.objectContaining(NAMING_CONVENTION)],
-        }),
-      }),
+          "not-adopted": [],
+          "not-run": [NAMING_CONVENTION],
+          available: [FILENAME_CASE],
+        },
+      },
     });
   });
 });
@@ -340,18 +373,27 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
   it("passes as a whole assessment with no ESLint peer, listing the check as not adopted", async () => {
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
-      settings: NOT_ADOPTING_NAMING_CONVENTION,
+      settings: `{
+      "version": 2,
+      "ruleSets": {},
+      "checks": {
+        "shorthand-name#identifier-names": "walker",
+        "name-off-its-casing#naming-convention": "not-adopted"
+      }
+    }`,
     });
 
     expect(checked).toEqual({
       outcome: "ok",
-      value: expect.objectContaining({
-        report: expect.objectContaining({
+      value: {
+        ...WHOLE_WALKER_ONLY_VALUE,
+        report: {
           ...WHOLE_WALKER_ONLY_REPORT,
-          "not-adopted": [expect.objectContaining(NAMING_CONVENTION)],
+          "not-adopted": [NAMING_CONVENTION],
           "not-run": [],
-        }),
-      }),
+          available: [FILENAME_CASE],
+        },
+      },
     });
   });
 });
@@ -363,10 +405,17 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
-      settings: RUNNING_NAMING_CONVENTION,
+      settings: `{
+      "version": 2,
+      "ruleSets": {},
+      "checks": {
+        "shorthand-name#identifier-names": "walker",
+        "name-off-its-casing#naming-convention": "eslint"
+      }
+    }`,
     });
 
-    expect(checked).toMatchObject({
+    expect(checked).toEqual({
       outcome: "failed",
       error: {
         context: "engines",
@@ -375,7 +424,20 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
           engine: "eslint",
           failure: {
             kind: "toolchain-unavailable",
-            peers: [{ packageName: "eslint" }, { packageName: "@typescript-eslint/parser" }],
+            peers: [
+              {
+                packageName: "eslint",
+                peer: "optional",
+                supported: "^9.39.5 || ^10.15.0",
+                found: "unloadable: missing-peer (package is not installed)",
+              },
+              {
+                packageName: "@typescript-eslint/parser",
+                peer: "optional",
+                supported: "^8.58.0",
+                found: "unloadable: missing-peer (package is not installed)",
+              },
+            ],
           },
         },
       },
@@ -385,12 +447,27 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("lists an omitted sibling check as available without loading ESLint", async () => {
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
-      settings: WALKER_ONLY,
+      settings: `{
+      "version": 2,
+      "ruleSets": {},
+      "checks": {
+        "shorthand-name#identifier-names": "walker",
+        "name-off-its-casing#filename-case": "not-adopted"
+      }
+    }`,
     });
 
-    expect(checked).toMatchObject({
+    expect(checked).toEqual({
       outcome: "ok",
-      value: { report: { findings: [], available: [expect.objectContaining(NAMING_CONVENTION)] } },
+      value: {
+        ...WHOLE_WALKER_ONLY_VALUE,
+        report: {
+          ...WHOLE_WALKER_ONLY_REPORT,
+          "not-adopted": [FILENAME_CASE],
+          "not-run": [],
+          available: [NAMING_CONVENTION],
+        },
+      },
     });
   });
 });

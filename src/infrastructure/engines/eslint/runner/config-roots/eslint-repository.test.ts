@@ -11,6 +11,8 @@ import { eslintRepositoryOver } from "./eslint-repository.ts";
 
 const REPO_ROOT = "/repo";
 
+const SETTINGS_FILE = "disciplines.json";
+
 const posixPath = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
 
 const PACKAGE_JSON = "packages/a/package.json";
@@ -60,6 +62,7 @@ describe("eslintRepositoryOver, package scripts", () => {
       value: '{ "name": "a", "scripts": { "lint": "eslint ." } }',
     });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -81,6 +84,7 @@ describe("eslintRepositoryOver, package scripts", () => {
     const packageJson = createRepoPath(PACKAGE_JSON);
     assert(packageJson.outcome === "ok");
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText: createFileTextPort({ outcome: "ok", value: '{ "name": "a" }' }),
       fileRemoval: REMOVED,
       path: posixPath,
@@ -101,6 +105,7 @@ describe("eslintRepositoryOver, package scripts", () => {
     const packageJson = createRepoPath(PACKAGE_JSON);
     assert(packageJson.outcome === "ok");
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText: createFileTextPort(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
@@ -121,6 +126,7 @@ describe("eslintRepositoryOver, package scripts", () => {
     const packageJson = createRepoPath(PACKAGE_JSON);
     assert(packageJson.outcome === "ok");
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText: createFileTextPort({ outcome: "ok", value: '{ "scripts": ' }),
       fileRemoval: REMOVED,
       path: posixPath,
@@ -129,9 +135,12 @@ describe("eslintRepositoryOver, package scripts", () => {
 
     const scripts = repository.packageScriptsAt({ packagePath: packageJson.value });
 
-    expect(scripts).toMatchObject({
+    expect(scripts).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed" },
+      error: {
+        kind: "tool-failed",
+        detail: "packages/a/package.json: Unexpected end of JSON input",
+      },
     });
   });
 });
@@ -147,6 +156,7 @@ describe("eslintRepositoryOver, suppressions", () => {
       value: '{ "src/a.ts": { "hone/no-class-authoring": { "count": 1 } } }',
     });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -168,6 +178,7 @@ describe("eslintRepositoryOver, suppressions", () => {
     const suppressionsPath = createRepoPath(SUPPRESSIONS);
     assert(suppressionsPath.outcome === "ok");
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText: createFileTextPort(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
@@ -194,6 +205,7 @@ describe("eslintRepositoryOver, a folder's own ESLint config", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
     };
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -227,6 +239,7 @@ describe("eslintRepositoryOver, a folder's own ESLint config", () => {
         .mockReturnValue("absent"),
     };
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -251,6 +264,7 @@ describe("eslintRepositoryOver, projection files", () => {
     const [slice, rootProjection] = paths.value;
     const fileText = createFileTextPort({ outcome: "ok", value: "export default [];\n" });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -282,6 +296,7 @@ describe("eslintRepositoryOver, projection files", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
     };
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -302,6 +317,7 @@ describe("eslintRepositoryOver, projection files", () => {
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText: createFileTextPort(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
@@ -327,6 +343,7 @@ describe("eslintRepositoryOver, projection files", () => {
     assert(slice.outcome === "ok");
     const fileText = createFileTextPort({ outcome: "ok", value: "export default [];\n" });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -354,6 +371,7 @@ describe("eslintRepositoryOver, projection files", () => {
     assert(slice.outcome === "ok");
     const fileRemoval = createFileRemovalPort({ outcome: "ok", value: undefined });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText: createFileTextPort(UNREADABLE),
       fileRemoval,
       path: posixPath,
@@ -377,6 +395,7 @@ describe("eslintRepositoryOver, projection files", () => {
     const slice = createRepoPath(SLICE);
     assert(slice.outcome === "ok");
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText: createFileTextPort(UNREADABLE),
       fileRemoval: createFileRemovalPort({
         outcome: "failed",
@@ -409,6 +428,7 @@ describe("eslintRepositoryOver, projection files", () => {
     const [eslintSuppressions, rootProjection] = paths.value;
     const fileText = createFileTextPort({ outcome: "ok", value: "{}" });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
@@ -435,6 +455,7 @@ describe("eslintRepositoryOver, projection files", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
     };
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
@@ -455,6 +476,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
     assert(repoRoot.outcome === "ok");
     const fileText = createFileTextPort({ outcome: "ok", value: ESLINT_9_PACKAGE });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -474,6 +496,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText: createFileTextPort(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
@@ -493,6 +516,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
       value: '{ "version": "9.39.5", "eslintConfigLookup": "nearest-to-file" }',
     });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -513,6 +537,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
       value: '{ "version": "10.11.0", "eslintConfigLookup": "anywhere" }',
     });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -535,6 +560,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
     };
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -543,7 +569,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
 
     const teamLookup = repository.teamConfigLookup({ trackedPaths: [] });
 
-    expect(teamLookup).toMatchObject({
+    expect(teamLookup).toEqual({
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
@@ -557,6 +583,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
     assert(repoRoot.outcome === "ok");
     const fileText = createFileTextPort({ outcome: "ok", value: ESLINT_9_PACKAGE });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -576,6 +603,7 @@ describe("eslintRepositoryOver, the config lookup", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText: createFileTextPort(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,
@@ -602,6 +630,7 @@ describe("eslintRepositoryOver, source lines", () => {
       value: "class A {}\r\nxs.forEach(visit);\n",
     });
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText,
       fileRemoval: REMOVED,
       path: posixPath,
@@ -623,6 +652,7 @@ describe("eslintRepositoryOver, source lines", () => {
     const source = createRepoPath(SOURCE);
     assert(source.outcome === "ok");
     const repository = eslintRepositoryOver({
+      settingsFile: SETTINGS_FILE,
       fileText: createFileTextPort(UNREADABLE),
       fileRemoval: REMOVED,
       path: posixPath,

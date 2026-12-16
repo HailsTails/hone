@@ -8,43 +8,41 @@ import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { parsedJson } from "../../../../content-files/rule-sets/rule-set-reader.ts";
 import { type ChecksRepository, checksRepositoryOver } from "../checks-runner/checks-repository.ts";
+import { selectionLookupSchema } from "../native-exceptions/eslint-file-schemas.ts";
 import {
   type ConfigLookup,
   configLookupDeclaring,
   type FolderConfiguration,
   folderConfigurationOf,
   teamConfigLookupFor,
-} from "../config-roots/config-lookup.ts";
-import { selectionLookupSchema } from "../native-exceptions/eslint-file-schemas.ts";
+} from "./config-lookup.ts";
 
-const VERSION_ONE_SETTINGS_FILE = "disciplines.json";
-
-type VersionOneLookupRequest = {
+type SettingsLookupRequest = {
+  readonly settingsFile: string;
   readonly fileText: FileTextPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
   readonly trackedPaths: readonly RepoPath[];
 };
 
-const declaredLookup = (request: VersionOneLookupRequest): EslintConfigLookup | undefined => {
+const declaredLookup = (request: SettingsLookupRequest): EslintConfigLookup | undefined => {
   const text = request.fileText.read({
-    path: request.path.join({ segments: [request.repoRoot, VERSION_ONE_SETTINGS_FILE] }),
+    path: request.path.join({ segments: [request.repoRoot, request.settingsFile] }),
   });
   const json = text.outcome === "ok" ? parsedJson({ text: text.value }) : undefined;
   const parsed = json?.outcome === "ok" ? selectionLookupSchema.safeParse(json.value) : undefined;
   return parsed?.success ? parsed.data.eslintConfigLookup : undefined;
 };
 
-const versionOneConfigLookup = (request: VersionOneLookupRequest): EslintConfigLookup =>
+const settingsConfigLookup = (request: SettingsLookupRequest): EslintConfigLookup =>
   configLookupDeclaring({ ...request, declared: declaredLookup(request) });
 
-const versionOneTeamConfigLookup = (
-  request: VersionOneLookupRequest,
+const settingsTeamConfigLookup = (
+  request: SettingsLookupRequest,
 ): Result<ConfigLookup, RunnerFailure> =>
   teamConfigLookupFor({
     ...request,
-    lookup: versionOneConfigLookup(request),
-    settingsFile: VERSION_ONE_SETTINGS_FILE,
+    lookup: settingsConfigLookup(request),
   });
 
 export type TrackedPathsRequest = { readonly trackedPaths: readonly RepoPath[] };
@@ -56,13 +54,14 @@ export type EslintRepository = ChecksRepository & {
 };
 
 export const eslintRepositoryOver = (request: {
+  readonly settingsFile: string;
   readonly fileText: FileTextPort;
   readonly fileRemoval: FileRemovalPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
 }): EslintRepository => ({
   ...checksRepositoryOver(request),
-  configLookup: ({ trackedPaths }) => versionOneConfigLookup({ ...request, trackedPaths }),
-  teamConfigLookup: ({ trackedPaths }) => versionOneTeamConfigLookup({ ...request, trackedPaths }),
+  configLookup: ({ trackedPaths }) => settingsConfigLookup({ ...request, trackedPaths }),
+  teamConfigLookup: ({ trackedPaths }) => settingsTeamConfigLookup({ ...request, trackedPaths }),
   folderConfiguration: ({ folder }) => folderConfigurationOf({ ...request, folder }),
 });

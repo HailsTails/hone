@@ -4,10 +4,6 @@ import type { ModuleLoaderPort } from "../../../../../application/ports/host/mod
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
-import { createClauseId } from "../../../../../domain/rule-set/create-clause-id.ts";
-import { createDisciplineId } from "../../../../../domain/rule-set/create-discipline-id.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
@@ -15,37 +11,18 @@ import type { RuleSetName } from "../../../../../domain/rule-set/identifier-type
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
-import {
-  type ConfiguredClause,
-  conformedNamedCases,
-  configuredClause,
-  parsedPluginOf,
-} from "./eslint-conform.ts";
+import { conformedNamedCases, parsedPluginOf } from "./eslint-conform.ts";
 
 const PIECE_ROOT = "/install/mechanisms/eslint/CD-14";
 
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 const CLASS_ANCHOR = { kind: "keyword", keyword: "class" } as const;
-
-const createClassClause = (request: { readonly classSyntax: ClauseAddress }) =>
-  ({
-    address: request.classSyntax,
-    anchor: CLASS_ANCHOR,
-    pieceRoot: PIECE_ROOT,
-    clauseSettings: {},
-    settings: {
-      pluginNamespace: "hone",
-      pluginModule: "cd14/cd14.eslint-plugin.ts",
-      rule: "no-class-authoring",
-    },
-  }) satisfies Omit<RunnerClause, "edition">;
 
 const createAcmePieceBinding = (request: {
   readonly address: CheckAddressText;
@@ -68,8 +45,6 @@ const PLUGIN = {
   rules: { "no-class-authoring": { meta: { type: "problem" as const }, create: () => ({}) } },
 };
 
-const CLASS_MODULE_PATH = "/install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
-
 const CLASS_CASE = {
   name: "class",
   source: "class A {}\n",
@@ -86,183 +61,6 @@ const CLASS_VERDICTS: Result<readonly CaseVerdict[], RunnerFailure> = {
   outcome: "ok",
   value: [{ caseName: "class", flaggedLines: [1] }],
 };
-
-describe("configuredClause", () => {
-  it("reads a clause's piece settings into its rule id and the plugin module's path inside the piece root", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = {
-      ...createClassClause({ classSyntax: classSyntax.value }),
-      edition: firstEdition.value,
-    };
-    const configured: ConfiguredClause = {
-      settings: {
-        pluginNamespace: "hone",
-        pluginModule: "cd14/cd14.eslint-plugin.ts",
-        rule: "no-class-authoring",
-      },
-      ruleId: "hone/no-class-authoring",
-      source: { kind: "module", modulePath: CLASS_MODULE_PATH },
-      clause: classClause,
-    };
-    const clause = configuredClause({ clause: classClause, path: POSIX_PATH });
-
-    expect(clause).toEqual({
-      outcome: "ok",
-      value: configured,
-    });
-  });
-
-  it("is piece-invalid, naming the piece root, for settings outside the schema", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = {
-      ...createClassClause({ classSyntax: classSyntax.value }),
-      edition: firstEdition.value,
-    };
-
-    const clause = configuredClause({
-      clause: { ...classClause, settings: { rule: 1 } },
-      path: POSIX_PATH,
-    });
-
-    expect(clause).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: PIECE_ROOT,
-        detail:
-          "✖ Invalid input: expected string, received undefined\n  → at pluginNamespace\n✖ Invalid input: expected string, received number\n  → at rule\n✖ Invalid input: expected string, received undefined\n  → at pluginModule",
-      },
-    });
-  });
-
-  it("is piece-invalid for the namespace reserved for the tool's own rules", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = {
-      ...createClassClause({ classSyntax: classSyntax.value }),
-      edition: firstEdition.value,
-    };
-    const reserved = {
-      pluginNamespace: "hone-core",
-      pluginModule: "cd14/cd14.eslint-plugin.ts",
-      rule: "no-class-authoring",
-    };
-    const clause = configuredClause({
-      clause: { ...classClause, settings: reserved },
-      path: POSIX_PATH,
-    });
-
-    expect(clause).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: PIECE_ROOT,
-        detail: "the plugin namespace hone-core is reserved for hone's own rules",
-      },
-    });
-  });
-
-  it("is piece-invalid for a namespace the clause's rule set does not own", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const acmeRuleSet = createRuleSetName("acme");
-    assert(acmeRuleSet.outcome === "ok");
-    const acme2 = createDisciplineId("ACME-2");
-    assert(acme2.outcome === "ok");
-    const scratchFiles = createClauseId("scratch-files");
-    assert(scratchFiles.outcome === "ok");
-
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = {
-      ...createClassClause({ classSyntax: classSyntax.value }),
-      edition: firstEdition.value,
-    };
-    const acmeClause: RunnerClause = {
-      ...classClause,
-      address: {
-        ruleSet: { name: acmeRuleSet.value },
-        discipline: acme2.value,
-        clause: scratchFiles.value,
-      },
-    };
-    const foreign = {
-      pluginNamespace: "other",
-      pluginModule: "scratch/scratch.eslint-plugin.ts",
-      rule: "no-scratch",
-    };
-    const clause = configuredClause({
-      clause: { ...acmeClause, settings: foreign },
-      path: POSIX_PATH,
-    });
-
-    expect(clause).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: PIECE_ROOT,
-        detail:
-          "the plugin namespace other is not owned by the rule set acme; use acme or acme-<name>",
-      },
-    });
-  });
-
-  it("refuses a namespace another rule set owns before the reserved namespace", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const acmeRuleSet = createRuleSetName("acme");
-    assert(acmeRuleSet.outcome === "ok");
-    const acme2 = createDisciplineId("ACME-2");
-    assert(acme2.outcome === "ok");
-    const scratchFiles = createClauseId("scratch-files");
-    assert(scratchFiles.outcome === "ok");
-
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const classClause: RunnerClause = {
-      ...createClassClause({ classSyntax: classSyntax.value }),
-      edition: firstEdition.value,
-    };
-    const acmeClause: RunnerClause = {
-      ...classClause,
-      address: {
-        ruleSet: { name: acmeRuleSet.value },
-        discipline: acme2.value,
-        clause: scratchFiles.value,
-      },
-    };
-    const reserved = {
-      pluginNamespace: "hone-core",
-      pluginModule: "scratch/scratch.eslint-plugin.ts",
-      rule: "no-scratch",
-    };
-    const clause = configuredClause({
-      clause: { ...acmeClause, settings: reserved },
-      path: POSIX_PATH,
-    });
-
-    expect(clause).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: PIECE_ROOT,
-        detail:
-          "the plugin namespace hone-core belongs to Hone; the rule set acme must use acme or acme-<name>",
-      },
-    });
-  });
-});
 
 describe("parsedPluginOf", () => {
   it("gives the plugin a loaded module exports as its default", () => {
@@ -345,7 +143,9 @@ describe("conformedNamedCases", () => {
     });
 
     await expect(verdicts).resolves.toEqual(CLASS_VERDICTS);
-    expect(load).toHaveBeenCalledExactlyOnceWith({ path: CLASS_MODULE_PATH });
+    expect(load).toHaveBeenCalledExactlyOnceWith({
+      path: "/install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+    });
     expect(lintSourceCases).toHaveBeenCalledExactlyOnceWith({
       cwd: PIECE_ROOT,
       plugin: {

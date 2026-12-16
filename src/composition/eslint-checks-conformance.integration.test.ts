@@ -10,7 +10,7 @@ import {
   createChecksRunnerPorts,
   createRequestChecksRunner,
 } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
-import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/eslint-runner-module.ts";
 import { createEslintProjectionFiles } from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
@@ -31,11 +31,6 @@ import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
-
-const DEVELOPMENT_PEERS = defaultEslintToolchainPeers({
-  installRoot: INSTALL_ROOT,
-  installForm: "source",
-});
 
 const ESLINT_CHECKS: readonly CheckAddressText[] = [
   "authored-class-or-this#class-keyword",
@@ -94,11 +89,15 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
     "%s has no conformance failure over its flag and allow cases",
     async (check) => {
       const path = createDefaultPathPort({});
+      const developmentPeers = defaultEslintToolchainPeers({
+        installRoot: INSTALL_ROOT,
+        installForm: "source",
+      });
       const lineRunner = namedChecksRunnerModuleSchema.parse(
         toolchainBoundNamedChecksRunner({
           fileScope: "typescript",
           toolchain: loadEslintToolchain({
-            peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
+            peers: { location: developmentPeers.location, modules: eslint9ToolchainModules },
           }),
           projectedKinds: ESLINT_PROJECTED_KINDS,
           runnerOf: (toolchain) => {
@@ -112,7 +111,7 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
               eslint: createEslintPort({
                 toolchain,
                 reusedRuleSources: createReusedRuleSourcesPort({
-                  location: DEVELOPMENT_PEERS.location,
+                  location: developmentPeers.location,
                   modules: eslint9ToolchainModules,
                 }),
               }),

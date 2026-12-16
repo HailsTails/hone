@@ -8,16 +8,13 @@ import type { PathPort } from "../../../../../application/ports/host/path-port.t
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
-import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
 import type {
   EslintPieceSettings,
-  ReusedRuleSource,
   RuleOptions,
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
@@ -25,23 +22,11 @@ import {
   eslintPluginModuleSchema,
   type LoadedEslintPlugin,
 } from "../pieces/eslint-plugin-schema.ts";
-import { namespaceOwnershipRefusal } from "../pieces/namespace-ownership.ts";
 import { mapPiecePluginFailureToText, readPiecePlugin } from "../pieces/piece-plugin.ts";
 import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
-import { type EslintPort, reservedNamespace } from "../toolchain/eslint-instance.ts";
+import type { EslintPort } from "../toolchain/eslint-instance.ts";
 
 export type Outcome<Value> = Result<Value, RunnerFailure>;
-
-export type PieceSource =
-  | { readonly kind: "module"; readonly modulePath: string }
-  | { readonly kind: "reused"; readonly reuses: ReusedRuleSource };
-
-export type ConfiguredClause = {
-  readonly clause: RunnerClause;
-  readonly settings: EslintPieceSettings;
-  readonly ruleId: string;
-  readonly source: PieceSource;
-};
 
 export type ParsedPlugin = Result<LoadedEslintPlugin, { readonly detail: string }>;
 
@@ -52,49 +37,6 @@ export const pieceInvalid = (request: {
   outcome: "failed",
   error: { kind: "piece-invalid", pieceRoot: request.pieceRoot, detail: request.detail },
 });
-
-export const configuredClause = (request: {
-  readonly clause: RunnerClause;
-  readonly path: PathPort;
-}): Outcome<ConfiguredClause> => {
-  const settings = eslintPieceSettingsSchema.safeParse(request.clause.settings);
-  if (!settings.success) {
-    return pieceInvalid({
-      pieceRoot: request.clause.pieceRoot,
-      detail: z.prettifyError(settings.error),
-    });
-  }
-  const refusal = namespaceOwnershipRefusal({
-    address: request.clause.address,
-    pluginNamespace: settings.data.pluginNamespace,
-  });
-  if (refusal !== undefined) {
-    return pieceInvalid({ pieceRoot: request.clause.pieceRoot, detail: refusal });
-  }
-  if (settings.data.pluginNamespace === reservedNamespace) {
-    return pieceInvalid({
-      pieceRoot: request.clause.pieceRoot,
-      detail: `the plugin namespace ${reservedNamespace} is reserved for ${TOOL_IDENTITY.command}'s own rules`,
-    });
-  }
-  return {
-    outcome: "ok",
-    value: {
-      clause: request.clause,
-      settings: settings.data,
-      ruleId: `${settings.data.pluginNamespace}/${settings.data.rule}`,
-      source:
-        settings.data.reuses === undefined
-          ? {
-              kind: "module",
-              modulePath: request.path.join({
-                segments: [request.clause.pieceRoot, settings.data.pluginModule],
-              }),
-            }
-          : { kind: "reused", reuses: settings.data.reuses },
-    },
-  };
-};
 
 export const parsedPluginOf = (request: { readonly loaded: ModuleLoad }): ParsedPlugin => {
   if (request.loaded.outcome === "failed") {

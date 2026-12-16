@@ -29,7 +29,7 @@ const peers = mapRootResolutionToToolchainLoad({
     }),
 });
 
-export const { namedChecksRunner, namedConfigurationRun, versionOneProjectionOver } =
+export const { namedChecksRunner, namedConfigurationRun, projectionSteps } =
   createEslintRunnerModule({
     toolchain: peers.then((loaded) =>
       loaded.outcome === "failed" ? loaded : loadEslintToolchain({ peers: loaded.value }),

@@ -1,11 +1,7 @@
-import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { OffBlock } from "../../../../../application/ports/engine/projection-steps.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { UnprojectedFolderReport } from "../../../../../domain/runner/mechanism-run.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
-import {
-  VERSION_ONE_PROJECTION_FILE_NAME,
-  VERSION_ONE_SETTINGS_FILE_NAME,
-} from "../../../../../domain/settings/settings-file.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { configuredDirectoriesOf } from "./checks-config-roots.ts";
 import { directoryOf, fileNameOf } from "./checks-paths.ts";
@@ -51,16 +47,14 @@ const codeUnitOrder = (left: string, right: string): number => {
 };
 
 type RootsRequest = {
+  readonly settingsFile: string;
   readonly trackedPaths: readonly RepoPath[];
   readonly declared: readonly RepoPath[];
   readonly lookup: EslintConfigLookup;
 };
 
 const packageDirectories = (request: RootsRequest): readonly RepoPath[] => {
-  const nested = nestedRepositoryFoldersOf({
-    ...request,
-    settingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
-  });
+  const nested = nestedRepositoryFoldersOf(request);
   const configured = configuredDirectoriesOf(request);
   return [...new Set([...configured, ...request.declared])]
     .filter((directory) => directory !== "")
@@ -85,27 +79,28 @@ export const mapRootToSlicePath = (request: {
     ? request.projectionFile
     : repoPathSchema.parse(`${request.root.directory}/${request.projectionFile}`);
 
-const packageRecord = (request: {
-  readonly record: ExceptionRecord;
+const packageOffBlock = (request: {
+  readonly block: OffBlock;
   readonly directory: RepoPath;
-}): readonly ExceptionRecord[] => {
-  const record = request.record;
-  if (record.kind === "clause-wide-carve-out") {
-    return [record];
+}): readonly OffBlock[] => {
+  const { block } = request;
+  if (block.scope.kind === "every-file") {
+    return [block];
   }
-  return within({ path: record.file, directory: request.directory }) === "within"
-    ? [{ ...record, file: repoPathSchema.parse(record.file.slice(request.directory.length + 1)) }]
-    : [];
+  const files = block.scope.files
+    .filter((file) => within({ path: file, directory: request.directory }) === "within")
+    .map((file) => repoPathSchema.parse(file.slice(request.directory.length + 1)));
+  return files.length === 0 ? [] : [{ ...block, scope: { kind: "files", files } }];
 };
 
-export const sliceRecordsOf = (request: {
+export const sliceOffBlocksOf = (request: {
   readonly root: ConfigRoot;
-  readonly records: readonly ExceptionRecord[];
-}): readonly ExceptionRecord[] => {
+  readonly offBlocks: readonly OffBlock[];
+}): readonly OffBlock[] => {
   const root = request.root;
   return root.placement === "repository"
-    ? request.records
-    : request.records.flatMap((record) => packageRecord({ record, directory: root.directory }));
+    ? request.offBlocks
+    : request.offBlocks.flatMap((block) => packageOffBlock({ block, directory: root.directory }));
 };
 
 const outermostOf = (request: { readonly nested: readonly string[] }): readonly string[] =>
@@ -164,18 +159,18 @@ export const unprojectedFoldersOf = (request: {
 };
 
 export const orphanedSliceDirectoriesOf = (request: {
+  readonly settingsFile: string;
+  readonly projectionFile: RepoPath;
   readonly trackedPaths: readonly RepoPath[];
   readonly roots: readonly ConfigRoot[];
 }): readonly RepoPath[] => {
-  const nested = nestedRepositoryFoldersOf({
-    ...request,
-    settingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
-  });
+  const nested = nestedRepositoryFoldersOf(request);
+  const projectionFileName = fileNameOf({ path: request.projectionFile });
   const rooted = new Set<string>(
     request.roots.flatMap((root) => (root.placement === "package" ? [root.directory] : [])),
   );
   return request.trackedPaths
-    .filter((path) => fileNameOf({ path }) === VERSION_ONE_PROJECTION_FILE_NAME)
+    .filter((path) => fileNameOf({ path }) === projectionFileName)
     .map((path) => directoryOf({ path }))
     .filter((directory) => directory !== "" && !rooted.has(directory))
     .filter((directory) => insideNestedRepository({ directory, nested }) === "own")

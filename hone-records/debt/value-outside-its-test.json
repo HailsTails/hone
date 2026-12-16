@@ -23,11 +23,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/architecture/vendor-imports.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/eslint-runner/checks-runner.integration.test.ts",
       "findings": 9
     },
@@ -183,23 +178,8 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/eslint-checks-conformance.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/projection-pair.integration.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/composition/run-tool-command.test.ts",
       "findings": 8
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/single-mechanism.integration.test.ts",
-      "findings": 3
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -418,11 +398,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-nested-repositories.test.ts",
       "findings": 3
     },
@@ -480,11 +455,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts",
       "findings": 7
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-text.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",

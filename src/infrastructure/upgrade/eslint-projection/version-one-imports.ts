@@ -1,8 +1,7 @@
-import type { Result } from "../../../../../domain/result.ts";
-import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { NamespaceSources } from "../pieces/namespace-sources.ts";
-import { createNamespacePluginText } from "./namespace-plugin-text.ts";
+import type { NamespacePluginStatements } from "../../../application/ports/engine/projection-steps.ts";
+import type { Result } from "../../../domain/result.ts";
+import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
+import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 
 export type VersionOneImport = {
   readonly statement: string;
@@ -50,12 +49,13 @@ export const findVersionOneImports = (request: {
 
 const createVersionTwoStatements = (request: {
   readonly found: VersionOneImport;
-  readonly namespaces: readonly NamespaceSources<string>[];
-  readonly namespacePluginSpecifier: string;
+  readonly plugins: readonly NamespacePluginStatements[];
 }): Result<string, RunnerFailure> => {
   const { found } = request;
-  const sources = request.namespaces.find(({ namespace }) => namespace === found.namespace);
-  if (sources === undefined) {
+  const plugin = request.plugins.find(
+    ({ namespace, importName }) => namespace === found.namespace && importName === found.importName,
+  );
+  if (plugin === undefined) {
     return {
       outcome: "failed",
       error: {
@@ -64,34 +64,22 @@ const createVersionTwoStatements = (request: {
       },
     };
   }
-  const text = createNamespacePluginText({
-    namespace: found.namespace,
-    importName: found.importName,
-    namespacePluginSpecifier: request.namespacePluginSpecifier,
-    specifiers: sources.sources,
-    rules: sources.rules,
-  });
   const binding =
-    text.plugin === found.importName ? [] : [`const ${found.importName} = ${text.plugin};`];
-  return { outcome: "ok", value: [...text.imports, ...binding].join("\n") };
+    plugin.plugin === found.importName ? [] : [`const ${found.importName} = ${plugin.plugin};`];
+  return { outcome: "ok", value: [...plugin.imports, ...binding].join("\n") };
 };
 
 export const mapVersionOneImportsToVersionTwo = (request: {
   readonly text: string;
   readonly imports: readonly VersionOneImport[];
-  readonly namespaces: readonly NamespaceSources<string>[];
-  readonly namespacePluginSpecifier: string;
+  readonly plugins: readonly NamespacePluginStatements[];
 }): Result<string, RunnerFailure> =>
   request.imports.reduce<Result<string, RunnerFailure>>(
     (mapped, found) => {
       if (mapped.outcome === "failed") {
         return mapped;
       }
-      const statements = createVersionTwoStatements({
-        found,
-        namespaces: request.namespaces,
-        namespacePluginSpecifier: request.namespacePluginSpecifier,
-      });
+      const statements = createVersionTwoStatements({ found, plugins: request.plugins });
       return statements.outcome === "failed"
         ? statements
         : {
