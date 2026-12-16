@@ -38,7 +38,7 @@ import {
   type Answering,
   answerCountedFindings,
   answerFindings,
-  answerFindingsCountedFor,
+  createCountedChecksAnswerer,
   filterFindingsForDebtComparison,
   type StaleReason,
   type StaleRecord,
@@ -4405,7 +4405,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
   });
 });
 
-describe("answerFindingsCountedFor, a run that counts some checks", () => {
+describe("createCountedChecksAnswerer, a run that counts some checks", () => {
   it("holds the debt of a counted check to its count", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
@@ -4419,7 +4419,7 @@ describe("answerFindingsCountedFor, a run that counts some checks", () => {
     const second = { ...held, line: 9 };
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 1 };
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-    const answer = answerFindingsCountedFor({
+    const answer = createCountedChecksAnswerer({
       counted: { checks: new Set([CLASS_SYNTAX_ADDRESS]), symptoms: new Set() },
     });
 
@@ -4473,7 +4473,7 @@ describe("answerFindingsCountedFor, a run that counts some checks", () => {
     const held = createDisableInA({ fileA });
     const second = { ...held, line: 9 };
     const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 1 };
-    const answer = answerFindingsCountedFor({
+    const answer = createCountedChecksAnswerer({
       counted: { checks: new Set(["loop-keyword#for-of"]), symptoms: new Set(["loop-keyword"]) },
     });
 

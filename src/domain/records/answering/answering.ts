@@ -12,6 +12,7 @@ import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { BoundCheckException, CheckMeasurement } from "../../runner/check-observations.ts";
 import type { HoneRecord, PlacedRecord } from "../hone-records/hone-record.ts";
+import { mapPlacedRecordToDebt, mapPlacedRecordsToDebts } from "../hone-records/placed-debt.ts";
 import type { Unjudged, UnjudgedCause } from "../hone-records/unjudged.ts";
 import {
   type MeasurementIndex,
@@ -21,7 +22,7 @@ import {
 } from "../measurement/measured-at.ts";
 import {
   type RecordsUnmeasured,
-  unmeasuredDebtForfeiture,
+  createUnmeasuredForfeitures,
 } from "../measurement/records-unmeasured.ts";
 import { type CheckTotal, createCheckTotals } from "./check-totals.ts";
 import {
@@ -199,35 +200,33 @@ const answersInDebtsPlace = (request: {
     (placed) => mapRecordToDebtStanding({ record: placed.record }) === "answers-in-debts-place",
   );
 
-const answerersOf = (request: {
+const mapHoldersToAnswerers = (request: {
   readonly holders: readonly PlacedRecord[];
 }): readonly PlacedRecord[] =>
   mapRecordsToDebtStanding({ records: request.holders }) === "answers-beside-debt"
     ? request.holders
-    : request.holders.filter((placed) => placed.record.kind !== "debt");
+    : request.holders.filter((placed) => mapPlacedRecordToDebt(placed) === undefined);
 
-const answerersByDebt = (request: {
+const mapHoldingsToAnswerersByHolder = (request: {
   readonly holdings: readonly (readonly PlacedRecord[])[];
 }): ReadonlyMap<PlacedRecord, readonly { readonly answerers: readonly PlacedRecord[] }[]> =>
   Map.groupBy(
     request.holdings.flatMap((holders) => {
-      const answerers = answerersOf({ holders });
-      return holders
-        .filter((placed) => placed.record.kind === "debt")
-        .map((debt) => ({ debt, answerers }));
+      const answerers = mapHoldersToAnswerers({ holders });
+      return holders.map((holder) => ({ holder, answerers }));
     }),
-    ({ debt }) => debt,
+    ({ holder }) => holder,
   );
 
-const paidDebts = (request: {
+const createPaidDebts = (request: {
   readonly inForce: readonly PlacedRecord[];
   readonly byPlace: RecordsByPlace;
   readonly holdings: readonly (readonly PlacedRecord[])[];
   readonly credited: ReadonlySet<PlacedRecord>;
 }): readonly PaidDebt[] => {
-  const answering = answerersByDebt(request);
+  const answering = mapHoldingsToAnswerersByHolder(request);
   return request.inForce.flatMap((debt) => {
-    if (debt.record.kind !== "debt" || request.credited.has(debt)) {
+    if (request.credited.has(debt)) {
       return [];
     }
     const answeredBy = placedInRecordOrder({
@@ -243,16 +242,18 @@ const mapTouchedSetToForfeitedRecords = (request: {
   readonly touched: TouchedSet;
   readonly measurements: Pick<RunMeasurements, "nestedRepositories">;
 }): readonly PlacedRecord[] =>
-  request.records.filter(
-    (placed) =>
-      placed.record.kind === "debt" &&
+  request.records.filter((placed) => {
+    const placedDebt = mapPlacedRecordToDebt(placed);
+    return (
+      placedDebt !== undefined &&
       exclusionOf({
-        path: placed.record.file,
+        path: placedDebt.debt.file,
         excluded: request.measurements.nestedRepositories,
       }) === "checked" &&
-      mapTouchedSetToDebtForfeiture({ touched: request.touched, file: placed.record.file }) ===
-        "forfeits",
-  );
+      mapTouchedSetToDebtForfeiture({ touched: request.touched, file: placedDebt.debt.file }) ===
+        "forfeits"
+    );
+  });
 
 export const findingSitesOf = <Held extends Check>(request: {
   readonly finding: CheckFinding;
@@ -523,7 +524,7 @@ const heldExceptions = (request: {
 }): readonly HeldException[] =>
   request.natives.flatMap((native) =>
     native.exception.kind === "inline-disable" && native.holders.length > 0
-      ? [{ exception: native.exception, by: answerersOf({ holders: native.holders }) }]
+      ? [{ exception: native.exception, by: mapHoldersToAnswerers({ holders: native.holders }) }]
       : [],
   );
 
@@ -583,7 +584,7 @@ const createCredit = (
   const natives = nativeHoldings(request);
   const answers = held.map((holding) => ({
     holding,
-    by: answerersOf({ holders: holding.holders }),
+    by: mapHoldersToAnswerers({ holders: holding.holders }),
   }));
   const judged = answers.map(({ holding, by }) => ({ finding: holding.finding, by }));
   return {
@@ -592,7 +593,7 @@ const createCredit = (
     holdings: [...held, ...natives].map((holding) => holding.holders),
     credited: new Set([
       ...judged.flatMap((entry) => entry.by),
-      ...natives.flatMap((native) => answerersOf({ holders: native.holders })),
+      ...natives.flatMap((native) => mapHoldersToAnswerers({ holders: native.holders })),
     ]),
     lacking: mapHoldingsToLacking({
       holdings: answers.flatMap(({ holding, by }) => (by.length === 0 ? [holding] : [])),
@@ -618,7 +619,7 @@ const createRecordStanding = (
 > => {
   const { engines, inForce } = request;
   const { credited } = request.credit;
-  const paid = paidDebts({ ...request, holdings: request.credit.holdings, credited });
+  const paid = createPaidDebts({ ...request, holdings: request.credit.holdings, credited });
   const measurements = createMeasurementIndex({
     measurements: request.measurements,
     engines,
@@ -690,7 +691,7 @@ const judgeFindings = (
 export const answerFindings = (request: AnsweringRequest): TouchedFileAnswering => ({
   ...judgeFindings({ ...request, forfeited: mapTouchedSetToForfeitedRecords(request) }),
   judged: "touched-debt",
-  unmeasured: unmeasuredDebtForfeiture(request),
+  unmeasured: createUnmeasuredForfeitures(request),
 });
 
 const countFindings = (
@@ -708,9 +709,7 @@ const countFindings = (
   const checkTotals =
     base.measured === "yes"
       ? createCheckTotals({
-          landing: base.placements.flatMap(({ record }) =>
-            record.kind === "debt" ? [record] : [],
-          ),
+          landing: mapPlacedRecordsToDebts(base.placements).map(({ debt }) => debt),
           observed: [...debtFindings, ...mapAnsweringToDebtExceptions(judged)],
           changed: comparison.changed,
           baselined,
@@ -737,16 +736,19 @@ const countFindings = (
 export const answerCountedFindings = (request: ComparisonRequest): CountedAnswering =>
   countFindings({ ...request, forfeited: [] });
 
-export const answerFindingsCountedFor =
+export const createCountedChecksAnswerer =
   (counting: { readonly counted: CountedChecks }) =>
   (request: ComparisonRequest): CountedAnswering => {
     const { counted } = counting;
     const answering = countFindings({
       ...request,
-      forfeited: mapTouchedSetToForfeitedRecords(request).filter(
-        ({ record }) =>
-          record.kind === "debt" && mapDebtToHolding({ counted, debt: record }) === "pays-on-touch",
-      ),
+      forfeited: mapTouchedSetToForfeitedRecords(request).filter((placed) => {
+        const placedDebt = mapPlacedRecordToDebt(placed);
+        return (
+          placedDebt !== undefined &&
+          mapDebtToHolding({ counted, debt: placedDebt.debt }) === "pays-on-touch"
+        );
+      }),
     });
     return {
       ...answering,

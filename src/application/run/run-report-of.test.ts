@@ -16,7 +16,7 @@ import {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
   answerCountedFindings,
-  answerFindingsCountedFor,
+  createCountedChecksAnswerer,
   answerFindings,
   type FindingAssessment,
   type LackingBinding,
@@ -2727,7 +2727,7 @@ it.each<{
   const expected = createExpected({ debtInA, castFinding, fileA });
   const request: RunReportRequest = {
     ...countedCastInA,
-    answer: answerFindingsCountedFor({ counted }),
+    answer: createCountedChecksAnswerer({ counted }),
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([fileA]),
@@ -2781,7 +2781,7 @@ it("leaves a check that pays on touch out of the count comparison", () => {
   });
   const request: RunReportRequest = {
     ...countedCastInA,
-    answer: answerFindingsCountedFor({ counted: PAYING_CAST }),
+    answer: createCountedChecksAnswerer({ counted: PAYING_CAST }),
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([fileA]),

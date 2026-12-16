@@ -15,6 +15,7 @@ import type { LandingEscape } from "../../domain/records/answering/landing-escap
 import { mapUnreportedToEditioned } from "../../domain/records/answering/unreported-editions.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
+import { mapPlacedRecordsToDebts } from "../../domain/records/hone-records/placed-debt.ts";
 import {
   createCarriedJudgement,
   unmeasuredCarriedRecords,
@@ -80,7 +81,7 @@ const mapFindingsToSymptoms = (request: {
 };
 
 const createForfeitureAssessment = (request: ReportInputs): readonly RunAssessment[] => {
-  const debts = request.records.records.filter((placed) => placed.record.kind === "debt").length;
+  const debts = mapPlacedRecordsToDebts(request.records.records).length;
   switch (mapTouchedSetToBaseJudgement({ touched: request.touched })) {
     case "in-this-run":
       return [];
