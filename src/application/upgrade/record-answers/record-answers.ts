@@ -5,6 +5,7 @@ import {
   createClauseChecks,
   mapClauseToChecks,
 } from "../../../domain/language-layer/clause-checks.ts";
+import { mapCheckToEngineBinding } from "../../../domain/language-layer/rule-content.ts";
 import { type Check, symptomReadingOf } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
@@ -41,7 +42,7 @@ const attributionFailureOf = (request: { readonly finding: Finding }): OracleFai
   check: request.finding.check,
 });
 
-const measuredChecksOf = (request: {
+const mapClauseToMeasuredChecks = (request: {
   readonly clauseChecks: ClauseChecks;
   readonly clause: ClauseAddress;
   readonly address: string | undefined;
@@ -54,7 +55,9 @@ const measuredChecksOf = (request: {
       : named.named === "check"
         ? [named.check]
         : [];
-  return checks.filter(({ engines }) => engines.some(({ name }) => name === request.mechanism));
+  return checks.filter(
+    (check) => mapCheckToEngineBinding({ check, engine: request.mechanism }) === "bound",
+  );
 };
 
 const checksOfFinding = (request: {
@@ -65,7 +68,7 @@ const checksOfFinding = (request: {
   const { finding, catalogues } = request;
   const catalogue = catalogueOf({ catalogues, ruleSet: finding.clause.ruleSet });
   if (catalogue === undefined) return [];
-  const measured = measuredChecksOf({
+  const measured = mapClauseToMeasuredChecks({
     clauseChecks: request.clauseChecks,
     clause: finding.clause,
     address: finding.check,
@@ -134,7 +137,7 @@ const checksOfHeldSuppressions = (request: {
             sameClauseAddress({ left: exception.clause, right: record.clause }) === "same",
         )
         .flatMap((exception) =>
-          measuredChecksOf({
+          mapClauseToMeasuredChecks({
             clauseChecks: request.clauseChecks,
             clause: exception.clause,
             address: exception.check,
