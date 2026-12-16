@@ -24,7 +24,7 @@ import {
 import { createWrittenSettingsFile } from "../mapping/written-settings.ts";
 import {
   versionOneAnsweredFilesOf,
-  versionOneNamesOf,
+  createVersionOneNames,
   versionOneObservationsOf,
 } from "./version-one-observations.ts";
 
@@ -33,7 +33,7 @@ export type NamedVersionOnePassRequest = Omit<
   "settings" | "checks" | "answered" | "readChangedFiles"
 > &
   Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece"> & {
-    readonly selected: Parameters<typeof versionOneNamesOf>[0]["selected"];
+    readonly selected: Parameters<typeof createVersionOneNames>[0]["selected"];
     readonly selection: Parameters<typeof mappedSettings>[0]["selection"];
     readonly catalogues: readonly RuleSetCatalogue[];
     readonly settingsPath: string;
@@ -112,7 +112,7 @@ const readVersionOneFindings = async (
 ): Promise<Result<EngineFindings, EnginePassFailure>> => {
   const settings = createSettings(request);
   if (settings.outcome === "failed") return settings;
-  const names = versionOneNamesOf(request);
+  const names = createVersionOneNames(request);
   if (names.outcome === "failed") return names;
   const checkedProjection = await request.checkProjection({ records: request.records });
   if (checkedProjection.outcome === "failed") return checkedProjection;

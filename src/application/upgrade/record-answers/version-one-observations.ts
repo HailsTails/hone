@@ -36,71 +36,66 @@ const refused = (detail: string): Result<never, EnginePassFailure> => ({
 });
 
 type SelectedCheckName = {
-  readonly at: number;
   readonly mechanism: EngineId;
   readonly name: CheckAddressText;
   readonly address: ClauseAddress;
 };
 
-type NamingRefusal = { readonly at: number; readonly detail: string };
+type NamedClause = {
+  readonly address: ClauseAddress;
+  readonly named: readonly SelectedCheckName[];
+};
+
+const listRepeatedNames = (request: {
+  readonly named: readonly SelectedCheckName[];
+}): ReadonlySet<SelectedCheckName> =>
+  new Set(
+    [
+      ...Map.groupBy(request.named, ({ mechanism, name }) => `${mechanism} ${name}`).values(),
+    ].flatMap(([, ...repeats]) => repeats),
+  );
+
+const mapClauseToRefusals = (request: {
+  readonly clause: NamedClause;
+  readonly repeated: ReadonlySet<SelectedCheckName>;
+}): readonly string[] =>
+  request.clause.named.length === 0
+    ? [`${clauseAddressText({ address: request.clause.address })} maps to no check`]
+    : request.clause.named
+        .filter((each) => request.repeated.has(each))
+        .map((each) => `${each.name} maps to more than one selected clause on ${each.mechanism}`);
 
 const mapNamesToEngines = (request: {
   readonly named: readonly SelectedCheckName[];
 }): VersionOneNames =>
   new Map(
-    [...new Set(request.named.map(({ mechanism }) => mechanism))].map((mechanism) => [
+    [...Map.groupBy(request.named, ({ mechanism }) => mechanism)].map(([mechanism, named]) => [
       mechanism,
-      new Map(
-        request.named
-          .filter((each) => each.mechanism === mechanism)
-          .map(({ name, address }) => [name, address]),
-      ),
+      new Map(named.map(({ name, address }) => [name, address])),
     ]),
   );
 
-export const versionOneNamesOf = (request: {
+export const createVersionOneNames = (request: {
   readonly selected: readonly SelectedClause[];
   readonly catalogues: readonly RuleSetCatalogue[];
 }): Result<VersionOneNames, EnginePassFailure> => {
   const clauseChecks = createClauseChecks({
     catalogues: request.catalogues.map(({ catalogue }) => catalogue),
   });
-  const clauses = request.selected.map(({ address, mechanism }, at) => ({
-    at,
+  const clauses = request.selected.map(({ address, mechanism }): NamedClause => ({
     address,
-    mechanism,
-    checks: mapClauseToChecks({ clauseChecks, clause: address }),
-  }));
-  const named = clauses.flatMap(({ at, address, mechanism, checks }) =>
-    checks.map((check): SelectedCheckName => ({
-      at,
+    named: mapClauseToChecks({ clauseChecks, clause: address }).map((check) => ({
       mechanism,
       name: checkAddressOf({ check }),
       address,
     })),
-  );
-  const [first] = [
-    ...clauses.flatMap(({ at, address, checks }): readonly NamingRefusal[] =>
-      checks.length === 0
-        ? [{ at, detail: `${clauseAddressText({ address })} maps to no check` }]
-        : [],
-    ),
-    ...named.flatMap((each, index): readonly NamingRefusal[] =>
-      named
-        .slice(0, index)
-        .some((earlier) => earlier.mechanism === each.mechanism && earlier.name === each.name)
-        ? [
-            {
-              at: each.at,
-              detail: `${each.name} maps to more than one selected clause on ${each.mechanism}`,
-            },
-          ]
-        : [],
-    ),
-  ].toSorted((left, right) => left.at - right.at);
+  }));
+  const named = clauses.flatMap((clause) => clause.named);
+  const repeated = listRepeatedNames({ named });
+  const [first] = clauses.flatMap((clause) => mapClauseToRefusals({ clause, repeated }));
   return first === undefined
     ? { outcome: "ok", value: mapNamesToEngines({ named }) }
-    : refused(first.detail);
+    : refused(first);
 };
 
 const clauseFor = (request: {
