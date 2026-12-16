@@ -1,23 +1,30 @@
-import { checkAddressOf, qualifiedCheckAddressOf } from "../../language-layer/check-address.ts";
-import type { Check, CheckAddress } from "../../language-layer/symptom-catalogue.ts";
+import { checkAddressOf } from "../../language-layer/check-address.ts";
+import type { RuleContent } from "../../language-layer/rule-content.ts";
+import type {
+  Check,
+  CheckAddress,
+  CheckContent,
+  Symptom,
+} from "../../language-layer/symptom-catalogue.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { clauseAddressText } from "../../rule-set/clause-address.ts";
 import type { VersionOneClause } from "./version-one-clauses.ts";
 
 export type ClauseChecks<Each extends CheckAddress = Check> = ReadonlyMap<string, readonly Each[]>;
 
-export const createClauseChecks = <Each extends CheckAddress>(request: {
+export const createClauseChecks = <Each extends CheckContent>(request: {
   readonly clauses: readonly VersionOneClause[];
-  readonly checks: readonly Each[];
-}): ClauseChecks<Each> => {
-  const held = new Map(request.checks.map((check) => [qualifiedCheckAddressOf({ check }), check]));
-  return new Map(
+  readonly content: Pick<RuleContent<keyof Symptom, Each>, "check">;
+}): ClauseChecks<Each> =>
+  new Map(
     request.clauses.map(({ clause, checks }): readonly [string, readonly Each[]] => [
       clauseAddressText({ address: clause }),
-      checks.flatMap((check) => held.get(qualifiedCheckAddressOf({ check })) ?? []),
+      checks.flatMap((address) => {
+        const check = request.content.check(address);
+        return check.outcome === "ok" ? [check.value] : [];
+      }),
     ]),
   );
-};
 
 export const mapClauseToChecks = <Each extends CheckAddress>(request: {
   readonly clauseChecks: ClauseChecks<Each>;

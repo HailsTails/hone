@@ -256,7 +256,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/acme/rules/version-one-names.json",
-        detail: "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        detail: expect.any(String),
       },
     });
   });

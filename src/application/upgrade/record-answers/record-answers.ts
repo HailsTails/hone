@@ -1,5 +1,8 @@
 import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
-import { mapCheckToEngineBinding } from "../../../domain/language-layer/rule-content.ts";
+import {
+  createRuleContent,
+  mapCheckToEngineBinding,
+} from "../../../domain/language-layer/rule-content.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
@@ -64,7 +67,7 @@ const mapClauseToMeasuredChecks = (request: {
   );
 };
 
-const checksOfFinding = (request: {
+const mapFindingToChecks = (request: {
   readonly finding: Finding;
   readonly catalogues: readonly UpgradeCatalogue[];
   readonly clauseChecks: ClauseChecks;
@@ -92,7 +95,7 @@ const checksOfFindings = (
 ): Result<readonly Check[], OracleFailure> => {
   const sited = request.findings.map((finding) => ({
     finding,
-    checks: checksOfFinding({ ...request, finding }),
+    checks: mapFindingToChecks({ ...request, finding }),
   }));
   const unsited = sited.find(({ checks }) => checks.length === 0);
   return unsited === undefined
@@ -239,12 +242,12 @@ const answeredOf = (
   }
 };
 
-export const recordAnswersOf = (
+export const createRecordAnswers = (
   request: RecordAnswersRequest,
 ): Result<readonly RecordAnswered[], OracleFailure> => {
   const clauseChecks = createClauseChecks({
     clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
-    checks: request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
+    content: createRuleContent({ catalogues: request.catalogues }),
   });
   const answered = request.records.flatMap((record) =>
     answeredOf({

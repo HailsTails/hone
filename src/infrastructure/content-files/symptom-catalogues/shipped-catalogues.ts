@@ -10,7 +10,7 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { readVersionOneClauses } from "../../upgrade/version-one-clauses/read-version-one-clauses.ts";
 import { readBoundCatalogue } from "./bound-catalogue.ts";
 
-export const shippedCataloguesOf = (request: {
+export const readShippedCatalogues = (request: {
   readonly fileText: FileTextPort;
   readonly directory: DirectoryPort;
   readonly path: PathPort;

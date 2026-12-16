@@ -6,6 +6,7 @@ import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../rule-set/identifier-types.ts";
 import {
   createCheckEngines,
+  createHeldCheckContent,
   createHeldChecks,
   mapChecksToHeldChecks,
   createRuleContent,
@@ -881,6 +882,67 @@ describe("createHeldChecks", () => {
     const held = createHeldChecks({ catalogues });
 
     expect(held).toEqual({
+      outcome: "failed",
+      error: { kind: "symptom-unheld", symptom: acmeLoopKeyword },
+    });
+  });
+});
+
+describe("createHeldCheckContent", () => {
+  it("finds each check by its owner's address, held with its own owner's symptom", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
+    const catalogues = [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [HONE_LOOPS] },
+      },
+      {
+        ruleSet: acme,
+        catalogue: { ...NO_CONTENT, symptoms: [acmeLoopKeyword], checks: [acmeLoops] },
+      },
+    ];
+    const content = createHeldCheckContent({ catalogues });
+    assert(content.outcome === "ok");
+
+    const found = content.value.check(acmeLoops);
+
+    expect(found).toEqual({ outcome: "ok", value: { ...acmeLoops, heldSymptom: acmeLoopKeyword } });
+  });
+
+  it("finds no check its catalogues do not hold", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acmeLoops } = createAcmeFixtures(acmeName.value);
+    const catalogues = [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [HONE_LOOPS] },
+      },
+    ];
+    const content = createHeldCheckContent({ catalogues });
+    assert(content.outcome === "ok");
+
+    const found = content.value.check(acmeLoops);
+
+    expect(found).toEqual({ outcome: "failed", error: { kind: "check-unheld", check: acmeLoops } });
+  });
+
+  it("fails naming the symptom a check names that no catalogue holds", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
+    const catalogues = [
+      {
+        ruleSet: acme,
+        catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [acmeLoops] },
+      },
+    ];
+
+    const content = createHeldCheckContent({ catalogues });
+
+    expect(content).toEqual({
       outcome: "failed",
       error: { kind: "symptom-unheld", symptom: acmeLoopKeyword },
     });

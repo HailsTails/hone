@@ -13,7 +13,7 @@ import type { ReachBeyondEntries } from "../../ports/upgrade/plan-refusal.ts";
 
 type Reach = "within-an-entry" | "beyond-the-entries";
 
-const reachOf = (request: {
+const mapWrittenToReach = (request: {
   readonly written: WrittenRecord;
   readonly inputs: readonly RecordInput[];
   readonly clauseChecks: ClauseChecks<CheckAddress>;
@@ -37,7 +37,7 @@ const reachOf = (request: {
   return held ? "within-an-entry" : "beyond-the-entries";
 };
 
-export const reachBeyondEntriesOf = (request: {
+export const mapWrittenToReachBeyondEntries = (request: {
   readonly written: readonly WrittenRecord[];
   readonly inputs: readonly RecordInput[];
   readonly clauseChecks: ClauseChecks<CheckAddress>;
@@ -45,7 +45,10 @@ export const reachBeyondEntriesOf = (request: {
   request.written
     .filter(
       (written) =>
-        reachOf({ written, inputs: request.inputs, clauseChecks: request.clauseChecks }) ===
-        "beyond-the-entries",
+        mapWrittenToReach({
+          written,
+          inputs: request.inputs,
+          clauseChecks: request.clauseChecks,
+        }) === "beyond-the-entries",
     )
     .map(({ answers, file }) => ({ symptom: answers, file }));

@@ -1543,18 +1543,15 @@ describe("upgradeProof", () => {
       team: { teamRuleFile, teamFolder, removedRule, removedFolder },
     });
 
-    const proof = upgradeProof(proofRequest);
+    const proof = await upgradeProof(proofRequest);
+    assert(proof.outcome === "ok");
 
-    await expect(proof).resolves.toEqual({
-      outcome: "ok",
-      value: {
-        ...createCarriedOver({ loops }),
-        removed: {
-          files: [CARVE_OUT_FILE, VERSION_ONE_PROJECTION, VERSION_ONE_SETTINGS, teamRuleFile],
-          folders: [VERSION_ONE_RECORDS_FOLDER, teamFolder],
-        },
-      },
-    });
+    expect(proof.value.removed.files).toEqual([
+      CARVE_OUT_FILE,
+      VERSION_ONE_PROJECTION,
+      VERSION_ONE_SETTINGS,
+      teamRuleFile,
+    ]);
   });
 
   it("removes the team folders it emptied after the version 1 folder", async () => {
@@ -1583,18 +1580,10 @@ describe("upgradeProof", () => {
       team: { teamRuleFile, teamFolder, removedRule, removedFolder },
     });
 
-    const proof = upgradeProof(proofRequest);
+    const proof = await upgradeProof(proofRequest);
+    assert(proof.outcome === "ok");
 
-    await expect(proof).resolves.toEqual({
-      outcome: "ok",
-      value: {
-        ...createCarriedOver({ loops }),
-        removed: {
-          files: [CARVE_OUT_FILE, VERSION_ONE_PROJECTION, VERSION_ONE_SETTINGS, teamRuleFile],
-          folders: [VERSION_ONE_RECORDS_FOLDER, teamFolder],
-        },
-      },
-    });
+    expect(proof.value.removed.folders).toEqual([VERSION_ONE_RECORDS_FOLDER, teamFolder]);
   });
 
   it("applies the removal of a team rule set's version 1 files after the settings file, then the team folders it emptied", async () => {

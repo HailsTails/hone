@@ -625,68 +625,62 @@ describe("runUpgrade", () => {
     expect(proofOf).not.toHaveBeenCalled();
   });
 
-  it.each<{
-    readonly piece: Pick<
-      VersionOneTeamClause["pieces"][number],
-      "mechanism" | "settings" | "checkSettings"
-    >;
-  }>([{ piece: { mechanism: "walker", settings: { module: "console.ts" }, checkSettings: {} } }])(
-    "stops on the load failure of the TypeScript that rewrites a team's moved imports, before the proof",
-    async ({ piece }) => {
-      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
-      const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-      assert(files.outcome === "ok");
-      const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-      const acme = createRuleSetName("acme");
-      assert(acme.outcome === "ok");
-      const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-      assert(consoleClause.outcome === "ok");
-      const firstEdition = createEdition("1");
-      assert(firstEdition.outcome === "ok");
-      const edition = firstEdition.value;
-      const team = everyOk({
-        entries: [...TEAM_FILES, "acme/mechanisms/audit/ACME-1", "console.ts"] as const,
-        resolve: createRepoPath,
-      });
-      assert(team.outcome === "ok");
-      const [folder, names, versionOneFile, pieceFolder, pieceModule] = team.value;
-      const piecedLayout = createConsoleLayout({
-        acme: acme.value,
-        team: { folder, names, versionOneFile },
-        console: consoleClause.value,
-        pieces: [
-          {
-            ...piece,
-            editions: { declared: [edition], default: edition, latest: edition },
-            folder: pieceFolder,
-            module: pieceModule,
-            files: [{ file: pieceModule, text: "export const check = {};\n" }],
-          },
-        ],
-      });
-      const proofOf = vi.fn<UpgradeInput["proofOf"]>();
+  it("stops on the load failure of the TypeScript that rewrites a team's moved imports, before the proof", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleClause.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const edition = firstEdition.value;
+    const team = everyOk({
+      entries: [...TEAM_FILES, "acme/mechanisms/audit/ACME-1", "console.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(team.outcome === "ok");
+    const [folder, names, versionOneFile, pieceFolder, pieceModule] = team.value;
+    const piecedLayout = createConsoleLayout({
+      acme: acme.value,
+      team: { folder, names, versionOneFile },
+      console: consoleClause.value,
+      pieces: [
+        {
+          mechanism: "walker",
+          settings: { module: "console.ts" },
+          checkSettings: {},
+          editions: { declared: [edition], default: edition, latest: edition },
+          folder: pieceFolder,
+          module: pieceModule,
+          files: [{ file: pieceModule, text: "export const check = {};\n" }],
+        },
+      ],
+    });
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
-      const upgrade = await runUpgrade(
-        createUpgradeInput({
-          located: { repoRoot, installRoot },
-          paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-          versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [piecedLayout] }),
-          importsRewriterOf: vi
-            .fn<UpgradeInput["importsRewriterOf"]>()
-            .mockResolvedValue({ outcome: "failed", error: SELECTION_ABSENT }),
-          proofOf,
-        }),
-      );
+    const upgrade = await runUpgrade(
+      createUpgradeInput({
+        located: { repoRoot, installRoot },
+        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [piecedLayout] }),
+        importsRewriterOf: vi
+          .fn<UpgradeInput["importsRewriterOf"]>()
+          .mockResolvedValue({ outcome: "failed", error: SELECTION_ABSENT }),
+        proofOf,
+      }),
+    );
 
-      expect(upgrade).toEqual({
-        outcome: "failed",
-        error: { stopped: "load-failed", failure: SELECTION_ABSENT },
-      });
-      expect(proofOf).not.toHaveBeenCalled();
-    },
-  );
+    expect(upgrade).toEqual({
+      outcome: "failed",
+      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+    });
+    expect(proofOf).not.toHaveBeenCalled();
+  });
 
   it("refuses a team rule set with an unnamed clause before the proof, naming the clause and its names file, loading no import rewriter for a set with no piece folder", async () => {
     const acme = createRuleSetName("acme");
@@ -1262,67 +1256,98 @@ describe("runUpgrade", () => {
     expect(proofInput.recordsFolder).toBe("config/records");
   });
 
-  it.each([
-    {
-      records: NO_RECORDS,
-      createReach: createLoopReach,
-      written: "hone-records/debt/loop-keyword.json",
-    },
-  ])(
-    "records debt through the record commands in the records folder it is given",
-    async ({ records, createReach, written }) => {
-      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
-      const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-      assert(files.outcome === "ok");
-      const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-      const loopFile = createRepoPath("src/loop.ts");
-      assert(loopFile.outcome === "ok");
-      const edition = createEdition("1");
-      assert(edition.outcome === "ok");
-      const documentsWithAdded = vi
-        .fn<UpgradePorts["recordsEditor"]["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [] });
-      const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
-      const input = createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        ports: {
-          ...PORTS,
-          recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: records }) },
-          recordsEditor: {
-            ...PORTS.recordsEditor,
-            documentsWithAdded,
-            documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
-            mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
-          },
+  it("records debt for the finding the found tree reaches, counted once", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const loopFile = createRepoPath("src/loop.ts");
+    assert(loopFile.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const documentsWithAdded = vi
+      .fn<UpgradePorts["recordsEditor"]["documentsWithAdded"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
+    const input = createUpgradeInput({
+      located: { repoRoot, installRoot },
+      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      ports: {
+        ...PORTS,
+        recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: NO_RECORDS }) },
+        recordsEditor: {
+          ...PORTS.recordsEditor,
+          documentsWithAdded,
+          documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
+          mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
         },
-        foundTreeReach: () => createReach({ edition: edition.value, loopFile: loopFile.value }),
-        proofOf,
-      });
+      },
+      foundTreeReach: () => createLoopReach({ edition: edition.value, loopFile: loopFile.value }),
+      proofOf,
+    });
 
-      await runUpgrade(input);
-      const [[proof]] = proofOf.mock.calls;
+    await runUpgrade(input);
+    const [[proof]] = proofOf.mock.calls;
 
-      await proof.recordCommands.recordDebt({ written: [] });
-      const added = documentsWithAdded.mock.calls;
+    await proof.recordCommands.recordDebt({ written: [] });
+    const [[added]] = documentsWithAdded.mock.calls;
 
-      expect(added).toEqual([
-        [
-          {
-            additions: [
-              {
-                entry: { answers: "loop-keyword#for-statements", file: "src/loop.ts", findings: 1 },
-                file: written,
-              },
-            ],
-            documents: [],
-          },
-        ],
-      ]);
-    },
-  );
+    expect(added).toEqual({
+      additions: [
+        {
+          entry: { answers: "loop-keyword#for-statements", file: "src/loop.ts", findings: 1 },
+          file: expect.any(String),
+        },
+      ],
+      documents: [],
+    });
+  });
+
+  it("records debt through the record commands in the default records folder", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const loopFile = createRepoPath("src/loop.ts");
+    assert(loopFile.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const documentsWithAdded = vi
+      .fn<UpgradePorts["recordsEditor"]["documentsWithAdded"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
+    const input = createUpgradeInput({
+      located: { repoRoot, installRoot },
+      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      ports: {
+        ...PORTS,
+        recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: NO_RECORDS }) },
+        recordsEditor: {
+          ...PORTS.recordsEditor,
+          documentsWithAdded,
+          documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
+          mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
+        },
+      },
+      foundTreeReach: () => createLoopReach({ edition: edition.value, loopFile: loopFile.value }),
+      proofOf,
+    });
+
+    await runUpgrade(input);
+    const [[proof]] = proofOf.mock.calls;
+
+    await proof.recordCommands.recordDebt({ written: [] });
+    const [[added]] = documentsWithAdded.mock.calls;
+
+    expect(added).toEqual({
+      additions: [{ entry: expect.any(Object), file: "hone-records/debt/loop-keyword.json" }],
+      documents: [],
+    });
+  });
 
   it("fails the record commands' projection with the found tree's own load failure", async () => {
     const acme = createRuleSetName("acme");

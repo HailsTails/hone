@@ -2,7 +2,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { FoundTreeExceptions } from "../../application/ports/records/exception-repository.ts";
-import type { RecordsSource } from "../../application/ports/records/records-source.ts";
+import type {
+  FoundTreeRecordsSource,
+  RecordsSource,
+} from "../../application/ports/records/records-source.ts";
 import type { FoundTreeTextPort } from "../../application/ports/upgrade/found-tree-text.ts";
 import type {
   Check,
@@ -17,6 +20,7 @@ import type { StructuralExceptionEntry } from "../../domain/records/discipline-e
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -201,7 +205,7 @@ const SETTINGS_ADDRESSES = ["CD-27#test-body-logic", "CD-13#layering", "CD-15#lo
 
 const RECORDS_PATHS = ["hone-records", "disciplines.json"] as const;
 
-const createFolderOf = (request: {
+const createToolFolder = (request: {
   readonly catalogue: SymptomCatalogue;
   readonly repoRoot: AbsolutePath;
 }) => ({
@@ -215,167 +219,71 @@ const createFolderOf = (request: {
   catalogue: request.catalogue,
 });
 
-const TEAM_RECORDS_ROWS = [
-  {
-    title:
-      "holds at the base a team's location and carve-out at the check its catalogue names for their clause",
-    clause: "acme/ACME-1#console-calls",
-    symptom: {
-      name: "direct-console",
-      title: "Loop keyword",
-      seen: "`for` or `while`.",
-      mayIndicate: [],
-      breachUsuallySits: "in the unit",
-      recipes: [],
-      correctUses: [],
-    },
-    check: {
-      name: "console-calls",
-      page: "direct-console/console-calls.md",
-      engines: [WALKER],
-      forms: [],
-      findingSpecifics: [],
-    },
-    entries: [
-      {
-        kind: "authorised-location",
-        clause: "acme/ACME-1#console-calls",
-        file: "src/a.ts",
-        reason: "the one place",
-      },
-      { kind: "file-carve-out", clause: "acme/ACME-1#console-calls", file: "src/b.ts" },
-    ],
-    selectionText:
-      '{ "version": 1, "ruleSets": { "acme": "." }, "clauses": { "acme/ACME-1#console-calls": "walker" } }',
-    followingNamesText: `{
-  "version": 1,
-  "clauses": [
-    {
-      "clause": "acme/ACME-1#console-calls",
-      "sight": { "kind": "one-symptom", "symptom": "direct-console" },
-      "checks": ["direct-console#console-calls"],
-      "anchor": { "kind": "file" }
-    }
-  ],
-  "recordKinds": {}
-}`,
-    documents: [
-      {
-        file: "hone-records/acme/authorised-locations/direct-console.json",
-        document: {
-          version: 2,
-          records: [
-            {
-              answers: "direct-console#console-calls",
-              file: "src/a.ts",
-              carried: {
-                kind: "authorised-location",
-                clause: "acme/ACME-1#console-calls",
-                file: "src/a.ts",
-                reason: "the one place",
-              },
-            },
-          ],
-        },
-      },
-      {
-        file: "hone-records/acme/debt/direct-console.json",
-        document: {
-          version: 2,
-          records: [
-            {
-              answers: "direct-console#console-calls",
-              file: "src/b.ts",
-              carried: {
-                kind: "file-carve-out",
-                clause: "acme/ACME-1#console-calls",
-                file: "src/b.ts",
-              },
-            },
-          ],
-        },
-      },
-    ],
-  },
-  {
-    title: "holds at the base a record for each package the found tree's disciplines.json confined",
-    clause: "CD-19#import-boundaries",
-    symptom: {
-      name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
-      seen: "A package imported outside its adapter.",
-      mayIndicate: [],
-      breachUsuallySits: "in the importing file",
-      recipes: [],
-      correctUses: [
-        {
-          situation: "the adapter for that outside party",
-          kind: AUTHORISED_LOCATION_KIND,
-          binds: ["outside-party"],
-        },
-      ],
-    },
-    check: {
-      name: "import-or-require",
-      page: "outside-import-past-a-boundary/import-or-require.md",
-      engines: [WALKER],
-      forms: [],
-      findingSpecifics: ["outside-party"],
-    },
-    entries: [
-      {
-        kind: "authorised-location",
-        clause: "CD-19#import-boundaries",
-        file: "src/ids.ts",
-        reason: "wraps uuid",
-      },
-    ],
-    selectionText:
-      '{ "version": 1, "ruleSets": {}, "clauses": { "CD-19#import-boundaries": "walker" }, "clauseSettings": { "CD-19#import-boundaries": { "confinedPackages": ["uuid"] } } }',
-    followingNamesText: HONE_NAMES_TEXT,
-    documents: [
-      {
-        file: "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-        document: {
-          version: 2,
-          records: [
-            {
-              answers: "outside-import-past-a-boundary#import-or-require",
-              file: "src/ids.ts",
-              outsideParty: "uuid",
-              carried: {
-                kind: "authorised-location",
-                clause: "CD-19#import-boundaries",
-                file: "src/ids.ts",
-                reason: "wraps uuid",
-              },
-            },
-            {
-              answers: "outside-import-past-a-boundary#import-or-require",
-              file: "src/ids.ts",
-              outsideParty: "node:",
-              carried: {
-                kind: "authorised-location",
-                clause: "CD-19#import-boundaries",
-                file: "src/ids.ts",
-                reason: "wraps uuid",
-              },
-            },
-          ],
-        },
-      },
-    ],
-  },
-] satisfies readonly {
-  readonly title: string;
-  readonly clause: "acme/ACME-1#console-calls" | "CD-19#import-boundaries";
-  readonly symptom: Omit<Symptom, "ruleSet">;
-  readonly check: Omit<Check, "clause" | "symptom">;
+const createTeamRecordsSource = (request: {
+  readonly clauses: {
+    readonly testBodyLogic: ClauseAddress;
+    readonly layering: ClauseAddress;
+    readonly loops: ClauseAddress;
+    readonly team: ClauseAddress;
+  };
+  readonly recordsFolder: RepoPath;
+  readonly selectionFile: RepoPath;
+  readonly repoRoot: AbsolutePath;
+  readonly symptom: Pick<Symptom, "name" | "correctUses">;
+  readonly check: Pick<Check, "name" | "findingSpecifics">;
   readonly entries: readonly StructuralExceptionEntry[];
   readonly selectionText: string;
   readonly followingNamesText: string;
-  readonly documents: readonly (Omit<RecordsDocument, "file"> & { readonly file: string })[];
-}[];
+}): FoundTreeRecordsSource => {
+  const { testBodyLogic, layering, loops, team: clause } = request.clauses;
+  const settings = createSettingsCatalogue({ testBodyLogic, layering, loops });
+  const symptom: Symptom = {
+    ...request.symptom,
+    ruleSet: clause.ruleSet,
+    title: "Team symptom",
+    seen: "A team's own breach.",
+    mayIndicate: [],
+    breachUsuallySits: "in the unit",
+    recipes: [],
+  };
+  const check: Check = {
+    ...request.check,
+    page: `${symptom.name}/${request.check.name}.md`,
+    engines: [WALKER],
+    forms: [],
+    symptom,
+    clause,
+  };
+  const catalogue: SymptomCatalogue = {
+    ...settings,
+    symptoms: [symptom],
+    clauses: [...settings.clauses, { clause, sight: { kind: "one-symptom", symptom } }],
+    checks: [check],
+  };
+  const folder = createToolFolder({ catalogue, repoRoot: request.repoRoot });
+  const read = vi
+    .fn<FileTextPort["read"]>()
+    .mockReturnValueOnce({ outcome: "ok", value: HONE_NAMES_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: request.followingNamesText });
+  return createFoundTreeRecordsSource({
+    recordsFolder: request.recordsFolder,
+    selectionFile: request.selectionFile,
+    source: createRecordsSource([]),
+    exceptions: {
+      readAt: vi
+        .fn<FoundTreeExceptions["readAt"]>()
+        .mockReturnValue({ outcome: "ok", value: request.entries }),
+    },
+    foundTree: {
+      readText: vi.fn<FoundTreeTextPort["readText"]>().mockReturnValue({
+        outcome: "ok",
+        value: { presence: "present-in-tree", text: request.selectionText },
+      }),
+    },
+    repoRoot: request.repoRoot,
+    folder: { ...folder, fileText: { ...folder.fileText, read } },
+  });
+};
 
 describe("createFoundTreeRecordsSource", () => {
   it("reads the records the working tree holds as they are", () => {
@@ -403,7 +311,7 @@ describe("createFoundTreeRecordsSource", () => {
           .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
       },
       repoRoot: repoRoot.value,
-      folder: createFolderOf({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
+      folder: createToolFolder({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
     });
 
     const read = source.read();
@@ -438,7 +346,7 @@ describe("createFoundTreeRecordsSource", () => {
       exceptions,
       foundTree,
       repoRoot: repoRoot.value,
-      folder: createFolderOf({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
+      folder: createToolFolder({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
     });
 
     const atBase = source.readAt();
@@ -476,7 +384,7 @@ describe("createFoundTreeRecordsSource", () => {
         }),
       },
       repoRoot: repoRoot.value,
-      folder: createFolderOf({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
+      folder: createToolFolder({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
     });
 
     const atBase = source.readAt();
@@ -487,63 +395,186 @@ describe("createFoundTreeRecordsSource", () => {
     });
   });
 
-  it.each(TEAM_RECORDS_ROWS)("$title", (row) => {
+  it("holds at the base a team's authorised location at the check its catalogue names for its clause", () => {
     const addresses = everyOk({
-      entries: [...SETTINGS_ADDRESSES, row.clause],
+      entries: [...SETTINGS_ADDRESSES, "acme/ACME-1#console-calls"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [testBodyLogic, layering, loops, teamClause] = addresses.value;
+    const [testBodyLogic, layering, loops, team] = addresses.value;
     const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [recordsFolder, selectionFile] = paths.value;
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const settings = createSettingsCatalogue({ testBodyLogic, layering, loops });
-    const symptom: Symptom = { ...row.symptom, ruleSet: teamClause.ruleSet };
-    const catalogue: SymptomCatalogue = {
-      ...settings,
-      symptoms: [symptom],
-      clauses: [
-        ...settings.clauses,
-        { clause: teamClause, sight: { kind: "one-symptom", symptom } },
-      ],
-      checks: [{ ...row.check, symptom, clause: teamClause }],
-    };
-    const folder = createFolderOf({ catalogue, repoRoot: repoRoot.value });
-    const source = createFoundTreeRecordsSource({
-      recordsFolder,
-      selectionFile,
-      source: createRecordsSource([]),
-      exceptions: {
-        readAt: vi
-          .fn<FoundTreeExceptions["readAt"]>()
-          .mockReturnValue({ outcome: "ok", value: row.entries }),
-      },
-      foundTree: {
-        readText: vi.fn<FoundTreeTextPort["readText"]>().mockReturnValue({
-          outcome: "ok",
-          value: { presence: "present-in-tree", text: row.selectionText },
-        }),
-      },
+    const source = createTeamRecordsSource({
+      clauses: { testBodyLogic, layering, loops, team },
+      recordsFolder: paths.value[0],
+      selectionFile: paths.value[1],
       repoRoot: repoRoot.value,
-      folder: {
-        ...folder,
-        fileText: {
-          ...folder.fileText,
-          read: vi
-            .fn<FileTextPort["read"]>()
-            .mockReturnValueOnce({ outcome: "ok", value: HONE_NAMES_TEXT })
-            .mockReturnValueOnce({ outcome: "ok", value: row.followingNamesText }),
+      symptom: { name: "direct-console", correctUses: [] },
+      check: { name: "console-calls", findingSpecifics: [] },
+      entries: [
+        {
+          kind: "authorised-location",
+          clause: "acme/ACME-1#console-calls",
+          file: "src/a.ts",
+          reason: "the one place",
         },
-      },
+      ],
+      selectionText:
+        '{ "version": 1, "ruleSets": { "acme": "." }, "clauses": { "acme/ACME-1#console-calls": "walker" } }',
+      followingNamesText:
+        '{ "version": 1, "clauses": [{ "clause": "acme/ACME-1#console-calls", "sight": { "kind": "one-symptom", "symptom": "direct-console" }, "checks": ["direct-console#console-calls"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
     });
 
     const atBase = source.readAt();
 
     expect(atBase).toEqual({
       outcome: "ok",
-      value: { documents: row.documents, unmapped: [] },
+      value: {
+        documents: [
+          {
+            file: "hone-records/acme/authorised-locations/direct-console.json",
+            document: {
+              version: 2,
+              records: [
+                {
+                  answers: "direct-console#console-calls",
+                  file: "src/a.ts",
+                  carried: {
+                    kind: "authorised-location",
+                    clause: "acme/ACME-1#console-calls",
+                    file: "src/a.ts",
+                    reason: "the one place",
+                  },
+                },
+              ],
+            },
+          },
+        ],
+        unmapped: [],
+      },
+    });
+  });
+
+  it("holds at the base a team's carve-out at the check its catalogue names for its clause", () => {
+    const addresses = everyOk({
+      entries: [...SETTINGS_ADDRESSES, "acme/ACME-1#console-calls"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, layering, loops, team] = addresses.value;
+    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const source = createTeamRecordsSource({
+      clauses: { testBodyLogic, layering, loops, team },
+      recordsFolder: paths.value[0],
+      selectionFile: paths.value[1],
+      repoRoot: repoRoot.value,
+      symptom: { name: "direct-console", correctUses: [] },
+      check: { name: "console-calls", findingSpecifics: [] },
+      entries: [{ kind: "file-carve-out", clause: "acme/ACME-1#console-calls", file: "src/b.ts" }],
+      selectionText:
+        '{ "version": 1, "ruleSets": { "acme": "." }, "clauses": { "acme/ACME-1#console-calls": "walker" } }',
+      followingNamesText:
+        '{ "version": 1, "clauses": [{ "clause": "acme/ACME-1#console-calls", "sight": { "kind": "one-symptom", "symptom": "direct-console" }, "checks": ["direct-console#console-calls"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
+    });
+
+    const atBase = source.readAt();
+
+    expect(atBase).toEqual({
+      outcome: "ok",
+      value: {
+        documents: [
+          {
+            file: "hone-records/acme/debt/direct-console.json",
+            document: {
+              version: 2,
+              records: [
+                {
+                  answers: "direct-console#console-calls",
+                  file: "src/b.ts",
+                  carried: {
+                    kind: "file-carve-out",
+                    clause: "acme/ACME-1#console-calls",
+                    file: "src/b.ts",
+                  },
+                },
+              ],
+            },
+          },
+        ],
+        unmapped: [],
+      },
+    });
+  });
+
+  it("holds at the base a record for each package the found tree's disciplines.json confined", () => {
+    const carried: StructuralExceptionEntry = {
+      kind: "authorised-location",
+      clause: "CD-19#import-boundaries",
+      file: "src/ids.ts",
+      reason: "wraps uuid",
+    };
+    const addresses = everyOk({
+      entries: [...SETTINGS_ADDRESSES, "CD-19#import-boundaries"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [testBodyLogic, layering, loops, team] = addresses.value;
+    const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const source = createTeamRecordsSource({
+      clauses: { testBodyLogic, layering, loops, team },
+      recordsFolder: paths.value[0],
+      selectionFile: paths.value[1],
+      repoRoot: repoRoot.value,
+      symptom: {
+        name: "outside-import-past-a-boundary",
+        correctUses: [
+          { situation: "adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["outside-party"] },
+        ],
+      },
+      check: { name: "import-or-require", findingSpecifics: ["outside-party"] },
+      entries: [carried],
+      selectionText:
+        '{ "version": 1, "ruleSets": {}, "clauses": { "CD-19#import-boundaries": "walker" }, "clauseSettings": { "CD-19#import-boundaries": { "confinedPackages": ["uuid"] } } }',
+      followingNamesText: HONE_NAMES_TEXT,
+    });
+
+    const atBase = source.readAt();
+
+    expect(atBase).toEqual({
+      outcome: "ok",
+      value: {
+        documents: [
+          {
+            file: "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+            document: {
+              version: 2,
+              records: [
+                {
+                  answers: "outside-import-past-a-boundary#import-or-require",
+                  file: "src/ids.ts",
+                  outsideParty: "uuid",
+                  carried,
+                },
+                {
+                  answers: "outside-import-past-a-boundary#import-or-require",
+                  file: "src/ids.ts",
+                  outsideParty: "node:",
+                  carried,
+                },
+              ],
+            },
+          },
+        ],
+        unmapped: [],
+      },
     });
   });
 });
@@ -577,7 +608,7 @@ describe("createFoundTreeRecordsSourceFactory", () => {
       foundTree,
     });
     const source = recordsSourceOf({
-      ...createFolderOf({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
+      ...createToolFolder({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
       directory: { list: vi.fn() },
       git: { textInBase: vi.fn() },
       gitTree: { pathsAt: vi.fn() },

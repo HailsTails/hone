@@ -1,4 +1,4 @@
-import { createHeldChecks } from "../../../domain/language-layer/rule-content.ts";
+import { createHeldCheckContent } from "../../../domain/language-layer/rule-content.ts";
 import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
 import {
   type ClauseChecks,
@@ -30,7 +30,7 @@ import type {
 import type { PlanRefusal, ProjectionFailure } from "../../ports/upgrade/plan-refusal.ts";
 import type { RecordAnswered } from "../../ports/upgrade/record-answer-oracle.ts";
 import type { VersionOneReading } from "../../ports/upgrade/version-one-reading.ts";
-import { reachBeyondEntriesOf } from "../mapping/written-reach.ts";
+import { mapWrittenToReachBeyondEntries } from "../mapping/written-reach.ts";
 import { createWrittenSettingsFile } from "../mapping/written-settings.ts";
 import { recordInputsOf } from "../record-answers/record-inputs.ts";
 import type { PlannedRepoFile } from "./planned-repo-file.ts";
@@ -121,13 +121,13 @@ export const createUpgradePlan = async (
   if (inputs.outcome === "failed") {
     return inputs;
   }
-  const held = createHeldChecks({ catalogues: request.catalogues });
+  const held = createHeldCheckContent({ catalogues: request.catalogues });
   if (held.outcome === "failed") {
     return { outcome: "failed", error: { kind: "mapping-refused", refusals: [held.error] } };
   }
   const clauseChecks = createClauseChecks({
     clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
-    checks: held.value,
+    content: held.value,
   });
   const mapped = mapInputsToVersionTwo({
     recordsFolder: request.recordsFolder,
@@ -140,7 +140,7 @@ export const createUpgradePlan = async (
   }
   const { settings, records } = mapped.value;
   const { documents, lines } = records;
-  const beyond = reachBeyondEntriesOf({
+  const beyond = mapWrittenToReachBeyondEntries({
     written: documents.flatMap(({ records: written }) => written),
     inputs: inputs.value,
     clauseChecks,

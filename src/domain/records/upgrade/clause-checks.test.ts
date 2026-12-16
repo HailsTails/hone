@@ -1,6 +1,7 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import type { Check } from "../../language-layer/symptom-catalogue.ts";
+import type { RuleContent } from "../../language-layer/rule-content.ts";
+import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import {
@@ -11,7 +12,7 @@ import {
 } from "./clause-checks.ts";
 
 describe("createClauseChecks", () => {
-  it("holds under each clause the checks version 1 names for it, found among the checks given", () => {
+  it("holds under each clause the checks of version 1's names the content holds", () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
     assert(loops.outcome === "ok");
@@ -32,6 +33,10 @@ describe("createClauseChecks", () => {
       forms: ["a-let"],
       findingSpecifics: [],
     };
+    const check = vi
+      .fn<RuleContent<keyof Symptom, Check>["check"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: loopKeywordLoops })
+      .mockReturnValueOnce({ outcome: "ok", value: rebindingTestBody });
 
     const clauseChecks = createClauseChecks({
       clauses: [
@@ -46,7 +51,7 @@ describe("createClauseChecks", () => {
           checks: [{ name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } }],
         },
       ],
-      checks: [loopKeywordLoops, rebindingTestBody],
+      content: { check },
     });
 
     expect(clauseChecks).toEqual(
@@ -57,32 +62,39 @@ describe("createClauseChecks", () => {
     );
   });
 
-  it("holds no check a clause names when no check of that rule set is given", () => {
+  it("asks the content for each check a clause names", () => {
     const loops = createClauseAddress("team/CD-15#loops");
     assert(loops.outcome === "ok");
-    const toolLoops: Check = {
+    const teamLoops = {
       name: "loops",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-      page: "loop-keyword/loops.md",
-      engines: [{ name: "walker" }],
-      forms: [],
-      findingSpecifics: [],
+      symptom: { ruleSet: loops.value.ruleSet, name: "loop-keyword" },
     };
+    const check = vi
+      .fn<RuleContent<keyof Symptom, Check>["check"]>()
+      .mockReturnValue({ outcome: "failed", error: { kind: "check-unheld", check: teamLoops } });
+
+    createClauseChecks({
+      clauses: [{ clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [teamLoops] }],
+      content: { check },
+    });
+
+    expect(check).toHaveBeenCalledExactlyOnceWith(teamLoops);
+  });
+
+  it("holds no check a clause names when the content does not hold it", () => {
+    const loops = createClauseAddress("team/CD-15#loops");
+    assert(loops.outcome === "ok");
+    const teamLoops = {
+      name: "loops",
+      symptom: { ruleSet: loops.value.ruleSet, name: "loop-keyword" },
+    };
+    const check = vi
+      .fn<RuleContent<keyof Symptom, Check>["check"]>()
+      .mockReturnValue({ outcome: "failed", error: { kind: "check-unheld", check: teamLoops } });
 
     const clauseChecks = createClauseChecks({
-      clauses: [
-        {
-          clause: loops.value,
-          sight: { kind: "sees-no-symptom" },
-          checks: [
-            {
-              name: "loops",
-              symptom: { ruleSet: loops.value.ruleSet, name: "loop-keyword" },
-            },
-          ],
-        },
-      ],
-      checks: [toolLoops],
+      clauses: [{ clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [teamLoops] }],
+      content: { check },
     });
 
     expect(clauseChecks).toEqual(new Map([["team/CD-15#loops", []]]));

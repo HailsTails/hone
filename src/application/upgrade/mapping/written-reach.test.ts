@@ -1,18 +1,17 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { createClauseChecks } from "../../../domain/records/upgrade/clause-checks.ts";
+import type { ClauseChecks } from "../../../domain/records/upgrade/clause-checks.ts";
 import type {
   RecordInput,
   WrittenRecord,
 } from "../../../domain/records/upgrade/records-mapping.ts";
-import type { VersionOneClause } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import { reachBeyondEntriesOf } from "./written-reach.ts";
+import { mapWrittenToReachBeyondEntries } from "./written-reach.ts";
 
 const SETTINGS_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
 
@@ -32,21 +31,17 @@ const DEBT: WrittenRecord = {
   note: "legacy loop",
 };
 
-describe("reachBeyondEntriesOf", () => {
+describe("mapWrittenToReachBeyondEntries", () => {
   it("finds no record beyond the entries when each sits at a check of one entry's clause and file", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const clauses: readonly VersionOneClause[] = [
-      { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [LOOPS_CHECK] },
-      { clause: testBody, sight: { kind: "sees-no-symptom" }, checks: [TEST_BODY_CHECK] },
-    ];
-    const clauseChecks = createClauseChecks({
-      clauses,
-      checks: [LOOPS_CHECK, TEST_BODY_CHECK],
-    });
+    const clauseChecks: ClauseChecks<CheckAddress> = new Map([
+      ["CD-15#loops", [LOOPS_CHECK]],
+      ["CD-27#test-body-logic", [TEST_BODY_CHECK]],
+    ]);
     const inputs: readonly RecordInput[] = [
       {
         kind: "file-carve-out",
@@ -68,7 +63,7 @@ describe("reachBeyondEntriesOf", () => {
       },
     ];
 
-    const reachBeyondEntries = reachBeyondEntriesOf({
+    const reachBeyondEntries = mapWrittenToReachBeyondEntries({
       clauseChecks,
       written: [
         DEBT,
@@ -90,10 +85,7 @@ describe("reachBeyondEntriesOf", () => {
     const [loops] = addresses.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const clauseChecks = createClauseChecks({
-      clauses: [{ clause: loops, sight: { kind: "sees-no-symptom" }, checks: [LOOPS_CHECK] }],
-      checks: [LOOPS_CHECK],
-    });
+    const clauseChecks: ClauseChecks<CheckAddress> = new Map([["CD-15#loops", [LOOPS_CHECK]]]);
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
@@ -103,7 +95,7 @@ describe("reachBeyondEntriesOf", () => {
       },
     ];
 
-    const reachBeyondEntries = reachBeyondEntriesOf({
+    const reachBeyondEntries = mapWrittenToReachBeyondEntries({
       clauseChecks,
       written: [{ answers: "loop-keyword", file: "src/a.ts", note: "x" }],
       inputs,
@@ -118,10 +110,7 @@ describe("reachBeyondEntriesOf", () => {
     const [loops] = addresses.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const clauseChecks = createClauseChecks({
-      clauses: [{ clause: loops, sight: { kind: "sees-no-symptom" }, checks: [LOOPS_CHECK] }],
-      checks: [LOOPS_CHECK],
-    });
+    const clauseChecks: ClauseChecks<CheckAddress> = new Map([["CD-15#loops", [LOOPS_CHECK]]]);
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
@@ -131,7 +120,7 @@ describe("reachBeyondEntriesOf", () => {
       },
     ];
 
-    const reachBeyondEntries = reachBeyondEntriesOf({
+    const reachBeyondEntries = mapWrittenToReachBeyondEntries({
       clauseChecks,
       written: [{ ...DEBT, file: "src/b.ts" }],
       inputs,
@@ -143,16 +132,13 @@ describe("reachBeyondEntriesOf", () => {
   it("names a record at a check of a clause no entry holds at that file", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
+    const [loops] = addresses.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const clauseChecks = createClauseChecks({
-      clauses: [
-        { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [LOOPS_CHECK] },
-        { clause: testBody, sight: { kind: "sees-no-symptom" }, checks: [TEST_BODY_CHECK] },
-      ],
-      checks: [LOOPS_CHECK, TEST_BODY_CHECK],
-    });
+    const clauseChecks: ClauseChecks<CheckAddress> = new Map([
+      ["CD-15#loops", [LOOPS_CHECK]],
+      ["CD-27#test-body-logic", [TEST_BODY_CHECK]],
+    ]);
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
@@ -162,7 +148,7 @@ describe("reachBeyondEntriesOf", () => {
       },
     ];
 
-    const reachBeyondEntries = reachBeyondEntriesOf({
+    const reachBeyondEntries = mapWrittenToReachBeyondEntries({
       clauseChecks,
       written: [{ answers: "rebinding#test-body", file: "src/a.ts", note: "x" }],
       inputs,
@@ -177,10 +163,7 @@ describe("reachBeyondEntriesOf", () => {
     const [loops] = addresses.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const clauseChecks = createClauseChecks({
-      clauses: [{ clause: loops, sight: { kind: "sees-no-symptom" }, checks: [LOOPS_CHECK] }],
-      checks: [LOOPS_CHECK],
-    });
+    const clauseChecks: ClauseChecks<CheckAddress> = new Map([["CD-15#loops", [LOOPS_CHECK]]]);
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
@@ -190,7 +173,7 @@ describe("reachBeyondEntriesOf", () => {
       },
     ];
 
-    const reachBeyondEntries = reachBeyondEntriesOf({
+    const reachBeyondEntries = mapWrittenToReachBeyondEntries({
       clauseChecks,
       written: [{ answers: "loop-keyword#unknown", file: "src/a.ts", note: "x" }],
       inputs,
@@ -213,17 +196,10 @@ describe("reachBeyondEntriesOf", () => {
       name: "loops",
       symptom: { ruleSet: acme, name: "loop-keyword" },
     };
-    const clauseChecks = createClauseChecks({
-      clauses: [
-        { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [LOOPS_CHECK] },
-        {
-          clause: acmeLoopsClause,
-          sight: { kind: "sees-no-symptom" },
-          checks: [acmeLoopsCheck],
-        },
-      ],
-      checks: [LOOPS_CHECK, acmeLoopsCheck],
-    });
+    const clauseChecks: ClauseChecks<CheckAddress> = new Map([
+      ["CD-15#loops", [LOOPS_CHECK]],
+      ["acme/CD-15#loops", [acmeLoopsCheck]],
+    ]);
     const inputs: readonly RecordInput[] = [
       {
         kind: "file-carve-out",
@@ -239,15 +215,15 @@ describe("reachBeyondEntriesOf", () => {
       },
     ];
 
-    const beyond = reachBeyondEntriesOf({ clauseChecks, written: [DEBT], inputs });
+    const beyond = mapWrittenToReachBeyondEntries({ clauseChecks, written: [DEBT], inputs });
 
     expect(beyond).toEqual([]);
   });
 
   it("names every record when no entry was held", () => {
-    const clauseChecks = createClauseChecks({ clauses: [], checks: [] });
+    const clauseChecks: ClauseChecks<CheckAddress> = new Map();
 
-    const reachBeyondEntries = reachBeyondEntriesOf({
+    const reachBeyondEntries = mapWrittenToReachBeyondEntries({
       clauseChecks,
       written: [DEBT],
       inputs: [],

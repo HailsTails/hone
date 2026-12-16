@@ -354,87 +354,165 @@ describe("createUpgradeBefore", () => {
     });
   });
 
-  it.each([
-    {
-      run: {
-        answered: [],
-        bindings: [
-          {
-            address: "loop-keyword#loops",
-            anchor: { kind: "file" },
-            checkOptions: { kind: "none" },
-            checkSettings: {},
-            edition: "1",
-            engine: "eslint",
-            forms: {},
-            pieceRoot: "/install/eslint/loop-keyword/loops",
-            ruleSet: TOOL_RULE_SET,
-            settings: {},
-          },
-        ],
-        checks: [
-          {
-            engines: [{ name: "eslint" }],
-            name: "loops",
-            symptom: { name: "loop-keyword", ruleSet: TOOL_RULE_SET, title: "Loop keyword" },
-          },
-        ],
-        declaredConfigRoots: [],
-        files: [],
-        fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
-        generated: [],
-        installRoot: INSTALL,
-        layers: [],
-        repoRoot: REPO,
-        testFiles: {
-          folders: [],
-          integrationSuffixes: ["integration"],
-          suffixes: ["test", "spec"],
-        },
-        trackedPaths: [],
-        uncheckedPaths: [],
+  it("measures version 1 under the projection file it is handed, naming every other file the inspection names as a package file", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const projections = everyOk({
+      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(projections.outcome === "ok");
+    const [rootFile, pkgFile] = projections.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { before, measureVersionOne } = createEslintMeasuredBefore({
+      repoRoot,
+      installRoot,
+      rootFile,
+      pkgFile,
+      edition: firstEdition.value,
+      loops: loops.value,
+    });
+
+    await before.enginePass.findingsFor({ records: [] });
+    const [[measured]] = measureVersionOne.mock.calls;
+
+    expect(measureVersionOne).toHaveBeenCalledOnce();
+    expect(measured.projection).toEqual({
+      settingsFile: "disciplines.json",
+      projectionFile: "packages/a/disciplines.eslint.mjs",
+      packageFiles: ["disciplines.eslint.mjs"],
+      rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
+    });
+  });
+
+  it("measures version 1 with a run that binds the loop clause to its ESLint piece", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const projections = everyOk({
+      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(projections.outcome === "ok");
+    const [rootFile, pkgFile] = projections.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { before, measureVersionOne } = createEslintMeasuredBefore({
+      repoRoot,
+      installRoot,
+      rootFile,
+      pkgFile,
+      edition: firstEdition.value,
+      loops: loops.value,
+    });
+
+    await before.enginePass.findingsFor({ records: [] });
+    const [[measured]] = measureVersionOne.mock.calls;
+
+    expect(measured.run.bindings).toEqual([
+      {
+        address: "loop-keyword#loops",
+        anchor: { kind: "file" },
+        checkOptions: { kind: "none" },
+        checkSettings: {},
+        edition: "1",
+        engine: "eslint",
+        forms: {},
+        pieceRoot: "/install/eslint/loop-keyword/loops",
+        ruleSet: TOOL_RULE_SET,
+        settings: {},
       },
-    },
-  ])(
-    "measures version 1 under the projection file it is handed, naming every other file the inspection names as a package file",
-    async ({ run }) => {
-      const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-      assert(roots.outcome === "ok");
-      const [repoRoot, installRoot] = roots.value;
-      const projections = everyOk({
-        entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
-        resolve: createRepoPath,
-      });
-      assert(projections.outcome === "ok");
-      const [rootFile, pkgFile] = projections.value;
-      const firstEdition = createEdition("1");
-      assert(firstEdition.outcome === "ok");
-      const loops = createClauseAddress("CD-15#loops");
-      assert(loops.outcome === "ok");
-      const { before, measureVersionOne } = createEslintMeasuredBefore({
-        repoRoot,
-        installRoot,
-        rootFile,
-        pkgFile,
-        edition: firstEdition.value,
-        loops: loops.value,
-      });
+    ]);
+  });
 
-      await before.enginePass.findingsFor({ records: [] });
-      const [[measured]] = measureVersionOne.mock.calls;
+  it("measures version 1 with a run that holds the loop check, no answered files and no changed-files base", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const projections = everyOk({
+      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(projections.outcome === "ok");
+    const [rootFile, pkgFile] = projections.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { before, measureVersionOne } = createEslintMeasuredBefore({
+      repoRoot,
+      installRoot,
+      rootFile,
+      pkgFile,
+      edition: firstEdition.value,
+      loops: loops.value,
+    });
 
-      expect(measureVersionOne).toHaveBeenCalledOnce();
-      expect(measured).toEqual({
-        run: { ...run, readChangedFiles: measured.run.readChangedFiles },
-        projection: {
-          settingsFile: "disciplines.json",
-          projectionFile: "packages/a/disciplines.eslint.mjs",
-          packageFiles: ["disciplines.eslint.mjs"],
-          rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
-        },
-      });
-    },
-  );
+    await before.enginePass.findingsFor({ records: [] });
+    const [[measured]] = measureVersionOne.mock.calls;
+
+    const changedFiles = measured.run.readChangedFiles();
+
+    expect(measured.run.answered).toEqual([]);
+    expect(measured.run.checks).toEqual([
+      {
+        engines: [{ name: "eslint" }],
+        name: "loops",
+        symptom: { name: "loop-keyword", ruleSet: TOOL_RULE_SET, title: "Loop keyword" },
+      },
+    ]);
+    expect(changedFiles).toEqual({ measured: "no", base: { state: "not-given" } });
+  });
+
+  it("measures version 1 with a run over the repository's own roots, fixtures and test file layout", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const projections = everyOk({
+      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(projections.outcome === "ok");
+    const [rootFile, pkgFile] = projections.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const { before, measureVersionOne } = createEslintMeasuredBefore({
+      repoRoot,
+      installRoot,
+      rootFile,
+      pkgFile,
+      edition: firstEdition.value,
+      loops: loops.value,
+    });
+
+    await before.enginePass.findingsFor({ records: [] });
+    const [[measured]] = measureVersionOne.mock.calls;
+
+    expect(measured.run).toEqual({
+      answered: [],
+      bindings: expect.any(Array),
+      checks: expect.any(Array),
+      declaredConfigRoots: [],
+      files: [],
+      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+      generated: [],
+      installRoot: INSTALL,
+      layers: [],
+      readChangedFiles: expect.any(Function),
+      repoRoot: REPO,
+      testFiles: { folders: [], integrationSuffixes: ["integration"], suffixes: ["test", "spec"] },
+      trackedPaths: [],
+      uncheckedPaths: [],
+    });
+  });
 
   it("asks the engine to map a version 1 projection's imports for the version 1 ESLint selection", async () => {
     const VERSION_TWO_TEXT = 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n';

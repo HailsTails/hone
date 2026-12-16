@@ -2,7 +2,7 @@ import { applyGovernance } from "../../../domain/records/discipline-exceptions/g
 import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { EnginePass } from "../../ports/upgrade/engine-pass.ts";
 import type { RecordAnswerOracle } from "../../ports/upgrade/record-answer-oracle.ts";
-import { recordAnswersOf } from "./record-answers.ts";
+import { createRecordAnswers } from "./record-answers.ts";
 
 export const createAnsweringOracle = (request: {
   readonly enginePass: EnginePass;
@@ -19,7 +19,7 @@ export const createAnsweringOracle = (request: {
       touched: { measured: "no", base: { state: "not-given" } },
       runs: pass.value.runs,
     });
-    return recordAnswersOf({
+    return createRecordAnswers({
       records,
       governed,
       runs: pass.value.runs,

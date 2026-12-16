@@ -4,6 +4,7 @@ import {
   type CheckAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
 import { checkAddressOf } from "../../../domain/language-layer/check-address.ts";
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import {
   createClauseChecks,
@@ -81,7 +82,7 @@ export const createVersionOneNames = (request: {
 }): Result<VersionOneNames, EnginePassFailure> => {
   const clauseChecks = createClauseChecks({
     clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
-    checks: request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
+    content: createRuleContent({ catalogues: request.catalogues }),
   });
   const clauses = request.selected.map(({ address, mechanism }): NamedClause => ({
     address,

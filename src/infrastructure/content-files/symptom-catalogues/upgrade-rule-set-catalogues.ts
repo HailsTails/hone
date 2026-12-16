@@ -26,7 +26,7 @@ type Sources = {
   readonly toolRecordKinds: readonly RecordKind[];
 };
 
-const catalogueAt = (
+const readTeamUpgradeCatalogue = (
   request: Sources & { readonly ruleSet: TeamRuleSet },
 ): Result<readonly UpgradeCatalogue[], LoadFailure> => {
   const ruleSet = { name: request.ruleSet.name };
@@ -53,7 +53,7 @@ export const upgradeRuleSetCataloguesOf = (
 ): Result<readonly UpgradeCatalogue[], LoadFailure> => {
   const read = everyOk({
     entries: usedTeamRuleSetsOf(request.selection),
-    resolve: (ruleSet) => catalogueAt({ ...request, ruleSet }),
+    resolve: (ruleSet) => readTeamUpgradeCatalogue({ ...request, ruleSet }),
   });
   return read.outcome === "failed" ? read : { outcome: "ok", value: read.value.flat() };
 };

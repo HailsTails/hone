@@ -7,7 +7,7 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { shippedCataloguesOf } from "./shipped-catalogues.ts";
+import { readShippedCatalogues } from "./shipped-catalogues.ts";
 
 const INSTALL_ROOT = "/install";
 
@@ -52,7 +52,7 @@ const createInstallPorts = (request: {
   },
 });
 
-describe("shippedCataloguesOf", () => {
+describe("readShippedCatalogues", () => {
   it("reads the install's catalogue and version 1 clauses as Hone's own", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     const loops = createClauseAddress("CD-15#loops");
@@ -62,7 +62,7 @@ describe("shippedCataloguesOf", () => {
       clausesRead: { outcome: "ok", value: LOOPS_NAMES_TEXT },
     });
 
-    const shippedCatalogues = shippedCataloguesOf({
+    const shippedCatalogues = readShippedCatalogues({
       fileText,
       directory,
       path: PATH,
@@ -115,7 +115,7 @@ describe("shippedCataloguesOf", () => {
       },
     });
 
-    const shippedCatalogues = shippedCataloguesOf({
+    const shippedCatalogues = readShippedCatalogues({
       fileText,
       directory,
       path: PATH,
@@ -144,7 +144,7 @@ describe("shippedCataloguesOf", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
 
-    const shippedCatalogues = shippedCataloguesOf({
+    const shippedCatalogues = readShippedCatalogues({
       fileText,
       directory: UNLISTED,
       path: PATH,
@@ -188,7 +188,7 @@ describe("shippedCataloguesOf", () => {
       create: vi.fn<DirectoryPort["create"]>(),
     };
 
-    const shippedCatalogues = shippedCataloguesOf({
+    const shippedCatalogues = readShippedCatalogues({
       fileText,
       directory,
       path: PATH,
@@ -217,7 +217,7 @@ describe("shippedCataloguesOf", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
 
-    const shippedCatalogues = shippedCataloguesOf({
+    const shippedCatalogues = readShippedCatalogues({
       fileText,
       directory: UNLISTED,
       path: PATH,

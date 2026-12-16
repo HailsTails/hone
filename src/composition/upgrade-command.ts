@@ -26,7 +26,7 @@ import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
 import { createItemFileTexts } from "../infrastructure/content-files/item-folders/item-text.ts";
-import { shippedCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
+import { readShippedCatalogues } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
 import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
 import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
@@ -219,7 +219,7 @@ export const createUpgradeInput = (
     runSettingsOf: ({ repoRoot }) =>
       readRunSettings({ fileText, repoRoot, selectionFile: ports.versionOneSettingsFile }),
     catalogues: () =>
-      shippedCataloguesOf({
+      readShippedCatalogues({
         fileText,
         directory: ports.directory,
         path,

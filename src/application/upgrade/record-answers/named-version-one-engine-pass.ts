@@ -1,3 +1,4 @@
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import { createClauseChecks } from "../../../domain/records/upgrade/clause-checks.ts";
 import { mappedSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
 import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
@@ -56,7 +57,7 @@ const createSettings = (
     selection: request.selection,
     clauseChecks: createClauseChecks({
       clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
-      checks: request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
+      content: createRuleContent({ catalogues: request.catalogues }),
     }),
   });
   if (mapped.outcome === "failed") {

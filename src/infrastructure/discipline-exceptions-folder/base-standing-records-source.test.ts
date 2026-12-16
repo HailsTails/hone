@@ -205,7 +205,7 @@ const createFolderReading = (request: {
   catalogue: request.catalogue,
 });
 
-const createFolderOf = (request: {
+const createToolFolder = (request: {
   readonly installRoot: AbsolutePath;
   readonly repoRoot: AbsolutePath;
   readonly catalogue: SymptomCatalogue;
@@ -231,7 +231,7 @@ const readAtBaseHolding = (request: {
     recordsFolder: request.recordsFolder,
     base: request.base,
     entries: entriesAtBase({ read: request.entries }),
-    folder: createFolderOf({
+    folder: createToolFolder({
       installRoot: request.installRoot,
       repoRoot: request.repoRoot,
       catalogue: createSettingsCatalogue({
@@ -242,7 +242,7 @@ const readAtBaseHolding = (request: {
     }),
   });
 
-const readAtBaseWith = (request: {
+const readAtEmptyBase = (request: {
   readonly installRoot: AbsolutePath;
   readonly repoRoot: AbsolutePath;
   readonly testBodyLogic: ClauseAddress;
@@ -290,7 +290,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
       recordsFolder: recordsFolder.value,
       base: NO_DOCUMENTS,
       entries,
-      folder: createFolderOf({ installRoot, repoRoot, catalogue: settingsCatalogue }),
+      folder: createToolFolder({ installRoot, repoRoot, catalogue: settingsCatalogue }),
     });
 
     expect(read).toEqual({
@@ -327,7 +327,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const read = readAtBaseWith({
+    const read = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic,
@@ -353,7 +353,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const read = readAtBaseWith({
+    const read = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic,
@@ -401,7 +401,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const read = readAtBaseWith({
+    const read = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic,
@@ -430,7 +430,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
+    const records = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic: testBodyLogic.value,
@@ -484,7 +484,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
+    const records = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic: testBodyLogic.value,
@@ -548,7 +548,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
       provenance: { kind: "inherited-debt", source: "old", decision: "keep" },
     } as const;
 
-    const read = readAtBaseWith({
+    const read = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic: testBodyLogic.value,
@@ -588,7 +588,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
+    const records = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic: testBodyLogic.value,
@@ -629,7 +629,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
+    const records = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic,
@@ -677,7 +677,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
       entries: entriesAtBase({
         read: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       }),
-      folder: createFolderOf({ installRoot, repoRoot, catalogue: symptomUnheldCatalogue }),
+      folder: createToolFolder({ installRoot, repoRoot, catalogue: symptomUnheldCatalogue }),
     });
 
     expect(read).toEqual({ outcome: "ok", value: { documents: [], unmapped: [LOOPS_ENTRY] } });
@@ -693,7 +693,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
+    const records = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic,
@@ -742,7 +742,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
+    const records = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic,
@@ -891,7 +891,7 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
+    const records = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic,
@@ -1064,7 +1064,7 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const read = readAtBaseWith({
+    const read = readAtEmptyBase({
       installRoot,
       repoRoot,
       testBodyLogic,
@@ -1247,7 +1247,7 @@ describe("createVersionOneAwareRecordsSource", () => {
       createExceptionBaseReader: createReader,
     });
     const source = createSource({
-      ...createFolderOf({
+      ...createToolFolder({
         installRoot,
         repoRoot,
         catalogue: createSettingsCatalogue({ testBodyLogic, loops, layering }),
@@ -1306,7 +1306,7 @@ describe("createVersionOneAwareRecordsSource", () => {
       createExceptionBaseReader: createReader,
     });
     const source = createSource({
-      ...createFolderOf({
+      ...createToolFolder({
         installRoot,
         repoRoot,
         catalogue: createSettingsCatalogue({ testBodyLogic, loops, layering }),
@@ -1378,7 +1378,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
           },
         }),
       },
-      folder: createFolderOf({ installRoot, repoRoot, catalogue: settingsCatalogue }),
+      folder: createToolFolder({ installRoot, repoRoot, catalogue: settingsCatalogue }),
     });
 
     expect(read).toEqual({ outcome: "ok", value: { documents: [LOOPS_DOCUMENT], unmapped: [] } });
@@ -1474,7 +1474,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
           .fn<VersionOneEntries["selectionAtBase"]>()
           .mockReturnValue({ outcome: "ok", value: { presence: "unreadable-in-base" } }),
       },
-      folder: createFolderOf({
+      folder: createToolFolder({
         installRoot,
         repoRoot,
         catalogue: {
@@ -1728,7 +1728,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
           ],
         },
       }),
-      folder: createFolderOf({
+      folder: createToolFolder({
         installRoot,
         repoRoot,
         catalogue: { ...settingsCatalogue, symptoms: [directConsole], checks: [unnamed] },
@@ -1741,7 +1741,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     });
   });
 
-  it("keeps a team's entries as unmapped when the names file of a team rule set the base uses does not parse", () => {
+  it("keeps only the team's entries as unmapped when the names file of a team rule set the base uses does not parse, still writing Hone's", () => {
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
@@ -1769,6 +1769,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
           value: [
             { entry: location, carried: location },
             { entry: carveOut, carried: carveOut },
+            { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
           ],
         },
         selection: createAcmeSelection({ acme: acme.value, consoleClause }),
@@ -1784,7 +1785,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
 
     expect(read).toEqual({
       outcome: "ok",
-      value: { documents: [], unmapped: [location, carveOut] },
+      value: { documents: [LOOPS_DOCUMENT], unmapped: [location, carveOut] },
     });
   });
 
