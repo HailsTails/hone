@@ -14,6 +14,7 @@ import type {
 import { createModuleOriginReader, type ReadModuleOrigin } from "./own-modules.ts";
 import type piece from "./piece.json";
 import { findTestStepForm, TEST_STEP_FORMS } from "./test-steps.ts";
+import { findValueBuiltTwiceForm, VALUE_BUILT_TWICE } from "./value-built-twice.ts";
 
 type TestBodyFormName = keyof typeof piece.forms;
 
@@ -185,6 +186,7 @@ export const TEST_BODY_REMEDIES: readonly Remedy[] = [
   ...FORMS_IN_PAGE_ORDER.map((form) => form.remedy),
   PASSED_ON_FUNCTION,
   ...TEST_STEP_FORMS.map((form) => form.remedy),
+  VALUE_BUILT_TWICE.remedy,
 ];
 
 export const TEST_BODY_FORMS: readonly TestBodyFormName[] = TEST_BODY_REMEDIES.map(
@@ -1011,6 +1013,7 @@ export const check: WalkerPiece = {
                     const forms = [
                       testBodyFormOf({ syntaxApi, declarationsOf, readModuleOrigin, node }),
                       findTestStepForm({ syntaxApi, node }),
+                      findValueBuiltTwiceForm({ syntaxApi, node }),
                     ];
                     forms.forEach((form) => {
                       if (form === undefined) return;

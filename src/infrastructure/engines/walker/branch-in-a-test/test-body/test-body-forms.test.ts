@@ -544,6 +544,7 @@ describe("TEST_BODY_FORMS", () => {
       "an-assertion-straight-after-a-step",
       "arrange-and-act-in-one-paragraph",
       "a-step-after-the-first-assertion",
+      "a-call-repeated-with-the-same-arguments",
     ]);
   });
 });
@@ -722,6 +723,13 @@ describe("TEST_BODY_REMEDIES", () => {
       remedy: {
         fix: "A step after an assertion makes the test prove things in turn. Bind every result before the first assertion, or give the later act its own test.",
         form: "a-step-after-the-first-assertion",
+      },
+    },
+    {
+      index: 25,
+      remedy: {
+        fix: "The test builds a value it already built, so a reader cannot tell whether the two are meant to be one value. Build it once, bind it to a name and pass that name.",
+        form: "a-call-repeated-with-the-same-arguments",
       },
     },
   ])("gives remedy $index its written-out fix, page and form", ({ index, remedy }) => {

@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "delivery/release/changelog.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "delivery/release/release-pull-request.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "delivery/release/release-state.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "delivery/release/release-version.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "src/application/upgrade/proof/projection-replacements.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "src/composition/upgrade-command.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "src/composition/version-two-stages.test.ts",
+      "findings": 6
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "src/infrastructure/command-line/arguments/command-arguments.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
+      "findings": 6
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/projection/projected-checks.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "value-built-twice#test-body",
+      "file": "src/infrastructure/printed-report/records/unjudged-lines.test.ts",
+      "findings": 1
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import type { Identifier, SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 import type { TestBodyForm } from "./test-body-logic.ts";
+import { mapExpressionToRoot, mapFunctionToTestBody } from "./test-callback.ts";
 
 type StepRequest = { readonly syntaxApi: SyntaxApi; readonly node: SyntaxNode };
 
@@ -10,8 +11,6 @@ type Work = "work" | "none";
 type Gap = "blank-line" | "touching";
 
 type Linking = "linked" | "independent";
-
-const TEST_NAMES: ReadonlySet<string> = new Set(["it", "test"]);
 
 const SETUP_MEMBERS_OF_EXPECT: ReadonlySet<string> = new Set([
   "assertions",
@@ -53,19 +52,6 @@ export const TEST_STEP_FORMS: readonly TestBodyForm[] = [
   ARRANGE_AND_ACT_IN_ONE_PARAGRAPH,
   STEP_AFTER_THE_FIRST_ASSERTION,
 ];
-
-const mapExpressionToRoot = (request: StepRequest): SyntaxNode => {
-  const { syntaxApi, node } = request;
-  const inner =
-    syntaxApi.isAwaitExpression(node) ||
-    syntaxApi.isParenthesizedExpression(node) ||
-    syntaxApi.isCallExpression(node) ||
-    syntaxApi.isPropertyAccessExpression(node) ||
-    syntaxApi.isElementAccessExpression(node)
-      ? node.expression
-      : undefined;
-  return inner === undefined ? node : mapExpressionToRoot({ syntaxApi, node: inner });
-};
 
 const mapCallToSetupOfExpect = (request: StepRequest): "setup" | "other" => {
   const { syntaxApi, node } = request;
@@ -109,23 +95,14 @@ const mapStatementToStepKind = (request: StepRequest): StepKind => {
     : "an-expect";
 };
 
-const mapCalleeToTestName = (request: StepRequest): string | undefined => {
-  const root = mapExpressionToRoot(request);
-  return request.syntaxApi.isIdentifier(root) ? root.text : undefined;
-};
-
 const mapStatementToTestStatements = (request: StepRequest): readonly SyntaxNode[] | undefined => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isSourceFile(node)) return undefined;
   const block = node.parent;
   if (!syntaxApi.isBlock(block)) return undefined;
-  const callback = block.parent;
-  if (!syntaxApi.isArrowFunction(callback) && !syntaxApi.isFunctionExpression(callback))
-    return undefined;
-  const registration = callback.parent;
-  if (!syntaxApi.isCallExpression(registration)) return undefined;
-  const name = mapCalleeToTestName({ syntaxApi, node: registration.expression });
-  return name !== undefined && TEST_NAMES.has(name) ? block.statements : undefined;
+  return mapFunctionToTestBody({ syntaxApi, node: block.parent }) === block
+    ? block.statements
+    : undefined;
 };
 
 const mapNeighboursToGap = (request: {
