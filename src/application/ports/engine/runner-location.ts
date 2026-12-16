@@ -1,5 +1,7 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import type { Result } from "../../../domain/result.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import type { ModuleExtension } from "../host/module-extension.ts";
 import type { ModuleLoad, ModuleLoaderPort } from "../host/module-loader-port.ts";
 import type { PathPort } from "../host/path-port.ts";
@@ -12,7 +14,11 @@ export type RunnerLocation = {
   readonly mechanism: EngineId;
 };
 
-export type RunnerModuleOf = (location: RunnerLocation) => Promise<ModuleLoad>;
+type ModuleUnloadable = Extract<ModuleLoad, { readonly outcome: "failed" }>["error"];
+
+export type RunnerModuleLoad = Result<unknown, ModuleUnloadable | RunnerFailure>;
+
+export type RunnerModuleOf = (location: RunnerLocation) => Promise<RunnerModuleLoad>;
 
 export type RunnerInvalid = {
   readonly kind: "runner-invalid";

@@ -91,6 +91,56 @@ describe("loadRunnerModule", () => {
     });
   });
 
+  it("gives a runner whose peer is unavailable as a failed runner of the location's mechanism", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^10.15.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+
+    const loaded = await loadRunnerModule({
+      runnerModuleOf,
+      location: {
+        mechanism: "eslint",
+        modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+        path: POSIX_PATH,
+        installRoot: installRoot.value,
+        moduleExtension: ".js",
+      },
+      schema: remedySchema,
+    });
+
+    expect(loaded).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "runner-failed",
+        mechanism: "eslint",
+        failure: {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "eslint",
+              peer: "optional",
+              supported: "^10.15.0",
+              found: "not installed",
+            },
+          ],
+        },
+      },
+    });
+  });
+
   it("gives a module not in the schema's shape as an invalid runner of the location's mechanism", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");

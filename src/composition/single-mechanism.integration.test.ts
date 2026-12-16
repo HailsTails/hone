@@ -357,7 +357,7 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
 });
 
 describe("an ESLint check in named settings, and no ESLint installed", () => {
-  it("fails when the ESLint check runs, because the ESLint mechanism needs its peers and the typescript its parser loads", async () => {
+  it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
 
@@ -375,11 +375,7 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
           engine: "eslint",
           failure: {
             kind: "toolchain-unavailable",
-            peers: [
-              { packageName: "eslint" },
-              { packageName: "@typescript-eslint/parser" },
-              { packageName: "typescript" },
-            ],
+            peers: [{ packageName: "eslint" }, { packageName: "@typescript-eslint/parser" }],
           },
         },
       },
