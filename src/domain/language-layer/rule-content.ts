@@ -1,12 +1,11 @@
 import { gatheredOutcomes } from "../gathered-outcomes.ts";
 import type { Result } from "../result.ts";
-import type { ClauseAddress, RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
 import { checkAddressOf, qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
-import { createClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
 import type {
   AnsweredForm,
   Case,
@@ -56,7 +55,6 @@ export type RuleContent<
   readonly namedBan: (address: NamedBanAddress) => Result<NamedBan, NamedBanUnheld>;
   readonly pointsOfSymptom: (symptom: SymptomAddress) => Result<readonly Pointed[], SymptomUnheld>;
   readonly checksOfSymptom: (symptom: SymptomAddress) => readonly CheckContent[];
-  readonly checksOfClause: (clause: ClauseAddress) => readonly Each[];
   readonly examplesOfForm: (answered: AnsweredForm) => readonly ExampleAddress[];
   readonly catalogue: RuleSetContent<Each>["catalogue"];
 };
@@ -84,7 +82,7 @@ const createRunCatalogue = <Each extends CheckContent>(request: {
     symptoms: all.flatMap(({ symptoms }) => symptoms),
     checks: all.flatMap(({ checks }) => checks),
     recordKinds: tool?.recordKinds ?? [],
-    clauses: tool?.clauses ?? [],
+    reviewOnlyChecks: tool?.reviewOnlyChecks ?? [],
     namedBans: tool?.namedBans ?? [],
   };
 };
@@ -252,16 +250,12 @@ const createCheckAccessor = <Each extends CheckContent>(request: {
 
 const createCheckLookups = <Each extends CheckContent>(request: {
   readonly catalogues: readonly RuleSetContent<Each>[];
-}): Pick<RuleContent<keyof Symptom, Each>, "check" | "checksOfSymptom" | "checksOfClause"> => {
+}): Pick<RuleContent<keyof Symptom, Each>, "check" | "checksOfSymptom"> => {
   const { catalogues } = request;
   const checksOfSymptom = createChecksIndex({ catalogues });
-  const clauseChecks = createClauseChecks({
-    catalogues: catalogues.map(({ catalogue }) => catalogue),
-  });
   return {
     check: createCheckAccessor({ checks: catalogues.flatMap(({ catalogue }) => catalogue.checks) }),
     checksOfSymptom: (symptom) => checksOfSymptom.get(ownedNameText(symptom)) ?? [],
-    checksOfClause: (clause) => mapClauseToChecks({ clauseChecks, clause }),
   };
 };
 

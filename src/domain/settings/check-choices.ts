@@ -1,8 +1,6 @@
 import { mapCheckToBoundEngines, type RuleContent } from "../language-layer/rule-content.ts";
 import type {
-  CataloguedClause,
   Check,
-  ClauseSight,
   Symptom,
   SymptomCatalogue,
 } from "../language-layer/symptom-catalogue.ts";
@@ -100,7 +98,7 @@ type ResolvedCheck = {
 type CatalogueRequest = { readonly catalogues: readonly RuleSetCatalogue[] };
 
 type EnginesRequest = CatalogueRequest & {
-  readonly content: Pick<RuleContent<keyof Symptom, Check>, "check" | "checksOfClause">;
+  readonly content: Pick<RuleContent<keyof Symptom, Check>, "check">;
 };
 
 export const sameRuleSet = (request: {
@@ -119,31 +117,6 @@ export const catalogueOf = (
     (held) => sameRuleSet({ left: held.ruleSet, right: request.ruleSet }) === "same",
   )?.catalogue;
 
-const seenSymptomNames = (request: { readonly sight: ClauseSight }): readonly string[] => {
-  switch (request.sight.kind) {
-    case "one-symptom":
-      return [request.sight.symptom.name];
-    case "symptom-by-form":
-      return request.sight.forms.map((form) => form.symptom.name);
-    case "method":
-      return request.sight.outcomeSeenBy.map((symptom) => symptom.name);
-    case "outside-the-cases":
-      return [];
-  }
-};
-
-const mapClauseToListing = (request: {
-  readonly content: Pick<RuleContent, "checksOfClause">;
-  readonly entry: CataloguedClause;
-  readonly check: string;
-}): "review-only" | "other" =>
-  request.content.checksOfClause(request.entry.clause).length === 0 &&
-  seenSymptomNames({ sight: request.entry.sight }).some(
-    (symptom) => `${symptom}#${request.entry.clause.clause}` === request.check,
-  )
-    ? "review-only"
-    : "other";
-
 const mapListedAddressToCheck = (
   request: EnginesRequest & { readonly address: ListedAddress },
 ): Result<Check, CheckChoiceRefusal> => {
@@ -156,15 +129,7 @@ const mapListedAddressToCheck = (
     catalogues: request.catalogues,
     ruleSet: request.address.ruleSet,
   });
-  return catalogue !== undefined &&
-    catalogue.clauses.some(
-      (entry) =>
-        mapClauseToListing({
-          content: request.content,
-          entry,
-          check: request.address.check,
-        }) === "review-only",
-    )
+  return catalogue !== undefined && catalogue.reviewOnlyChecks.includes(request.address.check)
     ? { outcome: "failed", error: { kind: "review-only-listed", address } }
     : { outcome: "failed", error: { kind: "unknown-check", address } };
 };
