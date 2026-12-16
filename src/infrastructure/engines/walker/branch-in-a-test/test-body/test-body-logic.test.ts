@@ -53,6 +53,7 @@ const CLAUSE = {
     "an-assertion-straight-after-a-step": ADDRESS,
     "arrange-and-act-in-one-paragraph": ADDRESS,
     "a-step-after-the-first-assertion": ADDRESS,
+    "a-call-repeated-with-the-same-arguments": ADDRESS,
   },
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-27",
@@ -426,6 +427,59 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             anchor: { line: 2, column: 2 },
             snippet: "let lines = [2];   const sum = total(lines);    expect(sum).toBe(2); }); ",
             remedy: expect.objectContaining({ form: "arrange-and-act-in-one-paragraph" }),
+          },
+        ],
+        nativeExceptions: [],
+        applicable: [ADDRESS],
+        inapplicable: [],
+      },
+    });
+  });
+
+  it("emits the form for a value the test builds twice", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [binding],
+      repository: { ...REPOSITORY, files: [filePath.value] },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: filePath.value,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
+          outcome: "ok",
+          value:
+            'it("joins", () => {\n  const joined = join(createPath("a"), createPath("a"));\n\n  expect(joined).toBe("aa");\n});\n',
+        }),
+      },
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: FILE,
+            check: ADDRESS,
+            anchor: { line: 2, column: 39 },
+            snippet: 'createPath("a"));    expect(joined).toBe("aa"); }); ',
+            remedy: expect.objectContaining({ form: "a-call-repeated-with-the-same-arguments" }),
           },
         ],
         nativeExceptions: [],

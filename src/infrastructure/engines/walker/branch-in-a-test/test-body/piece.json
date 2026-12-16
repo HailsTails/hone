@@ -108,6 +108,10 @@
     "a-step-after-the-first-assertion": {
       "symptom": "test-steps-run-together",
       "check": "test-body"
+    },
+    "a-call-repeated-with-the-same-arguments": {
+      "symptom": "value-built-twice",
+      "check": "test-body"
     }
   }
 }

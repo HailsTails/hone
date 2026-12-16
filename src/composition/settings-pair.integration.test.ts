@@ -232,6 +232,7 @@ const TEST_BODY_FORMS = {
   "an-assertion-straight-after-a-step": "test-steps-run-together#test-body",
   "arrange-and-act-in-one-paragraph": "test-steps-run-together#test-body",
   "a-step-after-the-first-assertion": "test-steps-run-together#test-body",
+  "a-call-repeated-with-the-same-arguments": "value-built-twice#test-body",
 };
 
 const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
@@ -602,7 +603,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       const catalogue = readBoundCatalogue({
         ruleSet: TOOL_RULE_SET,
         inheritedRecordKinds: [],
-        directory: createDefaultDirectoryPort({}),
+        directory,
         fileText,
         path,
         ruleSetRoot: installRoot.value,
@@ -617,7 +618,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
           namedEngine: RUNNER_ENGINES.namedEngine,
           ...UNREAD_GIT_PORTS,
-          directory: createDefaultDirectoryPort({}),
+          directory,
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
           recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
           settingsSourcesOf: createSettingsSources,
@@ -655,7 +656,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     const catalogue = readBoundCatalogue({
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
-      directory: createDefaultDirectoryPort({}),
+      directory,
       fileText,
       path,
       ruleSetRoot: installRoot.value,
@@ -670,7 +671,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         namedEngine: RUNNER_ENGINES.namedEngine,
         ...UNREAD_GIT_PORTS,
-        directory: createDefaultDirectoryPort({}),
+        directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         settingsSourcesOf: createSettingsSources,
@@ -707,7 +708,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     const catalogue = readBoundCatalogue({
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
-      directory: createDefaultDirectoryPort({}),
+      directory,
       fileText,
       path,
       ruleSetRoot: installRoot.value,
@@ -722,7 +723,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         namedEngine: RUNNER_ENGINES.namedEngine,
         ...UNREAD_GIT_PORTS,
-        directory: createDefaultDirectoryPort({}),
+        directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         settingsSourcesOf: createSettingsSources,
@@ -783,7 +784,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     const catalogue = readBoundCatalogue({
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
-      directory: createDefaultDirectoryPort({}),
+      directory,
       fileText,
       path,
       ruleSetRoot: installRoot.value,
@@ -798,7 +799,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         namedEngine: RUNNER_ENGINES.namedEngine,
         ...UNREAD_GIT_PORTS,
-        directory: createDefaultDirectoryPort({}),
+        directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         settingsSourcesOf: createSettingsSources,
@@ -832,7 +833,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       const catalogue = readBoundCatalogue({
         ruleSet: TOOL_RULE_SET,
         inheritedRecordKinds: [],
-        directory: createDefaultDirectoryPort({}),
+        directory,
         fileText,
         path,
         ruleSetRoot: installRoot.value,
@@ -847,7 +848,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
           namedEngine: RUNNER_ENGINES.namedEngine,
           ...UNREAD_GIT_PORTS,
-          directory: createDefaultDirectoryPort({}),
+          directory,
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
           recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
           settingsSourcesOf: createSettingsSources,

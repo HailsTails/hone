@@ -1,0 +1,19 @@
+{
+  "group": "Tests",
+  "seen": "A test that builds the same value twice: one call written out again with the same written-out arguments.",
+  "mayIndicate": [
+    {
+      "case": "states-what-the-unit-gives-back-for-one-case-or-several",
+      "points": [
+        {
+          "rule": "arrange-act-assert-apart"
+        }
+      ]
+    }
+  ],
+  "breachUsuallySits": "in the test",
+  "seenBy": ["syntax"],
+  "reports": "seen",
+  "recipes": ["bound-result-asserted"],
+  "correctUses": []
+}
