@@ -30,6 +30,7 @@ import type { NamedChecksRunReport } from "../checks/checks-runner-types.ts";
 import {
   createRunnerFailed,
   loadRunnerModule,
+  type RunnerFailed,
   runRunnerCall,
 } from "../runner-module/runner-outcome.ts";
 type NamedOutcome<Value> = Result<Value, NamedEngineFailure>;
@@ -48,7 +49,9 @@ type NamedEngineCall = {
 
 export const createRunnerLoader =
   (ports: RunnerModulePorts) =>
-  async (request: RunnerLocation): Promise<Result<ParsedNamedRunner, RunnerInvalid>> => {
+  async (
+    request: RunnerLocation,
+  ): Promise<Result<ParsedNamedRunner, RunnerInvalid | RunnerFailed>> => {
     const loaded = await loadRunnerModule({
       ...ports,
       location: request,

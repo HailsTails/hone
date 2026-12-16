@@ -205,7 +205,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
     name: "installed ESLint",
     holds: [INSTALLED_ESLINT],
     leavesOut: [],
-    allowed: [RELATIVE_IMPORT, { kind: "specifier", specifier: /^eslint$/, forms: ["dynamic"] }],
+    allowed: [RELATIVE_IMPORT, { kind: "specifier", specifier: /^eslint$/, forms: ["value"] }],
   },
   {
     name: "ESLint instance",

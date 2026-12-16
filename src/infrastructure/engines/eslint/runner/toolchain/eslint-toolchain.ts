@@ -28,7 +28,7 @@ import {
   type TypescriptParser,
 } from "./eslint-instance.ts";
 import type { EslintMajorBoundary } from "./eslint-major-boundary.ts";
-import { loadInstalledEslint } from "./installed-eslint.ts";
+import { installedEslint } from "./installed-eslint.ts";
 import type { ReusedRuleModules } from "./reused-rule-sources.ts";
 import { createReusedRulePort } from "./reused-rules.ts";
 
@@ -41,7 +41,7 @@ export type EslintToolchainModules = ReusedRuleModules & {
 export type EslintToolchainPeers = PeerToolchain<EslintToolchainModules>;
 
 export const defaultEslintToolchainModules: EslintToolchainModules = {
-  eslint: loadInstalledEslint,
+  eslint: () => Promise.resolve(installedEslint),
   eslintRules: () => import("./reused-eslint-rules.ts").then((module) => module.reusedEslintRules),
   typescriptParser: () => import("@typescript-eslint/parser"),
   typescriptEslintPlugin: () => import("@typescript-eslint/eslint-plugin"),

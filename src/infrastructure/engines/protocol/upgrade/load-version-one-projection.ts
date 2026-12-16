@@ -66,7 +66,11 @@ const methodsOf = async (request: {
     path,
     mechanism: "eslint",
   });
-  if (loaded.outcome === "failed") return runnerInvalidOutput({ detail: loaded.error.detail });
+  if (loaded.outcome === "failed") {
+    return loaded.error.kind === "module-unloadable"
+      ? runnerInvalidOutput({ detail: loaded.error.detail })
+      : { outcome: "failed", error: loaded.error };
+  }
   const parsed = projectionModuleSchema.safeParse(loaded.value);
   if (!parsed.success) return runnerInvalidOutput({ detail: z.prettifyError(parsed.error) });
   const platform: VersionOneProjectionPlatform = { path, fileText, fileRemoval, moduleExtension };

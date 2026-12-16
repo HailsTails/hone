@@ -1,3 +1,5 @@
+import * as eslint from "eslint";
+
 import type { EslintModule } from "./eslint-instance.ts";
 
-export const loadInstalledEslint = (): Promise<EslintModule> => import("eslint");
+export const installedEslint: EslintModule = eslint;

@@ -400,6 +400,46 @@
         "readback": "ESLint owns its core rules and publishes them outside Hone as builtinRules; therefore they are an outside dependency used only inside a recorded boundary; therefore supplying them is one capability with one implementation, apart from running the engine; therefore the toolchain and projections take them as a plugin of Hone's own type; therefore reused-eslint-rules.ts imports builtinRules from eslint.",
         "owner": "HailsTails"
       }
+    },
+    {
+      "answers": "outside-import-past-a-boundary#import-or-require",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/installed-eslint.ts",
+      "outsideParty": "eslint",
+      "case": "uses-a-system-or-service-outside-the-program",
+      "owes": "external-behaviour-sits-at-a-boundary",
+      "whyChain": {
+        "whys": [
+          {
+            "why": "Why does installed-eslint.ts import ESLint from eslint?",
+            "because": "It hands the ESLint the adopter installed to Hone's toolchain, typed by Hone's own EslintModule, and only that type leaves the file; running the engine and supplying its core rules sit in files of their own.",
+            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/installed-eslint.ts installedEslint"
+          },
+          {
+            "why": "Why does Hone's toolchain take the ESLint the adopter installed?",
+            "because": "Hone runs the adopter's ESLint over their config, and its version picks the major boundary Hone uses.",
+            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts loadEslintToolchain and eslintBoundaryFor"
+          },
+          {
+            "why": "Why does Hone run the adopter's ESLint over their config and pick a major boundary by its version?",
+            "because": "ESLint runs the config and plugins and returns its results in shapes of its own, which differ by major.",
+            "evidence": "src/infrastructure/engines/eslint/runner/toolchain/eslint-major-boundary.ts EslintMajorBoundary"
+          },
+          {
+            "why": "Why does Hone meet the shapes ESLint returns its results in?",
+            "because": "ESLint publishes those shapes as its Node.js API, outside Hone, and an outside dependency is used only inside a recorded boundary.",
+            "evidence": "https://eslint.org/docs/latest/integrate/nodejs-api"
+          },
+          {
+            "why": "Why is an outside dependency used only inside a recorded boundary?",
+            "because": "Its types must never reach business logic, so one adapter per capability touches the outside party.",
+            "evidence": "rules/rules/outside-dependencies-stay-at-boundaries.md"
+          }
+        ],
+        "rootCause": "An outside party's types must never reach business logic, so one adapter per capability touches ESLint, which publishes its engine outside Hone.",
+        "rootEvidence": "Read 16 Dec 2026 at d46fe8e2: src/infrastructure/engines/eslint/runner/toolchain/installed-eslint.ts installedEslint holds the ESLint class imported from eslint, the file's only import of eslint.",
+        "readback": "An outside party's types must never reach business logic, so one adapter per capability touches ESLint; therefore Hone meets ESLint's result shapes through adapters; therefore Hone runs the adopter's ESLint and picks a boundary by its version; therefore the toolchain takes the installed ESLint; therefore installed-eslint.ts imports ESLint from eslint.",
+        "owner": "HailsTails"
+      }
     }
   ]
 }

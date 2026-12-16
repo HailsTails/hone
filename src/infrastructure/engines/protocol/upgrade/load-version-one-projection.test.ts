@@ -171,6 +171,56 @@ describe("versionOneProjectionPortOver", () => {
     expect(mapImportsToVersionTwo).toHaveBeenCalledExactlyOnceWith(projectionFile);
   });
 
+  it("gives an unavailable ESLint as the operation's failure, as the runner loader names it", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^10.15.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+    const projectionOf = versionOneProjectionPortOver({ runnerModuleOf });
+    const adapter = projectionOf({
+      installRoot,
+      moduleExtension: ".js",
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        write: vi.fn<FileTextPort["write"]>(),
+        exists: vi.fn<FileTextPort["exists"]>(),
+      },
+      fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
+    });
+
+    const inspection = adapter.inspect({ ...REQUEST, repoRoot, installRoot });
+
+    await expect(inspection).resolves.toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^10.15.0",
+            found: "not installed",
+          },
+        ],
+      },
+    });
+  });
+
   it("rejects an invalid projection inspection at the engine boundary", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");

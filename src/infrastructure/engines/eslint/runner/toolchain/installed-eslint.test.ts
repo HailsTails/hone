@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { loadInstalledEslint } from "./installed-eslint.ts";
+import { installedEslint } from "./installed-eslint.ts";
 
-describe("loadInstalledEslint", () => {
-  it("loads the installed ESLint with its version", async () => {
-    const loading = loadInstalledEslint;
+describe("installedEslint", () => {
+  it("holds the installed ESLint class with its version", () => {
+    const { ESLint } = installedEslint;
 
-    const installed = await loading();
+    const { version } = ESLint;
 
-    expect(installed.ESLint.version).toMatch(/^\d+\.\d+\.\d+/);
+    expect(version).toMatch(/^\d+\.\d+\.\d+/);
   });
 });
