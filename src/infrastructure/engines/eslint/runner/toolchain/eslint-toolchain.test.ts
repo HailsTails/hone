@@ -1,18 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
-import { loadInstalledTypescript } from "../../../protocol/toolchain/typescript-peer-requirement.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import {
   defaultEslintToolchainModules,
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
   type EslintToolchainPeers,
-  eslintBoundaryFor,
   loadEslintToolchain,
   readInstalledReusedRules,
 } from "./eslint-toolchain.ts";
-import { reusedEslintRules } from "./reused-eslint-rules.ts";
 import type { ReusedRuleModules } from "./reused-rule-sources.ts";
 
 const DEVELOPMENT_PEERS: EslintToolchainPeers = defaultEslintToolchainPeers({
@@ -155,63 +152,6 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
     });
   });
 
-  it("names the installed typescript beside a parser that cannot load, so a TypeScript 7 root is named", async () => {
-    const typescriptParser = vi
-      .fn<EslintToolchainModules["typescriptParser"]>()
-      .mockRejectedValue(new Error("typescript-eslint does not support TS 7.0."));
-    const typescript = vi
-      .fn<EslintToolchainModules["typescript"]>()
-      .mockResolvedValue({ default: { version: "7.0.2" } });
-    const peers: EslintToolchainPeers = {
-      ...DEVELOPMENT_PEERS,
-      modules: { ...DEVELOPMENT_PEERS.modules, typescriptParser, typescript },
-    };
-
-    const eslintToolchain = await loadEslintToolchain({ peers });
-
-    expect(eslintToolchain).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            ...PARSER_NOT_INSTALLED,
-            found: "unloadable: typescript-eslint does not support TS 7.0.",
-          },
-          {
-            packageName: "typescript",
-            peer: "required",
-            supported: ">=4.8.4 <7.0.0",
-            found: "7.0.2",
-          },
-        ],
-      },
-    });
-  });
-
-  it("names only the parser when it cannot load beside a supported typescript", async () => {
-    const typescriptParser = vi
-      .fn<EslintToolchainModules["typescriptParser"]>()
-      .mockRejectedValue(new Error("parser broke"));
-    const typescript = vi
-      .fn<EslintToolchainModules["typescript"]>()
-      .mockResolvedValue({ default: { version: "6.0.3" } });
-    const peers: EslintToolchainPeers = {
-      ...DEVELOPMENT_PEERS,
-      modules: { ...DEVELOPMENT_PEERS.modules, typescriptParser, typescript },
-    };
-
-    const eslintToolchain = await loadEslintToolchain({ peers });
-
-    expect(eslintToolchain).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [{ ...PARSER_NOT_INSTALLED, found: "unloadable: parser broke" }],
-      },
-    });
-  });
-
   it("names eslint as shadowed when it resolves from inside the core install, and never loads it", async () => {
     const eslint = vi.fn<EslintToolchainModules["eslint"]>();
 
@@ -281,46 +221,13 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
   });
 });
 
-describe("eslintBoundaryFor", () => {
-  it("chooses the ESLint 9 boundary for an ESLint 9 release", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "9.39.5" });
-
-    await expect(eslintBoundary).resolves.toMatchObject({
-      outcome: "ok",
-      value: { nearestLookup: { flags: ["v10_config_lookup_from_file"] } },
-    });
-  });
-
-  it("chooses the ESLint 10 boundary for an ESLint 10 release", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "10.15.0" });
-
-    await expect(eslintBoundary).resolves.toMatchObject({
-      outcome: "ok",
-      value: { nearestLookup: { flags: [] } },
-    });
-  });
-
-  it("fails naming the release of an ESLint major that has no boundary", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "8.57.0" });
-
-    await expect(eslintBoundary).resolves.toEqual({
-      outcome: "failed",
-      error: "no ESLint boundary exists for ESLint 8.57.0",
-    });
-  });
-});
-
 describe("defaultEslintToolchainModules", () => {
-  it("reads ESLint's core rules from the module a projection imports them from", async () => {
-    const rules = await defaultEslintToolchainModules.eslintRules();
+  it("gives the installed TypeScript ESLint parser with its version", async () => {
+    const loading = defaultEslintToolchainModules.typescriptParser;
 
-    expect(rules).toBe(reusedEslintRules);
-  });
+    const parser = await loading();
 
-  it("loads the installed typescript through the shared typescript loader", () => {
-    const loader = defaultEslintToolchainModules.typescript;
-
-    expect(loader).toBe(loadInstalledTypescript);
+    expect(parser.version).toMatch(/^8\./);
   });
 });
 

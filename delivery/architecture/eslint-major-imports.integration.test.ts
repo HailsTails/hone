@@ -41,11 +41,11 @@ const ESLINT_MAJOR_IMPORTS = [
   },
   {
     boundary: "no ESLint major",
-    file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts",
+    file: "src/infrastructure/engines/eslint/runner/toolchain/installed-eslint.ts",
     specifier: "eslint",
-    kind: "load",
-    form: "dynamic",
-    names: [],
+    kind: "import",
+    form: "value",
+    names: ["* as eslint"],
   },
   {
     boundary: "no ESLint major",
