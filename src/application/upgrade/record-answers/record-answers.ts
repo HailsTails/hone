@@ -42,7 +42,7 @@ const attributionFailureOf = (request: { readonly finding: Finding }): OracleFai
   check: request.finding.check,
 });
 
-const measuredChecksOf = (request: {
+const mapClauseToMeasuredChecks = (request: {
   readonly clauseChecks: ClauseChecks;
   readonly clause: ClauseAddress;
   readonly address: string | undefined;
@@ -68,7 +68,7 @@ const checksOfFinding = (request: {
   const { finding, catalogues } = request;
   const catalogue = catalogueOf({ catalogues, ruleSet: finding.clause.ruleSet });
   if (catalogue === undefined) return [];
-  const measured = measuredChecksOf({
+  const measured = mapClauseToMeasuredChecks({
     clauseChecks: request.clauseChecks,
     clause: finding.clause,
     address: finding.check,
@@ -137,7 +137,7 @@ const checksOfHeldSuppressions = (request: {
             sameClauseAddress({ left: exception.clause, right: record.clause }) === "same",
         )
         .flatMap((exception) =>
-          measuredChecksOf({
+          mapClauseToMeasuredChecks({
             clauseChecks: request.clauseChecks,
             clause: exception.clause,
             address: exception.check,

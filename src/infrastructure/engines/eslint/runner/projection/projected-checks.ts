@@ -116,7 +116,7 @@ const createProjectedCheck = (request: {
   };
 };
 
-export const projectedNamedChecksOf = (request: {
+export const createProjectedNamedChecks = (request: {
   readonly checks: readonly (CheckAddress & Pick<RuledCheck, "engines">)[];
   readonly bindings: readonly CheckBinding[];
 }): Result<readonly ProjectedCheck[], ProjectionFailure> => {

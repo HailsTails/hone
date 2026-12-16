@@ -434,6 +434,23 @@ describe("createNamedCheckChoices", () => {
       },
     },
     {
+      name: "a check run by a name that is no engine of Hone's",
+      checks: [
+        {
+          address: { ruleSet: "hone", check: "loop-keyword#test-body" },
+          state: { state: "run", engine: "biome" },
+        },
+      ],
+      checkSettings: [],
+      forfeitureOverrides: [],
+      refusal: {
+        kind: "engine-not-allowed",
+        address: "loop-keyword#test-body",
+        engine: "biome",
+        engines: ["walker"],
+      },
+    },
+    {
       name: "a check listed twice, once with Hone's rule set named",
       checks: [
         LISTED_LOOPS,

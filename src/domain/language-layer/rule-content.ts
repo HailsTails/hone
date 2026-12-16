@@ -297,7 +297,7 @@ export type EngineBinding = "bound" | "unbound";
 
 type EngineQuestion = {
   readonly check: { readonly engines: readonly Engine[] };
-  readonly engine: string;
+  readonly engine: EngineId;
 };
 
 export const mapCheckToBoundEngines = (request: EngineQuestion): readonly Engine[] =>

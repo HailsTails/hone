@@ -14,6 +14,7 @@ import type { Result } from "../result.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
+import { isEngineId } from "../rule-set/identifiers.ts";
 import { ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { OverrideForfeiture } from "./assessment.ts";
 import type { ConventionKey } from "./conventions.ts";
@@ -134,7 +135,7 @@ const seenSymptomNames = (request: { readonly sight: ClauseSight }): readonly st
   }
 };
 
-const listingOfClause = (request: {
+const mapClauseToListing = (request: {
   readonly content: Pick<RuleContent, "checksOfClause">;
   readonly entry: CataloguedClause;
   readonly check: string;
@@ -161,7 +162,7 @@ const mapListedAddressToCheck = (
   return catalogue !== undefined &&
     catalogue.clauses.some(
       (entry) =>
-        listingOfClause({
+        mapClauseToListing({
           content: request.content,
           entry,
           check: request.address.check,
@@ -171,7 +172,7 @@ const mapListedAddressToCheck = (
     : { outcome: "failed", error: { kind: "unknown-check", address } };
 };
 
-const choiceOf = (request: {
+const mapListedCheckToChoice = (request: {
   readonly listed: ListedCheck;
   readonly check: Check;
 }): Result<ClauseChoice, CheckChoiceRefusal> => {
@@ -179,7 +180,9 @@ const choiceOf = (request: {
   if (state.state !== "run") {
     return { outcome: "ok", value: { state: state.state } };
   }
-  const [engine] = mapCheckToBoundEngines({ check: request.check, engine: state.engine });
+  const [engine] = isEngineId(state.engine)
+    ? mapCheckToBoundEngines({ check: request.check, engine: state.engine })
+    : [];
   return engine === undefined
     ? {
         outcome: "failed",
@@ -200,7 +203,7 @@ const resolvedCheckOf = (
   if (found.outcome === "failed") {
     return found;
   }
-  const choice = choiceOf({ listed: request.listed, check: found.value });
+  const choice = mapListedCheckToChoice({ listed: request.listed, check: found.value });
   return choice.outcome === "failed"
     ? choice
     : {
