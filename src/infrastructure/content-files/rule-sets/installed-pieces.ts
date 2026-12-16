@@ -13,7 +13,7 @@ import { clauseAddressText, TOOL_RULE_SET } from "../../../domain/rule-set/claus
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
-  checksNamedFor,
+  mapClauseToNamedChecks,
   readVersionOneNames,
   VERSION_ONE_NAMES_SEGMENTS,
   type VersionOneNames,
@@ -89,7 +89,7 @@ export const firstInstalledPieceFor = (
     readonly clause: ClauseAddress;
     readonly mechanism: EngineId;
   },
-): InstallPieceRead => firstPieceFrom({ ...request, checks: checksNamedFor(request) });
+): InstallPieceRead => firstPieceFrom({ ...request, checks: mapClauseToNamedChecks(request) });
 
 export const installedPiecesFor = (
   request: InstallFiles & {
@@ -175,7 +175,7 @@ export const readPieceSights = (
         };
       }
       const names = new Set(
-        checksNamedFor({ names: request.names, clause }).map(mapCheckNamesToAddressText),
+        mapClauseToNamedChecks({ names: request.names, clause }).map(mapCheckNamesToAddressText),
       );
       const clauseForms = forms.filter(([, check]) => names.has(mapCheckNamesToAddressText(check)));
       const { implementation, declarationPath } = first.value.piece;

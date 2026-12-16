@@ -7,6 +7,9 @@ import {
   clauseAddressText,
   createClauseIndex,
   createGroupedClauseIndex,
+  createMemberClauseIndex,
+  findFirstOfEachDiscipline,
+  findRepeatedClauses,
   readClauseEntries,
   readClauseEntry,
   compareClauseAddresses,
@@ -201,5 +204,58 @@ describe("createGroupedClauseIndex", () => {
     const castItems = readClauseEntry({ index, clause: casts });
 
     expect(castItems).toEqual([firstCast, secondCast]);
+  });
+});
+
+describe("createMemberClauseIndex", () => {
+  it("holds each member under its own clause", () => {
+    const casts = clauseAddressOf({ text: "CD-1#casts" });
+    assert(casts !== "not-a-clause-address");
+    const loops = clauseAddressOf({ text: "acme/CD-15#loops" });
+    assert(loops !== "not-a-clause-address");
+    const cast = { clause: casts, choice: "walker" };
+    const loop = { clause: loops, choice: "not-run" };
+    const index = createMemberClauseIndex({ members: [cast, loop] });
+
+    const entries = readClauseEntries({ index });
+
+    expect(entries).toEqual([cast, loop]);
+  });
+});
+
+describe("findRepeatedClauses", () => {
+  it("finds each later clause with the same parts as an earlier one", () => {
+    const bare = clauseAddressOf({ text: "CD-1#casts" });
+    assert(bare !== "not-a-clause-address");
+    const owned = clauseAddressOf({ text: "hone/CD-1#casts" });
+    assert(owned !== "not-a-clause-address");
+    const team = clauseAddressOf({ text: "acme/CD-1#casts" });
+    assert(team !== "not-a-clause-address");
+
+    const repeated = findRepeatedClauses({ clauses: [bare, team, owned, bare] });
+
+    expect(repeated).toEqual([owned, bare]);
+  });
+});
+
+describe("findFirstOfEachDiscipline", () => {
+  it("keeps the first member of each discipline of each rule set", () => {
+    const casts = clauseAddressOf({ text: "CD-1#casts" });
+    assert(casts !== "not-a-clause-address");
+    const teamCasts = clauseAddressOf({ text: "acme/CD-1#casts" });
+    assert(teamCasts !== "not-a-clause-address");
+    const names = clauseAddressOf({ text: "CD-1#names" });
+    assert(names !== "not-a-clause-address");
+    const loops = clauseAddressOf({ text: "CD-15#loops" });
+    assert(loops !== "not-a-clause-address");
+    const cast = { clause: casts };
+    const teamCast = { clause: teamCasts };
+    const loop = { clause: loops };
+
+    const firsts = findFirstOfEachDiscipline({
+      members: [cast, teamCast, { clause: names }, loop],
+    });
+
+    expect(firsts).toEqual([cast, teamCast, loop]);
   });
 });

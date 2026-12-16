@@ -41,7 +41,7 @@ import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
@@ -153,13 +153,13 @@ const createVersionOneRead = (request: {
     selection: {
       version: 1,
       ruleSets: [],
-      clauses: [],
+      clauses: createMemberClauseIndex({ members: [] }),
       exclude: [request.exclude],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
+      clauseSettings: createMemberClauseIndex({ members: [] }),
       checkEditions: "pinned",
     },
     heads: [],
@@ -1418,7 +1418,7 @@ describe("runUpgrade", () => {
 
 const createCheckCatalogue = (ruleSet: UpgradeCatalogue["ruleSet"]): UpgradeCatalogue => ({
   ruleSet,
-  versionOneClauses: [],
+  versionOneClauses: createMemberClauseIndex({ members: [] }),
   catalogue: {
     ...FOUND_TREE_CATALOGUE,
     checks: [
@@ -1470,13 +1470,13 @@ const NAMES_LAYOUT = {
 const HANDED_SELECTION = {
   version: 1,
   ruleSets: [],
-  clauses: [],
+  clauses: createMemberClauseIndex({ members: [] }),
   exclude: ["vendor"],
   eslintConfigRoots: [],
   fileExceptionWhyChains: "required",
   reportOutput: "full",
   assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
+  clauseSettings: createMemberClauseIndex({ members: [] }),
   checkEditions: "pinned",
 };
 
@@ -1527,7 +1527,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const catalogue: UpgradeCatalogue = {
       ruleSet: "hone",
       catalogue: DEBT_ONLY_CATALOGUE,
-      versionOneClauses: [],
+      versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
 
     const ran = await runUpgradeOverCatalogue({
@@ -1555,7 +1555,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const catalogue: UpgradeCatalogue = {
       ruleSet: { name: acme.value },
       catalogue: DEBT_ONLY_CATALOGUE,
-      versionOneClauses: [],
+      versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
 
     const ran = await runUpgradeOverCatalogue({

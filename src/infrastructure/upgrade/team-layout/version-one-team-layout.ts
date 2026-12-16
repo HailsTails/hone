@@ -17,6 +17,7 @@ import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
+import { readClauseEntries } from "../../../domain/rule-set/clause-address.ts";
 import { versionOneEngineNameOf } from "../../../domain/rule-set/engine-id.ts";
 import type {
   DisciplineId,
@@ -40,6 +41,7 @@ import { readBoundCatalogue } from "../../content-files/symptom-catalogues/bound
 import { versionOneRuleFilesOf } from "../../content-files/symptom-catalogues/read-symptom-catalogue.ts";
 import { disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { ruleSetRootOf } from "../../hone-config-file/rule-set-root.ts";
+import { mapClauseToNamesKey } from "./clause-names-key.ts";
 import { readVersionTwoNames, VERSION_TWO_NAMES_FILE } from "./version-two-names.ts";
 
 export type TeamLayoutSources = {
@@ -78,8 +80,6 @@ const VERSION_ONE_ENGINES_FOLDER = "mechanisms";
 const PIECE_FILE = "piece.json";
 
 const PATH_SEPARATOR = "/";
-
-const CLAUSE_SEPARATOR = "#";
 
 const invalid = (request: { readonly path: string; readonly detail: string }): Read<never> => ({
   outcome: "failed",
@@ -259,7 +259,7 @@ const versionOnePieceOf = (
       };
 };
 
-const teamClauseOf = (
+const createTeamClause = (
   request: PlacedTeamRuleSet & {
     readonly summarised: SummarisedDiscipline;
     readonly pieces: readonly HeldPiece[];
@@ -282,7 +282,7 @@ const teamClauseOf = (
         outcome: "ok",
         value: {
           clause: { ruleSet: { name: request.ruleSet.name }, discipline, clause: definition.id },
-          naming: request.names.get(`${discipline}${CLAUSE_SEPARATOR}${definition.id}`) ?? {
+          naming: request.names.get(mapClauseToNamesKey({ discipline, clause: definition.id })) ?? {
             naming: "unnamed",
           },
           summary: summarised.summaries.get(definition.id) ?? definition.id,
@@ -320,7 +320,7 @@ const disciplineLayoutOf = (
       definition.kind === "mechanical" ? [definition] : [],
     ),
     resolve: (definition) =>
-      teamClauseOf({
+      createTeamClause({
         ...request,
         summarised: summarised.value,
         pieces: pieces.value,
@@ -344,13 +344,11 @@ const disciplineLayoutOf = (
   return { outcome: "ok", value: { clauses: clauses.value, files: files.value } };
 };
 
-const unclaimedNameOf = (request: {
+const findUnclaimedName = (request: {
   readonly names: ReadonlyMap<string, unknown>;
   readonly clauses: readonly VersionOneTeamClause[];
 }): string | undefined => {
-  const claimed = new Set(
-    request.clauses.map(({ clause }) => `${clause.discipline}${CLAUSE_SEPARATOR}${clause.clause}`),
-  );
+  const claimed = new Set(request.clauses.map(({ clause }) => mapClauseToNamesKey(clause)));
   return [...request.names.keys()].find((name) => !claimed.has(name));
 };
 
@@ -376,7 +374,7 @@ export const readVersionOneTeamLayout = (
   });
   if (layouts.outcome === "failed") return layouts;
   const clauses = layouts.value.flatMap((layout) => layout.clauses);
-  const unclaimed = unclaimedNameOf({ names, clauses });
+  const unclaimed = findUnclaimedName({ names, clauses });
   return unclaimed === undefined
     ? {
         outcome: "ok",
@@ -395,9 +393,9 @@ export const readVersionOneTeamLayout = (
       });
 };
 
-export const usedTeamRuleSetsOf = (selection: ConsumerSelectionFile): readonly TeamRuleSet[] => {
+export const findUsedTeamRuleSets = (selection: ConsumerSelectionFile): readonly TeamRuleSet[] => {
   const used = new Set(
-    selection.clauses.flatMap(([{ ruleSet }]) => {
+    readClauseEntries({ index: selection.clauses }).flatMap(({ clause: { ruleSet } }) => {
       const facts = createRuleSetFacts({ ruleSet });
       return facts.filesRoot === "declared-location" ? [facts.ruleSet.name] : [];
     }),
@@ -465,7 +463,7 @@ export const versionOneTeamLayoutsOf = (
   request: TeamLayoutSources & { readonly selection: ConsumerSelectionFile },
 ): Result<readonly VersionOneTeamLayout[], LoadFailure> => {
   const layouts = everyOk({
-    entries: usedTeamRuleSetsOf(request.selection),
+    entries: findUsedTeamRuleSets(request.selection),
     resolve: (ruleSet): Read<readonly VersionOneTeamLayout[]> => {
       const placed = placedOf({ ...request, ruleSet });
       return placed.outcome === "failed" ? placed : layoutsNeededOf(placed.value);

@@ -133,11 +133,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/selection-file.test.ts",
-      "findings": 34
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/eslint-config-lookup.test.ts",
       "findings": 2
     },

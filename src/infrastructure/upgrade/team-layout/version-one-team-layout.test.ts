@@ -12,6 +12,7 @@ import type { RecordKind } from "../../../domain/language-layer/symptom-catalogu
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
@@ -22,7 +23,7 @@ import type { ConsumerSelectionFile } from "../../../domain/settings/selection/s
 import { createPathPort } from "../../node/path-port.ts";
 import {
   readVersionOneTeamLayout,
-  usedTeamRuleSetsOf,
+  findUsedTeamRuleSets,
   versionOneTeamLayoutsOf,
 } from "./version-one-team-layout.ts";
 
@@ -304,6 +305,8 @@ describe("readVersionOneTeamLayout", () => {
       '{ "version": 1, "id": "ACME-1", "clauses": [{ "kind": "mechanical", "id": "scratch-files", "summary": "no scratch file is committed", "mechanisms": ["audit"], "anchor": { "kind": "file" }, "cases": { "flag": [{ "name": "scratch", "fileName": "src/a.scratch.ts", "source": "x", "expectedLines": [1] }], "allow": [{ "name": "kept", "fileName": "src/a.ts", "source": "x", "expectedLines": [] }] } }, { "kind": "mechanical", "id": "draft-files", "summary": "no draft file is committed", "mechanisms": ["audit"], "anchor": { "kind": "file" }, "cases": { "flag": [{ "name": "scratch", "fileName": "src/a.scratch.ts", "source": "x", "expectedLines": [1] }], "allow": [{ "name": "kept", "fileName": "src/a.ts", "source": "x", "expectedLines": [] }] } }] }';
     const sharedPiece =
       '{ "version": 1, "discipline": "ACME-1", "mechanism": "audit", "clauses": [{ "clause": "scratch-files", "settings": { "module": "scratch.ts" } }, { "clause": "draft-files", "settings": { "module": "helpers/pattern.ts" } }] }';
+    const [scratchPiece] = SCRATCH.pieces;
+    const unnamed = { naming: "unnamed" };
 
     const layout = readVersionOneTeamLayout({
       ...createHeldSources({
@@ -317,19 +320,27 @@ describe("readVersionOneTeamLayout", () => {
       root,
     });
 
-    expect(layout).toMatchObject({
+    expect(layout).toEqual({
       outcome: "ok",
       value: {
+        ...LAYOUT,
         clauses: [
+          { ...SCRATCH, naming: unnamed },
           {
-            clause: SCRATCH_CLAUSE,
-            pieces: [{ folder: "acme/mechanisms/audit/ACME-1", module: "scratch.ts" }],
-          },
-          {
+            ...SCRATCH,
             clause: { ...SCRATCH_CLAUSE, clause: "draft-files" },
-            pieces: [{ folder: "acme/mechanisms/audit/ACME-1", module: "helpers/pattern.ts" }],
+            naming: unnamed,
+            summary: "no draft file is committed",
+            pieces: [
+              {
+                ...scratchPiece,
+                module: "helpers/pattern.ts",
+                settings: { module: "helpers/pattern.ts" },
+              },
+            ],
           },
         ],
+        definitions: [],
       },
     });
   });
@@ -358,9 +369,13 @@ describe("readVersionOneTeamLayout", () => {
       root,
     });
 
-    expect(layout).toMatchObject({
+    expect(layout).toEqual({
       outcome: "failed",
-      error: { path: "/repo/acme/mechanisms/audit/ACME-1/piece.json" },
+      error: {
+        kind: "rule-set-invalid",
+        path: "/repo/acme/mechanisms/audit/ACME-1/piece.json",
+        detail: "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at mechanism",
+      },
     });
   });
 
@@ -405,13 +420,13 @@ const createSelection = (request: {
 }): ConsumerSelectionFile => ({
   version: 1,
   ruleSets: [[request.acme, { location: "folder", path: request.acmeFolder }]],
-  clauses: [],
+  clauses: createMemberClauseIndex({ members: [] }),
   exclude: [],
   eslintConfigRoots: [],
   fileExceptionWhyChains: "required",
   reportOutput: "full",
   assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
+  clauseSettings: createMemberClauseIndex({ members: [] }),
   checkEditions: "pinned",
 });
 
@@ -436,7 +451,11 @@ describe("versionOneTeamLayoutsOf", () => {
       installRoot,
       selection: {
         ...createSelection({ acme: acme.value, acmeFolder: acmeFolder.value }),
-        clauses: [[acmeScratchFiles.value, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: acmeScratchFiles.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
       },
     });
 
@@ -484,7 +503,11 @@ describe("versionOneTeamLayoutsOf", () => {
       installRoot,
       selection: {
         ...createSelection({ acme: acme.value, acmeFolder: acmeFolder.value }),
-        clauses: [[acmeScratchFiles.value, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: acmeScratchFiles.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
       },
     });
 
@@ -521,7 +544,7 @@ describe("versionOneTeamLayoutsOf", () => {
   });
 });
 
-describe("usedTeamRuleSetsOf", () => {
+describe("findUsedTeamRuleSets", () => {
   it("takes the declared team rule sets a clause uses, and never Hone's own", () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
@@ -547,30 +570,32 @@ describe("usedTeamRuleSetsOf", () => {
         [acmeRuleSet.value, { location: "folder", path: acme }],
         [unusedRuleSet.value, { location: "folder", path: unused }],
       ],
-      clauses: [
-        [
-          { ruleSet: "hone", discipline: cd1.value, clause: castsClause.value },
-          { state: "run", mechanism: "walker" },
-        ],
-        [
+      clauses: createMemberClauseIndex({
+        members: [
           {
-            ruleSet: { name: acmeRuleSet.value },
-            discipline: acme1.value,
-            clause: scratchFiles.value,
+            clause: { ruleSet: "hone", discipline: cd1.value, clause: castsClause.value },
+            choice: { state: "run", mechanism: "walker" },
           },
-          { state: "run", mechanism: "walker" },
+          {
+            clause: {
+              ruleSet: { name: acmeRuleSet.value },
+              discipline: acme1.value,
+              clause: scratchFiles.value,
+            },
+            choice: { state: "run", mechanism: "walker" },
+          },
         ],
-      ],
+      }),
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "required",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
+      clauseSettings: createMemberClauseIndex({ members: [] }),
       checkEditions: "pinned",
     };
 
-    const used = usedTeamRuleSetsOf(selection);
+    const used = findUsedTeamRuleSets(selection);
 
     expect(used).toEqual([
       { name: acmeRuleSet.value, location: { location: "folder", path: acme } },

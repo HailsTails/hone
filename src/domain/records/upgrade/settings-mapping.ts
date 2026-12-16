@@ -3,7 +3,13 @@ import { mapCheckToBoundEngines } from "../../language-layer/rule-content.ts";
 import type { Check, CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
-import { clauseAddressText, compareClauseAddresses } from "../../rule-set/clause-address.ts";
+import {
+  type ClauseIndex,
+  clauseAddressText,
+  createMemberClauseIndex,
+  readClauseEntries,
+  readClauseEntry,
+} from "../../rule-set/clause-address.ts";
 import type { ClauseSettingValues } from "../../runner/runner-module-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../settings/conventions.ts";
 import type { ListedAddress } from "../../settings/listed-address.ts";
@@ -121,16 +127,15 @@ const renamedValuesOf = (request: { readonly values: ClauseSettingValues }): Cla
     ]),
   );
 
-const givenSettingsOf = (request: {
+const mapSelectionToGivenSettings = (request: {
   readonly selection: ConsumerSelectionFile;
-  readonly listings: readonly ClauseListing[];
+  readonly listings: ClauseIndex<ClauseListing>;
 }): readonly GivenCheckSettings[] =>
-  request.selection.clauseSettings.flatMap(([clause, values]) =>
-    (
-      request.listings.find(
-        (listing) => compareClauseAddresses({ left: listing.clause, right: clause }) === "same",
-      )?.listed ?? []
-    ).map(({ address }) => ({ address, values: renamedValuesOf({ values }) })),
+  readClauseEntries({ index: request.selection.clauseSettings }).flatMap(({ clause, values }) =>
+    (readClauseEntry({ index: request.listings, clause })?.listed ?? []).map(({ address }) => ({
+      address,
+      values: renamedValuesOf({ values }),
+    })),
   );
 
 const whyChainDropsOf = (request: {
@@ -140,11 +145,11 @@ const whyChainDropsOf = (request: {
     ? [{ kind: "file-exception-why-chains", value: "optional" }]
     : [];
 
-export const mappedSettings = (
+export const mapSelectionToCheckSettings = (
   request: SettingsMappingRequest,
 ): Result<MappedSettings, readonly UpgradeRefusal[]> => {
   const { selection } = request;
-  const listings = selection.clauses.map(([clause, choice]) =>
+  const listings = readClauseEntries({ index: selection.clauses }).map(({ clause, choice }) =>
     listingOf({
       clauseChecks: request.clauseChecks,
       clause,
@@ -162,7 +167,10 @@ export const mappedSettings = (
         exclude: selection.exclude,
         ruleSets: selection.ruleSets.map(([name, location]) => ({ name, location })),
         checks: listings.flatMap((listing) => listing.listed),
-        checkSettings: givenSettingsOf({ selection, listings }),
+        checkSettings: mapSelectionToGivenSettings({
+          selection,
+          listings: createMemberClauseIndex({ members: listings }),
+        }),
         forfeiture: selection.assessment.forfeiture,
         forfeitureOverrides: [],
         reportOutput: reportOutputOfVersionOne({ output: selection.reportOutput }),

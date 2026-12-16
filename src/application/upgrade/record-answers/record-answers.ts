@@ -249,7 +249,7 @@ export const createRecordAnswers = (
   request: RecordAnswersRequest,
 ): Result<readonly RecordAnswered[], OracleFailure> => {
   const clauseChecks = createClauseChecks({
-    clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
+    versionOneClauses: request.catalogues.map(({ versionOneClauses }) => versionOneClauses),
     content: createRuleContent({ catalogues: request.catalogues }),
   });
   const answered = request.records.flatMap((record) =>

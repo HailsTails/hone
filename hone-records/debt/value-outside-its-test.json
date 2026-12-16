@@ -48,11 +48,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/packaging/catalogue-pages/catalogue-pages.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/catalogue-pages/principles-page.test.ts",
       "findings": 2
     },
@@ -360,21 +355,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/version-one-records-on-disk.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/disciplines-file/consumer-selection.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/disciplines-file/selection-reader.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/disciplines-file/version-one-names.test.ts",
-      "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",

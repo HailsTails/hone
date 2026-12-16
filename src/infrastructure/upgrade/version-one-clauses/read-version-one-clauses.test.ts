@@ -4,7 +4,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { CheckAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionOneSight } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { createPathPort } from "../../node/path-port.ts";
@@ -74,7 +74,10 @@ describe("readVersionOneClauses", () => {
       ruleSet: TOOL_RULE_SET,
     });
 
-    expect(clauses).toEqual({ outcome: "ok", value: [{ clause: clause.value, sight, checks }] });
+    expect(clauses).toEqual({
+      outcome: "ok",
+      value: createMemberClauseIndex({ members: [{ clause: clause.value, sight, checks }] }),
+    });
   });
 
   it("owns a team rule set's symptoms and checks by that rule set, read from its rules folder", () => {
@@ -102,18 +105,20 @@ describe("readVersionOneClauses", () => {
     expect({ clauses, read: read.mock.calls }).toEqual({
       clauses: {
         outcome: "ok",
-        value: [
-          {
-            clause: noTmpFiles.value,
-            sight: {
-              kind: "one-symptom",
-              symptom: { ruleSet: { name: team.value }, name: "tmp-file" },
+        value: createMemberClauseIndex({
+          members: [
+            {
+              clause: noTmpFiles.value,
+              sight: {
+                kind: "one-symptom",
+                symptom: { ruleSet: { name: team.value }, name: "tmp-file" },
+              },
+              checks: [
+                { name: "writes", symptom: { ruleSet: { name: team.value }, name: "tmp-file" } },
+              ],
             },
-            checks: [
-              { name: "writes", symptom: { ruleSet: { name: team.value }, name: "tmp-file" } },
-            ],
-          },
-        ],
+          ],
+        }),
       },
       read: [[{ path: "/repo/team/rules/version-one-names.json" }]],
     });
@@ -134,7 +139,7 @@ describe("readVersionOneClauses", () => {
       ruleSet: TOOL_RULE_SET,
     });
 
-    expect(clauses).toEqual({ outcome: "ok", value: [] });
+    expect(clauses).toEqual({ outcome: "ok", value: createMemberClauseIndex({ members: [] }) });
   });
 
   it("fails as malformed on a names file that does not parse", () => {

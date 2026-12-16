@@ -4,6 +4,7 @@ import type { RuleContent } from "../../language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import {
   createClauseIndex,
+  createMemberClauseIndex,
   readClauseEntry,
   TOOL_RULE_SET,
 } from "../../rule-set/clause-address.ts";
@@ -43,17 +44,29 @@ describe("createClauseChecks", () => {
       .mockReturnValueOnce({ outcome: "ok", value: rebindingTestBody });
 
     const clauseChecks = createClauseChecks({
-      clauses: [
-        {
-          clause: loops.value,
-          sight: { kind: "sees-no-symptom" },
-          checks: [{ name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } }],
-        },
-        {
-          clause: testBodyLogic.value,
-          sight: { kind: "sees-no-symptom" },
-          checks: [{ name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } }],
-        },
+      versionOneClauses: [
+        createMemberClauseIndex({
+          members: [
+            {
+              clause: loops.value,
+              sight: { kind: "sees-no-symptom" },
+              checks: [
+                { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+              ],
+            },
+          ],
+        }),
+        createMemberClauseIndex({
+          members: [
+            {
+              clause: testBodyLogic.value,
+              sight: { kind: "sees-no-symptom" },
+              checks: [
+                { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+              ],
+            },
+          ],
+        }),
       ],
       content: { check },
     });
@@ -80,7 +93,13 @@ describe("createClauseChecks", () => {
       .mockReturnValue({ outcome: "failed", error: { kind: "check-unheld", check: teamLoops } });
 
     createClauseChecks({
-      clauses: [{ clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [teamLoops] }],
+      versionOneClauses: [
+        createMemberClauseIndex({
+          members: [
+            { clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [teamLoops] },
+          ],
+        }),
+      ],
       content: { check },
     });
 
@@ -99,7 +118,13 @@ describe("createClauseChecks", () => {
       .mockReturnValue({ outcome: "failed", error: { kind: "check-unheld", check: teamLoops } });
 
     const clauseChecks = createClauseChecks({
-      clauses: [{ clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [teamLoops] }],
+      versionOneClauses: [
+        createMemberClauseIndex({
+          members: [
+            { clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [teamLoops] },
+          ],
+        }),
+      ],
       content: { check },
     });
 

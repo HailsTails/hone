@@ -7,7 +7,13 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, compareClauseAddresses } from "../../domain/rule-set/clause-address.ts";
+import {
+  type ClauseIndex,
+  clauseAddressText,
+  findFirstOfEachDiscipline,
+  readClauseEntries,
+  readClauseEntry,
+} from "../../domain/rule-set/clause-address.ts";
 import type { ClauseEditions } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
@@ -22,6 +28,7 @@ import { defaultClauseSettings } from "../../domain/settings/clause-settings/def
 import { editionPinOf } from "../../domain/settings/clause-settings/edition-pin.ts";
 import type {
   ConsumerSelectionFile,
+  ListedClause,
   RuleSetLocation,
   UnrunState,
 } from "../../domain/settings/selection/selection-file.ts";
@@ -299,58 +306,30 @@ const resolveClause = (request: {
 const addressOf = (request: { readonly resolved: ResolvedClause }): ClauseAddress =>
   request.resolved.binding.clause.address;
 
-type ListedClause = {
+type DisciplineClause = {
   readonly discipline: DisciplineFile;
-  readonly address: ClauseAddress;
+  readonly clause: ClauseAddress;
 };
 
-const occurrenceInDiscipline = (request: {
-  readonly listed: readonly ListedClause[];
-  readonly clause: ListedClause;
-  readonly index: number;
-}): "first" | "repeat" => {
-  const address = request.clause.address;
-  const firstIndex = request.listed.findIndex(
-    (earlier) =>
-      compareClauseAddresses({
-        left: { ...earlier.address, clause: address.clause },
-        right: address,
-      }) === "same",
-  );
-  return firstIndex === request.index ? "first" : "repeat";
-};
-
-const listingOf = (request: {
-  readonly listed: readonly ListedClause[];
-  readonly address: ClauseAddress;
-}): "listed" | "unlisted" =>
-  request.listed.some(
-    (listed) => compareClauseAddresses({ left: listed.address, right: request.address }) === "same",
-  )
-    ? "listed"
-    : "unlisted";
-
-const unlistedClausesOf = (request: {
-  readonly listed: readonly ListedClause[];
-  readonly representative: ListedClause;
+const findUnlistedClauses = (request: {
+  readonly clauses: ClauseIndex<ListedClause>;
+  readonly representative: DisciplineClause;
 }): readonly ClauseAddress[] =>
   request.representative.discipline.clauses
     .filter((definition) => definition.kind === "mechanical")
     .map((definition): ClauseAddress => ({
-      ...request.representative.address,
+      ...request.representative.clause,
       clause: definition.id,
     }))
-    .filter((address) => listingOf({ listed: request.listed, address }) === "unlisted");
+    .filter((clause) => readClauseEntry({ index: request.clauses, clause }) === undefined);
 
-const uncoveredClauses = (request: {
-  readonly listed: readonly ListedClause[];
+const findUncoveredClauses = (request: {
+  readonly listed: readonly DisciplineClause[];
+  readonly clauses: ClauseIndex<ListedClause>;
 }): readonly ClauseAddress[] =>
-  request.listed
-    .filter(
-      (clause, index) =>
-        occurrenceInDiscipline({ listed: request.listed, clause, index }) === "first",
-    )
-    .flatMap((representative) => unlistedClausesOf({ listed: request.listed, representative }));
+  findFirstOfEachDiscipline({ members: request.listed }).flatMap((representative) =>
+    findUnlistedClauses({ clauses: request.clauses, representative }),
+  );
 
 type SelectionRequest = {
   readonly ruleSetFiles: RuleSetFiles;
@@ -362,26 +341,26 @@ type SelectionRequest = {
   readonly filePath: string;
 };
 
-const adoptedEntries = (request: {
+const createAdoptedEntries = (request: {
   readonly file: ConsumerSelectionFile;
 }): readonly (readonly [ClauseAddress, EngineId])[] =>
-  request.file.clauses.flatMap(
-    ([address, choice]): readonly (readonly [ClauseAddress, EngineId])[] =>
-      choice.state === "run" ? [[address, choice.mechanism]] : [],
+  readClauseEntries({ index: request.file.clauses }).flatMap(
+    ({ clause, choice }): readonly (readonly [ClauseAddress, EngineId])[] =>
+      choice.state === "run" ? [[clause, choice.mechanism]] : [],
   );
 
-const unrunEntries = (request: {
+const createUnrunEntries = (request: {
   readonly file: ConsumerSelectionFile;
 }): readonly (readonly [ClauseAddress, UnrunState])[] =>
-  request.file.clauses.flatMap(
-    ([address, choice]): readonly (readonly [ClauseAddress, UnrunState])[] =>
-      choice.state === "run" ? [] : [[address, choice.state]],
+  readClauseEntries({ index: request.file.clauses }).flatMap(
+    ({ clause, choice }): readonly (readonly [ClauseAddress, UnrunState])[] =>
+      choice.state === "run" ? [] : [[clause, choice.state]],
   );
 
 const resolvedClauses = (
   request: SelectionRequest,
 ): Result<readonly ResolvedClause[], LoadFailure> =>
-  adoptedEntries(request).reduce<Result<readonly ResolvedClause[], LoadFailure>>(
+  createAdoptedEntries(request).reduce<Result<readonly ResolvedClause[], LoadFailure>>(
     (sofar, [address, mechanism]) =>
       appendedClause({
         sofar,
@@ -391,7 +370,7 @@ const resolvedClauses = (
     { outcome: "ok", value: [] },
   );
 
-type UnrunClause = ListedClause & { readonly state: UnrunState };
+type UnrunClause = DisciplineClause & { readonly state: UnrunState };
 
 const unrunClause = (
   request: SelectionRequest & { readonly address: ClauseAddress; readonly state: UnrunState },
@@ -415,24 +394,24 @@ const unrunClause = (
         outcome: "ok",
         value: {
           discipline: defined.value.discipline,
-          address: request.address,
+          clause: request.address,
           state: request.state,
         },
       };
 };
 
 const unrunClauses = (request: SelectionRequest): Result<readonly UnrunClause[], LoadFailure> =>
-  unrunEntries(request).reduce<Result<readonly UnrunClause[], LoadFailure>>(
+  createUnrunEntries(request).reduce<Result<readonly UnrunClause[], LoadFailure>>(
     (sofar, [address, state]) =>
       appendedClause({ sofar, resolve: () => unrunClause({ ...request, address, state }) }),
     { outcome: "ok", value: [] },
   );
 
-const addressesIn = (request: {
+const mapIndexToAddresses = (request: {
   readonly unrun: readonly UnrunClause[];
   readonly state: UnrunState;
 }): readonly ClauseAddress[] =>
-  request.unrun.filter((clause) => clause.state === request.state).map((clause) => clause.address);
+  request.unrun.filter((unrun) => unrun.state === request.state).map(({ clause }) => clause);
 
 const appendedClause = <Clause>(request: {
   readonly sofar: Result<readonly Clause[], LoadFailure>;
@@ -460,7 +439,7 @@ const editionReadingsOf = (request: {
       latest: editions.latest,
     }));
 
-const selectionReadingOf = (request: {
+const createSelectionReading = (request: {
   readonly resolved: readonly ResolvedClause[];
   readonly unrun: readonly UnrunClause[];
   readonly file: ConsumerSelectionFile;
@@ -471,17 +450,18 @@ const selectionReadingOf = (request: {
       mechanism: binding.mechanism,
       exceptions,
     })),
-    uncovered: uncoveredClauses({
+    uncovered: findUncoveredClauses({
       listed: [
         ...request.resolved.map((resolved) => ({
           discipline: resolved.discipline,
-          address: addressOf({ resolved }),
+          clause: addressOf({ resolved }),
         })),
         ...request.unrun,
       ],
+      clauses: request.file.clauses,
     }),
-    notAdopted: addressesIn({ unrun: request.unrun, state: "not-adopted" }),
-    notRun: addressesIn({ unrun: request.unrun, state: "not-run" }),
+    notAdopted: mapIndexToAddresses({ unrun: request.unrun, state: "not-adopted" }),
+    notRun: mapIndexToAddresses({ unrun: request.unrun, state: "not-run" }),
     editions: editionReadingsOf({ resolved: request.resolved }),
   },
   bindings: request.resolved.map(({ binding }) => binding),
@@ -495,13 +475,11 @@ const selectionReadingOf = (request: {
   fileExceptionWhyChains: request.file.fileExceptionWhyChains,
 });
 
-const givenClauseSettings = (request: {
+const createGivenClauseSettings = (request: {
   readonly file: ConsumerSelectionFile;
   readonly address: ClauseAddress;
 }): ClauseSettingValues | undefined =>
-  request.file.clauseSettings.find(
-    ([address]) => compareClauseAddresses({ left: address, right: request.address }) === "same",
-  )?.[1];
+  readClauseEntry({ index: request.file.clauseSettings, clause: request.address })?.values;
 
 const currentClauseSettingNames = (request: {
   readonly given: ClauseSettingValues;
@@ -526,7 +504,7 @@ const settledClause = (request: {
 }): Result<ResolvedClause, LoadFailure> => {
   const address = addressOf({ resolved: request.clause });
   const { pin, rest } = editionPinOf({
-    given: givenClauseSettings({ file: request.file, address }),
+    given: createGivenClauseSettings({ file: request.file, address }),
   });
   const edition = settledClauseEdition({
     address,
@@ -594,7 +572,11 @@ export const selectionFrom = (request: SelectionRequest): Result<SelectionReadin
   }
   return {
     outcome: "ok",
-    value: selectionReadingOf({ resolved: settled.value, unrun: unrun.value, file: request.file }),
+    value: createSelectionReading({
+      resolved: settled.value,
+      unrun: unrun.value,
+      file: request.file,
+    }),
   };
 };
 

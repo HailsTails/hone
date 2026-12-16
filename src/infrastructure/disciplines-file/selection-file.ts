@@ -5,7 +5,9 @@ import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import {
   clauseAddressText,
-  compareClauseAddresses,
+  createMemberClauseIndex,
+  findRepeatedClauses,
+  readClauseEntry,
   TOOL_RULE_SET,
 } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
@@ -59,14 +61,6 @@ const UNSETTABLE_LISTING_REFUSALS: Readonly<Record<Exclude<ClauseListing, "run">
   "not-adopted": "clauses does not adopt it, so remove its settings",
 };
 
-const clauseListingOf = (request: {
-  readonly clauses: readonly (readonly [ClauseAddress, ClauseChoice])[];
-  readonly address: ClauseAddress;
-}): ClauseListing =>
-  request.clauses.find(
-    ([listed]) => compareClauseAddresses({ left: listed, right: request.address }) === "same",
-  )?.[1].state ?? "unlisted";
-
 const ruleSetLocationSchema = z.union([
   z
     .enum([".", LEADING_CURRENT_DIRECTORY])
@@ -82,77 +76,114 @@ const ruleSetLocationSchema = z.union([
     .transform((path): RuleSetLocation => ({ location: "folder", path })),
 ]);
 
-const consumerSelectionFileSchema = z
-  .strictObject({
-    version: z.literal(1),
-    ruleSets: z
-      .record(ruleSetNameSchema, z.string())
-      .transform((ruleSets) => Object.entries(ruleSets))
-      .pipe(z.array(z.tuple([ruleSetNameSchema, ruleSetLocationSchema]))),
-    clauses: z
-      .record(z.string(), z.string())
-      .transform((clauses) => Object.entries(clauses))
-      .pipe(z.array(z.tuple([clauseAddressSchema, clauseChoiceSchema]))),
-    exclude: z
-      .array(
-        brandedRepoPathSchema({
-          text: repoPathTextSchema.refine((excludedPath) => !excludedPath.includes("*"), {
-            error: "an exclude entry is a repository path, not a glob",
-          }),
+const selectionWireSchema = z.strictObject({
+  version: z.literal(1),
+  ruleSets: z
+    .record(ruleSetNameSchema, z.string())
+    .transform((ruleSets) => Object.entries(ruleSets))
+    .pipe(z.array(z.tuple([ruleSetNameSchema, ruleSetLocationSchema]))),
+  clauses: z
+    .record(z.string(), z.string())
+    .transform((clauses) => Object.entries(clauses))
+    .pipe(z.array(z.tuple([clauseAddressSchema, clauseChoiceSchema]))),
+  exclude: z
+    .array(
+      brandedRepoPathSchema({
+        text: repoPathTextSchema.refine((excludedPath) => !excludedPath.includes("*"), {
+          error: "an exclude entry is a repository path, not a glob",
         }),
-      )
-      .default([]),
-    eslintConfigLookup: eslintConfigLookupSchema.optional(),
-    eslintConfigRoots: z
-      .array(
-        brandedRepoPathSchema({
-          text: repoPathTextSchema.refine((rootPath) => !rootPath.includes("*"), {
-            error: "an eslintConfigRoots entry is a repository folder, not a glob",
-          }),
+      }),
+    )
+    .default([]),
+  eslintConfigLookup: eslintConfigLookupSchema.optional(),
+  eslintConfigRoots: z
+    .array(
+      brandedRepoPathSchema({
+        text: repoPathTextSchema.refine((rootPath) => !rootPath.includes("*"), {
+          error: "an eslintConfigRoots entry is a repository folder, not a glob",
         }),
-      )
-      .default([]),
-    fileExceptionWhyChains: fileExceptionWhyChainsSchema.default("required"),
-    reportOutput: reportOutputSchema.default("full"),
-    assessment: assessmentSchema.default(DEFAULT_ASSESSMENT),
-    clauseSettings: clauseSettingsSchema.default([]),
-    checkEditions: checkEditionsSchema.default("pinned"),
-  })
-  .superRefine((file, context) => {
-    const settingsAddresses = file.clauseSettings.map(([address]) => address);
-    settingsAddresses
-      .flatMap((address) => {
-        const listing = clauseListingOf({ clauses: file.clauses, address });
-        return listing === "run" ? [] : [{ address, listing }];
-      })
-      .forEach(({ address, listing }) => {
-        const text = clauseAddressText({ address });
-        context.addIssue({
-          code: "custom",
-          path: ["clauseSettings", text],
-          message: `clauseSettings for ${text}: ${UNSETTABLE_LISTING_REFUSALS[listing]}`,
-        });
-      });
-    settingsAddresses
-      .filter((address, index) =>
-        settingsAddresses
-          .slice(0, index)
-          .some((earlier) => compareClauseAddresses({ left: earlier, right: address }) === "same"),
-      )
-      .forEach((address) => {
-        const text = clauseAddressText({ address });
-        context.addIssue({
-          code: "custom",
-          path: ["clauseSettings", text],
-          message: `clauseSettings for ${text}: given twice, also as ${TOOL_RULE_SET}${CLAUSE_ADDRESS_RULE_SET_SEPARATOR}${text}`,
-        });
-      });
-  });
+      }),
+    )
+    .default([]),
+  fileExceptionWhyChains: fileExceptionWhyChainsSchema.default("required"),
+  reportOutput: reportOutputSchema.default("full"),
+  assessment: assessmentSchema.default(DEFAULT_ASSESSMENT),
+  clauseSettings: clauseSettingsSchema.default([]),
+  checkEditions: checkEditionsSchema.default("pinned"),
+});
+
+type SelectionWire = z.output<typeof selectionWireSchema>;
+
+type TranslatedFields = "clauses" | "clauseSettings";
 
 export const isConsumerSelectionFileEqual: Equal<
-  DeepReadonlyKeepingTuples<z.infer<typeof consumerSelectionFileSchema>>,
-  ConsumerSelectionFile
+  DeepReadonlyKeepingTuples<Omit<SelectionWire, TranslatedFields>>,
+  Omit<ConsumerSelectionFile, TranslatedFields>
 > = true;
+
+type SelectionTranslation = {
+  readonly file: ConsumerSelectionFile;
+  readonly repeatedClauses: readonly ClauseAddress[];
+};
+
+const refuseUnsettableClauses = (request: {
+  readonly clauses: ConsumerSelectionFile["clauses"];
+  readonly settingsAddresses: readonly ClauseAddress[];
+  readonly context: z.RefinementCtx;
+}): void => {
+  request.settingsAddresses
+    .flatMap((address) => {
+      const listing: ClauseListing =
+        readClauseEntry({ index: request.clauses, clause: address })?.choice.state ?? "unlisted";
+      return listing === "run" ? [] : [{ address, listing }];
+    })
+    .forEach(({ address, listing }) => {
+      const text = clauseAddressText({ address });
+      request.context.addIssue({
+        code: "custom",
+        path: ["clauseSettings", text],
+        message: `clauseSettings for ${text}: ${UNSETTABLE_LISTING_REFUSALS[listing]}`,
+      });
+    });
+};
+
+const refuseRepeatedSettings = (request: {
+  readonly settingsAddresses: readonly ClauseAddress[];
+  readonly context: z.RefinementCtx;
+}): void => {
+  findRepeatedClauses({ clauses: request.settingsAddresses }).forEach((address) => {
+    const text = clauseAddressText({ address });
+    request.context.addIssue({
+      code: "custom",
+      path: ["clauseSettings", text],
+      message: `clauseSettings for ${text}: given twice, also as ${TOOL_RULE_SET}${CLAUSE_ADDRESS_RULE_SET_SEPARATOR}${text}`,
+    });
+  });
+};
+
+const mapWireToSelectionTranslation = (
+  wire: SelectionWire,
+  context: z.RefinementCtx,
+): SelectionTranslation => {
+  const clauses = createMemberClauseIndex({
+    members: wire.clauses.map(([clause, choice]) => ({ clause, choice })),
+  });
+  const settingsAddresses = wire.clauseSettings.map(([address]) => address);
+  refuseUnsettableClauses({ clauses, settingsAddresses, context });
+  refuseRepeatedSettings({ settingsAddresses, context });
+  return {
+    file: {
+      ...wire,
+      clauses,
+      clauseSettings: createMemberClauseIndex({
+        members: wire.clauseSettings.map(([clause, values]) => ({ clause, values })),
+      }),
+    },
+    repeatedClauses: findRepeatedClauses({ clauses: wire.clauses.map(([address]) => address) }),
+  };
+};
+
+const consumerSelectionFileSchema = selectionWireSchema.transform(mapWireToSelectionTranslation);
 
 const reservedRuleSetNameRefusalOf = (request: {
   readonly file: ConsumerSelectionFile;
@@ -177,15 +208,10 @@ const ruleSetNameCollisionRefusalOf = (request: {
   return collisions[0];
 };
 
-const duplicateClauseRefusalOf = (request: {
-  readonly file: ConsumerSelectionFile;
+const createDuplicateClauseRefusal = (request: {
+  readonly repeatedClauses: readonly ClauseAddress[];
 }): LoadFailure | undefined => {
-  const addresses = request.file.clauses.map(([address]) => address);
-  const repeated = addresses.find((address, index) =>
-    addresses
-      .slice(0, index)
-      .some((earlier) => compareClauseAddresses({ left: earlier, right: address }) === "same"),
-  );
+  const [repeated] = request.repeatedClauses;
   if (repeated === undefined) {
     return undefined;
   }
@@ -197,14 +223,12 @@ const duplicateClauseRefusalOf = (request: {
   };
 };
 
-const selectionFileRefusalOf = (request: {
-  readonly file: ConsumerSelectionFile;
-}): LoadFailure | undefined =>
+const createSelectionFileRefusal = (request: SelectionTranslation): LoadFailure | undefined =>
   reservedRuleSetNameRefusalOf(request) ??
   ruleSetNameCollisionRefusalOf(request) ??
-  duplicateClauseRefusalOf(request);
+  createDuplicateClauseRefusal(request);
 
-export const selectionFileOf = (request: {
+export const createSelectionFile = (request: {
   readonly document: unknown;
   readonly path: string;
 }): Result<ConsumerSelectionFile, LoadFailure> => {
@@ -215,9 +239,9 @@ export const selectionFileOf = (request: {
       error: { kind: "file-malformed", path: request.path, detail: z.prettifyError(parsed.error) },
     };
   }
-  const refusal = selectionFileRefusalOf({ file: parsed.data });
+  const refusal = createSelectionFileRefusal(parsed.data);
   return refusal === undefined
-    ? { outcome: "ok", value: parsed.data }
+    ? { outcome: "ok", value: parsed.data.file }
     : { outcome: "failed", error: refusal };
 };
 

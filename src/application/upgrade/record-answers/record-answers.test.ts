@@ -16,7 +16,7 @@ import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-o
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createRecordAnswers } from "./record-answers.ts";
@@ -130,29 +130,34 @@ const createSettingsCatalogue = (request: {
     {
       ruleSet: TOOL_RULE_SET,
       catalogue: settingsCatalogue,
-      versionOneClauses: [
-        {
-          clause: request.loops,
-          sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-          checks: [LOOP_KEYWORD_LOOPS],
-        },
-        {
-          clause: request.testBody,
-          sight: {
-            kind: "symptom-by-form",
-            forms: [
-              { form: "a-for-loop", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-              { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
-            ],
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          {
+            clause: request.loops,
+            sight: {
+              kind: "one-symptom",
+              symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+            },
+            checks: [LOOP_KEYWORD_LOOPS],
           },
-          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-        },
-        {
-          clause: request.layering,
-          sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
-          checks: [],
-        },
-      ],
+          {
+            clause: request.testBody,
+            sight: {
+              kind: "symptom-by-form",
+              forms: [
+                { form: "a-for-loop", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+                { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+              ],
+            },
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+          },
+          {
+            clause: request.layering,
+            sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+            checks: [],
+          },
+        ],
+      }),
     },
   ];
 
