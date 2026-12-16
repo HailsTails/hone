@@ -5,7 +5,7 @@ import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
 } from "../../application/ports/settings/settings-file-format.ts";
-import { NAMED_FOLDER_KINDS } from "../../domain/records/hone-records/records-layout.ts";
+import { NAMED_FOLDER_KINDS } from "../../domain/records/hone-records/named-folder-kind.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";

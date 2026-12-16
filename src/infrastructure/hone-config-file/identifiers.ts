@@ -8,6 +8,7 @@ import {
   type DisciplineId,
   type EngineId,
   type RuleSetName,
+  VERSION_ONE_ENGINE_IDS,
 } from "../../domain/rule-set/identifier-types.ts";
 import { isClauseId, isDisciplineId, isRuleSetName } from "../../domain/rule-set/identifiers.ts";
 import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
@@ -48,7 +49,7 @@ export const clauseIdSchema = brandedTextSchema({
 export const engineIdSchema = z.enum(ENGINE_IDS);
 
 export const versionOneEngineIdSchema = z.union([
-  engineIdSchema.exclude(["oxlint"]),
+  z.enum(VERSION_ONE_ENGINE_IDS),
   z.literal("audit").transform((): EngineId => "walker"),
 ]);
 

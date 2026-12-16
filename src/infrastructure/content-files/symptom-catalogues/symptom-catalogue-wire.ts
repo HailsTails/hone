@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 import {
+  RECORD_KIND_NAMES,
+  SEEN_BY_KINDS,
+  STANDINGS,
+} from "../../../domain/language-layer/authored-item-types.ts";
+import {
   type BindingFault,
   listDivergentBindings,
   listUnreportedBindings,
@@ -32,6 +37,7 @@ import {
 } from "../../../domain/language-layer/rule-content.ts";
 import { SPECIFICS } from "../../../domain/language-layer/specifics.ts";
 import {
+  TODAYS_RECORD_FORMATS,
   type Case,
   type CatalogueContent,
   type CheckContent,
@@ -66,14 +72,9 @@ export const catalogueNameSchema = z
 
 const textSchema = z.string().min(1);
 
-const standingSchema = z.enum(["accepted", "proposed"]);
+const standingSchema = z.enum(STANDINGS);
 
-export const recordKindNameSchema = z.enum([
-  "authorised-location",
-  "deviation",
-  "debt",
-  "dependency-record",
-]);
+export const recordKindNameSchema = z.enum(RECORD_KIND_NAMES);
 
 export const pointedWireSchema = z.union([
   z.strictObject({ rule: catalogueNameSchema }),
@@ -105,15 +106,7 @@ const correctUseWireSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-export const seenBySchema = z.enum([
-  "syntax",
-  "types",
-  "graph",
-  "app",
-  "files",
-  "history",
-  "person",
-]);
+export const seenBySchema = z.enum(SEEN_BY_KINDS);
 
 export const reportsSchema = z.enum(["seen", "seen-to-breach"]);
 
@@ -160,7 +153,7 @@ export const recordKindWireSchema = z.strictObject({
   name: recordKindNameSchema,
   title: textSchema,
   phrase: textSchema,
-  todaysFormat: z.enum(["authorised-location", "file-carve-out", "none-yet"]),
+  todaysFormat: z.enum(TODAYS_RECORD_FORMATS),
 });
 
 export const checkWireSchema = z.strictObject({

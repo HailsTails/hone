@@ -1,5 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
+import {
+  RECORD_KIND_NAMES,
+  SEEN_BY_KINDS,
+} from "../../../domain/language-layer/authored-item-types.ts";
 import type {
   Case,
   Principle,
@@ -13,6 +17,8 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import {
+  recordKindNameSchema,
+  seenBySchema,
   catalogueFileSchema,
   catalogueContentFromFile,
   catalogueContentOf,
@@ -1633,5 +1639,21 @@ describe("catalogueContentFromFile", () => {
       outcome: "failed",
       error: expect.stringMatching(/^✖ .*gone/),
     });
+  });
+});
+
+describe("recordKindNameSchema", () => {
+  it.each(RECORD_KIND_NAMES)("reads the record kind %s", (name) => {
+    const parsed = recordKindNameSchema.safeParse(name);
+
+    expect(parsed).toEqual({ success: true, data: name });
+  });
+});
+
+describe("seenBySchema", () => {
+  it.each(SEEN_BY_KINDS)("reads what a symptom is seen by, %s", (seenBy) => {
+    const parsed = seenBySchema.safeParse(seenBy);
+
+    expect(parsed).toEqual({ success: true, data: seenBy });
   });
 });

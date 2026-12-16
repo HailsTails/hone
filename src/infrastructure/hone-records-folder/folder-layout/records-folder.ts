@@ -2,10 +2,8 @@ import type { DirectoryEntry } from "../../../application/ports/file-system/dire
 import type { RecordsFolderPorts } from "../../../application/ports/records/records-source-of.ts";
 import type { RecordsSource } from "../../../application/ports/records/records-source.ts";
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
-import {
-  NAMED_FOLDER_KINDS,
-  mapRecordsFileToStanding,
-} from "../../../domain/records/hone-records/records-layout.ts";
+import { NAMED_FOLDER_KINDS } from "../../../domain/records/hone-records/named-folder-kind.ts";
+import { mapRecordsFileToStanding } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
