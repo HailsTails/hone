@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { RecordCommandsDone } from "../../../application/ports/upgrade/proof-outcome.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { StatedDebt } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
@@ -26,27 +27,16 @@ const createLoopKeywordLoops = (request: { readonly loops: ClauseAddress }): Che
   findingSpecifics: [],
 });
 
-const createLoopsDebt = (request: { readonly loops: ClauseAddress }) =>
-  ({
-    kind: "debt",
-    symptom: createLoopKeywordLoops({ loops: request.loops }).symptom,
-    reach: { reaches: "one-check", check: createLoopKeywordLoops({ loops: request.loops }) },
-    holding: { held: "stated" },
-  }) satisfies Omit<StatedDebt, "file">;
+const NO_COMMANDS_DONE: RecordCommandsDone = {
+  removedCarried: [],
+  recordedDebt: [],
+  prunedDebt: [],
+  prunedRecords: [],
+  recountedDebt: [],
+  projected: [],
+};
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
-
-const REMOVED_CARRIED_PATHS = [
-  "hone-records/authorised-locations/loop-keyword.json",
-  "src/b.ts",
-  "package.json",
-] as const;
-
-const PRUNED_RECORD_PATHS = [
-  "hone-records/authorised-locations/loop-keyword.json",
-  "src/gone.ts",
-  "package.json",
-] as const;
 
 describe("mapCarriedToUpgradeOutcome", () => {
   it("lists what was written, rewritten and removed, relative to the repository", () => {
@@ -224,7 +214,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
     const loopKeywordLoops = createLoopKeywordLoops({ loops: loops.value });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({ entries: REMOVED_CARRIED_PATHS, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: [
+        "hone-records/authorised-locations/loop-keyword.json",
+        "src/b.ts",
+        "package.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [locationRecords, srcB, packageJson] = paths.value;
 
@@ -237,6 +234,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         removed: { files: [], folders: [] },
         records: [],
         commandsDone: {
+          ...NO_COMMANDS_DONE,
           removedCarried: [
             {
               place: {
@@ -258,11 +256,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
               },
             },
           ],
-          recordedDebt: [],
-          prunedDebt: [],
-          prunedRecords: [],
-          recountedDebt: [],
-          projected: [],
         },
         mentions: [{ file: packageJson, line: 4 }],
         unread: [],
@@ -335,7 +328,13 @@ describe("mapCarriedToUpgradeOutcome", () => {
   it("lists the debt the record commands pruned and the counts they lowered, after the mentions, and counts each, then each file it projected", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const loopsDebt = createLoopsDebt({ loops: loops.value });
+    const loopKeywordLoops = createLoopKeywordLoops({ loops: loops.value });
+    const loopsDebt = {
+      kind: "debt",
+      symptom: loopKeywordLoops.symptom,
+      reach: { reaches: "one-check", check: loopKeywordLoops },
+      holding: { held: "stated" },
+    } satisfies Omit<StatedDebt, "file">;
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const paths = everyOk({
@@ -360,8 +359,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         removed: { files: [], folders: [] },
         records: [],
         commandsDone: {
-          removedCarried: [],
-          recordedDebt: [],
+          ...NO_COMMANDS_DONE,
           prunedDebt: [
             {
               place: { file: debtRecords, index: 1 },
@@ -369,7 +367,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
               reason: "file-gone",
             },
           ],
-          prunedRecords: [],
           recountedDebt: [
             {
               place: { file: debtRecords, index: 0 },
@@ -396,7 +393,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
     const loopKeywordLoops = createLoopKeywordLoops({ loops: loops.value });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({ entries: PRUNED_RECORD_PATHS, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: [
+        "hone-records/authorised-locations/loop-keyword.json",
+        "src/gone.ts",
+        "package.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [locationRecords, srcGone, packageJson] = paths.value;
 
@@ -409,9 +413,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         removed: { files: [], folders: [] },
         records: [],
         commandsDone: {
-          removedCarried: [],
-          recordedDebt: [],
-          prunedDebt: [],
+          ...NO_COMMANDS_DONE,
           prunedRecords: [
             {
               placed: {
@@ -433,8 +435,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
               reason: "file-gone",
             },
           ],
-          recountedDebt: [],
-          projected: [],
         },
         mentions: [{ file: packageJson, line: 4 }],
         unread: [],
