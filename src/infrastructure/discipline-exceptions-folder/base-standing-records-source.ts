@@ -21,7 +21,6 @@ import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts"
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { type RuleSetFacts, createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import { ruleSetRootOf } from "../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import {
@@ -70,17 +69,7 @@ type ToolFolder = Pick<
   "fileText" | "path" | "repoRoot" | "installRoot" | "catalogue"
 >;
 
-type BaseClauseChecks = {
-  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
-  readonly unread: ReadonlySet<RuleSetFacts["owner"]>;
-};
-
-type OwnedClauses = {
-  readonly owner: RuleSetFacts["owner"];
-  readonly clauses: Result<readonly VersionOneClause[], VersionTwoLoadFailure>;
-};
-
-const NO_CLAUSE_CHECKS: BaseClauseChecks = { clauseChecks: new Map(), unread: new Set() };
+const NO_CLAUSE_CHECKS: ClauseChecks<AuthorisedClauseCheck> = new Map();
 
 const listSelectedRuleSets = (request: {
   readonly selection: BaseSelection;
@@ -101,53 +90,33 @@ const readRuleSetClauses = (request: {
     : readVersionOneClauses({ ...folder, ruleSetRoot: root.value, ruleSet });
 };
 
-const readOwnedClauses = (request: {
+const readClauses = (request: {
   readonly folder: ToolFolder;
   readonly selection: BaseSelection;
-}): readonly OwnedClauses[] => {
+}): readonly Result<readonly VersionOneClause[], VersionTwoLoadFailure>[] => {
   const { folder } = request;
   return [
-    {
-      owner: TOOL_RULE_SET,
-      clauses: readVersionOneClauses({
-        ...folder,
-        ruleSetRoot: folder.installRoot,
-        ruleSet: TOOL_RULE_SET,
-      }),
-    },
-    ...listSelectedRuleSets(request).map((ruleSet) => ({
-      owner: ruleSet.name,
-      clauses: readRuleSetClauses({ folder, ruleSet }),
-    })),
+    readVersionOneClauses({ ...folder, ruleSetRoot: folder.installRoot, ruleSet: TOOL_RULE_SET }),
+    ...listSelectedRuleSets(request).map((ruleSet) => readRuleSetClauses({ folder, ruleSet })),
   ];
 };
 
 const readClauseChecks = (request: {
   readonly folder: ToolFolder;
   readonly selection: BaseSelection;
-}): BaseClauseChecks => {
-  const owned = readOwnedClauses(request);
+}): ClauseChecks<AuthorisedClauseCheck> => {
   const content = createHeldCheckContent({
     catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.folder.catalogue }],
   });
-  return {
-    clauseChecks:
-      content.outcome === "ok"
-        ? createClauseChecks({
-            clauses: owned.flatMap(({ clauses }) =>
-              clauses.outcome === "ok" ? clauses.value : [],
-            ),
-            content: content.value,
-          })
-        : new Map(),
-    unread: new Set(
-      owned.flatMap(({ owner, clauses }) => (clauses.outcome === "ok" ? [] : [owner])),
-    ),
-  };
+  return content.outcome === "ok"
+    ? createClauseChecks({
+        clauses: readClauses(request).flatMap((clauses) =>
+          clauses.outcome === "ok" ? clauses.value : [],
+        ),
+        content: content.value,
+      })
+    : NO_CLAUSE_CHECKS;
 };
-
-const mapInputToOwner = (request: { readonly input: LocationInput }): RuleSetFacts["owner"] =>
-  createRuleSetFacts({ ruleSet: request.input.record.clause.ruleSet }).owner;
 
 export const createBaseStandingDocuments = (request: {
   readonly recordsFolder: RepoPath;
@@ -170,24 +139,20 @@ export const createBaseStandingDocuments = (request: {
   const locations = entries.value.map((each) => createLocationEntry({ base: each }));
   const inputs = locations.flatMap((each) => (each.location === "input" ? [each.input] : []));
   const carveOuts = mapEntriesToCarveOuts({ entries: entries.value.map(({ carried }) => carried) });
-  const read =
+  const clauseChecks =
     inputs.length === 0 && carveOuts.length === 0
       ? NO_CLAUSE_CHECKS
       : readClauseChecks({ folder: request.folder, selection: selection.value });
-  const unreadInputs = inputs.filter((input) => read.unread.has(mapInputToOwner({ input })));
   return {
     outcome: "ok",
     value: createBaseStandingRecords({
       recordsFolder: request.recordsFolder,
       base: base.value,
       selection: selection.value,
-      inputs: inputs.filter((input) => !read.unread.has(mapInputToOwner({ input }))),
-      unreadable: [
-        ...locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),
-        ...unreadInputs.map(({ entry }) => entry),
-      ],
+      inputs,
+      unreadable: locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),
       carveOuts,
-      clauseChecks: read.clauseChecks,
+      clauseChecks,
     }),
   };
 };
