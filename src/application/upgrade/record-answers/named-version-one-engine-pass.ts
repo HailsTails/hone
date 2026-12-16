@@ -1,9 +1,10 @@
-import { createClauseChecks } from "../../../domain/language-layer/clause-checks.ts";
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
+import { createClauseChecks } from "../../../domain/records/upgrade/clause-checks.ts";
 import { mappedSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import type { NamedEngineMeasurement, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type {
@@ -36,7 +37,7 @@ export type NamedVersionOnePassRequest = Omit<
   Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece"> & {
     readonly selected: Parameters<typeof createVersionOneNames>[0]["selected"];
     readonly selection: Parameters<typeof mappedSettings>[0]["selection"];
-    readonly catalogues: readonly RuleSetCatalogue[];
+    readonly catalogues: readonly UpgradeCatalogue[];
     readonly settingsPath: string;
     readonly loadFailureDetail: LoadFailureDetail;
     readonly measureVersionOne: MeasureVersionOneProjection;
@@ -56,7 +57,8 @@ const createSettings = (
   const mapped = mappedSettings({
     selection: request.selection,
     clauseChecks: createClauseChecks({
-      catalogues: request.catalogues.map(({ catalogue }) => catalogue),
+      clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
+      content: createRuleContent({ catalogues: request.catalogues }),
     }),
   });
   if (mapped.outcome === "failed") {

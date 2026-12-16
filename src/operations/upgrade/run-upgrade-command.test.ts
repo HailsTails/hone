@@ -34,6 +34,7 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { UpgradeCatalogue } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
@@ -46,7 +47,6 @@ import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
-import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { FoundTreeReach } from "./record-commands.ts";
@@ -353,7 +353,7 @@ const createConsoleLayout = (request: {
   readonly acme: RuleSetName;
   readonly team: Parameters<typeof createTeamLayout>[0]["team"];
   readonly console: ClauseAddress;
-  readonly pieces: VersionOneTeamLayout["clauses"][number]["pieces"];
+  readonly pieces: VersionOneTeamClause["pieces"];
 }): VersionOneTeamLayout => ({
   ...createTeamLayout(request),
   clauses: [
@@ -540,17 +540,15 @@ describe("runUpgrade", () => {
     assert(acme.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
     assert(consoleClause.outcome === "ok");
-    const edition = createEdition("1");
-    assert(edition.outcome === "ok");
-    const team = everyOk({ entries: TEAM_FILES, resolve: createRepoPath });
-    assert(team.outcome === "ok");
-    const [folder, names, versionOneFile] = team.value;
-    const piece = everyOk({
-      entries: ["acme/mechanisms/audit/ACME-1", "console.ts"] as const,
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const edition = firstEdition.value;
+    const team = everyOk({
+      entries: [...TEAM_FILES, "acme/mechanisms/audit/ACME-1", "console.ts"] as const,
       resolve: createRepoPath,
     });
-    assert(piece.outcome === "ok");
-    const [pieceFolder, pieceModule] = piece.value;
+    assert(team.outcome === "ok");
+    const [folder, names, versionOneFile, pieceFolder, pieceModule] = team.value;
     const piecedLayout = createConsoleLayout({
       acme: acme.value,
       team: { folder, names, versionOneFile },
@@ -558,12 +556,12 @@ describe("runUpgrade", () => {
       pieces: [
         {
           mechanism: "walker",
-          settings: {},
+          settings: { module: "console.ts" },
           checkSettings: {},
-          editions: { declared: [edition.value], default: edition.value, latest: edition.value },
+          editions: { declared: [edition], default: edition, latest: edition },
           folder: pieceFolder,
           module: pieceModule,
-          files: [],
+          files: [{ file: pieceModule, text: "export const check = {};\n" }],
         },
       ],
     });
@@ -1156,11 +1154,10 @@ describe("runUpgrade", () => {
         proofOf,
       }),
     );
+    const [[proofInput]] = proofOf.mock.calls;
 
-    const [[handed]] = proofOf.mock.calls;
-
-    expect(proofOf).toHaveBeenCalledTimes(1);
-    expect(handed.recordsFolder).toBe("config/records");
+    expect(proofOf).toHaveBeenCalledOnce();
+    expect(proofInput.recordsFolder).toBe("config/records");
   });
 
   it("fails the record commands' projection with the found tree's own load failure", async () => {
@@ -1419,8 +1416,9 @@ describe("runUpgrade", () => {
   });
 });
 
-const createCatalogue = (ruleSet: RuleSetCatalogue["ruleSet"]): RuleSetCatalogue => ({
+const createCheckCatalogue = (ruleSet: UpgradeCatalogue["ruleSet"]): UpgradeCatalogue => ({
   ruleSet,
+  versionOneClauses: [],
   catalogue: {
     ...FOUND_TREE_CATALOGUE,
     checks: [
@@ -1482,7 +1480,7 @@ const HANDED_SELECTION = {
   checkEditions: "pinned",
 };
 
-const DEBT_ONLY_CATALOGUE: RuleSetCatalogue["catalogue"] = {
+const DEBT_ONLY_CATALOGUE: UpgradeCatalogue["catalogue"] = {
   principles: [],
   rules: [],
   cases: [],
@@ -1500,7 +1498,7 @@ const SELECTION_ABSENT_STOP = {
 };
 
 const runUpgradeOverCatalogue = async (request: {
-  readonly catalogue: RuleSetCatalogue;
+  readonly catalogue: UpgradeCatalogue;
   readonly located: Parameters<typeof createUpgradeInput>[0]["located"];
   readonly paths: Parameters<typeof createUpgradeInput>[0]["paths"];
 }) => {
@@ -1526,7 +1524,11 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const catalogue: RuleSetCatalogue = { ruleSet: "hone", catalogue: DEBT_ONLY_CATALOGUE };
+    const catalogue: UpgradeCatalogue = {
+      ruleSet: "hone",
+      catalogue: DEBT_ONLY_CATALOGUE,
+      versionOneClauses: [],
+    };
 
     const ran = await runUpgradeOverCatalogue({
       catalogue,
@@ -1550,9 +1552,10 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const catalogue: RuleSetCatalogue = {
+    const catalogue: UpgradeCatalogue = {
       ruleSet: { name: acme.value },
       catalogue: DEBT_ONLY_CATALOGUE,
+      versionOneClauses: [],
     };
 
     const ran = await runUpgradeOverCatalogue({
@@ -1612,7 +1615,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       createUpgradeInput({
         located: { repoRoot, installRoot },
         paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [createCatalogue("hone")] }),
+        catalogues: () => ({ outcome: "ok", value: [createCheckCatalogue("hone")] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
     );
@@ -1674,7 +1677,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       createUpgradeInput({
         located: { repoRoot, installRoot },
         paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [createCatalogue({ name: acme.value })] }),
+        catalogues: () => ({ outcome: "ok", value: [createCheckCatalogue({ name: acme.value })] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
     );

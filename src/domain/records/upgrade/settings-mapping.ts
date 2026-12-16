@@ -1,5 +1,4 @@
 import { checkAddressOf } from "../../language-layer/check-address.ts";
-import { type ClauseChecks, mapClauseToChecks } from "../../language-layer/clause-checks.ts";
 import { mapCheckToBoundEngines } from "../../language-layer/rule-content.ts";
 import type { Check, CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
@@ -21,6 +20,7 @@ import {
   RENAMED_SETTINGS,
   type SettingsFile,
 } from "../../settings/settings-file.ts";
+import { type ClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
 import type { UpgradeDrop, UpgradeRefusal } from "./upgrade-refusal.ts";
 
 export type SettingsMappingRequest = {

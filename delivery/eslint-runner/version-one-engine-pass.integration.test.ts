@@ -9,13 +9,17 @@ import type { VersionOneCheckInput } from "../../src/application/upgrade/record-
 import { runnerEnginesOver } from "../../src/composition/runner-engines.ts";
 import { createDiskSelectionRepository } from "../../src/composition/selection-repository.ts";
 import type { Finding } from "../../src/domain/finding/governance.ts";
-import type { Check, Symptom } from "../../src/domain/language-layer/symptom-catalogue.ts";
+import type {
+  Check,
+  Symptom,
+  SymptomAddress,
+} from "../../src/domain/language-layer/symptom-catalogue.ts";
+import type { UpgradeCatalogue } from "../../src/domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
+import { createRepoPath, type RepoPathRefused } from "../../src/domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
-import type { RuleSetCatalogue } from "../../src/domain/settings/check-choices.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
@@ -77,6 +81,11 @@ const AUTHORED_CLASS: Symptom = {
   correctUses: [],
 };
 
+const AUTHORED_CLASS_ADDRESS: SymptomAddress = {
+  ruleSet: TOOL_RULE_SET,
+  name: "authored-class-or-this",
+};
+
 const CLASS_KEYWORD_CHECK = {
   name: "class-keyword",
   symptom: AUTHORED_CLASS,
@@ -104,10 +113,9 @@ const REPO_PLATFORM: Omit<Parameters<typeof createSettingsSources>[0], "repoRoot
   toolRecordKinds: [],
 };
 
-const CHECK_PLATFORM: Omit<
-  VersionOneCheckInput,
-  "repoRoot" | "git" | "selectionRepository" | "exceptionRepository"
-> = {
+const UNREAD_EXCEPTIONS = { read: vi.fn<ExceptionRepository["read"]>() };
+
+const CHECK_PLATFORM: Omit<VersionOneCheckInput, "repoRoot" | "git" | "selectionRepository"> = {
   installRoot: INSTALL_ROOT,
   moduleExtension: ".ts",
   fileText,
@@ -115,6 +123,13 @@ const CHECK_PLATFORM: Omit<
   modules,
   assessment: DEFAULT_ASSESSMENT,
   exceptionEntryParser,
+  exceptionRepository: UNREAD_EXCEPTIONS,
+};
+
+const UNUSED_GIT_OPERATIONS = {
+  changedSince: vi.fn<GitPort["changedSince"]>(),
+  textInBase: vi.fn<GitPort["textInBase"]>(),
+  renamedSince: vi.fn<GitPort["renamedSince"]>(),
 };
 
 const SELECTION_FILE =
@@ -125,8 +140,6 @@ const EXCEPTIONS =
 
 const TEAM_CONFIG =
   'import projection from "./disciplines.eslint.mjs";\n\nexport default [{ files: ["**/*.{ts,tsx,mts,cts}"] }, ...projection];\n';
-
-const UNPROJECTING_CONFIG = 'export default [{ files: ["**/*.{ts,tsx,mts,cts}"] }];\n';
 
 const KEPT_SOURCE = "export class Kept {}\n";
 
@@ -149,13 +162,6 @@ const CARVED_TRACKED_TEXT = [
   "discipline-exceptions.json",
 ] as const;
 
-const UNPROJECTED_TRACKED_TEXT = [
-  "disciplines.json",
-  "src/kept.ts",
-  "eslint.config.mjs",
-  "discipline-exceptions.json",
-] as const;
-
 const createCatalogueFixtures = (request: {
   readonly classSyntax: ClauseAddress;
   readonly staticOnlyClass: ClauseAddress;
@@ -163,7 +169,7 @@ const createCatalogueFixtures = (request: {
   const classKeywordCheck: Check = { ...CLASS_KEYWORD_CHECK, clause: request.classSyntax };
   const staticMembersCheck: Check = { ...STATIC_MEMBERS_CHECK, clause: request.staticOnlyClass };
 
-  const catalogues: readonly RuleSetCatalogue[] = [
+  const catalogues: readonly UpgradeCatalogue[] = [
     {
       ruleSet: TOOL_RULE_SET,
       catalogue: {
@@ -183,6 +189,18 @@ const createCatalogueFixtures = (request: {
         namedBans: [],
         checks: [classKeywordCheck, staticMembersCheck],
       },
+      versionOneClauses: [
+        {
+          clause: request.classSyntax,
+          sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
+          checks: [classKeywordCheck],
+        },
+        {
+          clause: request.staticOnlyClass,
+          sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
+          checks: [staticMembersCheck],
+        },
+      ],
     },
   ];
 
@@ -206,11 +224,11 @@ const createCatalogueFixtures = (request: {
 };
 
 const createPassFixtures = (request: {
-  readonly classSyntax: ClauseAddress;
-  readonly staticOnlyClass: ClauseAddress;
+  readonly addresses: readonly ClauseAddress[];
   readonly file: RepoPath;
 }) => {
-  const catalogueFixtures = createCatalogueFixtures(request);
+  const [classSyntax, staticOnlyClass] = request.addresses;
+  const catalogueFixtures = createCatalogueFixtures({ classSyntax, staticOnlyClass });
 
   const upgradeInput = {
     engine: RUNNER_ENGINES.namedEngine,
@@ -239,14 +257,14 @@ const createPassFixtures = (request: {
 
   const carveOut: FileCarveOutRecord = {
     kind: "file-carve-out",
-    clause: request.classSyntax,
+    clause: classSyntax,
     mechanism: "eslint",
     file: request.file,
     reason: "legacy class",
   };
 
   const classFinding: Finding = {
-    clause: request.classSyntax,
+    clause: classSyntax,
     file: request.file,
     anchor: { line: 1, column: 7 },
     snippet: "export class Kept {}",
@@ -267,6 +285,7 @@ describe("the toolchain the version 1 engine pass runs on", () => {
     const loaded = await loadEslintToolchain({
       peers: defaultEslintToolchainPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
+
     assert(loaded.outcome === "ok", "the eslint-10 toolchain loads from the development install");
     expect(loaded.value.eslintVersion).toBe("10.15.0");
   });
@@ -276,11 +295,10 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
   it("returns the class finding raw, though the projection it ran under carries the carve-out as a config override", async () => {
     const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const [classSyntax, staticOnlyClass] = addresses.value;
     const paths = everyOk({ entries: CARVED_TRACKED_TEXT, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [selectionFile, projectionFile, file] = paths.value;
-    const fixtures = createPassFixtures({ classSyntax, staticOnlyClass, file });
+    const fixtures = createPassFixtures({ addresses: addresses.value, file });
     const repoRoot = RAW_FINDING_REPO;
     const before = createUpgradeBefore({
       ...fixtures.upgradeInput,
@@ -294,14 +312,11 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
           repoRoot,
           selectionFile,
         }),
-        exceptionRepository: { read: vi.fn<ExceptionRepository["read"]>() },
         git: {
+          ...UNUSED_GIT_OPERATIONS,
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
             .mockReturnValue({ outcome: "ok", value: paths.value }),
-          changedSince: vi.fn<GitPort["changedSince"]>(),
-          textInBase: vi.fn<GitPort["textInBase"]>(),
-          renamedSince: vi.fn<GitPort["renamedSince"]>(),
         },
       },
     });
@@ -338,44 +353,40 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
   it("lets the oracle credit the carve-out with the findings it holds", async () => {
     const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const [classSyntax, staticOnlyClass] = addresses.value;
     const paths = everyOk({ entries: CARVED_TRACKED_TEXT, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [selectionFile, projectionFile, file] = paths.value;
-    const fixtures = createPassFixtures({ classSyntax, staticOnlyClass, file });
-    const repoRoot = ORACLE_REPO;
+    const fixtures = createPassFixtures({ addresses: addresses.value, file });
     const before = createUpgradeBefore({
       ...fixtures.upgradeInput,
       projectionFile,
-      sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
+      sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot: ORACLE_REPO }),
       check: {
         ...CHECK_PLATFORM,
-        repoRoot,
+        repoRoot: ORACLE_REPO,
         selectionRepository: createDiskSelectionRepository({
           ...REPO_PLATFORM,
-          repoRoot,
+          repoRoot: ORACLE_REPO,
           selectionFile,
         }),
-        exceptionRepository: { read: vi.fn<ExceptionRepository["read"]>() },
         git: {
+          ...UNUSED_GIT_OPERATIONS,
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
             .mockReturnValue({ outcome: "ok", value: paths.value }),
-          changedSince: vi.fn<GitPort["changedSince"]>(),
-          textInBase: vi.fn<GitPort["textInBase"]>(),
-          renamedSince: vi.fn<GitPort["renamedSince"]>(),
         },
       },
     });
     const madeFiles = [
-      scratch.removeTree({ path: repoRoot }),
-      scratch.makeDirectory({ path: `${repoRoot}/src` }),
-      fileText.write({ path: `${repoRoot}/disciplines.json`, text: SELECTION_FILE }),
-      fileText.write({ path: `${repoRoot}/discipline-exceptions.json`, text: EXCEPTIONS }),
-      fileText.write({ path: `${repoRoot}/eslint.config.mjs`, text: TEAM_CONFIG }),
-      fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
+      scratch.removeTree({ path: ORACLE_REPO }),
+      scratch.makeDirectory({ path: `${ORACLE_REPO}/src` }),
+      fileText.write({ path: `${ORACLE_REPO}/disciplines.json`, text: SELECTION_FILE }),
+      fileText.write({ path: `${ORACLE_REPO}/discipline-exceptions.json`, text: EXCEPTIONS }),
+      fileText.write({ path: `${ORACLE_REPO}/eslint.config.mjs`, text: TEAM_CONFIG }),
+      fileText.write({ path: `${ORACLE_REPO}/src/kept.ts`, text: KEPT_SOURCE }),
       await before.prepareProjections([fixtures.carveOut]),
     ];
+
     const oracle = createAnsweringOracle({
       enginePass: before.enginePass,
       catalogues: fixtures.catalogues,
@@ -401,45 +412,46 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
 describe("the version 1 engine pass over a real ESLint run of a repository whose config does not include the projection", () => {
   it("fails the pass, since the run was not made", async () => {
     const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, staticOnlyClass] = addresses.value;
-    const paths = everyOk({ entries: UNPROJECTED_TRACKED_TEXT, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [selectionFile, file] = paths.value;
+    const paths = everyOk<(typeof CARVED_TRACKED_TEXT)[number], RepoPath, RepoPathRefused>({
+      entries: [
+        "disciplines.json",
+        "src/kept.ts",
+        "eslint.config.mjs",
+        "discipline-exceptions.json",
+      ],
+      resolve: createRepoPath,
+    });
     const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(addresses.outcome === "ok");
+    assert(paths.outcome === "ok");
     assert(projectionFile.outcome === "ok");
-    const { upgradeInput, carveOut } = createPassFixtures({ classSyntax, staticOnlyClass, file });
-    const repoRoot = UNPROJECTED_REPO;
+    const [selectionFile, file] = paths.value;
+    const unprojectingConfig = 'export default [{ files: ["**/*.{ts,tsx,mts,cts}"] }];\n';
+    const { upgradeInput, carveOut } = createPassFixtures({ addresses: addresses.value, file });
+    const platform = { ...REPO_PLATFORM, repoRoot: UNPROJECTED_REPO };
     const before = createUpgradeBefore({
       ...upgradeInput,
       projectionFile: projectionFile.value,
-      sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot }),
+      sources: createSettingsSources(platform),
       check: {
         ...CHECK_PLATFORM,
-        repoRoot,
-        selectionRepository: createDiskSelectionRepository({
-          ...REPO_PLATFORM,
-          repoRoot,
-          selectionFile,
-        }),
-        exceptionRepository: { read: vi.fn<ExceptionRepository["read"]>() },
+        repoRoot: UNPROJECTED_REPO,
+        selectionRepository: createDiskSelectionRepository({ ...platform, selectionFile }),
         git: {
+          ...UNUSED_GIT_OPERATIONS,
           trackedPaths: vi
             .fn<GitPort["trackedPaths"]>()
             .mockReturnValue({ outcome: "ok", value: paths.value }),
-          changedSince: vi.fn<GitPort["changedSince"]>(),
-          textInBase: vi.fn<GitPort["textInBase"]>(),
-          renamedSince: vi.fn<GitPort["renamedSince"]>(),
         },
       },
     });
     const madeFiles = [
-      scratch.removeTree({ path: repoRoot }),
-      scratch.makeDirectory({ path: `${repoRoot}/src` }),
-      fileText.write({ path: `${repoRoot}/disciplines.json`, text: SELECTION_FILE }),
-      fileText.write({ path: `${repoRoot}/discipline-exceptions.json`, text: EXCEPTIONS }),
-      fileText.write({ path: `${repoRoot}/eslint.config.mjs`, text: UNPROJECTING_CONFIG }),
-      fileText.write({ path: `${repoRoot}/src/kept.ts`, text: KEPT_SOURCE }),
+      scratch.removeTree({ path: UNPROJECTED_REPO }),
+      scratch.makeDirectory({ path: `${UNPROJECTED_REPO}/src` }),
+      fileText.write({ path: `${UNPROJECTED_REPO}/disciplines.json`, text: SELECTION_FILE }),
+      fileText.write({ path: `${UNPROJECTED_REPO}/discipline-exceptions.json`, text: EXCEPTIONS }),
+      fileText.write({ path: `${UNPROJECTED_REPO}/eslint.config.mjs`, text: unprojectingConfig }),
+      fileText.write({ path: `${UNPROJECTED_REPO}/src/kept.ts`, text: KEPT_SOURCE }),
       await before.prepareProjections([carveOut]),
     ];
 
