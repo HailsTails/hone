@@ -1,4 +1,3 @@
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import { mapLocationsToChangedFields } from "../../domain/records/hone-records/evidence-repointing.ts";
 import type {
   AuthorisedLocation,
@@ -9,6 +8,7 @@ import type {
 import type { RecordAddition } from "../../domain/records/hone-records/records-edit.ts";
 import { mapRefusedToRefusalsAt } from "../../domain/records/hone-records/refusals-at-place.ts";
 import type { Result } from "../../domain/result.ts";
+import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import type { AuthoriseRequest, EvidenceRepointing } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
 import {
@@ -23,7 +23,7 @@ export type EvidenceRepointingPorts = AdditionJudgingPorts & {
 
 type Repointing = EvidenceRepointingPorts & {
   readonly documents: readonly RecordsDocument[];
-  readonly catalogue: SymptomCatalogue;
+  readonly catalogues: readonly RuleSetCatalogue[];
 };
 
 type Repointed = Result<EvidenceRepointing, RecordsEditFailure>;

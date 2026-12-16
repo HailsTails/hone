@@ -238,11 +238,11 @@ export const runVersionTwoAuthorise = (
   if (settled.outcome === "failed") {
     return settled;
   }
-  const { catalogue } = settled.value;
+  const { catalogue, catalogues } = settled.value;
   return recordFailureOf({
     recorded: authorise({
       ports: {
-        catalogue,
+        catalogues,
         source: request.recordsSourceFor({ catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsFolder: request.recordsFolder,

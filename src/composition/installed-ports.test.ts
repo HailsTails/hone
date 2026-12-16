@@ -185,7 +185,7 @@ describe("createToolPorts", () => {
 
     const reading = ports.recordsReader.recordsReadingOf({
       documents: read.value,
-      catalogue: EMPTY_CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: EMPTY_CATALOGUE }],
       base: { measured: "no", base: { state: "not-given" } },
     });
 

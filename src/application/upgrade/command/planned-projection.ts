@@ -11,6 +11,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
+import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { CommandRequest } from "../../ports/command-request.ts";
 import type { NamedEnginePort } from "../../ports/engine/engine-port.ts";
@@ -29,7 +30,6 @@ import { mapCataloguesToEngineChecks } from "../../run/engines/engine-checks.ts"
 import { projectNamedEngines } from "../../run/engines/named-engines-run.ts";
 import {
   listRuleSetCatalogues,
-  mapSettingsToCatalogue,
   type NamedSettingsReading,
   readNamedSettingsFile,
 } from "../../run/settings/read-settings.ts";
@@ -91,14 +91,14 @@ const settingsReadingOf = (
 const recordsReadingFor = (request: {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly documents: readonly MappedRecordsDocument[];
-  readonly catalogue: SymptomCatalogue;
+  readonly catalogues: readonly RuleSetCatalogue[];
 }): Result<RecordsReading, ProjectionFailure> => {
   const read = request.recordsReader.recordsReadingOf({
     documents: request.documents.map(({ file, version, records }) => ({
       file,
       document: { version, records },
     })),
-    catalogue: request.catalogue,
+    catalogues: request.catalogues,
     base: BASE_NOT_GIVEN,
   });
   return read.outcome === "failed"
@@ -153,20 +153,18 @@ export const createPlannedProjection =
     if (planned.outcome === "failed") {
       return planned;
     }
-    const effectiveCatalogue = mapSettingsToCatalogue({
+    const catalogues = listRuleSetCatalogues({
       catalogue: catalogue.value,
       settings: planned.value,
     });
-    const checks = mapCataloguesToEngineChecks({
-      catalogues: listRuleSetCatalogues({ catalogue: catalogue.value, settings: planned.value }),
-    });
+    const checks = mapCataloguesToEngineChecks({ catalogues });
     if (checks.outcome === "failed") {
       return refusedBy({ failure: { context: "shared", failure: checks.error } });
     }
     const records = recordsReadingFor({
       recordsReader: context.recordsReader,
       documents,
-      catalogue: effectiveCatalogue,
+      catalogues,
     });
     if (records.outcome === "failed") {
       return records;

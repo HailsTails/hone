@@ -39,6 +39,7 @@ import {
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { type OwnedName, ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import {
@@ -70,7 +71,7 @@ type AuthorisedSymptom = FiledSymptom & { readonly reach: AuthorisedReach };
 type DebtSymptom = { readonly symptom: SymptomAddress; readonly reach: SymptomReach };
 
 export type RecordLookups = Pick<SymptomCatalogue, "namedBans"> & {
-  readonly content: Pick<RuleContent, "symptom" | "check" | "recipe" | "caseNamed">;
+  readonly content: Pick<RuleContent, "symptom" | "check" | "recipe" | "case">;
   readonly recordsFolder: RepoPath;
 };
 
@@ -153,9 +154,14 @@ export const createOwing = (
   request: Pick<RecordLookups, "content"> & {
     readonly case: string;
     readonly owes: string;
+    readonly ruleSet: RuleSetIdentity;
   },
 ): Owing => {
-  const found = request.content.caseNamed(request.case);
+  const owned = request.content.case({ ruleSet: request.ruleSet, name: request.case });
+  const found =
+    owned.outcome === "ok"
+      ? owned
+      : request.content.case({ ruleSet: TOOL_RULE_SET, name: request.case });
   return found.outcome === "failed"
     ? {
         matches: "not-the-catalogue",
@@ -471,6 +477,7 @@ const resolveStatedAuthorisedLocation = (
         content: request.content,
         case: form.value.case,
         owes: form.value.owes,
+        ruleSet: filed.value.symptom.ruleSet,
       }),
       whyChain: form.value.whyChain,
     },

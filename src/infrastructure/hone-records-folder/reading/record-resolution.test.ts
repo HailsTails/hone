@@ -1637,11 +1637,14 @@ describe("createRecord, a record naming one check of its symptom", () => {
 });
 
 describe("createOwing", () => {
-  it("finds a rule the case owes", () => {
+  it("finds the rule a shared Hone case owes for a team record", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const catalogue = { ...NO_ITEMS, cases: [GIVES_A_VALUE_ITS_TYPE] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const owed = createOwing({
+      ruleSet: { name: acme.value },
       content,
       case: "gives-a-value-its-type",
       owes: "declared-not-asserted",
@@ -1659,6 +1662,7 @@ describe("createOwing", () => {
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const owed = createOwing({
+      ruleSet: TOOL_RULE_SET,
       content,
       case: "gives-a-value-its-type",
       owes: "the-type-checker-proves-it",
@@ -1676,6 +1680,7 @@ describe("createOwing", () => {
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const owed = createOwing({
+      ruleSet: TOOL_RULE_SET,
       content,
       case: "states-what-the-unit-gives-back-for-one-case-or-several",
       owes: "written-out-answers",
@@ -1691,11 +1696,27 @@ describe("createOwing", () => {
     });
   });
 
-  it("notes a case the catalogue does not hold", () => {
-    const catalogue = { ...NO_ITEMS, cases: [GIVES_A_VALUE_ITS_TYPE] };
-    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+  it("leaves a team record’s case unknown when only an unrelated team holds it", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const beta = createRuleSetName("beta");
+    assert(beta.outcome === "ok");
+    const ruleSet = { name: beta.value };
+    const betaCase: Case = { ...GIVES_A_VALUE_ITS_TYPE, ruleSet, name: "needs-it-here" };
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: NO_ITEMS },
+        { ruleSet: { name: acme.value }, catalogue: NO_ITEMS },
+        { ruleSet, catalogue: { ...NO_ITEMS, cases: [betaCase] } },
+      ],
+    });
 
-    const owed = createOwing({ content, case: "needs-it-here", owes: "declared-not-asserted" });
+    const owed = createOwing({
+      ruleSet: { name: acme.value },
+      content,
+      case: "needs-it-here",
+      owes: "declared-not-asserted",
+    });
 
     expect(owed).toEqual({
       matches: "not-the-catalogue",
@@ -1718,6 +1739,7 @@ describe("createOwing", () => {
     });
 
     const owed = createOwing({
+      ruleSet: { name: acme.value },
       content,
       case: "gives-a-value-its-type",
       owes: "declared-not-asserted",
@@ -1743,6 +1765,7 @@ describe("createOwing", () => {
     });
 
     const owed = createOwing({
+      ruleSet: { name: acme.value },
       content,
       case: "states-what-the-unit-gives-back-for-one-case-or-several",
       owes: "written-out-answers",

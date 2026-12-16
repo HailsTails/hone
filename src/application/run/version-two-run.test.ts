@@ -1203,11 +1203,8 @@ describe("runVersionTwo", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-    });
+    const addressesHeld = { clockSources, testBodyLogic, castExpressions };
+    const { reportCatalogue } = createReportFixtures(addressesHeld);
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -1216,9 +1213,7 @@ describe("runVersionTwo", () => {
     assert(source.outcome === "ok");
     const settings = createSettings({ edition: firstEdition.value, castExpressions });
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
+      ...addressesHeld,
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
       tracked: [source.value],
@@ -1228,32 +1223,25 @@ describe("runVersionTwo", () => {
 
     await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
 
-    expect({
-      settings: vi.mocked(stages.settings).mock.calls,
-      base: vi.mocked(stages.base).mock.calls,
-      reads: vi.mocked(stages.reads).mock.calls,
-      records: vi.mocked(stages.records).mock.calls,
-      renamed: vi.mocked(stages.renamed).mock.calls,
-      engines: vi.mocked(stages.engines).mock.calls,
-    }).toEqual({
-      settings: [[{ catalogue: reportCatalogue }]],
-      base: [
-        [{ request: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" } }],
-      ],
-      reads: [[{ base: { measured: "yes", commit: baseCommit.value, provenance: "in-history" } }]],
-      records: [[{ catalogue: reportCatalogue, recordsAtBase: BASE_READS.records }]],
-      renamed: [[{ renamedSinceBase: BASE_READS.renamed }]],
-      engines: [
-        [
-          {
-            settings,
-            records: RECORDS,
-            tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
-            checks: STAGE_CHECKS,
-            readChangedFiles: BASE_READS.changedFiles,
-          },
-        ],
-      ],
+    expect(stages.settings).toHaveBeenCalledExactlyOnceWith({ catalogue: reportCatalogue });
+    expect(stages.base).toHaveBeenCalledExactlyOnceWith({ request: GIVEN_BASE.base });
+    expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
+      base: { measured: "yes", commit: baseCommit.value, provenance: "in-history" },
+    });
+    expect(stages.records).toHaveBeenCalledExactlyOnceWith({
+      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
+      recordsAtBase: BASE_READS.records,
+    });
+    expect(stages.renamed).toHaveBeenCalledExactlyOnceWith({
+      renamedSinceBase: BASE_READS.renamed,
+    });
+    expect(stages.engines).toHaveBeenCalledExactlyOnceWith({
+      settings,
+      records: RECORDS,
+      tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
+      checks: STAGE_CHECKS,
+      readChangedFiles: BASE_READS.changedFiles,
     });
   });
 

@@ -1,4 +1,3 @@
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
 import type {
   RecordsAtBase,
@@ -15,6 +14,7 @@ import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createGitFailedAvailability } from "../../domain/repository/git-failed-availability.ts";
 import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { Result } from "../../domain/result.ts";
+import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 
@@ -50,7 +50,7 @@ export const readHoneRecords = (request: {
   readonly source: Pick<RecordsSource, "read">;
   readonly readAtBase: () => Result<RecordsAtBase, HoneRecordsFailure>;
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
-  readonly catalogue: SymptomCatalogue;
+  readonly catalogues: readonly RuleSetCatalogue[];
 }): Result<RecordsReading, HoneRecordsFailure> => {
   const working = request.source.read();
   if (working.outcome === "failed") {
@@ -62,7 +62,7 @@ export const readHoneRecords = (request: {
   }
   const reading = request.recordsReader.recordsReadingOf({
     documents: working.value,
-    catalogue: request.catalogue,
+    catalogues: request.catalogues,
     base: base.value,
   });
   return reading.outcome === "failed"

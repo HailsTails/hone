@@ -5,6 +5,7 @@ import {
   type RuleSetContent,
 } from "../../../domain/language-layer/rule-content.ts";
 import type {
+  Case,
   Check,
   Symptom,
   AuthorisedLocationKind,
@@ -1539,7 +1540,7 @@ describe("createRecordsReader", () => {
 
     const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
       documents: [{ file, document: CLAIMED_TYPE_DOCUMENT }],
-      catalogue: CLAIMED_TYPE_CATALOGUE,
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CLAIMED_TYPE_CATALOGUE }],
       base: UNMEASURED,
     });
 
@@ -1565,6 +1566,77 @@ describe("createRecordsReader", () => {
     });
   });
 
+  const HONE_CASE: Case = {
+    ruleSet: TOOL_RULE_SET,
+    name: "needs-it-here",
+    title: "Needs it here",
+    standing: "accepted",
+    owes: [],
+  };
+
+  const TEAM_AUTHORISED_DOCUMENT = {
+    version: 2,
+    records: [
+      {
+        answers: "claimed-type#cast-expressions",
+        file: "src/held.ts",
+        case: "needs-it-here",
+        owes: "use-a-declared-type",
+        whyChain: WHY_CHAIN,
+      },
+    ],
+  };
+
+  it("resolves an authorised location's case in its team when Hone also names that case", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const ruleSet = { name: acme.value };
+    const clause = createClauseAddress("acme/CD-2#cast-expressions");
+    assert(clause.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        HANDED_FOLDER,
+        "config/records/acme/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
+    const principle = { ruleSet, name: "use-a-declared-type", title: "Use a declared type" };
+    const teamCatalogue: SymptomCatalogue = {
+      ...CLAIMED_TYPE_CATALOGUE,
+      symptoms: [{ ...CLAIMED_TYPE, ruleSet }],
+      checks: [
+        {
+          ...createCastCheck({ castExpressions: clause.value }),
+          symptom: { ruleSet, name: "claimed-type" },
+        },
+      ],
+      cases: [{ ...HONE_CASE, ruleSet, owes: [{ kind: "principle", principle }] }],
+    };
+
+    const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
+      documents: [{ file, document: TEAM_AUTHORISED_DOCUMENT }],
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...CLAIMED_TYPE_CATALOGUE, cases: [HONE_CASE] } },
+        { ruleSet, catalogue: teamCatalogue },
+      ],
+      base: UNMEASURED,
+    });
+
+    assert(reading.outcome === "ok");
+    const [held] = reading.value.records;
+    assert(held !== undefined);
+    assert(held.record.kind === "authorised-location");
+    expect(held.record.holding).toMatchObject({
+      owing: {
+        matches: "the-catalogue",
+        case: { ruleSet: { name: "acme" }, name: "needs-it-here" },
+        owes: { kind: "principle", ruleSet: { name: "acme" }, name: "use-a-declared-type" },
+      },
+    });
+  });
+
   it("places the base's records under the records folder it is handed", () => {
     const paths = everyOk({
       entries: [HANDED_FOLDER, "config/records/debt/claimed-type.json"] as const,
@@ -1576,7 +1648,7 @@ describe("createRecordsReader", () => {
 
     const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
       documents: [],
-      catalogue: CLAIMED_TYPE_CATALOGUE,
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CLAIMED_TYPE_CATALOGUE }],
       base: { measured: "yes", documents, unmapped: [] },
     });
 
@@ -1601,7 +1673,7 @@ describe("createRecordsReader", () => {
 
     const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
       documents: [{ file, document: CLAIMED_TYPE_DOCUMENT }],
-      catalogue: CLAIMED_TYPE_CATALOGUE,
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CLAIMED_TYPE_CATALOGUE }],
       base: UNMEASURED,
     });
 

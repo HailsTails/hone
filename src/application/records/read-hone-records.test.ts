@@ -111,7 +111,7 @@ describe("readHoneRecords", () => {
         outcome: "ok",
         value: { measured: "yes", documents, unmapped },
       }),
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
     });
 
     expect({ reading, judged: recordsReader.recordsReadingOf.mock.calls }).toEqual({
@@ -120,7 +120,7 @@ describe("readHoneRecords", () => {
         [
           {
             documents,
-            catalogue: CATALOGUE,
+            catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
             base: { measured: "yes", documents, unmapped },
           },
         ],
@@ -142,7 +142,7 @@ describe("readHoneRecords", () => {
         }),
       },
       readAtBase,
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
     });
 
     expect({ reading, readAtBase: readAtBase.mock.calls }).toEqual({
@@ -174,7 +174,7 @@ describe("readHoneRecords", () => {
           failure: { kind: "records-file-not-json", file: file.value, detail: "Unexpected end" },
         },
       }),
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
     });
 
     expect(reading).toEqual({
@@ -204,7 +204,7 @@ describe("readHoneRecords", () => {
         outcome: "ok",
         value: { measured: "no", base: { state: "not-given" } },
       }),
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
     });
 
     expect(reading).toEqual({

@@ -1,4 +1,3 @@
-import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   RecordsAtBase,
   RecordsDocument,
@@ -6,11 +5,12 @@ import type {
   RecordsReading,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 
 export type RecordsReader = {
   readonly recordsReadingOf: (request: {
     readonly documents: readonly RecordsDocument[];
-    readonly catalogue: SymptomCatalogue;
+    readonly catalogues: readonly RuleSetCatalogue[];
     readonly base: RecordsAtBase;
   }) => Result<RecordsReading, readonly RecordsDocumentRefusal[]>;
 };

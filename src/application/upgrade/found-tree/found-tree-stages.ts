@@ -10,14 +10,14 @@ export const createFoundTreeStages = (request: {
   readonly sourceFor: (request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource;
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
 }): Pick<VersionTwoStages, "records" | "renamed" | "touched"> => ({
-  records: ({ catalogue }) => {
+  records: ({ catalogue, catalogues }) => {
     const source = request.sourceFor({ catalogue });
     const read = readHoneRecords({
       source,
       readAtBase: () =>
         createRecordsAtBase({ read: source.readAt(), revision: FOUND_TREE_REVISION }),
       recordsReader: request.recordsReader,
-      catalogue,
+      catalogues,
     });
     return read.outcome === "failed"
       ? { outcome: "failed", error: createRunFailure({ source: read.error }) }
