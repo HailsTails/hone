@@ -33,11 +33,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/install-proof/install-proof-plan.test.ts",
       "findings": 2
     },
@@ -438,26 +433,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/projection-slices.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/sliced-projection.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/conformance/eslint-conform.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.test.ts",
-      "findings": 19
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/hone-plugin/check-rule-id.test.ts",
       "findings": 1
     },
@@ -465,11 +440,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/lint-findings/lint-hits.test.ts",
-      "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -485,11 +455,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-tracked-exceptions.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/native-exceptions.integration.test.ts",
-      "findings": 36
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -510,11 +475,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-holding.test.ts",
-      "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -583,11 +543,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/protocol/embedded/embedded-run-report-schema.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/protocol/engine-run/engine-run.test.ts",
       "findings": 1
     },
@@ -615,26 +570,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/protocol/plugin-rules/unread-parameter.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-result-schema.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/standalone-run-report-schema.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-unavailable.integration.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",

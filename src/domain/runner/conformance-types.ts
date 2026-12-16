@@ -7,5 +7,4 @@ export type CaseMismatch = {
   readonly flaggedLines: readonly number[];
 };
 
-export type ConformanceFailure = CaseMismatch & { readonly clause: ClauseAddress };
 export type CheckConformanceFailure = CaseMismatch & { readonly check: CheckAddressText };
