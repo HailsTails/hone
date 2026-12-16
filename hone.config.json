@@ -37,6 +37,7 @@
     "no-lock-file#committed-lock-file": "walker",
     "outside-import-past-a-boundary#import-or-require": "walker",
     "positional-parameters#parameter-count": "eslint",
+    "positional-parameters#positional-destructure": "walker",
     "process-global-used-in-place#debugger-statement": "walker",
     "process-global-used-in-place#direct-global-use": "walker",
     "prose-in-code#comment-prose": "walker",

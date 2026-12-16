@@ -120,6 +120,23 @@ const fixedOptions: Readonly<Partial<Record<CheckAddressText, HoneCheckOptions>>
   },
 };
 
+export type WalkerCheckOptions = {
+  readonly kind: "positional-destructure";
+  readonly maximumEntries: number;
+};
+
+const fixedWalkerOptions: Readonly<Partial<Record<CheckAddressText, WalkerCheckOptions>>> = {
+  "positional-parameters#positional-destructure": {
+    kind: "positional-destructure",
+    maximumEntries: 5,
+  },
+};
+
+export const resolveWalkerCheckOptions = (request: {
+  readonly address: CheckAddressText;
+}): WalkerCheckOptions | { readonly kind: "none" } =>
+  fixedWalkerOptions[request.address] ?? { kind: "none" };
+
 export type CheckOptionBinding =
   | {
       readonly ruleSet: ToolRuleSet;
