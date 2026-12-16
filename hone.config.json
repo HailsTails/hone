@@ -36,6 +36,7 @@
     "name-off-its-casing#naming-convention": "eslint",
     "no-lock-file#committed-lock-file": "walker",
     "outside-import-past-a-boundary#import-or-require": "walker",
+    "part-of-a-value-asserted#test-body": "walker",
     "positional-parameters#parameter-count": "eslint",
     "process-global-used-in-place#debugger-statement": "walker",
     "process-global-used-in-place#direct-global-use": "walker",

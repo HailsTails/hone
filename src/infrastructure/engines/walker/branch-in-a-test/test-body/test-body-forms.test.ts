@@ -383,10 +383,8 @@ describe("testBodyFormOf", () => {
         declarationsOf,
       });
 
-      expect(named).toMatchObject({
-        introducedIn: edition,
-        remedy: { form },
-      });
+      assert.isDefined(named);
+      expect([named.introducedIn, named.remedy.form]).toEqual([edition, form]);
     },
   );
 
@@ -417,10 +415,8 @@ describe("testBodyFormOf", () => {
         declarationsOf,
       });
 
-      expect(named).toMatchObject({
-        introducedIn: edition,
-        remedy: { form },
-      });
+      assert.isDefined(named);
+      expect([named.introducedIn, named.remedy.form]).toEqual([edition, form]);
     },
   );
 
@@ -545,6 +541,7 @@ describe("TEST_BODY_FORMS", () => {
       "arrange-and-act-in-one-paragraph",
       "a-step-after-the-first-assertion",
       "a-call-repeated-with-the-same-arguments",
+      "a-partial-object-match",
     ]);
   });
 });
@@ -730,6 +727,13 @@ describe("TEST_BODY_REMEDIES", () => {
       remedy: {
         fix: "The test builds a value it already built, so a reader cannot tell whether the two are meant to be one value. Build it once, bind it to a name and pass that name.",
         form: "a-call-repeated-with-the-same-arguments",
+      },
+    },
+    {
+      index: 26,
+      remedy: {
+        fix: "A partial match passes when the unit gives back more than it should. Assert the whole value with toEqual, binding what only the run knows.",
+        form: "a-partial-object-match",
       },
     },
   ])("gives remedy $index its written-out fix, page and form", ({ index, remedy }) => {

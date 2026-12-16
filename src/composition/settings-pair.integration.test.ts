@@ -233,6 +233,7 @@ const TEST_BODY_FORMS = {
   "arrange-and-act-in-one-paragraph": "test-steps-run-together#test-body",
   "a-step-after-the-first-assertion": "test-steps-run-together#test-body",
   "a-call-repeated-with-the-same-arguments": "value-built-twice#test-body",
+  "a-partial-object-match": "part-of-a-value-asserted#test-body",
 };
 
 const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
