@@ -27,8 +27,6 @@ import { everyOk } from "../../settings/every-ok.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
 import { createNativeDebtSites } from "./native-debt-sites.ts";
 
-const AUDIT = "walker" as const;
-
 const ESLINT = "eslint" as const;
 
 const WALKER: Engine = { name: "walker" };
@@ -330,25 +328,6 @@ const INLINE_DISABLE = {
   extent: "lines",
 } satisfies Omit<Extract<AttributedCheckException, { kind: "inline-disable" }>, "file">;
 
-const CONFIG_OVERRIDE = {
-  ruleSet: "hone",
-  kind: "config-override",
-  mechanism: ESLINT,
-  check: "claimed-type#cast-expressions",
-} satisfies Omit<Extract<AttributedCheckException, { kind: "config-override" }>, "file">;
-
-const IGNORE = {
-  ruleSet: "hone",
-  kind: "ignore",
-  mechanism: ESLINT,
-  check: "claimed-type#cast-expressions",
-} satisfies Omit<Extract<AttributedCheckException, { kind: "ignore" }>, "file">;
-
-const NAMED_IGNORE = {
-  ...IGNORE,
-  check: "claimed-type#cast-expressions",
-} satisfies Omit<Extract<AttributedCheckException, { kind: "ignore" }>, "file">;
-
 const OPTION = {
   ruleSet: "hone",
   kind: "command-line-option",
@@ -358,11 +337,6 @@ const OPTION = {
   option: "--no-inline-config",
   cause: { kind: "weakens-run" },
 } satisfies Omit<Extract<AttributedCheckException, { kind: "command-line-option" }>, "location">;
-
-const UNRUN_MECHANISM_EXCEPTION = {
-  ...INLINE_DISABLE,
-  mechanism: AUDIT,
-} satisfies Omit<Extract<AttributedCheckException, { kind: "inline-disable" }>, "file">;
 
 describe("createNativeDebtSites", () => {
   it("names the check and file of each exception a run's records can hold, once each, as a debt that comes from a native exception", () => {
@@ -498,7 +472,15 @@ describe("createNativeDebtSites", () => {
 
     const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [catalogue] }),
-      unrecorded: [{ ...CONFIG_OVERRIDE, file: otherFile.value }],
+      unrecorded: [
+        {
+          ruleSet: "hone",
+          kind: "config-override",
+          mechanism: ESLINT,
+          check: "claimed-type#cast-expressions",
+          file: otherFile.value,
+        },
+      ],
       runs: [ESLINT_RUN],
       counts: createFindingCounts({ findings: [] }),
     });
@@ -570,13 +552,19 @@ describe("createNativeDebtSites", () => {
     assert(aFile.outcome === "ok");
     const otherFile = createRepoPath(OTHER_FILE);
     assert(otherFile.outcome === "ok");
+    const ignore = {
+      ruleSet: "hone",
+      kind: "ignore",
+      mechanism: ESLINT,
+      check: "claimed-type#cast-expressions",
+    } satisfies Omit<Extract<AttributedCheckException, { kind: "ignore" }>, "file">;
 
     const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [catalogue] }),
       unrecorded: [
         { ...OPTION, location: packageFile.value },
-        { ...NAMED_IGNORE, file: otherFile.value },
-        { ...IGNORE, file: aFile.value },
+        { ...ignore, file: otherFile.value },
+        { ...ignore, file: aFile.value },
       ],
       runs: [ESLINT_RUN],
       counts: createFindingCounts({ findings: [] }),
@@ -647,7 +635,7 @@ describe("createNativeDebtSites", () => {
 
     const nativeDebtSites = createNativeDebtSites({
       engines: createCheckEngines({ catalogues: [catalogue] }),
-      unrecorded: [{ ...UNRUN_MECHANISM_EXCEPTION, file: aFile.value }],
+      unrecorded: [{ ...INLINE_DISABLE, mechanism: "walker", file: aFile.value }],
       runs: [ESLINT_RUN],
       counts: createFindingCounts({ findings: [] }),
     });

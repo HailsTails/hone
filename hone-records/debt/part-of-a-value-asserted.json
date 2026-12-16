@@ -133,11 +133,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/domain/records/upgrade/records-mapping.test.ts",
-      "findings": 18
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/domain/runner/check-binding.test.ts",
       "findings": 4
     },

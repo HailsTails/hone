@@ -258,11 +258,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/finding/check-site.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/domain/language-layer/check-address.test.ts",
       "findings": 2
     },
@@ -293,16 +288,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/debt/debt-sites.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/debt/native-debt-sites.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/domain/records/debt/prunable-debt.test.ts",
       "findings": 2
     },
@@ -330,16 +315,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/domain/records/measurement/measured-at.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/upgrade/carried-debt-at-base.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/upgrade/records-mapping.test.ts",
-      "findings": 10
     },
     {
       "answers": "value-outside-its-test#test-body",
