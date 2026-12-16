@@ -10,7 +10,8 @@ export type ItemKind =
   | "example"
   | "record-kind"
   | "symptom"
-  | "check";
+  | "check"
+  | "term";
 
 export type ItemIdentity = {
   readonly kind: ItemKind;
@@ -19,6 +20,8 @@ export type ItemIdentity = {
 };
 
 export type FileRole = "page" | "facts" | "other";
+
+export type ItemHolder = "catalogue" | "vocabulary";
 
 export type ItemFiles = {
   readonly identity: ItemIdentity;
@@ -54,9 +57,12 @@ const ROOT_KIND_FOLDERS: ReadonlyMap<string, ItemKind> = new Map<string, ItemKin
   ["record-kinds", "record-kind"],
 ]);
 
+export const TERM_FOLDER = "vocabulary";
+
 const LANGUAGE_KIND_FOLDERS: ReadonlyMap<string, ItemKind> = new Map<string, ItemKind>([
   ["symptoms", "symptom"],
   ["recipes", "recipe"],
+  [TERM_FOLDER, "term"],
 ]);
 
 type HeldWithin = { readonly kind: "check" | "example"; readonly place: string };
@@ -75,7 +81,7 @@ const placed = (identity: ItemIdentity): Placement => ({ outcome: "ok", value: i
 
 const refused = (refusal: string): Placement => ({ outcome: "failed", error: { refusal } });
 
-const nameRefusalOf = (request: {
+const createNameRefusal = (request: {
   readonly kind: ItemKind;
   readonly name: string;
 }): string | undefined => {
@@ -91,12 +97,13 @@ const nameRefusalOf = (request: {
     case "example":
     case "symptom":
     case "check":
+    case "term":
       return isCatalogueName(request.name) ? undefined : `${request.name} ${NOT_A_NAME}`;
   }
 };
 
 const named = (request: ItemIdentity): Placement => {
-  const refusal = nameRefusalOf(request);
+  const refusal = createNameRefusal(request);
   return refusal === undefined ? placed(request) : refused(refusal);
 };
 
@@ -150,6 +157,12 @@ const mapFileToRole = (request: { readonly file: string }): FileRole =>
     ? "other"
     : ([...ROLE_EXTENSIONS].find(([, extension]) => request.file.endsWith(extension))?.[0] ??
       "other");
+
+export const mapPathToHolder = (request: { readonly path: string }): ItemHolder =>
+  segmentsOf(request)[1] === TERM_FOLDER ? "vocabulary" : "catalogue";
+
+export const mapFolderToHolder = (request: { readonly path: string }): ItemHolder | "undecided" =>
+  segmentsOf(request).length < 2 ? "undecided" : mapPathToHolder(request);
 
 export const mapPathToFileRole = (request: { readonly path: string }): FileRole =>
   folderPlaceOf({ folders: segmentsOf(request).slice(0, -1) }) === "under-a-kind-folder"

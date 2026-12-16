@@ -102,6 +102,7 @@ const createWalkerPiece = (edition: Edition) =>
     declarations: {},
     forms: {},
     conventions: [],
+    vocabulary: [],
     editions: { declared: [edition], default: edition, latest: edition },
   }) as const;
 
@@ -200,7 +201,12 @@ const createInputFixtures = (request: { readonly loops: ClauseAddress }) => {
     modules: { load: vi.fn() },
     tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
     settingsPath: "hone.config.json",
-    sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
+    sources: {
+      settingsFile: vi.fn(),
+      ruleSetRoot: vi.fn(),
+      catalogue: vi.fn(),
+      terms: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+    },
     readPiece: vi.fn(),
     checkProjection: vi.fn(),
     loadFailureDetail: vi.fn(),

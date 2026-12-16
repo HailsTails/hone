@@ -324,6 +324,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
           implementation,
           pieceRoot: pieceRootPath,
           settings,
+          vocabulary: [],
         },
       });
     },

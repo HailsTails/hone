@@ -126,6 +126,7 @@ const PIECE = {
   settings: {},
   forms: {},
   conventions: [],
+  vocabulary: [],
   declarations: {},
 } satisfies Omit<NamedCheckExamples["piece"], "editions">;
 
@@ -300,6 +301,7 @@ describe("readCheckUnderTest binding", () => {
             settings: {},
             forms: {},
             conventions: [],
+            vocabulary: [],
             declarations: {},
             editions: { declared: [one], default: one, latest: one },
           },
@@ -308,19 +310,17 @@ describe("readCheckUnderTest binding", () => {
       }),
     };
 
-    const request = {
+    const checked = readCheckUnderTest({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: installRoot,
+      installRoot,
       path: {
         resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
       },
       examples,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
-    } as const;
-
-    const checked = readCheckUnderTest(request);
+    });
 
     expect(checked).toEqual({
       outcome: "ok",
