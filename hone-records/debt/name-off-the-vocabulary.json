@@ -1,0 +1,1725 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/commit-subject/conventional-subject.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/install-proof/install-proof-plan.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/install-proof/install-proof-ports.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/install-proof/install-proof-ports.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/install-proof/run-install-proof.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/install-proof/run-install-proof.ts",
+      "findings": 8
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/building/esbuild-bundler-port.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/building/package-guards.ts",
+      "findings": 9
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/building/package-plan.ts",
+      "findings": 11
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/building/published-package.ts",
+      "findings": 9
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/catalogue-pages/cases-page.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/catalogue-pages/catalogue-page.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/catalogue-pages/catalogue-pages.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/catalogue-pages/check-today.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/catalogue-pages/checks-page.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/catalogue-pages/principles-page.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/catalogue-pages/recipes-page.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/catalogue-pages/rules-page.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/catalogue-pages/symptoms-page.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/packing/packed-builds-comparison.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/published-manifest/caret-range.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/published-manifest/pnpm-lock.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/published-manifest/pnpm-lock.ts",
+      "findings": 8
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/published-manifest/published-manifest.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/type-declarations/package-declarations.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/packaging/type-declarations/typescript-declaration-port.ts",
+      "findings": 9
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/release/changelog.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/release/release-pull-request.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/release/release-pull-request.ts",
+      "findings": 10
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/release/release-state.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/release/release-tag.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/release/release-text.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/release/release-text.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/release/release-version.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "delivery/self-check/self-check-gate.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/host/module-extension.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/projection/apply-projection-entries.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/records/evidence-repointing.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/records/read-hone-records.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/records/record-commands.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/records/record-commands.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/run/base/base-reads.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/run/checked-tree-of.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/run/engines/engine-states.ts",
+      "findings": 9
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/run/engines/tool-engine-checks.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/run/settings/read-settings.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/run/tool-catalogue.test.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/run/tool-catalogue.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/command/planned-projection.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/command/planned-projection.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/found-tree/found-tree-exceptions.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/found-tree/found-tree-reach.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/found-tree/found-tree-stages.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/mapping/written-reach.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/mentions/version-one-mentions.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/patching/projection-patching.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/proof-writes/applied-effects.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/proof-writes/proof-writes.test.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/proof-writes/proof-writes.ts",
+      "findings": 10
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/proof-writes/version-one-removal.ts",
+      "findings": 8
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/proof/projection-replacements.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/proof/team-config-finder.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/proof/upgrade-plan.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/proof/upgrade-proof.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/proof/upgrade-proof.ts",
+      "findings": 10
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/proof/version-one-projections-reading.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/record-answers/measurement.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/record-answers/record-answers.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/record-answers/record-inputs.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/record-answers/upgrade-before.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/record-answers/version-one-observations.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/record-answers/version-one-proof-report.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/record-answers/version-one-proof-report.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/settings-format/layers-list-upgrade.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/team-layout/piece-folders.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/team-layout/piece-folders.ts",
+      "findings": 9
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/team-layout/team-layout-plan.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/team-layout/team-layout-plan.ts",
+      "findings": 19
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/team-layout/team-layout-proof.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/team-layout/team-layout-proof.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/writing/config-import-rewrite.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/writing/relative-specifier.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/chain-reading.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/check-command.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/commands.split-records.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/commands.test.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/commands.version-two-project.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/composed-command.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/installed-ports.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/run-tool-command.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/runner-engines.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/runner-engines.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/shown-command-paths.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/upgrade-command.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/version-chosen-command.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/version-two-repository.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/version-two-repository.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/version-two-stages.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/composition/version-two-stages.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/failure-detail.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/language-layer/check-address-text.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/language-layer/check-address.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/language-layer/clause-checks.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/language-layer/symptom-catalogue.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/answering/answered-files.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/answering/answering.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/answering/answering.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/answering/outside-dependency.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/answering/record-reach.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/answering/records-by-place.ts",
+      "findings": 8
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/chain-stems.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/debt/debt-effects.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/debt/debt-sites.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/debt/native-debt-sites.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/debt/prunable-debt.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/discipline-exceptions/debt-pair.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/discipline-exceptions/exception-baseline.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/discipline-exceptions/exception-entry.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/discipline-exceptions/governance.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/discipline-exceptions/inherited-debt.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/discipline-exceptions/inherited-debt.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/discipline-exceptions/version-one-why-chain.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/hone-records/recorded-reach.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/hone-records/records-edit.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/hone-records/records-following-renames.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/hone-records/records-layout.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/hone-records/refusals-at-place.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/record-address.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/upgrade/records-mapping.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/upgrade/settings-mapping.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/records/why-chain.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/report/report-sections.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/repository/checked-tree.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/repository/exclusion.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/repository/renamed-path.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/repository/repo-path-of.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/rule-set/clause-address.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/rule-set/engine-id.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/rule-set/rule-set-identity.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/rule-set/tool-identity.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/runner/edition-runs.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/settings/check-choices.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/settings/clause-settings/check-settings.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/settings/clause-settings/edition-pin.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/settings/json-values/json-kind.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/domain/settings/listed-address.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/arguments/authorise-options.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/arguments/command-arguments.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/arguments/command-line.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/arguments/repo-argument.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/installation/installed-version.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/installation/package-link.test.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/installation/package-link.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/installation/shown-path.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/proof-runs.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/run-path/command-run-path.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/command-line/run-path/run-path.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/import-boundaries/piece-import-rules.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/import-boundaries/piece-import-rules.ts",
+      "findings": 8
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/item-folders/item-document.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/item-folders/item-facts.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/item-folders/item-identity.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/item-folders/item-listing.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/jsonc-parse.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/rule-sets/install-checks.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/rule-sets/install-discipline.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/rule-sets/installed-pieces.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/rule-sets/named-check-examples.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/rule-sets/rule-set-files.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/rule-sets/rule-set-reader.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/symptom-catalogues/bound-catalogue.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/symptom-catalogues/read-symptom-catalogue.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts",
+      "findings": 23
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-base-reader.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-base-reader.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-records.ts",
+      "findings": 18
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/discipline-exceptions-folder/head-records.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/discipline-exceptions-folder/version-one-why-chain.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/disciplines-file/clause-settings.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/disciplines-file/consumer-selection.ts",
+      "findings": 10
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/disciplines-file/selection-file.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/disciplines-file/selection-file.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/disciplines-file/version-one-names.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-repository.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-config-roots.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-nested-repositories.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-paths.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-slices.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/governing-config.test.ts",
+      "findings": 12
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/governing-config.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/projection-slices.ts",
+      "findings": 10
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/sliced-projection.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/conformance/eslint-conform.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.test.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts",
+      "findings": 10
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/eslint-repository.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/check-rule-id.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/checks-comment-value.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/lint-hits.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/misnamed-disable-rule.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/misnamed-rule-ids.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/source-lines.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-queried-files.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-rule-effects.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-tracked-exceptions.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-tracked-exceptions.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/package-script-scanner.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/script-option-effect.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/suppressions-scanner.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/pieces/namespace-ownership.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/pieces/namespace-ownership.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/projection/checks-projection.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/projection/core-install.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/projection/projected-checks.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/projection/projection-states.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/projection/projection-text.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/projection/projection.ts",
+      "findings": 8
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/same-json-value.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-boundary.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts",
+      "findings": 13
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/package-scripts/package-script-scanner.ts",
+      "findings": 21
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/piece-engines.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/check-scope/source-scope.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/checks/load-named-configuration-run.test.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/conformance.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/engine-run/engine-run.test.ts",
+      "findings": 15
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/plugin-rules/function-complexity.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/plugin-rules/rule-sites.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/plugin-rules/test-modifiers.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/plugin-rules/unread-parameter.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/plugin-settings/rule-options.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-module-at.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-outcome.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/syntax/load-import-specifier-sites.test.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.test.ts",
+      "findings": 8
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/upgrade/load-version-one-projection.test.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/upgrade/load-version-one-projection.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/ambient-randomness/random-call/ambient-randomness.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/assertion-outside-a-test-body/assertion-site/assertion-site.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/branch-in-a-test/test-body/test-body-logic.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-expressions.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/code-or-prose-read-as-text-in-a-test/raw-read/raw-read.ts",
+      "findings": 11
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/export-from-a-test/test-file-export/test-file-export.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/module-or-global-patched/module-mock-call/module-mocking.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/no-lock-file/committed-lock-file/committed-lock-file.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/process-global-used-in-place/direct-global-use/process-global-used-in-place.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/prose-in-code/comment-prose/prose-in-code.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/create-walker-runner.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/observe-walker-file.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/node-built-in-import.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/source-bindings.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/source-snippet.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-callee-root.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/tracker-patterns.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/type-directives.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/type-directives.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/compiler-overrides.test.ts",
+      "findings": 14
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/typescript-compiler-options.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/tool-fetched-at-run-time/fetch-command/fetch-command.ts",
+      "findings": 9
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/type-declared-in-a-test/test-type-declaration/test-type-declaration.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/git/git-port.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/git/git-port.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/hone-config-file/rule-set-root.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/hone-config-file/settings-file.ts",
+      "findings": 6
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/hone-records-folder/folder-layout/records-folder.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/hone-records-folder/folder-layout/records-folder.ts",
+      "findings": 4
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/hone-records-folder/reading/record-resolution.ts",
+      "findings": 5
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/hone-records-folder/reading/records-reading.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/hone-records-folder/writing/records-edit.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/hone-records-folder/writing/records-store.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/node/file-system/directory-tree-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/node/file-system/file-creation-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/node/file-system/file-text-port.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/node/modules/install-layout.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/node/path-port.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/node/path-port.ts",
+      "findings": 15
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/node/process/process-port.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/printed-report/check-locations.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/printed-report/misnamed-lines.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/printed-report/records/record-command-lines.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/printed-report/records/record-lines.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/printed-report/records/script-option-advice.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/printed-report/run-report-text.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/printed-report/symptoms/symptom-lines.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/printed-report/upgrade/upgrade-refusal-text.ts",
+      "findings": 13
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/printed-report/upgrade/upgrade-success-text.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/upgrade/team-layout/imports-rewriter.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/upgrade/team-layout/moved-imports.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/upgrade/team-layout/version-one-team-layout.ts",
+      "findings": 13
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/upgrade/team-layout/version-two-names.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/operations/project/version-two-project-command.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/operations/upgrade/run-upgrade-command.test.ts",
+      "findings": 29
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/operations/upgrade/run-upgrade-command.ts",
+      "findings": 7
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/operations/version-two-record-commands.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/operations/version-two-record-commands.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/record-commands/record-command-effects.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/eslint-runner-module.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts",
+      "findings": 14
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/hone-plugin.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/named-piece.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/file-system/entry-kind-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/git-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/host/path-port.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/records/exception-entries.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/records/exception-repository.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/records/records-reader.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/records/records-source-of.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/records/records-source.ts",
+      "findings": 2
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/settings/settings-file-format.ts",
+      "findings": 3
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/ports/upgrade/engine-pass.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/application/upgrade/found-tree/found-tree-stages.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-major-boundary.ts",
+      "findings": 1
+    },
+    {
+      "answers": "name-off-the-vocabulary#name-ending",
+      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts",
+      "findings": 4
+    }
+  ]
+}

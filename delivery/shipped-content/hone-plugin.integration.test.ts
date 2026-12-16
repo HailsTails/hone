@@ -14,21 +14,18 @@ import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-sy
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 
-const path = createDefaultPathPort({});
-
-const fileText = createDefaultFileTextPort({});
-
-const REPOSITORY_ROOT = absolutePathSchema.parse(
-  path.join({ segments: [import.meta.dirname, "..", ".."] }),
-);
-
 describe("honePluginAt, over this repository's catalogue and pieces", () => {
   it("loads the one plugin, holding a rule under the id of every check the catalogue runs on ESLint and no other", async () => {
+    const path = createDefaultPathPort({});
+    const fileText = createDefaultFileTextPort({});
+    const repositoryRoot = absolutePathSchema.parse(
+      path.join({ segments: [import.meta.dirname, "..", ".."] }),
+    );
     const checks = mapToolCatalogueToEngineChecks({
       boundCatalogueOf: createBoundCatalogueOf({ directory: createDefaultDirectoryPort({}) }),
       fileText,
       path,
-      installRoot: REPOSITORY_ROOT,
+      installRoot: repositoryRoot,
     });
     assert(checks.outcome === "ok", "this repository's catalogue reads into checks");
     const boundary = await loadInstalledEslintBoundary();
@@ -36,7 +33,7 @@ describe("honePluginAt, over this repository's catalogue and pieces", () => {
 
     const plugin = await honePluginAt({
       checks: checks.value,
-      installRoot: REPOSITORY_ROOT,
+      installRoot: repositoryRoot,
       fileText,
       path,
       modules: createDefaultModuleLoaderPort({}),
@@ -54,6 +51,7 @@ describe("honePluginAt, over this repository's catalogue and pieces", () => {
           "claimed-type#non-null-assertions": expect.anything(),
           "name-off-its-casing#naming-convention": expect.anything(),
           "name-off-its-casing#filename-case": expect.anything(),
+          "name-off-the-vocabulary#name-ending": expect.anything(),
           "thrown-non-error#throw-only-error": expect.anything(),
           "authored-class-or-this#class-keyword": expect.anything(),
           "authored-class-or-this#static-members-only": expect.anything(),

@@ -12,6 +12,7 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
+import { mapNameEndingsToRestrictions } from "../../protocol/plugin-settings/restricted-syntax-options.ts";
 import {
   optionsByEditionSchema,
   ruleOptionsOf,
@@ -32,6 +33,8 @@ const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[
       return typescriptEslintClassOptions(options);
     case "naming-convention":
       return typescriptEslintNamingOptions(options);
+    case "name-endings":
+      return mapNameEndingsToRestrictions(options);
     case "non-null-assertions":
       return options.rejects.map((assertion) => ({
         selector: assertion === "asserted-value" ? "TSNonNullExpression" : "[definite=true]",

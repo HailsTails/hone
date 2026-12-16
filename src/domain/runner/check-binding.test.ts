@@ -94,6 +94,39 @@ describe("bindCheck", () => {
     });
   });
 
+  it("builds a lint engine's name-ending options from the vocabulary it hands the piece", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+
+    const binding = bindCheck({
+      address: "name-off-the-vocabulary#name-ending",
+      ruleSet: "hone",
+      engine: "eslint",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/name-ending",
+      settings: {},
+      vocabularyRead: {
+        vocabulary: { nameEndings: [{ word: "Of", notEndingIn: [] }] },
+        parts: ["nameEndings"],
+      },
+      checkSettings: {},
+      edition: edition.value,
+    });
+
+    expect(binding).toEqual({
+      address: "name-off-the-vocabulary#name-ending",
+      ruleSet: "hone",
+      engine: "eslint",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/name-ending",
+      settings: {},
+      vocabulary: { nameEndings: [{ word: "Of", notEndingIn: [] }] },
+      checkSettings: {},
+      edition: edition.value,
+      checkOptions: { kind: "name-endings", endings: [{ word: "Of", notEndingIn: [] }] },
+    });
+  });
+
   it("leaves the vocabulary out of the binding of a piece that reads none of it", () => {
     const edition = createEdition("1");
     assert(edition.outcome === "ok");

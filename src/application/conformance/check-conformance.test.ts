@@ -11,6 +11,7 @@ import type {
   NamedCheckExamples,
   NamedCheckExamplesRepository,
 } from "../ports/rule-set/named-check-examples.ts";
+import type { SettingsSources } from "../ports/settings-sources.ts";
 import { runCheckConformance, readCheckUnderTest } from "./check-conformance.ts";
 
 const INSTALL_AND_ACME_ROOTS = ["/install", "/repo/tools/acme"] as const;
@@ -30,6 +31,7 @@ describe("readCheckUnderTest", () => {
       installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
+      terms: vi.fn<SettingsSources["terms"]>(),
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
 
@@ -60,6 +62,7 @@ describe("readCheckUnderTest", () => {
       installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
+      terms: vi.fn<SettingsSources["terms"]>(),
       loadFailureDetail,
     });
 
@@ -90,6 +93,7 @@ describe("readCheckUnderTest", () => {
       installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
+      terms: vi.fn<SettingsSources["terms"]>(),
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     } as const;
 
@@ -129,6 +133,8 @@ const PIECE = {
   vocabulary: [],
   declarations: {},
 } satisfies Omit<NamedCheckExamples["piece"], "editions">;
+
+const VOCABULARY_PIECE = { ...PIECE, vocabulary: ["nameEndings"] } as const;
 
 const FIRST_EXAMPLE = {
   name: "first edition",
@@ -182,6 +188,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
       installRoot: installRoot,
       path: { resolve },
       examples,
+      terms: vi.fn<SettingsSources["terms"]>(),
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
 
@@ -219,6 +226,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
       installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
+      terms: vi.fn<SettingsSources["terms"]>(),
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
 
@@ -250,6 +258,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
       installRoot: installRoot.value,
       path: { resolve },
       examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
+      terms: vi.fn<SettingsSources["terms"]>(),
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
 
@@ -276,6 +285,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
         }),
       },
       examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
+      terms: vi.fn<SettingsSources["terms"]>(),
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
 
@@ -291,7 +301,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
 });
 
 describe("readCheckUnderTest binding", () => {
-  it("carries a team rule set's identity into the binding", () => {
+  it("carries a team rule set's identity into the binding, reading no terms for a check without vocabulary", () => {
     const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, acme] = roots.value;
@@ -302,21 +312,12 @@ describe("readCheckUnderTest binding", () => {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "ok",
         value: {
-          piece: {
-            anchor: { kind: "file" },
-            pieceRoot: "/install/piece",
-            exceptions: "allowed",
-            settings: {},
-            forms: {},
-            conventions: [],
-            vocabulary: [],
-            declarations: {},
-            editions: { declared: [one], default: one, latest: one },
-          },
+          piece: { ...PIECE, editions: { declared: [one], default: one, latest: one } },
           examples: [],
         },
       }),
     };
+    const terms = vi.fn<SettingsSources["terms"]>();
 
     const checked = readCheckUnderTest({
       ruleSet: { name: "acme", root: "tools/acme" },
@@ -327,9 +328,11 @@ describe("readCheckUnderTest binding", () => {
         resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
       },
       examples,
+      terms,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
 
+    expect(terms).not.toHaveBeenCalled();
     expect(checked).toEqual({
       outcome: "ok",
       value: {
@@ -349,6 +352,171 @@ describe("readCheckUnderTest binding", () => {
         },
         examples: [],
       },
+    });
+  });
+
+  it("binds a check that reads the vocabulary to the name endings Hone's terms declare", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const one = firstEdition.value;
+    const editions = { declared: [one], default: one, latest: one };
+    const examples: NamedCheckExamplesRepository = {
+      read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
+        outcome: "ok",
+        value: { piece: { ...VOCABULARY_PIECE, editions }, examples: [] },
+      }),
+    };
+    const terms = vi.fn<SettingsSources["terms"]>().mockReturnValueOnce({
+      outcome: "ok",
+      value: [{ kind: "name-ending", word: "Of", name: "of" }],
+    });
+
+    const checked = readCheckUnderTest({
+      ruleSet: "hone",
+      check: "name-off-the-vocabulary#name-ending",
+      engine: "eslint",
+      installRoot: installRoot.value,
+      path: { resolve: vi.fn() },
+      examples,
+      terms,
+      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+    });
+
+    expect(terms).toHaveBeenCalledExactlyOnceWith({ ruleSetRoot: "/install" });
+    expect(checked).toEqual({
+      outcome: "ok",
+      value: {
+        ruleSet: "hone",
+        check: "name-off-the-vocabulary#name-ending",
+        engine: "eslint",
+        binding: {
+          address: "name-off-the-vocabulary#name-ending",
+          ruleSet: "hone",
+          engine: "eslint",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/piece",
+          settings: {},
+          forms: {},
+          vocabulary: { nameEndings: [{ word: "Of", notEndingIn: [] }] },
+          checkSettings: {},
+          edition: "1",
+          checkOptions: { kind: "name-endings", endings: [{ word: "Of", notEndingIn: [] }] },
+        },
+        examples: [],
+      },
+    });
+  });
+
+  it("reads a team check's vocabulary from Hone's terms, then the team's", () => {
+    const roots = everyOk({ entries: INSTALL_AND_ACME_ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, acme] = roots.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const one = firstEdition.value;
+    const editions = { declared: [one], default: one, latest: one };
+    const read = vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
+      outcome: "ok",
+      value: { piece: { ...VOCABULARY_PIECE, editions }, examples: [] },
+    });
+    const of = { kind: "name-ending", word: "Of", name: "of" } as const;
+    const at = { kind: "name-ending", word: "At", name: "at" } as const;
+    const terms = vi
+      .fn<SettingsSources["terms"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: [of] })
+      .mockReturnValueOnce({ outcome: "ok", value: [at] });
+
+    const checked = readCheckUnderTest({
+      ruleSet: { name: "acme", root: "tools/acme" },
+      check: "scratch-file#scratch-files",
+      engine: "walker",
+      installRoot,
+      path: {
+        resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
+      },
+      examples: { read },
+      terms,
+      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+    });
+
+    expect(terms).toHaveBeenNthCalledWith(1, { ruleSetRoot: "/install" });
+    expect(terms).toHaveBeenNthCalledWith(2, { ruleSetRoot: "/repo/tools/acme" });
+    expect(checked).toEqual({
+      outcome: "ok",
+      value: {
+        ruleSet: { name: "acme", root: "tools/acme" },
+        check: "scratch-file#scratch-files",
+        engine: "walker",
+        binding: {
+          address: "scratch-file#scratch-files",
+          ruleSet: { name: "acme" },
+          engine: "walker",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/piece",
+          settings: {},
+          forms: {},
+          vocabulary: {
+            nameEndings: [
+              { word: "Of", notEndingIn: [] },
+              { word: "At", notEndingIn: [] },
+            ],
+          },
+          checkSettings: {},
+          edition: "1",
+        },
+        examples: [],
+      },
+    });
+  });
+
+  it("reports terms that cannot be read as a rule set that cannot load", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const one = firstEdition.value;
+    const editions = { declared: [one], default: one, latest: one };
+    const examples: NamedCheckExamplesRepository = {
+      read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
+        outcome: "ok",
+        value: { piece: { ...VOCABULARY_PIECE, editions }, examples: [] },
+      }),
+    };
+    const terms = vi.fn<SettingsSources["terms"]>().mockReturnValueOnce({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/install/rules/typescript/vocabulary/of.json",
+        detail: "word is missing",
+      },
+    });
+    const loadFailureDetail = vi
+      .fn<LoadFailureDetail>()
+      .mockReturnValueOnce("of.json is malformed: word is missing");
+
+    const checked = readCheckUnderTest({
+      ruleSet: "hone",
+      check: "name-off-the-vocabulary#name-ending",
+      engine: "eslint",
+      installRoot: installRoot.value,
+      path: { resolve: vi.fn() },
+      examples,
+      terms,
+      loadFailureDetail,
+    });
+
+    expect(loadFailureDetail).toHaveBeenCalledExactlyOnceWith({
+      failure: {
+        kind: "file-malformed",
+        path: "/install/rules/typescript/vocabulary/of.json",
+        detail: "word is missing",
+      },
+    });
+    expect(checked).toEqual({
+      outcome: "failed",
+      error: { kind: "rule-set-unloadable", detail: "of.json is malformed: word is missing" },
     });
   });
 });
@@ -379,6 +547,7 @@ describe("runCheckConformance", () => {
       modules: { load: vi.fn() },
       path: { join: vi.fn(), resolve: vi.fn() },
       examples,
+      terms: vi.fn<SettingsSources["terms"]>(),
       enginePort,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });
@@ -430,6 +599,7 @@ describe("runCheckConformance", () => {
         resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
       },
       examples,
+      terms: vi.fn<SettingsSources["terms"]>(),
       enginePort,
       loadFailureDetail: vi.fn<LoadFailureDetail>(),
     });

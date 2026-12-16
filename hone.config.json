@@ -34,6 +34,7 @@
     "module-or-global-patched#module-mock-call": "walker",
     "name-off-its-casing#filename-case": "eslint",
     "name-off-its-casing#naming-convention": "eslint",
+    "name-off-the-vocabulary#name-ending": "eslint",
     "no-lock-file#committed-lock-file": "walker",
     "outside-import-past-a-boundary#import-or-require": "walker",
     "part-of-a-value-asserted#test-body": "walker",

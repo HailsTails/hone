@@ -5,7 +5,7 @@ import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts
 import { createCheckBinding } from "./create-check-binding.ts";
 
 describe("createCheckBinding", () => {
-  it("binds a team check with default settings, its scope, its specific editions and its default edition", () => {
+  it("binds a team check with default settings, its scope, its vocabulary, its specific editions and its default edition", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -24,7 +24,7 @@ describe("createCheckBinding", () => {
         settings: { threshold: 3 },
         forms: { flagged: "scratch-file#scratch-files" },
         conventions: ["layers"],
-        vocabulary: [],
+        vocabulary: ["nameEndings"],
         scope: "tests",
         findingSpecificsFrom: { "target-type": secondEdition.value },
         declarations: {
@@ -37,6 +37,7 @@ describe("createCheckBinding", () => {
           latest: secondEdition.value,
         },
       },
+      vocabulary: { nameEndings: [{ word: "Of", notEndingIn: [] }] },
     } as const;
 
     const binding = createCheckBinding(request);
@@ -50,6 +51,7 @@ describe("createCheckBinding", () => {
       settings: { threshold: 3 },
       forms: { flagged: "scratch-file#scratch-files" },
       conventions: ["layers"],
+      vocabulary: { nameEndings: [{ word: "Of", notEndingIn: [] }] },
       scope: "tests",
       findingSpecificsFrom: { "target-type": "2" },
       checkSettings: { threshold: 5, label: "draft" },

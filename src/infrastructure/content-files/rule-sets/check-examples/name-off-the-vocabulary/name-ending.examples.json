@@ -1,0 +1,168 @@
+{
+  "flag": [
+    {
+      "name": "function named for its input",
+      "fileName": "src/order.ts",
+      "source": "export function totalOf(prices: readonly number[]): number {\n  return prices.length;\n}\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "arrow function bound to a name ending in From",
+      "fileName": "src/order.ts",
+      "source": "export const orderFrom = (text: string): string => text;\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "function expression bound to a name ending in For",
+      "fileName": "src/order.ts",
+      "source": "export const discountFor = function (price: number): number {\n  return price;\n};\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "method ending in Of",
+      "fileName": "src/order.ts",
+      "source": "export class Order {\n  totalOf(): number {\n    return 1;\n  }\n}\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "key of a literal no type names",
+      "fileName": "src/order.ts",
+      "source": "export const order = { totalOf: (): number => 1 };\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "type field holding a function",
+      "fileName": "src/order.ts",
+      "source": "export type Order = {\n  readonly totalOf: () => number;\n};\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "interface method",
+      "fileName": "src/order.ts",
+      "source": "export interface Order {\n  totalOf(): number;\n}\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "test double with chained answers",
+      "fileName": "src/order.test.ts",
+      "source": "import { vi } from \"vitest\";\n\nexport const priceFor = vi.fn<() => number>().mockReturnValueOnce(1).mockReturnValueOnce(2);\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "name ending in Over",
+      "fileName": "src/order.ts",
+      "source": "export function sumOver(prices: readonly number[]): number {\n  return prices.length;\n}\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "name ending in At",
+      "fileName": "src/order.ts",
+      "source": "export function itemAt(index: number): number {\n  return index;\n}\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "declared function",
+      "fileName": "src/order.ts",
+      "source": "export declare function totalOf(prices: readonly number[]): number;\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "class field holding an arrow function",
+      "fileName": "src/order.ts",
+      "source": "export class Order {\n  readonly totalOf = (): number => 1;\n}\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "abstract method",
+      "fileName": "src/order.ts",
+      "source": "export abstract class Order {\n  abstract totalOf(): number;\n}\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "jest double",
+      "fileName": "src/order.test.ts",
+      "source": "import { jest } from \"@jest/globals\";\n\nexport const priceFor = jest.fn(() => 1);\n",
+      "expectedLines": [3]
+    }
+  ],
+  "allow": [
+    {
+      "name": "verb name",
+      "fileName": "src/order.ts",
+      "source": "export function createTotal(prices: readonly number[]): number {\n  return prices.length;\n}\n",
+      "expectedLines": []
+    },
+    {
+      "name": "the spared phrase starting a name",
+      "fileName": "src/order.ts",
+      "source": "export const carriedOver = (count: number): number => count;\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a real word the term spares",
+      "fileName": "src/order.ts",
+      "source": "export function createCarriedOver(count: number): number {\n  return count;\n}\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a word that only ends in the same letters",
+      "fileName": "src/order.ts",
+      "source": "export function createFormat(text: string): string {\n  return text;\n}\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a value named for what it is",
+      "fileName": "src/order.ts",
+      "source": "export const discountFor = 2;\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a call result",
+      "fileName": "src/order.ts",
+      "source": "export const rowsFor = [1, 2].map((row) => row * 2);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "the ending as the whole name",
+      "fileName": "src/order.ts",
+      "source": "export const At = 1;\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a property ending in Of",
+      "fileName": "src/order.ts",
+      "source": "export const order = { totalOf: 1 };\n",
+      "expectedLines": []
+    },
+    {
+      "name": "key of a literal a type names",
+      "fileName": "src/order.ts",
+      "source": "import type { Order } from \"./order-types.ts\";\n\nexport const order: Order = { totalOf: () => 1 };\nexport const checked = { totalOf: () => 1 } satisfies Order;\n",
+      "expectedLines": []
+    },
+    {
+      "name": "key of a literal passed on",
+      "fileName": "src/order.ts",
+      "source": "const keep = (order: object): object => order;\n\nexport const kept = keep({ totalOf: (): number => 1 });\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a destructured binding named by its property",
+      "fileName": "src/order.ts",
+      "source": "export const readTotal = (order: { readonly totalOf: number }): number => {\n  const { totalOf } = order;\n  return totalOf;\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a call to a method named fn",
+      "fileName": "src/order.ts",
+      "source": "const table = { fn: (build: () => number): number => build() };\n\nexport const rowsFor = table.fn(() => 1);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a double handed to a call",
+      "fileName": "src/order.test.ts",
+      "source": "import { vi } from \"vitest\";\n\nconst helpers = { mockRow: (row: unknown): unknown => row };\n\nexport const totalFor = helpers.mockRow(vi.fn());\n",
+      "expectedLines": []
+    }
+  ]
+}
