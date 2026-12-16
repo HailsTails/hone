@@ -112,13 +112,15 @@ const createRecordsStage = (
     readonly recordsAtBase: BaseReads["records"];
   },
 ): Result<RecordsReading, RunLoadFailure> => {
-  const { fileText, directory, git, gitTree, recordsSourceOf, recordsReader } = request.ports;
+  const { fileText, directory, git, gitTree, path, recordsSourceOf, recordsReader } = request.ports;
   const source = recordsSourceOf({
     fileText,
     directory,
     git,
     gitTree,
+    path,
     repoRoot: request.locations.repoRoot,
+    installRoot: request.locations.installRoot,
     catalogue: request.content.catalogue,
   });
   const read = readHoneRecords({

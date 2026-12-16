@@ -1,19 +1,26 @@
 import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
 import {
-  checkNamedAt,
-  type ClauseChecks,
-  createClauseChecks,
-  mapClauseToChecks,
-} from "../../../domain/language-layer/clause-checks.ts";
-import { mapCheckToEngineBinding } from "../../../domain/language-layer/rule-content.ts";
-import { type Check, symptomReadingOf } from "../../../domain/language-layer/symptom-catalogue.ts";
+  createRuleContent,
+  mapCheckToEngineBinding,
+} from "../../../domain/language-layer/rule-content.ts";
+import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
+import {
+  type ClauseChecks,
+  createClauseChecks,
+  mapAddressToNamedCheck,
+  mapClauseToChecks,
+} from "../../../domain/records/upgrade/clause-checks.ts";
+import {
+  mapFindingToSymptomReading,
+  type UpgradeCatalogue,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseAddressText, sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { catalogueOf, type RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
+import { sameRuleSet } from "../../../domain/settings/check-choices.ts";
 import type {
   AuthorisedLocationRecord,
   CarveOutAnswered,
@@ -27,11 +34,11 @@ export type RecordAnswersRequest = {
   readonly records: readonly ExceptionRecord[];
   readonly governed: GovernanceResult;
   readonly runs: readonly GovernedRun[];
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly catalogues: readonly UpgradeCatalogue[];
 };
 
 type Catalogued = {
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly catalogues: readonly UpgradeCatalogue[];
   readonly clauseChecks: ClauseChecks;
 };
 
@@ -48,7 +55,7 @@ const mapClauseToMeasuredChecks = (request: {
   readonly address: string | undefined;
   readonly mechanism: EngineId;
 }): readonly Check[] => {
-  const named = checkNamedAt(request);
+  const named = mapAddressToNamedCheck(request);
   const checks =
     named.named === "unnamed"
       ? mapClauseToChecks(request)
@@ -60,14 +67,16 @@ const mapClauseToMeasuredChecks = (request: {
   );
 };
 
-const checksOfFinding = (request: {
+const mapFindingToChecks = (request: {
   readonly finding: Finding;
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly catalogues: readonly UpgradeCatalogue[];
   readonly clauseChecks: ClauseChecks;
 }): readonly Check[] => {
   const { finding, catalogues } = request;
-  const catalogue = catalogueOf({ catalogues, ruleSet: finding.clause.ruleSet });
-  if (catalogue === undefined) return [];
+  const held = catalogues.find(
+    ({ ruleSet }) => sameRuleSet({ left: ruleSet, right: finding.clause.ruleSet }) === "same",
+  );
+  if (held === undefined) return [];
   const measured = mapClauseToMeasuredChecks({
     clauseChecks: request.clauseChecks,
     clause: finding.clause,
@@ -75,7 +84,7 @@ const checksOfFinding = (request: {
     mechanism: finding.mechanism,
   });
   if (finding.check !== undefined) return measured;
-  const reading = symptomReadingOf({ catalogue, finding });
+  const reading = mapFindingToSymptomReading({ clauses: held.versionOneClauses, finding });
   if (reading.reading !== "named") return [];
   const matches = measured.filter(({ symptom }) => symptom.name === reading.symptom.name);
   return matches.length === 1 ? matches : [];
@@ -86,7 +95,7 @@ const checksOfFindings = (
 ): Result<readonly Check[], OracleFailure> => {
   const sited = request.findings.map((finding) => ({
     finding,
-    checks: checksOfFinding({ ...request, finding }),
+    checks: mapFindingToChecks({ ...request, finding }),
   }));
   const unsited = sited.find(({ checks }) => checks.length === 0);
   return unsited === undefined
@@ -233,11 +242,12 @@ const answeredOf = (
   }
 };
 
-export const recordAnswersOf = (
+export const createRecordAnswers = (
   request: RecordAnswersRequest,
 ): Result<readonly RecordAnswered[], OracleFailure> => {
   const clauseChecks = createClauseChecks({
-    catalogues: request.catalogues.map(({ catalogue }) => catalogue),
+    clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
+    content: createRuleContent({ catalogues: request.catalogues }),
   });
   const answered = request.records.flatMap((record) =>
     answeredOf({

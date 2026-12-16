@@ -7,7 +7,7 @@ import {
 import { createRuleContent } from "../../src/domain/language-layer/rule-content.ts";
 import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { shippedCataloguesOf } from "../../src/infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
+import { readShippedCatalogues } from "../../src/infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
 import {
   createDefaultGitCommitPort,
   createDefaultGitPort,
@@ -67,6 +67,7 @@ const SOURCE = createRecordsFolder({
   directory,
   git: createDefaultGitPort(),
   gitTree: createDefaultGitTreePort(),
+  path,
   repoRoot: BASE_JUDGED,
   recordsFolder: RECORDS_FOLDER,
 });
@@ -111,7 +112,7 @@ afterAll(() => {
 
 describe("Hone's records over a real hone-records folder with a real git base", () => {
   it("holds the carried record the base revision holds", () => {
-    const shipped = shippedCataloguesOf({ fileText, directory, path, installRoot: INSTALL_ROOT });
+    const shipped = readShippedCatalogues({ fileText, directory, path, installRoot: INSTALL_ROOT });
     assert(shipped.outcome === "ok");
     const made = [
       scratch.removeTree({ path: BASE_JUDGED }),
@@ -147,7 +148,7 @@ describe("Hone's records over a real hone-records folder with a real git base", 
   });
 
   it("refuses the carried record reworded since the base revision", () => {
-    const shipped = shippedCataloguesOf({ fileText, directory, path, installRoot: INSTALL_ROOT });
+    const shipped = readShippedCatalogues({ fileText, directory, path, installRoot: INSTALL_ROOT });
     assert(shipped.outcome === "ok");
     const reworded =
       '{"version":2,"records":[{"answers":"outside-import-past-a-boundary#import-or-require","file":"src/adapters/clock-source.ts","outsideParty":"date-fns","carried":{"kind":"authorised-location","clause":"CD-19#import-boundaries","file":"src/adapters/clock-source.ts","reason":"Reworded since the base.","provenance":{"kind":"existing-authorisation","source":"docs/decisions/0004-dates.md"}}}]}';

@@ -22,7 +22,7 @@ import { readNamedPiece, type NamedPiece } from "../../engines/named-piece.ts";
 import type { CatalogueFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 
 type InstallFiles = {
-  readonly fileText: FileTextPort;
+  readonly fileText: Pick<FileTextPort, "exists" | "read">;
   readonly path: Pick<PathPort, "join">;
   readonly installRoot: AbsolutePath;
 };
