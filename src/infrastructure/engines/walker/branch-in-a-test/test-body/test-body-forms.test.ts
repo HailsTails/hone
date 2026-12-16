@@ -315,6 +315,18 @@ const EXPRESSION_FORMS = [
     edition: "4",
     form: "a-call-passed-to-expect",
   },
+  {
+    name: "a call under an angle-bracket type assertion passed to expect",
+    source: "expect(<Total>unit());",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call naming a method of an object passed to expect",
+    source: "expect({ [createKey()]() {} });",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
 ];
 
 const PLAIN_EXPRESSIONS = [

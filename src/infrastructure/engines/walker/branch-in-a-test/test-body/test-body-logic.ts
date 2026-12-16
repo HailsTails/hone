@@ -860,7 +860,10 @@ type NestedCall = "a-call" | "none";
 
 const findNestedCall = (request: FormRequest): NestedCall => {
   const { syntaxApi, node } = request;
-  if (syntaxApi.isFunctionLike(node)) return "none";
+  if (syntaxApi.isFunctionLike(node))
+    return node.name !== undefined && syntaxApi.isComputedPropertyName(node.name)
+      ? findNestedCall({ syntaxApi, node: node.name })
+      : "none";
   if (syntaxApi.isCallExpression(node)) return "a-call";
   const call = syntaxApi.forEachChild(node, (child) =>
     findNestedCall({ syntaxApi, node: child }) === "a-call" ? child : undefined,
