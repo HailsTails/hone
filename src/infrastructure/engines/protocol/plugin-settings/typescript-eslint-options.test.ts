@@ -25,6 +25,8 @@ describe("typescriptEslintClassOptions", () => {
 
 describe("typescriptEslintNamingOptions", () => {
   it("names the same class member selectors for the override exception and the class member pattern", () => {
+    const classMemberSelectors = ["classProperty", "classMethod", "accessor", "parameterProperty"];
+
     const options = typescriptEslintNamingOptions({
       kind: "naming-convention",
       exceptions: ["overrides"],
@@ -50,12 +52,12 @@ describe("typescriptEslintNamingOptions", () => {
     const classMemberPattern = options[8];
 
     expect(overrideException).toEqual({
-      selector: ["classProperty", "classMethod", "accessor", "parameterProperty"],
+      selector: classMemberSelectors,
       modifiers: ["override"],
       format: null,
     });
     expect(classMemberPattern).toEqual({
-      selector: ["classProperty", "classMethod", "accessor", "parameterProperty"],
+      selector: classMemberSelectors,
       format: null,
       custom: { regex: "^classMember$", match: true },
     });

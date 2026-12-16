@@ -118,7 +118,7 @@ export type SiteRuleDefinition = {
   readonly observe: (context: RuleContext) => SiteObservers;
 };
 
-const listenerOf = (observers: SiteObservers) =>
+const createSiteListener = (observers: SiteObservers) =>
   Object.fromEntries(
     (
       [
@@ -140,5 +140,5 @@ export const isFunctionSite = (node: SyntaxNode): node is FunctionSite => {
 
 export const siteRule = (definition: SiteRuleDefinition) => ({
   meta: definition.meta,
-  create: (context: RuleContext) => listenerOf(definition.observe(context)),
+  create: (context: RuleContext) => createSiteListener(definition.observe(context)),
 });
