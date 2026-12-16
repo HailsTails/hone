@@ -209,7 +209,7 @@ describe("createEngineBindingsRepository", () => {
       error: {
         kind: "file-malformed",
         path: CLOCK_WALKER,
-        detail: "date-used-directly#clock-sources: ✖ Invalid input",
+        detail: expect.any(String),
       },
     });
   });

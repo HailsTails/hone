@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { RecordCommandsDone } from "../../../application/ports/upgrade/proof-outcome.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { StatedDebt } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
@@ -26,9 +27,7 @@ const createLoopKeywordLoops = (request: { readonly loops: ClauseAddress }): Che
   findingSpecifics: [],
 });
 
-const NO_COMMANDS_DONE: Parameters<
-  typeof mapCarriedToUpgradeOutcome
->[0]["carried"]["commandsDone"] = {
+const NO_COMMANDS_DONE: RecordCommandsDone = {
   removedCarried: [],
   recordedDebt: [],
   prunedDebt: [],
