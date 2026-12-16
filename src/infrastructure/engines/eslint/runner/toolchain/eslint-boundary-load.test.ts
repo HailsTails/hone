@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { eslintBoundaryFor, installedEslintBoundary } from "./eslint-boundary-load.ts";
+import { eslintBoundaryFor, loadInstalledEslintBoundary } from "./eslint-boundary-load.ts";
 import { installedEslint } from "./installed-eslint.ts";
 
 describe("eslintBoundaryFor", () => {
@@ -32,11 +32,11 @@ describe("eslintBoundaryFor", () => {
   });
 });
 
-describe("installedEslintBoundary", () => {
+describe("loadInstalledEslintBoundary", () => {
   it("chooses the boundary of the installed ESLint's major", async () => {
     const expected = await eslintBoundaryFor({ version: installedEslint.ESLint.version });
 
-    const boundary = await installedEslintBoundary();
+    const boundary = await loadInstalledEslintBoundary();
 
     expect(boundary).toEqual(expected);
   });

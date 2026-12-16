@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { installedReusedRulePeers, installedReusedRuleModules } from "./installed-reused-rules.ts";
+import {
+  createInstalledReusedRulePeers,
+  installedReusedRuleModules,
+} from "./installed-reused-rules.ts";
 import { reusedEslintRules } from "./reused-eslint-rules.ts";
 
 describe("installedReusedRuleModules", () => {
@@ -19,14 +22,14 @@ describe("installedReusedRuleModules", () => {
   });
 });
 
-describe("installedReusedRulePeers", () => {
+describe("createInstalledReusedRulePeers", () => {
   it("locates the reused rules' peers from the install root, in its install form", () => {
-    const options: Parameters<typeof installedReusedRulePeers>[0] = {
+    const options: Parameters<typeof createInstalledReusedRulePeers>[0] = {
       installRoot: "/repo/tools/hone",
       installForm: "package",
     };
 
-    const peers = installedReusedRulePeers(options);
+    const peers = createInstalledReusedRulePeers(options);
 
     expect({
       installRoot: peers.location.installRoot,

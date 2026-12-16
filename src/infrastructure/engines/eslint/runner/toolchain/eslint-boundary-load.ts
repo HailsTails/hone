@@ -40,5 +40,5 @@ export const eslintBoundaryFor = async (request: {
       };
 };
 
-export const installedEslintBoundary = (): Promise<Result<EslintMajorBoundary, string>> =>
+export const loadInstalledEslintBoundary = (): Promise<Result<EslintMajorBoundary, string>> =>
   eslintBoundaryFor({ version: installedEslint.ESLint.version });

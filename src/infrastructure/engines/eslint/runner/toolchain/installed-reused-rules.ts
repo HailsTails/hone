@@ -9,7 +9,7 @@ export const installedReusedRuleModules: ReusedRuleModules = {
   typescriptEslintPlugin: () => import("@typescript-eslint/eslint-plugin"),
 };
 
-export const installedReusedRulePeers = (options: {
+export const createInstalledReusedRulePeers = (options: {
   readonly installRoot: string;
   readonly installForm: InstallForm;
 }): PeerToolchain<ReusedRuleModules> => ({

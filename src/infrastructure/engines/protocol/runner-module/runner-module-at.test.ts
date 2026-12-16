@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { ModuleExtension } from "../../../../application/ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import type { PackageLocationPort } from "../../../node/modules/package-location-port.ts";
@@ -8,47 +9,65 @@ import type { TypescriptVersionModule } from "../toolchain/typescript-peer-requi
 import { createRunnerModuleAt } from "./runner-module-at.ts";
 
 describe("createRunnerModuleAt", () => {
-  it("finds ESLint, its parser and a supported typescript under the install root, then loads the ESLint runner from its place there", async () => {
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const load = vi
-      .fn<ModuleLoaderPort["load"]>()
-      .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: "the runner" } });
-    const locate = vi
-      .fn<PackageLocationPort["locate"]>()
-      .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/package/index.js" });
-    const typescript = vi
-      .fn<() => Promise<TypescriptVersionModule>>()
-      .mockResolvedValue({ default: { version: "6.0.3" } });
-    const packageLocation = vi
-      .fn<Parameters<typeof createRunnerModuleAt>[0]["packageLocation"]>()
-      .mockReturnValue({ installRoot: "/install", installForm: "package", locate });
-    const runnerModuleAt = createRunnerModuleAt({ packageLocation, typescript });
-
-    const loaded = await runnerModuleAt({
-      installRoot: installRoot.value,
+  it.each<{
+    readonly moduleExtension: ModuleExtension;
+    readonly installForm: PackageLocationPort["installForm"];
+    readonly runner: string;
+  }>([
+    {
       moduleExtension: ".js",
-      modules: { load },
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      mechanism: "eslint",
-    });
+      installForm: "package",
+      runner: "/install/src/infrastructure/engines/eslint/runner/runner.js",
+    },
+    {
+      moduleExtension: ".ts",
+      installForm: "source",
+      runner: "/install/src/infrastructure/engines/eslint/runner/runner.ts",
+    },
+  ])(
+    "finds ESLint, its parser and a supported typescript under the install root in its $installForm form, then loads the ESLint runner from its place there",
+    async ({ moduleExtension, installForm, runner }) => {
+      const installRoot = createAbsoluteRoot("/install");
+      assert(installRoot.outcome === "ok");
+      const load = vi
+        .fn<ModuleLoaderPort["load"]>()
+        .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: "the runner" } });
+      const locate = vi
+        .fn<PackageLocationPort["locate"]>()
+        .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/package/index.js" });
+      const typescript = vi
+        .fn<() => Promise<TypescriptVersionModule>>()
+        .mockResolvedValue({ default: { version: "6.0.3" } });
+      const packageLocation = vi
+        .fn<Parameters<typeof createRunnerModuleAt>[0]["packageLocation"]>()
+        .mockReturnValue({ installRoot: "/install", installForm: "package", locate });
+      const runnerModuleAt = createRunnerModuleAt({ packageLocation, typescript });
 
-    expect({
-      loaded,
-      loads: load.mock.calls,
-      packages: packageLocation.mock.calls,
-      located: locate.mock.calls,
-    }).toEqual({
-      loaded: { outcome: "ok", value: { namedChecksRunner: "the runner" } },
-      loads: [[{ path: "/install/src/infrastructure/engines/eslint/runner/runner.js" }]],
-      packages: [[{ installRoot: "/install", installForm: "package" }]],
-      located: [
-        [{ packageName: "eslint" }],
-        [{ packageName: "@typescript-eslint/parser" }],
-        [{ packageName: "typescript" }],
-      ],
-    });
-  });
+      const loaded = await runnerModuleAt({
+        installRoot: installRoot.value,
+        moduleExtension,
+        modules: { load },
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+        mechanism: "eslint",
+      });
+
+      expect({
+        loaded,
+        loads: load.mock.calls,
+        packages: packageLocation.mock.calls,
+        located: locate.mock.calls,
+      }).toEqual({
+        loaded: { outcome: "ok", value: { namedChecksRunner: "the runner" } },
+        loads: [[{ path: runner }]],
+        packages: [[{ installRoot: "/install", installForm }]],
+        located: [
+          [{ packageName: "eslint" }],
+          [{ packageName: "@typescript-eslint/parser" }],
+          [{ packageName: "typescript" }],
+        ],
+      });
+    },
+  );
 
   it("names eslint as not installed, with its supported range, and never loads the ESLint runner that imports it, leaving out an installed TypeScript ESLint plugin", async () => {
     const installRoot = createAbsoluteRoot("/install");
@@ -205,58 +224,37 @@ describe("createRunnerModuleAt", () => {
     });
   });
 
-  it("looks for no package and reads no typescript before loading the walker's runner, which imports none statically", async () => {
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const load = vi
-      .fn<ModuleLoaderPort["load"]>()
-      .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: "the runner" } });
-    const locate = vi.fn<PackageLocationPort["locate"]>();
-    const typescript = vi.fn<() => Promise<TypescriptVersionModule>>();
-    const runnerModuleAt = createRunnerModuleAt({
-      packageLocation: (options) => ({ ...options, locate }),
-      typescript,
-    });
+  it.each<{ readonly mechanism: "walker" | "oxlint" }>([
+    { mechanism: "walker" },
+    { mechanism: "oxlint" },
+  ])(
+    "looks for no package and reads no typescript before loading the $mechanism runner, which imports none statically",
+    async ({ mechanism }) => {
+      const installRoot = createAbsoluteRoot("/install");
+      assert(installRoot.outcome === "ok");
+      const load = vi
+        .fn<ModuleLoaderPort["load"]>()
+        .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: "the runner" } });
+      const locate = vi.fn<PackageLocationPort["locate"]>();
+      const typescript = vi.fn<() => Promise<TypescriptVersionModule>>();
+      const runnerModuleAt = createRunnerModuleAt({
+        packageLocation: (options) => ({ ...options, locate }),
+        typescript,
+      });
 
-    const loaded = await runnerModuleAt({
-      installRoot: installRoot.value,
-      moduleExtension: ".js",
-      modules: { load },
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      mechanism: "walker",
-    });
+      const loaded = await runnerModuleAt({
+        installRoot: installRoot.value,
+        moduleExtension: ".js",
+        modules: { load },
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+        mechanism,
+      });
 
-    expect({ loaded, located: locate.mock.calls, read: typescript.mock.calls }).toEqual({
-      loaded: { outcome: "ok", value: { namedChecksRunner: "the runner" } },
-      located: [],
-      read: [],
-    });
-  });
-  it("looks for no package and reads no typescript before loading Oxlint's runner, which imports none statically", async () => {
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const load = vi
-      .fn<ModuleLoaderPort["load"]>()
-      .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: "the runner" } });
-    const locate = vi.fn<PackageLocationPort["locate"]>();
-    const typescript = vi.fn<() => Promise<TypescriptVersionModule>>();
-    const runnerModuleAt = createRunnerModuleAt({
-      packageLocation: (options) => ({ ...options, locate }),
-      typescript,
-    });
-
-    const loaded = await runnerModuleAt({
-      installRoot: installRoot.value,
-      moduleExtension: ".js",
-      modules: { load },
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      mechanism: "oxlint",
-    });
-
-    expect({ loaded, located: locate.mock.calls, read: typescript.mock.calls }).toEqual({
-      loaded: { outcome: "ok", value: { namedChecksRunner: "the runner" } },
-      located: [],
-      read: [],
-    });
-  });
+      expect({ loaded, located: locate.mock.calls, read: typescript.mock.calls }).toEqual({
+        loaded: { outcome: "ok", value: { namedChecksRunner: "the runner" } },
+        located: [],
+        read: [],
+      });
+    },
+  );
 });
