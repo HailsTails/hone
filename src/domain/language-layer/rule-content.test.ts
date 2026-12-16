@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
+import { createClauseAddress } from "../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../rule-set/identifier-types.ts";
 import {
@@ -10,6 +11,7 @@ import {
   createRuleContent,
   type HeldCheck,
   listCheckAddresses,
+  mapCheckToBoundEngines,
   mapCheckToEngineBinding,
   mapSymptomToPoints,
 } from "./rule-content.ts";
@@ -565,6 +567,39 @@ describe("mapSymptomToPoints", () => {
       { kind: "principle", principle: oneJob },
       { kind: "principle", principle: noHiddenEffects },
     ]);
+  });
+});
+
+describe("mapCheckToBoundEngines", () => {
+  it.each([
+    { engine: "eslint", bound: [{ name: "eslint" }] },
+    { engine: "oxlint", bound: [] },
+  ] as const)("gives the check's bindings on $engine", ({ engine, bound }) => {
+    const check = { engines: [{ name: "walker" }, { name: "eslint" }] } as const;
+
+    const engines = mapCheckToBoundEngines({ check, engine });
+
+    expect(engines).toEqual(bound);
+  });
+});
+
+describe("checksOfClause", () => {
+  it("lists the checks that serve a clause, and none for a clause no check serves", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const rebinding = createClauseAddress("CD-15#rebinding");
+    assert(rebinding.outcome === "ok");
+    const loopsCheck: Check = { ...HONE_LOOPS, clause: loops.value };
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, checks: [loopsCheck, HONE_LOOPS] } },
+      ],
+    });
+
+    const served = content.checksOfClause(loops.value);
+    const unserved = content.checksOfClause(rebinding.value);
+
+    expect([served, unserved]).toEqual([[loopsCheck], []]);
   });
 });
 

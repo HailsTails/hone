@@ -13,7 +13,7 @@ import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-se
 import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import { checksPluginImportOf, projectedNamedChecksOf } from "./projected-checks.ts";
+import { checksPluginImportOf, createProjectedNamedChecks } from "./projected-checks.ts";
 
 const WALKER_ENGINE: Engine = { name: "walker" };
 
@@ -129,7 +129,7 @@ const WALKER_BINDING = {
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
-describe("projectedNamedChecksOf", () => {
+describe("createProjectedNamedChecks", () => {
   it("projects each ESLint binding's check under its rule id, with the piece's options, and no binding of another engine", () => {
     const skippedTests = createClauseAddress("CD-27#skipped-tests");
     assert(skippedTests.outcome === "ok");
@@ -157,7 +157,7 @@ describe("projectedNamedChecksOf", () => {
       ...PARAMETER_COUNT_BINDING,
       edition: firstEdition.value,
     };
-    const projectedNamedChecks = projectedNamedChecksOf({
+    const projectedNamedChecks = createProjectedNamedChecks({
       checks: pluginChecks,
       bindings: [skippedTestsBinding, walkerBinding, parameterCountBinding],
     });
@@ -204,7 +204,7 @@ describe("projectedNamedChecksOf", () => {
       edition: firstEdition.value,
     };
 
-    const projectedNamedChecks = projectedNamedChecksOf({
+    const projectedNamedChecks = createProjectedNamedChecks({
       checks,
       bindings: [scopedBinding, unscopedBinding],
     });
@@ -259,7 +259,7 @@ describe("projectedNamedChecksOf", () => {
         rule: "skipped-tests",
       },
     };
-    const projectedNamedChecks = projectedNamedChecksOf({
+    const projectedNamedChecks = createProjectedNamedChecks({
       checks: pluginChecks,
       bindings: [binding],
     });
@@ -300,7 +300,7 @@ describe("projectedNamedChecksOf", () => {
       ...SKIPPED_TESTS_BINDING,
       edition: firstEdition.value,
     };
-    const projectedNamedChecks = projectedNamedChecksOf({
+    const projectedNamedChecks = createProjectedNamedChecks({
       checks: pluginChecks,
       bindings: [{ ...skippedTestsBinding, settings: { module: "skipped-tests.ts" } }],
     });
@@ -330,7 +330,7 @@ describe("projectedNamedChecksOf", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerBinding: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
-    const projectedNamedChecks = projectedNamedChecksOf({
+    const projectedNamedChecks = createProjectedNamedChecks({
       checks: pluginChecks,
       bindings: [
         {
@@ -368,7 +368,7 @@ describe("projectedNamedChecksOf", () => {
       ...SKIPPED_TESTS_BINDING,
       edition: firstEdition.value,
     };
-    const projectedNamedChecks = projectedNamedChecksOf({
+    const projectedNamedChecks = createProjectedNamedChecks({
       checks: [teamSkippedTestsCheck],
       bindings: [
         {
@@ -406,7 +406,7 @@ describe("projectedNamedChecksOf", () => {
       ...SKIPPED_TESTS_BINDING,
       edition: firstEdition.value,
     };
-    const projectedNamedChecks = projectedNamedChecksOf({
+    const projectedNamedChecks = createProjectedNamedChecks({
       checks: [skippedTestsCheck, teamSkippedTestsCheck],
       bindings: [
         skippedTestsBinding,
@@ -442,7 +442,7 @@ describe("projectedNamedChecksOf", () => {
       ...SKIPPED_TESTS_BINDING,
       edition: firstEdition.value,
     };
-    const projectedNamedChecks = projectedNamedChecksOf({
+    const projectedNamedChecks = createProjectedNamedChecks({
       checks: [skippedTestsCheck],
       bindings: [
         {
@@ -477,7 +477,7 @@ describe("projectedNamedChecksOf", () => {
 
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectedNamedChecks = projectedNamedChecksOf({
+    const projectedNamedChecks = createProjectedNamedChecks({
       checks: [teamSkippedTestsCheck],
       bindings: [
         {
@@ -536,7 +536,7 @@ describe("projectedNamedChecksOf", () => {
 
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projected = projectedNamedChecksOf({
+    const projected = createProjectedNamedChecks({
       checks: [teamSkippedTestsCheck],
       bindings: [
         {
@@ -575,7 +575,7 @@ describe("projectedNamedChecksOf", () => {
   it("projects a selected check that has no version one clause", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectedNamedChecks = projectedNamedChecksOf({
+    const projectedNamedChecks = createProjectedNamedChecks({
       checks: [
         {
           name: "debug-call",

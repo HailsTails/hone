@@ -147,7 +147,7 @@ const CALL_PASSED_TO_EXPECT = createFirstEditionForm(
   },
   "an-assertion-shape",
 );
-const CALL_INSIDE_A_LITERAL_PASSED_TO_EXPECT: TestBodyForm = {
+const CALL_INSIDE_THE_VALUE_PASSED_TO_EXPECT: TestBodyForm = {
   ...CALL_PASSED_TO_EXPECT,
   introducedIn: "4",
 };
@@ -856,36 +856,36 @@ const findExpectedValueForm = (request: BodyRequest): TestBodyForm | undefined =
   return position === "property-value" ? TEMPLATE_IN_A_PROPERTY_VALUE : TEMPLATE_IN_EXPECTED_VALUE;
 };
 
-const mapLiteralToMembers = (request: FormRequest): readonly SyntaxNode[] | undefined => {
+type NestedCall = "a-call" | "none";
+
+const findNestedCall = (request: FormRequest): NestedCall => {
   const { syntaxApi, node } = request;
-  if (syntaxApi.isArrayLiteralExpression(node)) return node.elements;
-  if (!syntaxApi.isObjectLiteralExpression(node)) return undefined;
-  return node.properties.map((property) =>
-    syntaxApi.isPropertyAssignment(property) ? property.initializer : property,
+  if (syntaxApi.isFunctionLike(node))
+    return node.name !== undefined && syntaxApi.isComputedPropertyName(node.name)
+      ? findNestedCall({ syntaxApi, node: node.name })
+      : "none";
+  if (syntaxApi.isCallExpression(node)) return "a-call";
+  const call = syntaxApi.forEachChild(node, (child) =>
+    findNestedCall({ syntaxApi, node: child }) === "a-call" ? child : undefined,
   );
+  return call === undefined ? "none" : "a-call";
 };
 
-type ActedValue = "a-call" | "a-call-inside-a-literal" | "a-value";
+type ActedValue = "a-call" | "a-call-inside-the-value" | "a-value";
 
 const mapActualToActedValue = (request: FormRequest): ActedValue => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isCallExpression(node)) return "a-call";
-  const members = mapLiteralToMembers(request);
-  if (members !== undefined)
-    return members.some(
-      (member) => mapActualToActedValue({ syntaxApi, node: member }) !== "a-value",
-    )
-      ? "a-call-inside-a-literal"
-      : "a-value";
   const inner = syntaxApi.isAwaitExpression(node)
     ? node.expression
     : mapWrapperToExpression({ syntaxApi, node });
-  return inner === undefined ? "a-value" : mapActualToActedValue({ syntaxApi, node: inner });
+  if (inner !== undefined) return mapActualToActedValue({ syntaxApi, node: inner });
+  return findNestedCall(request) === "a-call" ? "a-call-inside-the-value" : "a-value";
 };
 
 const ASSERTED_CALL_FORMS: Readonly<Record<ActedValue, TestBodyForm | undefined>> = {
   "a-call": CALL_PASSED_TO_EXPECT,
-  "a-call-inside-a-literal": CALL_INSIDE_A_LITERAL_PASSED_TO_EXPECT,
+  "a-call-inside-the-value": CALL_INSIDE_THE_VALUE_PASSED_TO_EXPECT,
   "a-value": undefined,
 };
 

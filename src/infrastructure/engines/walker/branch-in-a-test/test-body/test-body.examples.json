@@ -253,6 +253,14 @@
       "expectedLines": [2],
       "edition": "4",
       "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "a mocked double's calls passed to expect",
+      "fileName": "read-calls.test.ts",
+      "source": "declare const read: (path: string) => string;\nread(\"a\");\nexpect(vi.mocked(read).mock.calls).toEqual([[\"a\"]]);\n",
+      "expectedLines": [3],
+      "edition": "4",
+      "check": "call-inside-an-assertion#test-body"
     }
   ],
   "allow": [
