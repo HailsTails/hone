@@ -2,8 +2,6 @@ import {
   checkAddressTextOf,
   checkNamesOf,
 } from "../../../domain/language-layer/check-address-text.ts";
-import { createClauseChecks } from "../../../domain/language-layer/clause-checks.ts";
-import { createCheckEngines } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
@@ -21,7 +19,7 @@ import type {
 import {
   type CheckChoiceRefusal,
   type ChosenCheck,
-  namedCheckChoicesOf,
+  createNamedCheckChoices,
   type RuleSetCatalogue,
   sameRuleSet,
 } from "../../../domain/settings/check-choices.ts";
@@ -300,11 +298,8 @@ const bindNamedSettings = (
   if (shared !== undefined) {
     return { outcome: "failed", error: shared };
   }
-  const contents = catalogues.value.map(({ catalogue }) => catalogue);
-  const choices = namedCheckChoicesOf({
+  const choices = createNamedCheckChoices({
     catalogues: catalogues.value,
-    engines: createCheckEngines({ catalogues: contents }),
-    clauseChecks: createClauseChecks({ catalogues: contents }),
     checks: file.checks,
     checkSettings: file.checkSettings,
     forfeitureOverrides: file.forfeitureOverrides,

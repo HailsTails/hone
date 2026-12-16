@@ -1,9 +1,14 @@
-import { type ClauseChecks, mapClauseToChecks } from "../language-layer/clause-checks.ts";
-import type { CheckEngines } from "../language-layer/rule-content.ts";
+import {
+  type ClauseChecks,
+  createClauseChecks,
+  mapClauseToChecks,
+} from "../language-layer/clause-checks.ts";
+import { createRuleContent, type RuleContent } from "../language-layer/rule-content.ts";
 import type {
   CataloguedClause,
   Check,
   ClauseSight,
+  Symptom,
   SymptomCatalogue,
 } from "../language-layer/symptom-catalogue.ts";
 import type { Result } from "../result.ts";
@@ -14,7 +19,12 @@ import { ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { OverrideForfeiture } from "./assessment.ts";
 import type { ConventionKey } from "./conventions.ts";
 import { everyOk } from "./every-ok.ts";
-import { type ListedAddress, listedAddressText, sameListedAddress } from "./listed-address.ts";
+import {
+  type ListedAddress,
+  listedAddressText,
+  mapListedAddressToCheckAddress,
+  sameListedAddress,
+} from "./listed-address.ts";
 import type { GivenCheckSettings, GivenForfeitureOverride, ListedCheck } from "./settings-file.ts";
 
 export type RuleSetCatalogue = {
@@ -93,7 +103,7 @@ type ResolvedCheck = {
 type CatalogueRequest = { readonly catalogues: readonly RuleSetCatalogue[] };
 
 type EnginesRequest = CatalogueRequest & {
-  readonly engines: Pick<CheckEngines, "checkWithEngines">;
+  readonly content: Pick<RuleContent<keyof Symptom, Check>, "check">;
   readonly clauseChecks: ClauseChecks;
 };
 
@@ -139,10 +149,10 @@ const listingOfClause = (request: {
     ? "review-only"
     : "other";
 
-const checkOf = (
+const mapListedAddressToCheck = (
   request: EnginesRequest & { readonly address: ListedAddress },
 ): Result<Check, CheckChoiceRefusal> => {
-  const found = request.engines.checkWithEngines(request.address);
+  const found = request.content.check(mapListedAddressToCheckAddress(request));
   if (found.outcome === "ok") {
     return found;
   }
@@ -189,7 +199,7 @@ const choiceOf = (request: {
 const resolvedCheckOf = (
   request: EnginesRequest & { readonly listed: ListedCheck },
 ): Result<ResolvedCheck, CheckChoiceRefusal> => {
-  const found = checkOf({ ...request, address: request.listed.address });
+  const found = mapListedAddressToCheck({ ...request, address: request.listed.address });
   if (found.outcome === "failed") {
     return found;
   }
@@ -290,7 +300,7 @@ const findRunningGiven = <Given extends { readonly address: ListedAddress }>(
     readonly refusal: "check-settings-refused" | "forfeiture-override-refused";
   },
 ): Result<Given, CheckChoiceRefusal> => {
-  const found = checkOf({ ...request, address: request.given.address });
+  const found = mapListedAddressToCheck({ ...request, address: request.given.address });
   if (found.outcome === "failed") return found;
   const listing = findListing({ ...request, address: request.given.address });
   return listing === "run"
@@ -328,7 +338,7 @@ const namedChoiceOf = (request: {
   };
 };
 
-export const namedCheckChoicesOf = (
+const mapListingsToChoices = (
   request: ChoicesRequest,
 ): Result<NamedCheckChoices, CheckChoiceRefusal> => {
   const resolved = resolvedChecksOf(request);
@@ -369,3 +379,14 @@ export const namedCheckChoicesOf = (
         },
       };
 };
+
+export const createNamedCheckChoices = (
+  request: Omit<ChoicesRequest, "content" | "clauseChecks">,
+): Result<NamedCheckChoices, CheckChoiceRefusal> =>
+  mapListingsToChoices({
+    ...request,
+    content: createRuleContent({ catalogues: request.catalogues }),
+    clauseChecks: createClauseChecks({
+      catalogues: request.catalogues.map(({ catalogue }) => catalogue),
+    }),
+  });

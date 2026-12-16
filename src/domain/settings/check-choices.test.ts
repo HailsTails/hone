@@ -1,7 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createClauseChecks } from "../language-layer/clause-checks.ts";
-import { createCheckEngines } from "../language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -15,7 +13,7 @@ import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { createClauseAddress } from "../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
-import { namedCheckChoicesOf, type RuleSetCatalogue } from "./check-choices.ts";
+import { createNamedCheckChoices, type RuleSetCatalogue } from "./check-choices.ts";
 import { everyOk } from "./every-ok.ts";
 import type { GivenCheckSettings, ListedCheck } from "./settings-file.ts";
 
@@ -159,7 +157,7 @@ const LISTED_LOOPS: ListedCheck = {
 
 const CATALOGUE_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
 
-describe("namedCheckChoicesOf", () => {
+describe("createNamedCheckChoices", () => {
   it("keeps different editions for two checks that share an implementation", () => {
     const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -174,10 +172,8 @@ describe("namedCheckChoicesOf", () => {
       values: { edition: "2" },
     };
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
-      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
-      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: LISTED_TEST_BODY,
       checkSettings: [first, second],
       forfeitureOverrides: [],
@@ -209,10 +205,8 @@ describe("namedCheckChoicesOf", () => {
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
-      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
-      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: [
         {
           address: { ruleSet: "hone", check: "loop-keyword#test-body" },
@@ -244,10 +238,8 @@ describe("namedCheckChoicesOf", () => {
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
     const [listed] = LISTED_TEST_BODY;
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
-      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
-      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: [listed],
       checkSettings: [],
       forfeitureOverrides: [],
@@ -278,10 +270,8 @@ describe("namedCheckChoicesOf", () => {
       values: { edition: "2" },
     };
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
-      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
-      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: LISTED_TEST_BODY,
       checkSettings: [settings],
       forfeitureOverrides: [],
@@ -304,10 +294,8 @@ describe("namedCheckChoicesOf", () => {
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
-      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
-      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
       forfeitureOverrides: [],
@@ -341,7 +329,7 @@ describe("namedCheckChoicesOf", () => {
       clause: teamLoopsClause,
     };
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: [
         ...fixtures.catalogues,
         {
@@ -354,12 +342,6 @@ describe("namedCheckChoicesOf", () => {
           },
         },
       ],
-      engines: createCheckEngines({
-        catalogues: [fixtures.settingsCatalogue, { checks: [teamLoops] }],
-      }),
-      clauseChecks: createClauseChecks({
-        catalogues: [fixtures.settingsCatalogue, { checks: [teamLoops] }],
-      }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
       forfeitureOverrides: [],
@@ -378,12 +360,10 @@ describe("namedCheckChoicesOf", () => {
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
     const grownChecks = [...fixtures.settingsCatalogue.checks, fixtures.rebindingLayering];
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: [
         { ruleSet: "hone", catalogue: { ...fixtures.settingsCatalogue, checks: grownChecks } },
       ],
-      engines: createCheckEngines({ catalogues: [{ checks: grownChecks }] }),
-      clauseChecks: createClauseChecks({ catalogues: [{ checks: grownChecks }] }),
       checks: [...LISTED_TEST_BODY, LISTED_LOOPS],
       checkSettings: [],
       forfeitureOverrides: [],
@@ -520,10 +500,8 @@ describe("namedCheckChoicesOf", () => {
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
-      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
-      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks,
       checkSettings,
       forfeitureOverrides: [],
@@ -542,10 +520,8 @@ describe("namedCheckChoicesOf", () => {
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
     const [first, second] = LISTED_TEST_BODY;
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
-      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
-      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
       forfeitureOverrides: [{ address: second.address, forfeiture: "no-new-findings" }],
@@ -621,10 +597,8 @@ describe("namedCheckChoicesOf", () => {
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
-      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
-      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks,
       checkSettings: [],
       forfeitureOverrides,
@@ -648,10 +622,8 @@ describe("namedCheckChoicesOf", () => {
       },
     ] satisfies readonly ListedCheck[];
 
-    const choices = namedCheckChoicesOf({
+    const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
-      engines: createCheckEngines({ catalogues: [fixtures.settingsCatalogue] }),
-      clauseChecks: createClauseChecks({ catalogues: [fixtures.settingsCatalogue] }),
       checks,
       checkSettings: [],
       forfeitureOverrides: [],

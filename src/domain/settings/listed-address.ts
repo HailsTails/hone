@@ -1,4 +1,9 @@
-import { type CheckAddressText, isCheckAddressText } from "../language-layer/check-address-text.ts";
+import {
+  CHECK_ADDRESS_SEPARATOR,
+  type CheckAddressText,
+  isCheckAddressText,
+} from "../language-layer/check-address-text.ts";
+import type { CheckAddress } from "../language-layer/symptom-catalogue.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import {
   type OwnedName,
@@ -23,6 +28,17 @@ const ownedNameOfAddress = (request: { readonly address: ListedAddress }): Owned
   ruleSet: request.address.ruleSet,
   name: request.address.check,
 });
+
+export const mapListedAddressToCheckAddress = (request: {
+  readonly address: ListedAddress;
+}): CheckAddress => {
+  const { ruleSet, check } = request.address;
+  const separator = check.indexOf(CHECK_ADDRESS_SEPARATOR);
+  return {
+    name: check.slice(separator + 1),
+    symptom: { ruleSet, name: check.slice(0, separator) },
+  };
+};
 
 export const listedAddressText = (request: { readonly address: ListedAddress }): string =>
   ownedNameText(ownedNameOfAddress(request));

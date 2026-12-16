@@ -41,9 +41,12 @@ export type NamedBanUnheld = {
 
 export type ExampleAddress = { readonly recipe: OwnedName; readonly anchor: string };
 
-export type RuleContent<Field extends keyof Symptom = keyof Symptom> = {
+export type RuleContent<
+  Field extends keyof Symptom = keyof Symptom,
+  Each extends CheckContent = CheckContent,
+> = {
   readonly symptom: (address: SymptomAddress) => Result<Pick<Symptom, Field>, SymptomUnheld>;
-  readonly check: (address: CheckAddress) => Result<CheckContent, CheckUnheld>;
+  readonly check: (address: CheckAddress) => Result<Each, CheckUnheld>;
   readonly recipe: (address: OwnedName) => Result<Recipe, RecipeUnheld>;
   readonly case: (address: OwnedName) => Result<Case, CaseUnheld>;
   readonly caseNamed: (name: string) => Result<Case, CaseNameUnheld>;
@@ -53,12 +56,11 @@ export type RuleContent<Field extends keyof Symptom = keyof Symptom> = {
   readonly examplesOfForm: (answered: AnsweredForm) => readonly ExampleAddress[];
 };
 
-export type RuleSetContent = {
+export type RuleSetContent<Each extends CheckContent = CheckContent> = {
   readonly ruleSet: RuleSetIdentity;
-  readonly catalogue: Pick<
-    CatalogueContent,
-    "symptoms" | "checks" | "recipes" | "cases" | "namedBans"
-  >;
+  readonly catalogue: Pick<CatalogueContent, "symptoms" | "recipes" | "cases" | "namedBans"> & {
+    readonly checks: readonly Each[];
+  };
 };
 
 export type QualifiedCheckAddress = {
@@ -66,21 +68,15 @@ export type QualifiedCheckAddress = {
   readonly check: CheckAddressText;
 };
 
-export type QualifiedCheckUnheld = {
-  readonly kind: "check-unheld";
-  readonly address: QualifiedCheckAddress;
-};
-
 export type ObservedCheck = QualifiedCheckAddress & { readonly mechanism: EngineId };
 
 export type ObservedCheckMiss = {
-  readonly kind: "check-unheld" | "engine-unbound";
+  readonly kind: "observed-check-unheld" | "engine-unbound";
   readonly observed: ObservedCheck;
 };
 
 export type CheckEngines<Held extends Check = Check> = {
   readonly checks: readonly Held[];
-  readonly checkWithEngines: (address: QualifiedCheckAddress) => Result<Held, QualifiedCheckUnheld>;
   readonly checkOnEngine: (observed: ObservedCheck) => Result<Held, ObservedCheckMiss>;
 };
 
@@ -216,9 +212,9 @@ const createSymptomUnheld = (symptom: SymptomAddress): SymptomUnheld => ({
   symptom,
 });
 
-export const createRuleContent = (request: {
-  readonly catalogues: readonly RuleSetContent[];
-}): RuleContent => {
+export const createRuleContent = <Each extends CheckContent>(request: {
+  readonly catalogues: readonly RuleSetContent<Each>[];
+}): RuleContent<keyof Symptom, Each> => {
   const { catalogues } = request;
   const checksOfSymptom = createChecksIndex({ catalogues });
   const examples = createExamplesIndex({ catalogues });
@@ -297,25 +293,16 @@ export const createCheckEngines = <Held extends Check>(request: {
     contents: checks,
     address: (check) => qualifiedCheckAddressOf({ check }),
   });
-  const checkWithEngines = (address: QualifiedCheckAddress): Result<Held, QualifiedCheckUnheld> => {
-    const check = index.get(
-      qualifiedAddressOf({ ruleSet: address.ruleSet, address: address.check }),
-    );
-    return check === undefined
-      ? { outcome: "failed", error: { kind: "check-unheld", address } }
-      : { outcome: "ok", value: check };
-  };
   return {
     checks,
-    checkWithEngines,
     checkOnEngine: ({ ruleSet, check: address, mechanism }) => {
       const observed = { ruleSet, check: address, mechanism };
-      const check = checkWithEngines(observed);
-      if (check.outcome === "failed") {
-        return { outcome: "failed", error: { kind: "check-unheld", observed } };
+      const check = index.get(qualifiedAddressOf({ ruleSet, address }));
+      if (check === undefined) {
+        return { outcome: "failed", error: { kind: "observed-check-unheld", observed } };
       }
-      return mapCheckToEngineBinding({ check: check.value, engine: mechanism }) === "bound"
-        ? check
+      return mapCheckToEngineBinding({ check, engine: mechanism }) === "bound"
+        ? { outcome: "ok", value: check }
         : { outcome: "failed", error: { kind: "engine-unbound", observed } };
     },
   };
