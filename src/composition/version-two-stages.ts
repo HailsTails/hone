@@ -37,6 +37,7 @@ import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
 import type { Result } from "../domain/result.ts";
+import type { RuleSetCatalogue } from "../domain/settings/check-choices.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createLandingDirectivesPort } from "../infrastructure/engines/landing-directives.ts";
 import { createLandingReaders } from "../infrastructure/engines/protocol/landing/landing-readers.ts";
@@ -108,6 +109,7 @@ const readSettingsStage = (
 const createRecordsStage = (
   request: StagesRequest & {
     readonly catalogue: SymptomCatalogue;
+    readonly catalogues: readonly RuleSetCatalogue[];
     readonly recordsAtBase: BaseReads["records"];
   },
 ): Result<RecordsReading, RunLoadFailure> => {
@@ -124,7 +126,7 @@ const createRecordsStage = (
     source,
     readAtBase: () => request.recordsAtBase({ source }),
     recordsReader,
-    catalogue: request.catalogue,
+    catalogues: request.catalogues,
   });
   return read.outcome === "failed"
     ? {

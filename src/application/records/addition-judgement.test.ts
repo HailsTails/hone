@@ -112,7 +112,7 @@ describe("judging a stated location against the records held", () => {
       recordsEditor,
       request: createRequest(webhook),
       documents: [heldDocument, otherDocument],
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
     });
 
     expect(judgement).toEqual({
@@ -121,7 +121,7 @@ describe("judging a stated location against the records held", () => {
     });
     expect(recordsReader.recordsReadingOf).toHaveBeenCalledWith({
       documents: [otherDocument, addedDocument],
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
       base: { measured: "no", base: { state: "not-given" } },
     });
   });
@@ -165,7 +165,7 @@ describe("judging a stated location against the records held", () => {
       recordsEditor,
       request: createRequest(webhook),
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
     });
 
     expect(judgement).toEqual({
@@ -221,7 +221,7 @@ describe("judging a stated location against the records held", () => {
       recordsEditor,
       request: createRequest(webhook),
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
     });
 
     expect(judgement).toEqual({
@@ -270,7 +270,7 @@ describe("judging a stated location against the records held", () => {
       recordsEditor,
       request: createRequest(webhook),
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
     });
 
     expect(judgement.outcome).toBe("ok");
@@ -308,7 +308,7 @@ describe("judging a stated location against the records held", () => {
       recordsEditor,
       request,
       documents: [],
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
     });
 
     expect(judgement).toEqual({
@@ -344,7 +344,7 @@ describe("reading the records with edited documents in place of the files they r
     const reading = readEditedRecords({
       recordsReader,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
       edited: [addedDocument],
     });
 

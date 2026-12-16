@@ -252,7 +252,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -276,7 +276,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -304,7 +304,7 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -359,7 +359,12 @@ describe("the authorised location a person's arguments write", () => {
         outsideParty: "stripe",
       },
       documents: [],
-      catalogue: { ...reportCatalogue, symptoms: [CLAIMED_TYPE, outsideImport] },
+      catalogues: [
+        {
+          ruleSet: "hone",
+          catalogue: { ...reportCatalogue, symptoms: [CLAIMED_TYPE, outsideImport] },
+        },
+      ],
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -404,7 +409,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook, targetType: "ReadonlyArray<RowShape>" },
       documents: [],
-      catalogue: { ...reportCatalogue, symptoms: [castSite] },
+      catalogues: [{ ruleSet: "hone", catalogue: { ...reportCatalogue, symptoms: [castSite] } }],
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -445,7 +450,7 @@ describe("the authorised location a person's arguments write", () => {
         outsideParty: "stripe",
       },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: readerRefusing([{ place: addedPlace, refusals: [refusal] }]),
       recordsEditor,
     });
@@ -504,7 +509,12 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
       },
       documents: [],
-      catalogue: { ...reportCatalogue, symptoms: [CLAIMED_TYPE, loopKeyword] },
+      catalogues: [
+        {
+          ruleSet: "hone",
+          catalogue: { ...reportCatalogue, symptoms: [CLAIMED_TYPE, loopKeyword] },
+        },
+      ],
       recordsReader: readerRefusing([{ place: addedPlace, refusals: [refusal] }]),
       recordsEditor,
     });
@@ -547,7 +557,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: readerRefusing([{ place: addedPlace, refusals: [refusal] }]),
       recordsEditor,
     });
@@ -577,7 +587,7 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: { name: acme.value }, name: "claimed-type" },
       },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -625,7 +635,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: other },
       documents: [webhookDocument, unrelatedDocument],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader,
       recordsEditor,
     });
@@ -636,7 +646,7 @@ describe("the authorised location a person's arguments write", () => {
     });
     expect(recordsReader.recordsReadingOf).toHaveBeenCalledWith({
       documents: [unrelatedDocument, bothDocument],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       base: { measured: "no", base: { state: "not-given" } },
     });
   });
@@ -664,7 +674,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [webhookDocument],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: readerRefusing([
         { place: otherPlace, refusals: [{ kind: "duplicate", of: addedPlace }] },
       ]),
@@ -705,7 +715,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: readerRefusing([
         {
           place: otherPlace,
@@ -741,7 +751,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook, rootCause: "no" },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: readerRefusing([
         {
           place: addedPlace,
@@ -775,7 +785,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: readerRefusing([
         {
           place: addedPlace,
@@ -818,7 +828,7 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: TOOL_RULE_SET, name: "no-such-symptom" },
       },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: readerRefusing([
         {
           place: addedPlace,
@@ -855,7 +865,7 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" },
       },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -893,7 +903,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [{ file: recordsFile, document: { records: [] } }],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor: editorAdding({
         added: { outcome: "failed", error: editFailure },
@@ -918,7 +928,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
       recordsReader: {
         recordsReadingOf: vi
           .fn<RecordsReader["recordsReadingOf"]>()

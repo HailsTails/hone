@@ -205,7 +205,7 @@ describe("Hone's records over a real hone-records folder with a real git base", 
       recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
-      catalogue: holding.value.catalogue,
+      catalogues: [{ ruleSet: "hone", catalogue: holding.value.catalogue }],
     });
 
     expect(records).toMatchObject(BASE_JUDGED_READING);

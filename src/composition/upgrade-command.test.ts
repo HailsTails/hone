@@ -513,6 +513,7 @@ describe("createFoundTreeReach", () => {
 
     const records = reach.stages.records({
       catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
     const [[handed]] = foundSource.mock.calls;
@@ -530,7 +531,7 @@ describe("createFoundTreeReach", () => {
         [
           {
             documents: [],
-            catalogue: CATALOGUE,
+            catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
             base: { measured: "yes", documents: [], unmapped: [] },
           },
         ],

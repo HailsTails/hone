@@ -70,7 +70,7 @@ type AuthorisedSymptom = FiledSymptom & { readonly reach: AuthorisedReach };
 type DebtSymptom = { readonly symptom: SymptomAddress; readonly reach: SymptomReach };
 
 export type RecordLookups = Pick<SymptomCatalogue, "namedBans"> & {
-  readonly content: Pick<RuleContent, "symptom" | "check" | "recipe" | "caseNamed">;
+  readonly content: Pick<RuleContent, "symptom" | "check" | "recipe" | "case" | "caseNamed">;
   readonly recordsFolder: RepoPath;
 };
 
@@ -153,9 +153,11 @@ export const createOwing = (
   request: Pick<RecordLookups, "content"> & {
     readonly case: string;
     readonly owes: string;
+    readonly ruleSet: RuleSetIdentity;
   },
 ): Owing => {
-  const found = request.content.caseNamed(request.case);
+  const owned = request.content.case({ ruleSet: request.ruleSet, name: request.case });
+  const found = owned.outcome === "ok" ? owned : request.content.caseNamed(request.case);
   return found.outcome === "failed"
     ? {
         matches: "not-the-catalogue",
@@ -471,6 +473,7 @@ const resolveStatedAuthorisedLocation = (
         content: request.content,
         case: form.value.case,
         owes: form.value.owes,
+        ruleSet: filed.value.symptom.ruleSet,
       }),
       whyChain: form.value.whyChain,
     },

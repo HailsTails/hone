@@ -24,7 +24,6 @@ import {
 import { mapRecordsFileToStanding } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
@@ -279,13 +278,13 @@ export const readRecords = (
 export const createRecordsReader = (request: {
   readonly recordsFolder: RepoPath;
 }): RecordsReader => ({
-  recordsReadingOf: ({ documents, catalogue, base }) =>
+  recordsReadingOf: ({ documents, catalogues, base }) =>
     readRecords({
       recordsFolder: request.recordsFolder,
       documents,
       base,
-      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-      symptoms: catalogue.symptoms,
-      namedBans: catalogue.namedBans,
+      content: createRuleContent({ catalogues }),
+      symptoms: catalogues.flatMap(({ catalogue }) => catalogue.symptoms),
+      namedBans: catalogues.flatMap(({ catalogue }) => catalogue.namedBans),
     }),
 });

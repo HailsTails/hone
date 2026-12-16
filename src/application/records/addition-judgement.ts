@@ -1,4 +1,3 @@
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type {
   RecordPlace,
   RecordRefusal,
@@ -10,6 +9,7 @@ import type { RecordAddition } from "../../domain/records/hone-records/records-e
 import { mapRefusedToRefusalsAt } from "../../domain/records/hone-records/refusals-at-place.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
+import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
@@ -24,7 +24,7 @@ export type AdditionJudgingPorts = {
 type HeldRecords = {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly documents: readonly RecordsDocument[];
-  readonly catalogue: SymptomCatalogue;
+  readonly catalogues: readonly RuleSetCatalogue[];
 };
 
 export type AdditionJudgement =
@@ -48,7 +48,7 @@ export const readEditedRecords = (
       ...request.documents.filter((document) => !editedFiles.has(document.file)),
       ...request.edited,
     ],
-    catalogue: request.catalogue,
+    catalogues: request.catalogues,
     base: UNMEASURED_BASE,
   });
   return reading.outcome === "failed"

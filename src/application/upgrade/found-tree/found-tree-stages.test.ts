@@ -45,6 +45,7 @@ describe("createFoundTreeStages", () => {
 
     const records = stages.records({
       catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
 
@@ -59,7 +60,7 @@ describe("createFoundTreeStages", () => {
         [
           {
             documents: [],
-            catalogue: CATALOGUE,
+            catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
             base: { measured: "yes", documents: [], unmapped: [] },
           },
         ],
@@ -88,6 +89,7 @@ describe("createFoundTreeStages", () => {
 
     const records = stages.records({
       catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
 
@@ -97,7 +99,7 @@ describe("createFoundTreeStages", () => {
         [
           {
             documents: [],
-            catalogue: CATALOGUE,
+            catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
             base: {
               measured: "no",
               base: {
@@ -128,6 +130,7 @@ describe("createFoundTreeStages", () => {
 
     const records = stages.records({
       catalogue: CATALOGUE,
+      catalogues: [{ ruleSet: "hone", catalogue: CATALOGUE }],
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
 

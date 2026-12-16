@@ -90,6 +90,7 @@ export type VersionTwoStages = {
   readonly reads: (request: { readonly base: ResolvedBase }) => BaseReads;
   readonly records: (request: {
     readonly catalogue: SymptomCatalogue;
+    readonly catalogues: readonly RuleSetCatalogue[];
     readonly recordsAtBase: BaseReads["records"];
   }) => Result<RecordsReading, RunLoadFailure>;
   readonly tree: (request: {
@@ -225,6 +226,7 @@ export const createVersionTwoInputs = (request: {
   const reads = request.stages.reads({ base: base.value });
   const records = request.stages.records({
     catalogue: settled.value.catalogue,
+    catalogues: settled.value.catalogues,
     recordsAtBase: reads.records,
   });
   if (records.outcome === "failed") {

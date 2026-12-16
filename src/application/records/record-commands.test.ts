@@ -2528,7 +2528,7 @@ describe("hone authorise over the person's arguments", () => {
     const authorised = authorise({
       ports: {
         recordsFolder,
-        catalogue: reportCatalogue,
+        catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAuthorisingEditor({ added: [authorisedDocument], additionPlace }),
         source: sourceOf({ documents: [] }),
@@ -2564,7 +2564,7 @@ describe("hone authorise over the person's arguments", () => {
     const authorised = authorise({
       ports: {
         recordsFolder,
-        catalogue: reportCatalogue,
+        catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
         recordsReader: readerRefusing({
           refused: [
             {
@@ -2609,7 +2609,7 @@ describe("hone authorise over the person's arguments", () => {
     const authorised = authorise({
       ports: {
         recordsFolder,
-        catalogue: reportCatalogue,
+        catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
         recordsReader: readerRefusing({
           refused: [
             {
@@ -2671,7 +2671,7 @@ describe("hone authorise over the person's arguments", () => {
     const authorised = authorise({
       ports: {
         recordsFolder,
-        catalogue: reportCatalogue,
+        catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
         recordsReader,
         recordsEditor: createAuthorisingEditor({ added: [authorisedDocument], additionPlace }),
         source: sourceOf({ documents: [authorisedDocument] }),
@@ -2711,7 +2711,7 @@ describe("hone authorise over the person's arguments", () => {
     const authorised = authorise({
       ports: {
         recordsFolder,
-        catalogue: reportCatalogue,
+        catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAuthorisingEditor({ added: [authorisedDocument], additionPlace }),
         source: sourceOf({ documents: [] }),
@@ -2745,7 +2745,7 @@ describe("hone authorise over the person's arguments", () => {
     const authorised = authorise({
       ports: {
         recordsFolder,
-        catalogue: reportCatalogue,
+        catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
         recordsReader,
         recordsEditor: createAuthorisingEditor({ added: [authorisedDocument], additionPlace }),
         source: {
@@ -2798,7 +2798,7 @@ describe("hone authorise over the person's arguments", () => {
       authorise({
         ports: {
           recordsFolder: recordsFolder.value,
-          catalogue: reportCatalogue,
+          catalogues: [{ ruleSet: "hone", catalogue: reportCatalogue }],
           recordsReader: READER_HOLDING_NOTHING,
           recordsEditor,
           source: sourceOf({ documents: [] }),

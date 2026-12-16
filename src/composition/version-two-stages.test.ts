@@ -708,11 +708,15 @@ describe("createVersionTwoStages", () => {
     });
     const reads = stages.reads({ base: { measured: "no", base: { state: "not-given" } } });
 
-    stages.records({ catalogue, recordsAtBase: reads.records });
+    stages.records({
+      catalogue,
+      catalogues: [{ ruleSet: "hone", catalogue }],
+      recordsAtBase: reads.records,
+    });
 
     expect(recordsReadingOf).toHaveBeenCalledExactlyOnceWith({
       documents: [],
-      catalogue,
+      catalogues: [{ ruleSet: "hone", catalogue }],
       base: { measured: "no", base: { state: "not-given" } },
     });
   });
@@ -728,7 +732,11 @@ describe("createVersionTwoStages", () => {
     const stages = createStages({ git: GIT_LISTING_NOTHING, repoRoot, installRoot });
     const reads = stages.reads({ base: { measured: "no", base: { state: "not-given" } } });
 
-    const records = stages.records({ catalogue, recordsAtBase: reads.records });
+    const records = stages.records({
+      catalogue,
+      catalogues: [{ ruleSet: "hone", catalogue }],
+      recordsAtBase: reads.records,
+    });
 
     expect(records).toEqual({
       outcome: "ok",
@@ -766,7 +774,11 @@ describe("createVersionTwoStages", () => {
 
     const reads = stages.reads({ base });
 
-    const records = stages.records({ catalogue, recordsAtBase: reads.records });
+    const records = stages.records({
+      catalogue,
+      catalogues: [{ ruleSet: "hone", catalogue }],
+      recordsAtBase: reads.records,
+    });
 
     expect({ records, pathsAt: pathsAt.mock.calls }).toEqual({
       records: {

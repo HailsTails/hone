@@ -185,7 +185,15 @@ describe("createVersionTwoProjection", () => {
     }).toEqual({
       base: [[{ request: { kind: "none" } }]],
       reads: [[{ base: { measured: "no", base: { state: "not-given" } } }]],
-      records: [[{ catalogue: REPORT_CATALOGUE, recordsAtBase: BASE_READS.records }]],
+      records: [
+        [
+          {
+            catalogue: REPORT_CATALOGUE,
+            catalogues: [{ ruleSet: "hone", catalogue: REPORT_CATALOGUE }],
+            recordsAtBase: BASE_READS.records,
+          },
+        ],
+      ],
     });
   });
 
