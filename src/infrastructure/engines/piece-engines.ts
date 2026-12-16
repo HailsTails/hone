@@ -4,7 +4,7 @@ import type { PathPort } from "../../application/ports/host/path-port.ts";
 import {
   type AddressedCheck,
   type CheckAddressText,
-  checkAddressTextOf,
+  mapCheckToAddressText,
   checkNamesOf,
 } from "../../domain/language-layer/check-address-text.ts";
 import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
@@ -52,7 +52,7 @@ const namedBindingOf = (request: {
   readonly engine: Engine;
   readonly check: AddressedCheck;
 }): Bound => {
-  const address = checkAddressTextOf(request);
+  const address = mapCheckToAddressText(request);
   const names = checkNamesOf({ text: address });
   if (names === undefined) {
     return { outcome: "ok", value: [] };

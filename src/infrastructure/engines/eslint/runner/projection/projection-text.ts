@@ -3,6 +3,8 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import {
   clauseAddressText,
+  createClauseIndex,
+  readClauseEntries,
   sameClauseAddress,
 } from "../../../../../domain/rule-set/clause-address.ts";
 import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
@@ -157,9 +159,14 @@ const fileRecordsOf = (request: {
 const distinctSortedClauses = (request: {
   readonly clauses: readonly ClauseAddress[];
 }): readonly ClauseAddress[] =>
-  [...new Map(request.clauses.map((address) => [clauseAddressText({ address }), address]))]
-    .sort(([left], [right]) => codeUnitOrder({ left, right }))
-    .map(([, address]) => address);
+  readClauseEntries({
+    index: createClauseIndex({ entries: request.clauses.map((address) => [address, address]) }),
+  }).toSorted((left, right) =>
+    codeUnitOrder({
+      left: clauseAddressText({ address: left }),
+      right: clauseAddressText({ address: right }),
+    }),
+  );
 
 const clausesOfEachFile = (request: {
   readonly records: readonly FileRecord[];

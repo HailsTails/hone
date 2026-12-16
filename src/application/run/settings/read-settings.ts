@@ -1,5 +1,5 @@
 import {
-  checkAddressTextOf,
+  mapCheckToAddressText,
   checkNamesOf,
 } from "../../../domain/language-layer/check-address-text.ts";
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
@@ -240,7 +240,7 @@ const checkSharedAcrossRuleSetsOf = (request: {
 }): VersionTwoLoadFailure | undefined => {
   const held = request.catalogues.flatMap(({ ruleSet, catalogue }) =>
     catalogue.checks.map((check) => ({
-      address: checkAddressTextOf({ check }),
+      address: mapCheckToAddressText({ check }),
       owner: ruleSet === TOOL_RULE_SET ? TOOL_RULE_SET : ruleSet.name,
     })),
   );

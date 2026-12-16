@@ -11,7 +11,6 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { clauseAddressText } from "../../../../../domain/rule-set/clause-address.ts";
 import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
 import type {
   NativeException,
@@ -303,12 +302,10 @@ export const createVersionOneProjectionPort = (platform: {
           files: plan.value.roots.map((root) =>
             mapRootToSlicePath({ root, projectionFile: platform.projectionFile }),
           ),
-          ruleIds: new Map(
-            plan.value.clauses.map(({ address, ruleId }) => [
-              clauseAddressText({ address }),
-              ruleId,
-            ]),
-          ),
+          clauseRuleIds: plan.value.clauses.map(({ address, ruleId }) => ({
+            clause: address,
+            ruleId,
+          })),
         },
       };
     },

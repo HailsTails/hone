@@ -2,7 +2,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import {
   type AddressedCheck,
-  checkAddressTextOf,
+  mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
@@ -16,7 +16,7 @@ import {
 } from "../../disciplines-file/version-one-names.ts";
 
 const byAddress = (left: AddressedCheck, right: AddressedCheck): number =>
-  checkAddressTextOf({ check: left }).localeCompare(checkAddressTextOf({ check: right }));
+  mapCheckToAddressText({ check: left }).localeCompare(mapCheckToAddressText({ check: right }));
 
 const checksNamedFor = (request: {
   readonly named: NamedClause;

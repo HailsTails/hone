@@ -3,16 +3,17 @@ import { assert, describe, expect, it } from "vitest";
 import { createCatalogueName } from "./catalogue-name.ts";
 import {
   CHECK_ADDRESS_SEPARATOR,
-  checkAddressOfNames,
-  checkAddressTextOf,
+  mapCheckNamesToAddressText,
+  mapCheckToAddressText,
   checkNamesOf,
+  createCheckNames,
 } from "./check-address-text.ts";
 
-describe("checkAddressTextOf", () => {
+describe("mapCheckToAddressText", () => {
   it("spells a check's address as its symptom, the address separator and its name", () => {
     const check = { name: "class-keyword", symptom: { name: "authored-class-or-this" } };
 
-    const address = checkAddressTextOf({ check });
+    const address = mapCheckToAddressText({ check });
 
     expect(address).toBe("authored-class-or-this#class-keyword");
   });
@@ -37,7 +38,7 @@ describe("checkNamesOf", () => {
     const check = createCatalogueName("class-keyword");
     assert(check.outcome === "ok");
 
-    const address = checkAddressOfNames({ symptom: symptom.value, check: check.value });
+    const address = mapCheckNamesToAddressText({ symptom: symptom.value, check: check.value });
 
     expect(address).toBe("authored-class-or-this#class-keyword");
   });
@@ -46,6 +47,35 @@ describe("checkNamesOf", () => {
     const text = "authored-class-or-this#class-keyword#extra";
 
     const names = checkNamesOf({ text });
+
+    expect(names).toBeUndefined();
+  });
+});
+
+describe("createCheckNames", () => {
+  it("holds a symptom name and a check name that are both catalogue names", () => {
+    const parts = { symptom: "authored-class-or-this", check: "class-keyword" };
+
+    const names = createCheckNames(parts);
+
+    expect(names).toEqual({ symptom: "authored-class-or-this", check: "class-keyword" });
+  });
+
+  it.each<{ readonly name: string; readonly symptom: string; readonly check: string }>([
+    {
+      name: "refuses a symptom that is not a catalogue name",
+      symptom: "Authored",
+      check: "class-keyword",
+    },
+    {
+      name: "refuses a check that is not a catalogue name",
+      symptom: "authored-class-or-this",
+      check: "class#keyword",
+    },
+  ])("$name", ({ symptom, check }) => {
+    const parts = { symptom, check };
+
+    const names = createCheckNames(parts);
 
     expect(names).toBeUndefined();
   });

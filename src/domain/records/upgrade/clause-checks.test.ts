@@ -2,7 +2,11 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { RuleContent } from "../../language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import {
+  createClauseIndex,
+  readClauseEntry,
+  TOOL_RULE_SET,
+} from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import {
   createClauseChecks,
@@ -54,12 +58,14 @@ describe("createClauseChecks", () => {
       content: { check },
     });
 
-    expect(clauseChecks).toEqual(
-      new Map([
-        ["CD-15#loops", [loopKeywordLoops]],
-        ["CD-27#test-body-logic", [rebindingTestBody]],
-      ]),
-    );
+    const loopsChecks = readClauseEntry({ index: clauseChecks, clause: loops.value });
+    const testBodyLogicChecks = readClauseEntry({
+      index: clauseChecks,
+      clause: testBodyLogic.value,
+    });
+
+    expect(loopsChecks).toEqual([loopKeywordLoops]);
+    expect(testBodyLogicChecks).toEqual([rebindingTestBody]);
   });
 
   it("asks the content for each check a clause names", () => {
@@ -97,7 +103,9 @@ describe("createClauseChecks", () => {
       content: { check },
     });
 
-    expect(clauseChecks).toEqual(new Map([["team/CD-15#loops", []]]));
+    const loopsChecks = readClauseEntry({ index: clauseChecks, clause: loops.value });
+
+    expect(loopsChecks).toEqual([]);
   });
 });
 
@@ -113,9 +121,10 @@ describe("mapClauseToChecks", () => {
       forms: [],
       findingSpecifics: [],
     };
+    const clauseChecks = createClauseIndex({ entries: [[loops.value, [loopKeywordLoops]]] });
 
     const checks = mapClauseToChecks({
-      clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
+      clauseChecks,
       clause: loops.value,
     });
 
@@ -125,8 +134,9 @@ describe("mapClauseToChecks", () => {
   it("reads no check for a clause nothing is held under", () => {
     const layering = createClauseAddress("CD-13#layering");
     assert(layering.outcome === "ok");
+    const clauseChecks = createClauseIndex<readonly Check[]>({ entries: [] });
 
-    const checks = mapClauseToChecks({ clauseChecks: new Map(), clause: layering.value });
+    const checks = mapClauseToChecks({ clauseChecks, clause: layering.value });
 
     expect(checks).toEqual([]);
   });
@@ -144,9 +154,12 @@ describe("mapAddressToNamedCheck", () => {
       forms: ["a-let"],
       findingSpecifics: [],
     };
+    const clauseChecks = createClauseIndex({
+      entries: [[testBodyLogic.value, [rebindingTestBody]]],
+    });
 
     const found = mapAddressToNamedCheck({
-      clauseChecks: new Map([["CD-27#test-body-logic", [rebindingTestBody]]]),
+      clauseChecks,
       clause: testBodyLogic.value,
       address: "rebinding#test-body",
     });
@@ -173,9 +186,12 @@ describe("mapAddressToNamedCheck", () => {
   ])("$name", ({ address, named }) => {
     const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
     assert(testBodyLogic.outcome === "ok");
+    const clauseChecks = createClauseIndex<readonly Check[]>({
+      entries: [[testBodyLogic.value, []]],
+    });
 
     const found = mapAddressToNamedCheck({
-      clauseChecks: new Map([["CD-27#test-body-logic", []]]),
+      clauseChecks,
       clause: testBodyLogic.value,
       address,
     });

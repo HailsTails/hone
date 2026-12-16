@@ -7,7 +7,7 @@ import { CATALOGUE_NAME } from "../../domain/language-layer/catalogue-name.ts";
 import {
   type AddressedCheck,
   CHECK_ADDRESS_SEPARATOR,
-  checkAddressTextOf,
+  mapCheckToAddressText,
   checkNamesOf,
   type CheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
@@ -154,7 +154,7 @@ export const checksNamedFor = (request: {
       return [];
     }
     return named.checks.flatMap((check) => {
-      const names = checkNamesOf({ text: checkAddressTextOf({ check }) });
+      const names = checkNamesOf({ text: mapCheckToAddressText({ check }) });
       return names === undefined ? [] : [names];
     });
   });

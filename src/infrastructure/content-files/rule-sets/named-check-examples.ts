@@ -7,7 +7,7 @@ import type {
   NamedCheckExamplesRepository,
 } from "../../../application/ports/rule-set/named-check-examples.ts";
 import {
-  checkAddressOfNames,
+  mapCheckNamesToAddressText,
   checkNamesOf,
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
@@ -79,10 +79,10 @@ const exampleChecksOf = (
   request: Lookup & { readonly piece: NamedPiece },
 ): Result<ReadonlySet<string>, VersionTwoLoadFailure> => {
   const owner = request.piece.exampleOwner;
-  const ownerAddress = checkAddressOfNames(owner);
+  const ownerAddress = mapCheckNamesToAddressText(owner);
   const addresses = new Set<string>([
     ownerAddress,
-    ...Object.values(request.piece.forms).map(checkAddressOfNames),
+    ...Object.values(request.piece.forms).map(mapCheckNamesToAddressText),
   ]);
   if (!addresses.has(request.check)) {
     return malformed({

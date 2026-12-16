@@ -5,8 +5,9 @@ import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { CheckPiece, PieceClause } from "../../application/ports/settings-sources.ts";
 import { isCatalogueName, type CatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import {
-  checkAddressOfNames,
+  mapCheckNamesToAddressText,
   type CheckNames,
+  mapCheckToAddressText,
 } from "../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS, type SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
@@ -158,7 +159,9 @@ type PieceDeclaration = z.output<typeof namedPieceSchema>;
 const declarationAt = (
   request: NamedPieceRequest & { readonly declarationPath: string },
 ): Result<PieceDeclaration, VersionTwoLoadFailure> => {
-  const address = `${request.symptom}#${request.check}`;
+  const address = mapCheckToAddressText({
+    check: { name: request.check, symptom: { name: request.symptom } },
+  });
   const path = request.declarationPath;
   if (request.fileText.exists({ path }) === "absent") {
     return {
@@ -288,6 +291,6 @@ export const mapNamedPieceToCheckPiece = (piece: NamedPiece): CheckPiece => ({
   scope: piece.scope,
   findingSpecificsFrom: piece.findingSpecificsFrom,
   forms: Object.fromEntries(
-    Object.entries(piece.forms).map(([form, name]) => [form, checkAddressOfNames(name)]),
+    Object.entries(piece.forms).map(([form, name]) => [form, mapCheckNamesToAddressText(name)]),
   ),
 });

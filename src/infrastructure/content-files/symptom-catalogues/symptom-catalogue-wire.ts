@@ -11,6 +11,7 @@ import {
   type CheckAddressText,
   type CheckNames,
   checkNamesOf,
+  mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
 import {
   createUnowedPointFault,
@@ -775,7 +776,7 @@ const sightedCheckOf = (request: {
     : {
         outcome: "failed",
         error: [
-          `checks names ${request.symptom.name}#${request.wire.name} on ${clauseAddressText({ address: request.clause.clause })}, which does not see ${request.symptom.name}`,
+          `checks names ${mapCheckToAddressText({ check: { name: request.wire.name, symptom: request.symptom } })} on ${clauseAddressText({ address: request.clause.clause })}, which does not see ${request.symptom.name}`,
         ],
       };
 
@@ -850,8 +851,10 @@ const listReviewOnlyChecks = (request: {
 }): readonly CheckAddressText[] =>
   request.clauses.flatMap((clause) =>
     listClauseWires({ clause, wires: request.wires }).length === 0
-      ? mapSightToSeenNames({ sight: clause.sight }).map(
-          (symptom): CheckAddressText => `${symptom}#${clause.clause.clause}`,
+      ? mapSightToSeenNames({ sight: clause.sight }).map((symptom) =>
+          mapCheckToAddressText({
+            check: { name: clause.clause.clause, symptom: { name: symptom } },
+          }),
         )
       : [],
   );
@@ -1037,7 +1040,9 @@ const checkedClauseRepeatsOf = (request: { readonly file: CatalogueFile }): read
         .filter((check) => check.symptom === symptom)
         .map((check) =>
           check.clause === undefined
-            ? `${check.symptom}#${check.name}`
+            ? mapCheckToAddressText({
+                check: { name: check.name, symptom: { name: check.symptom } },
+              })
             : clauseAddressText({ address: check.clause }),
         ),
     }),
@@ -1065,7 +1070,9 @@ const repeatedNamesOf = (request: { readonly file: CatalogueFile }): readonly st
   }),
   ...repeatsIn({
     listing: "checks",
-    names: request.file.checks.map((check) => `${check.symptom}#${check.name}`),
+    names: request.file.checks.map((check) =>
+      mapCheckToAddressText({ check: { name: check.name, symptom: { name: check.symptom } } }),
+    ),
   }),
   ...checkedClauseRepeatsOf(request),
   ...formSectionRepeatsOf(request),
