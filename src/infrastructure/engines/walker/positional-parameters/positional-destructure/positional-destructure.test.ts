@@ -34,7 +34,7 @@ const loadedParse = await loadParsePort({
 
 const DESTRUCTURE_ROWS = [
   {
-    name: "six names in a binding",
+    name: "six entries in a binding",
     source: "const [a, b, c, d, e, f] = row;",
     hits: [
       {
@@ -46,7 +46,7 @@ const DESTRUCTURE_ROWS = [
     ],
   },
   {
-    name: "six names in a parameter",
+    name: "six entries in a parameter",
     source: "const read = ([a, b, c, d, e, f]: Row) => a;",
     hits: [
       {
@@ -58,7 +58,7 @@ const DESTRUCTURE_ROWS = [
     ],
   },
   {
-    name: "five names and a rest",
+    name: "five entries and a rest",
     source: "const [a, b, c, d, e, ...rest] = row;",
     hits: [
       {
@@ -69,11 +69,27 @@ const DESTRUCTURE_ROWS = [
       },
     ],
   },
-  { name: "five names", source: "const [a, b, c, d, e] = row;", hits: [] },
-  { name: "five names over six slots", source: "const [a, , b, c, d, e] = row;", hits: [] },
+  {
+    name: "five names and an object pattern as the sixth entry",
+    source: "const [a, b, c, d, e, { named }] = row;",
+    hits: [
+      {
+        file: SOURCE_FILE,
+        check: BINDING.address,
+        anchor: { line: 1, column: 6 },
+        snippet: "[a, b, c, d, e, { named }]",
+      },
+    ],
+  },
+  { name: "five entries", source: "const [a, b, c, d, e] = row;", hits: [] },
+  {
+    name: "five entries over six slots with one skipped",
+    source: "const [a, , b, c, d, e] = row;",
+    hits: [],
+  },
   { name: "six names read by key", source: "const { a, b, c, d, e, f } = row;", hits: [] },
   {
-    name: "two short patterns nested in one",
+    name: "two nested patterns of three entries each",
     source: "const [[a, b, c], [d, e, f]] = rows;",
     hits: [],
   },
@@ -105,6 +121,35 @@ describe("the positional destructure check", () => {
     expect(observed).toEqual({
       outcome: "ok",
       value: { hits, nativeExceptions: [], applicable: [BINDING.address], inapplicable: [] },
+    });
+  });
+
+  it("refuses a binding whose check has no fixed maximum", () => {
+    const unboundBinding: CheckBinding = {
+      ...BINDING,
+      address: "process-global-used-in-place#debugger-statement",
+    };
+    assert(loadedParse.outcome === "ok");
+
+    const prepared = check.createCheck({
+      bindings: [unboundBinding],
+      repository: {
+        files: [SOURCE_FILE],
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts: {} }),
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: loadedParse.value.syntaxApi,
+    });
+
+    expect(prepared).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/install/walker/positional-parameters/positional-destructure",
+        detail: "process-global-used-in-place#debugger-statement has no fixed maximum of entries",
+      },
     });
   });
 });

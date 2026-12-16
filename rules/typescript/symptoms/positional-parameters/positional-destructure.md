@@ -1,11 +1,12 @@
 # positional-destructure
 
-An array destructure that names more than five entries by position.
+An array destructure that pairs more than five entries by position.
 
 ## Flags
 
-- An array binding pattern, in a declaration or a parameter, with more than five names. A rest name counts; a skipped slot does not. A nested pattern counts its own names only.
-- Not flagged: five names or fewer, and object patterns, which read each entry by key.
+- An array binding pattern, in a declaration or a parameter, with more than five entries. Each slot that binds something is an entry: a name, a rest, or a nested pattern. A skipped slot is not. A nested pattern's own entries are counted for that pattern alone.
+- The maximum of five is Hone's fixed option for this check, as `parameter-count`'s two is.
+- Not flagged: five entries or fewer, and object patterns, which read each entry by key.
 
 ## Example
 
