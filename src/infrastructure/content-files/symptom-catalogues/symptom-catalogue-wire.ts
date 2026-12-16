@@ -795,7 +795,7 @@ const checkOf = (request: Checking & { readonly wire: CheckWire }): Resolution<C
     : sightedCheckOf({ wire, symptom: symptom.value, clause: clause.value });
 };
 
-const uncheckedSightingsOf = (request: {
+const listUncheckedSightings = (request: {
   readonly clause: CataloguedClause;
   readonly content: Pick<RuleContent, "checksOfClause">;
 }): readonly string[] => {
@@ -810,7 +810,7 @@ const uncheckedSightingsOf = (request: {
         );
 };
 
-const resolvedChecksOf = (
+const resolveChecks = (
   request: Checking & { readonly wires: readonly CheckWire[] },
 ): Resolution<readonly CheckContent[]> =>
   allResolved(request.wires.map((wire) => checkOf({ ...request, wire })));
@@ -892,7 +892,7 @@ const listExampleFaults = (request: {
   });
 };
 
-const catalogueOf = (request: {
+const createCatalogue = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
   readonly inheritedRecordKinds: readonly RecordKind[];
@@ -914,7 +914,7 @@ const catalogueOf = (request: {
   if (clauses.outcome === "failed") {
     return clauses;
   }
-  const checks = resolvedChecksOf({
+  const checks = resolveChecks({
     symptoms: symptoms.value,
     clauses: clauses.value,
     wires: request.file.checks,
@@ -930,7 +930,7 @@ const catalogueOf = (request: {
     namedBans: request.file.namedBans.map(namedBanOf),
   };
   const content = createRuleContent({ catalogues: [{ ruleSet: request.ruleSet, catalogue }] });
-  const unchecked = clauses.value.flatMap((clause) => uncheckedSightingsOf({ clause, content }));
+  const unchecked = clauses.value.flatMap((clause) => listUncheckedSightings({ clause, content }));
   if (unchecked.length > 0) {
     return { outcome: "failed", error: unchecked };
   }
@@ -1043,7 +1043,7 @@ export const catalogueContentFromFile = (request: {
   if (repeats.length > 0) {
     return { outcome: "failed", error: refusalText({ faults: repeats }) };
   }
-  const catalogue = catalogueOf(request);
+  const catalogue = createCatalogue(request);
   return catalogue.outcome === "failed"
     ? { outcome: "failed", error: refusalText({ faults: catalogue.error }) }
     : catalogue;
@@ -1057,7 +1057,7 @@ export const catalogueContentOf = (request: {
   if (!parsed.success) {
     return { outcome: "failed", error: z.prettifyError(parsed.error) };
   }
-  const catalogue = catalogueOf({
+  const catalogue = createCatalogue({
     file: parsed.data,
     ruleSet: request.ruleSet,
     inheritedRecordKinds: [],

@@ -556,13 +556,10 @@ describe("createVersionTwoStages", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const check = { name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] };
+    const toolFailed = { kind: "tool-failed", detail: "stopped" } as const;
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "runner-failed",
-        mechanism: "walker",
-        failure: { kind: "tool-failed", detail: "stopped" },
-      },
+      error: { kind: "runner-failed", mechanism: "walker", failure: toolFailed },
     });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -585,20 +582,17 @@ describe("createVersionTwoStages", () => {
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [check],
     });
-    const [[handed]] = run.mock.calls;
+    const [[handed], ...otherRuns] = run.mock.calls;
 
-    expect({ outcome, checks: handed.checks, files: handed.files }).toEqual({
+    expect({ outcome, otherRuns, checks: handed.checks, files: handed.files }).toEqual({
       outcome: {
         outcome: "failed",
         error: {
           context: "engines",
-          failure: {
-            kind: "engine-failed",
-            engine: "walker",
-            failure: { kind: "tool-failed", detail: "stopped" },
-          },
+          failure: { kind: "engine-failed", engine: "walker", failure: toolFailed },
         },
       },
+      otherRuns: [],
       checks: [check],
       files: ["src/clock.ts"],
     });

@@ -1,6 +1,7 @@
 import { gatheredOutcomes } from "../gathered-outcomes.ts";
 import type { Result } from "../result.ts";
 import type { ClauseAddress, RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
@@ -68,8 +69,13 @@ export type RuleSetContent<Each extends CheckContent = CheckContent> = {
 const createRunCatalogue = <Each extends CheckContent>(request: {
   readonly catalogues: readonly RuleSetContent<Each>[];
 }): RuleSetContent<Each>["catalogue"] => {
-  const all = request.catalogues.map(({ catalogue }) => catalogue);
-  const [tool] = all;
+  const tool = request.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET)?.catalogue;
+  const all = [
+    ...(tool === undefined ? [] : [tool]),
+    ...request.catalogues
+      .filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET)
+      .map(({ catalogue }) => catalogue),
+  ];
   return {
     principles: all.flatMap(({ principles }) => principles),
     rules: all.flatMap(({ rules }) => rules),

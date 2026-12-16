@@ -309,10 +309,6 @@ describe("createPlannedProjection", () => {
     const recordsReadingOf = vi
       .fn<RecordsReader["recordsReadingOf"]>()
       .mockReturnValue({ outcome: "failed", error: [] });
-    const catalogue = vi
-      .fn<SettingsSources["catalogue"]>()
-      .mockReturnValueOnce({ outcome: "ok", value: held(hone) })
-      .mockReturnValueOnce({ outcome: "ok", value: held(team) });
     const plan = createPlannedProjection({
       command: EMPTY_REPOSITORY_COMMAND,
       repoRoot: root.value,
@@ -324,7 +320,9 @@ describe("createPlannedProjection", () => {
       settingsSourcesOf: () => ({
         settingsFile: vi.fn(),
         ruleSetRoot: () => ({ outcome: "ok", value: root.value }),
-        catalogue,
+        catalogue: vi
+          .fn<SettingsSources["catalogue"]>()
+          .mockReturnValue({ outcome: "ok", value: held(team) }),
       }),
       checkPieceSourceOf: vi.fn(),
       namedEngine: { load: vi.fn() },
@@ -332,10 +330,7 @@ describe("createPlannedProjection", () => {
     const state = { state: "not-adopted" } as const;
     const settings: VersionTwoSettingsFile = {
       ...SETTINGS,
-      checks: [
-        { address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops" }, state },
-        { address: { ruleSet: acme, check: "team-loop#loops" }, state },
-      ],
+      checks: [{ address: { ruleSet: acme, check: "team-loop#loops" }, state }],
     };
 
     await plan({ settings, documents: [] });

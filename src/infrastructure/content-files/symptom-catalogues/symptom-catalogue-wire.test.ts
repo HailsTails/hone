@@ -328,6 +328,12 @@ const EMPTY_CATALOGUE_CONTENT = {
   namedBans: [],
 };
 
+const HELD_CONTENT = {
+  ...EMPTY_CATALOGUE_CONTENT,
+  principles: [NO_HIDDEN_EFFECTS, ONE_PLACE_DECIDES],
+  cases: [CHECKS_CONDITIONS_BEFORE_ITS_WORK],
+};
+
 describe("catalogueContentOf", () => {
   it("gives each principle, rule, case, symptom and recipe the rule set it was read for", () => {
     const acmeRuleSet = createRuleSetName("acme");
@@ -695,7 +701,9 @@ describe("catalogueContentOf", () => {
 
   it("gives each check on a clause the forms the document gives it", () => {
     const workInside = { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" };
-    const rebinding = { ...WORK_INSIDE_A_CONDITION, name: "rebinding" };
+    const rebindingRef = { ruleSet: TOOL_RULE_SET, name: "rebinding" };
+    const testBodyLogic = { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" };
+    const clauseText = "CD-27#test-body-logic";
     const forms = [
       { form: "branching-with-if", symptom: "work-inside-a-condition" },
       { form: "a-let", symptom: "rebinding" },
@@ -707,20 +715,15 @@ describe("catalogueContentOf", () => {
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,
         symptoms: [SYMPTOM_DOCUMENT, { ...SYMPTOM_DOCUMENT, name: "rebinding" }],
-        clauses: [{ clause: "CD-27#test-body-logic", sight: { kind: "symptom-by-form", forms } }],
+        clauses: [{ clause: clauseText, sight: { kind: "symptom-by-form", forms } }],
         checks: [
           {
             symptom: "work-inside-a-condition",
             name: "test-body",
-            clause: "CD-27#test-body-logic",
+            clause: clauseText,
             forms: ["branching-with-if", "a-ternary"],
           },
-          {
-            symptom: "rebinding",
-            name: "test-body",
-            clause: "CD-27#test-body-logic",
-            forms: ["a-let"],
-          },
+          { symptom: "rebinding", name: "test-body", clause: clauseText, forms: ["a-let"] },
         ],
       },
     });
@@ -728,18 +731,16 @@ describe("catalogueContentOf", () => {
     expect(content).toEqual({
       outcome: "ok",
       value: {
-        ...EMPTY_CATALOGUE_CONTENT,
-        principles: [NO_HIDDEN_EFFECTS, ONE_PLACE_DECIDES],
-        cases: [CHECKS_CONDITIONS_BEFORE_ITS_WORK],
-        symptoms: [WORK_INSIDE_A_CONDITION, rebinding],
+        ...HELD_CONTENT,
+        symptoms: [WORK_INSIDE_A_CONDITION, { ...WORK_INSIDE_A_CONDITION, name: "rebinding" }],
         clauses: [
           {
-            clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
+            clause: testBodyLogic,
             sight: {
               kind: "symptom-by-form",
               forms: [
                 { form: "branching-with-if", symptom: workInside },
-                { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+                { form: "a-let", symptom: rebindingRef },
                 { form: "a-ternary", symptom: workInside },
               ],
             },
@@ -750,15 +751,15 @@ describe("catalogueContentOf", () => {
             name: "test-body",
             symptom: workInside,
             page: "work-inside-a-condition/test-body.md",
-            clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
+            clause: testBodyLogic,
             forms: ["branching-with-if", "a-ternary"],
             findingSpecifics: [],
           },
           {
             name: "test-body",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
+            symptom: rebindingRef,
             page: "rebinding/test-body.md",
-            clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
+            clause: testBodyLogic,
             forms: ["a-let"],
             findingSpecifics: [],
           },
@@ -783,9 +784,7 @@ describe("catalogueContentOf", () => {
     expect(content).toEqual({
       outcome: "ok",
       value: {
-        ...EMPTY_CATALOGUE_CONTENT,
-        principles: [NO_HIDDEN_EFFECTS, ONE_PLACE_DECIDES],
-        cases: [CHECKS_CONDITIONS_BEFORE_ITS_WORK],
+        ...HELD_CONTENT,
         symptoms: [WORK_INSIDE_A_CONDITION],
         checks: [
           {

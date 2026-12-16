@@ -85,6 +85,7 @@ const readSettingsStage = (
   const { fileText, path } = request.ports;
   const { repoRoot, installRoot, moduleExtension } = request.locations;
   const read = readNamedSettings({
+    catalogue: request.catalogue,
     sources: request.ports.settingsSourcesOf({
       fileText,
       directory: request.ports.directory,

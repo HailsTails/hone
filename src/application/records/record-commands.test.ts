@@ -431,7 +431,7 @@ const createReading = (request: {
   },
 });
 
-const readerRefusing = (request: {
+const createRefusingReader = (request: {
   readonly refused: readonly RefusedRecord[];
 }): Pick<RecordsReader, "recordsReadingOf"> => ({
   recordsReadingOf: vi
@@ -439,7 +439,7 @@ const readerRefusing = (request: {
     .mockReturnValue(createReading({ records: [], refused: request.refused })),
 });
 
-const readerHolding = (request: {
+const createHoldingReader = (request: {
   readonly records: readonly PlacedRecord[];
 }): Pick<RecordsReader, "recordsReadingOf"> => ({
   recordsReadingOf: vi
@@ -447,7 +447,7 @@ const readerHolding = (request: {
     .mockReturnValue(createReading({ records: request.records, refused: [] })),
 });
 
-const READER_HOLDING_NOTHING = readerHolding({ records: [] });
+const READER_HOLDING_NOTHING = createHoldingReader({ records: [] });
 
 const createAddingEditor = (request: {
   readonly added: readonly RecordsDocument[];
@@ -2504,7 +2504,7 @@ describe("hone authorise over the person's arguments", () => {
         content: createRuleContent({
           catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
         }),
-        recordsReader: readerRefusing({
+        recordsReader: createRefusingReader({
           refused: [
             {
               place: { file: authorisedFile, index: 0 },
@@ -2562,7 +2562,7 @@ describe("hone authorise over the person's arguments", () => {
         content: createRuleContent({
           catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
         }),
-        recordsReader: readerRefusing({
+        recordsReader: createRefusingReader({
           refused: [
             {
               place: { file: authorisedFile, index: 0 },
@@ -2695,7 +2695,7 @@ describe("hone authorise over the person's arguments", () => {
     const authorisedDocument = createAuthorisedDocument({ authorisedFile, touchedFile });
     const additionPlace = { file: authorisedFile, index: 0 };
     const { apply, store } = storeOf();
-    const recordsReader = readerHolding({ records: [] });
+    const recordsReader = createHoldingReader({ records: [] });
 
     const authorised = authorise({
       ports: {

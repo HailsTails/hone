@@ -492,6 +492,7 @@ describe("createRuleContent", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
+
     const content = createRuleContent({
       catalogues: [
         {
@@ -526,6 +527,7 @@ describe("createRuleContent", () => {
     const teamRule: Rule = { ...toolRule, ruleSet: acme, principle: teamPrinciple };
     const teamCase: Case = { ...toolCase, ruleSet: acme };
     const teamRecipe: Recipe = { ...toolRecipe, ruleSet: acme };
+
     const content = createRuleContent({
       catalogues: [
         {
@@ -585,6 +587,7 @@ describe("createRuleContent", () => {
     const toolBan: NamedBan = { outsideDependency: "Lodash" };
     const teamRecordKind: RecordKind = { ...toolRecordKind, name: "deviation" };
     const teamBan: NamedBan = { outsideDependency: "Moment" };
+
     const content = createRuleContent({
       catalogues: [
         {
@@ -618,6 +621,68 @@ describe("createRuleContent", () => {
     });
   });
 
+  it("gives the tool's entries first and its record kinds, clauses and named bans only, when a team catalogue is listed first", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const toolRecordKind: RecordKind = {
+      name: "debt",
+      title: "Debt",
+      phrase: "owes",
+      todaysFormat: "none-yet",
+    };
+    const toolClause: CataloguedClause = {
+      clause: loops.value,
+      sight: { kind: "outside-the-cases" },
+    };
+    const toolBan: NamedBan = { outsideDependency: "Lodash" };
+    const teamRecordKind: RecordKind = { ...toolRecordKind, name: "deviation" };
+    const teamClause: CataloguedClause = {
+      clause: loops.value,
+      sight: { kind: "one-symptom", symptom: acmeLoopKeyword },
+    };
+    const teamBan: NamedBan = { outsideDependency: "Moment" };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: acme,
+          catalogue: {
+            ...NO_CONTENT,
+            symptoms: [acmeLoopKeyword],
+            checks: [acmeLoops],
+            recordKinds: [teamRecordKind],
+            clauses: [teamClause],
+            namedBans: [teamBan],
+          },
+        },
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            ...NO_CONTENT,
+            symptoms: [HONE_LOOP_KEYWORD],
+            checks: [HONE_LOOPS],
+            recordKinds: [toolRecordKind],
+            clauses: [toolClause],
+            namedBans: [toolBan],
+          },
+        },
+      ],
+    });
+
+    const { catalogue } = content;
+
+    expect(catalogue).toEqual({
+      ...NO_CONTENT,
+      symptoms: [HONE_LOOP_KEYWORD, acmeLoopKeyword],
+      checks: [HONE_LOOPS, acmeLoops],
+      recordKinds: [toolRecordKind],
+      clauses: [toolClause],
+      namedBans: [toolBan],
+    });
+  });
+
   it("gives the tool's catalogue as it is when it is the only one", () => {
     const toolCatalogue = {
       ...NO_CONTENT,
@@ -625,6 +690,7 @@ describe("createRuleContent", () => {
       checks: [HONE_LOOPS],
       namedBans: [{ outsideDependency: "Lodash" }],
     };
+
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: toolCatalogue }],
     });

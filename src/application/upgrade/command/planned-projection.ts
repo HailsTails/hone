@@ -77,6 +77,7 @@ const settingsReadingOf = (
     toolRecordKinds: catalogue.recordKinds,
   };
   const read = readNamedSettingsFile({
+    catalogue,
     sources: request.settingsSourcesOf(at),
     readPiece: request.checkPieceSourceOf(at),
     file: settings,

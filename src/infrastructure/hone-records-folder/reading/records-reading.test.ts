@@ -902,6 +902,7 @@ describe("readRecords", () => {
     const [debtFile, recordsFolder] = paths.value;
     const record = { answers: "claimed-type#cast-expressions", file: "src/a.ts" };
     const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [castCheck] };
+    const claimedType = { ruleSet: "hone", name: "claimed-type" };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const records = readRecords({
@@ -921,13 +922,10 @@ describe("readRecords", () => {
             place: { file: debtFile, index: 0 },
             record: {
               kind: "debt",
-              symptom: { ruleSet: "hone", name: "claimed-type" },
+              symptom: claimedType,
               reach: {
                 reaches: "one-check",
-                check: {
-                  name: "cast-expressions",
-                  symptom: { ruleSet: "hone", name: "claimed-type" },
-                },
+                check: { name: "cast-expressions", symptom: claimedType },
               },
               file: "src/a.ts",
               holding: { held: "stated" },

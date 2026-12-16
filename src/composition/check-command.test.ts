@@ -43,6 +43,7 @@ import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
+import type { BoundCheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
@@ -916,6 +917,11 @@ verdict: fail
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const castMeasurement: BoundCheckMeasurement = {
+      check: "claimed-type#cast-expressions",
+      file: FILE_A,
+      ruleSet: TOOL_RULE_SET,
+    };
     const failingStages = createStubStages({
       reportCatalogue,
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
@@ -924,18 +930,10 @@ verdict: fail
           {
             ...CLEAN_RUN,
             hits: [
-              {
-                check: "claimed-type#cast-expressions",
-                file: FILE_A,
-                ruleSet: TOOL_RULE_SET,
-                anchor: { line: 4, column: 9 },
-                snippet: "body as Event",
-              },
+              { ...castMeasurement, anchor: { line: 4, column: 9 }, snippet: "body as Event" },
             ],
             coverage: { kind: "scoped", candidateFiles: [FILE_A], inapplicable: [] },
-            measured: [
-              { check: "claimed-type#cast-expressions", file: FILE_A, ruleSet: TOOL_RULE_SET },
-            ],
+            measured: [castMeasurement],
           },
         ],
       }),
@@ -1288,15 +1286,19 @@ describe("mapCheckRunToReportRequest", () => {
       },
     });
 
-    expect(handed).toEqual({
-      report: EMPTY_RUN_REPORT,
-      base: { measured: "no", base: { state: "not-given" } },
-      content,
-      engines,
-      output: "counts",
-      projectCommand: "npm exec --no -- hone project --repo .",
-      pruneCommand: "npm exec --no -- hone prune-debt --repo .",
-      showPage: handed.showPage,
+    const { showPage, ...rest } = handed;
+
+    expect({ rest, showPage: typeof showPage }).toEqual({
+      rest: {
+        report: EMPTY_RUN_REPORT,
+        base: { measured: "no", base: { state: "not-given" } },
+        content,
+        engines,
+        output: "counts",
+        projectCommand: "npm exec --no -- hone project --repo .",
+        pruneCommand: "npm exec --no -- hone prune-debt --repo .",
+      },
+      showPage: "function",
     });
   });
 

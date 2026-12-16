@@ -2,6 +2,7 @@ import {
   checkAddressTextOf,
   checkNamesOf,
 } from "../../../domain/language-layer/check-address-text.ts";
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
@@ -155,6 +156,7 @@ export const listRuleSetCatalogues = (request: {
 ];
 
 type NamedSettingsRequest = {
+  readonly catalogue: SymptomCatalogue;
   readonly sources: SettingsSources;
   readonly readPiece: CheckPieceSource;
   readonly settingsFormat: Pick<SettingsFileFormat, "fileOf">;
@@ -253,19 +255,24 @@ const checkSharedAcrossRuleSetsOf = (request: {
 
 const bindNamedSettings = (
   request: SourcesRequest & {
+    readonly catalogue: SymptomCatalogue;
     readonly readPiece: CheckPieceSource;
     readonly path: string;
   },
 ): Result<Omit<NamedSettingsReading, "eslintProjectionKind" | "target">, SettingsFailure> => {
   const { file, path } = request;
-  const catalogues = cataloguesHeld({ sources: request.sources, file });
-  if (catalogues.outcome === "failed") return catalogues;
-  const shared = checkSharedAcrossRuleSetsOf({ catalogues: catalogues.value });
+  const held = cataloguesHeld({ sources: request.sources, file });
+  if (held.outcome === "failed") return held;
+  const externalCatalogues = held.value.filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET);
+  const tool = { ruleSet: TOOL_RULE_SET, catalogue: request.catalogue };
+  const catalogues = held.value.map((listed) => (listed.ruleSet === TOOL_RULE_SET ? tool : listed));
+  const shared = checkSharedAcrossRuleSetsOf({ catalogues });
   if (shared !== undefined) {
     return { outcome: "failed", error: shared };
   }
   const choices = createNamedCheckChoices({
-    catalogues: catalogues.value,
+    catalogues,
+    content: createRuleContent({ catalogues: [tool, ...externalCatalogues] }),
     checks: file.checks,
     checkSettings: file.checkSettings,
     forfeitureOverrides: file.forfeitureOverrides,
@@ -284,7 +291,6 @@ const bindNamedSettings = (
     })),
   });
   if (notes.outcome === "failed") return notes;
-  const externalCatalogues = catalogues.value.filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET);
   return {
     outcome: "ok",
     value: {
@@ -307,6 +313,7 @@ const bindNamedSettings = (
 };
 
 export const readNamedSettingsFile = (request: {
+  readonly catalogue: SymptomCatalogue;
   readonly sources: SettingsSources;
   readonly file: VersionTwoSettingsFile;
   readonly readPiece: CheckPieceSource;

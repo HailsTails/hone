@@ -1,8 +1,4 @@
-import {
-  createRuleContent,
-  mapCheckToBoundEngines,
-  type RuleContent,
-} from "../language-layer/rule-content.ts";
+import { mapCheckToBoundEngines, type RuleContent } from "../language-layer/rule-content.ts";
 import type {
   CataloguedClause,
   Check,
@@ -382,11 +378,10 @@ const mapListingsToChoices = (
 };
 
 export const createNamedCheckChoices = (
-  request: Omit<ChoicesRequest, "content">,
+  request: ChoicesRequest & { readonly content: NamedCheckChoices["content"] },
 ): Result<NamedCheckChoices, CheckChoiceRefusal> => {
-  const content = createRuleContent({ catalogues: request.catalogues });
-  const choices = mapListingsToChoices({ ...request, content });
+  const choices = mapListingsToChoices(request);
   return choices.outcome === "failed"
     ? choices
-    : { outcome: "ok", value: { ...choices.value, content } };
+    : { outcome: "ok", value: { ...choices.value, content: request.content } };
 };

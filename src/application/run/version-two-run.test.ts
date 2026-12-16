@@ -2046,7 +2046,7 @@ describe("createVersionTwoInputs rule content", () => {
 });
 
 describe("readSettledCatalogue", () => {
-  it("holds a team's symptoms and checks beside Hone's, and reads no records", () => {
+  it("gives the settings the settings stage read, and reads no records", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;

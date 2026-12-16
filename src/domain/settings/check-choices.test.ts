@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createRuleContent } from "../language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -174,6 +175,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [first, second],
       forfeitureOverrides: [],
@@ -209,6 +211,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: [
         {
           address: { ruleSet: "hone", check: "loop-keyword#test-body" },
@@ -250,6 +253,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: [listed],
       checkSettings: [],
       forfeitureOverrides: [],
@@ -284,6 +288,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [settings],
       forfeitureOverrides: [],
@@ -316,6 +321,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
       forfeitureOverrides: [],
@@ -347,19 +353,22 @@ describe("createNamedCheckChoices", () => {
       clause: teamLoopsClause,
     };
 
-    const choices = createNamedCheckChoices({
-      catalogues: [
-        ...fixtures.catalogues,
-        {
-          ruleSet: team,
-          catalogue: {
-            ...fixtures.settingsCatalogue,
-            symptoms: [teamLoopKeyword],
-            clauses: [],
-            checks: [teamLoops],
-          },
+    const catalogues: readonly RuleSetCatalogue[] = [
+      ...fixtures.catalogues,
+      {
+        ruleSet: team,
+        catalogue: {
+          ...fixtures.settingsCatalogue,
+          symptoms: [teamLoopKeyword],
+          clauses: [],
+          checks: [teamLoops],
         },
-      ],
+      },
+    ];
+
+    const choices = createNamedCheckChoices({
+      catalogues,
+      content: createRuleContent({ catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
       forfeitureOverrides: [],
@@ -379,8 +388,11 @@ describe("createNamedCheckChoices", () => {
       checks: [...fixtures.settingsCatalogue.checks, fixtures.rebindingLayering],
     };
 
+    const grownCatalogues: readonly RuleSetCatalogue[] = [{ ruleSet: "hone", catalogue: grown }];
+
     const choices = createNamedCheckChoices({
-      catalogues: [{ ruleSet: "hone", catalogue: grown }],
+      catalogues: grownCatalogues,
+      content: createRuleContent({ catalogues: grownCatalogues }),
       checks: [...LISTED_TEST_BODY, LISTED_LOOPS],
       checkSettings: [],
       forfeitureOverrides: [],
@@ -538,6 +550,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks,
       checkSettings,
       forfeitureOverrides: [],
@@ -558,6 +571,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
       forfeitureOverrides: [{ address: second.address, forfeiture: "no-new-findings" }],
@@ -648,6 +662,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks,
       checkSettings: [],
       forfeitureOverrides,
@@ -673,6 +688,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks,
       checkSettings: [],
       forfeitureOverrides: [],
