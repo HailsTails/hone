@@ -305,9 +305,13 @@ describe("createProjectedNamedChecks", () => {
       bindings: [{ ...skippedTestsBinding, settings: { module: "skipped-tests.ts" } }],
     });
 
-    expect(projectedNamedChecks).toMatchObject({
+    expect(projectedNamedChecks).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot },
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot,
+        detail: expect.any(String),
+      },
     });
   });
 
@@ -356,10 +360,11 @@ describe("createProjectedNamedChecks", () => {
     assert(teamSkippedTests.outcome === "ok");
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
+    const teamRuleSet: TeamRuleSet = { name: team.value };
     const teamSkippedTestsCheck = createTeamSkippedTestsCheck({
       skippedTests: skippedTests.value,
       teamSkippedTests: teamSkippedTests.value,
-      team: { name: team.value },
+      team: teamRuleSet,
     });
 
     const firstEdition = createEdition("1");
@@ -373,16 +378,20 @@ describe("createProjectedNamedChecks", () => {
       bindings: [
         {
           ...skippedTestsBinding,
-          ruleSet: { name: team.value },
+          ruleSet: teamRuleSet,
           checkOptions: { kind: "piece" },
           settings: { pluginNamespace: "hone", pluginModule: "plugin.ts", rule: "no-skips" },
         },
       ],
     });
 
-    expect(projectedNamedChecks).toMatchObject({
+    expect(projectedNamedChecks).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot },
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot,
+        detail: "the plugin namespace hone is reserved for Hone's own rules",
+      },
     });
   });
 
@@ -393,11 +402,12 @@ describe("createProjectedNamedChecks", () => {
     assert(teamSkippedTests.outcome === "ok");
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
+    const teamRuleSet: TeamRuleSet = { name: team.value };
     const skippedTestsCheck = createSkippedTestsCheck({ skippedTests: skippedTests.value });
     const teamSkippedTestsCheck = createTeamSkippedTestsCheck({
       skippedTests: skippedTests.value,
       teamSkippedTests: teamSkippedTests.value,
-      team: { name: team.value },
+      team: teamRuleSet,
     });
 
     const firstEdition = createEdition("1");
@@ -412,7 +422,7 @@ describe("createProjectedNamedChecks", () => {
         skippedTestsBinding,
         {
           ...skippedTestsBinding,
-          ruleSet: { name: team.value },
+          ruleSet: teamRuleSet,
           checkOptions: { kind: "piece" },
           pieceRoot: "/repo/team",
           settings: { pluginNamespace: "team", pluginModule: "plugin.ts", rule: "no-skips" },
@@ -420,11 +430,29 @@ describe("createProjectedNamedChecks", () => {
       ],
     });
 
-    expect(projectedNamedChecks).toMatchObject({
+    expect(projectedNamedChecks).toEqual({
       outcome: "ok",
       value: [
-        { ruleSet: TOOL_RULE_SET, ruleId: "hone/test-switched-off#skipped-tests" },
-        { ruleSet: { name: team.value }, ruleId: "team/no-skips" },
+        {
+          ruleSet: TOOL_RULE_SET,
+          symptom: "test-switched-off",
+          check: "skipped-tests",
+          ruleId: "hone/test-switched-off#skipped-tests",
+          options: [],
+        },
+        {
+          ruleSet: teamRuleSet,
+          symptom: "test-switched-off",
+          check: "skipped-tests",
+          ruleId: "team/no-skips",
+          options: [],
+          plugin: {
+            namespace: "team",
+            rule: "no-skips",
+            module: "plugin.ts",
+            pieceRoot: "/repo/team",
+          },
+        },
       ],
     });
   });
@@ -467,13 +495,12 @@ describe("createProjectedNamedChecks", () => {
     assert(teamSkippedTests.outcome === "ok");
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
+    const teamRuleSet: TeamRuleSet = { name: team.value };
     const teamSkippedTestsCheck = createTeamSkippedTestsCheck({
       skippedTests: skippedTests.value,
       teamSkippedTests: teamSkippedTests.value,
-      team: { name: team.value },
+      team: teamRuleSet,
     });
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
 
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -483,7 +510,7 @@ describe("createProjectedNamedChecks", () => {
         {
           address: "test-switched-off#skipped-tests",
           engine: "eslint",
-          ruleSet: { name: teamRuleSet.value },
+          ruleSet: teamRuleSet,
           checkOptions: { kind: "piece" },
           anchor: { kind: "file" },
           pieceRoot: "/repo/team",
@@ -503,7 +530,7 @@ describe("createProjectedNamedChecks", () => {
       outcome: "ok",
       value: [
         {
-          ruleSet: { name: teamRuleSet.value },
+          ruleSet: teamRuleSet,
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "team/no-skips",
@@ -526,13 +553,12 @@ describe("createProjectedNamedChecks", () => {
     assert(teamSkippedTests.outcome === "ok");
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
+    const teamRuleSet: TeamRuleSet = { name: team.value };
     const teamSkippedTestsCheck = createTeamSkippedTestsCheck({
       skippedTests: skippedTests.value,
       teamSkippedTests: teamSkippedTests.value,
-      team: { name: team.value },
+      team: teamRuleSet,
     });
-    const teamRuleSet = createRuleSetName("team");
-    assert(teamRuleSet.outcome === "ok");
 
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -542,7 +568,7 @@ describe("createProjectedNamedChecks", () => {
         {
           address: "test-switched-off#skipped-tests",
           engine: "eslint",
-          ruleSet: { name: teamRuleSet.value },
+          ruleSet: teamRuleSet,
           checkOptions: { kind: "piece" },
           anchor: { kind: "file" },
           pieceRoot: "/repo/team",
@@ -561,7 +587,7 @@ describe("createProjectedNamedChecks", () => {
       outcome: "ok",
       value: [
         {
-          ruleSet: { name: teamRuleSet.value },
+          ruleSet: teamRuleSet,
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "team/no-param-reassign",
@@ -575,6 +601,7 @@ describe("createProjectedNamedChecks", () => {
   it("projects a selected check that has no version one clause", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+
     const projectedNamedChecks = createProjectedNamedChecks({
       checks: [
         {
