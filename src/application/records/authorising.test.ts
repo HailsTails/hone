@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -252,7 +253,9 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -276,7 +279,9 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -304,7 +309,9 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -347,6 +354,9 @@ describe("the authorised location a person's arguments write", () => {
     };
     const recordsEditor = createWebhookEditor({ webhook, recordsFile });
 
+    const catalogue = { ...reportCatalogue, symptoms: [CLAIMED_TYPE, outsideImport] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
     createAuthorising({
       recordsFolder,
       request: {
@@ -359,7 +369,7 @@ describe("the authorised location a person's arguments write", () => {
         outsideParty: "stripe",
       },
       documents: [],
-      catalogue: { ...reportCatalogue, symptoms: [CLAIMED_TYPE, outsideImport] },
+      content,
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -400,11 +410,14 @@ describe("the authorised location a person's arguments write", () => {
     };
     const recordsEditor = createWebhookEditor({ webhook, recordsFile });
 
+    const catalogue = { ...reportCatalogue, symptoms: [castSite] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
     createAuthorising({
       recordsFolder,
       request: { ...REQUEST, file: webhook, targetType: "ReadonlyArray<RowShape>" },
       documents: [],
-      catalogue: { ...reportCatalogue, symptoms: [castSite] },
+      content,
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -445,34 +458,36 @@ describe("the authorised location a person's arguments write", () => {
         outsideParty: "stripe",
       },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: readerRefusing([{ place: addedPlace, refusals: [refusal] }]),
       recordsEditor,
     });
 
-    expect({ authorising, edited: vi.mocked(recordsEditor.documentsWithAdded).mock.calls }).toEqual(
-      {
-        authorising: { outcome: "ok", value: { judged: "refused", refusals: [refusal] } },
-        edited: [
-          [
-            {
-              documents: [],
-              additions: [
-                {
-                  file: recordsFile,
-                  entry: {
-                    ...WEBHOOK_ENTRY,
-                    file: webhook,
-                    answers: "claimed-type#cast-expressions",
-                    outsideParty: "stripe",
-                  },
+    const edited = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
+
+    expect({ authorising, edited }).toEqual({
+      authorising: { outcome: "ok", value: { judged: "refused", refusals: [refusal] } },
+      edited: [
+        [
+          {
+            documents: [],
+            additions: [
+              {
+                file: recordsFile,
+                entry: {
+                  ...WEBHOOK_ENTRY,
+                  file: webhook,
+                  answers: "claimed-type#cast-expressions",
+                  outsideParty: "stripe",
                 },
-              ],
-            },
-          ],
+              },
+            ],
+          },
         ],
-      },
-    );
+      ],
+    });
   });
 
   it("hands the reader a location on a symptom with no authorised-location correct use, and refuses it as the reader does", () => {
@@ -496,6 +511,9 @@ describe("the authorised location a person's arguments write", () => {
     const recordsEditor = createWebhookEditor({ webhook, recordsFile });
     const refusal: RecordRefusal = { kind: "no-authorised-correct-use", symptom: "loop-keyword" };
 
+    const catalogue = { ...reportCatalogue, symptoms: [CLAIMED_TYPE, loopKeyword] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
     const authorising = createAuthorising({
       recordsFolder,
       request: {
@@ -504,29 +522,29 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
       },
       documents: [],
-      catalogue: { ...reportCatalogue, symptoms: [CLAIMED_TYPE, loopKeyword] },
+      content,
       recordsReader: readerRefusing([{ place: addedPlace, refusals: [refusal] }]),
       recordsEditor,
     });
 
-    expect({ authorising, edited: vi.mocked(recordsEditor.documentsWithAdded).mock.calls }).toEqual(
-      {
-        authorising: { outcome: "ok", value: { judged: "refused", refusals: [refusal] } },
-        edited: [
-          [
-            {
-              documents: [],
-              additions: [
-                {
-                  file: loopFile,
-                  entry: { ...WEBHOOK_ENTRY, file: webhook, answers: "loop-keyword" },
-                },
-              ],
-            },
-          ],
+    const edited = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
+
+    expect({ authorising, edited }).toEqual({
+      authorising: { outcome: "ok", value: { judged: "refused", refusals: [refusal] } },
+      edited: [
+        [
+          {
+            documents: [],
+            additions: [
+              {
+                file: loopFile,
+                entry: { ...WEBHOOK_ENTRY, file: webhook, answers: "loop-keyword" },
+              },
+            ],
+          },
         ],
-      },
-    );
+      ],
+    });
   });
 
   it.each<RefusalRow>([
@@ -547,7 +565,9 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: readerRefusing([{ place: addedPlace, refusals: [refusal] }]),
       recordsEditor,
     });
@@ -577,7 +597,9 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: { name: acme.value }, name: "claimed-type" },
       },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -615,6 +637,9 @@ describe("the authorised location a person's arguments write", () => {
     });
     const unrelatedDocument = createDocument({ file: unrelated, records: [] });
     const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+    });
     const recordsReader = readerRefusing([]);
     const recordsEditor = editorAdding({
       added: { outcome: "ok", value: [bothDocument] },
@@ -625,7 +650,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: other },
       documents: [webhookDocument, unrelatedDocument],
-      catalogue: reportCatalogue,
+      content,
       recordsReader,
       recordsEditor,
     });
@@ -636,7 +661,7 @@ describe("the authorised location a person's arguments write", () => {
     });
     expect(recordsReader.recordsReadingOf).toHaveBeenCalledWith({
       documents: [unrelatedDocument, bothDocument],
-      catalogue: reportCatalogue,
+      content,
       base: { measured: "no", base: { state: "not-given" } },
     });
   });
@@ -664,7 +689,9 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [webhookDocument],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: readerRefusing([
         { place: otherPlace, refusals: [{ kind: "duplicate", of: addedPlace }] },
       ]),
@@ -705,7 +732,9 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: readerRefusing([
         {
           place: otherPlace,
@@ -741,7 +770,9 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook, rootCause: "no" },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: readerRefusing([
         {
           place: addedPlace,
@@ -775,7 +806,9 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: readerRefusing([
         {
           place: addedPlace,
@@ -818,7 +851,9 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: TOOL_RULE_SET, name: "no-such-symptom" },
       },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: readerRefusing([
         {
           place: addedPlace,
@@ -855,7 +890,9 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: TOOL_RULE_SET, name: "Not A Name" },
       },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor,
     });
@@ -893,7 +930,9 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [{ file: recordsFile, document: { records: [] } }],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: READER_REFUSING_NOTHING,
       recordsEditor: editorAdding({
         added: { outcome: "failed", error: editFailure },
@@ -918,7 +957,9 @@ describe("the authorised location a person's arguments write", () => {
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      catalogue: reportCatalogue,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
       recordsReader: {
         recordsReadingOf: vi
           .fn<RecordsReader["recordsReadingOf"]>()

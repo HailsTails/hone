@@ -113,11 +113,6 @@ const OUTSIDE_IMPORT: SymptomAddress = {
   name: "outside-import-past-a-boundary",
 };
 
-const LIBRARY_CLASS: SymptomAddress = {
-  ruleSet: TOOL_RULE_SET,
-  name: "library-class-built-in-place",
-};
-
 const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
 
 const DOUBLE_WITH_A_BODY: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "double-with-a-body" };
@@ -259,11 +254,6 @@ const createCastLocationOffTheCatalogue = (paths: {
   },
 });
 
-const createImportDebt = (paths: { readonly adapter: RepoPath }): Debt => ({
-  ...createDebt(paths),
-  symptom: OUTSIDE_IMPORT,
-});
-
 const CARRIED_HOLDING: Carried<AuthorisedLocationLack> = {
   held: "carried",
   entry: {},
@@ -324,7 +314,7 @@ describe("holdsAt, debt and authorised locations", () => {
         recipes: [],
       };
 
-      const holding = holdsAt({ record, site, catalogue: CATALOGUE, content: CONTENT });
+      const holding = holdsAt({ record, site, content: CONTENT });
 
       expect(holding).toBe("holds");
     },
@@ -344,7 +334,7 @@ describe("holdsAt, debt and authorised locations", () => {
       recipes: [STUB_WITH_VIFN],
     };
 
-    const holding = holdsAt({ record, site, catalogue: CATALOGUE, content: CONTENT });
+    const holding = holdsAt({ record, site, content: CONTENT });
 
     expect(holding).toBe("does-not-hold");
   });
@@ -373,7 +363,7 @@ describe("holdsAt, debt and authorised locations", () => {
         recipes: [],
       };
 
-      const holding = holdsAt({ record, site, catalogue: CATALOGUE, content: CONTENT });
+      const holding = holdsAt({ record, site, content: CONTENT });
 
       expect(holding).toBe("does-not-hold");
     },
@@ -390,9 +380,8 @@ describe("holdsAt, debt and authorised locations", () => {
     };
 
     const holding = holdsAt({
-      record: createImportDebt({ adapter: adapter.value }),
+      record: { ...createDebt({ adapter: adapter.value }), symptom: OUTSIDE_IMPORT },
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -417,7 +406,6 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
     const holding = holdsAt({
       record: createDebt({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -442,7 +430,6 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
     const holding = holdsAt({
       record: { ...createDebt({ adapter: adapter.value }), symptom },
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -465,7 +452,6 @@ describe("holdsAt, a team's symptom sharing a name with one of Hone's", () => {
     const holding = holdsAt({
       record: createImportLocation({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -487,7 +473,6 @@ describe("holdsAt, deviations", () => {
     const holding = holdsAt({
       record: createDeviation({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -507,7 +492,6 @@ describe("holdsAt, deviations", () => {
     const holding = holdsAt({
       record: createDeviation({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -530,7 +514,6 @@ describe("holdsAt, deviations", () => {
     const holding = holdsAt({
       record: createDeviation({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -551,7 +534,6 @@ describe("holdsAt, deviations", () => {
     const holding = holdsAt({
       record: createDeviation({ adapter }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -571,7 +553,6 @@ describe("holdsAt, deviations", () => {
     const holding = holdsAt({
       record: createAdapterDeviation({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -598,7 +579,6 @@ describe("holdsAt, deviations", () => {
       const holding = holdsAt({
         record: createAdapterDeviation({ adapter: adapter.value }),
         site,
-        catalogue: CATALOGUE,
         content: CONTENT,
       });
 
@@ -619,7 +599,6 @@ describe("holdsAt, deviations", () => {
     const holding = holdsAt({
       record: createAdapterDeviation({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -632,7 +611,7 @@ describe("holdsAt, deviations", () => {
     const site = {
       check: {
         name: "new-expression",
-        symptom: LIBRARY_CLASS,
+        symptom: { ruleSet: TOOL_RULE_SET, name: "library-class-built-in-place" },
         page: "library-class-built-in-place/new-expression.md",
         engines: [],
         forms: [],
@@ -646,7 +625,6 @@ describe("holdsAt, deviations", () => {
     const holding = holdsAt({
       record: createAdapterDeviation({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -681,7 +659,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
         recipes: [ADAPTER_PER_OUTSIDE_PARTY],
       };
 
-      const holding = holdsAt({ record, site, catalogue: CATALOGUE, content: CONTENT });
+      const holding = holdsAt({ record, site, content: CONTENT });
 
       expect(holding).toBe("holds");
     },
@@ -711,7 +689,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
         recipes: [ADAPTER_PER_OUTSIDE_PARTY],
       };
 
-      const holding = holdsAt({ record, site, catalogue: CATALOGUE, content: CONTENT });
+      const holding = holdsAt({ record, site, content: CONTENT });
 
       expect(holding).toBe("does-not-hold");
     },
@@ -730,7 +708,6 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
     const holding = holdsAt({
       record: createImportLocation({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -751,7 +728,6 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
     const holding = holdsAt({
       record: createImportLocation({ adapter }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -778,7 +754,6 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
     const holding = holdsAt({
       record: createImportLocation({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -809,7 +784,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
         recipes: [ADAPTER_PER_OUTSIDE_PARTY],
       };
 
-      const held = holdsAt({ record, site, catalogue: CATALOGUE, content: CONTENT });
+      const held = holdsAt({ record, site, content: CONTENT });
 
       expect(held).toBe(holding);
     },
@@ -833,7 +808,7 @@ describe("holdsAt, dependency records", () => {
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
-    const holding = holdsAt({ record, site, catalogue: CATALOGUE, content: CONTENT });
+    const holding = holdsAt({ record, site, content: CONTENT });
 
     expect(holding).toBe("does-not-hold");
   });
@@ -856,7 +831,7 @@ describe("holdsAt, a record that names one check of its symptom", () => {
         recipes: [],
       };
 
-      const holding = holdsAt({ record, site, catalogue: CATALOGUE, content: CONTENT });
+      const holding = holdsAt({ record, site, content: CONTENT });
 
       expect(holding).toBe("does-not-hold");
     },
@@ -877,7 +852,6 @@ describe("holdsAt, a record that names one check of its symptom", () => {
       const holding = holdsAt({
         record: createDebt({ adapter: adapter.value }),
         site,
-        catalogue: CATALOGUE,
         content: CONTENT,
       });
 
@@ -902,7 +876,6 @@ describe("holdsAt, an authorised location naming a check its symptom does not ha
       const holding = holdsAt({
         record: createUnknownCheckLocation({ adapter: adapter.value }),
         site,
-        catalogue: CATALOGUE,
         content: CONTENT,
       });
 
@@ -1183,7 +1156,7 @@ describe("holdsAt, an authorised location on a cast check", () => {
         recipes: [],
       };
 
-      const held = holdsAt({ record, site, catalogue: CATALOGUE, content: CONTENT });
+      const held = holdsAt({ record, site, content: CONTENT });
 
       expect(held).toBe(holding);
     },
@@ -1230,7 +1203,6 @@ describe("mapSiteToUnreportedSpecifics", () => {
       const named = mapSiteToUnreportedSpecifics({
         record,
         site,
-        catalogue: CATALOGUE,
         content: CONTENT,
       });
 
@@ -1255,7 +1227,6 @@ describe("mapSiteToUnreportedSpecifics", () => {
     const named = mapSiteToUnreportedSpecifics({
       record,
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -1283,7 +1254,6 @@ describe("mapSiteToUnreportedSpecifics", () => {
       const lacking = mapSiteToLackingSpecifics({
         record: createCastLocation({ adapter: adapter.value }),
         site,
-        catalogue: CATALOGUE,
         content,
       });
 
@@ -1305,7 +1275,6 @@ describe("mapSiteToUnreportedSpecifics", () => {
     const named = mapSiteToUnreportedSpecifics({
       record,
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -1327,7 +1296,6 @@ describe("mapSiteToLackingSpecifics", () => {
     const lacking = mapSiteToLackingSpecifics({
       record: createCastLocation({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -1348,7 +1316,6 @@ describe("mapSiteToLackingSpecifics", () => {
     const lacking = mapSiteToLackingSpecifics({
       record: createCastLocation({ adapter }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 
@@ -1368,7 +1335,6 @@ describe("mapSiteToLackingSpecifics", () => {
     const lacking = mapSiteToLackingSpecifics({
       record: createCastDebt({ adapter: adapter.value }),
       site,
-      catalogue: CATALOGUE,
       content: CONTENT,
     });
 

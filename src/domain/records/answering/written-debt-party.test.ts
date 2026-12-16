@@ -188,7 +188,6 @@ describe("a debt the upgrade writes, which names no outside party", () => {
         file: srcA.value,
         specifics: { "outside-party": "lodash" },
       }),
-      catalogue,
       content,
     });
 
@@ -216,7 +215,6 @@ describe("a debt the upgrade writes, which names no outside party", () => {
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
       site: createSite({ check: checks.loopsCheck, file: srcA.value, specifics: {} }),
-      catalogue,
       content,
     });
 

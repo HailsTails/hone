@@ -1,4 +1,3 @@
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type {
   RecordPlace,
   RecordRefusal,
@@ -12,7 +11,7 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
-import type { RecordsReader } from "../ports/records/records-reader.ts";
+import type { RecordsContent, RecordsReader } from "../ports/records/records-reader.ts";
 import { createAuthorisedAddition } from "./authorised-addition.ts";
 
 export type AdditionJudgingPorts = {
@@ -24,7 +23,7 @@ export type AdditionJudgingPorts = {
 type HeldRecords = {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly documents: readonly RecordsDocument[];
-  readonly catalogue: SymptomCatalogue;
+  readonly content: RecordsContent;
 };
 
 export type AdditionJudgement =
@@ -48,7 +47,7 @@ export const readEditedRecords = (
       ...request.documents.filter((document) => !editedFiles.has(document.file)),
       ...request.edited,
     ],
-    catalogue: request.catalogue,
+    content: request.content,
     base: UNMEASURED_BASE,
   });
   return reading.outcome === "failed"

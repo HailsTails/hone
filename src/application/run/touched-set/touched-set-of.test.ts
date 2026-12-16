@@ -156,6 +156,37 @@ describe("createTouchedSet", () => {
     });
   });
 
+  it("touches nothing, measuring no changes, when the only records are a deviation", () => {
+    const paths = everyOk({ entries: [FILE_A, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [file, recordsFile] = paths.value;
+    const deviation: PlacedRecord = {
+      place: { file: recordsFile, index: 0 },
+      record: {
+        kind: "deviation",
+        recipe: { ruleSet: TOOL_RULE_SET, name: "gives-a-value-its-type" },
+        file,
+        reasonFails: "a",
+        evidence: "b",
+        ruleHolds: "c",
+      },
+    };
+    const changes = vi.fn<() => ChangesSinceBase>();
+
+    const touched = createTouchedSet({
+      scope: { forfeiture: "this-run", measuring: "when-debt-held" },
+      records: [deviation],
+      changes,
+      comparability: vi.fn<() => BaseComparability>().mockReturnValue({ comparable: "yes" }),
+      renamed: { measured: "yes", renamed: new Map() },
+    });
+
+    expect({ touched, changes: changes.mock.calls }).toEqual({
+      touched: { measured: "yes", paths: new Set() },
+      changes: [],
+    });
+  });
+
   it("measures the changed files even when no record is debt, for a command that records debt", () => {
     const landingRevisionCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(landingRevisionCommit.outcome === "ok");

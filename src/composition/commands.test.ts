@@ -15,6 +15,7 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
+import { createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -516,6 +517,9 @@ const createSettingsReading = (request: {
   readonly edition: Edition;
   readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
 }): NamedSettingsReading => ({
+  content: createRuleContent({
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.reportParts.catalogue }],
+  }),
   available: [],
   selection: {
     selected: [
@@ -610,37 +614,6 @@ const INLINE_DISABLE: BoundCheckException = {
   extent: "lines",
 };
 
-const IGNORE: BoundCheckException = {
-  ruleSet: "hone",
-  kind: "ignore",
-  check: "claimed-type#cast-expressions",
-  file: FILE_A,
-};
-
-const INLINE_RULE_CONFIG: BoundCheckException = {
-  ruleSet: "hone",
-  kind: "inline-rule-config",
-  check: "claimed-type#cast-expressions",
-  file: FILE_A,
-  line: 4,
-  text: '/* eslint hone/claimed-type#cast-expressions: "off" */',
-};
-
-const SUPPRESSION_ENTRY: BoundCheckException = {
-  ruleSet: "hone",
-  kind: "suppression-entry",
-  check: "claimed-type#cast-expressions",
-  file: FILE_A,
-  location: repoPathOf("eslint-suppressions.json"),
-};
-
-const CONFIG_OVERRIDE: BoundCheckException = {
-  ruleSet: "hone",
-  kind: "config-override",
-  check: "claimed-type#cast-expressions",
-  file: FILE_A,
-};
-
 const COMMAND_LINE_OPTION: BoundCheckException = {
   ruleSet: "hone",
   kind: "command-line-option",
@@ -685,8 +658,6 @@ const createTouchedStage = (request: { readonly touched: TouchedSet }) =>
   vi.fn<VersionTwoStages["touched"]>().mockReturnValue(request.touched);
 
 const FILE_A_CHANGED: TouchedSet = { measured: "yes", paths: new Set([FILE_A]) };
-
-const LEFT_TO_ANOTHER_RUN: TouchedSet = { measured: "elsewhere" };
 
 const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
@@ -736,6 +707,34 @@ const createStubStages = ({
     .mockReturnValue({ measured: "yes", paths: new Set() }),
   ...request,
 });
+
+const createUnmeasuredStages = (
+  request: Parameters<typeof createStubStages>[0],
+): RepositoryStages =>
+  createStubStages({
+    tree: () => ({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+        nestedRepositories: [],
+        unmatchedExcludes: [],
+        fixtureFiles: [],
+      },
+    }),
+    engines: () =>
+      Promise.resolve({
+        outcome: "ok",
+        value: [
+          {
+            ...runOf({ hits: [] }),
+            projection: "not-included",
+            recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+            projectionFile: repoPathOf("hone.eslint.mjs"),
+          },
+        ],
+      }),
+    ...request,
+  });
 
 const GIT_REVISION_FAILED = {
   kind: "git-failed",
@@ -825,15 +824,16 @@ describe("versionTwoRecordDebtCommandOf", () => {
       held: nothingHeld(),
     });
 
-    expect(ran.stagesOver).toHaveBeenCalledWith(
-      expect.objectContaining({
-        locations: { repoRoot: "/repo", installRoot: "/install", moduleExtension: ".ts" },
-      }),
-    );
+    const [[handed]] = ran.stagesOver.mock.calls;
+    const [[measured]] = vi.mocked(stages.touched).mock.calls;
+
+    expect(handed.locations).toEqual({
+      repoRoot: "/repo",
+      installRoot: "/install",
+      moduleExtension: ".ts",
+    });
     expect(ran.readCommit.mock.calls).toEqual([[{ repoRoot: "/repo", revision: "origin/main" }]]);
-    expect(stages.touched).toHaveBeenCalledWith(
-      expect.objectContaining({ scope: { forfeiture: "this-run", measuring: "always" } }),
-    );
+    expect(measured.scope).toEqual({ forfeiture: "this-run", measuring: "always" });
   });
 
   it("heads what it prints with the branch point of the target it is given", async () => {
@@ -1167,7 +1167,7 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const touched = createTouchedStage({ touched: LEFT_TO_ANOTHER_RUN });
+    const touched = createTouchedStage({ touched: { measured: "elsewhere" } });
     const stages = createStubStages({
       reportParts,
       edition: firstEdition.value,
@@ -1362,7 +1362,25 @@ describe("versionTwoRecordDebtCommandOf", () => {
     const stages = createNativeHoldingStages({
       reportParts,
       edition: firstEdition.value,
-      nativeExceptions: [IGNORE, INLINE_RULE_CONFIG, SUPPRESSION_ENTRY, COMMAND_LINE_OPTION],
+      nativeExceptions: [
+        { ruleSet: "hone", kind: "ignore", check: "claimed-type#cast-expressions", file: FILE_A },
+        {
+          ruleSet: "hone",
+          kind: "inline-rule-config",
+          check: "claimed-type#cast-expressions",
+          file: FILE_A,
+          line: 4,
+          text: '/* eslint hone/claimed-type#cast-expressions: "off" */',
+        },
+        {
+          ruleSet: "hone",
+          kind: "suppression-entry",
+          check: "claimed-type#cast-expressions",
+          file: FILE_A,
+          location: repoPathOf("eslint-suppressions.json"),
+        },
+        COMMAND_LINE_OPTION,
+      ],
     });
 
     const ran = await runCommandHandler({
@@ -1399,7 +1417,14 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     const stages = createNativeHoldingStages({
       reportParts,
       edition: firstEdition.value,
-      nativeExceptions: [CONFIG_OVERRIDE],
+      nativeExceptions: [
+        {
+          ruleSet: "hone",
+          kind: "config-override",
+          check: "claimed-type#cast-expressions",
+          file: FILE_A,
+        },
+      ],
     });
 
     const ran = await runCommandHandler({
@@ -1607,7 +1632,17 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     assert(firstEdition.outcome === "ok");
     const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landing.outcome === "ok");
-    const counted = createCountedDebt(reportParts.castCheck);
+    const debt: PlacedRecord = {
+      place: HELD_DEBT.place,
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: { reaches: "one-check", check: reportParts.castCheck },
+        file: FILE_A,
+        holding: { held: "stated" },
+        findings: 1,
+      },
+    };
     const stages = createStubStages({
       reportParts,
       edition: firstEdition.value,
@@ -1616,13 +1651,9 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
         forfeiture: "no-new-findings",
         edition: firstEdition.value,
       }),
-      records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
+      records: () => ({
         outcome: "ok",
-        value: {
-          ...NO_RECORDS,
-          records: [counted],
-          base: { measured: "yes", placements: [counted] },
-        },
+        value: { ...NO_RECORDS, records: [debt], base: { measured: "yes", placements: [debt] } },
       }),
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
         outcome: "ok",
@@ -1700,35 +1731,6 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     });
     expect(ran.stagesOver).not.toHaveBeenCalled();
   });
-});
-
-const createCountedDebt = (castCheck: Check): PlacedRecord => ({
-  place: HELD_DEBT.place,
-  record: {
-    kind: "debt",
-    symptom: CLAIMED_TYPE,
-    reach: { reaches: "one-check", check: castCheck },
-    file: FILE_A,
-    holding: { held: "stated" },
-    findings: 1,
-  },
-});
-
-const createStaleLocation = (castCheck: Check): PlacedRecord => ({
-  place: { file: repoPathOf("hone-records/authorised-locations/claimed-type.json"), index: 0 },
-  record: {
-    kind: "authorised-location",
-    symptom: CLAIMED_TYPE,
-    reach: { reaches: "one-check", check: castCheck },
-    file: FILE_A,
-    holding: {
-      held: "carried",
-      entry: {},
-      lacks: [],
-      standing: { judgement: "established" },
-      binding: {},
-    },
-  },
 });
 
 describe("versionTwoPruneDebtCommandOf", () => {
@@ -2045,35 +2047,12 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: createStubStages({
+      stages: createUnmeasuredStages({
         reportParts,
         edition: firstEdition.value,
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
-        tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
-          outcome: "ok",
-          value: {
-            tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
-            nestedRepositories: [],
-            unmatchedExcludes: [],
-            fixtureFiles: [],
-          },
-        }),
-        engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
-          outcome: "ok",
-          value: [
-            {
-              ...runOf({ hits: [] }),
-              projection: "not-included",
-              recovery: {
-                kind: "engine-instructions",
-                detail: "the projected rules must come last",
-              },
-              projectionFile: repoPathOf("hone.eslint.mjs"),
-            },
-          ],
-        }),
         renamed: vi
           .fn<VersionTwoStages["renamed"]>()
           .mockReturnValue({ measured: "yes", renamed: new Map() }),
@@ -2104,46 +2083,31 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const reportParts = createReport({ clockSources, testBodyLogic, castExpressions });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const stale: PlacedRecord = {
+      place: { file: repoPathOf("hone-records/authorised-locations/claimed-type.json"), index: 0 },
+      record: {
+        kind: "authorised-location",
+        symptom: CLAIMED_TYPE,
+        reach: { reaches: "one-check", check: reportParts.castCheck },
+        file: FILE_A,
+        holding: {
+          held: "carried",
+          entry: {},
+          lacks: [],
+          standing: { judgement: "established" },
+          binding: {},
+        },
+      },
+    };
 
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: createStubStages({
+      stages: createUnmeasuredStages({
         reportParts,
         edition: firstEdition.value,
-        records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
-          outcome: "ok",
-          value: { ...NO_RECORDS, records: [createStaleLocation(reportParts.castCheck)] },
-        }),
-        tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
-          outcome: "ok",
-          value: {
-            tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
-            nestedRepositories: [],
-            unmatchedExcludes: [],
-            fixtureFiles: [],
-          },
-        }),
-        engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
-          outcome: "ok",
-          value: [
-            {
-              ...runOf({ hits: [] }),
-              projection: "not-included",
-              recovery: {
-                kind: "engine-instructions",
-                detail: "the projected rules must come last",
-              },
-              projectionFile: repoPathOf("hone.eslint.mjs"),
-            },
-          ],
-        }),
-        renamed: vi
-          .fn<VersionTwoStages["renamed"]>()
-          .mockReturnValue({ measured: "yes", renamed: new Map() }),
-        touched: vi
-          .fn<VersionTwoStages["touched"]>()
-          .mockReturnValue({ measured: "no", base: { state: "not-given" } }),
+        records: () => ({ outcome: "ok", value: { ...NO_RECORDS, records: [stale] } }),
+        touched: () => ({ measured: "no", base: { state: "not-given" } }),
       }),
       held: authorisedLocationHeld({
         text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts"\n    }\n  ]\n}\n',
@@ -2179,7 +2143,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const ran = await runCommandHandler({
       handler: versionTwoPruneDebtCommandOf,
       arguments: ["--repo", "/repo"],
-      stages: createStubStages({
+      stages: createUnmeasuredStages({
         reportParts,
         edition: firstEdition.value,
         settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
@@ -2189,29 +2153,6 @@ describe("versionTwoPruneDebtCommandOf", () => {
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: { ...NO_RECORDS, records: [HELD_DEBT] } }),
-        tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
-          outcome: "ok",
-          value: {
-            tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
-            nestedRepositories: [],
-            unmatchedExcludes: [],
-            fixtureFiles: [],
-          },
-        }),
-        engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
-          outcome: "ok",
-          value: [
-            {
-              ...runOf({ hits: [] }),
-              projection: "not-included",
-              recovery: {
-                kind: "engine-instructions",
-                detail: "the projected rules must come last",
-              },
-              projectionFile: repoPathOf("hone.eslint.mjs"),
-            },
-          ],
-        }),
       }),
       held: debtHeld({ text: DEBT_DOCUMENT }),
     });
@@ -2270,13 +2211,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
       held: nothingHeld(),
     });
 
-    expect({ writes: ran.writes, exits: ran.exits }).toEqual({
+    const [[measured]] = vi.mocked(stages.touched).mock.calls;
+
+    expect({ writes: ran.writes, exits: ran.exits, scope: measured.scope }).toEqual({
       writes: [[{ text: "" }]],
       exits: [[{ code: 0 }]],
+      scope: { forfeiture: "this-run", measuring: "when-debt-held" },
     });
-    expect(stages.touched).toHaveBeenCalledWith(
-      expect.objectContaining({ scope: { forfeiture: "this-run", measuring: "when-debt-held" } }),
-    );
   });
 
   it("heads what it prints with the branch point of the target it is given", async () => {
@@ -2397,15 +2338,13 @@ describe("versionTwoPruneDebtCommandOf", () => {
       held: nothingHeld(),
     });
 
-    expect({ writes: ran.writes, exits: ran.exits }).toEqual({
+    const [[measured]] = vi.mocked(stages.touched).mock.calls;
+
+    expect({ writes: ran.writes, exits: ran.exits, scope: measured.scope }).toEqual({
       writes: [[{ text: "" }]],
       exits: [[{ code: 0 }]],
+      scope: { forfeiture: "no-new-findings" },
     });
-    expect(stages.touched).toHaveBeenCalledWith(
-      expect.objectContaining({
-        scope: { forfeiture: "no-new-findings" },
-      }),
-    );
   });
 
   it("refuses no-new-findings given a branch name as its base, measuring nothing", async () => {
@@ -2511,14 +2450,6 @@ const ACCEPTED_ARGUMENTS = authoriseArgumentsFor({
   owner: OWNER,
 });
 
-const REFUSED_ARGUMENTS = authoriseArgumentsFor({
-  repo: "/repo",
-  answers: "claimed-type#cast-expressions",
-  rootCause: "no",
-  rootEvidence: ROOT_EVIDENCE,
-  owner: OWNER,
-});
-
 const REPOINTED_ARGUMENTS = [
   ...authoriseArgumentsFor({
     repo: "/repo",
@@ -2527,17 +2458,6 @@ const REPOINTED_ARGUMENTS = [
     rootEvidence:
       "`git grep -n slugPattern tools/` today still returns tools/audit/name-matcher.ts:16 and no import from packages/values.",
     owner: OWNER,
-  }),
-  "--repoint",
-];
-
-const REASONED_AGAIN_ARGUMENTS = [
-  ...authoriseArgumentsFor({
-    repo: "/repo",
-    answers: "claimed-type#cast-expressions",
-    rootCause: ACCEPTED_ROOT_CAUSE,
-    rootEvidence: ROOT_EVIDENCE,
-    owner: "capture 02b0c532",
   }),
   "--repoint",
 ];
@@ -2575,6 +2495,12 @@ describe("versionTwoAuthoriseCommandOf", () => {
     assert(acme.outcome === "ok");
     const teamRuleSet = { name: acme.value };
     const teamCast: Symptom = { ...CLAIMED_TYPE, ruleSet: teamRuleSet, name: "team-cast" };
+    const externalCatalogues = [
+      {
+        ruleSet: teamRuleSet,
+        catalogue: { ...reportParts.catalogue, symptoms: [teamCast], checks: [] },
+      },
+    ];
 
     const ran = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
@@ -2596,12 +2522,13 @@ describe("versionTwoAuthoriseCommandOf", () => {
               edition: firstEdition.value,
               forfeiture: "this-run",
             }),
-            externalCatalogues: [
-              {
-                ruleSet: teamRuleSet,
-                catalogue: { ...reportParts.catalogue, symptoms: [teamCast], checks: [] },
-              },
-            ],
+            content: createRuleContent({
+              catalogues: [
+                { ruleSet: TOOL_RULE_SET, catalogue: reportParts.catalogue },
+                ...externalCatalogues,
+              ],
+            }),
+            externalCatalogues,
           },
         }),
       }),
@@ -2827,7 +2754,16 @@ describe("versionTwoAuthoriseCommandOf", () => {
 
     const refused = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
-      arguments: REASONED_AGAIN_ARGUMENTS,
+      arguments: [
+        ...authoriseArgumentsFor({
+          repo: "/repo",
+          answers: "claimed-type#cast-expressions",
+          rootCause: ACCEPTED_ROOT_CAUSE,
+          rootEvidence: ROOT_EVIDENCE,
+          owner: "capture 02b0c532",
+        }),
+        "--repoint",
+      ],
       stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: authorisedLocationHeld({ text: firstWrite[0].text }),
     });
@@ -2873,7 +2809,13 @@ describe("versionTwoAuthoriseCommandOf", () => {
 
     const ran = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
-      arguments: REFUSED_ARGUMENTS,
+      arguments: authoriseArgumentsFor({
+        repo: "/repo",
+        answers: "claimed-type#cast-expressions",
+        rootCause: "no",
+        rootEvidence: ROOT_EVIDENCE,
+        owner: OWNER,
+      }),
       stages: createStubStages({ reportParts, edition: firstEdition.value }),
       held: nothingHeld(),
     });

@@ -4,6 +4,7 @@ import { mappedSettings } from "../../../domain/records/upgrade/settings-mapping
 import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { NamedEngineMeasurement, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type {
@@ -65,8 +66,13 @@ const createSettings = (
       `version one selection could not be bound to checks: ${mapped.error.map(({ kind }) => kind).join(", ")}`,
     );
   }
+  const tool = request.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET);
+  if (tool === undefined) {
+    return refused("Hone's own catalogue is not among the upgrade's catalogues");
+  }
   const settings = readNamedSettingsFile({
     ...request,
+    catalogue: tool.catalogue,
     path: request.settingsPath,
     file: createWrittenSettingsFile(mapped.value.settings),
   });

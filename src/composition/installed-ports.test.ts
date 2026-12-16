@@ -12,6 +12,7 @@ import type { ModuleLoaderPort } from "../application/ports/host/module-loader-p
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { FoundTreeTextPort } from "../application/ports/upgrade/found-tree-text.ts";
 import type { EngineStageRequest } from "../application/run/version-two-run.ts";
+import { createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   AuthorisedLocationKind,
   Symptom,
@@ -23,6 +24,7 @@ import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
+import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
@@ -206,7 +208,9 @@ describe("createToolPorts", () => {
 
     const reading = ports.recordsReader.recordsReadingOf({
       documents: read.value,
-      catalogue: EMPTY_CATALOGUE,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+      }),
       base: { measured: "no", base: { state: "not-given" } },
     });
 

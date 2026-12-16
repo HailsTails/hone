@@ -1,6 +1,5 @@
 import type { CheckFinding, NamedGovernedRun } from "../../domain/finding/governance.ts";
 import type { CheckEngines } from "../../domain/language-layer/rule-content.ts";
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
   type CheckTotal,
   mapTotalsToIncreased,
@@ -24,6 +23,7 @@ import type {
   RecordPlace,
   RecordsDocument,
 } from "../../domain/records/hone-records/hone-record.ts";
+import { mapPlacedRecordsToDebtHolding } from "../../domain/records/hone-records/placed-debt.ts";
 import type {
   RecordAddition,
   RecordRecount,
@@ -41,6 +41,7 @@ import type { Result } from "../../domain/result.ts";
 import type { CheckMeasurement } from "../../domain/runner/check-observations.ts";
 import type { AuthoriseIntent, AuthoriseOutcome, AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
+import type { RecordsContent } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import type { RecordsStore, RecordsUnwritable } from "../ports/records/records-store.ts";
 import { type AuthorisingPorts, createAuthorising } from "./authorising.ts";
@@ -98,7 +99,7 @@ export type PruneDebtPorts = {
 
 export type AuthorisePorts = AuthorisingPorts &
   EvidenceRepointingPorts & {
-    readonly catalogue: SymptomCatalogue;
+    readonly content: RecordsContent;
     readonly source: Pick<RecordsSource, "read">;
     readonly store: RecordsStore;
   };
@@ -309,7 +310,7 @@ const listDebtFindings = (request: {
 }): readonly CheckFinding[] => [
   ...request.report.findings,
   ...mapAnsweredToObservedDebt({ answered: request.report.answered }).flatMap(({ finding, by }) =>
-    by.some(({ record }) => record.kind === "debt") ? [] : [finding],
+    mapPlacedRecordsToDebtHolding(by) === "holds-debt" ? [] : [finding],
   ),
 ];
 
@@ -445,7 +446,7 @@ const addLocation = (
     recordsEditor: ports.recordsEditor,
     request: command.request,
     documents: command.documents,
-    catalogue: ports.catalogue,
+    content: ports.content,
   });
   if (authorising.outcome === "failed") {
     return authorising;
@@ -468,7 +469,7 @@ const repointLocation = (
     recordsEditor: ports.recordsEditor,
     request: command.request,
     documents: command.documents,
-    catalogue: ports.catalogue,
+    content: ports.content,
   });
   if (repointing.outcome === "failed") {
     return repointing;
