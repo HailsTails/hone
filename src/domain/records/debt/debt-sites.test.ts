@@ -314,8 +314,6 @@ const REPORT_CLAUSES = [
   "CD-2#cast-expressions",
 ] as const;
 
-const UNPROJECTED_PATHS = ["src/adapters", "src", WEBHOOK_FILE, ORDER_FILE] as const;
-
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "date-used-directly#clock-sources",
@@ -559,7 +557,10 @@ describe("the debt a run's unanswered findings call for", () => {
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
-    const paths = everyOk({ entries: UNPROJECTED_PATHS, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: ["src/adapters", "src", WEBHOOK_FILE, ORDER_FILE] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [adaptersFolder, srcFolder, webhookFile, orderFile] = paths.value;
     const unprojected = { folder: adaptersFolder, selectionFolder: srcFolder };
