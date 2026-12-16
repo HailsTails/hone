@@ -37,115 +37,285 @@ const STEP_AFTER_THE_FIRST_ASSERTION: TestBodyForm = {
 const STEP_ROWS = [
   {
     name: "an act straight above the first expect",
-    statementsText: "const lines = [2];\n\nconst sum = total(lines);\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst lines = [2];\n\nconst sum = total(lines);\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 2,
     form: ASSERTION_STRAIGHT_AFTER_A_STEP,
   },
   {
     name: "an act straight above an assert that runs into the first expect",
-    statementsText: "const sum = total([2]);\nassert(sum > 0);\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst sum = total([2]);\nassert(sum > 0);\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 1,
     form: ASSERTION_STRAIGHT_AFTER_A_STEP,
   },
   {
     name: "an act a blank line above an assert that runs into the first expect",
-    statementsText: "const sum = total([2]);\n\nassert(sum > 0);\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst sum = total([2]);\n\nassert(sum > 0);\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 1,
     form: undefined,
   },
   {
     name: "an assert a blank line above the first expect",
-    statementsText: "const sum = total([2]);\nassert(sum > 0);\n\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst sum = total([2]);\nassert(sum > 0);\n\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 2,
     form: undefined,
   },
   {
     name: "an awaited expect straight after the act",
-    statementsText: "const saved = save([2]);\nawait expect(saved).resolves.toBe(2);",
+    source:
+      'it("totals", () => {\nconst saved = save([2]);\nawait expect(saved).resolves.toBe(2);\n});\n',
+    argument: 1,
     position: 1,
     form: ASSERTION_STRAIGHT_AFTER_A_STEP,
   },
   {
     name: "a read of the act's result that runs into the first expect",
-    statementsText:
-      "const sums = total([2]);\n\nconst [sum] = sums;\nassert.isDefined(sum);\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst sums = total([2]);\n\nconst [sum] = sums;\nassert.isDefined(sum);\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 1,
     form: undefined,
   },
   {
     name: "an act straight above a read that runs into the first expect",
-    statementsText: "const sums = total([2]);\nconst [sum] = sums;\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst sums = total([2]);\nconst [sum] = sums;\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 1,
     form: ASSERTION_STRAIGHT_AFTER_A_STEP,
   },
   {
     name: "a read after the first expect",
-    statementsText:
-      "const sums = total([2]);\n\nexpect(sums).toHaveLength(1);\nconst [sum] = sums;\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst sums = total([2]);\n\nexpect(sums).toHaveLength(1);\nconst [sum] = sums;\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 2,
     form: undefined,
   },
   {
     name: "a first expect with nothing before it",
-    statementsText: "expect(LINES).toEqual([2]);",
+    source: 'it("totals", () => {\nexpect(LINES).toEqual([2]);\n});\n',
+    argument: 1,
     position: 0,
     form: undefined,
   },
   {
     name: "arrange read by the act in one paragraph",
-    statementsText: "const lines = [2];\nconst sum = total(lines);\n\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst lines = [2];\nconst sum = total(lines);\n\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 0,
     form: ARRANGE_AND_ACT_IN_ONE_PARAGRAPH,
   },
   {
     name: "a destructured name read by the act in one paragraph",
-    statementsText: "const [line] = LINES;\nconst sum = total([line]);\n\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst [line] = LINES;\nconst sum = total([line]);\n\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
+    position: 0,
+    form: ARRANGE_AND_ACT_IN_ONE_PARAGRAPH,
+  },
+  {
+    name: "an object-destructured name read by the act in one paragraph",
+    source:
+      'it("totals", () => {\nconst { line } = ROW;\nconst sum = total([line]);\n\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 0,
     form: ARRANGE_AND_ACT_IN_ONE_PARAGRAPH,
   },
   {
     name: "the act's own line in one paragraph",
-    statementsText: "const lines = [2];\nconst sum = total(lines);\n\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst lines = [2];\nconst sum = total(lines);\n\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 1,
     form: undefined,
   },
   {
     name: "two acts that read nothing of each other",
-    statementsText:
-      "const first = total([2]);\nconst second = total([3]);\n\nexpect([first, second]).toEqual([2, 3]);",
+    source:
+      'it("totals", () => {\nconst first = total([2]);\nconst second = total([3]);\n\nexpect([first, second]).toEqual([2, 3]);\n});\n',
+    argument: 1,
     position: 0,
     form: undefined,
   },
   {
     name: "arrange a blank line above the act",
-    statementsText: "const lines = [2];\n\nconst sum = total(lines);\n\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nconst lines = [2];\n\nconst sum = total(lines);\n\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 0,
     form: undefined,
   },
   {
     name: "expect.assertions read as a step before the act",
-    statementsText: "expect.assertions(1);\nconst sum = total([2]);\n\nexpect(sum).toBe(2);",
+    source:
+      'it("totals", () => {\nexpect.assertions(1);\nconst sum = total([2]);\n\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
     position: 1,
     form: undefined,
   },
   {
     name: "a later act after the first expect",
-    statementsText:
-      "const sum = total([2]);\n\nexpect(sum).toBe(2);\nconst again = total([3]);\nexpect(again).toBe(3);",
+    source:
+      'it("totals", () => {\nconst sum = total([2]);\n\nexpect(sum).toBe(2);\nconst again = total([3]);\nexpect(again).toBe(3);\n});\n',
+    argument: 1,
     position: 2,
     form: STEP_AFTER_THE_FIRST_ASSERTION,
   },
   {
     name: "a second later step after the first one",
-    statementsText:
-      "const sum = total([2]);\n\nexpect(sum).toBe(2);\nconst again = total([3]);\nconst more = total([4]);\nexpect([again, more]).toEqual([3, 4]);",
+    source:
+      'it("totals", () => {\nconst sum = total([2]);\n\nexpect(sum).toBe(2);\nconst again = total([3]);\nconst more = total([4]);\nexpect([again, more]).toEqual([3, 4]);\n});\n',
+    argument: 1,
     position: 3,
     form: undefined,
   },
   {
     name: "an assert after the first expect",
-    statementsText: "const sum = total([2]);\n\nexpect(sum).toBe(2);\nassert.isAbove(sum, 0);",
+    source:
+      'it("totals", () => {\nconst sum = total([2]);\n\nexpect(sum).toBe(2);\nassert.isAbove(sum, 0);\n});\n',
+    argument: 1,
     position: 2,
+    form: undefined,
+  },
+  {
+    name: "a test registered with test",
+    source: 'test("totals", () => {\nconst sum = total([2]);\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
+    position: 1,
+    form: ASSERTION_STRAIGHT_AFTER_A_STEP,
+  },
+  {
+    name: "a test registered through it.each",
+    source:
+      'it.each(ROWS)("totals $name", ({ lines }) => {\nconst sum = total(lines);\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
+    position: 1,
+    form: ASSERTION_STRAIGHT_AFTER_A_STEP,
+  },
+  {
+    name: "a statement inside a hook",
+    source: "beforeEach(() => {\nconst sum = total([2]);\nexpect(sum).toBe(2);\n});\n",
+    argument: 0,
+    position: 1,
+    form: undefined,
+  },
+  {
+    name: "a function after the first expect",
+    source:
+      'it("totals", () => {\nconst sum = total([2]);\n\nexpect(sum).toBe(2);\nconst again = () => total([3]);\n});\n',
+    argument: 1,
+    position: 2,
+    form: undefined,
+  },
+  {
+    name: "a new value built after the first expect",
+    source:
+      'it("totals", () => {\nconst sum = total([2]);\n\nexpect(sum).toBe(2);\nconst seen = new Set([sum]);\n});\n',
+    argument: 1,
+    position: 2,
+    form: STEP_AFTER_THE_FIRST_ASSERTION,
+  },
+  {
+    name: "an await after the first expect",
+    source:
+      'it("totals", () => {\nconst sum = total([2]);\n\nexpect(sum).toBe(2);\nconst saved = await pending;\n});\n',
+    argument: 1,
+    position: 2,
+    form: STEP_AFTER_THE_FIRST_ASSERTION,
+  },
+  {
+    name: "a tagged template after the first expect",
+    source:
+      'it("totals", () => {\nconst sum = total([2]);\n\nexpect(sum).toBe(2);\nconst query = sql`a`;\n});\n',
+    argument: 1,
+    position: 2,
+    form: STEP_AFTER_THE_FIRST_ASSERTION,
+  },
+  {
+    name: "expect.hasAssertions read as a step",
+    source:
+      'it("totals", () => {\nexpect.hasAssertions();\n\nconst sum = total([2]);\n\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
+    position: 1,
+    form: undefined,
+  },
+  {
+    name: "an expect in parentheses straight after the act",
+    source: 'it("totals", () => {\nconst sum = total([2]);\n(expect(sum)).toBe(2);\n});\n',
+    argument: 1,
+    position: 1,
+    form: ASSERTION_STRAIGHT_AFTER_A_STEP,
+  },
+  {
+    name: "an expect read through an index straight after the act",
+    source: 'it("totals", () => {\nconst sum = total([2]);\nexpect(sum)["toBe"](2);\n});\n',
+    argument: 1,
+    position: 1,
+    form: ASSERTION_STRAIGHT_AFTER_A_STEP,
+  },
+  {
+    name: "an object key named like an arranged value",
+    source:
+      'it("totals", () => {\nconst record = makeRecord();\nconst response = send({ record: KNOWN });\n\nexpect([record, response]).toEqual([KNOWN, KNOWN]);\n});\n',
+    argument: 1,
+    position: 0,
+    form: undefined,
+  },
+  {
+    name: "a member named like an arranged value",
+    source:
+      'it("totals", () => {\nconst record = makeRecord();\nconst response = client.record(KNOWN);\n\nexpect([record, response]).toEqual([KNOWN, KNOWN]);\n});\n',
+    argument: 1,
+    position: 0,
+    form: undefined,
+  },
+  {
+    name: "a shorthand key that reads an arranged value",
+    source:
+      'it("totals", () => {\nconst record = makeRecord();\nconst response = send({ record });\n\nexpect(response).toEqual(KNOWN);\n});\n',
+    argument: 1,
+    position: 0,
+    form: ARRANGE_AND_ACT_IN_ONE_PARAGRAPH,
+  },
+  {
+    name: "an act started, run on and awaited",
+    source:
+      'it("totals", () => {\nconst pending = save();\nawait vi.runAllTimersAsync();\nconst saved = await pending;\n\nexpect(saved).toBe(KNOWN);\n});\n',
+    argument: 1,
+    position: 0,
+    form: undefined,
+  },
+  {
+    name: "a fixture read with no act",
+    source:
+      'it("totals", () => {\nconst rows = FIXTURE;\nconst [first] = rows;\n\nexpect(first).toBe(KNOWN);\n});\n',
+    argument: 1,
+    position: 0,
+    form: undefined,
+  },
+  {
+    name: "a binding key named like an arranged value",
+    source:
+      'it("totals", () => {\nconst lines = [2];\nconst { lines: total } = read(KNOWN);\n\nexpect(total).toBe(KNOWN);\n});\n',
+    argument: 1,
+    position: 0,
+    form: undefined,
+  },
+  {
+    name: "a type named like an arranged value",
+    source:
+      'it("totals", () => {\nconst Lines = [2];\nconst sum = total<Lines>([2]);\n\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
+    position: 0,
     form: undefined,
   },
 ];
@@ -153,8 +323,7 @@ const STEP_ROWS = [
 describe("findTestStepForm", () => {
   it.each(STEP_ROWS)(
     "names $form.remedy.form for $name",
-    async ({ statementsText, position, form }) => {
-      const source = `it("totals", () => {\n${statementsText}\n});\n`;
+    async ({ source, argument, position, form }) => {
       const loaded = await loadParsePort({
         peers: defaultTypeScriptPeers({
           installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -170,16 +339,12 @@ describe("findTestStepForm", () => {
         true,
       );
       const [registration] = sourceFile.statements;
-      assert(registration !== undefined);
       assert(syntaxApi.isExpressionStatement(registration));
-      const call = registration.expression;
-      assert(syntaxApi.isCallExpression(call));
-      const [, callback] = call.arguments;
-      assert(callback !== undefined);
+      assert(syntaxApi.isCallExpression(registration.expression));
+      const callback = registration.expression.arguments[argument];
       assert(syntaxApi.isArrowFunction(callback));
       assert(syntaxApi.isBlock(callback.body));
       const statement = callback.body.statements[position];
-      assert(statement !== undefined);
 
       const found = findTestStepForm({ syntaxApi, node: statement });
 
@@ -187,8 +352,7 @@ describe("findTestStepForm", () => {
     },
   );
 
-  it("names no form for a statement inside a hook", async () => {
-    const source = "beforeEach(() => {\n  const sum = total([2]);\n  expect(sum).toBe(2);\n});\n";
+  it("names the form for a test whose callback is a function expression", async () => {
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -199,55 +363,16 @@ describe("findTestStepForm", () => {
     const { syntaxApi } = loaded.value;
     const sourceFile = syntaxApi.createSourceFile(
       "steps.test.ts",
-      source,
+      'it("totals", function () {\n  const sum = total([2]);\n  expect(sum).toBe(2);\n});\n',
       syntaxApi.ScriptTarget.Latest,
       true,
     );
     const [registration] = sourceFile.statements;
-    assert(registration !== undefined);
     assert(syntaxApi.isExpressionStatement(registration));
-    const call = registration.expression;
-    assert(syntaxApi.isCallExpression(call));
-    const [callback] = call.arguments;
-    assert(callback !== undefined);
-    assert(syntaxApi.isArrowFunction(callback));
-    assert(syntaxApi.isBlock(callback.body));
+    assert(syntaxApi.isCallExpression(registration.expression));
+    const [, callback] = registration.expression.arguments;
+    assert(syntaxApi.isFunctionExpression(callback));
     const [, statement] = callback.body.statements;
-    assert(statement !== undefined);
-
-    const found = findTestStepForm({ syntaxApi, node: statement });
-
-    expect(found).toBeUndefined();
-  });
-
-  it("names the form for a test registered through it.each", async () => {
-    const source =
-      'it.each(ROWS)("totals $name", ({ lines }) => {\n  const sum = total(lines);\n  expect(sum).toBe(2);\n});\n';
-    const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
-    });
-    assert(loaded.outcome === "ok");
-    const { syntaxApi } = loaded.value;
-    const sourceFile = syntaxApi.createSourceFile(
-      "steps.test.ts",
-      source,
-      syntaxApi.ScriptTarget.Latest,
-      true,
-    );
-    const [registration] = sourceFile.statements;
-    assert(registration !== undefined);
-    assert(syntaxApi.isExpressionStatement(registration));
-    const call = registration.expression;
-    assert(syntaxApi.isCallExpression(call));
-    const [, callback] = call.arguments;
-    assert(callback !== undefined);
-    assert(syntaxApi.isArrowFunction(callback));
-    assert(syntaxApi.isBlock(callback.body));
-    const [, statement] = callback.body.statements;
-    assert(statement !== undefined);
 
     const found = findTestStepForm({ syntaxApi, node: statement });
 

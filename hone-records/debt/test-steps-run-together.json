@@ -29,7 +29,7 @@
     {
       "answers": "test-steps-run-together#test-body",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
-      "findings": 2
+      "findings": 1
     },
     {
       "answers": "test-steps-run-together#test-body",

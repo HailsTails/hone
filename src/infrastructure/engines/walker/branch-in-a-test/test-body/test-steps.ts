@@ -1,4 +1,4 @@
-import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
+import type { Identifier, SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 import type { TestBodyForm } from "./test-body-logic.ts";
 
 type StepRequest = { readonly syntaxApi: SyntaxApi; readonly node: SyntaxNode };
@@ -156,17 +156,41 @@ const mapExpectToAssertionStart = (request: {
     : position;
 };
 
-const mapNodeToNames = (request: StepRequest): readonly string[] => {
+const mapIdentifierToRole = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: Identifier;
+}): "a-read" | "a-label" => {
+  const { syntaxApi, node } = request;
+  const parent = node.parent;
+  const memberName = syntaxApi.isPropertyAccessExpression(parent) && parent.name === node;
+  const key = syntaxApi.isPropertyAssignment(parent) && parent.name === node;
+  const bindingKey = syntaxApi.isBindingElement(parent) && parent.propertyName === node;
+  return memberName || key || bindingKey ? "a-label" : "a-read";
+};
+
+const mapNodeToReadNames = (request: StepRequest): readonly string[] => {
+  const { syntaxApi, node } = request;
+  if (syntaxApi.isTypeNode(node)) return [];
+  if (syntaxApi.isAwaitExpression(node) && syntaxApi.isIdentifier(node.expression)) return [];
+  if (syntaxApi.isIdentifier(node))
+    return mapIdentifierToRole({ syntaxApi, node }) === "a-read" ? [node.text] : [];
+  return node.getChildren().flatMap((child) => mapNodeToReadNames({ syntaxApi, node: child }));
+};
+
+const mapBindingToNames = (request: StepRequest): readonly string[] => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isIdentifier(node)) return [node.text];
-  return node.getChildren().flatMap((child) => mapNodeToNames({ syntaxApi, node: child }));
+  if (!syntaxApi.isObjectBindingPattern(node) && !syntaxApi.isArrayBindingPattern(node)) return [];
+  return node.elements.flatMap((element) =>
+    syntaxApi.isBindingElement(element) ? mapBindingToNames({ syntaxApi, node: element.name }) : [],
+  );
 };
 
 const mapStatementToDeclaredNames = (request: StepRequest): readonly string[] => {
   const { syntaxApi, node } = request;
   if (!syntaxApi.isVariableStatement(node)) return [];
   return node.declarationList.declarations.flatMap((declaration) =>
-    mapNodeToNames({ syntaxApi, node: declaration.name }),
+    mapBindingToNames({ syntaxApi, node: declaration.name }),
   );
 };
 
@@ -176,7 +200,8 @@ const mapStepsToLinking = (request: {
 }): Linking => {
   const { syntaxApi, steps } = request;
   const linked = steps.some((step, position) => {
-    const read = new Set(mapNodeToNames({ syntaxApi, node: step }));
+    if (mapStatementToStepKind({ syntaxApi, node: step }) !== "a-step") return false;
+    const read = new Set(mapNodeToReadNames({ syntaxApi, node: step }));
     return steps
       .slice(0, position)
       .some((earlier) =>
