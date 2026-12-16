@@ -542,6 +542,7 @@ describe("TEST_BODY_FORMS", () => {
       "a-step-after-the-first-assertion",
       "a-call-repeated-with-the-same-arguments",
       "a-partial-object-match",
+      "a-module-constant-one-test-reads",
     ]);
   });
 });
@@ -734,6 +735,13 @@ describe("TEST_BODY_REMEDIES", () => {
       remedy: {
         fix: "A partial match passes when the unit gives back more than it should. Assert the whole value with toEqual, binding what only the run knows. For a negated match, assert the whole expected value when it is known, or the forbidden property directly.",
         form: "a-partial-object-match",
+      },
+    },
+    {
+      index: 27,
+      remedy: {
+        fix: "Only one test reads this module constant, so that test's input sits away from it. Write the value in the test that reads it, and keep module constants for values several tests share.",
+        form: "a-module-constant-one-test-reads",
       },
     },
   ])("gives remedy $index its written-out fix, page and form", ({ index, remedy }) => {

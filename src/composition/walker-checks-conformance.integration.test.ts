@@ -88,6 +88,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "unit-without-a-running-test#companion-test-file",
   "untracked-escape#directive-pointers",
   "value-built-twice#test-body",
+  "value-outside-its-test#test-body",
   "write-into-a-parameter#parameter-mutation",
 ];
 

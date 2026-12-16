@@ -1,4 +1,5 @@
-import type { Identifier, SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
+import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
+import { mapIdentifierToRole } from "./identifier-role.ts";
 import type { TestBodyForm } from "./test-body-logic.ts";
 import { mapExpressionToRoot, mapFunctionToTestBody } from "./test-callback.ts";
 
@@ -131,18 +132,6 @@ const mapExpectToAssertionStart = (request: {
   return joinsTheAssertion
     ? mapExpectToAssertionStart({ ...request, position: position - 1 })
     : position;
-};
-
-const mapIdentifierToRole = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly node: Identifier;
-}): "a-read" | "a-label" => {
-  const { syntaxApi, node } = request;
-  const parent = node.parent;
-  const memberName = syntaxApi.isPropertyAccessExpression(parent) && parent.name === node;
-  const key = syntaxApi.isPropertyAssignment(parent) && parent.name === node;
-  const bindingKey = syntaxApi.isBindingElement(parent) && parent.propertyName === node;
-  return memberName || key || bindingKey ? "a-label" : "a-read";
 };
 
 const mapNodeToReadNames = (request: StepRequest): readonly string[] => {

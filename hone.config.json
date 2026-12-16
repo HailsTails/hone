@@ -68,6 +68,7 @@
     "untyped-value#explicit-any": "eslint",
     "untyped-value#implicit-any-let": "eslint",
     "value-built-twice#test-body": "walker",
+    "value-outside-its-test#test-body": "walker",
     "wide-input#unread-parameter": "eslint",
     "work-inside-a-condition#else-after-an-exit": "eslint",
     "write-into-a-parameter#parameter-mutation": "walker"
