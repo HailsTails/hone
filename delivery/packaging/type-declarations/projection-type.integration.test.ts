@@ -9,7 +9,7 @@ import {
   createChecksModuleText,
   createChecksProjectionText,
 } from "../../../src/infrastructure/engines/eslint/runner/projection/checks-projection.ts";
-import { eslintBoundaryFor } from "../../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { eslintBoundaryFor } from "../../../src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,

@@ -54,7 +54,7 @@ type Methods = z.output<typeof projectionMethodsSchema>;
 
 type RunnerModulePorts = { readonly runnerModuleOf: RunnerModuleOf };
 
-const methodsOf = async (request: {
+const loadProjectionMethods = async (request: {
   readonly ports: RunnerModulePorts;
   readonly options: Parameters<VersionOneProjectionPortOf>[0];
 }): Promise<Result<Methods, RunnerFailure>> => {
@@ -100,7 +100,7 @@ export const versionOneProjectionPortOver =
   (ports: RunnerModulePorts): VersionOneProjectionPortOf =>
   (options) => {
     let loaded: Promise<Result<Methods, RunnerFailure>> | undefined;
-    const methods = () => (loaded ??= methodsOf({ ports, options }));
+    const methods = () => (loaded ??= loadProjectionMethods({ ports, options }));
     return {
       inspect: (input) =>
         projectionCall({ methods, method: "inspect", input, output: inspectionResult }),

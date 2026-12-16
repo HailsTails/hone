@@ -36,6 +36,12 @@ const JSONC_PARSE = /^src\/infrastructure\/content-files\/jsonc-parse\.ts$/;
 const ESLINT_TOOLCHAIN =
   /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/eslint-toolchain\.ts$/;
 
+const ESLINT_BOUNDARY_LOAD =
+  /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/eslint-boundary-load\.ts$/;
+
+const INSTALLED_REUSED_RULES =
+  /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/installed-reused-rules\.ts$/;
+
 const INSTALLED_ESLINT =
   /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/installed-eslint\.ts$/;
 
@@ -125,6 +131,8 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       TYPESCRIPT_PARSE,
       ESLINT_INSTANCE,
       ESLINT_TOOLCHAIN,
+      ESLINT_BOUNDARY_LOAD,
+      INSTALLED_REUSED_RULES,
       INSTALLED_ESLINT,
       INLINE_CONFIG_PARSER,
       REUSED_ESLINT_RULES,
@@ -186,18 +194,34 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
     leavesOut: [],
     allowed: [
       RELATIVE_IMPORT,
+      { kind: "specifier", specifier: /^@typescript-eslint\/parser$/, forms: ["value"] },
+    ],
+  },
+  {
+    name: "ESLint boundary load",
+    holds: [ESLINT_BOUNDARY_LOAD],
+    leavesOut: [],
+    allowed: [
+      RELATIVE_IMPORT,
       ZOD_IMPORT,
       {
         kind: "specifier",
         specifier: /^`\.\/\$\{folder\}\/eslint-\$\{major\}-boundary\.ts`$/,
         forms: ["dynamic"],
       },
+    ],
+  },
+  {
+    name: "installed reused rules",
+    holds: [INSTALLED_REUSED_RULES],
+    leavesOut: [],
+    allowed: [
+      RELATIVE_IMPORT,
       {
         kind: "specifier",
         specifier: /^@typescript-eslint\/eslint-plugin$/,
-        forms: ["type-only", "dynamic"],
+        forms: ["dynamic"],
       },
-      { kind: "specifier", specifier: /^@typescript-eslint\/parser$/, forms: ["value"] },
     ],
   },
   {

@@ -7,11 +7,9 @@ import {
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
   type EslintToolchainPeers,
-  eslintBoundaryFor,
   loadEslintToolchain,
   readInstalledReusedRules,
 } from "./eslint-toolchain.ts";
-import { reusedEslintRules } from "./reused-eslint-rules.ts";
 import type { ReusedRuleModules } from "./reused-rule-sources.ts";
 
 const DEVELOPMENT_PEERS: EslintToolchainPeers = defaultEslintToolchainPeers({
@@ -223,42 +221,7 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
   });
 });
 
-describe("eslintBoundaryFor", () => {
-  it("chooses the ESLint 9 boundary for an ESLint 9 release", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "9.39.5" });
-
-    await expect(eslintBoundary).resolves.toMatchObject({
-      outcome: "ok",
-      value: { nearestLookup: { flags: ["v10_config_lookup_from_file"] } },
-    });
-  });
-
-  it("chooses the ESLint 10 boundary for an ESLint 10 release", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "10.15.0" });
-
-    await expect(eslintBoundary).resolves.toMatchObject({
-      outcome: "ok",
-      value: { nearestLookup: { flags: [] } },
-    });
-  });
-
-  it("fails naming the release of an ESLint major that has no boundary", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "8.57.0" });
-
-    await expect(eslintBoundary).resolves.toEqual({
-      outcome: "failed",
-      error: "no ESLint boundary exists for ESLint 8.57.0",
-    });
-  });
-});
-
 describe("defaultEslintToolchainModules", () => {
-  it("reads ESLint's core rules from the module a projection imports them from", async () => {
-    const rules = await defaultEslintToolchainModules.eslintRules();
-
-    expect(rules).toBe(reusedEslintRules);
-  });
-
   it("gives the installed TypeScript ESLint parser with its version", async () => {
     const loading = defaultEslintToolchainModules.typescriptParser;
 

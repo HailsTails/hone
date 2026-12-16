@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { installedEslintBoundary } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { installedEslintBoundary } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -63,6 +63,14 @@ const KNOWN_FILES = [
   {
     boundary: "ESLint toolchain",
     files: ["src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts"],
+  },
+  {
+    boundary: "ESLint boundary load",
+    files: ["src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts"],
+  },
+  {
+    boundary: "installed reused rules",
+    files: ["src/infrastructure/engines/eslint/runner/toolchain/installed-reused-rules.ts"],
   },
   {
     boundary: "installed ESLint",

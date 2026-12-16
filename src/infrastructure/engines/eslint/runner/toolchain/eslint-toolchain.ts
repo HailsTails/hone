@@ -1,11 +1,9 @@
 import * as installedTypescriptParser from "@typescript-eslint/parser";
-import { z } from "zod";
 
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { InstallForm } from "../../../../node/modules/install-layout.ts";
 import { createDefaultPackageLocationPort } from "../../../../node/modules/package-location-port.ts";
-import type { DeepReadonly, Equal } from "../../../protocol/runner-module/type-equality.ts";
 import {
   ESLINT_REQUIREMENT,
   TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
@@ -17,6 +15,7 @@ import {
   type PeerToolchain,
 } from "../../../protocol/toolchain/toolchain-requirement.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import { eslintBoundaryFor } from "./eslint-boundary-load.ts";
 import {
   createEslintOn,
   type EslintModule,
@@ -25,7 +24,7 @@ import {
 } from "./eslint-instance.ts";
 import type { EslintMajorBoundary } from "./eslint-major-boundary.ts";
 import { installedEslint } from "./installed-eslint.ts";
-import { reusedEslintRules } from "./reused-eslint-rules.ts";
+import { installedReusedRuleModules } from "./installed-reused-rules.ts";
 import type { ReusedRuleModules } from "./reused-rule-sources.ts";
 import { createReusedRulePort } from "./reused-rules.ts";
 
@@ -37,10 +36,9 @@ export type EslintToolchainModules = ReusedRuleModules & {
 export type EslintToolchainPeers = PeerToolchain<EslintToolchainModules>;
 
 export const defaultEslintToolchainModules: EslintToolchainModules = {
+  ...installedReusedRuleModules,
   eslint: () => Promise.resolve(installedEslint),
-  eslintRules: () => Promise.resolve(reusedEslintRules),
   typescriptParser: () => Promise.resolve(installedTypescriptParser),
-  typescriptEslintPlugin: () => import("@typescript-eslint/eslint-plugin"),
 };
 
 export const readInstalledReusedRules = (modules: ReusedRuleModules): Promise<ReusedRulePort> =>
@@ -51,46 +49,6 @@ export const readInstalledReusedRules = (modules: ReusedRuleModules): Promise<Re
         "typescript-eslint": { state: "read", rules: typescriptEslintPlugin.default.rules },
       }),
   );
-
-const boundaryModuleSchema = z.object({
-  eslintBoundary: z.object({
-    nearestLookup: z.object({ flags: z.array(z.string()) }),
-    declarationText: z.string(),
-    reportDataOf: z.custom<EslintMajorBoundary["reportDataOf"]>(
-      (candidate) => typeof candidate === "function",
-    ),
-  }),
-});
-
-export const isBoundaryModuleSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof boundaryModuleSchema>["eslintBoundary"]>,
-  EslintMajorBoundary
-> = true;
-
-const SUPPORTED_MAJORS: ReadonlySet<number> = new Set([9, 10]);
-
-export const eslintBoundaryFor = async (request: {
-  readonly version: string;
-}): Promise<Result<EslintMajorBoundary, string>> => {
-  const major = Number.parseInt(request.version, 10);
-  if (!SUPPORTED_MAJORS.has(major)) {
-    return { outcome: "failed", error: `no ESLint boundary exists for ESLint ${request.version}` };
-  }
-  const folder = `eslint-${major}`;
-  const loaded: unknown = await import(`./${folder}/eslint-${major}-boundary.ts`);
-  const boundary = boundaryModuleSchema.safeParse(loaded);
-  return boundary.success
-    ? { outcome: "ok", value: boundary.data.eslintBoundary }
-    : {
-        outcome: "failed",
-        error: `the ESLint ${major} boundary is malformed: ${z.prettifyError(boundary.error)}`,
-      };
-};
-
-export const installedEslintBoundary = (): Promise<Result<EslintMajorBoundary, string>> =>
-  defaultEslintToolchainModules
-    .eslint()
-    .then((installed) => eslintBoundaryFor({ version: installed.ESLint.version }));
 
 export const defaultEslintToolchainPeers = (options: {
   readonly installRoot: string;

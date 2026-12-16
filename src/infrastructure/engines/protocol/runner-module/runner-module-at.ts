@@ -10,6 +10,7 @@ import {
 import {
   ESLINT_REQUIREMENT,
   TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
+  TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
 } from "../toolchain/eslint-peer-requirements.ts";
 import {
   gatheredPeerFailure,
@@ -26,15 +27,17 @@ import {
 type StaticPeers = {
   readonly located: readonly ToolchainRequirement[];
   readonly typescript: "in-range" | "unread";
+  readonly reportedAlongside: readonly ToolchainRequirement[];
 };
 
 const STATIC_PEERS: Readonly<Record<EngineId, StaticPeers>> = {
-  walker: { located: [], typescript: "unread" },
+  walker: { located: [], typescript: "unread", reportedAlongside: [] },
   eslint: {
     located: [ESLINT_REQUIREMENT, TYPESCRIPT_ESLINT_PARSER_REQUIREMENT],
     typescript: "in-range",
+    reportedAlongside: [TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT],
   },
-  oxlint: { located: [], typescript: "unread" },
+  oxlint: { located: [], typescript: "unread", reportedAlongside: [] },
 };
 
 type RunnerModulePeerPorts = {
@@ -66,24 +69,31 @@ const checkStaticPeers = (request: {
       : []),
   ]);
 
+const listFailures = (
+  checked: readonly Result<unknown, RunnerFailure>[],
+): readonly RunnerFailure[] =>
+  checked.flatMap((peer) => (peer.outcome === "failed" ? [peer.error] : []));
+
 export const createRunnerModuleAt =
   (ports: RunnerModulePeerPorts): RunnerModuleOf =>
   async (location) => {
-    const checked = await checkStaticPeers({
-      peers: STATIC_PEERS[location.mechanism],
-      packages: ports.packageLocation({
-        installRoot: location.installRoot,
-        installForm: installFormOf({ moduleExtension: location.moduleExtension }),
-      }),
-      typescript: ports.typescript,
+    const peers = STATIC_PEERS[location.mechanism];
+    const packages = ports.packageLocation({
+      installRoot: location.installRoot,
+      installForm: installFormOf({ moduleExtension: location.moduleExtension }),
     });
-    const [failure, ...failures] = checked.flatMap((peer) =>
-      peer.outcome === "failed" ? [peer.error] : [],
+    const [failure, ...failures] = listFailures(
+      await checkStaticPeers({ peers, packages, typescript: ports.typescript }),
     );
     if (failure !== undefined) {
+      const alongside = peers.reportedAlongside.map((requirement) =>
+        installedPeer({ requirement, location: packages }),
+      );
       return {
         outcome: "failed",
-        error: gatheredPeerFailure({ failures: [failure, ...failures] }),
+        error: gatheredPeerFailure({
+          failures: [failure, ...failures, ...listFailures(await Promise.all(alongside))],
+        }),
       };
     }
     return location.modules.load({
