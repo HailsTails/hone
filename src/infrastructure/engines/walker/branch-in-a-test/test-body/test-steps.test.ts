@@ -271,6 +271,22 @@ const STEP_ROWS = [
     form: undefined,
   },
   {
+    name: "an arranged value whose member the act calls",
+    source:
+      'it("saves", () => {\nconst client = makeClient();\nconst saved = client.save(KNOWN);\n\nexpect(saved).toBe(KNOWN);\n});\n',
+    argument: 1,
+    position: 0,
+    form: ARRANGE_AND_ACT_IN_ONE_PARAGRAPH,
+  },
+  {
+    name: "an arranged value passed as an object key's value",
+    source:
+      'it("totals", () => {\nconst lines = [2];\nconst sum = total({ input: lines });\n\nexpect(sum).toBe(2);\n});\n',
+    argument: 1,
+    position: 0,
+    form: ARRANGE_AND_ACT_IN_ONE_PARAGRAPH,
+  },
+  {
     name: "a member named like an arranged value",
     source:
       'it("totals", () => {\nconst record = makeRecord();\nconst response = client.record(KNOWN);\n\nexpect([record, response]).toEqual([KNOWN, KNOWN]);\n});\n',
